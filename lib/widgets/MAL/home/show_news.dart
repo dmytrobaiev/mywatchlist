@@ -283,7 +283,8 @@ class _NewsCard extends StatelessWidget {
                         if (date.isNotEmpty) ...[
                           const SizedBox(width: 6),
                           Flexible(
-                            flex: 0,
+                            flex: 2,
+                            fit: FlexFit.loose,
                             child: Text(
                               date,
                               maxLines: 1,
