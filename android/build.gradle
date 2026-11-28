@@ -12,6 +12,21 @@ subprojects {
     def newSubprojectBuildDir = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
+// workmanager_android skips the Kotlin plugin on AGP 9+ (it expects AGP's built-in Kotlin),
+// but this app keeps android.builtInKotlin=false while other plugins still apply KGP:
+// apply KGP to it explicitly so its Kotlin sources are compiled.
+subprojects {
+    if (project.name == "workmanager_android") {
+        project.plugins.withId("com.android.library") {
+            if (!project.plugins.hasPlugin("org.jetbrains.kotlin.android")) {
+                project.apply plugin: "org.jetbrains.kotlin.android"
+            }
+            project.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+                compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
+            }
+        }
+    }
+}
 // Plugin modules compile against the app's SDK (36): add_2_calendar still declares android-33
 // while the androidx versions it pulls in need compileSdk 34 or more.
 // Registered before evaluationDependsOn so it runs ahead of AGP's own afterEvaluate hook.
