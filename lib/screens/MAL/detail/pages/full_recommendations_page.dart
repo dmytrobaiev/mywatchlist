@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_screen.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_detail_supplement.dart';
+import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 
@@ -30,10 +32,15 @@ class _ContentFullRecommendationState extends State<ContentFullRecommendation>
   @override
   void initState() {
     super.initState();
-    _future = MwlApi.i.getRecommendationData(
-      id: widget.id,
-      category: widget.category,
-    );
+    _future = JikanSource.instance.preferJikanOrTenrai
+        ? JikanDetailSupplement.loadRecommendationsForFullPage(
+            widget.category,
+            widget.id,
+          )
+        : MwlApi.i.getRecommendationData(
+            id: widget.id,
+            category: widget.category,
+          );
   }
 
   @override

@@ -7,6 +7,7 @@ import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/html_parsers.dart';
+import 'package:mywatchlist/services/api/jikan_source.dart';
 
 /// MAL Forum API client.
 /// Endpoints: GET /forum/boards, GET /forum/topics, GET /forum/topic/{topic_id}
@@ -15,6 +16,7 @@ class MalForumApi {
 
   /// Get forum boards/categories list.
   Future<Categories?> getForumBoards() async {
+    if (JikanSource.instance.preferJikanOrTenrai) return null;
     try {
       final response = await MalApi.authorizedGet('$_forumEndPoint/boards');
 
@@ -42,6 +44,7 @@ class MalForumApi {
     String sort = 'recent',
     bool fromHtml = false,
   }) async {
+    if (JikanSource.instance.preferJikanOrTenrai) return null;
     // HTML fallback path
     if (fromHtml) {
       return _getForumTopicsHtml(
@@ -88,6 +91,7 @@ class MalForumApi {
     int limit = 14,
     int offset = 0,
   }) async {
+    if (JikanSource.instance.preferJikanOrTenrai) return null;
     try {
       final url =
           '$_forumEndPoint/topic/$topicId?limit=$limit&offset=$offset';

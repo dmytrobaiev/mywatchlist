@@ -1,9 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html;
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
+import 'package:mywatchlist/services/api/jikan_source.dart';
 
 /// The kinds of anime the studio page groups, as MAL's tabs do.
 enum StudioAnimeType { tv, ona, ova, movie, other }
@@ -208,13 +213,19 @@ class StudioPages {
     return future;
   }
 
+  /// Clears cached studio pages (e.g. when switching debug API source).
+  static void clearCache() => _session.clear();
+
   @visibleForTesting
   static void reset() {
-    _session.clear();
+    clearCache();
     source = _fetch;
   }
 
   static Future<StudioPage> _fetch(int id) async {
+    if (JikanSource.instance.preferJikanOrTenrai) {
+      return _fetchFromJikan(id);
+    }
     final url = Uri.https('myanimelist.net', '/anime/producer/$id');
     final response = await http.get(url, headers: const {
       'User-Agent': _userAgent,
@@ -226,5 +237,95 @@ class StudioPages {
     final page = await compute(parseStudioPage, (response.body, id));
     if (page == null) throw FormatException('Not a MAL studio page: $id');
     return page;
+  }
+
+  static Future<StudioPage> _fetchFromJikan(int id) async {
+    final prodFuture = JikanClient.instance
+        .get(Uri.parse('${Constants.jikanV4}/producers/$id/full'));
+    final animeFuture = JikanClient.instance
+        .get(Uri.parse('${Constants.jikanV4}/anime?producers=$id'));
+    final prodRes = await prodFuture;
+    if (prodRes.statusCode != 200) {
+      throw StateError('Producer $id unavailable (HTTP ${prodRes.statusCode})');
+    }
+    final data = jikanMap(jikanMap(jsonDecode(prodRes.body))?['data']) ?? const {};
+    final titles = data['titles'] is List ? (data['titles'] as List) : const [];
+    String name = jikanStr(data['name']) ?? '';
+    String? jpTitle;
+    final synonyms = <String>[];
+    for (final t in titles.whereType<Map>()) {
+      final type = (t['type'] as String? ?? '').toLowerCase();
+      final val = jikanStr(t['title']);
+      if (val == null) continue;
+      if (type == 'default' && name.isEmpty) {
+        name = val;
+      } else if (type == 'japanese') {
+        jpTitle = val;
+      } else if (type == 'synonym') {
+        synonyms.add(val);
+      }
+    }
+    final facts = <StudioFact>[
+      if (synonyms.isNotEmpty) StudioFact('Synonyms', synonyms.join(', ')),
+      if (jpTitle != null) StudioFact('Japanese', jpTitle),
+      if (jikanStr(data['established']) case final est?)
+        StudioFact('Established', est.split('T').first),
+      if (jikanInt(data['favorites']) case final fav?)
+        StudioFact('Member Favorites', '$fav'),
+    ];
+    final links = <StudioLink>[
+      if (data['external'] is List)
+        for (final item in (data['external'] as List).whereType<Map>())
+          if (jikanStr(item['name']) != null && jikanStr(item['url']) != null)
+            StudioLink(jikanStr(item['name'])!, jikanStr(item['url'])!),
+    ];
+    final logoSizes = jikanImageSizes(
+      data['images'],
+      fallbackImageUrl: jikanStr(data['imageUrl'] ?? data['image_url']),
+    );
+    final logo = logoSizes.large ?? logoSizes.medium ?? logoSizes.small;
+
+    final anime = <StudioAnime>[];
+    try {
+      final animeRes = await animeFuture;
+      if (animeRes.statusCode == 200) {
+        final list = (jikanMap(jsonDecode(animeRes.body))?['data'] as List?) ?? const [];
+        for (final raw in list.whereType<Map>()) {
+          final row = Map<String, dynamic>.from(raw);
+          final malId = jikanInt(row['malId'] ?? row['mal_id']);
+          if (malId == null) continue;
+          final rawType = (row['type'] as String? ?? '').toLowerCase();
+          final type = switch (rawType) {
+            'tv' => StudioAnimeType.tv,
+            'ona' => StudioAnimeType.ona,
+            'ova' => StudioAnimeType.ova,
+            'movie' => StudioAnimeType.movie,
+            _ => StudioAnimeType.other,
+          };
+          final aired = jikanMap(row['aired']);
+          final fromStr = jikanStr(aired?['from'] ?? row['startDate']) ?? '';
+          final dateDigits = fromStr.split('T').first.replaceAll('-', '');
+          anime.add(StudioAnime(
+            id: malId,
+            title: (row['title'] as String?) ?? '',
+            imageUrl: jikanBestImage(row, preferLarge: true),
+            score: jikanDouble(row['score']),
+            members: jikanInt(row['members']) ?? 0,
+            startDate: int.tryParse(dateDigits) ?? 0,
+            type: type,
+          ));
+        }
+      }
+    } catch (_) {}
+
+    return StudioPage(
+      id: id,
+      name: name.isEmpty ? 'Studio #$id' : name,
+      logo: logo != null && !logo.contains('no_picture') ? logo : null,
+      facts: facts,
+      about: jikanStr(data['about']),
+      links: links,
+      anime: anime,
+    );
   }
 }

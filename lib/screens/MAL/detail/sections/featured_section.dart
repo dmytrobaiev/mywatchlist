@@ -5,6 +5,7 @@ import 'package:mywatchlist/constants/constants.dart' show TabType;
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_featured.dart';
+import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/utils/url_formatter.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_featured.dart';
@@ -60,6 +61,11 @@ class FeaturedArticles {
     if (known != null) return known;
     if (_loads.length >= _maxEntries) _loads.remove(_loads.keys.first);
     final future = () async {
+      if (JikanSource.instance.preferJikanOrTenrai) {
+        throw StateError(
+          'Featured articles are not supported by ${JikanSource.instance.debugOverride.label}',
+        );
+      }
       final response = await fetch(id, category, name).timeout(timeout);
       // A null answer is a failed page, not an empty one.
       if (response == null) throw StateError('no featured articles page');
@@ -78,11 +84,16 @@ class FeaturedArticles {
     return future;
   }
 
+  /// Clears cached featured article loads (e.g. when switching debug API source).
+  static void clearCache() {
+    _loads.clear();
+    _empty.clear();
+  }
+
   /// Forgets every answer (tests).
   @visibleForTesting
   static void reset() {
-    _loads.clear();
-    _empty.clear();
+    clearCache();
     fetch = _fetch;
   }
 }
