@@ -7,7 +7,6 @@ import 'package:mywatchlist/screens/forum/club_screen.dart';
 import 'package:mywatchlist/screens/forum/forum_topics_screen.dart';
 import 'package:mywatchlist/services/api/MAL/models/club/club_html.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/title_clubs.dart';
-import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_forum.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
@@ -67,9 +66,6 @@ class _TitleClubsRowState extends State<TitleClubsRow> {
   }
 
   Future<void> _load() async {
-    if (widget.fetch == null && JikanSource.instance.preferJikanOrTenrai) {
-      return;
-    }
     try {
       final clubs = await (widget.fetch?.call(widget.id, widget.category) ??
           TitleClubs.fetch(widget.id, category: widget.category));

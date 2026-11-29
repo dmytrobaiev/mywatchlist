@@ -142,11 +142,9 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
   Future<void> _loadMal() async {
     try {
-      final content = JikanSource.instance.preferJikanOrTenrai
-          ? await JikanDetailSupplement.loadMalAnime(widget.category, _id)
-          : (_data.isManga
-              ? await MalApi().getMangaDetails(_id)
-              : await MalApi().getAnimeDetails(_id));
+      final content = _data.isManga
+          ? await MalApi().getMangaDetails(_id)
+          : await MalApi().getAnimeDetails(_id);
       if (!mounted) return;
       _data = _data.copyWith(content: content, state: DetailLoadState.loaded);
       _recordVisit(Anime(

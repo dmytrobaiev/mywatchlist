@@ -2,12 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/settings/settings_section.dart' show SettingsSection, SettingsSectionInfo, jikanMutedText;
-import 'package:mywatchlist/screens/MAL/detail/sections/featured_section.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/studio_page.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/widgets/common/select/select.dart';
 
@@ -187,8 +185,6 @@ class _DebugApiOverrideTile extends StatelessWidget {
     JikanClient.instance.resetReachability();
     MalEpisodesPage.clearCache();
     JikanFallbacks.clearCache();
-    FeaturedArticles.clearCache();
-    StudioPages.clearCache();
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

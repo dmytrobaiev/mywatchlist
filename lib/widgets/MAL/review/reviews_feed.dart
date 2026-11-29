@@ -1,9 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
-import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
 
 /// The pages of reviews of one title, for the detail section and the "view
@@ -104,27 +101,7 @@ class ReviewsFeed extends ChangeNotifier {
     _notify();
   }
 
-  Future<(List<AnimeReview>, bool)> _fetchPage() {
-    final override =
-        JikanClient.instance.source?.debugOverride ?? DebugApiOverride.auto;
-    if (override == DebugApiOverride.jikanEdge ||
-        override == DebugApiOverride.tenrai) {
-      return _jikanPage();
-    }
-    return _mwlPage();
-  }
-
-  Future<(List<AnimeReview>, bool)> _jikanPage() async {
-    final tagParams = malReviewQueryForTags(_selectedTags);
-    final res = await JikanApi().getAnimeReviews(
-      id,
-      page: _page,
-      category: category,
-      preliminary: tagParams.preliminary == 'on' ? true : null,
-      spoilers: tagParams.spoiler == 'on' ? true : null,
-    );
-    return (res.data, res.pagination.hasNextPage ?? false);
-  }
+  Future<(List<AnimeReview>, bool)> _fetchPage() => _mwlPage();
 
   Future<(List<AnimeReview>, bool)> _mwlPage() async {
     final tagParams = malReviewQueryForTags(_selectedTags);

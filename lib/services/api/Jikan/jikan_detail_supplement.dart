@@ -3,159 +3,17 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_character.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_picture.dart' as jikan_pic;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_staff.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 
-/// Builds [MalAnime], [DetailData.html], and recommendation payloads directly
-/// from `jikan-edge` or Tenrai when a debug API override forces Jikan/Tenrai.
+/// Builds a [DetailData.html]-compatible supplement map from `jikan-edge` or
+/// Tenrai when a debug API override forces Jikan/Tenrai instead of MAL HTML.
 ///
 /// Unused in production (`DebugApiOverride.auto`).
 class JikanDetailSupplement {
   JikanDetailSupplement._();
-
-  /// Loads core [MalAnime] details (plus pictures, recommendations, relations,
-  /// background, and opening/ending themes) from `jikan-edge` or Tenrai.
-  static Future<MalAnime> loadMalAnime(String category, int id) async {
-    final jikan = JikanApi();
-    final fullFuture = _fetchFullData(category, id);
-    final picsFuture = jikan
-        .getAnimePictures(id, category: category)
-        .then((r) => r.data)
-        .catchError((_) => <jikan_pic.Images>[]);
-    final recsFuture = jikan
-        .getRecommendations(id, category: category)
-        .catchError((_) => <({int id, String title, String? imageUrl, int votes})>[]);
-
-    final full = await fullFuture;
-    if (full == null) {
-      throw StateError('Jikan/Tenrai $category/$id/full unavailable');
-    }
-    final pics = await picsFuture;
-    final recs = await recsFuture;
-
-    final base = MalAnime.fromJikanFullById(full);
-    final theme = jikanMap(full['theme']);
-    final rawOpenings =
-        (theme?['openings'] ?? full['openingThemes'] ?? full['opening_themes']) as List?;
-    final rawEndings =
-        (theme?['endings'] ?? full['endingThemes'] ?? full['ending_themes']) as List?;
-
-    final relatedAnime = <RelatedAnime>[];
-    final relatedManga = <RelatedManga>[];
-    if (full['relations'] is List) {
-      for (final relRaw in (full['relations'] as List).whereType<Map>()) {
-        final relation = (relRaw['relation'] as String?) ?? '';
-        final entries = relRaw['entry'] as List? ?? const [];
-        for (final entryRaw in entries.whereType<Map>()) {
-          final e = Map<String, dynamic>.from(entryRaw);
-          final malId = jikanInt(e['malId'] ?? e['mal_id']);
-          if (malId == null) continue;
-          final type = (e['type'] as String? ?? '').toLowerCase();
-          final node = Anime(
-            id: malId,
-            title: (e['name'] ?? e['title'] ?? '') as String,
-            imageUrl: jikanBestImage(e, preferLarge: true) ?? '',
-            score: 0.0,
-            members: 0,
-          );
-          if (type == 'manga') {
-            relatedManga.add(RelatedManga(
-              manganode: node,
-              relationType: relation.toLowerCase().replaceAll(' ', '_'),
-              relationTypeFormatted: relation,
-            ));
-          } else {
-            relatedAnime.add(RelatedAnime(
-              animenode: node,
-              relationType: relation.toLowerCase().replaceAll(' ', '_'),
-              relationTypeFormatted: relation,
-            ));
-          }
-        }
-      }
-    }
-
-    return MalAnime(
-      id: base.id != 0 ? base.id : id,
-      title: base.title,
-      mainPicture: base.mainPicture,
-      alternativeTitles: base.alternativeTitles,
-      startDate: base.startDate,
-      endDate: base.endDate,
-      synopsis: base.synopsis,
-      mean: base.mean,
-      rank: base.rank,
-      popularity: base.popularity,
-      numListUsers: base.numListUsers,
-      numScoringUsers: base.numScoringUsers,
-      mediaType: base.mediaType,
-      status: base.status,
-      genres: base.genres,
-      numEpisodes: base.numEpisodes,
-      startSeason: base.startSeason,
-      broadcast: base.broadcast,
-      source: base.source,
-      averageEpisodeDuration: base.averageEpisodeDuration,
-      rating: base.rating,
-      background: full['background'] as String?,
-      studios: base.studios,
-      numVolumes: base.numVolumes,
-      numChapters: base.numChapters,
-      serialization: base.serialization,
-      pictures: [
-        for (final p in pics)
-          if ((p.jpg?.largeImageUrl ?? p.jpg?.imageUrl) case final url?)
-            Picture(medium: p.jpg?.imageUrl ?? url, large: url),
-      ],
-      relatedAnime: relatedAnime.isEmpty ? null : relatedAnime,
-      relatedManga: relatedManga.isEmpty ? null : relatedManga,
-      recommendations: [
-        for (final r in recs)
-          Recommendation(
-            animenode: Anime(
-              id: r.id,
-              title: r.title,
-              imageUrl: r.imageUrl ?? '',
-              score: 0.0,
-              members: 0,
-            ),
-            numRecommendations: r.votes,
-          ),
-      ],
-      openingSongs: rawOpenings
-          ?.map((e) => ThemeSong(name: '$e', animeId: id))
-          .toList(),
-      endingSongs: rawEndings
-          ?.map((e) => ThemeSong(name: '$e', animeId: id))
-          .toList(),
-    );
-  }
-
-  /// Loads recommendation tabs in `ContentFullRecommendation`'s map format from
-  /// `jikan-edge` or Tenrai (user recommendation blurbs are empty because
-  /// neither API exposes per-user recommendation text).
-  static Future<List<Map<String, dynamic>>> loadRecommendationsForFullPage(
-      String category, int id) async {
-    final recs = await JikanApi().getRecommendations(id, category: category);
-    return [
-      for (final r in recs)
-        {
-          'relatedNode': {
-            'id': r.id,
-            'title': r.title,
-            'mainPicture': {
-              'large': r.imageUrl ?? '',
-              'medium': r.imageUrl ?? '',
-            },
-          },
-          'recommendations': <Map<String, dynamic>>[],
-        },
-    ];
-  }
 
   static Future<Map<String, dynamic>?> load(String category, int id) async {
     final isManga = category == 'manga';

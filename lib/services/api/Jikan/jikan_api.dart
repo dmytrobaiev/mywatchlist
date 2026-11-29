@@ -23,7 +23,6 @@ import 'package:mywatchlist/services/api/Jikan/jikan_producerfull.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/models/paging.dart';
 import 'package:mywatchlist/services/api/MAL/models/search_result.dart';
-import 'package:mywatchlist/services/api/jikan_source.dart';
 
 enum AnimeForumFilter {
   all,
@@ -446,18 +445,6 @@ class JikanApi {
   /// only if direct MAL HTML fails.
   Future<AnimeForumResponse> getAnimeForum(int animeId, AnimeForumFilter filter,
       {String category = "anime"}) async {
-    final override =
-        JikanClient.instance.source?.debugOverride ?? DebugApiOverride.auto;
-    if (override == DebugApiOverride.jikanEdge) {
-      return _getAnimeForum(animeId, filter, category: category);
-    }
-    if (override == DebugApiOverride.tenrai) {
-      return _getAnimeForum(animeId, AnimeForumFilter.episode, category: category);
-    }
-    if (override == DebugApiOverride.malHtml) {
-      final mal = await JikanFallbacks.forum(animeId, category);
-      return AnimeForumResponse(data: mal);
-    }
     if (filter != AnimeForumFilter.all) {
       return _getAnimeForum(animeId, filter, category: category);
     }
@@ -472,10 +459,7 @@ class JikanApi {
   Future<AnimeForumResponse> _getAnimeForum(int animeId, AnimeForumFilter filter,
       {String category = "anime"}) async {
     final base = category == "manga" ? '$_jikanv4/manga' : _baseUrl;
-    final rawUrl = Uri.parse('$base/$animeId/forum');
-    final url = filter == AnimeForumFilter.all
-        ? rawUrl
-        : rawUrl.replace(queryParameters: {'filter': getAnimeForumFilterValue(filter)});
+    final url = Uri.parse('$base/$animeId/forum');
     final response = await JikanClient.instance.get(url);
 
     if (response.statusCode == 200) {
@@ -484,37 +468,6 @@ class JikanApi {
     } else {
       throw Exception('Failed to load $category forum');
     }
-  }
-
-  /// Recommendations for an anime or manga from Jikan / Tenrai.
-  Future<List<({int id, String title, String? imageUrl, int votes})>>
-      getRecommendations(int id, {String category = "anime"}) async {
-    final base = category == "manga" ? '$_jikanv4/manga' : _baseUrl;
-    final url = Uri.parse('$base/$id/recommendations');
-    final response = await JikanClient.instance.get(url);
-    if (response.statusCode != 200) {
-      throw Exception('Failed to load $category recommendations');
-    }
-    final jsonData = jsonDecode(response.body);
-    final rawList = (jsonData is Map ? jsonData['data'] : null) as List? ?? const [];
-    final out = <({int id, String title, String? imageUrl, int votes})>[];
-    for (final item in rawList.whereType<Map>()) {
-      final row = Map<String, dynamic>.from(item);
-      final entry = jikanMap(row['entry']) ?? row;
-      final malId = jikanInt(entry['malId'] ?? entry['mal_id']);
-      if (malId == null) continue;
-      final sizes = jikanImageSizes(
-        entry['images'],
-        fallbackImageUrl: jikanStr(entry['imageUrl'] ?? entry['image_url']),
-      );
-      out.add((
-        id: malId,
-        title: (entry['title'] as String?) ?? '',
-        imageUrl: sizes.large ?? sizes.medium ?? sizes.small,
-        votes: jikanInt(row['votes']) ?? 0,
-      ));
-    }
-    return out;
   }
 
   Future<AnimeVideos> getAnimeVideos(int animeId) async {

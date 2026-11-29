@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/MAL/mal_forum_api.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
-import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
@@ -51,39 +48,6 @@ class _ForumTopicsScreenState extends State<ForumTopicsScreen> {
       );
 
   Future<List<ForumTopicsData>> _fetch(int offset) async {
-    final override =
-        JikanClient.instance.source?.debugOverride ?? DebugApiOverride.auto;
-    if (override == DebugApiOverride.jikanEdge ||
-        override == DebugApiOverride.tenrai) {
-      final titleId = widget.animeId ?? widget.mangaId;
-      if (titleId == null) {
-        throw StateError('Forum boards are not supported by ${override.label}');
-      }
-      if (offset > 0) return const [];
-      final category = widget.mangaId != null ? 'manga' : 'anime';
-      final filter = override == DebugApiOverride.tenrai
-          ? AnimeForumFilter.episode
-          : AnimeForumFilter.all;
-      final res = await JikanApi().getAnimeForum(
-        titleId,
-        filter,
-        category: category,
-      );
-      return [
-        for (final t in res.data)
-          ForumTopicsData(
-            id: t.malId,
-            title: t.title,
-            createdAt: DateTime.tryParse(t.date ?? ''),
-            createdBy: ForumUser(name: t.authorUsername),
-            numberOfPosts: t.comments,
-            lastPostCreatedAt: DateTime.tryParse(t.lastComment?.date ?? ''),
-            lastPostCreatedBy: t.lastComment?.authorUsername != null
-                ? ForumUser(name: t.lastComment!.authorUsername)
-                : null,
-          ),
-      ];
-    }
     final result = await _forumApi.getForumTopics(
       boardId: widget.boardId,
       subboardId: widget.subBoardId,

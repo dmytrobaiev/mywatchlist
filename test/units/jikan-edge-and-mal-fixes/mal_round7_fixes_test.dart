@@ -7,14 +7,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/featured_section.dart';
 import 'package:mywatchlist/screens/search/search_queries.dart';
 import 'package:mywatchlist/screens/settings/data_source_settings.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_forum.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_animeuserupdate.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_detail_supplement.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
@@ -22,7 +19,6 @@ import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_forum.dart';
 import 'package:mywatchlist/widgets/MAL/content/userupdate_widget.dart';
 import 'package:mywatchlist/widgets/MAL/content/videowidget.dart';
-import 'package:mywatchlist/widgets/MAL/review/reviews_feed.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_swipe.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
@@ -327,171 +323,6 @@ void main() {
       expect(editSwipeDismissSpeed, 1400);
       expect(editSwipeFor(dy: 50, velocity: 1000, expanded: true), EditSwipe.collapse);
       expect(editSwipeFor(dy: 50, velocity: 1450, expanded: true), EditSwipe.dismiss);
-    });
-  });
-
-  group('Debug API override wiring for Reviews, Recommendations, Forums & Featured', () {
-    test('ReviewsFeed, JikanApi.getAnimeForum, and JikanDetailSupplement obey debug override',
-        () async {
-      final originalClient = JikanClient.instance;
-      final originalSource = JikanSource.instance;
-      addTearDown(() async {
-        JikanClient.instance = originalClient;
-        JikanSource.instance = originalSource;
-        FeaturedArticles.reset();
-        JikanFallbacks.reset();
-      });
-
-      final prefs = await SharedPreferences.getInstance();
-      final jikanUrls = <Uri>[];
-      final tenraiUrls = <Uri>[];
-      final tenrai = TenraiClient(
-        client: MockClient((req) async {
-          tenraiUrls.add(req.url);
-          return http.Response(
-            jsonEncode({
-              'data': [
-                {
-                  'mal_id': 99,
-                  'title': 'Tenrai Ep 1 Discussion',
-                  'author_username': 'tenrai_user',
-                  'comments': 5,
-                },
-              ],
-            }),
-            200,
-            headers: {'content-type': 'application/json; charset=utf-8'},
-          );
-        }),
-        minInterval: Duration.zero,
-      );
-      final source = JikanSource(tenrai: tenrai, probe: () async => true);
-      await source.start(prefs);
-      JikanSource.instance = source;
-      JikanClient.instance = JikanClient(
-        client: MockClient((req) async {
-          jikanUrls.add(req.url);
-          if (req.url.path.endsWith('/reviews')) {
-            return http.Response(
-              jsonEncode({
-                'data': [
-                  {
-                    'reviewId': 1,
-                    'username': 'edge_reviewer',
-                    'reviewText': 'Great show from jikan-edge',
-                    'score': 9,
-                  },
-                ],
-                'pagination': {'hasNextPage': false},
-              }),
-              200,
-              headers: {'content-type': 'application/json; charset=utf-8'},
-            );
-          }
-          if (req.url.path.endsWith('/recommendations')) {
-            return http.Response(
-              jsonEncode({
-                'data': [
-                  {
-                    'entry': {
-                      'malId': 40882,
-                      'title': 'Dungeon Meshi',
-                      'imageUrl': 'https://cdn.myanimelist.net/images/anime/1/1.jpg',
-                    },
-                    'votes': 42,
-                  },
-                ],
-              }),
-              200,
-              headers: {'content-type': 'application/json; charset=utf-8'},
-            );
-          }
-          if (req.url.path.endsWith('/pictures')) {
-            return http.Response(
-              jsonEncode({'data': []}),
-              200,
-              headers: {'content-type': 'application/json; charset=utf-8'},
-            );
-          }
-          if (req.url.path.endsWith('/forum')) {
-            return http.Response(
-              jsonEncode({
-                'data': [
-                  {
-                    'malId': 77,
-                    'title': 'jikan-edge Forum Topic',
-                    'authorUsername': 'edge_user',
-                    'comments': 12,
-                  },
-                ],
-              }),
-              200,
-              headers: {'content-type': 'application/json; charset=utf-8'},
-            );
-          }
-          return http.Response(
-            jsonEncode({
-              'data': {
-                'malId': 52991,
-                'title': 'Frieren (jikan-edge)',
-                'synopsis': 'Loaded from jikan-edge full',
-                'score': 9.29,
-              },
-            }),
-            200,
-            headers: {'content-type': 'application/json; charset=utf-8'},
-          );
-        }),
-        source: source,
-        minInterval: Duration.zero,
-      );
-
-      // Fail if MAL HTML fallbacks are accidentally invoked while overridden.
-      JikanFallbacks.reviewsQuery = (_, __, ___,
-          {sort, filterCheck, preliminary, spoiler}) async {
-        throw StateError('MAL reviews should not run under jikan-edge override');
-      };
-      JikanFallbacks.forum = (_, __) async {
-        throw StateError('MAL forum should not run under jikan-edge override');
-      };
-
-      await source.setDebugOverride(DebugApiOverride.jikanEdge);
-
-      // Reviews
-      final feed = ReviewsFeed(id: 52991, category: 'anime');
-      addTearDown(feed.dispose);
-      await feed.start();
-      expect(feed.reviews, hasLength(1));
-      expect(feed.reviews.first.user?.username, 'edge_reviewer');
-
-      // Forums (jikan-edge)
-      final edgeForum =
-          await JikanApi().getAnimeForum(52991, AnimeForumFilter.all);
-      expect(edgeForum.data.single.title, 'jikan-edge Forum Topic');
-
-      // Details MalAnime + Recommendations
-      final detail = await JikanDetailSupplement.loadMalAnime('anime', 52991);
-      expect(detail.title, 'Frieren (jikan-edge)');
-      expect(detail.recommendations, hasLength(1));
-      expect(detail.recommendations!.first.animenode.title, 'Dungeon Meshi');
-
-      final fullRecs =
-          await JikanDetailSupplement.loadRecommendationsForFullPage('anime', 52991);
-      expect(fullRecs, hasLength(1));
-      expect((fullRecs.first['relatedNode'] as Map)['title'], 'Dungeon Meshi');
-
-      // Featured articles explicitly report unsupported under jikan-edge
-      await expectLater(
-        FeaturedArticles.load(52991, 'anime', 'Frieren'),
-        throwsStateError,
-      );
-
-      // Forums (Tenrai uses ?filter=episode)
-      await source.setDebugOverride(DebugApiOverride.tenrai);
-      final tenraiForum =
-          await JikanApi().getAnimeForum(52991, AnimeForumFilter.all);
-      expect(tenraiForum.data.single.title, 'Tenrai Ep 1 Discussion');
-      expect(tenraiUrls.single.queryParameters['filter'], 'episode');
     });
   });
 }
