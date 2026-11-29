@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_character.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_picture.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_anime_picture.dart' as jikan_pic;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_staff.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
@@ -25,7 +25,7 @@ class JikanDetailSupplement {
     final picsFuture = jikan
         .getAnimePictures(id, category: category)
         .then((r) => r.data)
-        .catchError((_) => <AnimePicture>[]);
+        .catchError((_) => <jikan_pic.Images>[]);
     final recsFuture = jikan
         .getRecommendations(id, category: category)
         .catchError((_) => <({int id, String title, String? imageUrl, int votes})>[]);
