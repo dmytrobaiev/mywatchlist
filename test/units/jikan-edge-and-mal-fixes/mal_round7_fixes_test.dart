@@ -287,6 +287,9 @@ void main() {
         busy: busy,
       );
 
+      final expectedAiring = airingText(entry, now, 'en')!;
+      expect(expectedAiring, contains('in 2 d 4 h'));
+
       await tester.pumpWidget(_app(SizedBox(
         width: 360,
         height: listRowExtent(DisplaySubType.spacious),
@@ -299,7 +302,7 @@ void main() {
           locale: 'en',
         ),
       )));
-      expect(find.textContaining('Ep. 11'), findsNothing);
+      expect(find.text(expectedAiring), findsNothing);
 
       await tester.pumpWidget(_app(SizedBox(
         width: 360,
@@ -313,7 +316,7 @@ void main() {
           locale: 'en',
         ),
       )));
-      expect(find.textContaining('Ep. 11'), findsOneWidget);
+      expect(find.text(expectedAiring), findsOneWidget);
     });
 
     test('editSwipeDismissSpeed raised to 1400 px/s', () {
