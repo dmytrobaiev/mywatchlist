@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/widgets/user/list/bulk/list_bulk.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
-import 'package:mywatchlist/widgets/user/list/cards/custom_entry_card.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
@@ -50,9 +48,6 @@ class UserListTab extends StatefulWidget {
   final UserListTabController controller;
   final UserListAdapter adapter;
   final ListDisplay display;
-
-  /// Layout of [DisplaySubType.custom], null falls back to comfortable rows.
-  final ContentCardProps? cardProfile;
   final EntryActions actions;
   final EntryCardStyle style;
 
@@ -67,7 +62,6 @@ class UserListTab extends StatefulWidget {
     required this.controller,
     required this.adapter,
     required this.display,
-    required this.cardProfile,
     required this.actions,
     required this.style,
     this.onClearFilters,
@@ -169,31 +163,21 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
         ),
       );
     } else {
-      final profile = display.subType == DisplaySubType.custom ? widget.cardProfile : null;
-      final subType = display.subType == DisplaySubType.custom && profile == null
-          ? DisplaySubType.comfortable
-          : display.subType;
       list = SliverFixedExtentList.builder(
-        itemExtent: profile != null ? profile.height + 8 : listRowExtent(subType),
+        itemExtent: listRowExtent(display.subType),
         itemCount: entries.length,
-        itemBuilder: (context, i) => pickable(entries[i], profile != null
-            ? CustomEntryCard(
-                key: ValueKey(entries[i].id),
-                props: profile,
-                entry: entries[i],
-                actions: widget.actions,
-                now: now,
-                locale: locale,
-              )
-            : EntryListTile(
-                key: ValueKey(entries[i].id),
-                entry: entries[i],
-                subType: subType,
-                actions: widget.actions,
-                style: widget.style,
-                now: now,
-                locale: locale,
-              )),
+        itemBuilder: (context, i) => pickable(
+          entries[i],
+          EntryListTile(
+            key: ValueKey(entries[i].id),
+            entry: entries[i],
+            subType: display.subType,
+            actions: widget.actions,
+            style: widget.style,
+            now: now,
+            locale: locale,
+          ),
+        ),
       );
     }
     return RefreshIndicator(
@@ -334,9 +318,7 @@ class _Skeleton extends StatelessWidget {
       );
     }
     final compact = display.subType == DisplaySubType.compact;
-    final extent = listRowExtent(display.subType == DisplaySubType.custom
-        ? DisplaySubType.comfortable
-        : display.subType);
+    final extent = listRowExtent(display.subType);
     return ShimmerColor(
       ListView.builder(
         primary: false,

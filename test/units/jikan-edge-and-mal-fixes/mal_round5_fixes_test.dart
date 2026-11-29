@@ -81,6 +81,10 @@ void main() {
       );
       expect(
         editSwipeFor(dy: 50, velocity: 800, expanded: true),
+        EditSwipe.collapse,
+      );
+      expect(
+        editSwipeFor(dy: 50, velocity: 1450, expanded: true),
         EditSwipe.dismiss,
       );
       expect(
@@ -275,7 +279,7 @@ void main() {
   });
 
   group('My List Comfortable compact countdown badge', () {
-    testWidgets('shows CompactAiringBadge on Comfortable List even with showAiringInfo false',
+    testWidgets('gates CompactAiringBadge on Comfortable List by showAiringInfo',
         (tester) async {
       final now = DateTime.utc(2026, 11, 27, 12, 0);
       final entry = ListEntryView(
@@ -305,6 +309,20 @@ void main() {
           subType: DisplaySubType.comfortable,
           actions: actions,
           style: const EntryCardStyle(showAiringInfo: false),
+          now: now,
+          locale: 'en',
+        ),
+      )));
+      expect(find.byType(CompactAiringBadge), findsNothing);
+
+      await tester.pumpWidget(_app(SizedBox(
+        width: 360,
+        height: listRowExtent(DisplaySubType.comfortable),
+        child: EntryListTile(
+          entry: entry,
+          subType: DisplaySubType.comfortable,
+          actions: actions,
+          style: const EntryCardStyle(showAiringInfo: true),
           now: now,
           locale: 'en',
         ),

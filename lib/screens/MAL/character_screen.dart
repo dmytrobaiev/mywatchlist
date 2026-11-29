@@ -13,6 +13,7 @@ import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
+import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/character_page.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
@@ -261,7 +262,9 @@ _Profile _profileFromData(Map<String, dynamic> data, bool isCharacter) {
   return _Profile(
     name: name,
     alternateName: alternate,
-    about: ((data['about'] as String?) ?? '').trim(),
+    about: ((data['about'] as String?) ?? '')
+        .replaceFirst(RegExp(r'\s*<div\s*$'), '')
+        .trim(),
     websiteUrl: websiteUrl,
     favorites: jikanInt(data['favorites']),
     image: _jpg(data['images'], fallbackImageUrl: jikanStr(data['imageUrl'] ?? data['image_url'])),
@@ -376,13 +379,23 @@ class _CharacterScreenState extends State<CharacterScreen> {
       });
     }
     try {
-      // Prefer MAL's own page so character spoiler wrappers AND person
-      // external `<a href>` / `Website:` links remain intact, falling back to Jikan.
-      _Profile? malProfile;
-      try {
-        malProfile = await _fromMal();
-      } catch (_) {}
-      final profile = malProfile ?? await _fromJikan();
+      final override =
+          JikanClient.instance.source?.debugOverride ?? DebugApiOverride.auto;
+      final _Profile profile;
+      if (override == DebugApiOverride.jikanEdge ||
+          override == DebugApiOverride.tenrai) {
+        profile = await _fromJikan();
+      } else if (override == DebugApiOverride.malHtml) {
+        profile = await _fromMal();
+      } else {
+        // Prefer MAL's own page so character spoiler wrappers AND person
+        // external `<a href>` / `Website:` links remain intact, falling back to Jikan.
+        _Profile? malProfile;
+        try {
+          malProfile = await _fromMal();
+        } catch (_) {}
+        profile = malProfile ?? await _fromJikan();
+      }
       _favoritesCache.addAll(profile.roleFavorites);
       if (!mounted) return;
       setState(() {

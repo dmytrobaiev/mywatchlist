@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/settings/prefs/card_profiles_section.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/select/select.dart';
 
 /// Settings page "List preferences" (DailyAL `ListPreferenceSettings`): which category and
-/// status tab the user list opens on, and the saved card layouts. UI only: every value lives
-/// in `PreferencesBloc`.
+/// status tab the user list opens on. UI only: every value lives in `PreferencesBloc`.
 class ListPreferenceSettingsPage extends StatelessWidget {
   const ListPreferenceSettingsPage({super.key});
 
@@ -40,7 +38,7 @@ class ListPreferenceSettingsPage extends StatelessWidget {
         ...PrefStatusLabels.options(statuses),
       ];
 
-  /// Puts back the defaults of this page (card layouts are kept: they are user content).
+  /// Puts back the defaults of this page.
   static void _reset(PreferencesBloc bloc) {
     const d = ListPreferences();
     bloc.add(ListPreferencesChanged((p) => p.copyWith(
@@ -88,7 +86,6 @@ class ListPreferenceSettingsPage extends StatelessWidget {
             ),
           ],
         ),
-        const CardProfilesSection(),
       ],
     );
   }

@@ -4,11 +4,9 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart';
 import 'package:mywatchlist/widgets/Anilist/list/anilist_list_look.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart' show ContentCardProps;
 import 'package:mywatchlist/widgets/Anilist/media/anilist_media_format.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/common/score_reveal.dart';
-import 'package:mywatchlist/widgets/user/list/cards/custom_entry_card.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart' show EntryGridCard;
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -32,9 +30,6 @@ class AnilistListTab extends StatefulWidget {
   final UserListTabController controller;
   final UserListAdapter adapter;
   final ListDisplay display;
-
-  /// Layout of [DisplaySubType.custom], null falls back to the standard rows.
-  final ContentCardProps? cardProfile;
   final EntryActions actions;
   final EntryCardStyle style;
 
@@ -49,7 +44,6 @@ class AnilistListTab extends StatefulWidget {
     required this.controller,
     required this.adapter,
     required this.display,
-    required this.cardProfile,
     required this.actions,
     required this.style,
     required this.dataOf,
@@ -114,7 +108,6 @@ class _AnilistListTabState extends State<AnilistListTab> with AutomaticKeepAlive
       );
     }
     final now = DateTime.now();
-    final locale = Localizations.localeOf(context).toString();
     final Widget list;
     if (display.isGrid) {
       list = SliverPadding(
@@ -133,26 +126,13 @@ class _AnilistListTabState extends State<AnilistListTab> with AutomaticKeepAlive
         ),
       );
     } else {
-      final profile = display.subType == DisplaySubType.custom ? widget.cardProfile : null;
       final compact = display.subType == DisplaySubType.compact;
       final scaler = MediaQuery.textScalerOf(context);
       list = SliverFixedExtentList.builder(
-        itemExtent: profile != null
-            ? profile.height + 8
-            : anilistRowExtent(compact: compact, scaler: scaler),
+        itemExtent: anilistRowExtent(compact: compact, scaler: scaler),
         itemCount: entries.length,
         itemBuilder: (context, i) {
           final e = entries[i];
-          if (profile != null) {
-            return CustomEntryCard(
-              key: ValueKey(e.id),
-              props: profile,
-              entry: e,
-              actions: widget.actions,
-              now: now,
-              locale: locale,
-            );
-          }
           final data = widget.dataOf(e);
           return AnilistEntryRow(
             key: ValueKey(e.id),

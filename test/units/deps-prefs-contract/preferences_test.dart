@@ -1,11 +1,8 @@
-import 'dart:ui' show Locale;
-
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mwl_commons/mwl_commons.dart' show LinkType;
 import 'package:mywatchlist/constants/constants.dart' show DisplayType, TabType, TitleLang;
-import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,19 +13,6 @@ Future<SharedPreferences> _prefs([Map<String, Object> values = const {}]) async 
 
 /// A value different from the default in every field of every group.
 AppPreferences _customized() {
-  const card = ContentCardProps(
-    id: 'compact',
-    profileName: 'Compact',
-    height: 96,
-    fields: [
-      CustomizableField(
-          type: CustomizableFieldType.title, position: FieldPosition(top: 10, left: 80)),
-      CustomizableField(
-          type: CustomizableFieldType.genre,
-          position: FieldPosition(bottom: 4, right: 4),
-          hidden: true),
-    ],
-  );
   final animeTabs = ContentPreferences.defaultAnimeTabs.reversed
       .map((t) => t.tabType == TabType.News ? t.copyWith(visible: false) : t)
       .toList();
@@ -72,7 +56,6 @@ AppPreferences _customized() {
       defaultCategory: ListCategory.manga,
       defaultAnimeTab: 'completed',
       defaultMangaTab: 'reading',
-      cardProfiles: [card],
     ),
     notifications: NotificationPreferences(
       subscribedAt: DateTime.utc(2026, 10, 27, 8, 30),
@@ -126,7 +109,6 @@ void main() {
       expect(reread, custom);
       expect(reread.content.visibleTabs(manga: false), isNot(contains(TabType.News)));
       expect(reread.content.animeTabs.first.tabType, TabType.More_Info);
-      expect(reread.list.cardProfile('compact')?.fields.last.hidden, isTrue);
       expect(reread.notifications.subscribedAt, DateTime.utc(2026, 10, 27, 8, 30));
     });
 
@@ -244,37 +226,5 @@ void main() {
       expect(prefs.list, const ListPreferences());
       expect(prefs.notifications.subscribedAt, isNull);
     });
-
-    test('DailyAL card fields (title/description keys) are read', () {
-      final card = ContentCardProps.fromJson({
-        'id': 'dal',
-        'profileName': 'DAL',
-        'height': 140,
-        'fields': [
-          {
-            'type': 3,
-            'title': 'Mean Score',
-            'description': 'Mean score of the item',
-            'position': {'top': 5, 'left': 100},
-          },
-          {'type': 999, 'position': {}},
-        ],
-      });
-      expect(card.height, 140.0);
-      expect(card.fields, [
-        const CustomizableField(
-            type: CustomizableFieldType.mean_score, position: FieldPosition(top: 5, left: 100)),
-      ]);
-    });
-  });
-
-  test('every card field has a localized label and description', () async {
-    await S.load(const Locale('en'));
-    for (final type in CustomizableFieldType.values) {
-      expect(type.label, isNotEmpty);
-      expect(type.description, isNotEmpty);
-    }
-    expect(ContentCardProps.defaultObject().fields.map((f) => f.type).toSet(),
-        hasLength(CustomizableFieldType.values.length - 1)); // list_status is opt-in
   });
 }

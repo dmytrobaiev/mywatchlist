@@ -4,7 +4,9 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_animeuserupdate.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
+import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/widgets/MAL/home/animecardbar.dart';
 import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
@@ -47,13 +49,35 @@ class UserUpdatesPage extends StatefulWidget {
 class _UserUpdatesPageState extends State<UserUpdatesPage> with AutomaticKeepAliveClientMixin {
   late Future<AnimeUserUpdatesResponse> _updates = _fetch();
 
+  static const Duration _malTimeout = Duration(seconds: 6);
+
   Future<AnimeUserUpdatesResponse> _fetch() async {
-    // Prefer direct on-device MAL `/stats?m=all` for live second-level
-    // freshness (jikan-edge caches `/userupdates` at the edge for hours).
-    try {
-      return await JikanFallbacks.userUpdates(widget.id, widget.category, 1);
-    } catch (_) {
+    final override =
+        JikanClient.instance.source?.debugOverride ?? DebugApiOverride.auto;
+    if (override == DebugApiOverride.jikanEdge ||
+        override == DebugApiOverride.tenrai) {
       return JikanApi.getAnimeUserUpdates(widget.id, category: widget.category);
+    }
+    if (override == DebugApiOverride.malHtml) {
+      return JikanFallbacks.userUpdates(widget.id, widget.category, 1)
+          .timeout(_malTimeout);
+    }
+    // Prefer direct on-device MAL `/stats?m=all` for live second-level
+    // freshness, with a bounded timeout and Jikan fallback on error OR empty
+    // list (e.g. when MAL returns an anti-bot/challenge page).
+    AnimeUserUpdatesResponse? malResult;
+    try {
+      malResult = await JikanFallbacks.userUpdates(
+              widget.id, widget.category, 1)
+          .timeout(_malTimeout);
+      if (malResult.data.isNotEmpty) return malResult;
+    } catch (_) {}
+    try {
+      return await JikanApi.getAnimeUserUpdates(widget.id,
+          category: widget.category);
+    } catch (_) {
+      if (malResult != null) return malResult;
+      rethrow;
     }
   }
 

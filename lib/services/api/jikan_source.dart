@@ -18,6 +18,27 @@ enum DataSource {
       };
 }
 
+/// Debug-only API source override selectable from Settings > Data sources.
+///
+/// Always [DebugApiOverride.auto] in release builds so production fetch order
+/// never changes.
+enum DebugApiOverride {
+  auto,
+  jikanEdge,
+  tenrai,
+  malHtml;
+
+  String get label => switch (this) {
+        DebugApiOverride.auto => 'Auto (Default)',
+        DebugApiOverride.jikanEdge => 'jikan-edge',
+        DebugApiOverride.tenrai => 'Tenrai',
+        DebugApiOverride.malHtml => 'MAL HTML',
+      };
+
+  static DebugApiOverride byName(String? name) =>
+      values.where((v) => v.name == name).firstOrNull ?? DebugApiOverride.auto;
+}
+
 /// How long Jikan stays muted after it did not answer (settings choices).
 enum JikanMuteDuration {
   oneDay(Duration(days: 1)),
@@ -86,6 +107,7 @@ class JikanSource extends ChangeNotifier {
   static const String mutedUntilKey = 'data_source_jikan_muted_until_v1';
   static const String mutedSinceKey = 'data_source_jikan_muted_since_v1';
   static const String muteDurationKey = 'data_source_jikan_mute_duration_v1';
+  static const String debugOverrideKey = 'debug_api_override_v1';
 
   final TenraiClient? _tenrai;
   final Future<bool> Function()? _probe;
@@ -104,12 +126,32 @@ class JikanSource extends ChangeNotifier {
   DateTime? _mutedUntil;
   DateTime? _mutedSince;
   JikanMuteDuration _muteDuration = JikanMuteDuration.fallback;
+  DebugApiOverride _debugOverride = DebugApiOverride.auto;
   bool _probing = false;
 
   TenraiClient get tenrai => _tenrai ?? TenraiClient.instance;
 
+  /// Debug-only override; always [DebugApiOverride.auto] in release builds.
+  DebugApiOverride get debugOverride =>
+      kDebugMode ? _debugOverride : DebugApiOverride.auto;
+
+  /// True when a debug API override other than [DebugApiOverride.auto] is active.
+  bool get isDebugOverridden => debugOverride != DebugApiOverride.auto;
+
+  /// True when debug mode forces MAL HTML directly.
+  bool get preferMalHtml => debugOverride == DebugApiOverride.malHtml;
+
+  /// True when debug mode forces `jikan-edge` or `Tenrai` directly.
+  bool get preferJikanOrTenrai =>
+      debugOverride == DebugApiOverride.jikanEdge ||
+      debugOverride == DebugApiOverride.tenrai;
+
   /// The server every Jikan-shaped request goes to.
-  DataSource get active => _active;
+  DataSource get active => switch (debugOverride) {
+        DebugApiOverride.jikanEdge => DataSource.jikan,
+        DebugApiOverride.tenrai => DataSource.tenrai,
+        DebugApiOverride.auto || DebugApiOverride.malHtml => _active,
+      };
 
   /// True while a probe (launch or [testAgain]) is running.
   bool get probing => _probing;
@@ -142,6 +184,9 @@ class JikanSource extends ChangeNotifier {
       _muteDuration = JikanMuteDuration.byName(prefs.getString(muteDurationKey));
       _mutedUntil = _readDate(prefs, mutedUntilKey);
       _mutedSince = _readDate(prefs, mutedSinceKey);
+      _debugOverride = kDebugMode
+          ? DebugApiOverride.byName(prefs.getString(debugOverrideKey))
+          : DebugApiOverride.auto;
       if (jikanMuted) {
         _active = DataSource.tenrai;
       } else {
@@ -173,6 +218,20 @@ class JikanSource extends ChangeNotifier {
     if (prefs == null) return;
     await prefs.setString(muteDurationKey, duration.name);
     await _saveMute();
+  }
+
+  /// Sets and persists the debug-only API override (no-op in release builds).
+  Future<void> setDebugOverride(DebugApiOverride mode) async {
+    if (!kDebugMode || _debugOverride == mode) return;
+    _debugOverride = mode;
+    notifyListeners();
+    final prefs = _prefs;
+    if (prefs == null) return;
+    if (mode == DebugApiOverride.auto) {
+      await prefs.remove(debugOverrideKey);
+    } else {
+      await prefs.setString(debugOverrideKey, mode.name);
+    }
   }
 
   /// Jikan failed at the network level: Tenrai becomes the source and Jikan

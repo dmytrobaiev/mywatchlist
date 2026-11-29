@@ -145,14 +145,13 @@ class ListDisplay {
   /// [DisplayType.list_vert] or [DisplayType.grid].
   final DisplayType type;
 
-  /// List: compact, comfortable, spacious or custom ([cardProfileId]).
+  /// List: compact, comfortable or spacious.
   /// Grid: compact, comfortable or cover_only_grid.
   final DisplaySubType subType;
   final int gridColumns;
   final double gridHeight;
   final bool saveHeightPerLayout;
   final Map<DisplaySubType, double> gridHeights;
-  final String? cardProfileId;
 
   static const int minColumns = 2;
   static const int maxColumns = 6;
@@ -166,7 +165,6 @@ class ListDisplay {
     this.gridHeight = 250,
     this.saveHeightPerLayout = true,
     this.gridHeights = const {},
-    this.cardProfileId,
   });
 
   bool get isGrid => type == DisplayType.grid;
@@ -193,14 +191,13 @@ class ListDisplay {
 
   /// Switches the active grid density, loading its saved height when
   /// [saveHeightPerLayout] is enabled.
-  ListDisplay withSubType(DisplaySubType next, {bool clearCardProfile = false}) {
+  ListDisplay withSubType(DisplaySubType next) {
     final nextHeight = saveHeightPerLayout
         ? (gridHeights[next] ?? gridHeight).clamp(minGridHeight, maxGridHeight)
         : gridHeight;
     return copyWith(
       subType: next,
       gridHeight: nextHeight,
-      clearCardProfile: clearCardProfile,
     );
   }
 
@@ -211,8 +208,6 @@ class ListDisplay {
     double? gridHeight,
     bool? saveHeightPerLayout,
     Map<DisplaySubType, double>? gridHeights,
-    String? cardProfileId,
-    bool clearCardProfile = false,
   }) =>
       ListDisplay(
         type: type ?? this.type,
@@ -221,16 +216,12 @@ class ListDisplay {
         gridHeight: gridHeight ?? this.gridHeight,
         saveHeightPerLayout: saveHeightPerLayout ?? this.saveHeightPerLayout,
         gridHeights: gridHeights ?? this.gridHeights,
-        cardProfileId: clearCardProfile ? null : (cardProfileId ?? this.cardProfileId),
       );
 
   /// Same display with a sub type that exists for its type.
   ListDisplay normalized() {
     final allowed = subTypesFor(type);
-    var display = allowed.contains(subType) ? this : withSubType(DisplaySubType.comfortable);
-    if (display.subType != DisplaySubType.custom && display.cardProfileId != null) {
-      display = display.copyWith(clearCardProfile: true);
-    }
+    final display = allowed.contains(subType) ? this : withSubType(DisplaySubType.comfortable);
     final cleanedHeights = <DisplaySubType, double>{
       for (final e in display.gridHeights.entries)
         e.key: e.value.clamp(minGridHeight, maxGridHeight),
@@ -248,7 +239,6 @@ class ListDisplay {
           DisplaySubType.comfortable,
           DisplaySubType.compact,
           DisplaySubType.spacious,
-          DisplaySubType.custom,
         ];
 
   Map<String, dynamic> toJson() => {
@@ -259,7 +249,6 @@ class ListDisplay {
         'saveHeightPerLayout': saveHeightPerLayout,
         if (gridHeights.isNotEmpty)
           'gridHeights': {for (final e in gridHeights.entries) e.key.name: e.value},
-        'cardProfileId': cardProfileId,
       };
 
   static ListDisplay fromJson(Object? json, {ListDisplay fallback = const ListDisplay()}) {
@@ -293,7 +282,6 @@ class ListDisplay {
           ? json['saveHeightPerLayout'] as bool
           : fallback.saveHeightPerLayout,
       gridHeights: heights,
-      cardProfileId: json['cardProfileId'] is String ? json['cardProfileId'] as String : null,
     ).normalized();
   }
 
@@ -313,8 +301,7 @@ class ListDisplay {
       other.gridColumns == gridColumns &&
       other.gridHeight == gridHeight &&
       other.saveHeightPerLayout == saveHeightPerLayout &&
-      _sameHeights(other.gridHeights, gridHeights) &&
-      other.cardProfileId == cardProfileId;
+      _sameHeights(other.gridHeights, gridHeights);
 
   @override
   int get hashCode => Object.hash(
@@ -324,7 +311,6 @@ class ListDisplay {
         gridHeight,
         saveHeightPerLayout,
         Object.hashAllUnordered(gridHeights.entries.map((e) => Object.hash(e.key, e.value))),
-        cardProfileId,
       );
 }
 
@@ -397,22 +383,11 @@ class ListSortFilterOptions {
   /// Display types the list supports; empty hides the Display tab.
   final List<DisplayType> displayTypes;
 
-  /// Custom card layouts (id → name) offered in list mode, read each time
-  /// the Display tab builds (so layouts made in the editor show up at once).
-  final List<SelectOption<String>> Function() cardProfiles;
-
-  /// Opens the custom card editor; null hides the button.
-  final Future<void> Function(BuildContext context)? onManageCards;
-
   const ListSortFilterOptions({
     required this.sorts,
     this.facets = const [],
     this.displayTypes = const [DisplayType.list_vert, DisplayType.grid],
-    this.cardProfiles = _noProfiles,
-    this.onManageCards,
   });
-
-  static List<SelectOption<String>> _noProfiles() => const [];
 }
 
 /// Tab the sheet opens on.
@@ -529,24 +504,6 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
                         options: widget.options,
                         display: _value.display,
                         onChanged: (d) => setState(() => _value = _value.copyWith(display: d)),
-                        onManageCards: widget.options.onManageCards == null
-                            ? null
-                            : () async {
-                                await widget.options.onManageCards!(context);
-                                if (!mounted) return;
-                                // A deleted layout can no longer be the selected one.
-                                final ids = widget.options.cardProfiles().map((p) => p.value);
-                                setState(() {
-                                  final d = _value.display;
-                                  if (d.subType == DisplaySubType.custom &&
-                                      !ids.contains(d.cardProfileId)) {
-                                    _value = _value.copyWith(
-                                        display: d.copyWith(
-                                            subType: DisplaySubType.comfortable,
-                                            clearCardProfile: true));
-                                  }
-                                });
-                              },
                       ),
                   },
               ],
@@ -737,13 +694,11 @@ class _DisplayTab extends StatelessWidget {
   final ListSortFilterOptions options;
   final ListDisplay display;
   final ValueChanged<ListDisplay> onChanged;
-  final VoidCallback? onManageCards;
 
   const _DisplayTab({
     required this.options,
     required this.display,
     required this.onChanged,
-    required this.onManageCards,
   });
 
   String _subTypeLabel(DisplaySubType t) => switch (t) {
@@ -751,18 +706,13 @@ class _DisplayTab extends StatelessWidget {
         DisplaySubType.compact => S.current.UserList_Compact,
         DisplaySubType.spacious => S.current.UserList_Spacious,
         DisplaySubType.cover_only_grid => S.current.UserList_Cover_Only,
-        DisplaySubType.custom => S.current.UserList_Custom_Card,
       };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final types = options.displayTypes;
-    final subTypes = ListDisplay.subTypesFor(display.type)
-        .where((t) => t != DisplaySubType.custom)
-        .toList();
-    final profiles = options.cardProfiles();
-    final showCustom = !display.isGrid && (profiles.isNotEmpty || onManageCards != null);
+    final subTypes = ListDisplay.subTypesFor(display.type);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
       children: [
@@ -799,42 +749,10 @@ class _DisplayTab extends StatelessWidget {
               ChoiceChip(
                 label: Text(_subTypeLabel(t)),
                 selected: display.subType == t,
-                onSelected: (_) => onChanged(display.withSubType(t, clearCardProfile: true)),
+                onSelected: (_) => onChanged(display.withSubType(t)),
               ),
           ],
         ),
-        if (showCustom) ...[
-          const SizedBox(height: 20),
-          Text(S.current.UserList_Custom_Cards, style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          if (profiles.isEmpty)
-            Text(S.current.UserList_Custom_Cards_Empty,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final p in profiles)
-                ChoiceChip(
-                  label: Text(p.label),
-                  selected: display.subType == DisplaySubType.custom &&
-                      display.cardProfileId == p.value,
-                  onSelected: (_) => onChanged(display.copyWith(
-                      subType: DisplaySubType.custom, cardProfileId: p.value)),
-                ),
-            ],
-          ),
-          if (onManageCards != null)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                onPressed: onManageCards,
-                icon: const Icon(Icons.dashboard_customize_outlined, size: 18),
-                label: Text(S.current.UserList_Manage_Cards),
-              ),
-            ),
-        ],
         if (display.isGrid) ...[
           const SizedBox(height: 20),
           Text(S.current.UserList_Grid_Columns(display.gridColumns),

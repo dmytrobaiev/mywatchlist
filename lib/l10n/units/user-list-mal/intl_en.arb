@@ -6,7 +6,6 @@
   "UserList_Apply": "Apply",
   "UserList_Reset": "Reset",
   "UserList_Save": "Save",
-  "UserList_Delete": "Delete",
   "UserList_Clear": "Clear",
   "UserList_Retry": "Retry",
   "UserList_Sort": "Sort",
@@ -33,10 +32,6 @@
   "UserList_Compact": "Compact",
   "UserList_Spacious": "Spacious",
   "UserList_Cover_Only": "Cover only",
-  "UserList_Custom_Card": "Custom card",
-  "UserList_Custom_Cards": "Custom cards",
-  "UserList_Custom_Cards_Empty": "No custom card yet. Create one to choose what each row shows and where.",
-  "UserList_Manage_Cards": "Edit custom cards",
   "UserList_Grid_Columns": "Columns: {count}",
   "@UserList_Grid_Columns": {
     "placeholders": {
@@ -53,32 +48,6 @@
       }
     }
   },
-  "UserList_New_Card": "New card",
-  "UserList_Untitled_Card": "Untitled card",
-  "UserList_Delete_Card": "Delete card",
-  "UserList_Delete_Card_Confirm": "Delete this custom card? Lists that use it go back to the comfortable style.",
-  "UserList_Edit_Card": "Edit card",
-  "UserList_Card_Name": "Card name",
-  "UserList_Card_Height": "Height: {height}",
-  "@UserList_Card_Height": {
-    "placeholders": {
-      "height": {
-        "type": "int"
-      }
-    }
-  },
-  "UserList_Drag_Hint": "Drag the selected field or use the arrows to move it.",
-  "UserList_Move_Up": "Move up",
-  "UserList_Move_Down": "Move down",
-  "UserList_Move_Left": "Move left",
-  "UserList_Move_Right": "Move right",
-  "UserList_Show_Field": "Show",
-  "UserList_Hide_Field": "Hide",
-  "UserList_Bring_Forward": "Bring forward",
-  "UserList_Send_Backward": "Send backward",
-  "UserList_Discard_Changes": "Discard your changes?",
-  "UserList_Discard": "Discard",
-  "UserList_Sample_Title": "Sample title",
   "UserList_Edit_Entry": "Edit",
   "UserList_Plus_One": "Add one",
   "UserList_Minus_One": "Remove one",

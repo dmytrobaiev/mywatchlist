@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
@@ -8,7 +10,17 @@ import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
 class AnimePictures extends StatelessWidget {
   static const double stripHeight = 220;
+  static const double _minStripHeight = 160;
+  static const double _horizontalPadding = 15;
   static const double _fallbackWidth = 155;
+
+  /// Responsive strip height so 16:9 landscape pictures fit inside the screen's
+  /// horizontal padding (`_horizontalPadding` on both sides) without clipping
+  /// at the default scroll position, while wider screens cap at [stripHeight].
+  static double stripHeightFor(double screenWidth) =>
+      math.min(stripHeight, (screenWidth - _horizontalPadding * 2) * 9 / 16)
+          .clamp(_minStripHeight, stripHeight)
+          .toDouble();
 
   final List<Picture> pictures;
   const AnimePictures({super.key, required this.pictures});
@@ -17,6 +29,7 @@ class AnimePictures extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    final height = stripHeightFor(MediaQuery.sizeOf(context).width);
     final radius = BorderRadius.circular(10);
 
     final urls = <String>[];
@@ -34,7 +47,7 @@ class AnimePictures extends StatelessWidget {
       final urlIndex = indexMap[index];
       final placeholder = SizedBox(
         width: _fallbackWidth,
-        height: stripHeight,
+        height: height,
         child: ShimmerColor(
           DecoratedBox(
             decoration: BoxDecoration(
@@ -46,7 +59,7 @@ class AnimePictures extends StatelessWidget {
       );
       final errorBox = SizedBox(
         width: _fallbackWidth,
-        height: stripHeight,
+        height: height,
         child: ImagePlaceholder(radius: radius),
       );
 
@@ -55,11 +68,11 @@ class AnimePictures extends StatelessWidget {
           : Image(
               image: AppImage.provider(
                 url,
-                logicalHeight: stripHeight,
+                logicalHeight: height,
                 devicePixelRatio: dpr,
                 fit: BoxFit.contain,
               ),
-              height: stripHeight,
+              height: height,
               fit: BoxFit.fitHeight,
               frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
                 if (wasSynchronouslyLoaded || frame != null) return child;
@@ -83,11 +96,14 @@ class AnimePictures extends StatelessWidget {
     }
 
     return SizedBox(
-      height: stripHeight + 16,
+      height: height + 16,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: pictures.length,
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+        padding: const EdgeInsets.symmetric(
+          horizontal: _horizontalPadding,
+          vertical: 8,
+        ),
         separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (context, index) => pictureTile(index),
       ),

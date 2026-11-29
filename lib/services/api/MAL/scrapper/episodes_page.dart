@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/services/api/jikan_source.dart';
 
 /// One episode of an anime, as listed on MyAnimeList's episode page
 /// (`/anime/{id}/_/episode`) and completed with Jikan's filler / recap flags.
@@ -139,15 +141,20 @@ class MalEpisodesPage {
   /// Whether Jikan reported a next page for `animeId:page` (jikan-edge omits total/lastPage).
   static final Map<String, bool> _jikanHasNext = {};
 
+  /// Empties cached episode pages (e.g. when switching debug API source).
+  static void clearCache() {
+    _cache.clear();
+    _jikanLastPage.clear();
+    _jikanHasNext.clear();
+  }
+
   /// Restores the real network access and empties the cache (tests).
   @visibleForTesting
   static void reset() {
     fetch = _fetch;
     jikanPage = _jikanPage;
     parseInline = false;
-    _cache.clear();
-    _jikanLastPage.clear();
-    _jikanHasNext.clear();
+    clearCache();
   }
 
   /// Page of [animeId] starting at [offset]. Throws only when neither MAL nor
@@ -157,7 +164,26 @@ class MalEpisodesPage {
     final cached = _cache[key];
     if (cached != null) return cached;
 
-    final jikan = _flags(animeId, offset ~/ pageSize + 1);
+    final override =
+        JikanClient.instance.source?.debugOverride ?? DebugApiOverride.auto;
+    final pageNum = offset ~/ pageSize + 1;
+
+    if (override == DebugApiOverride.jikanEdge ||
+        override == DebugApiOverride.tenrai) {
+      final list = await jikanPage(animeId, pageNum);
+      final page = _fromJikan(
+        list,
+        offset,
+        lastPage: _jikanLastPage[animeId],
+        hasNextPage: _jikanHasNext['$animeId:$pageNum'],
+      );
+      if (_cache.length >= 12) _cache.remove(_cache.keys.first);
+      return _cache[key] = page;
+    }
+
+    final jikan = override == DebugApiOverride.malHtml
+        ? Future<List<AnimeEpisode>?>.value(null)
+        : _flags(animeId, pageNum);
     EpisodesPage? page;
     Object? error;
     try {
@@ -172,7 +198,6 @@ class MalEpisodesPage {
     final extra = await jikan;
     if (page == null) {
       if (extra != null && extra.isNotEmpty) {
-        final pageNum = offset ~/ pageSize + 1;
         page = _fromJikan(
           extra,
           offset,

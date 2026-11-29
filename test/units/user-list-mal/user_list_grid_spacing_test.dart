@@ -49,7 +49,6 @@ Future<UserListTabController> _pumpTab(
         controller: controller,
         adapter: adapter,
         display: display,
-        cardProfile: null,
         actions: EntryActions(
           onOpen: (_) {},
           onEdit: (_) {},

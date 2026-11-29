@@ -11,7 +11,7 @@ const double editSwipeSpeed = 500;
 /// Stronger downward pull/flick thresholds that dismiss the sheet directly
 /// even while expanded ("More options" open).
 const double editSwipeDismissDistance = 180;
-const double editSwipeDismissSpeed = 700;
+const double editSwipeDismissSpeed = 1400;
 
 /// Decides what a finished vertical drag does: up expands "More options";
 /// down collapses them (or closes directly on a strong downward pull/flick),

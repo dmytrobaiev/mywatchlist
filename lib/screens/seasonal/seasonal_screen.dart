@@ -457,15 +457,12 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
         )
       else
         SliverFixedExtentList.builder(
-          itemExtent: listRowExtent(
-              display.subType == DisplaySubType.custom ? DisplaySubType.comfortable : display.subType),
+          itemExtent: listRowExtent(display.subType),
           itemCount: visible.length,
           itemBuilder: (context, i) => EntryListTile(
             key: ValueKey(visible[i].id),
             entry: visible[i],
-            subType: display.subType == DisplaySubType.custom
-                ? DisplaySubType.comfortable
-                : display.subType,
+            subType: display.subType,
             actions: _actions,
             style: style,
             now: now,
@@ -484,9 +481,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
       ),
     );
     if (!_settings.display.isGrid) {
-      final subType = _settings.display.subType == DisplaySubType.custom
-          ? DisplaySubType.comfortable
-          : _settings.display.subType;
+      final subType = _settings.display.subType;
       return SliverFixedExtentList.builder(
         itemExtent: listRowExtent(subType),
         itemCount: 6,

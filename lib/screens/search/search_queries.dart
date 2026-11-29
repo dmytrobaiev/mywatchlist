@@ -64,6 +64,7 @@ sealed class SpecialQuery {
     required bool wasSpecialTag,
   }) {
     if (!wasSpecialTag || !prev.startsWith('#') || prev.length <= 1) return null;
+    if (next.isEmpty) return null;
     if (next.length >= prev.length || !prev.startsWith(next)) return null;
     final atIndex = prev.lastIndexOf('@');
     if (atIndex > 1) {

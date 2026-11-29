@@ -15,7 +15,6 @@
   "Prefs_Sec_Adding": "Adding to your list",
   "Prefs_Sec_Sections": "Page sections",
   "Prefs_Sec_List_Opening": "When the list opens",
-  "Prefs_Sec_Cards": "Custom card layouts",
   "Prefs_Title_Lang": "Title language",
   "Prefs_Title_Lang_Desc": "Title shown for every anime and manga",
   "Prefs_Title_Romaji": "Romaji",
@@ -134,50 +133,5 @@
   "Prefs_List_Anime_Tab": "Anime status tab",
   "Prefs_List_Anime_Tab_Desc": "Status tab opened first in your anime list",
   "Prefs_List_Manga_Tab": "Manga status tab",
-  "Prefs_List_Manga_Tab_Desc": "Status tab opened first in your manga list",
-  "Prefs_Cards_Desc": "Saved card layouts for the list view of your anime and manga.",
-  "Prefs_Cards_Empty": "No custom layout yet. The built-in views are used.",
-  "Prefs_Cards_New": "New layout",
-  "Prefs_Cards_Default_Name": "Layout {number}",
-  "@Prefs_Cards_Default_Name": {
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
-  "Prefs_Cards_Name": "Layout name",
-  "Prefs_Cards_Save": "Save",
-  "Prefs_Cards_Rename": "Rename",
-  "Prefs_Cards_Duplicate": "Duplicate",
-  "Prefs_Cards_Delete": "Delete",
-  "Prefs_Cards_Delete_Title": "Delete “{name}”?",
-  "@Prefs_Cards_Delete_Title": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "Prefs_Cards_Delete_Body": "This layout will be removed from your preferences.",
-  "Prefs_Cards_Copy_Suffix": "{name} (copy)",
-  "@Prefs_Cards_Copy_Suffix": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "Prefs_Cards_Summary": "{count, plural, =0{No field shown} =1{1 field shown} other{{count} fields shown}}, {height} px high",
-  "@Prefs_Cards_Summary": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "height": {
-        "type": "int"
-      }
-    }
-  },
-  "Prefs_Cards_Actions": "Layout actions"
+  "Prefs_List_Manga_Tab_Desc": "Status tab opened first in your manga list"
 }

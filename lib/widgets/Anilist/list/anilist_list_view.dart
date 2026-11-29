@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType;
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
@@ -12,8 +12,6 @@ import 'package:mywatchlist/widgets/Anilist/list/anilist_bulk_edit.dart';
 import 'package:mywatchlist/widgets/Anilist/list/anilist_list_tab.dart';
 import 'package:mywatchlist/widgets/Anilist/list/anilist_sections.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
-import 'package:mywatchlist/widgets/common/select/select_option.dart';
-import 'package:mywatchlist/widgets/user/list/card_layout_editor.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
@@ -319,13 +317,6 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
       options: ListSortFilterOptions(
         sorts: _adapter.sortOptions(_category),
         facets: facetsFor(visible?.loaded ?? const [], isAnime: _isAnime),
-        cardProfiles: () => [
-          for (final p in Preferences.list.cardProfiles)
-            SelectOption(
-                p.id, p.profileName.isEmpty ? S.current.UserList_Untitled_Card : p.profileName),
-        ],
-        onManageCards: (context) => openCardLayouts(context,
-            sample: visible == null || visible.entries.isEmpty ? null : visible.entries.first),
       ),
     );
     if (result != null && mounted && result != _current) _applySettings(result);
@@ -487,17 +478,6 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
     return EntryCardStyle.fromPreferences(general, showStatus: showStatus);
   }
 
-  ContentCardProps? _cardProfile(BuildContext context, String? id) {
-    if (id == null) return null;
-    ListPreferences list;
-    try {
-      list = context.select((PreferencesBloc b) => b.state.list);
-    } on ProviderNotFoundException {
-      list = Preferences.list;
-    }
-    return list.cardProfile(id);
-  }
-
   Widget _categorySwitch() => SegmentedButton<String>(
         segments: [
           for (final c in _categories)
@@ -582,9 +562,6 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
   Widget _body(BuildContext context, List<AnilistSection> sections, TabController tabs) {
     final settings = _current;
     final display = settings.display;
-    final profile = display.subType == DisplaySubType.custom
-        ? _cardProfile(context, display.cardProfileId)
-        : null;
     return TabBarView(
       key: ValueKey('al-tabs-$_category-${sections.length}'),
       controller: tabs,
@@ -595,7 +572,6 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
             controller: _tabFor(_category, section).controller,
             adapter: _tabFor(_category, section).adapter,
             display: display,
-            cardProfile: profile,
             actions: _actions,
             style: _style(context, showStatus: !section.isStatus),
             dataOf: _rowData,

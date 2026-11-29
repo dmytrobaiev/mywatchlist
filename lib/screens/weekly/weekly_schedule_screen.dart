@@ -219,8 +219,7 @@ class _DayList extends StatelessWidget {
     );
     final now = DateTime.now();
     final locale = Localizations.localeOf(context).toString();
-    final subType =
-        display.subType == DisplaySubType.custom ? DisplaySubType.comfortable : display.subType;
+    final subType = display.subType;
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: CustomScrollView(

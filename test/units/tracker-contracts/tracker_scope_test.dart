@@ -35,7 +35,7 @@ void main() {
       expect(TrackerScope.isTrackerField(PreferencesStore.keyGeneral, 'preferredTitle'), isTrue);
       expect(TrackerScope.isTrackerField(PreferencesStore.keyGeneral, 'keepPagesInMemory'), isFalse);
       expect(TrackerScope.isTrackerField(PreferencesStore.keyContent, 'timezone'), isFalse);
-      expect(TrackerScope.isTrackerField(PreferencesStore.keyList, 'cardProfiles'), isTrue);
+      expect(TrackerScope.isTrackerField(PreferencesStore.keyList, 'defaultCategory'), isTrue);
       expect(TrackerScope.isTrackerField(PreferencesStore.keyNotifications, 'watchingList'),
           isFalse);
     });

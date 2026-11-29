@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -336,6 +338,70 @@ Future<void> _restorePortraitOrientation() async {
   }));
 }
 
+/// Pure helpers & tuning constants for the minimal embedded video overlay.
+class VideoPlayerOverlayMath {
+  VideoPlayerOverlayMath._();
+
+  /// Seconds spanned by a full player-width horizontal drag (reduced from the
+  /// package default 120 s for finer control on mobile screens).
+  static const double seekWidthSeconds = 60.0;
+
+  /// Seconds jumped by a left/right double-tap.
+  static const double doubleTapSeekSeconds = 10.0;
+
+  static double computeDragDelta({
+    required double dx,
+    required double width,
+  }) {
+    if (width <= 0) return 0;
+    return (dx / width) * seekWidthSeconds;
+  }
+
+  static String formatTimestamp(Duration duration) {
+    final total = math.max(0, duration.inSeconds);
+    final h = total ~/ 3600;
+    final m = ((total % 3600) ~/ 60).toString().padLeft(2, '0');
+    final s = (total % 60).toString().padLeft(2, '0');
+    return h > 0 ? '$h:$m:$s' : '$m:$s';
+  }
+
+  static String formatSeekDelta(double deltaSeconds) {
+    final abs = deltaSeconds.abs().round();
+    final sign = deltaSeconds >= 0 ? '+' : '-';
+    final m = abs ~/ 60;
+    final s = abs % 60;
+    return m > 0 ? '$sign$m:${s.toString().padLeft(2, '0')}' : '$sign${s}s';
+  }
+}
+
+/// Extra CSS selectors injected into the WebView to hide native player chrome
+/// during pause, unpause, buffering, and seeking.
+const Set<PlayerElement> _hiddenNativeChromeElements = {
+  PlayerElement.custom(
+    '.ytp-chrome-top, '
+    '.ytp-chrome-bottom, '
+    '.ytp-gradient-top, '
+    '.ytp-gradient-bottom, '
+    '.ytp-bezel, '
+    '.ytp-bezel-text-wrapper, '
+    '.ytp-cued-thumbnail-overlay, '
+    '.ytp-large-play-button, '
+    '.ytp-spinner, '
+    '.ytp-paid-content-overlay, '
+    '.ytp-show-cards-title, '
+    '.ytp-title, '
+    '.ytp-pause-overlay, '
+    '.ytp-pause-overlay-container, '
+    '.ytp-ce-element, '
+    '.ytp-endscreen-content, '
+    '.ytm-player-controls, '
+    '.player-controls-top, '
+    '.player-controls-middle, '
+    '.player-controls-bottom, '
+    '.ytwPlayerOverlayLayout',
+  ),
+};
+
 Future<void> showYouTubeVideo({
   required String url,
   required BuildContext context,
@@ -349,13 +415,17 @@ Future<void> showYouTubeVideo({
     var wasFullScreen = false;
     BuildContext? dialogContext;
 
-    void handleFailure() {
-      if (failed) return;
-      failed = true;
+    void closeDialog() {
       final open = dialogContext;
       if (open != null && open.mounted) {
         Navigator.of(open).pop();
       }
+    }
+
+    void handleFailure() {
+      if (failed) return;
+      failed = true;
+      closeDialog();
     }
 
     final controller = YoutubePlayerController.fromVideoId(
@@ -365,8 +435,12 @@ Future<void> showYouTubeVideo({
         mute: false,
         enableCaption: true,
         showControls: false,
+        showFullscreenButton: false,
+        showVideoAnnotations: false,
         strictRelatedVideos: true,
+        customElements: _hiddenNativeChromeElements,
       ),
+      elementVisibility: (_) => false,
       onLoadError: (_) => handleFailure(),
     );
 
@@ -391,49 +465,28 @@ Future<void> showYouTubeVideo({
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  color: Colors.black,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      IconButton(
-                        tooltip: S.current.Open_In_Browser,
-                        color: Colors.white70,
-                        icon: const Icon(Icons.open_in_new_rounded, size: 20),
-                        onPressed: () {
-                          openExternally = true;
-                          Navigator.of(ctx).pop();
-                        },
-                      ),
-                      IconButton(
-                        tooltip: S.current.Close,
-                        color: Colors.white,
-                        icon: const Icon(Icons.close_rounded, size: 22),
-                        onPressed: () => Navigator.of(ctx).pop(),
-                      ),
-                    ],
-                  ),
-                ),
-                YoutubePlayer(
-                  controller: controller,
-                  aspectRatio: 16 / 9,
-                  autoPlayWhenVisible: false,
-                  backgroundColor: Colors.black,
-                  onFullScreenChanged: (isFullScreen) {
-                    if (isFullScreen) {
-                      wasFullScreen = true;
-                    } else if (wasFullScreen) {
-                      wasFullScreen = false;
-                      unawaited(_restorePortraitOrientation());
-                    }
-                  },
-                ),
-              ],
+            child: YoutubePlayer(
+              controller: controller,
+              aspectRatio: 16 / 9,
+              autoPlayWhenVisible: false,
+              backgroundColor: Colors.black,
+              onFullScreenChanged: (isFullScreen) {
+                if (isFullScreen) {
+                  wasFullScreen = true;
+                } else if (wasFullScreen) {
+                  wasFullScreen = false;
+                  unawaited(_restorePortraitOrientation());
+                }
+              },
+              builder: (playerContext, player, ctrl) => _MinimalVideoOverlay(
+                player: player,
+                controller: ctrl,
+                onOpenExternally: () {
+                  openExternally = true;
+                  closeDialog();
+                },
+                onClose: closeDialog,
+              ),
             ),
           );
         },
@@ -453,5 +506,643 @@ Future<void> showYouTubeVideo({
     }
   } else {
     launchURLWithConfirmation(url, context: context);
+  }
+}
+
+class _MinimalVideoOverlay extends StatefulWidget {
+  final Widget player;
+  final YoutubePlayerController controller;
+  final VoidCallback onOpenExternally;
+  final VoidCallback onClose;
+
+  const _MinimalVideoOverlay({
+    required this.player,
+    required this.controller,
+    required this.onOpenExternally,
+    required this.onClose,
+  });
+
+  @override
+  State<_MinimalVideoOverlay> createState() => _MinimalVideoOverlayState();
+}
+
+class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
+    with SingleTickerProviderStateMixin {
+  static const Duration _autoHideDelay = Duration(seconds: 3);
+
+  late final AnimationController _playPauseAnim;
+  StreamSubscription<YoutubePlayerValue>? _valueSub;
+  StreamSubscription<YoutubeVideoState>? _videoStateSub;
+
+  bool _controlsVisible = true;
+  Timer? _hideTimer;
+
+  PlayerState _playerState = PlayerState.unknown;
+  double _positionSeconds = 0;
+  double _durationSeconds = 0;
+  double _loadedFraction = 0;
+
+  // Seek bar scrubbing state
+  bool _scrubbingBar = false;
+  double _scrubSeconds = 0;
+  Timer? _seekHoldTimer;
+
+  // Horizontal drag seek & double-tap seek toast state
+  double? _dragDeltaSeconds;
+  double _dragStartX = 0;
+  double _dragStartSeconds = 0;
+  Offset? _lastDoubleTapPosition;
+  double? _toastDeltaSeconds;
+  double? _toastTargetSeconds;
+  Timer? _toastTimer;
+
+  bool get _isPlaying => _playerState == PlayerState.playing;
+  bool get _isBuffering => _playerState == PlayerState.buffering;
+
+  @override
+  void initState() {
+    super.initState();
+    _playerState = widget.controller.value.playerState;
+    _positionSeconds = widget.controller.currentTime;
+    _loadedFraction = widget.controller.videoLoadedFraction;
+    _durationSeconds = _readDurationSeconds();
+
+    _playPauseAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+      value: _isPlaying ? 1.0 : 0.0,
+    );
+
+    _valueSub = widget.controller.stream.listen(_onPlayerValue);
+    _videoStateSub = widget.controller.videoStateStream.listen(_onVideoState);
+    if (_isPlaying) _scheduleAutoHide();
+  }
+
+  double _readDurationSeconds() =>
+      widget.controller.metadata.duration.inMilliseconds / 1000.0;
+
+  void _onPlayerValue(YoutubePlayerValue value) {
+    if (!mounted) return;
+    final state = value.playerState;
+    final duration = value.metaData.duration.inMilliseconds / 1000.0;
+    final stateChanged = state != _playerState;
+    if (stateChanged) {
+      _playerState = state;
+      if (_isPlaying) {
+        _playPauseAnim.forward();
+        _scheduleAutoHide();
+      } else {
+        _playPauseAnim.reverse();
+        if (state == PlayerState.paused ||
+            state == PlayerState.buffering ||
+            state == PlayerState.ended) {
+          _hideTimer?.cancel();
+          _controlsVisible = true;
+        }
+      }
+    }
+    if (duration > 0) _durationSeconds = duration;
+    if (stateChanged || duration > 0) setState(() {});
+  }
+
+  void _onVideoState(YoutubeVideoState state) {
+    if (!mounted) return;
+    final pos = state.position.inMilliseconds / 1000.0;
+    final dur = _readDurationSeconds();
+    if (_scrubbingBar) {
+      if ((pos - _scrubSeconds).abs() < 1.0) {
+        _seekHoldTimer?.cancel();
+        _scrubbingBar = false;
+      } else {
+        return;
+      }
+    }
+    setState(() {
+      _positionSeconds = pos;
+      _loadedFraction = state.loadedFraction.clamp(0.0, 1.0);
+      if (dur > 0) _durationSeconds = dur;
+    });
+  }
+
+  void _scheduleAutoHide() {
+    _hideTimer?.cancel();
+    if (!_isPlaying) return;
+    _hideTimer = Timer(_autoHideDelay, () {
+      if (mounted && _isPlaying && !_scrubbingBar && _dragDeltaSeconds == null) {
+        setState(() => _controlsVisible = false);
+      }
+    });
+  }
+
+  void _toggleControls() {
+    if (_controlsVisible) {
+      _hideTimer?.cancel();
+      setState(() => _controlsVisible = false);
+    } else {
+      setState(() => _controlsVisible = true);
+      _scheduleAutoHide();
+    }
+  }
+
+  void _togglePlayPause() {
+    if (_isPlaying) {
+      widget.controller.pauseVideo();
+    } else {
+      widget.controller.playVideo();
+    }
+    _scheduleAutoHide();
+  }
+
+  void _showSeekToast(double delta, double target, {bool persist = false}) {
+    _toastTimer?.cancel();
+    setState(() {
+      _toastDeltaSeconds = delta;
+      _toastTargetSeconds = target;
+    });
+    if (!persist) {
+      _toastTimer = Timer(const Duration(milliseconds: 900), () {
+        if (mounted) {
+          setState(() {
+            _toastDeltaSeconds = null;
+            _toastTargetSeconds = null;
+          });
+        }
+      });
+    }
+  }
+
+  void _onDoubleTap() {
+    final pos = _lastDoubleTapPosition;
+    final width = context.size?.width ?? 0;
+    if (pos == null || width <= 0 || _durationSeconds <= 0) return;
+    final delta = pos.dx < width / 2
+        ? -VideoPlayerOverlayMath.doubleTapSeekSeconds
+        : VideoPlayerOverlayMath.doubleTapSeekSeconds;
+    final base = _scrubbingBar ? _scrubSeconds : _positionSeconds;
+    final target = (base + delta).clamp(0.0, _durationSeconds);
+    widget.controller.seekTo(seconds: target, allowSeekAhead: true);
+    setState(() => _positionSeconds = target);
+    _showSeekToast(delta, target);
+  }
+
+  void _onHorizontalDragStart(DragStartDetails details) {
+    if (_durationSeconds <= 0) return;
+    _hideTimer?.cancel();
+    _dragStartX = details.localPosition.dx;
+    _dragStartSeconds = _positionSeconds;
+    _dragDeltaSeconds = 0;
+    _showSeekToast(0, _dragStartSeconds, persist: true);
+  }
+
+  void _onHorizontalDragUpdate(DragUpdateDetails details) {
+    if (_dragDeltaSeconds == null) return;
+    final width = context.size?.width ?? 1;
+    final dx = details.localPosition.dx - _dragStartX;
+    final delta = VideoPlayerOverlayMath.computeDragDelta(dx: dx, width: width);
+    final target = (_dragStartSeconds + delta).clamp(0.0, _durationSeconds);
+    _dragDeltaSeconds = target - _dragStartSeconds;
+    _showSeekToast(_dragDeltaSeconds!, target, persist: true);
+  }
+
+  void _onHorizontalDragEnd(DragEndDetails _) {
+    final delta = _dragDeltaSeconds;
+    if (delta == null) return;
+    final target = (_dragStartSeconds + delta).clamp(0.0, _durationSeconds);
+    _dragDeltaSeconds = null;
+    widget.controller.seekTo(seconds: target, allowSeekAhead: true);
+    setState(() => _positionSeconds = target);
+    _showSeekToast(delta, target);
+    _scheduleAutoHide();
+  }
+
+  void _onHorizontalDragCancel() {
+    if (_dragDeltaSeconds == null) return;
+    _dragDeltaSeconds = null;
+    _toastTimer?.cancel();
+    setState(() {
+      _toastDeltaSeconds = null;
+      _toastTargetSeconds = null;
+    });
+    _scheduleAutoHide();
+  }
+
+  void _onVerticalDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    final fullScreen = YoutubeFullScreen.of(context, listen: false);
+    if (velocity < -150) {
+      fullScreen.enter();
+    } else if (velocity > 150) {
+      fullScreen.exit();
+    }
+  }
+
+  void _exitFullscreenThen(VoidCallback action) {
+    final fullScreen = YoutubeFullScreen.maybeOf(context, listen: false);
+    if (fullScreen != null && fullScreen.isFullScreen) {
+      fullScreen.exit();
+      WidgetsBinding.instance.addPostFrameCallback((_) => action());
+    } else {
+      action();
+    }
+  }
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    _seekHoldTimer?.cancel();
+    _toastTimer?.cancel();
+    _valueSub?.cancel();
+    _videoStateSub?.cancel();
+    _playPauseAnim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fullScreen = YoutubeFullScreen.of(context);
+    final isFullScreen = fullScreen.isFullScreen;
+    final mediaPadding = MediaQuery.paddingOf(context);
+    final topPad = isFullScreen ? math.max(8.0, mediaPadding.top) : 4.0;
+    final leftPad = isFullScreen ? math.max(16.0, mediaPadding.left) : 10.0;
+    final rightPad = isFullScreen ? math.max(12.0, mediaPadding.right) : 6.0;
+    final bottomPad = isFullScreen ? math.max(10.0, mediaPadding.bottom) : 4.0;
+
+    final displayedSeconds = _scrubbingBar ? _scrubSeconds : _positionSeconds;
+    final playedFraction = _durationSeconds > 0
+        ? (displayedSeconds / _durationSeconds).clamp(0.0, 1.0)
+        : 0.0;
+    final timeStyle = theme.textTheme.labelSmall?.copyWith(
+          color: Colors.white,
+          fontFeatures: const [FontFeature.tabularFigures()],
+          fontWeight: FontWeight.w500,
+        ) ??
+        const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontFeatures: [FontFeature.tabularFigures()],
+          fontWeight: FontWeight.w500,
+        );
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.player,
+        GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: _toggleControls,
+          onDoubleTapDown: (d) => _lastDoubleTapPosition = d.localPosition,
+          onDoubleTap: _onDoubleTap,
+          onHorizontalDragStart: _onHorizontalDragStart,
+          onHorizontalDragUpdate: _onHorizontalDragUpdate,
+          onHorizontalDragEnd: _onHorizontalDragEnd,
+          onHorizontalDragCancel: _onHorizontalDragCancel,
+          onVerticalDragEnd: _onVerticalDragEnd,
+          child: const SizedBox.expand(),
+        ),
+        IgnorePointer(
+          ignoring: !_controlsVisible,
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 220),
+            opacity: _controlsVisible ? 1.0 : 0.0,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Top-right actions (open externally + close) directly inside player
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x99000000), Colors.transparent],
+                      ),
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(leftPad, topPad, rightPad, 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          IconButton(
+                            tooltip: S.current.Open_In_Browser,
+                            color: Colors.white,
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.open_in_new_rounded, size: 20),
+                            onPressed: () =>
+                                _exitFullscreenThen(widget.onOpenExternally),
+                          ),
+                          IconButton(
+                            tooltip: S.current.Close,
+                            color: Colors.white,
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.close_rounded, size: 22),
+                            onPressed: () => _exitFullscreenThen(widget.onClose),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // Center single play/pause button
+                if (!_isBuffering)
+                  Center(
+                    child: Material(
+                      color: Colors.black45,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _togglePlayPause,
+                        child: SizedBox.square(
+                          dimension: 52,
+                          child: Center(
+                            child: AnimatedIcon(
+                              icon: AnimatedIcons.play_pause,
+                              progress: _playPauseAnim,
+                              color: Colors.white,
+                              size: 34,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                // Bottom single-row CloudStream-style timestamp + seekbar + fullscreen
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [Color(0xB3000000), Colors.transparent],
+                      ),
+                    ),
+                    child: Padding(
+                      padding:
+                          EdgeInsets.fromLTRB(leftPad, 10, rightPad, bottomPad),
+                      child: Row(
+                        children: [
+                          Text(
+                            VideoPlayerOverlayMath.formatTimestamp(
+                              Duration(milliseconds: (displayedSeconds * 1000).round()),
+                            ),
+                            style: timeStyle,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _MinimalSeekBar(
+                              played: playedFraction,
+                              buffered: _loadedFraction,
+                              activeColor: theme.colorScheme.primary,
+                              onScrubStart: (fraction) {
+                                if (_durationSeconds <= 0) return;
+                                _hideTimer?.cancel();
+                                _seekHoldTimer?.cancel();
+                                setState(() {
+                                  _scrubbingBar = true;
+                                  _scrubSeconds = fraction * _durationSeconds;
+                                });
+                              },
+                              onScrubUpdate: (fraction) {
+                                if (_durationSeconds <= 0) return;
+                                setState(() {
+                                  _scrubbingBar = true;
+                                  _scrubSeconds = fraction * _durationSeconds;
+                                });
+                              },
+                              onScrubEnd: (fraction) {
+                                if (_durationSeconds <= 0) return;
+                                final target = fraction * _durationSeconds;
+                                widget.controller
+                                    .seekTo(seconds: target, allowSeekAhead: true);
+                                setState(() {
+                                  _positionSeconds = target;
+                                  _scrubSeconds = target;
+                                });
+                                _seekHoldTimer?.cancel();
+                                _seekHoldTimer =
+                                    Timer(const Duration(milliseconds: 1200), () {
+                                  if (mounted) {
+                                    setState(() => _scrubbingBar = false);
+                                  }
+                                });
+                                _scheduleAutoHide();
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            VideoPlayerOverlayMath.formatTimestamp(
+                              Duration(milliseconds: (_durationSeconds * 1000).round()),
+                            ),
+                            style: timeStyle.copyWith(color: Colors.white70),
+                          ),
+                          const SizedBox(width: 2),
+                          IconButton(
+                            color: Colors.white,
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints:
+                                const BoxConstraints.tightFor(width: 34, height: 34),
+                            icon: Icon(
+                              isFullScreen
+                                  ? Icons.fullscreen_exit_rounded
+                                  : Icons.fullscreen_rounded,
+                              size: 22,
+                            ),
+                            onPressed: () {
+                              fullScreen.toggle();
+                              _scheduleAutoHide();
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_isBuffering)
+          const IgnorePointer(
+            child: Center(
+              child: SizedBox.square(
+                dimension: 34,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        if (_toastDeltaSeconds != null && _toastTargetSeconds != null)
+          IgnorePointer(
+            child: Center(
+              child: _SeekToastPill(
+                deltaSeconds: _toastDeltaSeconds!,
+                targetSeconds: _toastTargetSeconds!,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _MinimalSeekBar extends StatelessWidget {
+  final double played;
+  final double buffered;
+  final Color activeColor;
+  final ValueChanged<double> onScrubStart;
+  final ValueChanged<double> onScrubUpdate;
+  final ValueChanged<double> onScrubEnd;
+
+  const _MinimalSeekBar({
+    required this.played,
+    required this.buffered,
+    required this.activeColor,
+    required this.onScrubStart,
+    required this.onScrubUpdate,
+    required this.onScrubEnd,
+  });
+
+  double _fraction(double dx, double width) =>
+      width <= 0 ? 0.0 : (dx / width).clamp(0.0, 1.0);
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (d) {
+            final f = _fraction(d.localPosition.dx, width);
+            onScrubStart(f);
+            onScrubEnd(f);
+          },
+          onHorizontalDragStart: (d) =>
+              onScrubStart(_fraction(d.localPosition.dx, width)),
+          onHorizontalDragUpdate: (d) =>
+              onScrubUpdate(_fraction(d.localPosition.dx, width)),
+          onHorizontalDragEnd: (_) => onScrubEnd(played),
+          child: SizedBox(
+            height: 28,
+            child: Center(
+              child: CustomPaint(
+                size: const Size(double.infinity, 3),
+                painter: _MinimalSeekBarPainter(
+                  played: played,
+                  buffered: buffered,
+                  activeColor: activeColor,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _MinimalSeekBarPainter extends CustomPainter {
+  final double played;
+  final double buffered;
+  final Color activeColor;
+
+  const _MinimalSeekBarPainter({
+    required this.played,
+    required this.buffered,
+    required this.activeColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const radius = Radius.circular(1.5);
+    RRect bar(double fraction) => RRect.fromRectAndRadius(
+          Rect.fromLTWH(0, 0, size.width * fraction.clamp(0.0, 1.0), size.height),
+          radius,
+        );
+
+    canvas.drawRRect(bar(1), Paint()..color = Colors.white24);
+    if (buffered > 0) {
+      canvas.drawRRect(bar(buffered), Paint()..color = Colors.white70);
+    }
+    final activePaint = Paint()..color = activeColor;
+    if (played > 0) {
+      canvas.drawRRect(bar(played), activePaint);
+    }
+    canvas.drawCircle(
+      Offset(size.width * played.clamp(0.0, 1.0), size.height / 2),
+      5.5,
+      activePaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_MinimalSeekBarPainter old) =>
+      old.played != played ||
+      old.buffered != buffered ||
+      old.activeColor != activeColor;
+}
+
+class _SeekToastPill extends StatelessWidget {
+  final double deltaSeconds;
+  final double targetSeconds;
+
+  const _SeekToastPill({
+    required this.deltaSeconds,
+    required this.targetSeconds,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final target = VideoPlayerOverlayMath.formatTimestamp(
+      Duration(milliseconds: (targetSeconds * 1000).round()),
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.black54,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            deltaSeconds >= 0
+                ? Icons.fast_forward_rounded
+                : Icons.fast_rewind_rounded,
+            color: Colors.white,
+            size: 18,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            VideoPlayerOverlayMath.formatSeekDelta(deltaSeconds),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '($target)',
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 13,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -114,8 +114,28 @@ extension _SearchLogic on _GeneralSearchScreenState {
     return null;
   }
 
-  Future<void> _runSearch(String raw) async {
+  Future<void> _runSearch(String raw, {bool replace = false}) async {
     var query = raw.trim();
+    if (query.startsWith('#')) {
+      final special = SpecialQuery.parse(query.substring(1));
+      if (special is SeasonQuery) {
+        _suggestTimer?.cancel();
+        _suggestToken++;
+        _suggestions.value = SuggestionState.idle;
+        _focusNode.unfocus();
+        _set(() => _showPanel = false);
+        final target = SeasonalScreen(
+          initial: SeasonKey(special.season, special.year),
+        );
+        if (replace) {
+          Navigator.of(context)
+              .pushReplacement(MaterialPageRoute(builder: (_) => target));
+        } else {
+          AppRoutes.push(context, target);
+        }
+        return;
+      }
+    }
     final preset = _presetForQuery(query);
     var effectiveCategory = _category;
     var effectiveFilters = _filters;
@@ -223,13 +243,32 @@ extension _SearchLogic on _GeneralSearchScreenState {
       ..saveHeightPerLayout = result.display.saveHeightPerLayout
       ..gridHeights = Map.of(result.display.gridHeights)
       ..saveDisplaySettings();
+    final queryUnchanged =
+        result.category == _category && result.filters == _filters;
+    if (queryUnchanged && _stage == SearchStage.loaded) {
+      _set(() {
+        _display = result.display;
+        _showPanel = false;
+      });
+      return;
+    }
     final currentText = _searchController.text.trim();
     final currentPreset = _presetForQuery(currentText);
-    final keepSpecialPreset = currentPreset != null &&
-        currentPreset.category == result.category &&
-        currentPreset.filters == result.filters;
+    final special = currentText.startsWith('#')
+        ? SpecialQuery.parse(currentText.substring(1))
+        : null;
+    final keepSpecialPreset = (currentPreset != null &&
+            currentPreset.category == result.category &&
+            currentPreset.filters == result.filters) ||
+        (special is SuggestedQuery &&
+            special.category == result.category &&
+            result.filters.isEmpty);
     final clearSpecial = currentText.startsWith('#') && !keepSpecialPreset;
-    if (clearSpecial) _searchController.clear();
+    if (clearSpecial) {
+      _lastQueryText = '';
+      _specialTagBackspace = false;
+      _searchController.clear();
+    }
     _set(() {
       if (clearSpecial) _specialQuery = false;
       _category = result.category;
@@ -246,6 +285,8 @@ extension _SearchLogic on _GeneralSearchScreenState {
   }
 
   void _clearAll() {
+    _lastQueryText = '';
+    _specialTagBackspace = false;
     _searchController.clear();
     _set(() {
       _filters = SearchFilters.empty;

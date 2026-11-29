@@ -15,7 +15,6 @@
   "Prefs_Sec_Adding": "Ajout à votre liste",
   "Prefs_Sec_Sections": "Sections de la fiche",
   "Prefs_Sec_List_Opening": "À l’ouverture de la liste",
-  "Prefs_Sec_Cards": "Mises en page de cartes",
   "Prefs_Title_Lang": "Langue des titres",
   "Prefs_Title_Lang_Desc": "Titre affiché pour chaque anime et manga",
   "Prefs_Title_Romaji": "Romaji",
@@ -134,50 +133,5 @@
   "Prefs_List_Anime_Tab": "Onglet de statut des animes",
   "Prefs_List_Anime_Tab_Desc": "Onglet de statut ouvert en premier dans votre liste d’animes",
   "Prefs_List_Manga_Tab": "Onglet de statut des mangas",
-  "Prefs_List_Manga_Tab_Desc": "Onglet de statut ouvert en premier dans votre liste de mangas",
-  "Prefs_Cards_Desc": "Mises en page de cartes enregistrées pour la vue en liste de vos animes et mangas.",
-  "Prefs_Cards_Empty": "Aucune mise en page personnalisée pour l’instant. Les affichages intégrés sont utilisés.",
-  "Prefs_Cards_New": "Nouvelle mise en page",
-  "Prefs_Cards_Default_Name": "Mise en page {number}",
-  "@Prefs_Cards_Default_Name": {
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
-  "Prefs_Cards_Name": "Nom de la mise en page",
-  "Prefs_Cards_Save": "Enregistrer",
-  "Prefs_Cards_Rename": "Renommer",
-  "Prefs_Cards_Duplicate": "Dupliquer",
-  "Prefs_Cards_Delete": "Supprimer",
-  "Prefs_Cards_Delete_Title": "Supprimer « {name} » ?",
-  "@Prefs_Cards_Delete_Title": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "Prefs_Cards_Delete_Body": "Cette mise en page sera retirée de vos préférences.",
-  "Prefs_Cards_Copy_Suffix": "{name} (copie)",
-  "@Prefs_Cards_Copy_Suffix": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "Prefs_Cards_Summary": "{count, plural, =0{Aucun champ affiché} =1{1 champ affiché} other{{count} champs affichés}}, {height} px de haut",
-  "@Prefs_Cards_Summary": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "height": {
-        "type": "int"
-      }
-    }
-  },
-  "Prefs_Cards_Actions": "Actions de la mise en page"
+  "Prefs_List_Manga_Tab_Desc": "Onglet de statut ouvert en premier dans votre liste de mangas"
 }

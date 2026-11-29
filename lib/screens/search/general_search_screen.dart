@@ -17,9 +17,12 @@ import 'package:mywatchlist/screens/search/search_tiles.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
+import 'package:mywatchlist/screens/seasonal/season_utils.dart' show SeasonKey;
 import 'package:mywatchlist/screens/seasonal/seasonal_data.dart' show entryFromAnime;
+import 'package:mywatchlist/screens/seasonal/seasonal_screen.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart' show ListDisplay;
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
@@ -150,7 +153,11 @@ class GeneralSearchScreen extends StatefulWidget {
 
   /// The signed-in user's suggestions (`anime` or `manga`).
   static GeneralSearchScreen bySuggested({String category = SearchCategory.anime}) =>
-      GeneralSearchScreen(searchQuery: SpecialQuery.suggested(category), showBackButton: true);
+      GeneralSearchScreen(
+        searchQuery: SpecialQuery.suggested(category),
+        category: category,
+        showBackButton: true,
+      );
 
   /// MyAnimeList users matching [username].
   static GeneralSearchScreen byUser(String username) => GeneralSearchScreen(
@@ -210,6 +217,15 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
         SearchFilters.fromOutputs(widget.filterOutputs, category: _category);
     _loadDisplay();
 
+    final initial = widget.searchQuery?.trim() ?? '';
+    if (initial.isNotEmpty) {
+      _lastQueryText = initial;
+      _searchController.text = initial;
+      _specialQuery =
+          initial.startsWith('#') && SpecialQuery.parse(initial.substring(1)) != null;
+      _specialTagBackspace = _specialQuery;
+    }
+
     _searchController.addListener(_onTextChanged);
     _scrollController.addListener(_onScroll);
 
@@ -218,15 +234,9 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
         if (mounted) _focusNode.requestFocus();
       });
     }
-    final initial = widget.searchQuery?.trim() ?? '';
     if (initial.isNotEmpty) {
-      _lastQueryText = initial;
-      _searchController.text = initial;
-      _specialQuery =
-          initial.startsWith('#') && SpecialQuery.parse(initial.substring(1)) != null;
-      _specialTagBackspace = _specialQuery;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _runSearch(initial);
+        if (mounted) _runSearch(initial, replace: true);
       });
     } else if (_filters.isNotEmpty || SearchCategory.isBrowsable(_category)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

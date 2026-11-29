@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType;
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
@@ -87,10 +87,7 @@ class _AnilistOtherListPageState extends State<AnilistOtherListPage> {
     for (final category in const ['anime', 'manga']) {
       final saved = await store.readView(AccountType.anilist, category);
       if (!mounted) return;
-      final display = saved.display.subType == DisplaySubType.custom
-          ? saved.display.copyWith(subType: DisplaySubType.comfortable)
-          : saved.display;
-      _apply(category, _settingsOf(category).copyWith(display: display));
+      _apply(category, _settingsOf(category).copyWith(display: saved.display));
     }
   }
 
@@ -399,8 +396,7 @@ class _AnilistOtherListPageState extends State<AnilistOtherListPage> {
         ),
       );
     } else {
-      final subType =
-          display.subType == DisplaySubType.custom ? DisplaySubType.comfortable : display.subType;
+      final subType = display.subType;
       final locale = Localizations.localeOf(context).toString();
       list = SliverFixedExtentList.builder(
         itemExtent: listRowExtent(subType),

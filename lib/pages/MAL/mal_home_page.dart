@@ -5,6 +5,8 @@ import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart' show SearchCategory;
+import 'package:mywatchlist/screens/seasonal/season_utils.dart' show SeasonKey;
+import 'package:mywatchlist/screens/seasonal/seasonal_screen.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
@@ -190,7 +192,9 @@ class _MalHomePageState extends State<MalHomePage> {
   Widget? _screenFor(HomeSectionPreference section) {
     final type = section.type;
     if (type == SectionType.seasonNow) {
-      return GeneralSearchScreen.bySeason(section.effectiveSeason, section.effectiveYear);
+      return SeasonalScreen(
+        initial: SeasonKey(section.effectiveSeason, section.effectiveYear),
+      );
     }
     if (type == SectionType.suggested) return GeneralSearchScreen.bySuggested();
     final anime = type.animeRanking;

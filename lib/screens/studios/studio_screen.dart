@@ -421,8 +421,8 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 }
 
-/// The logo across the screen's width on white (MAL's logos are drawn for a white page).
-/// A tap opens the logo in full-screen preview.
+/// The logo across the full header (edge-to-edge so dark logos don't get a white
+/// border behind light toolbar icons). A tap opens the logo in full-screen preview.
 class _Header extends StatelessWidget {
   const _Header({required this.name, this.logo});
 
@@ -439,22 +439,22 @@ class _Header extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           const ColoredBox(color: Colors.white),
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, top * 0.6, 16, 16),
-            child: url == null
-                ? Center(
-                    child: Text(
-                      name.characters.first.toUpperCase(),
-                      style:
-                          const TextStyle(fontSize: 96, color: Colors.black38),
-                    ),
-                  )
-                : Semantics(
-                    image: true,
-                    label: name,
-                    child: AppImage(url: url, fit: BoxFit.contain),
-                  ),
-          ),
+          if (url == null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, top * 0.6, 16, 16),
+              child: Center(
+                child: Text(
+                  name.characters.first.toUpperCase(),
+                  style: const TextStyle(fontSize: 96, color: Colors.black38),
+                ),
+              ),
+            )
+          else
+            Semantics(
+              image: true,
+              label: name,
+              child: AppImage(url: url, fit: BoxFit.cover),
+            ),
         ],
       ),
     );

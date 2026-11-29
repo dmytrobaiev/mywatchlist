@@ -18,8 +18,10 @@ import 'package:mywatchlist/screens/MAL/detail/section_frame.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/featured_section.dart' show FeaturedArticles;
 import 'package:mywatchlist/screens/search/search_history.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_detail_supplement.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
@@ -167,7 +169,9 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
   Future<void> _loadHtml() async {
     try {
-      final html = await MwlApi.i.getAnimeDetailedHtml(widget.category, _id);
+      final html = JikanSource.instance.preferJikanOrTenrai
+          ? await JikanDetailSupplement.load(widget.category, _id)
+          : await MwlApi.i.getAnimeDetailedHtml(widget.category, _id);
       if (!mounted || html == null) return;
       _data = _data.copyWith(html: html);
       _refreshSections();

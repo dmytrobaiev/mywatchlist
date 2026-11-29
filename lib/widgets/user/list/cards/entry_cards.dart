@@ -130,8 +130,11 @@ class EntryListTile extends StatelessWidget {
     final theme = Theme.of(context);
     final coverW = spacious ? 112.0 : 84.0;
     final coverH = spacious ? 160.0 : 120.0;
-    final airing = spacious ? airingText(entry, now, locale) : null;
+    final airing = spacious && style.showAiringInfo
+        ? airingText(entry, now, locale)
+        : null;
     final hasCompactCountdown = !spacious &&
+        style.showAiringInfo &&
         entry.isAnime &&
         entry.releaseState == ReleaseState.releasing &&
         shortAiringCountdown(entry, now) != null;

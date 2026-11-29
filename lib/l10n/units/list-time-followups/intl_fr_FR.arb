@@ -1,9 +1,5 @@
 {
   "@@locale": "fr_FR",
-  "Ltf_Field_Time_Left": "Temps restant",
-  "Ltf_Field_Time_Left_Desc": "Temps qu’il reste à regarder, à la durée moyenne d’un épisode",
-  "Ltf_Time_Left_Value": "Il reste {time}",
-  "@Ltf_Time_Left_Value": { "placeholders": { "time": { "type": "String" } } },
   "Ltf_Rewatched": "Revu ×{count}",
   "@Ltf_Rewatched": { "placeholders": { "count": { "type": "int" } } },
   "Ltf_Reread": "Relu ×{count}",

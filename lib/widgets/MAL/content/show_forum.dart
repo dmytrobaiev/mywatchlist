@@ -6,7 +6,9 @@ import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_forum.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
+import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
@@ -47,6 +49,27 @@ class _ShowAnimeForumState extends State<ShowAnimeForum>
   }
 
   Future<List<AnimeForum>> _load() async {
+    final override =
+        JikanClient.instance.source?.debugOverride ?? DebugApiOverride.auto;
+    if (override == DebugApiOverride.malHtml) {
+      return JikanFallbacks.forum(widget.animeId, widget.category);
+    }
+    if (override == DebugApiOverride.jikanEdge) {
+      final response = await JikanApi().getAnimeForum(
+        widget.animeId,
+        AnimeForumFilter.all,
+        category: widget.category,
+      );
+      return response.data;
+    }
+    if (override == DebugApiOverride.tenrai) {
+      final response = await JikanApi().getAnimeForum(
+        widget.animeId,
+        AnimeForumFilter.episode,
+        category: widget.category,
+      );
+      return response.data;
+    }
     try {
       final response = await JikanApi().getAnimeForum(
         widget.animeId,
@@ -228,20 +251,33 @@ class _ShowAnimeForumState extends State<ShowAnimeForum>
                         ),
                       ),
                       const SizedBox(width: 8),
-                      // Post count flush right (tabular digits, never clipped)
-                      Icon(
-                        Icons.forum_outlined,
-                        size: 14,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${topic.comments ?? 0}',
-                        maxLines: 1,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                      // Fixed-width trailing slot so the icon aligns vertically
+                      // regardless of reply count digit width (0 vs 6 vs 293 vs 1234).
+                      SizedBox(
+                        width: 56,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.forum_outlined,
+                              size: 14,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                '${topic.comments ?? 0}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w500,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],

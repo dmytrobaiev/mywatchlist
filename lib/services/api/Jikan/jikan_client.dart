@@ -142,6 +142,19 @@ class JikanClient {
   Future<http.Response> _fetch(Uri url, String key) async {
     final source = _source;
     if (source == null || !source.isJikan(url)) return _fetchJikan(url, key, null);
+    final override = source.debugOverride;
+    if (override == DebugApiOverride.malHtml) {
+      throw JikanUnavailable(url, 'Debug override: MAL HTML');
+    }
+    if (override == DebugApiOverride.jikanEdge) {
+      return _fetchJikan(url, key, source);
+    }
+    if (override == DebugApiOverride.tenrai) {
+      if (!source.tenraiServes(url)) {
+        throw JikanUnavailable(url, 'Debug override: Tenrai has no such endpoint');
+      }
+      return _fromTenrai(url, key, source);
+    }
     _throwIfUnreachable(url);
     await source.ready;
     return source.active == DataSource.jikan

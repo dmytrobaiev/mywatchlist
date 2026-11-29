@@ -7,7 +7,6 @@
 library;
 
 export 'app_preferences.dart';
-export 'content_card_props.dart';
 export 'content_preferences.dart';
 export 'general_preferences.dart';
 export 'list_preferences.dart';
