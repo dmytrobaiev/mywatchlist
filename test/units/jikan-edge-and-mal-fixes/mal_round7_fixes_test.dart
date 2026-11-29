@@ -224,7 +224,10 @@ void main() {
       final originalClient = JikanClient.instance;
       addTearDown(() => JikanClient.instance = originalClient);
       JikanFallbacks.userUpdates = (_, __, ___) async =>
-          AnimeUserUpdatesResponse(data: const []);
+          AnimeUserUpdatesResponse(
+            data: const [],
+            pagination: Pagination(hasNextPage: false),
+          );
       JikanClient.instance = JikanClient(
         client: MockClient((_) async => http.Response(
               jsonEncode({
