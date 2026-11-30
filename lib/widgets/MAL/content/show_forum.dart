@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
@@ -8,6 +7,8 @@ import 'package:mywatchlist/services/api/Jikan/jikan_anime_forum.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart'
+    show formatJikanDisplayDate;
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
@@ -325,12 +326,8 @@ class _ShowAnimeForumState extends State<ShowAnimeForum>
     );
   }
 
-  String _formatDate(String? dateStr) {
-    if (dateStr == null) return '';
-    final date = DateTime.tryParse(dateStr);
-    if (date == null) return dateStr;
-    return DateFormat.yMMMd(Localizations.localeOf(context).toString()).format(date.toLocal());
-  }
+  String _formatDate(String? dateStr) =>
+      formatJikanDisplayDate(dateStr, Localizations.localeOf(context).toString());
 
   Widget _buildLoadingState() {
     return SizedBox(

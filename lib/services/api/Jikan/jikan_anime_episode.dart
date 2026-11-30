@@ -8,6 +8,9 @@ class AnimeEpisode {
   final String? titleRomanji;
   final int? duration;
   final String? aired;
+  final double? score;
+  final int? replies;
+  final String? synopsis;
   final bool? filler;
   final bool? recap;
   final String? forumUrl;
@@ -20,6 +23,9 @@ class AnimeEpisode {
     this.titleRomanji,
     this.duration,
     this.aired,
+    this.score,
+    this.replies,
+    this.synopsis,
     this.filler,
     this.recap,
     this.forumUrl,
@@ -34,6 +40,9 @@ class AnimeEpisode {
       titleRomanji: (json['titleRomanji'] ?? json['title_romanji']) as String?,
       duration: jikanInt(json['duration']),
       aired: json['aired'] as String?,
+      score: jikanDouble(json['score']),
+      replies: jikanInt(json['forumReplies'] ?? json['replies']),
+      synopsis: jikanStr(json['synopsis']),
       filler: json['filler'] as bool?,
       recap: json['recap'] as bool?,
       forumUrl: (json['forumUrl'] ?? json['forum_url']) as String?,

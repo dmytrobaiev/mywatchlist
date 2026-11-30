@@ -145,7 +145,7 @@ void main() {
       ShowAnimeNews.resetLoader();
     });
 
-    testWidgets('prefers direct MAL news with date, comments, and 105x156 cover',
+    testWidgets('prefers direct MAL news with date, no comments badge, and 105x156 cover',
         (tester) async {
       final original = JikanClient.instance;
       addTearDown(() => JikanClient.instance = original);
@@ -178,8 +178,8 @@ void main() {
       expect(find.text('Season 2 Confirmed for Spring'), findsOneWidget);
       expect(find.text('Aiimee'), findsOneWidget);
       expect(find.text('Jun 30, 2026'), findsOneWidget);
-      expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
-      expect(find.text('42'), findsOneWidget);
+      expect(find.byIcon(Icons.chat_bubble_outline), findsNothing);
+      expect(find.text('42'), findsNothing);
 
       final cover = tester.widget<AppImage>(find.byType(AppImage).first);
       expect(cover.width, 105);
@@ -187,7 +187,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('falls back to Jikan and keeps non-ISO date strings visible',
+    testWidgets('falls back to Jikan and normalizes non-ISO date strings cleanly',
         (tester) async {
       final original = JikanClient.instance;
       addTearDown(() => JikanClient.instance = original);
@@ -221,8 +221,9 @@ void main() {
       }
 
       expect(find.text('Fallback Article'), findsOneWidget);
-      expect(find.text('Jun 30, 9:26 AM'), findsOneWidget);
-      expect(find.text('9'), findsOneWidget);
+      expect(find.text('Jun 30'), findsOneWidget);
+      expect(find.byIcon(Icons.chat_bubble_outline), findsNothing);
+      expect(find.text('9'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

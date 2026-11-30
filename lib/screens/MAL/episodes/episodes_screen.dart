@@ -194,7 +194,9 @@ class _EpisodeSheet extends StatefulWidget {
 
 class _EpisodeSheetState extends State<_EpisodeSheet> {
   late final Future<String?> _synopsis =
-      MalEpisodesPage.loadSynopsis(widget.animeId, widget.episode.number);
+      (widget.episode.synopsis?.trim().isNotEmpty ?? false)
+          ? Future<String?>.value(widget.episode.synopsis!.trim())
+          : MalEpisodesPage.loadSynopsis(widget.animeId, widget.episode.number);
 
   @override
   Widget build(BuildContext context) {
@@ -263,9 +265,8 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
             OutlinedButton.icon(
               icon: const Icon(Icons.open_in_new, size: 18),
               label: Text(s.Ep_Open_Mal),
-              onPressed: () => openLink(
-                  context, MalEpisodesPage.episodeUrl(widget.animeId, e.number).toString(),
-                  confirm: false),
+              onPressed: () => openInBrowser(
+                  context, MalEpisodesPage.episodeUrl(widget.animeId, e.number).toString()),
             ),
           ]),
         ],

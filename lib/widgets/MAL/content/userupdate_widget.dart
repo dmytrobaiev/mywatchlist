@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show displayTimeAgo;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -42,6 +44,22 @@ class UserUpdatesPage extends StatefulWidget {
     this.totalVolumes,
   });
 
+  /// Head start given to direct MAL HTML before launching Jikan and backend
+  /// `MwlApi.getContentUpdates` concurrently.
+  @visibleForTesting
+  static Duration malHeadStart = const Duration(milliseconds: 1500);
+
+  /// Total budget for the multi-source user-updates race.
+  @visibleForTesting
+  static Duration raceBudget = const Duration(seconds: 10);
+
+  /// Restores default timings (tests).
+  @visibleForTesting
+  static void resetTimings() {
+    malHeadStart = const Duration(milliseconds: 1500);
+    raceBudget = const Duration(seconds: 10);
+  }
+
   @override
   State<UserUpdatesPage> createState() => _UserUpdatesPageState();
 }
@@ -51,7 +69,7 @@ class _UserUpdatesPageState extends State<UserUpdatesPage> with AutomaticKeepAli
 
   static const Duration _malTimeout = Duration(seconds: 6);
 
-  Future<AnimeUserUpdatesResponse> _fetch() async {
+  Future<AnimeUserUpdatesResponse> _fetch({bool bypassCache = false}) async {
     final override =
         JikanClient.instance.source?.debugOverride ?? DebugApiOverride.auto;
     if (override == DebugApiOverride.jikanEdge ||
@@ -62,28 +80,133 @@ class _UserUpdatesPageState extends State<UserUpdatesPage> with AutomaticKeepAli
       return JikanFallbacks.userUpdates(widget.id, widget.category, 1)
           .timeout(_malTimeout);
     }
-    // Prefer direct on-device MAL `/stats?m=all` for live second-level
-    // freshness, with a bounded timeout and Jikan fallback on error OR empty
-    // list (e.g. when MAL returns an anti-bot/challenge page).
-    AnimeUserUpdatesResponse? malResult;
-    try {
-      malResult = await JikanFallbacks.userUpdates(
-              widget.id, widget.category, 1)
-          .timeout(_malTimeout);
-      if (malResult.data.isNotEmpty) return malResult;
-    } catch (_) {}
-    try {
-      return await JikanApi.getAnimeUserUpdates(widget.id,
-          category: widget.category);
-    } catch (_) {
-      if (malResult != null) return malResult;
-      rethrow;
+    if (!bypassCache) {
+      final cached =
+          JikanFallbacks.cachedUserUpdates(widget.id, widget.category, 1);
+      if (cached != null) return cached;
     }
+
+    final result = await _raceSources();
+    if (result.data.isNotEmpty) {
+      JikanFallbacks.cacheUserUpdates(widget.id, widget.category, 1, result);
+    }
+    return result;
+  }
+
+  /// Races direct on-device MAL HTML (`?m=all`) against Jikan and the backend
+  /// `content/updates` route: MAL HTML gets a [UserUpdatesPage.malHeadStart]
+  /// lead (~1.5 s), then both backups run concurrently (or immediately if MAL
+  /// HTML errors or returns empty). The first non-empty response wins; an empty
+  /// state is only returned when all participating sources succeed with no rows.
+  Future<AnimeUserUpdatesResponse> _raceSources() {
+    final completer = Completer<AnimeUserUpdatesResponse>();
+    final skipJikan = JikanClient.instance.isUnreachable;
+    var malDone = false;
+    var backupsStarted = false;
+    var pendingBackups = skipJikan ? 1 : 2;
+    var errorCount = 0;
+    Object? lastError;
+    AnimeUserUpdatesResponse? emptyResponse;
+    Timer? headTimer;
+    Timer? budgetTimer;
+
+    void finish(AnimeUserUpdatesResponse? result, [Object? error]) {
+      if (completer.isCompleted) return;
+      headTimer?.cancel();
+      budgetTimer?.cancel();
+      if (result != null) {
+        completer.complete(result);
+      } else {
+        completer.completeError(
+          error ?? StateError('All user update sources failed'),
+        );
+      }
+    }
+
+    void checkSettled() {
+      if (!malDone || !backupsStarted || pendingBackups > 0) return;
+      if (errorCount == 0 && emptyResponse != null) {
+        finish(emptyResponse);
+      } else {
+        finish(null, lastError ?? StateError('All user update sources failed'));
+      }
+    }
+
+    void runBackup(Future<AnimeUserUpdatesResponse> Function() loader) {
+      Future<AnimeUserUpdatesResponse>.sync(loader).then(
+        (res) {
+          if (res.data.isNotEmpty) {
+            finish(res);
+            return;
+          }
+          emptyResponse ??= res;
+          pendingBackups--;
+          checkSettled();
+        },
+        onError: (Object e) {
+          errorCount++;
+          lastError = e;
+          pendingBackups--;
+          checkSettled();
+        },
+      );
+    }
+
+    void startBackups() {
+      if (backupsStarted || completer.isCompleted) return;
+      backupsStarted = true;
+      headTimer?.cancel();
+      if (!skipJikan) {
+        runBackup(() =>
+            JikanApi.getAnimeUserUpdates(widget.id, category: widget.category));
+      }
+      runBackup(
+          () => JikanFallbacks.mwlUserUpdates(widget.id, widget.category, 1));
+    }
+
+    budgetTimer = Timer(UserUpdatesPage.raceBudget, () {
+      if (errorCount == 0 && emptyResponse != null) {
+        finish(emptyResponse);
+      } else {
+        finish(null, TimeoutException('User updates race timed out'));
+      }
+    });
+    headTimer = Timer(UserUpdatesPage.malHeadStart, startBackups);
+
+    Future<AnimeUserUpdatesResponse>.sync(
+      () => JikanFallbacks.userUpdates(widget.id, widget.category, 1),
+    ).then(
+      (res) {
+        malDone = true;
+        if (res.data.isNotEmpty) {
+          finish(res);
+          return;
+        }
+        emptyResponse ??= res;
+        if (!backupsStarted) {
+          startBackups();
+        } else {
+          checkSettled();
+        }
+      },
+      onError: (Object e) {
+        malDone = true;
+        errorCount++;
+        lastError = e;
+        if (!backupsStarted) {
+          startBackups();
+        } else {
+          checkSettled();
+        }
+      },
+    );
+
+    return completer.future;
   }
 
   void _retry() {
     setState(() {
-      _updates = _fetch();
+      _updates = _fetch(bypassCache: true);
     });
   }
 

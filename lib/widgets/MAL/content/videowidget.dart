@@ -10,6 +10,7 @@ import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/utils/web_launcher.dart' show openInBrowser;
 import 'package:mywatchlist/widgets/common/custombutton.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
@@ -372,10 +373,52 @@ class VideoPlayerOverlayMath {
     final s = abs % 60;
     return m > 0 ? '$sign$m:${s.toString().padLeft(2, '0')}' : '$sign${s}s';
   }
+
+  /// Formats a seek delta in bracketed timestamp form (`[+00:50]`, `[-00:10]`, `[+1:05:00]`).
+  static String formatBracketDelta(double deltaSeconds) {
+    final abs = deltaSeconds.abs().round();
+    final sign = deltaSeconds >= 0 ? '+' : '-';
+    final ts = formatTimestamp(Duration(seconds: abs));
+    return '[$sign$ts]';
+  }
+
+  /// Formats the upper-center swipe-to-seek hint (`01:26 [+00:50]`).
+  static String formatSeekHint({
+    required double targetSeconds,
+    required double deltaSeconds,
+  }) {
+    final target = formatTimestamp(
+      Duration(milliseconds: (targetSeconds * 1000).round()),
+    );
+    return '$target ${formatBracketDelta(deltaSeconds)}';
+  }
+
+  /// Accumulates rapid consecutive double-taps on the same side (`+10` → `+20` → `+30`),
+  /// resetting when the user switches sides.
+  static int accumulateDoubleTap({
+    required int currentSeconds,
+    required bool? currentIsRight,
+    required bool tapIsRight,
+    int step = 10,
+  }) {
+    final signedStep = tapIsRight ? step : -step;
+    if (currentIsRight != null &&
+        currentIsRight == tapIsRight &&
+        currentSeconds != 0) {
+      return currentSeconds + signedStep;
+    }
+    return signedStep;
+  }
+
+  /// Formats the side double-tap label (`+10`, `+20`, `-10`).
+  static String formatSideDoubleTap(int accumulatedSeconds) {
+    final sign = accumulatedSeconds >= 0 ? '+' : '-';
+    return '$sign${accumulatedSeconds.abs()}';
+  }
 }
 
 /// Extra CSS selectors injected into the WebView to hide native player chrome
-/// during pause, unpause, buffering, and seeking.
+/// and caption overlays during playback, pause, buffering, and seeking.
 const Set<PlayerElement> _hiddenNativeChromeElements = {
   PlayerElement.custom(
     '.ytp-chrome-top, '
@@ -394,6 +437,10 @@ const Set<PlayerElement> _hiddenNativeChromeElements = {
     '.ytp-pause-overlay-container, '
     '.ytp-ce-element, '
     '.ytp-endscreen-content, '
+    '.ytp-caption-window-container, '
+    '.caption-window, '
+    '.ytp-caption-segment, '
+    '.ytm-caption-window-container, '
     '.ytm-player-controls, '
     '.player-controls-top, '
     '.player-controls-middle, '
@@ -433,7 +480,7 @@ Future<void> showYouTubeVideo({
       autoPlay: true,
       params: const YoutubePlayerParams(
         mute: false,
-        enableCaption: true,
+        enableCaption: false,
         showControls: false,
         showFullscreenButton: false,
         showVideoAnnotations: false,
@@ -453,18 +500,15 @@ Future<void> showYouTubeVideo({
     try {
       await showDialog<void>(
         context: context,
-        barrierColor: Colors.black87,
+        barrierColor: Colors.black54,
         builder: (ctx) {
           dialogContext = ctx;
           return Dialog(
-            backgroundColor: Colors.black,
+            backgroundColor: Colors.transparent,
             surfaceTintColor: Colors.transparent,
-            insetPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
+            insetPadding: EdgeInsets.zero,
+            elevation: 0,
+            shape: const RoundedRectangleBorder(),
             child: YoutubePlayer(
               controller: controller,
               aspectRatio: 16 / 9,
@@ -501,8 +545,12 @@ Future<void> showYouTubeVideo({
       }
     }
 
-    if ((failed || openExternally) && context.mounted) {
-      launchURLWithConfirmation(url, context: context);
+    if (context.mounted) {
+      if (openExternally) {
+        unawaited(openInBrowser(context, url));
+      } else if (failed) {
+        launchURLWithConfirmation(url, context: context);
+      }
     }
   } else {
     launchURLWithConfirmation(url, context: context);
@@ -547,14 +595,20 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
   double _scrubSeconds = 0;
   Timer? _seekHoldTimer;
 
-  // Horizontal drag seek & double-tap seek toast state
+  // Horizontal drag seek hint state
   double? _dragDeltaSeconds;
   double _dragStartX = 0;
   double _dragStartSeconds = 0;
-  Offset? _lastDoubleTapPosition;
   double? _toastDeltaSeconds;
   double? _toastTargetSeconds;
   Timer? _toastTimer;
+
+  // Side double-tap seek indicator state
+  Offset? _lastDoubleTapPosition;
+  int _doubleTapAccumulatedSeconds = 0;
+  bool? _doubleTapSideIsRight;
+  double? _doubleTapPreviewSeconds;
+  Timer? _doubleTapTimer;
 
   bool get _isPlaying => _playerState == PlayerState.playing;
   bool get _isBuffering => _playerState == PlayerState.buffering;
@@ -671,23 +725,52 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
     }
   }
 
+  void _clearDoubleTapIndicator() {
+    _doubleTapTimer?.cancel();
+    _doubleTapAccumulatedSeconds = 0;
+    _doubleTapSideIsRight = null;
+    _doubleTapPreviewSeconds = null;
+  }
+
   void _onDoubleTap() {
     final pos = _lastDoubleTapPosition;
     final width = context.size?.width ?? 0;
     if (pos == null || width <= 0 || _durationSeconds <= 0) return;
-    final delta = pos.dx < width / 2
-        ? -VideoPlayerOverlayMath.doubleTapSeekSeconds
-        : VideoPlayerOverlayMath.doubleTapSeekSeconds;
+    final isRight = pos.dx >= width / 2;
+    final delta = isRight
+        ? VideoPlayerOverlayMath.doubleTapSeekSeconds
+        : -VideoPlayerOverlayMath.doubleTapSeekSeconds;
     final base = _scrubbingBar ? _scrubSeconds : _positionSeconds;
     final target = (base + delta).clamp(0.0, _durationSeconds);
     widget.controller.seekTo(seconds: target, allowSeekAhead: true);
-    setState(() => _positionSeconds = target);
-    _showSeekToast(delta, target);
+
+    _toastTimer?.cancel();
+    _doubleTapTimer?.cancel();
+    final accumulated = VideoPlayerOverlayMath.accumulateDoubleTap(
+      currentSeconds: _doubleTapAccumulatedSeconds,
+      currentIsRight: _doubleTapSideIsRight,
+      tapIsRight: isRight,
+      step: VideoPlayerOverlayMath.doubleTapSeekSeconds.round(),
+    );
+    setState(() {
+      _toastDeltaSeconds = null;
+      _toastTargetSeconds = null;
+      _positionSeconds = target;
+      _doubleTapAccumulatedSeconds = accumulated;
+      _doubleTapSideIsRight = isRight;
+      _doubleTapPreviewSeconds = target;
+    });
+    _doubleTapTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) {
+        setState(_clearDoubleTapIndicator);
+      }
+    });
   }
 
   void _onHorizontalDragStart(DragStartDetails details) {
     if (_durationSeconds <= 0) return;
     _hideTimer?.cancel();
+    _clearDoubleTapIndicator();
     _dragStartX = details.localPosition.dx;
     _dragStartSeconds = _positionSeconds;
     _dragDeltaSeconds = 0;
@@ -751,6 +834,7 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
     _hideTimer?.cancel();
     _seekHoldTimer?.cancel();
     _toastTimer?.cancel();
+    _doubleTapTimer?.cancel();
     _valueSub?.cancel();
     _videoStateSub?.cancel();
     _playPauseAnim.dispose();
@@ -784,7 +868,14 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
           fontWeight: FontWeight.w500,
         );
 
-    return Stack(
+    final previewSeconds = _toastTargetSeconds ?? _doubleTapPreviewSeconds;
+    final showPreviewBar =
+        !_controlsVisible && previewSeconds != null && _durationSeconds > 0;
+    final previewFraction = showPreviewBar
+        ? (previewSeconds / _durationSeconds).clamp(0.0, 1.0)
+        : 0.0;
+
+    final overlay = Stack(
       fit: StackFit.expand,
       children: [
         widget.player,
@@ -869,7 +960,7 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
                       ),
                     ),
                   ),
-                // Bottom single-row CloudStream-style timestamp + seekbar + fullscreen
+                // Bottom single-row timestamp + seekbar + fullscreen
                 Positioned(
                   left: 0,
                   right: 0,
@@ -895,7 +986,7 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: _MinimalSeekBar(
+                            child: MinimalSeekBar(
                               played: playedFraction,
                               buffered: _loadedFraction,
                               activeColor: theme.colorScheme.primary,
@@ -931,6 +1022,11 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
                                     setState(() => _scrubbingBar = false);
                                   }
                                 });
+                                _scheduleAutoHide();
+                              },
+                              onScrubCancel: () {
+                                if (!mounted) return;
+                                setState(() => _scrubbingBar = false);
                                 _scheduleAutoHide();
                               },
                             ),
@@ -983,34 +1079,74 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
           ),
         if (_toastDeltaSeconds != null && _toastTargetSeconds != null)
           IgnorePointer(
-            child: Center(
-              child: _SeekToastPill(
+            child: Align(
+              alignment: const Alignment(0, -0.58),
+              child: _SeekHintText(
                 deltaSeconds: _toastDeltaSeconds!,
                 targetSeconds: _toastTargetSeconds!,
               ),
             ),
           ),
+        if (_doubleTapSideIsRight != null && _doubleTapAccumulatedSeconds != 0)
+          IgnorePointer(
+            child: Align(
+              alignment: Alignment(_doubleTapSideIsRight! ? 0.62 : -0.62, 0),
+              child: _SideSeekIndicator(
+                accumulatedSeconds: _doubleTapAccumulatedSeconds,
+                isRight: _doubleTapSideIsRight!,
+              ),
+            ),
+          ),
+        if (showPreviewBar)
+          Positioned(
+            left: isFullScreen ? math.max(24.0, mediaPadding.left) : 14.0,
+            right: isFullScreen ? math.max(24.0, mediaPadding.right) : 14.0,
+            bottom: isFullScreen ? math.max(14.0, mediaPadding.bottom) : 10.0,
+            child: IgnorePointer(
+              child: _ThinProgressPreview(played: previewFraction),
+            ),
+          ),
       ],
     );
+
+    // In vertical (non-fullscreen) view, constrain the overlay strictly to 16:9
+    // so all controls stay inside the video frame with zero vertical black bars.
+    if (!isFullScreen) {
+      return AspectRatio(aspectRatio: 16 / 9, child: overlay);
+    }
+    return overlay;
   }
 }
 
-class _MinimalSeekBar extends StatelessWidget {
+/// Interactive seekbar that updates visuals on finger-down/drag without firing
+/// premature seek commands until tap-up or drag-end.
+@visibleForTesting
+class MinimalSeekBar extends StatefulWidget {
   final double played;
   final double buffered;
   final Color activeColor;
   final ValueChanged<double> onScrubStart;
   final ValueChanged<double> onScrubUpdate;
   final ValueChanged<double> onScrubEnd;
+  final VoidCallback? onScrubCancel;
 
-  const _MinimalSeekBar({
+  const MinimalSeekBar({
+    super.key,
     required this.played,
     required this.buffered,
     required this.activeColor,
     required this.onScrubStart,
     required this.onScrubUpdate,
     required this.onScrubEnd,
+    this.onScrubCancel,
   });
+
+  @override
+  State<MinimalSeekBar> createState() => _MinimalSeekBarState();
+}
+
+class _MinimalSeekBarState extends State<MinimalSeekBar> {
+  double? _activeFraction;
 
   double _fraction(double dx, double width) =>
       width <= 0 ? 0.0 : (dx / width).clamp(0.0, 1.0);
@@ -1022,25 +1158,47 @@ class _MinimalSeekBar extends StatelessWidget {
         final width = constraints.maxWidth;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapDown: (d) {
+          onTapUp: (d) {
             final f = _fraction(d.localPosition.dx, width);
-            onScrubStart(f);
-            onScrubEnd(f);
+            _activeFraction = null;
+            widget.onScrubStart(f);
+            widget.onScrubEnd(f);
           },
-          onHorizontalDragStart: (d) =>
-              onScrubStart(_fraction(d.localPosition.dx, width)),
-          onHorizontalDragUpdate: (d) =>
-              onScrubUpdate(_fraction(d.localPosition.dx, width)),
-          onHorizontalDragEnd: (_) => onScrubEnd(played),
+          onHorizontalDragDown: (d) {
+            final f = _fraction(d.localPosition.dx, width);
+            _activeFraction = f;
+            widget.onScrubStart(f);
+          },
+          onHorizontalDragStart: (d) {
+            final f = _fraction(d.localPosition.dx, width);
+            _activeFraction = f;
+            widget.onScrubUpdate(f);
+          },
+          onHorizontalDragUpdate: (d) {
+            final f = _fraction(d.localPosition.dx, width);
+            _activeFraction = f;
+            widget.onScrubUpdate(f);
+          },
+          onHorizontalDragEnd: (_) {
+            final f = _activeFraction ?? widget.played;
+            _activeFraction = null;
+            widget.onScrubEnd(f);
+          },
+          onHorizontalDragCancel: () {
+            if (_activeFraction != null) {
+              _activeFraction = null;
+              widget.onScrubCancel?.call();
+            }
+          },
           child: SizedBox(
             height: 28,
             child: Center(
               child: CustomPaint(
                 size: const Size(double.infinity, 3),
                 painter: _MinimalSeekBarPainter(
-                  played: played,
-                  buffered: buffered,
-                  activeColor: activeColor,
+                  played: _activeFraction ?? widget.played,
+                  buffered: widget.buffered,
+                  activeColor: widget.activeColor,
                 ),
               ),
             ),
@@ -1092,56 +1250,97 @@ class _MinimalSeekBarPainter extends CustomPainter {
       old.activeColor != activeColor;
 }
 
-class _SeekToastPill extends StatelessWidget {
+const List<Shadow> _overlayTextShadows = [
+  Shadow(color: Color(0xCC000000), blurRadius: 8, offset: Offset(0, 1)),
+  Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 0)),
+];
+
+class _SeekHintText extends StatelessWidget {
   final double deltaSeconds;
   final double targetSeconds;
 
-  const _SeekToastPill({
+  const _SeekHintText({
     required this.deltaSeconds,
     required this.targetSeconds,
   });
 
   @override
   Widget build(BuildContext context) {
-    final target = VideoPlayerOverlayMath.formatTimestamp(
-      Duration(milliseconds: (targetSeconds * 1000).round()),
-    );
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.black54,
-        borderRadius: BorderRadius.circular(20),
+    return Text(
+      VideoPlayerOverlayMath.formatSeekHint(
+        targetSeconds: targetSeconds,
+        deltaSeconds: deltaSeconds,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            deltaSeconds >= 0
-                ? Icons.fast_forward_rounded
-                : Icons.fast_rewind_rounded,
-            color: Colors.white,
-            size: 18,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            VideoPlayerOverlayMath.formatSeekDelta(deltaSeconds),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              fontFeatures: [FontFeature.tabularFigures()],
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 22,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.3,
+        fontFeatures: [FontFeature.tabularFigures()],
+        shadows: _overlayTextShadows,
+      ),
+    );
+  }
+}
+
+class _SideSeekIndicator extends StatelessWidget {
+  final int accumulatedSeconds;
+  final bool isRight;
+
+  const _SideSeekIndicator({
+    required this.accumulatedSeconds,
+    required this.isRight,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Text(
+      VideoPlayerOverlayMath.formatSideDoubleTap(accumulatedSeconds),
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 20,
+        fontWeight: FontWeight.w500,
+        fontFeatures: [FontFeature.tabularFigures()],
+        shadows: _overlayTextShadows,
+      ),
+    );
+    final chevron = Icon(
+      isRight ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
+      color: Colors.white,
+      size: 26,
+      shadows: _overlayTextShadows,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: isRight
+          ? [label, const SizedBox(width: 14), chevron]
+          : [chevron, const SizedBox(width: 14), label],
+    );
+  }
+}
+
+class _ThinProgressPreview extends StatelessWidget {
+  final double played;
+
+  const _ThinProgressPreview({required this.played});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 3,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(1.5),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const ColoredBox(color: Colors.white24),
+            FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: played.clamp(0.0, 1.0),
+              child: const ColoredBox(color: Colors.white),
             ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            '($target)',
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 13,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

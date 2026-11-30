@@ -95,12 +95,17 @@ class MalAuthV2 {
     if (!kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
       return await _desktopAuth(url, codeChallenge);
     }
-    // Android: in-app WebView (captures the website session), Custom Tabs as fallback
+    // Android: Chrome Custom Tabs first (shares browser cookies so signed-in users
+    // skip typing username/password and only confirm OAuth), falling back to
+    // in-app WebView if Custom Tabs fails to launch.
     else if (!kIsWeb && Platform.isAndroid) {
+      final launched = await _mobileAuthAndroid(url, codeChallenge, context);
+      if (launched) return true;
       if (context != null && context.mounted) {
         return await _webViewAuthAndroid(url, codeChallenge, context);
       }
-      return await _mobileAuthAndroid(url, codeChallenge, context);
+      _endWithoutSignIn();
+      return false;
     }
     // Use WebView for iOS or fallback
     else {
@@ -154,7 +159,9 @@ class MalAuthV2 {
         _endWithoutSignIn();
         return true;
       }
-      return _mobileAuthAndroid(url, codeChallenge, context);
+      final launched = await _mobileAuthAndroid(url, codeChallenge, context);
+      if (!launched) _endWithoutSignIn();
+      return launched;
     }
     final code = result.callback?.queryParameters['code'];
     if (code == null) {
@@ -212,7 +219,6 @@ class MalAuthV2 {
       return true;
     } catch (e) {
       print('Custom Tabs error: $e');
-      _endWithoutSignIn();
       return false;
     }
   }

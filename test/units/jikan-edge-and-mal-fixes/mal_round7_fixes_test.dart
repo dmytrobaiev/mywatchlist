@@ -222,12 +222,17 @@ void main() {
     testWidgets('falls back to Jikan when MAL stats returns empty list',
         (tester) async {
       final originalClient = JikanClient.instance;
-      addTearDown(() => JikanClient.instance = originalClient);
+      addTearDown(() {
+        JikanClient.instance = originalClient;
+        JikanFallbacks.reset();
+      });
       JikanFallbacks.userUpdates = (_, __, ___) async =>
           AnimeUserUpdatesResponse(
             data: const [],
             pagination: Pagination(hasNextPage: false),
           );
+      JikanFallbacks.mwlUserUpdates = (_, __, ___) async =>
+          throw StateError('offline');
       JikanClient.instance = JikanClient(
         client: MockClient((_) async => http.Response(
               jsonEncode({

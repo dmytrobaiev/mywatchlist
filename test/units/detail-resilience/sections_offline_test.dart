@@ -14,6 +14,7 @@ import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart';
+import 'package:mywatchlist/services/api/MAL/web/friends_updates_api.dart';
 import 'package:mywatchlist/widgets/MAL/content/scorestatisticswidget.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_forum.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_reviews.dart';
@@ -53,11 +54,15 @@ void main() {
     original = JikanClient.instance;
     // MAL's stats page (mwl-api) down too, unless a test says otherwise.
     ContentStatsSource.mal = (id, category) async => null;
+    FriendsUpdatesApi.retryDelay = Duration.zero;
+    JikanFallbacks.mwlUserUpdates = (_, __, ___) async =>
+        throw StateError('offline');
   });
 
   tearDown(() {
     JikanClient.instance = original;
     JikanFallbacks.reset();
+    FriendsUpdatesApi.resetTesting();
     ContentStatsSource.reset();
   });
 

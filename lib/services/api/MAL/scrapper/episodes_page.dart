@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart' show parseJikanDate;
 import 'package:mywatchlist/services/api/jikan_source.dart';
 
 /// One episode of an anime, as listed on MyAnimeList's episode page
@@ -44,6 +45,9 @@ class EpisodeEntry {
   /// MAL page of the episode (synopsis, videos).
   final String? url;
 
+  /// Inline episode synopsis when the API already includes it (e.g. Tenrai).
+  final String? synopsis;
+
   const EpisodeEntry({
     required this.number,
     required this.title,
@@ -57,21 +61,30 @@ class EpisodeEntry {
     this.filler = false,
     this.recap = false,
     this.url,
+    this.synopsis,
   });
 
-  EpisodeEntry copyWith({bool? filler, bool? recap}) => EpisodeEntry(
+  EpisodeEntry copyWith({
+    bool? filler,
+    bool? recap,
+    double? score,
+    int? replies,
+    String? synopsis,
+  }) =>
+      EpisodeEntry(
         number: number,
         title: title,
         romaji: romaji,
         japanese: japanese,
         aired: aired,
         airedText: airedText,
-        score: score,
+        score: score ?? this.score,
         topicId: topicId,
-        replies: replies,
+        replies: replies ?? this.replies,
         filler: filler ?? this.filler,
         recap: recap ?? this.recap,
         url: url,
+        synopsis: synopsis ?? this.synopsis,
       );
 }
 
@@ -242,7 +255,13 @@ class MalEpisodesPage {
       episodes: [
         for (final e in page.episodes)
           if (byNumber[e.number] case final j?)
-            e.copyWith(filler: j.filler ?? false, recap: j.recap ?? false)
+            e.copyWith(
+              filler: j.filler ?? false,
+              recap: j.recap ?? false,
+              score: e.score ?? j.score,
+              replies: e.replies > 0 ? e.replies : (j.replies ?? 0),
+              synopsis: e.synopsis ?? j.synopsis,
+            )
           else
             e,
       ],
@@ -264,17 +283,25 @@ class MalEpisodesPage {
       episodes: [
         for (final j in jikan)
           if (j.malId != null)
-            EpisodeEntry(
-              number: j.malId!,
-              title: j.title?.trim() ?? '',
-              romaji: j.titleRomanji?.trim() ?? '',
-              japanese: j.titleJapanese?.trim() ?? '',
-              aired: DateTime.tryParse(j.aired ?? '')?.toLocal(),
-              topicId: _topicId(j.forumUrl),
-              filler: j.filler ?? false,
-              recap: j.recap ?? false,
-              url: j.url,
-            ),
+            () {
+              final aired = parseJikanDate(j.aired);
+              final rawAired = j.aired?.trim() ?? '';
+              return EpisodeEntry(
+                number: j.malId!,
+                title: j.title?.trim() ?? '',
+                romaji: j.titleRomanji?.trim() ?? '',
+                japanese: j.titleJapanese?.trim() ?? '',
+                aired: aired,
+                airedText: aired == null ? rawAired : '',
+                score: j.score,
+                topicId: _topicId(j.forumUrl),
+                replies: j.replies ?? 0,
+                filler: j.filler ?? false,
+                recap: j.recap ?? false,
+                url: j.url,
+                synopsis: j.synopsis,
+              );
+            }(),
       ],
     );
   }

@@ -3,6 +3,8 @@
 /// `images.jpg`, top-level `pagination`).
 library;
 
+import 'package:intl/intl.dart';
+
 Map<String, dynamic>? jikanMap(Object? value) =>
     value is Map ? Map<String, dynamic>.from(value) : null;
 
@@ -91,4 +93,96 @@ final RegExp _ytEmbedRe = RegExp(
 String? jikanYoutubeId(String? url) {
   if (url == null || url.isEmpty) return null;
   return _ytEmbedRe.firstMatch(url)?.group(1);
+}
+
+const Map<String, int> _jikanMonths = {
+  'jan': 1,
+  'january': 1,
+  'feb': 2,
+  'february': 2,
+  'mar': 3,
+  'march': 3,
+  'apr': 4,
+  'april': 4,
+  'may': 5,
+  'jun': 6,
+  'june': 6,
+  'jul': 7,
+  'july': 7,
+  'aug': 8,
+  'august': 8,
+  'sep': 9,
+  'sept': 9,
+  'september': 9,
+  'oct': 10,
+  'october': 10,
+  'nov': 11,
+  'november': 11,
+  'dec': 12,
+  'december': 12,
+};
+
+final RegExp _jikanFullDateRe = RegExp(
+  r'^([A-Za-z]{3,9})\.?\s+(\d{1,2}),\s*(\d{4})(?:\b|$)',
+);
+
+final RegExp _jikanMonthDayRe = RegExp(
+  r'^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:\s*,.*)?$',
+);
+
+/// Parses dates returned across `jikan-edge` (`"Sep 29, 2023"`), `Tenrai` (ISO-8601),
+/// and `MAL HTML` (ISO-8601 or `"Sep 29, 2023"`). Returns `null` for yearless or
+/// unparseable strings.
+DateTime? parseJikanDate(String? raw) {
+  if (raw == null) return null;
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty || trimmed == '?' || trimmed == 'N/A') return null;
+
+  final iso = DateTime.tryParse(trimmed);
+  if (iso != null) return iso.toLocal();
+
+  final m = _jikanFullDateRe.firstMatch(trimmed);
+  if (m != null) {
+    final month = _jikanMonths[m.group(1)!.toLowerCase()];
+    final day = int.tryParse(m.group(2)!);
+    final year = int.tryParse(m.group(3)!);
+    if (month != null && day != null && year != null && day >= 1 && day <= 31) {
+      return DateTime(year, month, day);
+    }
+  }
+  return null;
+}
+
+/// Formats dates consistently across `jikan-edge`, `Tenrai`, and `MAL HTML`:
+/// - Full dates (ISO-8601 or `"Sep 29, 2023"`) → localized `yMMMd` (e.g. `Sep 29, 2023`).
+/// - Yearless dates (`"Jun 30, 9:26 AM"`, `"Nov 27"`) → localized `MMMd` (e.g. `Jun 30`, `Nov 27`).
+/// - Other human strings (e.g. `"Today, 10:00 AM"`) → returned trimmed.
+String formatJikanDisplayDate(String? raw, [String? locale]) {
+  if (raw == null) return '';
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return '';
+
+  final full = parseJikanDate(trimmed);
+  if (full != null) {
+    try {
+      return DateFormat.yMMMd(locale).format(full);
+    } catch (_) {
+      return full.toIso8601String().substring(0, 10);
+    }
+  }
+
+  final md = _jikanMonthDayRe.firstMatch(trimmed);
+  if (md != null) {
+    final month = _jikanMonths[md.group(1)!.toLowerCase()];
+    final day = int.tryParse(md.group(2)!);
+    if (month != null && day != null && day >= 1 && day <= 31) {
+      try {
+        return DateFormat.MMMd(locale).format(DateTime(2000, month, day));
+      } catch (_) {
+        return '${md.group(1)} $day';
+      }
+    }
+  }
+
+  return trimmed;
 }

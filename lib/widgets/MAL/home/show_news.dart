@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:mywatchlist/constants/constants.dart' show gotoPage;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
@@ -8,6 +7,8 @@ import 'package:mywatchlist/services/api/Jikan/jikan_anime_news.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart'
+    show formatJikanDisplayDate;
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
@@ -189,24 +190,14 @@ class _NewsCard extends StatelessWidget {
 
   const _NewsCard({required this.news, required this.width});
 
-  String _date(BuildContext context) {
-    final raw = news.date?.trim();
-    if (raw == null || raw.isEmpty) return '';
-    final date = DateTime.tryParse(raw);
-    if (date == null) return raw;
-    try {
-      return DateFormat.yMMMd(Localizations.localeOf(context).toString()).format(date);
-    } catch (_) {
-      return date.toIso8601String().substring(0, 10);
-    }
-  }
+  String _date(BuildContext context) =>
+      formatJikanDisplayDate(news.date, Localizations.localeOf(context).toString());
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final date = _date(context);
-    final comments = news.comments ?? 0;
     final id = news.malId;
     return Card(
       margin: const EdgeInsetsDirectional.only(end: 10, bottom: 4, top: 4),
@@ -296,35 +287,13 @@ class _NewsCard extends StatelessWidget {
                           ),
                         ),
                         if (date.isNotEmpty) ...[
-                          const SizedBox(width: 6),
-                          Flexible(
-                            flex: 2,
-                            fit: FlexFit.loose,
-                            child: Text(
-                              date,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-                            ),
-                          ),
-                        ],
-                        if (comments > 0) ...[
                           const SizedBox(width: 8),
-                          Semantics(
-                            label: S.current.Dp_News_Comments(comments),
-                            excludeSemantics: true,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.chat_bubble_outline, size: 12, color: scheme.onSurfaceVariant),
-                                const SizedBox(width: 3),
-                                Text(
-                                  NumberFormat.decimalPattern(Localizations.localeOf(context).toString())
-                                      .format(comments),
-                                  style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-                                ),
-                              ],
-                            ),
+                          Text(
+                            date,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
+                            style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                         ],
                       ],
