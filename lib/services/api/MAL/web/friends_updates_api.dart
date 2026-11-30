@@ -52,7 +52,7 @@ final RegExp _updatesTableOpenRe = RegExp(
 );
 final RegExp _tableTagRe = RegExp(r'</?table\b[^>]*>', caseSensitive: false);
 final RegExp _nextPageLinkRe = RegExp(
-  r'<a\b[^>]*show=[^>]*>.*?Next Page.*?</a>',
+  r'<a\b[^>]*show=[^>]*>(?:(?!</a>).)*?Next Page(?:(?!</a>).)*?</a>',
   caseSensitive: false,
   dotAll: true,
 );
@@ -106,7 +106,7 @@ String? extractUpdatesTableHtml(String raw) {
     }
   }
   final tableHtml = raw.substring(open.start, end);
-  final nextLink = _nextPageLinkRe.firstMatch(raw.substring(end))?.group(0);
+  final nextLink = _nextPageLinkRe.firstMatch(raw)?.group(0);
   return nextLink == null ? tableHtml : '$tableHtml$nextLink';
 }
 
