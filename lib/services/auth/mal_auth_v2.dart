@@ -136,17 +136,16 @@ class MalAuthV2 {
     if (!kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
       return await _desktopAuth(url, codeChallenge);
     }
-    // Android: Custom Tabs first (shares browser cookies so signed-in users
-    // skip typing username/password and only confirm OAuth), falling back to
-    // in-app WebView if Custom Tabs fails to launch.
+    // Android: in-app WebView first (captures both OAuth tokens and the MAL website
+    // session cookies in one sign-in), with Custom Tabs available via "Open in browser"
+    // or as fallback when no BuildContext is available.
     else if (!kIsWeb && Platform.isAndroid) {
-      final launched = await _mobileAuthAndroid(authUri, codeChallenge, context);
-      if (launched) return true;
       if (context != null && context.mounted) {
         return await _webViewAuthAndroid(url, codeChallenge, context);
       }
-      _endWithoutSignIn();
-      return false;
+      final launched = await _mobileAuthAndroid(authUri, codeChallenge, context);
+      if (!launched) _endWithoutSignIn();
+      return launched;
     }
     // Use WebView for iOS or fallback
     else {
