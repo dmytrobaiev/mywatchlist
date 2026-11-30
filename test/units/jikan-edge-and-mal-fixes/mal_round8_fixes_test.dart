@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +24,7 @@ import 'package:mywatchlist/services/api/MAL/web/friends_updates_api.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
+import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
 import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/MAL/content/userupdate_widget.dart';
@@ -686,6 +688,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('cached_user'), findsOneWidget);
       expect(malCalls, 1);
+    });
+  });
+
+  group('MAL OAuth authorize URI formatting', () {
+    test('percent-encodes redirect_uri and includes code_challenge_method=plain',
+        () {
+      dotenv.testLoad(fileInput: 'MAL_CLIENT_ID=test_client_id');
+      final uri = MalAuthV2().buildAuthorizeUri(
+        codeChallenge: 'AbCdEf0123456789-_verifier',
+      );
+      final raw = uri.toString();
+      expect(uri.host, 'myanimelist.net');
+      expect(uri.path, '/v1/oauth2/authorize');
+      expect(uri.queryParameters['response_type'], 'code');
+      expect(uri.queryParameters['code_challenge_method'], 'plain');
+      expect(uri.queryParameters['code_challenge'], 'AbCdEf0123456789-_verifier');
+      expect(
+        uri.queryParameters['redirect_uri'],
+        'com.teen.mywatchlist://myanimelist-callback',
+      );
+      expect(
+        raw,
+        contains('redirect_uri=com.teen.mywatchlist%3A%2F%2Fmyanimelist-callback'),
+      );
     });
   });
 }

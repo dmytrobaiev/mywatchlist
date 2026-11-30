@@ -219,6 +219,11 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
         _handleOAuthCallback(uri);
       }
     });
+    unawaited(appLinks.getInitialLink().then((Uri? uri) {
+      if (uri != null && uri.scheme == 'com.teen.mywatchlist') {
+        _handleOAuthCallback(uri);
+      }
+    }).catchError((_) {}));
   }
 
   void _openNotification(String payload) {

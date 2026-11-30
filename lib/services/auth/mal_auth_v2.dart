@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -29,18 +30,62 @@ class MalAuthV2 {
 
   final http.Client? _http;
 
-  final String clientId = Constants.malclientId;
-  final String clientSecret = Constants.malClientSecret;
+  final String clientId = Constants.malclientId.trim();
+  final String clientSecret = Constants.malClientSecret.trim();
   final String redirectUri = Constants.malredirectUri;
   final String oauthEndPoint = Constants.maloauthEndPoint;
   final String tokenEndPoint = Constants.maltokenEndPoint;
 
-  final String _chars = Constants.chars;
+  /// RFC 7636 PKCE verifier alphabet without `.` or `~` to avoid strict WAF/form-parser issues.
+  static const String _pkceChars =
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   final Random _rnd = Random.secure();
 
+  static AppLifecycleListener? _resumeResetListener;
+  static Timer? _resumeResetTimer;
+
   /// Generate a random string of specified length for PKCE code challenge
-  String _getRandomString(int length) => String.fromCharCodes(
-      Iterable.generate(length, (_) => _chars.codeUnitAt(_rnd.nextInt(_chars.length))));
+  String _getRandomString(int length) => String.fromCharCodes(Iterable.generate(
+      length, (_) => _pkceChars.codeUnitAt(_rnd.nextInt(_pkceChars.length))));
+
+  /// Builds the properly query-encoded MAL OAuth2 authorize URI with explicit
+  /// `code_challenge_method=plain`.
+  @visibleForTesting
+  Uri buildAuthorizeUri({
+    required String codeChallenge,
+    String state = 'OAuthLogin',
+  }) {
+    return Uri.parse(oauthEndPoint).replace(queryParameters: {
+      'response_type': 'code',
+      'client_id': clientId,
+      'code_challenge': codeChallenge,
+      'code_challenge_method': 'plain',
+      'state': state,
+      'redirect_uri': redirectUri,
+    });
+  }
+
+  static void _cancelResumeReset() {
+    _resumeResetTimer?.cancel();
+    _resumeResetTimer = null;
+    _resumeResetListener?.dispose();
+    _resumeResetListener = null;
+  }
+
+  void _armResumeReset() {
+    _cancelResumeReset();
+    _resumeResetListener = AppLifecycleListener(
+      onResume: () {
+        _resumeResetTimer?.cancel();
+        _resumeResetTimer = Timer(const Duration(milliseconds: 1500), () {
+          if (UserMalV2.instance.getStatus() == AuthStatus.INPROGRESS) {
+            _endWithoutSignIn();
+          }
+          _cancelResumeReset();
+        });
+      },
+    );
+  }
 
   /// Handle sign-in process
   /// Returns true if sign-in is successful, false otherwise
@@ -79,27 +124,23 @@ class MalAuthV2 {
 
   /// Main OAuth sign-in flow
   Future<bool> _oAuthSignIn({BuildContext? context}) async {
-    // Generate and cache code challenge
-    final codeChallenge = _getRandomString(127);
+    // Generate and cache PKCE code verifier/challenge (64 url-safe chars)
+    final codeChallenge = _getRandomString(64);
     await _saveChallengeCode(codeChallenge);
 
-    // Build OAuth URL
-    final url = '$oauthEndPoint'
-        '?response_type=code'
-        '&client_id=$clientId'
-        '&code_challenge=$codeChallenge'
-        '&state=OAuthLogin'
-        '&redirect_uri=$redirectUri';
+    // Build properly percent-encoded OAuth URL
+    final authUri = buildAuthorizeUri(codeChallenge: codeChallenge);
+    final url = authUri.toString();
 
     // Use flutter_web_auth_2 for desktop platforms
     if (!kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
       return await _desktopAuth(url, codeChallenge);
     }
-    // Android: Chrome Custom Tabs first (shares browser cookies so signed-in users
+    // Android: Custom Tabs first (shares browser cookies so signed-in users
     // skip typing username/password and only confirm OAuth), falling back to
     // in-app WebView if Custom Tabs fails to launch.
     else if (!kIsWeb && Platform.isAndroid) {
-      final launched = await _mobileAuthAndroid(url, codeChallenge, context);
+      final launched = await _mobileAuthAndroid(authUri, codeChallenge, context);
       if (launched) return true;
       if (context != null && context.mounted) {
         return await _webViewAuthAndroid(url, codeChallenge, context);
@@ -159,7 +200,7 @@ class MalAuthV2 {
         _endWithoutSignIn();
         return true;
       }
-      final launched = await _mobileAuthAndroid(url, codeChallenge, context);
+      final launched = await _mobileAuthAndroid(Uri.parse(url), codeChallenge, context);
       if (!launched) _endWithoutSignIn();
       return launched;
     }
@@ -185,14 +226,15 @@ class MalAuthV2 {
 
   /// Android authentication using Custom Tabs
   Future<bool> _mobileAuthAndroid(
-    String url,
+    Uri url,
     String codeChallenge,
     BuildContext? context,
   ) async {
     try {
-      // Launch Custom Tabs with theme colors
+      _armResumeReset();
+      // Launch Custom Tabs in the user's default browser (where cookies live)
       await custom_tabs.launchUrl(
-        Uri.parse(url),
+        url,
         customTabsOptions: custom_tabs.CustomTabsOptions(
           colorSchemes: context != null
               ? custom_tabs.CustomTabsColorSchemes.defaults(
@@ -202,6 +244,9 @@ class MalAuthV2 {
           shareState: custom_tabs.CustomTabsShareState.off,
           urlBarHidingEnabled: true,
           showTitle: true,
+          browser: const custom_tabs.CustomTabsBrowserConfiguration(
+            prefersDefaultBrowser: true,
+          ),
         ),
         safariVCOptions: custom_tabs.SafariViewControllerOptions(
           preferredBarTintColor: context != null
@@ -215,9 +260,9 @@ class MalAuthV2 {
       );
 
       // The callback will be handled by app_links
-      // We need to wait for the callback to be processed
       return true;
     } catch (e) {
+      _cancelResumeReset();
       print('Custom Tabs error: $e');
       return false;
     }
@@ -263,7 +308,7 @@ class MalAuthV2 {
           'code_verifier': codeChallenge,
           'redirect_uri': redirectUri,
           'client_id': clientId,
-          'client_secret': clientSecret, // ✅ CLIENT SECRET INCLUDED!
+          if (clientSecret.isNotEmpty) 'client_secret': clientSecret,
         },
       );
 
@@ -310,13 +355,18 @@ class MalAuthV2 {
   /// Check if sign-in callback is valid and process it
   /// Used by app_links to handle deep link callbacks
   Future<bool> checkIfSignIn(Uri? uri) async {
+    _cancelResumeReset();
     final code = uri?.queryParameters['code'];
     if (code != null) {
+      if (!kIsWeb && Platform.isAndroid) {
+        unawaited(custom_tabs.closeCustomTabs().catchError((_) {}));
+      }
       final codeChallenge = await _getChallengeCode();
       if (codeChallenge != null) {
         return await _exchangeCodeForToken(code, codeChallenge);
       }
     }
+    _endWithoutSignIn();
     return false;
   }
 
