@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show TabType;
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_featured.dart';
+import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/utils/url_formatter.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_featured.dart';
@@ -13,6 +15,12 @@ import 'package:mywatchlist/widgets/MAL/content/show_featured.dart';
 /// no section at all (no title row, no tab), as in DailyAL.
 DetailSection? featuredSection(DetailData data) {
   if (!data.hasContent) return null;
+  final override =
+      (JikanClient.instance.source ?? JikanSource.instance).debugOverride;
+  if (override == DebugApiOverride.jikanEdge ||
+      override == DebugApiOverride.tenrai) {
+    return null;
+  }
   if (FeaturedArticles.isKnownEmpty(data.id, data.category)) return null;
   return DetailSection(
     TabType.Featured_Articles,
@@ -78,11 +86,16 @@ class FeaturedArticles {
     return future;
   }
 
+  /// Clears cached featured article loads (e.g. on Debug API switch).
+  static void clearCache() {
+    _loads.clear();
+    _empty.clear();
+  }
+
   /// Forgets every answer (tests).
   @visibleForTesting
   static void reset() {
-    _loads.clear();
-    _empty.clear();
+    clearCache();
     fetch = _fetch;
   }
 }

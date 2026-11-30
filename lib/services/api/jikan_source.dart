@@ -318,7 +318,7 @@ class JikanSource extends ChangeNotifier {
   /// (`/anime/1/full`): Tenrai while it is the source and has the path, else
   /// Jikan.
   String baseFor(String path) =>
-      _active == DataSource.tenrai && tenraiServes(Uri.parse('$jikanBase$path'))
+      active == DataSource.tenrai && tenraiServes(Uri.parse('$jikanBase$path'))
           ? tenraiBase
           : jikanBase;
 

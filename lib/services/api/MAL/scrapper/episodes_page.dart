@@ -229,8 +229,19 @@ class MalEpisodesPage {
     return _cache[key] = page;
   }
 
-  /// Synopsis of one episode read from its MAL page; null when it has none.
+  /// Synopsis of one episode read from its MAL page (or strictly from Jikan/Tenrai
+  /// when a Debug API override is active); null when unavailable.
   static Future<String?> loadSynopsis(int animeId, int number) async {
+    final override =
+        (JikanClient.instance.source ?? JikanSource.instance).debugOverride;
+    if (override == DebugApiOverride.jikanEdge ||
+        override == DebugApiOverride.tenrai) {
+      try {
+        return await JikanApi().getAnimeEpisodeSynopsis(animeId, number);
+      } catch (_) {
+        return null;
+      }
+    }
     final body = await fetch(episodeUrl(animeId, number));
     return parseInline
         ? parseEpisodeSynopsis(body)

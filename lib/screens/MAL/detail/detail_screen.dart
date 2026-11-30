@@ -18,6 +18,7 @@ import 'package:mywatchlist/screens/MAL/detail/section_frame.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/featured_section.dart' show FeaturedArticles;
 import 'package:mywatchlist/screens/search/search_history.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_detail_supplement.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
@@ -126,11 +127,28 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
   // ---- Loading -----------------------------------------------------------
 
+  DebugApiOverride get _debugOverride =>
+      (JikanClient.instance.source ?? JikanSource.instance).debugOverride;
+
   void _load() {
+    final override = _debugOverride;
+    final isolated = override != DebugApiOverride.auto;
+    if (_data.debugIsolated != isolated) {
+      _data = _data.copyWith(debugIsolated: isolated);
+    }
     _loadMal();
     _loadHtml();
+    if (override == DebugApiOverride.jikanEdge ||
+        override == DebugApiOverride.tenrai) {
+      _loadDebugJikanPictures();
+      _loadDebugJikanRecommendations();
+    } else if (override == DebugApiOverride.malHtml) {
+      _loadDebugMalHtmlRecommendations();
+    }
     if (_data.isAnime) {
-      _loadVideos();
+      if (override != DebugApiOverride.malHtml) {
+        _loadVideos();
+      }
       _loadScheduleLinks();
     }
   }
@@ -155,7 +173,11 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
         members: content.numListUsers ?? 0,
       ));
       _loadNextEpisode(content.status);
-      _loadFeatured(content.title);
+      final override = _debugOverride;
+      if (override != DebugApiOverride.jikanEdge &&
+          override != DebugApiOverride.tenrai) {
+        _loadFeatured(content.title);
+      }
     } catch (e) {
       debugPrint('Error loading MAL details for $_id: $e');
       if (!mounted) return;
@@ -169,7 +191,12 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
   Future<void> _loadHtml() async {
     try {
-      final html = JikanSource.instance.preferJikanOrTenrai
+      final override = _debugOverride;
+      final useJikan = override == DebugApiOverride.jikanEdge ||
+          override == DebugApiOverride.tenrai ||
+          (override == DebugApiOverride.auto &&
+              JikanSource.instance.preferJikanOrTenrai);
+      final html = useJikan
           ? await JikanDetailSupplement.load(widget.category, _id)
           : await MwlApi.i.getAnimeDetailedHtml(widget.category, _id);
       if (!mounted || html == null) return;
@@ -177,6 +204,80 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       _refreshSections();
     } catch (e) {
       debugPrint('Error loading HTML details for $_id: $e');
+    }
+  }
+
+  Future<void> _loadDebugJikanPictures() async {
+    try {
+      final res = await JikanApi().getAnimePictures(_id, category: widget.category);
+      if (!mounted) return;
+      final pics = <Picture>[
+        for (final img in res.data)
+          if (img.jpg?.largeImageUrl != null || img.jpg?.imageUrl != null)
+            Picture(
+              large: img.jpg?.largeImageUrl ?? img.jpg?.imageUrl,
+              medium: img.jpg?.imageUrl ?? img.jpg?.largeImageUrl,
+            ),
+      ];
+      _data = _data.copyWith(debugPictures: pics);
+      _refreshSections();
+    } catch (e) {
+      debugPrint('Error loading debug Jikan pictures for $_id: $e');
+    }
+  }
+
+  Future<void> _loadDebugJikanRecommendations() async {
+    try {
+      final items = await JikanApi().getAnimeRecommendations(
+        _id,
+        category: widget.category,
+      );
+      if (!mounted) return;
+      final recs = [
+        for (final item in items)
+          Recommendation(
+            animenode: Anime(
+              id: item.id,
+              title: item.title,
+              imageUrl: item.imageUrl ?? '',
+            ),
+            numRecommendations: item.votes,
+          ),
+      ];
+      _data = _data.copyWith(debugRecommendations: recs);
+      _refreshSections();
+    } catch (e) {
+      debugPrint('Error loading debug Jikan recommendations for $_id: $e');
+    }
+  }
+
+  Future<void> _loadDebugMalHtmlRecommendations() async {
+    try {
+      final rows = await MwlApi.i.getRecommendationData(
+        id: _id,
+        category: widget.category,
+      );
+      if (!mounted) return;
+      final recs = <Recommendation>[];
+      for (final row in rows) {
+        final node = row['relatedNode'];
+        if (node is! Map) continue;
+        final id = node['id'] is num ? (node['id'] as num).toInt() : null;
+        final title = node['title'] as String?;
+        if (id == null || title == null || title.isEmpty) continue;
+        final pic = node['mainPicture'] is Map ? node['mainPicture'] as Map : null;
+        final img = (pic?['large'] ?? pic?['medium']) as String? ?? '';
+        final list = row['recommendations'];
+        final count = list is List ? list.length : 0;
+        recs.add(Recommendation(
+          animenode: Anime(id: id, title: title, imageUrl: img),
+          numRecommendations: count,
+        ));
+      }
+      _data = _data.copyWith(debugRecommendations: recs);
+      _refreshSections();
+    } catch (e) {
+      debugPrint('Error loading debug MAL HTML recommendations for $_id: $e');
     }
   }
 

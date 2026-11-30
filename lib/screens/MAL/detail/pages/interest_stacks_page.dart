@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart';
+import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart';
 
@@ -32,6 +34,18 @@ class InterestStacksAllBodyState extends State<InterestStacksAllBody> {
   }
 
   Future<void> _fetch() async {
+    final override =
+        (JikanClient.instance.source ?? JikanSource.instance).debugOverride;
+    if (override == DebugApiOverride.jikanEdge ||
+        override == DebugApiOverride.tenrai) {
+      if (mounted) {
+        setState(() {
+          _stacks = const [];
+          _loading = false;
+        });
+      }
+      return;
+    }
     try {
       final result = await MwlApi.i.getInterestStacksForContent(
         category: widget.category,

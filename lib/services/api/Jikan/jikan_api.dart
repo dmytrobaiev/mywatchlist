@@ -516,6 +516,45 @@ class JikanApi {
     }
   }
 
+  /// Recommendations from Jikan / Tenrai (`/{anime|manga}/{id}/recommendations`),
+  /// normalized across both `jikan-edge` and Tenrai / Jikan v4 shapes.
+  Future<List<({int id, String title, String? imageUrl, int votes})>>
+      getAnimeRecommendations(int id, {String category = "anime"}) async {
+    final base = category == "manga" ? '$_jikanv4/manga' : _baseUrl;
+    final url = Uri.parse('$base/$id/recommendations');
+    final response = await JikanClient.instance.get(url);
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load $category recommendations (${response.statusCode})');
+    }
+    final decoded = jsonDecode(response.body);
+    final rawList = decoded is Map ? (decoded['data'] as List?) : null;
+    if (rawList == null) return const [];
+    final out = <({int id, String title, String? imageUrl, int votes})>[];
+    for (final item in rawList) {
+      final row = jikanMap(item);
+      if (row == null) continue;
+      final entry = jikanMap(row['entry']) ?? row;
+      final malId = jikanInt(entry['malId'] ?? entry['mal_id'] ?? entry['id']);
+      final title = jikanStr(entry['title']) ?? '';
+      if (malId == null || title.isEmpty) continue;
+      final img = jikanBestImage(entry, preferLarge: true);
+      final votes = jikanInt(row['votes']) ?? 0;
+      out.add((id: malId, title: title, imageUrl: img, votes: votes));
+    }
+    return out;
+  }
+
+  /// Episode synopsis from Jikan / Tenrai (`/anime/{id}/episodes/{number}`).
+  /// Returns null when the source does not expose a synopsis or fails.
+  Future<String?> getAnimeEpisodeSynopsis(int animeId, int number) async {
+    final url = Uri.parse('$_baseUrl/$animeId/episodes/$number');
+    final response = await JikanClient.instance.get(url);
+    if (response.statusCode != 200) return null;
+    final decoded = jsonDecode(response.body);
+    final data = decoded is Map ? jikanMap(decoded['data']) : null;
+    return jikanStr(data?['synopsis']);
+  }
+
   static Future<AnimeStatistics> getAnimeStatistics(int animeId,
       {String category = "anime"}) async {
     final base = category == "manga" ? '$_jikanv4/manga' : _baseUrl;

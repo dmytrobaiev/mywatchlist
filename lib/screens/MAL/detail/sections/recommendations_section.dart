@@ -13,7 +13,9 @@ import 'package:mywatchlist/widgets/MAL/content/recommanimewidget.dart';
 /// Recommendations; arrow opens the page with the users' comments. With a MyAnimeList account
 /// the title row also offers MAL's own form to recommend a similar title.
 DetailSection? recommendationsSection(DetailData data) {
-  final recommendations = data.content?.recommendations;
+  final recommendations = data.debugIsolated
+      ? data.debugRecommendations
+      : data.content?.recommendations;
   if (nullOrEmpty(recommendations)) return null;
   return DetailSection(
     TabType.Recommendations,
