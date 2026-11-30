@@ -240,6 +240,8 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
               id: item.id,
               title: item.title,
               imageUrl: item.imageUrl ?? '',
+              score: 0,
+              members: 0,
             ),
             numRecommendations: item.votes,
           ),
@@ -270,7 +272,13 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
         final list = row['recommendations'];
         final count = list is List ? list.length : 0;
         recs.add(Recommendation(
-          animenode: Anime(id: id, title: title, imageUrl: img),
+          animenode: Anime(
+            id: id,
+            title: title,
+            imageUrl: img,
+            score: 0,
+            members: 0,
+          ),
           numRecommendations: count,
         ));
       }

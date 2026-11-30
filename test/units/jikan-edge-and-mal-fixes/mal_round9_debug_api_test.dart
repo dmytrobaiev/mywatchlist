@@ -201,7 +201,13 @@ void main() {
         pictures: [Picture(large: 'https://mal.example/pic.jpg')],
         recommendations: [
           Recommendation(
-            animenode: Anime(id: 1, title: 'MAL v2 Rec', imageUrl: ''),
+            animenode: Anime(
+              id: 1,
+              title: 'MAL v2 Rec',
+              imageUrl: '',
+              score: 0,
+              members: 0,
+            ),
             numRecommendations: 10,
           ),
         ],
@@ -238,7 +244,13 @@ void main() {
         debugPictures: [Picture(large: 'https://jikan.example/pic.jpg')],
         debugRecommendations: [
           Recommendation(
-            animenode: Anime(id: 2, title: 'Debug Rec', imageUrl: ''),
+            animenode: Anime(
+              id: 2,
+              title: 'Debug Rec',
+              imageUrl: '',
+              score: 0,
+              members: 0,
+            ),
             numRecommendations: 5,
           ),
         ],
