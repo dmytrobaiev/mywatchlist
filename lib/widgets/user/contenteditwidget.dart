@@ -7,6 +7,8 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
+import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
+import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/private_notes/private_notes_store.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -245,7 +247,9 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       context.read<PreferencesBloc?>()?.state ?? Preferences.current;
 
   void _notify(String message) {
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final route = ModalRoute.of(context);
+    final inModalSheet = route is PopupRoute;
+    final messenger = inModalSheet ? null : ScaffoldMessenger.maybeOf(context);
     if (messenger != null) {
       messenger
         ..hideCurrentSnackBar()
@@ -255,13 +259,46 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     }
   }
 
+  Future<bool> _promptConnectMalWeb({required bool expired}) async {
+    if (!mounted) return false;
+    final s = S.current;
+    final connect = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(expired ? s.Ms_Session_Expired : s.Ms_Connect),
+        content: const Text(
+          'MyAnimeList\'s official API does not support clearing dates. Connect your MyAnimeList website session to clear dates.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(s.Cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(s.Ms_Connect),
+          ),
+        ],
+      ),
+    );
+    if (connect != true || !mounted) return false;
+    await MalAuthV2().handleSignIn(context: context, webSession: true);
+    await MalWebSession.instance.ensureLoaded();
+    return MalWebSession.instance.isConnected;
+  }
+
   /// Sends [patch]; the sheet then shows the tracker's answer.
-  Future<bool> _send(EditField field, EntryPatch patch) async {
+  Future<bool> _send(
+    EditField field,
+    EntryPatch patch, {
+    bool allowWebConnectPrompt = true,
+  }) async {
     final content = _content;
     if (content == null || _busy.contains(field)) return false;
     FocusScope.of(context).unfocus();
     setState(() => _busy.add(field));
     var ok = false;
+    var retryAfterConnect = false;
     try {
       final result = await _service.update(widget.id,
           isAnime: _isAnime, patch: patch, previous: _entry);
@@ -281,8 +318,21 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       }
     } on MalWebNoSession {
       if (mounted) {
-        _notify('Sign in to MyAnimeList Web in Settings to clear dates.');
         setState(_syncControllers);
+        if (allowWebConnectPrompt) {
+          retryAfterConnect = await _promptConnectMalWeb(expired: false);
+        } else {
+          _notify(S.current.Couldnt_Update);
+        }
+      }
+    } on MalWebSessionExpired {
+      if (mounted) {
+        setState(_syncControllers);
+        if (allowWebConnectPrompt) {
+          retryAfterConnect = await _promptConnectMalWeb(expired: true);
+        } else {
+          _notify(S.current.Ms_Session_Expired);
+        }
       }
     } catch (e) {
       debugPrint('ContentEditWidget update: $e');
@@ -292,6 +342,9 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       }
     } finally {
       if (mounted) setState(() => _busy.remove(field));
+    }
+    if (retryAfterConnect && mounted) {
+      return _send(field, patch, allowWebConnectPrompt: false);
     }
     widget.onUpdate?.call(ok);
     return ok;

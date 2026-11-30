@@ -125,11 +125,11 @@ void main() {
     });
   });
 
-  group('VideoPlayerOverlayMath (reduced swipe sensitivity & formatting)', () {
-    test('swipe-to-seek spans 60 s per full width', () {
-      expect(VideoPlayerOverlayMath.seekWidthSeconds, 60.0);
-      expect(VideoPlayerOverlayMath.computeDragDelta(dx: 200, width: 400), 30.0);
-      expect(VideoPlayerOverlayMath.computeDragDelta(dx: -100, width: 400), -15.0);
+  group('VideoPlayerOverlayMath (adaptive swipe sensitivity & formatting)', () {
+    test('swipe-to-seek spans adaptive 90 s - 180 s per full width', () {
+      expect(VideoPlayerOverlayMath.seekWidthSeconds, 90.0);
+      expect(VideoPlayerOverlayMath.computeDragDelta(dx: 200, width: 400), 45.0);
+      expect(VideoPlayerOverlayMath.computeDragDelta(dx: -100, width: 400), -22.5);
     });
 
     test('formats timestamps and seek deltas cleanly', () {

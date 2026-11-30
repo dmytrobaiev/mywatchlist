@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/explore/explore_widgets.dart';
 import 'package:mywatchlist/screens/seasonal/season_utils.dart';
@@ -18,7 +17,7 @@ import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
 import 'package:mywatchlist/widgets/user/list/mal_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
-import 'package:mywatchlist/widgets/user/list/user_list_tab.dart' show listGridDelegate, listGridGaps, listGridPadding;
+import 'package:mywatchlist/widgets/user/list/user_list_tab.dart' show listGridDelegate, listGridPadding;
 
 /// Downloads every anime of a season ([SeasonalData.load] by default).
 typedef SeasonLoader = Future<List<ListEntryView>> Function(SeasonKey season, {bool force});
@@ -491,16 +490,11 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
         ),
       );
     }
-    final gaps = listGridGaps(DisplaySubType.comfortable);
+    final display = _settings.display;
     return SliverPadding(
-      padding: listGridPadding(DisplaySubType.comfortable, top: 8),
+      padding: listGridPadding(display.subType, top: 8),
       sliver: SliverGrid.builder(
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
-          mainAxisExtent: 220,
-          crossAxisSpacing: gaps.column,
-          mainAxisSpacing: gaps.row,
-        ),
+        gridDelegate: listGridDelegate(display),
         itemCount: 9,
         itemBuilder: (context, _) => shimmer,
       ),

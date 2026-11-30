@@ -216,19 +216,33 @@ class MalWebClient {
   /// POSTs a form to MAL with the session and `csrf_token`. A refused token (400/403) is
   /// fetched again and the form sent once more (MAL did not apply it). A redirect to the
   /// login page is [MalWebSessionExpired]; other redirects are returned as they are.
+  ///
+  /// Set [ajax] to `false` for standard HTML form posts (such as `/ownlist/<kind>/<id>/edit`)
+  /// so `X-Requested-With: XMLHttpRequest` is omitted. Pass [csrfOverride] when the form's
+  /// own hidden `csrf_token` input was read from the page.
   Future<http.Response> postForm(
     String path,
     Map<String, String> fields, {
     String? referer,
+    bool ajax = true,
+    String? csrfOverride,
   }) async {
     await session.ensureLoaded();
     if (!session.isConnected) throw const MalWebNoSession();
-    var token = await csrfToken();
+    var token = (csrfOverride != null && csrfOverride.isNotEmpty)
+        ? csrfOverride
+        : await csrfToken();
     for (var attempt = 0; attempt < 2; attempt++) {
       final response = await _serial(() async {
+        final headers = _headers(withSession: true, referer: referer ?? '$base/', ajax: ajax);
+        if (!ajax) {
+          headers['Origin'] = base;
+          headers['Accept'] =
+              'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
+        }
         final request = http.Request('POST', _uri(path))
           ..followRedirects = false
-          ..headers.addAll(_headers(withSession: true, referer: referer ?? '$base/', ajax: true))
+          ..headers.addAll(headers)
           ..headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8'
           ..bodyFields = {...fields, 'csrf_token': token};
         return _send(request);

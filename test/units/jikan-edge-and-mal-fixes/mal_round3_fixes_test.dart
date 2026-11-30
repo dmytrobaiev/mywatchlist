@@ -121,7 +121,8 @@ void main() {
       );
       expect(extracted, isNotNull);
       expect(extracted!.actionPath, '/ownlist/anime/5114/edit?hideLayout=1');
-      // csrf_token is stripped so MalWebClient.postForm supplies the live token.
+      // csrf_token is captured separately so postForm sends the form's live token.
+      expect(extracted.csrfToken, 'tok123');
       expect(extracted.fields.containsKey('csrf_token'), isFalse);
       expect(extracted.fields['anime_id'], '5114');
       expect(extracted.fields['add_anime[status]'], '2');
@@ -132,6 +133,30 @@ void main() {
       expect(extracted.fields['add_anime[finish_date][day]'], '10');
       expect(extracted.fields['add_anime[finish_date][year]'], '2019');
       expect(extracted.fields['submitIt'], '1');
+    });
+
+    test('skips disabled fields and preserves form submitIt value', () {
+      const html = '''
+<html><body>
+<form id="main-form" action="/ownlist/anime/1/edit?hideLayout=1" method="post">
+  <input type="hidden" name="csrf_token" value="live_tok">
+  <input type="hidden" name="submitIt" value="0">
+  <input type="text" name="ignored_disabled" value="nope" disabled>
+  <select name="add_anime[start_date][year]"><option value="2025" selected>2025</option></select>
+</form>
+</body></html>''';
+      final extracted = MalListEntryService.extractClearDateForm(
+        html,
+        isAnime: true,
+        clearStart: true,
+        clearFinish: false,
+        fallbackPath: '/ownlist/anime/1/edit',
+      );
+      expect(extracted, isNotNull);
+      expect(extracted!.csrfToken, 'live_tok');
+      expect(extracted.fields['submitIt'], '0');
+      expect(extracted.fields.containsKey('ignored_disabled'), isFalse);
+      expect(extracted.fields['add_anime[start_date][year]'], '');
     });
   });
 

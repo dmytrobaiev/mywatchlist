@@ -28,6 +28,7 @@ ListEntryView _anime(
   String title = 'T',
   ReleaseState releaseState = ReleaseState.finished,
   BroadcastSlot? broadcast,
+  DateTime? nextAiringAt,
   int priority = 0,
   int rewatched = 0,
 }) =>
@@ -44,6 +45,7 @@ ListEntryView _anime(
       mediaType: 'tv',
       releaseState: releaseState,
       broadcast: broadcast,
+      nextAiringAt: nextAiringAt,
       priority: priority,
       timesRewatched: rewatched,
       genres: const ['Action', 'Drama'],
@@ -272,6 +274,7 @@ void main() {
         priority: 2,
         releaseState: ReleaseState.releasing,
         broadcast: const BroadcastSlot(DateTime.saturday, 23 * 60),
+        nextAiringAt: DateTime.utc(2026, 10, 31, 14),
       );
       for (final sub in [DisplaySubType.comfortable, DisplaySubType.spacious]) {
         for (final scale in [1.0, 1.3, 1.6]) {

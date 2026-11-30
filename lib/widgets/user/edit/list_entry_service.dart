@@ -159,11 +159,11 @@ class MalListEntryService implements ListEntryService {
     );
   }
 
-  /// Extracts the MAL edit form action path and fields needed to clear start
-  /// and/or finish dates via MAL's `/ownlist/` web form (using MAL's blank /
-  /// "Unknown date" date inputs and `submitIt=1`).
+  /// Extracts the MAL edit form action path, fields, and live `csrf_token`
+  /// needed to clear start and/or finish dates via MAL's `/ownlist/` web form.
   @visibleForTesting
-  static ({String actionPath, Map<String, String> fields})? extractClearDateForm(
+  static ({String actionPath, Map<String, String> fields, String? csrfToken})?
+      extractClearDateForm(
     String html, {
     required bool isAnime,
     required bool clearStart,
@@ -178,18 +178,32 @@ class MalListEntryService implements ListEntryService {
     if (form == null) return null;
     final prefix = isAnime ? 'add_anime' : 'add_manga';
     final fields = <String, String>{};
+    String? formCsrf;
     for (final input in form.querySelectorAll('input')) {
+      if (input.attributes.containsKey('disabled')) continue;
       final name = input.attributes['name'];
-      if (name == null || name.isEmpty || name == 'csrf_token') continue;
+      if (name == null || name.isEmpty) continue;
+      if (name == 'csrf_token') {
+        final v = input.attributes['value']?.trim();
+        if (v != null && v.isNotEmpty) formCsrf = v;
+        continue;
+      }
       final type = (input.attributes['type'] ?? 'text').toLowerCase();
       if ((type == 'checkbox' || type == 'radio') &&
           !input.attributes.containsKey('checked')) {
         continue;
       }
-      if (type == 'submit' || type == 'button' || type == 'reset') continue;
+      if (type == 'submit') {
+        if (name == 'main_submit') {
+          fields[name] = input.attributes['value'] ?? 'Submit';
+        }
+        continue;
+      }
+      if (type == 'button' || type == 'reset') continue;
       fields[name] = input.attributes['value'] ?? '';
     }
     for (final select in form.querySelectorAll('select')) {
+      if (select.attributes.containsKey('disabled')) continue;
       final name = select.attributes['name'];
       if (name == null || name.isEmpty) continue;
       final selected =
@@ -197,6 +211,7 @@ class MalListEntryService implements ListEntryService {
       fields[name] = selected?.attributes['value'] ?? '';
     }
     for (final textarea in form.querySelectorAll('textarea')) {
+      if (textarea.attributes.containsKey('disabled')) continue;
       final name = textarea.attributes['name'];
       if (name == null || name.isEmpty) continue;
       fields[name] = textarea.text;
@@ -206,6 +221,7 @@ class MalListEntryService implements ListEntryService {
       fields['$prefix[$key][month]'] = '';
       fields['$prefix[$key][day]'] = '';
       for (final input in form.querySelectorAll('input[type="checkbox"], input[type="hidden"]')) {
+        if (input.attributes.containsKey('disabled')) continue;
         final name = input.attributes['name'] ?? '';
         final lower = name.toLowerCase();
         if (lower.contains(key) && lower.contains('unknown')) {
@@ -218,7 +234,7 @@ class MalListEntryService implements ListEntryService {
 
     if (clearStart) clearDateFields('start_date');
     if (clearFinish) clearDateFields('finish_date');
-    fields['submitIt'] = '1';
+    fields.putIfAbsent('submitIt', () => '1');
 
     var actionPath = (form.attributes['action'] ?? '').trim();
     if (actionPath.startsWith(MalWebClient.base)) {
@@ -227,7 +243,11 @@ class MalListEntryService implements ListEntryService {
     if (actionPath.isEmpty || !actionPath.startsWith('/')) {
       actionPath = '$fallbackPath?hideLayout=1';
     }
-    return (actionPath: actionPath, fields: fields);
+    return (
+      actionPath: actionPath,
+      fields: fields,
+      csrfToken: formCsrf ?? parseCsrfToken(html),
+    );
   }
 
   /// Clears start and/or finish date via MAL's `/ownlist/<anime|manga>/<id>/edit` form
@@ -265,6 +285,8 @@ class MalListEntryService implements ListEntryService {
       extracted.actionPath,
       extracted.fields,
       referer: '${MalWebClient.base}$editPath?hideLayout=1',
+      ajax: false,
+      csrfOverride: extracted.csrfToken,
     );
     if (postResp.statusCode >= 400) {
       throw MalWebActionFailed(statusCode: postResp.statusCode);
@@ -277,6 +299,17 @@ class MalListEntryService implements ListEntryService {
     if ((clearStart && updated.startDate != null) ||
         (clearFinish && updated.finishDate != null)) {
       throw const MalWebActionFailed(message: 'Date was not cleared by MyAnimeList');
+    }
+    if (updated.status.isNotEmpty) {
+      statusCache.put(
+        id,
+        CachedListStatus(
+          status: updated.status,
+          score: updated.score,
+          progress: updated.progress,
+        ),
+        category: kind,
+      );
     }
     final statusObj = isAnime
         ? MyAnimeListStatus(

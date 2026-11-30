@@ -3,6 +3,7 @@ import 'package:mywatchlist/constants/constants.dart' show SB, TabType, nullOrEm
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart' show jikanStr, jikanYoutubeId;
 import 'package:mywatchlist/widgets/MAL/content/media_platforms.dart';
 import 'package:mywatchlist/widgets/MAL/content/videowidget.dart';
 
@@ -28,9 +29,12 @@ AnimeVideos? mediaVideos(DetailData data) {
   final url = trailer['url'];
   if (url is! String || url.trim().isEmpty) return jikan;
   final title = trailer['title'];
+  final thumb = jikanStr(
+    trailer['imageUrl'] ?? trailer['image_url'] ?? trailer['thumbnail'] ?? trailer['thumbnailUrl'],
+  );
   final promo = PromoVideo(
     title: title is String && title.trim().isNotEmpty ? title.trim() : null,
-    trailer: _trailerOf(url.trim()),
+    trailer: _trailerOf(url.trim(), imageUrl: thumb),
   );
   return AnimeVideos(
     promo: [promo],
@@ -39,10 +43,23 @@ AnimeVideos? mediaVideos(DetailData data) {
   );
 }
 
-/// MAL links YouTube embeds (`youtube-nocookie.com/embed/<id>?…`): the tile
-/// builds the watch URL and thumbnail from it; any other link opens as is.
-Trailer _trailerOf(String url) =>
-    url.contains('/embed/') ? Trailer(embedUrl: url) : Trailer(url: url);
+/// MAL links YouTube embeds (`youtube-nocookie.com/embed/<id>?…`) or watch links:
+/// extracts the YouTube id so the tile always builds a valid watch URL and thumbnail;
+/// any other link opens as is.
+Trailer _trailerOf(String url, {String? imageUrl}) {
+  final ytId = jikanYoutubeId(url);
+  final images = imageUrl != null
+      ? TrailerImages(
+          imageUrl: imageUrl,
+          mediumImageUrl: imageUrl,
+          largeImageUrl: imageUrl,
+        )
+      : null;
+  if (url.contains('/embed/')) {
+    return Trailer(youtubeId: ytId, embedUrl: url, images: images);
+  }
+  return Trailer(youtubeId: ytId, url: url, images: images);
+}
 
 bool _videosBlank(DetailData data, AnimeVideos? videos) {
   if (videos == null && data.content == null) return true;

@@ -7,10 +7,12 @@ import 'package:mywatchlist/screens/explore/explore_data.dart';
 import 'package:mywatchlist/screens/seasonal/season_utils.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/user/accounts/provider/account_manager_singleton.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
+import 'package:mywatchlist/widgets/user/list/list_view_store.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -152,17 +154,42 @@ class SeasonalData {
             f,
       ];
 
-  /// Settings used before the user changes anything: best mean score first, in DailyAL's list
-  /// rows (the user's progress and quick +1 / -1). The grid stays a choice of the display sheet,
-  /// whatever the default display of My List.
-  static ListViewSettings defaults() => const ListViewSettings(
-        sortKey: ListSortKeys.mean,
-        display: ListDisplay(type: DisplayType.list_vert),
-      );
+  /// Settings used before the user changes anything: best mean score first,
+  /// respecting the user's default display preference (`List` or `Grid`).
+  static ListViewSettings defaults() {
+    final type = Preferences.general.defaultDisplayType == DisplayType.grid
+        ? DisplayType.grid
+        : DisplayType.list_vert;
+    return ListViewSettings(
+      sortKey: ListSortKeys.mean,
+      display: ListDisplay(type: type),
+    );
+  }
+
+  /// Shared display layout/style applied across every season, independent of
+  /// per-season sort/filter preferences.
+  static const String displayKey = 'seasonal_display_v1';
 
   /// Saved settings of [season], or the shared ones when the global seasonal filter is on.
   static String settingsKey(SeasonKey season, {required bool global}) =>
       'seasonal_view_v1:${global ? 'all' : season.storageKey}';
+
+  static Future<ListDisplay> _resolveDisplay(
+    SharedPreferences prefs, {
+    ListDisplay? legacySeasonDisplay,
+    required ListDisplay fallbackDisplay,
+  }) async {
+    final rawDisplay = prefs.getString(displayKey);
+    if (rawDisplay != null) {
+      return ListDisplay.fromJson(jsonDecode(rawDisplay), fallback: fallbackDisplay);
+    }
+    final inherited = await ListViewStore.readSavedDisplay(
+      AccountManagerSingleton().selectedAcc,
+      'anime',
+    );
+    if (inherited != null) return inherited;
+    return legacySeasonDisplay ?? fallbackDisplay;
+  }
 
   static Future<ListViewSettings> readSettings(SeasonKey season) async {
     final fallback = defaults();
@@ -170,9 +197,25 @@ class SeasonalData {
       final global = Preferences.content.globalSeasonalFilter;
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(settingsKey(season, global: global));
-      if (raw == null) return fallback;
-      final saved = ListViewSettings.fromJson(jsonDecode(raw), fallback);
-      return sortKeys.contains(saved.sortKey) ? saved : saved.copyWith(sortKey: fallback.sortKey);
+      ListViewSettings saved;
+      ListDisplay? legacyDisplay;
+      if (raw == null) {
+        saved = fallback;
+      } else {
+        final decoded = jsonDecode(raw);
+        saved = ListViewSettings.fromJson(decoded, fallback);
+        if (decoded is Map && decoded['display'] != null) {
+          legacyDisplay = saved.display;
+        }
+      }
+      final display = await _resolveDisplay(
+        prefs,
+        legacySeasonDisplay: legacyDisplay,
+        fallbackDisplay: fallback.display,
+      );
+      final normalized =
+          sortKeys.contains(saved.sortKey) ? saved : saved.copyWith(sortKey: fallback.sortKey);
+      return normalized.copyWith(display: display);
     } catch (e) {
       debugPrint('SeasonalData.readSettings: $e');
       return fallback;
@@ -206,6 +249,7 @@ class SeasonalData {
       final global = Preferences.content.globalSeasonalFilter;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(settingsKey(season, global: global), jsonEncode(value.toJson()));
+      await prefs.setString(displayKey, jsonEncode(value.display.toJson()));
     } catch (e) {
       debugPrint('SeasonalData.writeSettings: $e');
     }

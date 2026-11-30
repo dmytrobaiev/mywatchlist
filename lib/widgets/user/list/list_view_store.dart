@@ -87,6 +87,26 @@ class ListViewStore {
     }
   }
 
+  /// Returns the user's saved [ListDisplay] for [tracker]/[category], or `null`
+  /// when they have never customized that list's view yet.
+  static Future<ListDisplay?> readSavedDisplay(
+      AccountType tracker, String category) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_viewKey(tracker, category));
+      if (raw == null) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map || decoded['display'] == null) return null;
+      return ListDisplay.fromJson(
+        decoded['display'],
+        fallback: defaults(category).display,
+      );
+    } catch (e) {
+      debugPrint('ListViewStore.readSavedDisplay: $e');
+      return null;
+    }
+  }
+
   Future<void> writeView(AccountType tracker, String category, ListViewSettings value) async {
     try {
       final prefs = await SharedPreferences.getInstance();

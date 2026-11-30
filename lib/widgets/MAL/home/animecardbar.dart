@@ -46,7 +46,6 @@ class AnimeCardBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final score = node?.score ?? 0;
-    final members = node?.members ?? 0;
     final userScore = entry?.score ?? myListStatus?.score ?? 0;
     final showButton = showNsv && showEdit;
 
@@ -61,7 +60,7 @@ class AnimeCardBar extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(start: 8, end: 4),
-                child: _stats(context, score, members),
+                child: _stats(context, score),
               ),
             ),
             if (showButton)
@@ -77,45 +76,28 @@ class AnimeCardBar extends StatelessWidget {
     );
   }
 
-  /// Score and members as separate widgets: digits stay in order in
-  /// right-to-left languages.
-  Widget _stats(BuildContext context, double score, int members) {
-    final scheme = Theme.of(context).colorScheme;
-    final hasMembers = showMemberCount && members > 0;
+  /// Mean score only (member count is hidden in comfortable grid bars across
+  /// the app so the score stays readable next to the status chip).
+  Widget _stats(BuildContext context, double score) {
     return FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: AlignmentDirectional.centerStart,
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: ScoreReveal(
+        iconSize: 14,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ScoreReveal(
-              iconSize: 14,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.star_rounded,
-                      size: 15, color: AppColors.of(context).score.color),
-                  const SizedBox(width: 3),
-                  Text(
-                    score > 0 ? ratingFormat.format(score) : '-',
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                ],
-              ),
+            Icon(Icons.star_rounded,
+                size: 15, color: AppColors.of(context).score.color),
+            const SizedBox(width: 3),
+            Text(
+              score > 0 ? ratingFormat.format(score) : '-',
+              style: const TextStyle(fontSize: 13),
             ),
-            if (hasMembers) ...[
-              const SizedBox(width: 6),
-              Icon(Icons.people_alt_outlined,
-                  size: 11, color: scheme.onSurfaceVariant),
-              const SizedBox(width: 2),
-              Text(
-                userCountFormat.format(members),
-                maxLines: 1,
-                style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant),
-              ),
-            ],
           ],
-        ));
+        ),
+      ),
+    );
   }
 }
 

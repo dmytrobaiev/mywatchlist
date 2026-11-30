@@ -86,7 +86,7 @@ String? jikanBestImage(Map<String, dynamic> json, {bool preferLarge = false}) {
 }
 
 final RegExp _ytEmbedRe = RegExp(
-  r'(?:youtube(?:-nocookie)?\.com/(?:embed/|watch\?v=)|youtu\.be/)([A-Za-z0-9_-]{11})',
+  r'(?:youtube(?:-nocookie)?\.com/(?:embed/|shorts/|watch\?(?:[^#]*&)?v=)|youtu\.be/)([A-Za-z0-9_-]{11})',
 );
 
 /// Extracts the 11-char YouTube video ID from a URL (e.g. jikan-edge's `videoUrl`).

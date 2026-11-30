@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplayType;
+import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType, DisplayType;
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/seasonal/season_utils.dart';
 import 'package:mywatchlist/screens/seasonal/seasonal_data.dart';
 import 'package:mywatchlist/screens/seasonal/seasonal_screen.dart';
+import 'package:mywatchlist/user/accounts/provider/account_manager_singleton.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/widgets/user/list/list_view_store.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -94,8 +97,60 @@ void main() {
     });
   });
 
-  test('seasons open in list rows by default', () {
+  test('seasons follow defaultDisplayType by default', () async {
     expect(SeasonalData.defaults().display.type, DisplayType.list_vert);
+    final prefs = await SharedPreferences.getInstance();
+    final bloc = PreferencesBloc(store: PreferencesStore(prefs));
+    addTearDown(bloc.close);
+    final updated = bloc.stream.first;
+    bloc.add(GeneralPreferencesChanged(
+      (p) => p.copyWith(defaultDisplayType: DisplayType.grid),
+    ));
+    await updated;
+    expect(SeasonalData.defaults().display.type, DisplayType.grid);
+  });
+
+  test('seasonal inherits My List display style until changed on Seasonal', () async {
+    const customListDisplay = ListDisplay(
+      type: DisplayType.grid,
+      subType: DisplaySubType.compact,
+      gridColumns: 4,
+      gridHeight: 210,
+    );
+    await const ListViewStore().writeView(
+      AccountManagerSingleton().selectedAcc,
+      'anime',
+      const ListViewSettings(sortKey: 'updated', display: customListDisplay),
+    );
+
+    const fall = SeasonKey(SeasonType.FALL, 2026);
+    const winter = SeasonKey(SeasonType.WINTER, 2027);
+    final loaded = await SeasonalData.readSettings(fall);
+    expect(loaded.display, customListDisplay);
+
+    // Changing layout/style on one season applies across all seasons even when
+    // globalSeasonalFilter is false, while per-season filters remain isolated.
+    const seasonalDisplay = ListDisplay(
+      type: DisplayType.list_vert,
+      subType: DisplaySubType.compact,
+    );
+    const fallFilter = ListFilter(included: {'media': {'tv'}});
+    await SeasonalData.writeSettings(
+      fall,
+      const ListViewSettings(
+        sortKey: 'mean',
+        filter: fallFilter,
+        display: seasonalDisplay,
+      ),
+    );
+
+    final winterSettings = await SeasonalData.readSettings(winter);
+    expect(winterSettings.display, seasonalDisplay);
+    expect(winterSettings.filter, ListFilter.none);
+
+    final fallSettings = await SeasonalData.readSettings(fall);
+    expect(fallSettings.display, seasonalDisplay);
+    expect(fallSettings.filter, fallFilter);
   });
 
   Future<_FakeAdapter> pumpSeason(WidgetTester tester, {required bool signedIn}) async {

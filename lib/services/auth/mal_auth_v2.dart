@@ -143,12 +143,12 @@ class MalAuthV2 {
     // is also the fallback when the browser cannot be launched.
     else if (!kIsWeb && Platform.isAndroid) {
       if (webSession && context != null && context.mounted) {
-        return await _webViewAuthAndroid(url, codeChallenge, context);
+        return await _webViewAuthAndroid(url, codeChallenge, context, allowBrowser: false);
       }
       final launched = await _mobileAuthAndroid(authUri, codeChallenge, context);
       if (launched) return true;
       if (context != null && context.mounted) {
-        return await _webViewAuthAndroid(url, codeChallenge, context);
+        return await _webViewAuthAndroid(url, codeChallenge, context, allowBrowser: true);
       }
       _endWithoutSignIn();
       return false;
@@ -191,14 +191,19 @@ class MalAuthV2 {
 
   /// Android sign in inside [AuthWebView]. Returns true once the page opened (the outcome
   /// reaches the UI through [UserMalV2]); a closed page restores the previous state.
-  Future<bool> _webViewAuthAndroid(String url, String codeChallenge, BuildContext context) async {
+  Future<bool> _webViewAuthAndroid(
+    String url,
+    String codeChallenge,
+    BuildContext context, {
+    bool allowBrowser = true,
+  }) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final result = await AuthWebView.open(
       context,
       url: url,
       redirectPrefix: redirectUri,
       title: 'MyAnimeList',
-      allowBrowser: true,
+      allowBrowser: allowBrowser,
     );
     if (result.useBrowser) {
       if (!context.mounted) {

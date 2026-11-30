@@ -48,16 +48,22 @@ class PromoVideo {
 
   factory PromoVideo.fromJson(Map<String, dynamic> json) {
     final nested = jikanMap(json['trailer']);
+    final flatVideo = jikanStr(
+      json['videoUrl'] ?? json['video_url'] ?? json['embedUrl'] ?? json['embed_url'] ?? json['url'],
+    );
+    final flatImage = jikanStr(
+      json['imageUrl'] ?? json['image_url'] ?? json['thumbnailUrl'] ?? json['thumbnail_url'] ?? json['thumbnail'],
+    );
     final Trailer? trailer = nested != null
         ? Trailer.fromJson(nested)
-        : (json['videoUrl'] != null || json['imageUrl'] != null)
+        : (flatVideo != null || flatImage != null)
             ? Trailer.fromFlat(
-                videoUrl: json['videoUrl'] as String?,
-                imageUrl: json['imageUrl'] as String?,
+                videoUrl: flatVideo,
+                imageUrl: flatImage,
               )
             : null;
     return PromoVideo(
-      title: json['title'] as String?,
+      title: jikanStr(json['title']),
       trailer: trailer,
     );
   }
@@ -77,34 +83,48 @@ class Trailer {
   });
 
   factory Trailer.fromFlat({String? videoUrl, String? imageUrl}) {
-    final ytId = jikanYoutubeId(videoUrl);
+    final cleanVideo = jikanStr(videoUrl);
+    final cleanImage = jikanStr(imageUrl);
+    final ytId = jikanYoutubeId(cleanVideo);
     return Trailer(
       youtubeId: ytId,
-      url: ytId != null ? 'https://www.youtube.com/watch?v=$ytId' : videoUrl,
-      embedUrl: videoUrl,
-      images: imageUrl != null
+      url: ytId != null ? 'https://www.youtube.com/watch?v=$ytId' : cleanVideo,
+      embedUrl: cleanVideo,
+      images: cleanImage != null
           ? TrailerImages(
-              imageUrl: imageUrl,
-              smallImageUrl: imageUrl,
-              mediumImageUrl: imageUrl,
-              largeImageUrl: imageUrl,
-              maximumImageUrl: imageUrl,
+              imageUrl: cleanImage,
+              smallImageUrl: cleanImage,
+              mediumImageUrl: cleanImage,
+              largeImageUrl: cleanImage,
+              maximumImageUrl: cleanImage,
             )
           : null,
     );
   }
 
   factory Trailer.fromJson(Map<String, dynamic> json) {
-    final url = json['url'] as String?;
-    final embedUrl = (json['embedUrl'] ?? json['embed_url']) as String?;
+    final url = jikanStr(json['url'] ?? json['videoUrl'] ?? json['video_url']);
+    final embedUrl = jikanStr(json['embedUrl'] ?? json['embed_url']);
+    final rawImages = jikanMap(json['images']);
+    final flatImg = jikanStr(
+      json['imageUrl'] ?? json['image_url'] ?? json['thumbnailUrl'] ?? json['thumbnail_url'] ?? json['thumbnail'],
+    );
     return Trailer(
-      youtubeId: (json['youtubeId'] ?? json['youtube_id']) as String? ??
+      youtubeId: jikanStr(json['youtubeId'] ?? json['youtube_id']) ??
           jikanYoutubeId(embedUrl ?? url),
       url: url,
       embedUrl: embedUrl,
-      images: jikanMap(json['images']) != null
-          ? TrailerImages.fromJson(jikanMap(json['images'])!)
-          : null,
+      images: rawImages != null
+          ? TrailerImages.fromJson(rawImages)
+          : (flatImg != null
+              ? TrailerImages(
+                  imageUrl: flatImg,
+                  smallImageUrl: flatImg,
+                  mediumImageUrl: flatImg,
+                  largeImageUrl: flatImg,
+                  maximumImageUrl: flatImg,
+                )
+              : null),
     );
   }
 }
@@ -126,11 +146,11 @@ class TrailerImages {
 
   factory TrailerImages.fromJson(Map<String, dynamic> json) {
     return TrailerImages(
-      imageUrl: (json['imageUrl'] ?? json['image_url']) as String?,
-      smallImageUrl: (json['smallImageUrl'] ?? json['small_image_url']) as String?,
-      mediumImageUrl: (json['mediumImageUrl'] ?? json['medium_image_url']) as String?,
-      largeImageUrl: (json['largeImageUrl'] ?? json['large_image_url']) as String?,
-      maximumImageUrl: (json['maximumImageUrl'] ?? json['maximum_image_url']) as String?,
+      imageUrl: jikanStr(json['imageUrl'] ?? json['image_url'] ?? json['medium']),
+      smallImageUrl: jikanStr(json['smallImageUrl'] ?? json['small_image_url'] ?? json['small']),
+      mediumImageUrl: jikanStr(json['mediumImageUrl'] ?? json['medium_image_url'] ?? json['medium']),
+      largeImageUrl: jikanStr(json['largeImageUrl'] ?? json['large_image_url'] ?? json['large']),
+      maximumImageUrl: jikanStr(json['maximumImageUrl'] ?? json['maximum_image_url']),
     );
   }
 }
@@ -208,16 +228,22 @@ class MusicVideo {
 
   factory MusicVideo.fromJson(Map<String, dynamic> json) {
     final nested = jikanMap(json['video']);
+    final flatVideo = jikanStr(
+      json['videoUrl'] ?? json['video_url'] ?? json['embedUrl'] ?? json['embed_url'] ?? json['url'],
+    );
+    final flatImage = jikanStr(
+      json['imageUrl'] ?? json['image_url'] ?? json['thumbnailUrl'] ?? json['thumbnail_url'] ?? json['thumbnail'],
+    );
     final Trailer? video = nested != null
         ? Trailer.fromJson(nested)
-        : (json['videoUrl'] != null || json['imageUrl'] != null)
+        : (flatVideo != null || flatImage != null)
             ? Trailer.fromFlat(
-                videoUrl: json['videoUrl'] as String?,
-                imageUrl: json['imageUrl'] as String?,
+                videoUrl: flatVideo,
+                imageUrl: flatImage,
               )
             : null;
     return MusicVideo(
-      title: json['title'] as String?,
+      title: jikanStr(json['title']),
       video: video,
       meta: jikanMap(json['meta']) != null ? Meta.fromJson(jikanMap(json['meta'])!) : null,
     );

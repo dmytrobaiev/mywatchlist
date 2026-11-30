@@ -55,9 +55,10 @@ void main() {
     expect(_ona(broadcast: slot).upcomingAiring(now), airsAt);
   });
 
-  test('without the schedule the broadcast slot is still used', () {
+  test('without an exact schedule, static MAL broadcast slot does not fabricate a countdown', () {
     final slot = BroadcastSlot(DateTime.monday, 0);
-    expect(_ona(broadcast: slot).upcomingAiring(now), slot.nextAiring(now));
+    expect(_ona(broadcast: slot).upcomingAiring(now), isNull);
+    expect(airingText(_ona(broadcast: slot), now, 'en'), isNull);
   });
 
   test('a finished title has no countdown', () {

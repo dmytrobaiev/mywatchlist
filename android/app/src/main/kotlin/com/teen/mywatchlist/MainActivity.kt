@@ -26,7 +26,10 @@ class MainActivity : FlutterActivity() {
                 val cookies = CookieManager.getInstance()
                 when (call.method) {
                     // The WebView's own jar, HttpOnly cookies included (document.cookie cannot see them).
-                    "getCookies" -> result.success(cookies.getCookie(url))
+                    "getCookies" -> {
+                        cookies.flush()
+                        result.success(cookies.getCookie(url))
+                    }
                     "clearCookies" -> {
                         clearCookies(cookies, url)
                         result.success(null)
