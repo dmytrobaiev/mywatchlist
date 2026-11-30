@@ -225,7 +225,7 @@ class _CommentsSectionState extends State<CommentsSection> with AutomaticKeepAli
           label: _session.state == MalWebSessionState.expired
               ? s.Ms_Session_Expired
               : s.Ms_Connect_To_Comment,
-          onConnect: () => MalAuthV2().handleSignIn(context: context),
+          onConnect: () => MalAuthV2().handleSignIn(context: context, webSession: true),
         ),
       );
     }

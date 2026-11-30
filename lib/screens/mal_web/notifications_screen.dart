@@ -205,7 +205,7 @@ class _ConnectState extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             FilledButton.icon(
-              onPressed: () => MalAuthV2().handleSignIn(context: context),
+              onPressed: () => MalAuthV2().handleSignIn(context: context, webSession: true),
               icon: const Icon(Icons.login_rounded),
               label: Text(s.Ms_Connect),
             ),

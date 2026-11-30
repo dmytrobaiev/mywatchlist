@@ -19,11 +19,10 @@ import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// MAL sign in. On Android it runs in the in-app [AuthWebView] on myanimelist.net: when the
-/// OAuth redirect arrives, the WebView the user signed in with holds MAL's website cookies,
-/// which [MalWebSession] stores next to the tokens (comments and other website features).
-/// "Open in browser" in that page, and a missing context, fall back to Custom Tabs (tokens
-/// only). Desktop uses flutter_web_auth_2.
+/// MAL sign in. On Android it opens the browser (tokens only). With `webSession` it runs in
+/// the in-app [AuthWebView]: when the OAuth redirect arrives, that WebView holds MAL's website
+/// cookies, which [MalWebSession] stores next to the tokens (comments and other website
+/// features). Desktop uses flutter_web_auth_2.
 class MalAuthV2 {
   /// [httpClient] replaces the network for the token exchange (tests only).
   MalAuthV2({http.Client? httpClient}) : _http = httpClient;
@@ -89,7 +88,10 @@ class MalAuthV2 {
 
   /// Handle sign-in process
   /// Returns true if sign-in is successful, false otherwise
-  Future<bool> handleSignIn({BuildContext? context}) async {
+  ///
+  /// On Android, sign in opens the browser, where the user may already be signed in to MAL.
+  /// With [webSession] it opens [AuthWebView] instead, the only way to store the cookies.
+  Future<bool> handleSignIn({BuildContext? context, bool webSession = false}) async {
     final currentStatus = UserMalV2.instance.getStatus();
 
     // Prevent double-click
@@ -101,7 +103,7 @@ class MalAuthV2 {
     UserMalV2.instance.notifyAccountChange();
 
     try {
-      final success = await _oAuthSignIn(context: context);
+      final success = await _oAuthSignIn(context: context, webSession: webSession);
       return success;
     } catch (e) {
       debugPrint('MAL sign-in error: ${e.runtimeType}');
@@ -123,7 +125,7 @@ class MalAuthV2 {
   }
 
   /// Main OAuth sign-in flow
-  Future<bool> _oAuthSignIn({BuildContext? context}) async {
+  Future<bool> _oAuthSignIn({BuildContext? context, required bool webSession}) async {
     // Generate and cache PKCE code verifier/challenge (64 url-safe chars)
     final codeChallenge = _getRandomString(64);
     await _saveChallengeCode(codeChallenge);
@@ -136,16 +138,19 @@ class MalAuthV2 {
     if (!kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
       return await _desktopAuth(url, codeChallenge);
     }
-    // Android: in-app WebView first (captures both OAuth tokens and the MAL website
-    // session cookies in one sign-in), with Custom Tabs available via "Open in browser"
-    // or as fallback when no BuildContext is available.
+    // Android: the browser (tokens only), unless the website session is wanted. The WebView
+    // is also the fallback when the browser cannot be launched.
     else if (!kIsWeb && Platform.isAndroid) {
-      if (context != null && context.mounted) {
+      if (webSession && context != null && context.mounted) {
         return await _webViewAuthAndroid(url, codeChallenge, context);
       }
       final launched = await _mobileAuthAndroid(authUri, codeChallenge, context);
-      if (!launched) _endWithoutSignIn();
-      return launched;
+      if (launched) return true;
+      if (context != null && context.mounted) {
+        return await _webViewAuthAndroid(url, codeChallenge, context);
+      }
+      _endWithoutSignIn();
+      return false;
     }
     // Use WebView for iOS or fallback
     else {
