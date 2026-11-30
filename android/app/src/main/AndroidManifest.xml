@@ -95,7 +95,7 @@
             </intent-filter>
 
             <!-- Intent for OAuth callback deeplinking - Multiple trackers -->
-            <intent-filter android:autoVerify="true">
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
@@ -103,7 +103,7 @@
                 <data android:scheme="com.teen.mywatchlist" android:host="myanimelist-callback" />
             </intent-filter>
 
-            <intent-filter android:autoVerify="true">
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
@@ -111,7 +111,7 @@
                 <data android:scheme="com.teen.mywatchlist" android:host="anilist-callback" />
             </intent-filter>
 
-            <intent-filter android:autoVerify="true">
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />

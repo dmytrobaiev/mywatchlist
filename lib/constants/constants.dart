@@ -39,21 +39,22 @@ class Constants {
   static const String chars =
       'AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz1234567890-._~';
 
-  // MyAnimeList client id, secret and redirect URI
-  static String malclientId = dotenv.env['MAL_CLIENT_ID'] ?? '';
-  static String malClientSecret = dotenv.env['MAL_CLIENT_SECRET'] ?? '';
+  // MyAnimeList client id, secret and redirect URI (getters like DailyAL CredMal
+  // so values are always read live after dotenv.load()).
+  static String get malclientId => dotenv.env['MAL_CLIENT_ID'] ?? '';
+  static String get malClientSecret => dotenv.env['MAL_CLIENT_SECRET'] ?? '';
   static const String malredirectUri = 'com.teen.mywatchlist://myanimelist-callback';
   static const String malCallbackScheme = 'com.teen.mywatchlist';
 
   // AniList client id, secret and redirect URI
-  static String anilistClientId = dotenv.env['ANILIST_CLIENT_ID'] ?? '';
-  static String anilistClientSecret = dotenv.env['ANILIST_CLIENT_SECRET'] ?? '';
+  static String get anilistClientId => dotenv.env['ANILIST_CLIENT_ID'] ?? '';
+  static String get anilistClientSecret => dotenv.env['ANILIST_CLIENT_SECRET'] ?? '';
   static const String anilistRedirectUri = 'com.teen.mywatchlist://anilist-callback';
   static const String anilistCallbackScheme = 'com.teen.mywatchlist';
 
   // Simkl client id, secret and redirect URI
-  static String simklClientId = dotenv.env['SIMKL_CLIENT_ID'] ?? '';
-  static String simklClientSecret = dotenv.env['SIMKL_CLIENT_SECRET'] ?? '';
+  static String get simklClientId => dotenv.env['SIMKL_CLIENT_ID'] ?? '';
+  static String get simklClientSecret => dotenv.env['SIMKL_CLIENT_SECRET'] ?? '';
   static const String simklRedirectUri = 'com.teen.mywatchlist://simkl-callback';
   static const String simklCallbackScheme = 'com.teen.mywatchlist';
 

@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_custom_tabs/flutter_custom_tabs.dart' as custom_tabs;
+import 'package:flutter_custom_tabs/flutter_custom_tabs_lite.dart' as custom_tabs_lite;
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart';
@@ -228,7 +229,9 @@ class MalAuthV2 {
     return true;
   }
 
-  /// Android authentication using Custom Tabs
+  /// Android authentication using Custom Tabs (matching DailyAL's `c_webview.dart`
+  /// `flutter_custom_tabs_lite` LaunchOptions with `shareIdentityEnabled: true`
+  /// and `prefersDefaultBrowser: true`).
   Future<bool> _mobileAuthAndroid(
     Uri url,
     String codeChallenge,
@@ -236,30 +239,19 @@ class MalAuthV2 {
   ) async {
     try {
       _armResumeReset();
-      // Launch Custom Tabs in the user's default browser (where cookies live)
-      await custom_tabs.launchUrl(
+      Color? barColor;
+      Color? onBarColor;
+      if (context != null && context.mounted) {
+        final scheme = Theme.of(context).colorScheme;
+        barColor = scheme.surface;
+        onBarColor = scheme.onSurface;
+      }
+      await custom_tabs_lite.launchUrl(
         url,
-        customTabsOptions: custom_tabs.CustomTabsOptions(
-          colorSchemes: context != null
-              ? custom_tabs.CustomTabsColorSchemes.defaults(
-                  toolbarColor: Theme.of(context).colorScheme.surface,
-                )
-              : null,
-          shareState: custom_tabs.CustomTabsShareState.off,
-          urlBarHidingEnabled: true,
-          showTitle: true,
-          browser: const custom_tabs.CustomTabsBrowserConfiguration(
-            prefersDefaultBrowser: true,
-          ),
-        ),
-        safariVCOptions: custom_tabs.SafariViewControllerOptions(
-          preferredBarTintColor: context != null
-              ? Theme.of(context).colorScheme.surface
-              : null,
-          preferredControlTintColor: context != null
-              ? Theme.of(context).colorScheme.primary
-              : null,
-          barCollapsingEnabled: true,
+        options: custom_tabs_lite.LaunchOptions(
+          barColor: barColor,
+          onBarColor: onBarColor,
+          barFixingEnabled: false,
         ),
       );
 
@@ -304,6 +296,7 @@ class MalAuthV2 {
       final response = await (_http?.post ?? http.post)(
         Uri.parse(tokenEndPoint),
         headers: {
+          'Accept': 'application/json',
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: {
