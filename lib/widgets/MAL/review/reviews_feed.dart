@@ -1,24 +1,77 @@
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
-import 'package:mywatchlist/services/api/jikan_source.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_params.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
+
+/// Tenrai review page loader signature (replaceable in tests).
+typedef TenraiReviewsLoader = Future<AnimeReviewsResponse> Function({
+  required int id,
+  required String category,
+  required int page,
+  required ReviewSort sort,
+  TenraiReviewSentiment? sentiment,
+  TenraiTriState? preliminary,
+  TenraiTriState? spoilers,
+});
 
 /// The pages of reviews of one title, for the detail section and the "view
 /// all" screen.
 ///
-/// Every page comes from MyAnimeList's own review pages, read through the
-/// mwl-api `reviews` route ([JikanFallbacks.reviews]; the backend runs inside
-/// the app when no remote server is set). Neither Jikan nor Tenrai is asked
-/// (owner, 2026-11-20): Tenrai has no reviews, Jikan is often unreachable. A
-/// failed next page keeps what is loaded and stops asking.
+/// Primary source is Tenrai (`/anime/{id}/reviews` & `/manga/{id}/reviews`,
+/// with native server-side sort, sentiment, preliminary, spoiler filters, and
+/// `last_visible_page`), falling back to MyAnimeList's review pages
+/// ([JikanFallbacks.reviewsQuery]) and `jikan-edge`. Queries using MAL-only
+/// reaction tags (`Well-written`, `Informative`, `Funny`, `Creative`) or
+/// multiple sentiments route to MAL HTML first so filters remain exact.
 class ReviewsFeed extends ChangeNotifier {
   final int id;
   final String category;
 
   ReviewsFeed({required this.id, this.category = 'anime'});
+
+  /// Tenrai review loader (tests may replace with a fake).
+  static TenraiReviewsLoader tenraiLoader = _defaultTenraiLoader;
+
+  /// Restores default loaders (tests).
+  @visibleForTesting
+  static void resetLoaders() => tenraiLoader = _defaultTenraiLoader;
+
+  static Future<AnimeReviewsResponse> _defaultTenraiLoader({
+    required int id,
+    required String category,
+    required int page,
+    required ReviewSort sort,
+    TenraiReviewSentiment? sentiment,
+    TenraiTriState? preliminary,
+    TenraiTriState? spoilers,
+  }) {
+    final tenraiSort = switch (sort) {
+      ReviewSort.helpful => TenraiReviewSort.mostHelpful,
+      ReviewSort.newest => TenraiReviewSort.newest,
+      ReviewSort.oldest => TenraiReviewSort.oldest,
+    };
+    if (category == 'manga') {
+      return TenraiApi.instance.getMangaReviews(
+        id,
+        sentiment: sentiment,
+        preliminary: preliminary,
+        spoilers: spoilers,
+        sort: tenraiSort,
+        page: page,
+      );
+    }
+    return TenraiApi.instance.getAnimeReviews(
+      id,
+      sentiment: sentiment,
+      preliminary: preliminary,
+      spoilers: spoilers,
+      sort: tenraiSort,
+      page: page,
+    );
+  }
 
   final List<AnimeReview> _reviews = [];
   bool _loading = false;
@@ -104,14 +157,82 @@ class ReviewsFeed extends ChangeNotifier {
     _notify();
   }
 
-  Future<(List<AnimeReview>, bool)> _fetchPage() {
-    final override =
-        (JikanClient.instance.source ?? JikanSource.instance).debugOverride;
-    if (override == DebugApiOverride.jikanEdge ||
-        override == DebugApiOverride.tenrai) {
-      return _jikanPage();
+  /// Maps [_selectedTags] to Tenrai parameters when fully representable by
+  /// Tenrai's query model; returns `null` when MAL-only reaction tags or
+  /// multiple sentiments are selected.
+  ({
+    TenraiReviewSentiment? sentiment,
+    TenraiTriState? preliminary,
+    TenraiTriState? spoilers,
+  })? _tenraiFilterParams() {
+    TenraiReviewSentiment? sentiment;
+    TenraiTriState? preliminary;
+    TenraiTriState? spoilers;
+    for (final raw in _selectedTags) {
+      final norm = normalizeReviewTag(raw);
+      switch (norm) {
+        case 'Recommended':
+          if (sentiment != null) return null;
+          sentiment = TenraiReviewSentiment.recommended;
+        case 'Mixed Feelings':
+          if (sentiment != null) return null;
+          sentiment = TenraiReviewSentiment.mixedFeelings;
+        case 'Not Recommended':
+          if (sentiment != null) return null;
+          sentiment = TenraiReviewSentiment.notRecommended;
+        case 'Preliminary':
+          preliminary = TenraiTriState.only;
+        case 'Spoiler':
+          spoilers = TenraiTriState.only;
+        default:
+          // Reaction-tag filters (Well-written, Informative, Funny, Creative)
+          // are server-filtered by MAL HTML only.
+          return null;
+      }
     }
-    return _mwlPage();
+    return (sentiment: sentiment, preliminary: preliminary, spoilers: spoilers);
+  }
+
+  Future<(List<AnimeReview>, bool)> _fetchPage() async {
+    final tenraiParams = _tenraiFilterParams();
+    if (tenraiParams == null) {
+      return _mwlPage();
+    }
+    try {
+      return await _tenraiPage(
+        sentiment: tenraiParams.sentiment,
+        preliminary: tenraiParams.preliminary,
+        spoilers: tenraiParams.spoilers,
+      );
+    } catch (e) {
+      if (kDebugMode) debugPrint('Tenrai reviews failed, falling back to MAL HTML: $e');
+      try {
+        return await _mwlPage();
+      } catch (_) {
+        if (_selectedTags.isEmpty) return _jikanPage();
+        rethrow;
+      }
+    }
+  }
+
+  Future<(List<AnimeReview>, bool)> _tenraiPage({
+    TenraiReviewSentiment? sentiment,
+    TenraiTriState? preliminary,
+    TenraiTriState? spoilers,
+  }) async {
+    final res = await tenraiLoader(
+      id: id,
+      category: category,
+      page: _page,
+      sort: _sort,
+      sentiment: sentiment,
+      preliminary: preliminary,
+      spoilers: spoilers,
+    );
+    final hasNext = res.pagination.hasNextPage ??
+        (res.pagination.lastVisiblePage != null &&
+            _page < res.pagination.lastVisiblePage!);
+    return (res.data, hasNext);
   }
 
   Future<(List<AnimeReview>, bool)> _jikanPage() async {

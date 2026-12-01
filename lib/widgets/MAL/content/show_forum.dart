@@ -5,11 +5,9 @@ import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_forum.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart'
     show formatJikanDisplayDate;
-import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
@@ -50,27 +48,6 @@ class _ShowAnimeForumState extends State<ShowAnimeForum>
   }
 
   Future<List<AnimeForum>> _load() async {
-    final override =
-        JikanClient.instance.source?.debugOverride ?? DebugApiOverride.auto;
-    if (override == DebugApiOverride.malHtml) {
-      return JikanFallbacks.forum(widget.animeId, widget.category);
-    }
-    if (override == DebugApiOverride.jikanEdge) {
-      final response = await JikanApi().getAnimeForum(
-        widget.animeId,
-        AnimeForumFilter.all,
-        category: widget.category,
-      );
-      return response.data;
-    }
-    if (override == DebugApiOverride.tenrai) {
-      final response = await JikanApi().getAnimeForum(
-        widget.animeId,
-        AnimeForumFilter.episode,
-        category: widget.category,
-      );
-      return response.data;
-    }
     try {
       final response = await JikanApi().getAnimeForum(
         widget.animeId,
@@ -79,7 +56,7 @@ class _ShowAnimeForumState extends State<ShowAnimeForum>
       );
       return response.data;
     } catch (e) {
-      debugPrint('Jikan forum failed, trying MyAnimeList: $e');
+      debugPrint('Forum load failed, retrying MAL HTML: $e');
       return JikanFallbacks.forum(widget.animeId, widget.category);
     }
   }

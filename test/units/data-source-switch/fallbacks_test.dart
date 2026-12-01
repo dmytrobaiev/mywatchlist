@@ -83,23 +83,63 @@ void main() {
       expect(result.winner, RaceWinner.fallback);
     });
 
-    test('reviews come from MAL only: Tenrai and Jikan are never asked', () async {
-      final rig = SourceRig(probe: false);
-      rig.tenraiServer.body = (_) => '{"data":[],"pagination":{"has_next_page":false}}';
-      await rig.source.start(await SharedPreferences.getInstance());
-      JikanClient.instance = rig.client;
+    test('reviews prefer Tenrai primary and fall back to MAL HTML when Tenrai fails', () async {
+      addTearDown(ReviewsFeed.resetLoaders);
+      ReviewsFeed.tenraiLoader = ({
+        required id,
+        required category,
+        required page,
+        required sort,
+        sentiment,
+        preliminary,
+        spoilers,
+      }) async =>
+          AnimeReviewsResponse(
+            data: [AnimeReview(malId: 10, review: 'Tenrai review', score: 9)],
+            pagination: Pagination(lastVisiblePage: 3, hasNextPage: true),
+          );
       JikanFallbacks.reviews = (id, category, page) async =>
-          [AnimeReview(malId: 9, review: 'Peak fiction', score: 10)];
+          [AnimeReview(malId: 9, review: 'MAL fallback', score: 10)];
       final feed = ReviewsFeed(id: 21);
       await feed.start();
       expect(feed.failed, isFalse);
-      expect(feed.reviews.single.review, 'Peak fiction');
-      expect(rig.tenraiServer.requests, isEmpty);
-      expect(rig.jikanServer.requests, isEmpty);
+      expect(feed.reviews.single.review, 'Tenrai review');
+      expect(feed.hasMore, isTrue);
       feed.dispose();
+
+      // When Tenrai fails, ReviewsFeed falls back to MAL HTML.
+      ReviewsFeed.tenraiLoader = ({
+        required id,
+        required category,
+        required page,
+        required sort,
+        sentiment,
+        preliminary,
+        spoilers,
+      }) async =>
+          throw StateError('tenrai down');
+      final fallbackFeed = ReviewsFeed(id: 21);
+      await fallbackFeed.start();
+      expect(fallbackFeed.failed, isFalse);
+      expect(fallbackFeed.reviews.single.review, 'MAL fallback');
+      fallbackFeed.dispose();
     });
 
-    test('MAL unreachable: the feed fails instead of showing nothing', () async {
+    test('all review sources unreachable: the feed fails instead of showing nothing', () async {
+      addTearDown(ReviewsFeed.resetLoaders);
+      final rig = SourceRig(probe: false, jikan: ServerMode.refused);
+      await rig.source.start(await SharedPreferences.getInstance());
+      JikanClient.instance = rig.client;
+      ReviewsFeed.tenraiLoader = ({
+        required id,
+        required category,
+        required page,
+        required sort,
+        sentiment,
+        preliminary,
+        spoilers,
+      }) async =>
+          throw StateError('tenrai down');
       JikanFallbacks.reviews = (id, category, page) async =>
           throw const MwlApiNoAnswer('reviews', 'no answer');
       final feed = ReviewsFeed(id: 21);

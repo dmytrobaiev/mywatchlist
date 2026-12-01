@@ -247,10 +247,7 @@ void main() {
 
     test('parses jikan-edge aired, score, and forumReplies into EpisodeEntry',
         () async {
-      final source = JikanSource();
-      await source.setDebugOverride(DebugApiOverride.jikanEdge);
       JikanClient.instance = JikanClient(
-        source: source,
         minInterval: Duration.zero,
         client: MockClient((_) async => http.Response(
               jsonEncode({
@@ -304,9 +301,6 @@ void main() {
           },
         ],
       });
-      final source = JikanSource();
-      await source.setDebugOverride(DebugApiOverride.tenrai);
-      JikanClient.instance = JikanClient(source: source, minInterval: Duration.zero);
       MalEpisodesPage.jikanPage = (_, __) async => parsed.data;
 
       final page = await MalEpisodesPage.load(52991);
@@ -318,7 +312,7 @@ void main() {
       expect(first.synopsis, 'After a 10-year quest, Frieren returns.');
     });
 
-    test('JikanApi.getAnimeForum honors DebugApiOverride for jikanEdge, tenrai, and malHtml',
+    test('JikanApi.getAnimeForum prefers MAL HTML and falls back to bare jikan-edge /forum',
         () async {
       final jikanRequested = <Uri>[];
       final tenraiRequested = <Uri>[];
@@ -334,7 +328,6 @@ void main() {
         }),
       );
       final source = JikanSource(tenrai: tenrai);
-      await source.setDebugOverride(DebugApiOverride.jikanEdge);
       JikanClient.instance = JikanClient(
         source: source,
         minInterval: Duration.zero,
@@ -351,18 +344,19 @@ void main() {
             AnimeForum(malId: 77, title: 'MAL HTML topic'),
           ];
 
+      final malRes = await JikanApi().getAnimeForum(52991, AnimeForumFilter.all);
+      expect(malRes.data.single.title, 'MAL HTML topic');
+
+      // When MAL HTML fails, all-topics forum routes to bare jikan-edge /forum (not Tenrai).
+      JikanFallbacks.forum = (_, __) async => throw StateError('mal down');
       await JikanApi().getAnimeForum(52991, AnimeForumFilter.all);
       expect(jikanRequested.last.path, endsWith('/anime/52991/forum'));
       expect(jikanRequested.last.queryParameters.containsKey('filter'), isFalse);
 
-      await source.setDebugOverride(DebugApiOverride.tenrai);
-      await JikanApi().getAnimeForum(52991, AnimeForumFilter.all);
+      // Episode-filtered forum routes to Tenrai.
+      await JikanApi().getAnimeForum(52991, AnimeForumFilter.episode);
       expect(tenraiRequested.last.path, endsWith('/anime/52991/forum'));
       expect(tenraiRequested.last.queryParameters['filter'], 'episode');
-
-      await source.setDebugOverride(DebugApiOverride.malHtml);
-      final malRes = await JikanApi().getAnimeForum(52991, AnimeForumFilter.all);
-      expect(malRes.data.single.title, 'MAL HTML topic');
     });
   });
 

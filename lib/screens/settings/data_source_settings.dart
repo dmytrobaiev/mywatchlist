@@ -1,12 +1,8 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/settings/settings_section.dart' show SettingsSection, SettingsSectionInfo, jikanMutedText;
-import 'package:mywatchlist/screens/MAL/detail/sections/featured_section.dart' show FeaturedArticles;
+import 'package:mywatchlist/pages/settings/settings_section.dart'
+    show SettingsSection, SettingsSectionInfo, jikanMutedText;
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/widgets/common/select/select.dart';
 
@@ -17,10 +13,9 @@ String jikanMuteLabel(JikanMuteDuration duration) => switch (duration) {
       JikanMuteDuration.oneWeek => S.current.Dss_One_Week,
     };
 
-/// Settings > Data sources: the server answering the anime and manga data (Jikan or
-/// Tenrai, one at a time, see [JikanSource]), how long Jikan stays muted after it did not
-/// answer, and a test that asks Jikan again now. Follows [source] (the app's
-/// [JikanSource.instance] by default) live.
+/// Settings > Data sources: the server answering the anime and manga data
+/// (Tenrai primary, Jikan fallback; see [JikanSource]), how long Tenrai stays
+/// muted after it did not answer, and a test that asks Tenrai again now.
 class DataSourceSettingsPage extends StatelessWidget {
   final JikanSource? source;
 
@@ -36,24 +31,12 @@ class DataSourceSettingsPage extends StatelessWidget {
           SliverToBoxAdapter(
             child: ListenableBuilder(
               listenable: selector,
-              builder: (context, _) => Column(
-                mainAxisSize: MainAxisSize.min,
+              builder: (context, _) => PrefGroup(
+                title: S.current.Dss_Group,
                 children: [
-                  PrefGroup(
-                    title: S.current.Dss_Group,
-                    children: [
-                      _CurrentSourceTile(source: selector),
-                      _MuteDurationTile(source: selector),
-                      _TestAgainTile(source: selector),
-                    ],
-                  ),
-                  if (kDebugMode)
-                    PrefGroup(
-                      title: 'Debug',
-                      children: [
-                        _DebugApiOverrideTile(source: selector),
-                      ],
-                    ),
+                  _CurrentSourceTile(source: selector),
+                  _MuteDurationTile(source: selector),
+                  _TestAgainTile(source: selector),
                 ],
               ),
             ),
@@ -75,8 +58,7 @@ class _CurrentSourceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final overridden = source.isDebugOverridden;
-    final muted = overridden ? 'Debug override active' : jikanMutedText(source);
+    final muted = jikanMutedText(source);
     return ListTile(
       contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
       leading: const PrefIcon(Icons.dns_outlined),
@@ -91,7 +73,7 @@ class _CurrentSourceTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
-          overridden ? source.debugOverride.label : source.active.label,
+          source.active.label,
           style: theme.textTheme.labelLarge?.copyWith(color: colors.onSecondaryContainer),
         ),
       ),
@@ -142,7 +124,8 @@ class _TestAgainTile extends StatelessWidget {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(active == DataSource.jikan ? S.current.Dss_Jikan_Up : S.current.Dss_Jikan_Down),
+        content: Text(
+            active == DataSource.tenrai ? S.current.Dss_Jikan_Up : S.current.Dss_Jikan_Down),
       ));
   }
 
@@ -162,52 +145,6 @@ class _TestAgainTile extends StatelessWidget {
             )
           : null,
       onTap: probing ? null : () => _test(context),
-    );
-  }
-}
-
-class _DebugApiOverrideTile extends StatelessWidget {
-  final JikanSource source;
-  const _DebugApiOverrideTile({required this.source});
-
-  Future<void> _pick(BuildContext context) async {
-    final picked = await showSelectSheet<DebugApiOverride>(
-      context,
-      title: 'Content API source (Debug)',
-      selected: source.debugOverride,
-      options: [
-        for (final mode in DebugApiOverride.values)
-          SelectOption(mode, mode.label),
-      ],
-    );
-    if (picked == null || picked == source.debugOverride) return;
-    await source.setDebugOverride(picked);
-    JikanClient.instance.clearCache();
-    JikanClient.instance.resetReachability();
-    MalEpisodesPage.clearCache();
-    JikanFallbacks.clearCache();
-    FeaturedArticles.clearCache();
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('API source: ${picked.label} (cache cleared)')),
-      );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ListTile(
-      contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
-      leading: const PrefIcon(Icons.bug_report_outlined),
-      title: const Text('Content API source'),
-      subtitle: Text(
-        source.debugOverride.label,
-        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary),
-      ),
-      trailing: Icon(Icons.chevron_right, color: theme.colorScheme.onSurfaceVariant),
-      onTap: () => _pick(context),
     );
   }
 }

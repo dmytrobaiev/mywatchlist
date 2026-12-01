@@ -4,23 +4,18 @@ import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show TabType;
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart' show jikanBestImage, jikanInt, jikanStr;
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_featured.dart';
-import 'package:mywatchlist/services/api/jikan_source.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/utils/url_formatter.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_featured.dart';
 
 /// MAL featured articles about this title. A title known to have none gets
-/// no section at all (no title row, no tab), as in DailyAL.
+/// no section at all (no title row, no tab).
 DetailSection? featuredSection(DetailData data) {
   if (!data.hasContent) return null;
-  final override =
-      (JikanClient.instance.source ?? JikanSource.instance).debugOverride;
-  if (override == DebugApiOverride.jikanEdge ||
-      override == DebugApiOverride.tenrai) {
-    return null;
-  }
   if (FeaturedArticles.isKnownEmpty(data.id, data.category)) return null;
   return DetailSection(
     TabType.Featured_Articles,
@@ -32,17 +27,42 @@ DetailSection? featuredSection(DetailData data) {
   );
 }
 
-/// The featured articles of a title (mwl-api `content/featured`, a MAL page
-/// parsed by the backend), loaded once per page and shared by the detail
-/// screen (which drops the section when there are none) and the section
-/// body. A failed load is forgotten, so Retry asks again.
+/// Converts Tenrai's `/anime/{id}/articles` or `/manga/{id}/articles` response
+/// into the `AnimeFeaturedResult.fromJson` payload shape.
+@visibleForTesting
+Map<String, dynamic> tenraiArticlesToFeaturedJson(TenraiResponse response) {
+  final articles = <Map<String, dynamic>>[];
+  for (final map in response.items) {
+    final title = jikanStr(map['title']) ?? '';
+    final url = jikanStr(map['url']) ?? '';
+    if (title.isEmpty && url.isEmpty) continue;
+    final tags = (map['tags'] is List)
+        ? [for (final t in map['tags'] as List) if (t is String && t.isNotEmpty) t]
+        : const <String>[];
+    articles.add({
+      'title': title,
+      'text': jikanStr(map['summary'] ?? map['excerpt']) ?? '',
+      'url': url,
+      'imageUrl': jikanBestImage(map) ?? '',
+      'author': jikanStr(map['author_username']) ?? '',
+      'authorUrl': jikanStr(map['author_url']) ?? '',
+      'views': jikanInt(map['views']) ?? 0,
+      'tags': tags,
+    });
+  }
+  return {'featuredArticles': articles};
+}
+
+/// The featured articles of a title: Tenrai (`/anime/{id}/articles` or
+/// `/manga/{id}/articles`) first, falling back to `MwlApi` (MAL HTML). Loaded
+/// once per page and shared by the detail screen and section body.
 class FeaturedArticles {
   FeaturedArticles._();
 
   /// Longest wait for the page.
   static const Duration timeout = Duration(seconds: 20);
 
-  /// The backend call (replaceable in tests).
+  /// The loader call (replaceable in tests).
   static Future<Map<String, dynamic>?> Function(int id, String category, String name)
       fetch = _fetch;
 
@@ -52,14 +72,25 @@ class FeaturedArticles {
 
   static String _key(int id, String category) => '$category:$id';
 
-  static Future<Map<String, dynamic>?> _fetch(int id, String category, String name) =>
-      MwlApi.i.getContentFeaturedArticles(id, category, name: name.formatForUrl());
+  static Future<Map<String, dynamic>?> _fetch(int id, String category, String name) async {
+    try {
+      final res = category == 'manga'
+          ? await TenraiApi.instance.getMangaArticles(id)
+          : await TenraiApi.instance.getAnimeArticles(id);
+      return tenraiArticlesToFeaturedJson(res);
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('Tenrai articles failed for $category/$id, falling back to MwlApi: $e');
+      }
+      return MwlApi.i.getContentFeaturedArticles(id, category, name: name.formatForUrl());
+    }
+  }
 
   /// True once a load of this title answered with no article.
   static bool isKnownEmpty(int id, String category) => _empty.contains(_key(id, category));
 
-  /// The articles of the title ([name] is its MAL title, used in the page
-  /// URL). [refresh] forgets the previous answer. Throws on a failed page.
+  /// The articles of the title ([name] is its MAL title, used in the fallback
+  /// MAL page URL). [refresh] forgets the previous answer. Throws on failure.
   static Future<AnimeFeaturedResult> load(int id, String category, String name,
       {bool refresh = false}) {
     final key = _key(id, category);
@@ -86,7 +117,7 @@ class FeaturedArticles {
     return future;
   }
 
-  /// Clears cached featured article loads (e.g. on Debug API switch).
+  /// Clears cached featured article loads.
   static void clearCache() {
     _loads.clear();
     _empty.clear();

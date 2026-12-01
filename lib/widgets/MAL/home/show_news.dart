@@ -5,11 +5,9 @@ import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/screens/MAL/featured_screen.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_news.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart'
     show formatJikanDisplayDate;
-import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
@@ -29,32 +27,19 @@ class ShowAnimeNews extends StatefulWidget {
   /// The source of the news pages (tests replace it with a fake).
   static NewsPageLoader loader = _defaultNews;
 
-  /// Page 1 prefers MyAnimeList's own news page because it always includes
-  /// publication dates, comment counts, and 2x thumbnails; falls back to Jikan
-  /// if the direct page fails. Subsequent pages come from Jikan.
+  /// Prefers Tenrai (with automatic `jikan-edge` failover via [JikanApi.getAnimeNews])
+  /// for ISO timestamps, comment counts, forum URLs, and pagination; falls back
+  /// to MyAnimeList's direct news page on page 1 if the API fails.
   static Future<AnimeNewsResponse> _defaultNews(int id, String category, int page) async {
-    final override =
-        JikanClient.instance.source?.debugOverride ?? DebugApiOverride.auto;
-    if (override == DebugApiOverride.jikanEdge ||
-        override == DebugApiOverride.tenrai) {
-      return _jikanNews(id, category, page);
-    }
-    if (override == DebugApiOverride.malHtml) {
-      final items = await JikanFallbacks.news(id, category).timeout(const Duration(seconds: 8));
-      return AnimeNewsResponse(
-        data: items,
-        pagination: Pagination(hasNextPage: false),
-      );
-    }
-    if (page > 1) return _jikanNews(id, category, page);
     try {
+      return await _jikanNews(id, category, page);
+    } catch (_) {
+      if (page > 1) rethrow;
       final items = await JikanFallbacks.news(id, category).timeout(const Duration(seconds: 8));
       return AnimeNewsResponse(
         data: items,
         pagination: Pagination(hasNextPage: false),
       );
-    } catch (_) {
-      return _jikanNews(id, category, page);
     }
   }
 

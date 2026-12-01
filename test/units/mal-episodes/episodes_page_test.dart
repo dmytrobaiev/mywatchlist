@@ -33,29 +33,40 @@ void main() {
     expect(parseEpisodeSynopsis('<h2>Synopsis</h2><div>y</div>'), isNull);
   });
 
-  test('Jikan flags are merged into the MAL page', () async {
+  test('Tenrai/API episodes are primary and returned directly', () async {
     MalEpisodesPage.parseInline = true;
-    MalEpisodesPage.fetch = (_) async => body;
+    var malFetched = false;
+    MalEpisodesPage.fetch = (_) async {
+      malFetched = true;
+      return body;
+    };
     MalEpisodesPage.jikanPage = (a, b) async => [
-          AnimeEpisode(malId: 2, filler: true, recap: false),
+          AnimeEpisode(
+            malId: 1,
+            title: 'Asteroid Blues',
+            titleRomanji: 'Asteroid Blues',
+            aired: '1998-10-24T00:00:00+00:00',
+            score: 4.32,
+            synopsis: 'Spike and Jet chase Asimov.',
+            filler: false,
+            recap: false,
+          ),
+          AnimeEpisode(malId: 2, title: 'Stray Dog Strut', filler: true, recap: false),
         ];
     final page = await MalEpisodesPage.load(1);
+    expect(malFetched, isFalse);
     expect(page.episodes[0].filler, isFalse);
+    expect(page.episodes[0].synopsis, 'Spike and Jet chase Asimov.');
     expect(page.episodes[1].filler, isTrue);
   });
 
-  test('falls back to Jikan when MAL fails', () async {
+  test('falls back to MAL HTML when Tenrai/Jikan fails', () async {
     MalEpisodesPage.parseInline = true;
-    MalEpisodesPage.fetch = (_) async => throw Exception('down');
-    MalEpisodesPage.jikanPage = (a, b) async => [
-          AnimeEpisode(
-              malId: 3,
-              title: 'T',
-              aired: '2020-01-02T00:00:00+00:00',
-              forumUrl: 'https://myanimelist.net/forum/?topicid=77'),
-        ];
+    MalEpisodesPage.jikanPage = (a, b) async => throw Exception('down');
+    MalEpisodesPage.fetch = (_) async => body;
     final page = await MalEpisodesPage.load(5);
-    expect(page.episodes.single.number, 3);
-    expect(page.episodes.single.topicId, 77);
+    expect(page.episodes, hasLength(2));
+    expect(page.episodes.first.title, 'Asteroid Blues');
+    expect(page.episodes.first.topicId, 29264);
   });
 }

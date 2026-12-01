@@ -8,8 +8,11 @@ import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart'
+    show jikanBestImage, jikanDouble, jikanInt, jikanStr;
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
@@ -29,8 +32,17 @@ const double stackCoverHeight = 150;
 /// "Created"/"Updated" is ignored) and writes it in [locale]; anything unreadable comes back as is.
 @visibleForTesting
 String formatStackDate(String raw, String locale) {
-  final match = _stackDate.firstMatch(raw);
-  if (match == null) return raw.trim();
+  final trimmed = raw.trim();
+  final iso = DateTime.tryParse(trimmed);
+  if (iso != null) {
+    try {
+      return DateFormat.yMMMd(locale).format(iso.toLocal());
+    } on Object {
+      return trimmed;
+    }
+  }
+  final match = _stackDate.firstMatch(trimmed);
+  if (match == null) return trimmed;
   final month = _months.indexOf(match.group(1)!.toLowerCase()) + 1;
   if (month == 0) return raw.trim();
   final day = int.parse(match.group(2)!);
@@ -49,6 +61,56 @@ String formatStackDate(String raw, String locale) {
 final RegExp _stackDate = RegExp(
     r'([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})(?:,?\s+(\d{1,2}):(\d{2})\s*([AaPp][Mm]))?');
 const List<String> _months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/// Converts Tenrai's `GET /stacks/{id}` `data` object into the detail map shape
+/// expected by [InterestStackDetailScreen].
+@visibleForTesting
+Map<String, dynamic>? stackDetailFromTenrai(Map<String, dynamic> data) {
+  if (data.isEmpty) return null;
+  final stackType = (jikanStr(data['stack_type']) ?? 'anime').toLowerCase();
+  final defaultCategory = stackType == 'manga' ? 'manga' : 'anime';
+  final rawEntries = data['entries'];
+  final items = <Map<String, dynamic>>[];
+  if (rawEntries is List) {
+    for (final raw in rawEntries) {
+      if (raw is! Map) continue;
+      final m = Map<String, dynamic>.from(raw);
+      final malId = jikanInt(m['mal_id']);
+      final itemTitle = jikanStr(m['title']);
+      if (malId == null || itemTitle == null) continue;
+      final type = jikanStr(m['type']) ?? '';
+      final eps = jikanInt(m['episodes']);
+      final chapters = jikanInt(m['chapters']);
+      final year = jikanInt(m['aired_from_year'] ?? m['published_from_year']);
+      final extraParts = <String>[
+        if (eps != null && eps > 0) '$eps eps',
+        if (eps == null && chapters != null && chapters > 0) '$chapters ch',
+        if (year != null && year > 0) '$year',
+      ];
+      items.add({
+        'malId': malId,
+        'title': itemTitle,
+        'imageUrl': jikanBestImage(m, preferLarge: true) ?? '',
+        'category': defaultCategory,
+        'mediaType': type,
+        'status': '',
+        'additionalInfo': extraParts.join(' · '),
+        'score': jikanDouble(m['score']),
+        'members': '',
+        'genres': const <Map<String, dynamic>>[],
+      });
+    }
+  }
+  return {
+    'title': jikanStr(data['title']) ?? '',
+    'description': jikanStr(data['description']) ?? '',
+    'createdAt': jikanStr(data['created_at']) ?? '',
+    'updatedAt': '',
+    'items': items,
+    'similarStacks': const <Map<String, dynamic>>[],
+    'myAnimeListStacks': const <Map<String, dynamic>>[],
+  };
+}
 
 class InterestStackDetailScreen extends StatefulWidget {
   final InterestStack stack;
@@ -77,20 +139,41 @@ class _InterestStackDetailScreenState extends State<InterestStackDetailScreen> {
   }
 
   Future<void> _fetchDetail() async {
+    final stackId = _extractStackId(widget.stack.url);
+    if (stackId == null) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+
+    // Primary: Tenrai `/stacks/{id}` (single fast call with all entry covers).
+    Map<String, dynamic>? tenraiData;
     try {
-      final stackId = _extractStackId(widget.stack.url);
-      if (stackId != null) {
-        final data = await MwlApi.i.getInterestStackDetail(stackId);
-        if (mounted) {
-          setState(() {
-            _detailedData = data;
-            _isLoading = false;
-          });
-        }
-      } else {
-        if (mounted) {
-          setState(() => _isLoading = false);
-        }
+      final res = await TenraiApi.instance.getStackById(stackId);
+      tenraiData = stackDetailFromTenrai(res.entry);
+    } catch (e) {
+      debugPrint('Tenrai stack $stackId failed, falling back to MwlApi: $e');
+    }
+
+    if (tenraiData != null) {
+      if (!mounted) return;
+      setState(() {
+        _detailedData = tenraiData;
+        _isLoading = false;
+      });
+      // Non-blocking enrichment for MAL sidebar tabs (Similar & MyAnimeList stacks)
+      // and entry scores/genres/members if MwlApi responds.
+      _enrichFromMwl(stackId);
+      return;
+    }
+
+    // Fallback: MwlApi (MAL HTML).
+    try {
+      final data = await MwlApi.i.getInterestStackDetail(stackId);
+      if (mounted) {
+        setState(() {
+          _detailedData = data;
+          _isLoading = false;
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -100,6 +183,23 @@ class _InterestStackDetailScreenState extends State<InterestStackDetailScreen> {
         });
       }
     }
+  }
+
+  Future<void> _enrichFromMwl(int stackId) async {
+    try {
+      final htmlData = await MwlApi.i.getInterestStackDetail(stackId);
+      if (!mounted || htmlData == null || _detailedData == null) return;
+      final similar = htmlData['similarStacks'];
+      final malStacks = htmlData['myAnimeListStacks'];
+      final updatedAt = htmlData['updatedAt'];
+      final htmlItems = htmlData['items'];
+      final merged = Map<String, dynamic>.from(_detailedData!);
+      if (similar is List && similar.isNotEmpty) merged['similarStacks'] = similar;
+      if (malStacks is List && malStacks.isNotEmpty) merged['myAnimeListStacks'] = malStacks;
+      if (updatedAt is String && updatedAt.trim().isNotEmpty) merged['updatedAt'] = updatedAt;
+      if (htmlItems is List && htmlItems.isNotEmpty) merged['items'] = htmlItems;
+      setState(() => _detailedData = merged);
+    } catch (_) {}
   }
 
   int? _extractStackId(String? url) {

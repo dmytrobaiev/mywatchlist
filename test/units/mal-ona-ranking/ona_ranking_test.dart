@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
 
 Map<String, dynamic> _anime(int id, String title, int rank) => {
@@ -36,28 +37,31 @@ void main() {
   setUp(() {
     saved = JikanClient.instance;
     requests = [];
+    final mock = MockClient((req) async {
+      requests.add(req.url);
+      final page = int.parse(req.url.queryParameters['page'] ?? '1');
+      return http.Response(
+          jsonEncode({
+            'data': [_anime(page * 10, 'ONA $page', page)],
+            'pagination': {'current_page': page, 'has_next_page': page < 2},
+          }),
+          200);
+    });
     JikanClient.instance = JikanClient(
-      client: MockClient((req) async {
-        requests.add(req.url);
-        final page = int.parse(req.url.queryParameters['page'] ?? '1');
-        return http.Response(
-            jsonEncode({
-              'data': [_anime(page * 10, 'ONA $page', page)],
-              'pagination': {'current_page': page, 'has_next_page': page < 2},
-            }),
-            200);
-      }),
+      client: mock,
       minInterval: Duration.zero,
-      source: JikanSource(),
+      source: JikanSource(
+        tenrai: TenraiClient(client: mock, minInterval: Duration.zero),
+      ),
     );
   });
 
   tearDown(() => JikanClient.instance = saved);
 
-  test('the ONA ranking goes to Jikan with type=ona and maps to a SearchResult', () async {
+  test('the ONA ranking goes to Tenrai with type=ona and maps to a SearchResult', () async {
     final result = await MalApi.getContentRankingResult(RankingType.ONA, limit: 25);
     expect(requests, hasLength(1));
-    expect(requests.single.host, 'jikan.lucashdo.com');
+    expect(requests.single.host, 'api.tenrai.org');
     expect(requests.single.path, '/v1/anime');
     expect(requests.single.queryParameters['type'], 'ona');
     expect(requests.single.queryParameters['order_by'], 'score');

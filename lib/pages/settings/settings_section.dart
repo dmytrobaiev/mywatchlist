@@ -132,15 +132,15 @@ extension SettingsSectionInfo on SettingsSection {
   }
 }
 
-/// "Jikan muted until 30 Nov 2026" for [source] (date in the app language), null when Jikan
+/// "Tenrai muted until 30 Nov 2026" for [source] (date in the app language), null when Tenrai
 /// is not muted.
 String? jikanMutedText(JikanSource source) {
-  final until = source.jikanMutedUntil;
+  final until = source.tenraiMutedUntil;
   if (until == null) return null;
   return S.current.Dss_Muted_Until(DateFormat.yMMMd(Intl.getCurrentLocale()).format(until));
 }
 
-/// The data source line of the hub: "Tenrai · Jikan muted until 30 Nov 2026", or the active
+/// The data source line of the hub: "Jikan · Tenrai muted until 30 Nov 2026", or the active
 /// source alone.
 String dataSourceStatus(JikanSource source) {
   final muted = jikanMutedText(source);

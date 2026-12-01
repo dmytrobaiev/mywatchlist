@@ -41,13 +41,6 @@ class DetailData {
   /// Next episode of an airing anime (LiveChart), for the header countdown.
   final NextEpisode? nextEpisode;
 
-  /// Debug-only single-API isolation: when true, Pictures and Recommendations
-  /// render strictly [debugPictures] / [debugRecommendations] from the chosen
-  /// debug API rather than borrowing MAL API v2 fields from [content].
-  final bool debugIsolated;
-  final List<Picture>? debugPictures;
-  final List<Recommendation>? debugRecommendations;
-
   final DetailLoadState state;
 
   /// Error of the last failed MyAnimeList load.
@@ -63,9 +56,6 @@ class DetailData {
     this.videos,
     this.scheduleLinks,
     this.nextEpisode,
-    this.debugIsolated = false,
-    this.debugPictures,
-    this.debugRecommendations,
     this.state = DetailLoadState.loading,
     this.error,
   });
@@ -76,9 +66,6 @@ class DetailData {
     AnimeVideos? videos,
     RelatedLinks? scheduleLinks,
     NextEpisode? nextEpisode,
-    bool? debugIsolated,
-    List<Picture>? debugPictures,
-    List<Recommendation>? debugRecommendations,
     DetailLoadState? state,
     Object? error,
   }) {
@@ -92,9 +79,6 @@ class DetailData {
       videos: videos ?? this.videos,
       scheduleLinks: scheduleLinks ?? this.scheduleLinks,
       nextEpisode: nextEpisode ?? this.nextEpisode,
-      debugIsolated: debugIsolated ?? this.debugIsolated,
-      debugPictures: debugPictures ?? this.debugPictures,
-      debugRecommendations: debugRecommendations ?? this.debugRecommendations,
       state: state ?? this.state,
       error: error,
     );

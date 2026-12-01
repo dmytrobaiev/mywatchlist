@@ -7,9 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart' show parseJikanDate;
-import 'package:mywatchlist/services/api/jikan_source.dart';
 
 /// One episode of an anime, as listed on MyAnimeList's episode page
 /// (`/anime/{id}/_/episode`) and completed with Jikan's filler / recap flags.
@@ -170,113 +168,64 @@ class MalEpisodesPage {
     clearCache();
   }
 
-  /// Page of [animeId] starting at [offset]. Throws only when neither MAL nor
-  /// Jikan answered. Pages are kept in memory for the session.
+  /// Page of [animeId] starting at [offset]. Prefers Tenrai (with `jikan-edge`
+  /// failover via [JikanApi.getAnimeEpisodes]) so inline synopsis, romaji,
+  /// duration, score, filler/recap, and page totals arrive in one call; falls
+  /// back to MyAnimeList's episode HTML page if the API fails or returns empty.
   static Future<EpisodesPage> load(int animeId, {int offset = 0}) async {
     final key = '$animeId:$offset';
     final cached = _cache[key];
     if (cached != null) return cached;
 
-    final override =
-        JikanClient.instance.source?.debugOverride ?? DebugApiOverride.auto;
     final pageNum = offset ~/ pageSize + 1;
-
-    if (override == DebugApiOverride.jikanEdge ||
-        override == DebugApiOverride.tenrai) {
-      final list = await jikanPage(animeId, pageNum);
-      final page = _fromJikan(
-        list,
-        offset,
-        lastPage: _jikanLastPage[animeId],
-        hasNextPage: _jikanHasNext['$animeId:$pageNum'],
-      );
-      if (_cache.length >= 12) _cache.remove(_cache.keys.first);
-      return _cache[key] = page;
-    }
-
-    final jikan = override == DebugApiOverride.malHtml
-        ? Future<List<AnimeEpisode>?>.value(null)
-        : _flags(animeId, pageNum);
     EpisodesPage? page;
-    Object? error;
+    Object? apiError;
+
     try {
-      final body = await fetch(listUrl(animeId, offset));
-      final parsed = parseInline
-          ? parseEpisodeList(body, offset: offset)
-          : await compute(_parseEpisodeListIn, (body, offset));
-      if (parsed.episodes.isNotEmpty) page = parsed;
-    } catch (e) {
-      error = e;
-    }
-    final extra = await jikan;
-    if (page == null) {
-      if (extra != null && extra.isNotEmpty) {
+      final list = await jikanPage(animeId, pageNum);
+      if (list.isNotEmpty) {
         page = _fromJikan(
-          extra,
+          list,
           offset,
           lastPage: _jikanLastPage[animeId],
           hasNextPage: _jikanHasNext['$animeId:$pageNum'],
         );
-      } else if (error != null) {
-        throw error;
-      } else {
+      }
+    } catch (e) {
+      apiError = e;
+      if (kDebugMode) debugPrint('API episodes failed, falling back to MAL HTML: $e');
+    }
+
+    if (page == null) {
+      try {
+        final body = await fetch(listUrl(animeId, offset));
+        final parsed = parseInline
+            ? parseEpisodeList(body, offset: offset)
+            : await compute(_parseEpisodeListIn, (body, offset));
+        page = parsed;
+      } catch (e) {
+        if (apiError != null) throw e;
         page = EpisodesPage(episodes: const [], total: 0, offset: offset);
       }
-    } else if (extra != null) {
-      page = _merge(page, extra);
     }
+
     if (_cache.length >= 12) _cache.remove(_cache.keys.first);
     return _cache[key] = page;
   }
 
-  /// Synopsis of one episode read from its MAL page (or strictly from Jikan/Tenrai
-  /// when a Debug API override is active); null when unavailable.
+  /// Synopsis of one episode: tries Tenrai / `jikan-edge` first, falling back
+  /// to MAL's episode HTML page when unavailable.
   static Future<String?> loadSynopsis(int animeId, int number) async {
-    final override =
-        (JikanClient.instance.source ?? JikanSource.instance).debugOverride;
-    if (override == DebugApiOverride.jikanEdge ||
-        override == DebugApiOverride.tenrai) {
-      try {
-        return await JikanApi().getAnimeEpisodeSynopsis(animeId, number);
-      } catch (_) {
-        return null;
+    try {
+      final apiSynopsis = await JikanApi().getAnimeEpisodeSynopsis(animeId, number);
+      if (apiSynopsis != null && apiSynopsis.trim().isNotEmpty) {
+        return apiSynopsis;
       }
-    }
+    } catch (_) {}
     final body = await fetch(episodeUrl(animeId, number));
     return parseInline
         ? parseEpisodeSynopsis(body)
         : compute(parseEpisodeSynopsis, body);
-  }
-
-  static Future<List<AnimeEpisode>?> _flags(int animeId, int page) async {
-    try {
-      return await jikanPage(animeId, page);
-    } catch (e) {
-      if (kDebugMode) debugPrint('Jikan episodes failed: $e');
-      return null;
-    }
-  }
-
-  static EpisodesPage _merge(EpisodesPage page, List<AnimeEpisode> jikan) {
-    final byNumber = {for (final e in jikan) e.malId: e};
-    return EpisodesPage(
-      total: page.total,
-      offset: page.offset,
-      offsets: page.offsets,
-      episodes: [
-        for (final e in page.episodes)
-          if (byNumber[e.number] case final j?)
-            e.copyWith(
-              filler: j.filler ?? false,
-              recap: j.recap ?? false,
-              score: e.score ?? j.score,
-              replies: e.replies > 0 ? e.replies : (j.replies ?? 0),
-              synopsis: e.synopsis ?? j.synopsis,
-            )
-          else
-            e,
-      ],
-    );
   }
 
   /// A Jikan page of 100 episodes is MAL's page at the same offset. Without Jikan's last page,

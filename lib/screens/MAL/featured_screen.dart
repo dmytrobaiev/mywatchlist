@@ -8,9 +8,12 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart'
+    show formatJikanDisplayDate, jikanInt, jikanMap, jikanStr;
 import 'package:mywatchlist/services/api/MAL/models/featured/featured_article.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/mal_scrapper.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
@@ -20,6 +23,48 @@ import 'package:mywatchlist/widgets/common/share_builder.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+/// Converts Tenrai's `GET /articles/{id}` payload into a [FeaturedArticle].
+@visibleForTesting
+FeaturedArticle? featuredArticleFromTenrai(int id, Map<String, dynamic> data) {
+  if (data.isEmpty) return null;
+  final contentMap = jikanMap(data['content']);
+  final html = jikanStr(contentMap?['html']);
+  if (html == null) return null;
+  final tags = (data['tags'] is List)
+      ? [for (final t in data['tags'] as List) if (t is String && t.isNotEmpty) t]
+      : const <String>[];
+  final dbEntries = <String, List<RelatedEntry>>{};
+  final relations = jikanMap(data['relations']);
+  if (relations != null) {
+    for (final entry in relations.entries) {
+      if (entry.value is! List) continue;
+      final list = <RelatedEntry>[];
+      for (final raw in entry.value as List) {
+        final m = jikanMap(raw);
+        if (m == null) continue;
+        final relTitle = jikanStr(m['name'] ?? m['title']) ?? '';
+        if (relTitle.isEmpty) continue;
+        list.add(RelatedEntry(id: jikanInt(m['mal_id'] ?? m['id']), title: relTitle));
+      }
+      if (list.isNotEmpty) dbEntries[entry.key] = list;
+    }
+  }
+  final views = jikanInt(data['views']);
+  final published = jikanStr(data['published_at']);
+  return FeaturedArticle(
+    id: jikanInt(data['mal_id']) ?? id,
+    category: 'featured',
+    title: jikanStr(data['title']),
+    summary: jikanStr(data['summary'] ?? data['excerpt']),
+    content: html,
+    tags: tags,
+    postedBy: jikanStr(data['author_username']),
+    postedDate: published != null ? formatJikanDisplayDate(published) : null,
+    views: views?.toString(),
+    relatedDatabaseEntries: dbEntries,
+  );
+}
 
 class FeaturedScreen extends StatefulWidget {
   final int id;
@@ -49,6 +94,15 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
   }
 
   Future<FeaturedArticle?> _fetchArticle() async {
+    if (widget.category == 'featured') {
+      try {
+        final res = await TenraiApi.instance.getArticleById(widget.id);
+        final parsed = featuredArticleFromTenrai(widget.id, res.entry);
+        if (parsed != null) return parsed;
+      } catch (e) {
+        debugPrint('Tenrai article ${widget.id} failed, falling back to MAL HTML: $e');
+      }
+    }
     final result = await MalScraper().getFeaturedArticle(
       widget.id,
       widget.featureTitle,

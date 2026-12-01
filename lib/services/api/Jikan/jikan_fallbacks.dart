@@ -21,7 +21,6 @@ import 'package:mywatchlist/services/api/Jikan/mal_news_page.dart';
 import 'package:mywatchlist/services/api/MAL/mal_forum_api.dart';
 import 'package:mywatchlist/services/api/MAL/web/friends_updates_api.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart' show ForumTopicsData;
-import 'package:mywatchlist/services/api/jikan_source.dart' show DebugApiOverride, JikanSource;
 import 'package:mywatchlist/services/api/mwl_api.dart';
 
 /// Which source answered a [JikanFallbacks.race].
@@ -154,25 +153,7 @@ class JikanFallbacks {
       final held = heldEmpty;
       finish(held, held == null ? const NoSourceAnswered(timedOut: true) : null);
     });
-    final debugOverride =
-        JikanClient.instance.source?.debugOverride ?? DebugApiOverride.auto;
-    if (debugOverride == DebugApiOverride.malHtml) {
-      jikanDone = true;
-      jikanError = 'Debug override: MAL HTML';
-      startFallback();
-    } else if (debugOverride == DebugApiOverride.jikanEdge ||
-        debugOverride == DebugApiOverride.tenrai) {
-      fallbackDone = true;
-      fallbackError = 'Debug override: ${debugOverride.label}';
-      Future<T>.sync(jikan).then(
-        (value) => finish(RaceResult(value, RaceWinner.jikan)),
-        onError: (Object e) {
-          jikanDone = true;
-          jikanError = e;
-          failIfBothDone();
-        },
-      );
-    } else if (JikanClient.instance.isUnreachable) {
+    if (JikanClient.instance.isUnreachable) {
       jikanDone = true;
       jikanError = 'Jikan skipped (unreachable)';
       startFallback();

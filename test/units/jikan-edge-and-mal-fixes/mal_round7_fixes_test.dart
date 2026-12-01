@@ -7,6 +7,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/MAL/detail/pages/interest_stacks_page.dart';
+import 'package:mywatchlist/screens/MAL/detail/sections/featured_section.dart';
+import 'package:mywatchlist/screens/MAL/featured_screen.dart';
+import 'package:mywatchlist/screens/MAL/interest_stack_detail_screen.dart';
 import 'package:mywatchlist/screens/search/search_queries.dart';
 import 'package:mywatchlist/screens/settings/data_source_settings.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_forum.dart';
@@ -14,6 +18,7 @@ import 'package:mywatchlist/services/api/Jikan/jikan_animeuserupdate.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_forum.dart';
@@ -46,32 +51,8 @@ void main() {
     JikanFallbacks.reset();
   });
 
-  group('Debug API override selector', () {
-    test('defaults to auto and persists debug override choices', () async {
-      final prefs = await SharedPreferences.getInstance();
-      final source = JikanSource(probe: () async => true);
-      await source.start(prefs);
-
-      expect(source.debugOverride, DebugApiOverride.auto);
-      expect(source.isDebugOverridden, isFalse);
-
-      await source.setDebugOverride(DebugApiOverride.tenrai);
-      expect(source.debugOverride, DebugApiOverride.tenrai);
-      expect(source.active, DataSource.tenrai);
-      expect(prefs.getString(JikanSource.debugOverrideKey), 'tenrai');
-
-      await source.setDebugOverride(DebugApiOverride.jikanEdge);
-      expect(source.active, DataSource.jikan);
-      expect(prefs.getString(JikanSource.debugOverrideKey), 'jikanEdge');
-
-      await source.setDebugOverride(DebugApiOverride.malHtml);
-      expect(source.preferMalHtml, isTrue);
-
-      await source.setDebugOverride(DebugApiOverride.auto);
-      expect(prefs.getString(JikanSource.debugOverrideKey), isNull);
-    });
-
-    test('JikanClient respects malHtml / jikanEdge / tenrai overrides', () async {
+  group('Tenrai-primary data source & parsers (API debug removed)', () {
+    test('defaults to Tenrai primary and routes Tenrai-unsupported paths to jikan-edge', () async {
       final prefs = await SharedPreferences.getInstance();
       final jikanHits = <Uri>[];
       final tenraiHits = <Uri>[];
@@ -84,6 +65,8 @@ void main() {
       );
       final source = JikanSource(tenrai: tenrai, probe: () async => true);
       await source.start(prefs);
+      expect(source.active, DataSource.tenrai);
+
       final client = JikanClient(
         client: MockClient((req) async {
           jikanHits.add(req.url);
@@ -92,27 +75,107 @@ void main() {
         source: source,
         minInterval: Duration.zero,
       );
-      final url = Uri.parse('${JikanSource.jikanBase}/anime/52991/characters');
 
-      await source.setDebugOverride(DebugApiOverride.malHtml);
-      await expectLater(client.get(url, useCache: false), throwsA(isA<JikanUnavailable>()));
-      expect(jikanHits, isEmpty);
-      expect(tenraiHits, isEmpty);
-
-      await source.setDebugOverride(DebugApiOverride.tenrai);
-      final tRes = await client.get(url, useCache: false);
-      expect(tRes.statusCode, 200);
+      final catRes = await client.get(
+        Uri.parse('${JikanSource.jikanBase}/anime/52991/characters'),
+        useCache: false,
+      );
+      expect(catRes.statusCode, 200);
       expect(tenraiHits, hasLength(1));
       expect(jikanHits, isEmpty);
 
-      await source.setDebugOverride(DebugApiOverride.jikanEdge);
-      final jRes = await client.get(url, useCache: false);
-      expect(jRes.statusCode, 200);
+      final updRes = await client.get(
+        Uri.parse('${JikanSource.jikanBase}/anime/52991/userupdates'),
+        useCache: false,
+      );
+      expect(updRes.statusCode, 200);
       expect(jikanHits, hasLength(1));
+      expect(source.active, DataSource.tenrai);
     });
 
-    testWidgets('DataSourceSettingsPage exposes Debug selector in debug mode',
-        (tester) async {
+    test('Tenrai articles, stacks list, and stack detail adapters map payloads accurately', () {
+      final articlesMap = tenraiArticlesToFeaturedJson(const TenraiResponse({
+        'data': [
+          {
+            'mal_id': 2271,
+            'url': 'https://myanimelist.net/featured/2271/Soundscape',
+            'title': 'Good Vibrations',
+            'summary': 'Sound matters.',
+            'author_username': 'MAL_Articles',
+            'author_url': 'https://myanimelist.net/profile/MAL_Articles',
+            'views': 72553,
+            'tags': ['Spoiler'],
+            'images': {
+              'jpg': {'image_url': 'https://cdn.myanimelist.net/img.jpg'},
+            },
+          },
+        ],
+      }));
+      final articles = articlesMap['featuredArticles'] as List;
+      expect(articles, hasLength(1));
+      expect((articles.first as Map)['imageUrl'], 'https://cdn.myanimelist.net/img.jpg');
+      expect((articles.first as Map)['views'], 72553);
+
+      final article = featuredArticleFromTenrai(2271, {
+        'mal_id': 2271,
+        'title': 'Good Vibrations',
+        'summary': 'Sound matters.',
+        'author_username': 'MAL_Articles',
+        'published_at': '2019-01-15T13:33:00+02:00',
+        'views': 72553,
+        'tags': ['Spoiler'],
+        'content': {'html': '<p>Body</p>'},
+        'relations': {
+          'anime': [
+            {'mal_id': 1, 'name': 'Cowboy Bebop'},
+          ],
+        },
+      });
+      expect(article, isNotNull);
+      expect(article!.content, '<p>Body</p>');
+      expect(article.relatedDatabaseEntries['anime']!.single.id, 1);
+
+      final stacks = interestStacksFromTenrai(const TenraiResponse({
+        'data': [
+          {
+            'mal_id': 94408,
+            'url': 'https://myanimelist.net/stacks/94408',
+            'title': 'Chill Vibes',
+            'author_username': 'alice',
+            'entry_count': 33,
+            'restack_count': 9,
+          },
+        ],
+      }));
+      expect(stacks.single.title, 'Chill Vibes');
+      expect(stacks.single.entries, 33);
+
+      final stackDetail = stackDetailFromTenrai({
+        'mal_id': 94408,
+        'stack_type': 'anime',
+        'title': 'Chill Vibes',
+        'description': 'Relaxing shows.',
+        'created_at': '2026-11-28T11:00:00+02:00',
+        'entries': [
+          {
+            'mal_id': 52991,
+            'title': 'Sousou no Frieren',
+            'type': 'TV',
+            'episodes': 28,
+            'aired_from_year': 2023,
+            'images': {
+              'jpg': {'large_image_url': 'https://cdn.myanimelist.net/frieren.jpg'},
+            },
+          },
+        ],
+      });
+      expect(stackDetail, isNotNull);
+      final items = stackDetail!['items'] as List;
+      expect(items, hasLength(1));
+      expect((items.first as Map)['imageUrl'], 'https://cdn.myanimelist.net/frieren.jpg');
+    });
+
+    testWidgets('DataSourceSettingsPage has no Debug API override section', (tester) async {
       final prefs = await SharedPreferences.getInstance();
       final source = JikanSource(probe: () async => true);
       await source.start(prefs);
@@ -120,8 +183,9 @@ void main() {
       await tester.pumpWidget(_app(DataSourceSettingsPage(source: source)));
       await tester.pumpAndSettle();
 
-      expect(find.text('Content API source'), findsOneWidget);
-      expect(find.text('Auto (Default)'), findsOneWidget);
+      expect(find.text('Tenrai'), findsOneWidget);
+      expect(find.text('Content API source'), findsNothing);
+      expect(find.text('Auto (Default)'), findsNothing);
     });
   });
 

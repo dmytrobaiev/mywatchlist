@@ -8,7 +8,6 @@ import 'package:mywatchlist/services/api/Jikan/jikan_animeuserupdate.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
-import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/widgets/MAL/home/animecardbar.dart';
 import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
@@ -70,16 +69,6 @@ class _UserUpdatesPageState extends State<UserUpdatesPage> with AutomaticKeepAli
   static const Duration _malTimeout = Duration(seconds: 6);
 
   Future<AnimeUserUpdatesResponse> _fetch({bool bypassCache = false}) async {
-    final override =
-        JikanClient.instance.source?.debugOverride ?? DebugApiOverride.auto;
-    if (override == DebugApiOverride.jikanEdge ||
-        override == DebugApiOverride.tenrai) {
-      return JikanApi.getAnimeUserUpdates(widget.id, category: widget.category);
-    }
-    if (override == DebugApiOverride.malHtml) {
-      return JikanFallbacks.userUpdates(widget.id, widget.category, 1)
-          .timeout(_malTimeout);
-    }
     if (!bypassCache) {
       final cached =
           JikanFallbacks.cachedUserUpdates(widget.id, widget.category, 1);

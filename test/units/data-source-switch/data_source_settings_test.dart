@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/pages/settings/settings_section.dart';
 import 'package:mywatchlist/screens/settings/data_source_settings.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -24,23 +25,25 @@ Future<void> _pump(WidgetTester tester, JikanSource source, {Locale locale = con
 }
 
 void main() {
-  late bool jikanAnswers;
+  late bool tenraiAnswers;
   late JikanSource source;
   final now = DateTime(2026, 10, 30, 12);
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    jikanAnswers = false;
-    source = JikanSource(probe: () async => jikanAnswers, now: () => now);
+    tenraiAnswers = false;
+    source = JikanSource(probe: () async => tenraiAnswers, now: () => now);
     await source.start(await SharedPreferences.getInstance());
   });
 
-  testWidgets('shows Tenrai and the date until which Jikan is muted', (tester) async {
+  testWidgets('shows Jikan and the date until which Tenrai is muted (and no Debug section)',
+      (tester) async {
     await _pump(tester, source);
     expect(find.text(S.current.Dss_Title), findsWidgets);
-    expect(find.text('Tenrai'), findsOneWidget);
+    expect(find.text('Jikan'), findsOneWidget);
     expect(find.text(S.current.Dss_Muted_Until('Oct 31, 2026')), findsOneWidget);
     expect(find.text(S.current.Dss_One_Day), findsOneWidget, reason: 'default duration');
+    expect(find.text('Content API source'), findsNothing);
   });
 
   testWidgets('the duration sheet saves the choice', (tester) async {
@@ -56,12 +59,12 @@ void main() {
     expect(prefs.getString(JikanSource.muteDurationKey), 'oneWeek');
   });
 
-  testWidgets('Test again: Jikan answers -> Jikan, no date, a message', (tester) async {
+  testWidgets('Test again: Tenrai answers -> Tenrai, no date, a message', (tester) async {
     await _pump(tester, source);
-    jikanAnswers = true;
+    tenraiAnswers = true;
     await tester.tap(find.text(S.current.Dss_Test_Again));
     await tester.pumpAndSettle();
-    expect(find.text('Jikan'), findsOneWidget);
+    expect(find.text('Tenrai'), findsOneWidget);
     expect(find.textContaining('Oct'), findsNothing);
     expect(find.text(S.current.Dss_Jikan_Up), findsOneWidget);
   });
@@ -69,9 +72,9 @@ void main() {
   testWidgets('French: every text of the page is translated', (tester) async {
     await _pump(tester, source, locale: const Locale('fr', 'FR'));
     expect(find.text('Sources de données'), findsWidgets);
-    expect(find.text('Mettre Jikan en pause pendant'), findsOneWidget);
-    expect(find.text('Tester Jikan à nouveau'), findsOneWidget);
-    expect(find.text('Jikan en pause jusqu’au 31 oct. 2026'), findsOneWidget);
+    expect(find.text('Mettre Tenrai en pause pendant'), findsOneWidget);
+    expect(find.text('Tester Tenrai à nouveau'), findsOneWidget);
+    expect(find.text('Tenrai en pause jusqu’au 31 oct. 2026'), findsOneWidget);
     await S.load(const Locale('en'));
   });
 
@@ -79,6 +82,6 @@ void main() {
     await S.load(const Locale('en'));
     expect(AppRoutes.settingsPageFor(SettingsSection.dataSources), isA<DataSourceSettingsPage>());
     expect(SettingsSection.dataSources.title, S.current.Dss_Title);
-    expect(dataSourceStatus(source), 'Tenrai · ${S.current.Dss_Muted_Until('Oct 31, 2026')}');
+    expect(dataSourceStatus(source), 'Jikan · ${S.current.Dss_Muted_Until('Oct 31, 2026')}');
   });
 }

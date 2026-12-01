@@ -6,7 +6,7 @@ import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The server answering the app's Jikan v4 requests.
+/// The server answering the app's catalogue requests.
 enum DataSource {
   jikan,
   tenrai;
@@ -18,28 +18,7 @@ enum DataSource {
       };
 }
 
-/// Debug-only API source override selectable from Settings > Data sources.
-///
-/// Always [DebugApiOverride.auto] in release builds so production fetch order
-/// never changes.
-enum DebugApiOverride {
-  auto,
-  jikanEdge,
-  tenrai,
-  malHtml;
-
-  String get label => switch (this) {
-        DebugApiOverride.auto => 'Auto (Default)',
-        DebugApiOverride.jikanEdge => 'jikan-edge',
-        DebugApiOverride.tenrai => 'Tenrai',
-        DebugApiOverride.malHtml => 'MAL HTML',
-      };
-
-  static DebugApiOverride byName(String? name) =>
-      values.where((v) => v.name == name).firstOrNull ?? DebugApiOverride.auto;
-}
-
-/// How long Jikan stays muted after it did not answer (settings choices).
+/// How long Tenrai stays muted after it did not answer (settings choices).
 enum JikanMuteDuration {
   oneDay(Duration(days: 1)),
   threeDays(Duration(days: 3)),
@@ -55,27 +34,22 @@ enum JikanMuteDuration {
       values.where((d) => d.name == name).firstOrNull ?? fallback;
 }
 
-/// Which server answers the app's Jikan v4 requests: ONE at a time, never both.
+/// Which server answers the app's catalogue requests: ONE at a time, never both.
 ///
-/// Jikan (`api.jikan.moe/v4`) and Tenrai (`api.tenrai.org/v1`) serve the same
-/// data with the same schema. [start] (called once from `main`, not awaited)
-/// picks the source of the session: while Jikan is muted (date saved in the
-/// preferences) it is Tenrai without asking Jikan; otherwise one light Jikan
-/// request ([probe], [probeTimeout]) decides: an answer keeps Jikan, a
-/// timeout, a network error or a 5xx selects Tenrai and mutes Jikan for
-/// [muteDuration] (1 month by default, changed in Settings > Data sources).
+/// Tenrai (`api.tenrai.org/v1`) is the primary source for all catalogue routes
+/// (higher free rate limit, native Jikan v4 schema, richer payloads, and real
+/// page totals). `jikan-edge` (`jikan.lucashdo.com/v1`) is the automatic
+/// fallback when Tenrai is unavailable, and also serves endpoints Tenrai lacks
+/// (`/users`, `/clubs`, `/watch`, `/userupdates`, non-episode `/forum`).
+///
+/// [start] (called once from `main`, not awaited) picks the session source:
+/// while Tenrai is muted (date saved in preferences) `jikan-edge` is used
+/// without probing Tenrai; otherwise one light Tenrai request ([probe],
+/// [probeTimeout]) decides: an answer keeps Tenrai, while a timeout, network
+/// error, or 5xx selects `jikan-edge` and mutes Tenrai for [muteDuration].
 /// Requests wait for that choice through [ready] (at most [readyTimeout]).
 ///
-/// During the session [JikanClient] (lib/services/api/Jikan/jikan_client.dart)
-/// sends every Jikan URL to [active] only. When Jikan fails at the network
-/// level ([jikanFailed]) Tenrai takes over and Jikan is muted; when Tenrai
-/// fails ([tenraiFailed]) Jikan takes over only if it is not muted. Endpoints
-/// Tenrai lacks ([tenraiServes] false: `/users`, `/clubs`, `/watch`,
-/// `/userupdates`, `/random/users`, forum topics other than episode threads)
-/// fail at once while Tenrai is active, so their callers go straight to their
-/// MyAnimeList-page / mwl-api fallbacks.
-///
-/// A [JikanSource] that was never [start]ed uses Jikan and does not wait.
+/// A [JikanSource] that was never [start]ed uses Tenrai and does not wait.
 class JikanSource extends ChangeNotifier {
   JikanSource({
     TenraiClient? tenrai,
@@ -92,22 +66,21 @@ class JikanSource extends ChangeNotifier {
   /// The selector used by the app's [JikanClient.instance].
   static JikanSource instance = JikanSource();
 
-  /// Jikan (`jikan-edge`) base URL (no trailing slash).
+  /// `jikan-edge` base URL (no trailing slash).
   static const String jikanBase = 'https://jikan.lucashdo.com/v1';
   static const String jikanHost = 'jikan.lucashdo.com';
   static const String legacyJikanHost = 'api.jikan.moe';
 
-  /// Tenrai's base URL (no trailing slash).
+  /// Tenrai base URL (no trailing slash).
   static const String tenraiBase = TenraiClient.baseUrl;
 
-  /// The light request of the launch probe (a small, cached Jikan answer).
-  static final Uri probeUrl = Uri.parse('$jikanBase/genres/anime?filter=demographics');
+  /// The light request of the launch probe (a small, cached Tenrai answer).
+  static final Uri probeUrl = Uri.parse('$tenraiBase/genres/anime?filter=demographics');
 
   /// Preference keys (device settings, not tracker-scoped).
-  static const String mutedUntilKey = 'data_source_jikan_muted_until_v1';
-  static const String mutedSinceKey = 'data_source_jikan_muted_since_v1';
+  static const String mutedUntilKey = 'data_source_tenrai_muted_until_v1';
+  static const String mutedSinceKey = 'data_source_tenrai_muted_since_v1';
   static const String muteDurationKey = 'data_source_jikan_mute_duration_v1';
-  static const String debugOverrideKey = 'debug_api_override_v1';
 
   final TenraiClient? _tenrai;
   final Future<bool> Function()? _probe;
@@ -122,47 +95,27 @@ class JikanSource extends ChangeNotifier {
 
   SharedPreferences? _prefs;
   Completer<void>? _ready;
-  DataSource _active = DataSource.jikan;
+  DataSource _active = DataSource.tenrai;
   DateTime? _mutedUntil;
   DateTime? _mutedSince;
   JikanMuteDuration _muteDuration = JikanMuteDuration.fallback;
-  DebugApiOverride _debugOverride = DebugApiOverride.auto;
   bool _probing = false;
 
   TenraiClient get tenrai => _tenrai ?? TenraiClient.instance;
 
-  /// Debug-only override; always [DebugApiOverride.auto] in release builds.
-  DebugApiOverride get debugOverride =>
-      kDebugMode ? _debugOverride : DebugApiOverride.auto;
-
-  /// True when a debug API override other than [DebugApiOverride.auto] is active.
-  bool get isDebugOverridden => debugOverride != DebugApiOverride.auto;
-
-  /// True when debug mode forces MAL HTML directly.
-  bool get preferMalHtml => debugOverride == DebugApiOverride.malHtml;
-
-  /// True when debug mode forces `jikan-edge` or `Tenrai` directly.
-  bool get preferJikanOrTenrai =>
-      debugOverride == DebugApiOverride.jikanEdge ||
-      debugOverride == DebugApiOverride.tenrai;
-
-  /// The server every Jikan-shaped request goes to.
-  DataSource get active => switch (debugOverride) {
-        DebugApiOverride.jikanEdge => DataSource.jikan,
-        DebugApiOverride.tenrai => DataSource.tenrai,
-        DebugApiOverride.auto || DebugApiOverride.malHtml => _active,
-      };
+  /// The server catalogue requests go to.
+  DataSource get active => _active;
 
   /// True while a probe (launch or [testAgain]) is running.
   bool get probing => _probing;
 
-  /// How long Jikan stays muted after a failure.
+  /// How long Tenrai stays muted after a failure.
   JikanMuteDuration get muteDuration => _muteDuration;
 
-  /// The date until which Jikan is not asked (null when it is not muted).
-  DateTime? get jikanMutedUntil => jikanMuted ? _mutedUntil : null;
+  /// The date until which Tenrai is not asked (null when it is not muted).
+  DateTime? get tenraiMutedUntil => tenraiMuted ? _mutedUntil : null;
 
-  bool get jikanMuted {
+  bool get tenraiMuted {
     final until = _mutedUntil;
     return until != null && _now().isBefore(until);
   }
@@ -175,8 +128,8 @@ class JikanSource extends ChangeNotifier {
     return ready.future.timeout(readyTimeout, onTimeout: () {});
   }
 
-  /// Reads the saved mute, then chooses the source of the session (see the
-  /// class comment). Requests started meanwhile wait through [ready].
+  /// Reads the saved mute, then chooses the source of the session. Requests
+  /// started meanwhile wait through [ready].
   Future<void> start(SharedPreferences prefs) async {
     _prefs = prefs;
     final ready = _ready = Completer<void>();
@@ -184,11 +137,8 @@ class JikanSource extends ChangeNotifier {
       _muteDuration = JikanMuteDuration.byName(prefs.getString(muteDurationKey));
       _mutedUntil = _readDate(prefs, mutedUntilKey);
       _mutedSince = _readDate(prefs, mutedSinceKey);
-      _debugOverride = kDebugMode
-          ? DebugApiOverride.byName(prefs.getString(debugOverrideKey))
-          : DebugApiOverride.auto;
-      if (jikanMuted) {
-        _active = DataSource.tenrai;
+      if (tenraiMuted) {
+        _active = DataSource.jikan;
       } else {
         await _runProbe();
       }
@@ -198,8 +148,8 @@ class JikanSource extends ChangeNotifier {
     }
   }
 
-  /// Asks Jikan again now (Settings > Data sources): an answer ends the mute
-  /// and makes Jikan the source, a failure mutes it again from now.
+  /// Asks Tenrai again now (Settings > Data sources): an answer ends the mute
+  /// and makes Tenrai the source again; a failure mutes it again from now.
   Future<DataSource> testAgain() async {
     if (_probing) return _active;
     await _runProbe();
@@ -220,34 +170,20 @@ class JikanSource extends ChangeNotifier {
     await _saveMute();
   }
 
-  /// Sets and persists the debug-only API override (no-op in release builds).
-  Future<void> setDebugOverride(DebugApiOverride mode) async {
-    if (!kDebugMode || _debugOverride == mode) return;
-    _debugOverride = mode;
-    notifyListeners();
-    final prefs = _prefs;
-    if (prefs == null) return;
-    if (mode == DebugApiOverride.auto) {
-      await prefs.remove(debugOverrideKey);
-    } else {
-      await prefs.setString(debugOverrideKey, mode.name);
-    }
-  }
-
-  /// Jikan failed at the network level: Tenrai becomes the source and Jikan
-  /// is muted (once, however many requests fail together).
-  void jikanFailed() {
-    if (_active == DataSource.tenrai) return;
-    _active = DataSource.tenrai;
+  /// Tenrai failed at the network/5xx level: `jikan-edge` becomes the source
+  /// and Tenrai is muted (once, however many requests fail together).
+  void tenraiFailed() {
+    if (_active == DataSource.jikan) return;
+    _active = DataSource.jikan;
     _mute();
     notifyListeners();
   }
 
-  /// Tenrai failed at the network level: Jikan becomes the source unless it is
+  /// `jikan-edge` failed at the network level: Tenrai takes over unless it is
   /// muted. Returns true when the source changed.
-  bool tenraiFailed() {
-    if (_active == DataSource.jikan || jikanMuted) return false;
-    _active = DataSource.jikan;
+  bool jikanFailed() {
+    if (_active == DataSource.tenrai || tenraiMuted) return false;
+    _active = DataSource.tenrai;
     notifyListeners();
     return true;
   }
@@ -263,21 +199,20 @@ class JikanSource extends ChangeNotifier {
     }
     _probing = false;
     if (up) {
-      _active = DataSource.jikan;
+      _active = DataSource.tenrai;
       _mutedUntil = null;
       _mutedSince = null;
       unawaited(_saveMute());
     } else {
-      _active = DataSource.tenrai;
+      _active = DataSource.jikan;
       _mute();
     }
   }
 
-  /// The probe's answer as a real `Future<bool>` (a probe typed `Future<Never>`, one that
-  /// always throws, would reject the `bool` timeout value).
+  /// The probe's answer as a real `Future<bool>`.
   Future<bool> _askProbe() async => await (_probe ?? _defaultProbe)();
 
-  /// One light Jikan request: any answer below 500 (a 429 too) means Jikan
+  /// One light Tenrai request: any answer below 500 (a 429 too) means Tenrai
   /// is up.
   Future<bool> _defaultProbe() async {
     final client = _probeClient;
@@ -316,7 +251,7 @@ class JikanSource extends ChangeNotifier {
 
   /// The server a caller building its own URL should use for [path]
   /// (`/anime/1/full`): Tenrai while it is the source and has the path, else
-  /// Jikan.
+  /// `jikan-edge`.
   String baseFor(String path) =>
       active == DataSource.tenrai && tenraiServes(Uri.parse('$jikanBase$path'))
           ? tenraiBase

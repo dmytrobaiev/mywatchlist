@@ -23,7 +23,6 @@ import 'package:mywatchlist/services/api/Jikan/jikan_producerfull.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/models/paging.dart';
 import 'package:mywatchlist/services/api/MAL/models/search_result.dart';
-import 'package:mywatchlist/services/api/jikan_source.dart' show DebugApiOverride;
 
 enum AnimeForumFilter {
   all,
@@ -429,7 +428,8 @@ class JikanApi {
   Future<AnimeNewsResponse> getAnimeNews(int animeId,
       {int page = 1, String category = "anime"}) async {
     final base = category == "manga" ? '$_jikanv4/manga' : _baseUrl;
-    final url = Uri.parse('$base/$animeId/news');
+    final query = page > 1 ? '?page=$page' : '';
+    final url = Uri.parse('$base/$animeId/news$query');
     final response = await JikanClient.instance.get(url);
 
     if (response.statusCode == 200) {
@@ -441,26 +441,11 @@ class JikanApi {
   }
 
   /// Forum topics of a title. Prefers MyAnimeList's live forum HTML
-  /// ([JikanFallbacks.forum]) because `jikan-edge` drops `>= 1,000` reply
-  /// counts (`null`) and omits `lastComment.date`, falling back to `jikan-edge`
-  /// only if direct MAL HTML fails. Honors [DebugApiOverride] in debug builds.
+  /// ([JikanFallbacks.forum]) because Tenrai only serves episode threads and
+  /// `jikan-edge` drops `>= 1,000` reply counts (`null`) and omits
+  /// `lastComment.date`, falling back to `jikan-edge` only if MAL HTML fails.
   Future<AnimeForumResponse> getAnimeForum(int animeId, AnimeForumFilter filter,
       {String category = "anime"}) async {
-    final override =
-        JikanClient.instance.source?.debugOverride ?? DebugApiOverride.auto;
-    if (override == DebugApiOverride.malHtml) {
-      final mal = await JikanFallbacks.forum(animeId, category);
-      return AnimeForumResponse(data: mal);
-    }
-    if (override == DebugApiOverride.jikanEdge) {
-      // jikan-edge rejects `?filter=episode` with HTTP 400; call bare `/forum`.
-      return _getAnimeForum(animeId, AnimeForumFilter.all, category: category);
-    }
-    if (override == DebugApiOverride.tenrai) {
-      // Tenrai requires `?filter=episode` to route the forum endpoint.
-      return _getAnimeForum(animeId, AnimeForumFilter.episode,
-          category: category);
-    }
     if (filter != AnimeForumFilter.all) {
       return _getAnimeForum(animeId, filter, category: category);
     }
