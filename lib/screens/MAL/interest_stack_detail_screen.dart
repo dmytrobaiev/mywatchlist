@@ -148,7 +148,7 @@ class _InterestStackDetailScreenState extends State<InterestStackDetailScreen> {
     // Primary: Tenrai `/stacks/{id}` (single fast call with all entry covers).
     Map<String, dynamic>? tenraiData;
     try {
-      final res = await TenraiApi.instance.getStackById(stackId);
+      final res = await TenraiApi().getStackById(stackId);
       tenraiData = stackDetailFromTenrai(res.entry);
     } catch (e) {
       debugPrint('Tenrai stack $stackId failed, falling back to MwlApi: $e');

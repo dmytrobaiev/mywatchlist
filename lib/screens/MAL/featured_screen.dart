@@ -96,7 +96,7 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
   Future<FeaturedArticle?> _fetchArticle() async {
     if (widget.category == 'featured') {
       try {
-        final res = await TenraiApi.instance.getArticleById(widget.id);
+        final res = await TenraiApi().getArticleById(widget.id);
         final parsed = featuredArticleFromTenrai(widget.id, res.entry);
         if (parsed != null) return parsed;
       } catch (e) {

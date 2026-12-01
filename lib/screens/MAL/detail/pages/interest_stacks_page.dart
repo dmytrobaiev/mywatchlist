@@ -90,8 +90,8 @@ class InterestStacksAllBodyState extends State<InterestStacksAllBody> {
 
     try {
       final res = widget.category == 'manga'
-          ? await TenraiApi.instance.getMangaStacks(widget.categoryId)
-          : await TenraiApi.instance.getAnimeStacks(widget.categoryId);
+          ? await TenraiApi().getMangaStacks(widget.categoryId)
+          : await TenraiApi().getAnimeStacks(widget.categoryId);
       final fallback = interestStacksFromTenrai(res);
       if (mounted) {
         setState(() {

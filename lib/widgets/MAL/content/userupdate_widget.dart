@@ -66,8 +66,6 @@ class UserUpdatesPage extends StatefulWidget {
 class _UserUpdatesPageState extends State<UserUpdatesPage> with AutomaticKeepAliveClientMixin {
   late Future<AnimeUserUpdatesResponse> _updates = _fetch();
 
-  static const Duration _malTimeout = Duration(seconds: 6);
-
   Future<AnimeUserUpdatesResponse> _fetch({bool bypassCache = false}) async {
     if (!bypassCache) {
       final cached =

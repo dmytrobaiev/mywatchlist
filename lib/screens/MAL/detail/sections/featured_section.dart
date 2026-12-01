@@ -75,8 +75,8 @@ class FeaturedArticles {
   static Future<Map<String, dynamic>?> _fetch(int id, String category, String name) async {
     try {
       final res = category == 'manga'
-          ? await TenraiApi.instance.getMangaArticles(id)
-          : await TenraiApi.instance.getAnimeArticles(id);
+          ? await TenraiApi().getMangaArticles(id)
+          : await TenraiApi().getAnimeArticles(id);
       return tenraiArticlesToFeaturedJson(res);
     } catch (e) {
       if (kDebugMode) {

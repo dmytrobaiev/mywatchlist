@@ -54,7 +54,7 @@ class ReviewsFeed extends ChangeNotifier {
       ReviewSort.oldest => TenraiReviewSort.oldest,
     };
     if (category == 'manga') {
-      return TenraiApi.instance.getMangaReviews(
+      return TenraiApi().getMangaReviews(
         id,
         sentiment: sentiment,
         preliminary: preliminary,
@@ -63,7 +63,7 @@ class ReviewsFeed extends ChangeNotifier {
         page: page,
       );
     }
-    return TenraiApi.instance.getAnimeReviews(
+    return TenraiApi().getAnimeReviews(
       id,
       sentiment: sentiment,
       preliminary: preliminary,
