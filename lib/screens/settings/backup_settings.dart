@@ -9,7 +9,6 @@ import 'package:intl/intl.dart';
 import 'package:mywatchlist/cache/cachemanager.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
-import 'package:mywatchlist/main.dart' show restartApp;
 import 'package:mywatchlist/pages/settings/settings_section.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/screens/settings/storage_settings.dart';
@@ -18,6 +17,7 @@ import 'package:mywatchlist/services/list_export/mal_xml.dart';
 import 'package:mywatchlist/services/list_export/mal_xml_import.dart';
 import 'package:mywatchlist/user/accounts/provider/account_manager_singleton.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
+import 'package:mywatchlist/utils/app_restart.dart';
 import 'package:mywatchlist/utils/file_service.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
@@ -78,7 +78,11 @@ class _BackupRestoreSettingsPageState extends State<BackupRestoreSettingsPage> {
   Future<void> _save() => _guard(() async {
         try {
           final name = _fileName;
-          await FileStorage.writeFile(await _build(), name);
+          await FileStorage.writeFile(
+            await _build(),
+            name,
+            mimeType: 'application/json',
+          );
           if (mounted) _say(S.current.Bkp_Saved(name));
         } catch (e) {
           debugPrint('Backup save failed: $e');
@@ -262,31 +266,17 @@ class _BackupRestoreSettingsPageState extends State<BackupRestoreSettingsPage> {
       builder: (_) => MalXmlImportSheet(document: document),
     );
     if (overwrite == null || !mounted) return;
-    final progress = ValueNotifier<(int, int)>((0, document.length));
-    var stop = false;
-    unawaited(showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => MalXmlProgressDialog(
-        progress: progress,
-        onStop: () => stop = true,
-      ),
-    ));
-    MalXmlImportResult? result;
-    try {
-      result = await MalXmlImporter().run(
+    final outcome = await runMalXmlImportWithProgress(
+      context,
+      total: document.length,
+      run: ({required onProgress, required isCancelled}) => MalXmlImporter().run(
         document,
         overwrite: overwrite,
-        onProgress: (done, total) => progress.value = (done, total),
-        isCancelled: () => stop,
-      );
-    } catch (e) {
-      debugPrint('MAL XML import failed: $e');
-    }
-    if (mounted) Navigator.of(context, rootNavigator: true).pop();
-    progress.dispose();
+        onProgress: onProgress,
+        isCancelled: isCancelled,
+      ),
+    );
     if (!mounted) return;
-    final outcome = result;
     if (outcome == null) {
       _say(S.current.MalXml_Read_Failed);
       return;
@@ -348,7 +338,7 @@ class _BackupRestoreSettingsPageState extends State<BackupRestoreSettingsPage> {
         ],
       ),
     );
-    if (needsRestart && mounted) restartApp(context);
+    if (needsRestart && mounted) await AppRestart.restart(context);
   }
 
   @override
@@ -714,4 +704,52 @@ class MalXmlProgressDialog extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Runs a MAL XML import behind [MalXmlProgressDialog], always dismissing the dialog in
+/// `finally` and deferring `progress.dispose()` to `dialogFuture.whenComplete` so route
+/// exit animations never touch a disposed [ValueNotifier].
+@visibleForTesting
+Future<MalXmlImportResult?> runMalXmlImportWithProgress(
+  BuildContext context, {
+  required int total,
+  required Future<MalXmlImportResult> Function({
+    required void Function(int done, int total) onProgress,
+    required bool Function() isCancelled,
+  }) run,
+}) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final progress = ValueNotifier<(int, int)>((0, total));
+  var stop = false;
+  var finished = false;
+  var dialogOpen = true;
+  final dialogFuture = showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => MalXmlProgressDialog(
+      progress: progress,
+      onStop: () => stop = true,
+    ),
+  );
+  unawaited(dialogFuture.whenComplete(() {
+    dialogOpen = false;
+    progress.dispose();
+  }));
+  MalXmlImportResult? result;
+  try {
+    result = await run(
+      onProgress: (done, total) {
+        if (!finished) progress.value = (done, total);
+      },
+      isCancelled: () => stop,
+    );
+  } catch (e) {
+    debugPrint('MAL XML import failed: $e');
+  } finally {
+    finished = true;
+    if (dialogOpen && navigator.mounted && navigator.canPop()) {
+      navigator.pop();
+    }
+  }
+  return result;
 }

@@ -84,7 +84,11 @@ class CalendarExporter {
   /// Saves the .ics in the Downloads folder; false when writing failed.
   static Future<bool> saveIcs(CalendarEntry entry, {int? recurringCount}) async {
     try {
-      await FileStorage.writeFile(_ics(entry, recurringCount), icsFileName(entry.title));
+      await FileStorage.writeFile(
+        _ics(entry, recurringCount),
+        icsFileName(entry.title),
+        mimeType: 'text/calendar',
+      );
       return true;
     } catch (e) {
       debugPrint('Calendar: saving the .ics failed ($e)');

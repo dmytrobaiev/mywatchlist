@@ -563,6 +563,9 @@ class NotificationService {
     return result;
   }
 
+  /// Cancels every scheduled and shown notification.
+  Future<void> cancelAll() => _backend.cancelAll();
+
   /// Removes every scheduled notification and schedules them again.
   Future<void> clearAndReschedule() => scheduleAll(force: true);
 

@@ -2,19 +2,22 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/cache/cachemanager.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/main.dart' show restartApp;
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
+import 'package:mywatchlist/services/notifications/notification_service.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/private_notes/private_notes_store.dart';
+import 'package:mywatchlist/utils/app_restart.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:workmanager/workmanager.dart';
 
 /// Page scaffold of About, Backup and Storage: large collapsing title and a lazy list.
 class SettingsScaffold extends StatelessWidget {
@@ -143,20 +146,57 @@ class StorageUsage {
 /// The cache folder of `flutter_cache_manager` inside the temporary directory.
 const String _imageCacheFolder = 'libCachedImageData';
 
+int _dirSizeSync(Directory root) {
+  var total = 0;
+  final stack = <Directory>[root];
+  while (stack.isNotEmpty) {
+    final current = stack.removeLast();
+    final List<FileSystemEntity> entries;
+    try {
+      entries = current.listSync(followLinks: false);
+    } on FileSystemException {
+      continue;
+    }
+    for (final entry in entries) {
+      try {
+        if (entry is File) {
+          total += entry.lengthSync();
+        } else if (entry is Directory) {
+          stack.add(entry);
+        }
+      } on FileSystemException {
+        // Entry disappeared or became unreadable mid-scan; skip it.
+      }
+    }
+  }
+  return total;
+}
+
 /// Sizes of the image cache and of the other temporary files; runs in an isolate.
-({int images, int other}) _scanTemp(String tempPath) {
+@visibleForTesting
+({int images, int other}) scanTempDir(String tempPath) {
   var images = 0, other = 0;
   final dir = Directory(tempPath);
   if (!dir.existsSync()) return (images: 0, other: 0);
-  for (final entity in dir.listSync(followLinks: false)) {
-    final isImages = entity.uri.pathSegments.where((s) => s.isNotEmpty).last == _imageCacheFolder;
+  final List<FileSystemEntity> entries;
+  try {
+    entries = dir.listSync(followLinks: false);
+  } on FileSystemException {
+    return (images: 0, other: 0);
+  }
+  for (final entity in entries) {
+    final segments = entity.uri.pathSegments.where((s) => s.isNotEmpty);
+    if (segments.isEmpty) continue;
+    final isImages = segments.last == _imageCacheFolder;
     var size = 0;
-    if (entity is File) {
-      size = entity.lengthSync();
-    } else if (entity is Directory) {
-      for (final f in entity.listSync(recursive: true, followLinks: false)) {
-        if (f is File) size += f.lengthSync();
+    try {
+      if (entity is File) {
+        size = entity.lengthSync();
+      } else if (entity is Directory) {
+        size = _dirSizeSync(entity);
       }
+    } on FileSystemException {
+      continue;
     }
     if (isImages) {
       images += size;
@@ -193,11 +233,23 @@ void _deleteTemp(String tempPath) {
 
 /// Measures and clears the caches of the app. Static so tests and other screens reuse it.
 abstract final class AppStorage {
+  @visibleForTesting
+  static Future<Directory> Function() tempDir = getTemporaryDirectory;
+
+  @visibleForTesting
+  static Future<void> Function() cancelWorkmanager = _defaultCancelWorkmanager;
+
+  static Future<void> _defaultCancelWorkmanager() async {
+    if (!kIsWeb && Platform.isAndroid) {
+      await Workmanager().cancelAll();
+    }
+  }
+
   static Future<StorageUsage> measure() async {
     var images = 0, other = 0;
     try {
-      final temp = await getTemporaryDirectory();
-      final scan = await Isolate.run(() => _scanTemp(temp.path));
+      final temp = await tempDir();
+      final scan = await Isolate.run(() => scanTempDir(temp.path));
       images = scan.images;
       other = scan.other;
     } catch (e) {
@@ -218,7 +270,7 @@ abstract final class AppStorage {
   static Future<void> clearImages() async {
     // flutter_cache_manager is not a direct dependency: empty its folder; entries whose
     // file is gone are downloaded again on the next request.
-    final temp = await getTemporaryDirectory();
+    final temp = await tempDir();
     await Isolate.run(() => _deleteImages(temp.path));
     PaintingBinding.instance.imageCache
       ..clear()
@@ -226,7 +278,7 @@ abstract final class AppStorage {
   }
 
   static Future<void> clearTemp() async {
-    final temp = await getTemporaryDirectory();
+    final temp = await tempDir();
     await Isolate.run(() => _deleteTemp(temp.path));
   }
 
@@ -235,7 +287,8 @@ abstract final class AppStorage {
     await ListStatusCache.instance.clear();
   }
 
-  /// Deletes settings, bookmarks, notes and caches. Accounts (secure storage) stay.
+  /// Deletes settings, bookmarks, notes, caches, scheduled notifications, and background
+  /// jobs. Accounts (secure storage) stay.
   static Future<void> eraseAll() async {
     await Bookmarks.listenable.clear();
     await PrivateNotesStore.instance.import(
@@ -246,6 +299,16 @@ abstract final class AppStorage {
     await clearTemp();
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
+    try {
+      await NotificationService.instance.cancelAll();
+    } catch (e) {
+      debugPrint('Erase: cancel notifications failed: $e');
+    }
+    try {
+      await cancelWorkmanager();
+    } catch (e) {
+      debugPrint('Erase: cancel workmanager failed: $e');
+    }
   }
 }
 
@@ -337,7 +400,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
       await AppStorage.eraseAll();
       if (!mounted) return;
       _say(S.current.Sto_Erased);
-      restartApp(context);
+      await AppRestart.restart(context);
     } catch (e) {
       debugPrint('Erase failed: $e');
       if (mounted) {
