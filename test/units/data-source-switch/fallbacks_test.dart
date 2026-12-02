@@ -199,17 +199,18 @@ void main() {
     });
   });
 
-  test('manga statistics with Jikan muted: no profile numbers -> no Jikan request, null', () async {
+  test('manga statistics with Tenrai muted: no profile numbers -> routes to jikan-edge, never Tenrai', () async {
     final rig = SourceRig(probe: false);
     await rig.source.start(await SharedPreferences.getInstance());
     JikanClient.instance = rig.client;
     final adapter = MalUserListAdapter(owner: () => 'someone', mangaStats: (_) async => null);
     expect(await adapter.statusCounts('manga'), isNull);
-    expect(rig.jikanServer.requests, isEmpty, reason: 'users/{name}/statistics is not on Tenrai');
-    expect(rig.tenraiServer.requests, isEmpty);
+    expect(rig.jikanServer.requests, hasLength(1));
+    expect(rig.jikanServer.requests.single.path, '/v1/users/someone/statistics');
+    expect(rig.tenraiServer.requests, isEmpty, reason: 'users/{name}/statistics is not on Tenrai');
   });
 
-  test('manga statistics with Jikan muted come from the MAL profile page', () async {
+  test('manga statistics with Tenrai muted come from the MAL profile page', () async {
     final rig = SourceRig(probe: false);
     await rig.source.start(await SharedPreferences.getInstance());
     JikanClient.instance = rig.client;
@@ -220,5 +221,6 @@ void main() {
     final counts = await adapter.statusCounts('manga');
     expect(counts![ListEntryStatus.completed], 30);
     expect(rig.jikanServer.requests, isEmpty);
+    expect(rig.tenraiServer.requests, isEmpty);
   });
 }

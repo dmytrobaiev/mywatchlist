@@ -20,6 +20,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'gradle'
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -33,13 +40,16 @@ jobs:
           touch assets/.env
 
       - name: Get Flutter dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Generate localization files
         run: bash tools/l10n/build.sh
 
       - name: Run Flutter analyzer
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze
+
+      - name: Check deprecation ratchet
+        run: bash tools/check-deprecation-ratchet.sh
 
       - name: Analyze mwl-api
         run: |
@@ -49,3 +59,13 @@ jobs:
 
       - name: Run Flutter tests
         run: flutter test --no-pub
+
+      - name: Run Android Kotlin unit tests
+        run: |
+          if [ -d android/app/src/test ]; then
+            flutter build apk --debug --config-only
+            if [ ! -x android/gradlew ]; then
+              flutter build apk --debug
+            fi
+            (cd android && ./gradlew testDebugUnitTest)
+          fi

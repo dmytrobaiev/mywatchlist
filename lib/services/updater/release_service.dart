@@ -3,7 +3,10 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
-const String updaterRepo = 'goddivor/mywatchlist';
+const String updaterRepo = String.fromEnvironment(
+  'MWL_UPDATER_REPO',
+  defaultValue: 'goddivor/mywatchlist',
+);
 const String updaterRepoUrl = 'https://github.com/$updaterRepo';
 
 /// One file attached to a GitHub release.

@@ -9,6 +9,12 @@ if [ -d /usr/lib/jvm/java-21-openjdk-amd64 ]; then
   export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.java.home=/usr/lib/jvm/java-21-openjdk-amd64"
 fi
 
+# assets/.env is git-ignored but declared as an asset: ensure a placeholder exists.
+if [ ! -f assets/.env ]; then
+  mkdir -p assets
+  touch assets/.env
+fi
+
 # S (lib/generated/l10n.dart + intl/) is a build output of lib/l10n/**: regenerate it first.
 echo "== l10n build"
 tools/l10n/build.sh
@@ -19,6 +25,11 @@ flutter pub get >/dev/null
 echo "== flutter analyze"
 flutter analyze
 
+if [ "${MAB_CHECK_RATCHET:-0}" = 1 ]; then
+  echo "== deprecation ratchet"
+  tools/check-deprecation-ratchet.sh
+fi
+
 echo "== flutter test"
 flutter test
 
@@ -28,6 +39,10 @@ echo "== dart analyze mwl-api"
 if [ "${MAB_BUILD_APK:-0}" = 1 ]; then
   echo "== flutter build apk --debug"
   flutter build apk --debug
+  if [ -d android/app/src/test ]; then
+    echo "== android unit tests"
+    (cd android && ./gradlew testDebugUnitTest)
+  fi
 fi
 
 echo "VERIFY OK"

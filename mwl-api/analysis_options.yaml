@@ -1,0 +1,5 @@
+# Analyzer configuration for the standalone Dart backend (mwl-api).
+linter:
+  rules:
+    # Standalone CLI server logs via print().
+    avoid_print: false

@@ -59,7 +59,6 @@ macos/Flutter/GeneratedPluginRegistrant.swift
 windows/flutter/generated_plugin_registrant.cc
 windows/flutter/generated_plugins.cmake
 linux/flutter/generated_plugins.cmake
-pubspec.lock
 diff.txt
 android/build/reports/problems/problems-report.html
 
@@ -68,3 +67,5 @@ android/build/reports/problems/problems-report.html
 /lib/generated/intl/
 # The l10n tool pins its generator: keep its lock file
 !/tools/l10n/pubspec.lock
+mwl-api/pubspec.lock
+mwl-api/mwl_commons/pubspec.lock
