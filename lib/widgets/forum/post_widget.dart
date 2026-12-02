@@ -51,27 +51,32 @@ class _PostWidgetBuilderState extends State<PostWidgetBuilder> {
   @override
   void didUpdateWidget(covariant PostWidgetBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.postList != oldWidget.postList ||
+        widget.reverse != oldWidget.reverse) {
+      _postList = widget.postList ?? [];
+      if (widget.reverse) _postList = _postList.reversed.toList();
+    }
     if (widget.clearSelection && !oldWidget.clearSelection) {
       selectedPosts.clear();
     }
   }
 
   ForumTopicPost? _getForumPostFromPostId(int? postId) {
-    if (widget.postList == null || widget.postList!.isEmpty || postId == null) {
+    if (_postList.isEmpty || postId == null) {
       return null;
     }
-    for (var post in widget.postList!) {
+    for (var post in _postList) {
       if (post.id == postId) return post;
     }
     return null;
   }
 
   int? _getScrollIndexFromId(int? postId) {
-    if (widget.postList == null || widget.postList!.isEmpty || postId == null) {
+    if (_postList.isEmpty || postId == null) {
       return null;
     }
-    for (var i = 0; i < widget.postList!.length; i++) {
-      if (widget.postList![i].id == postId) return i;
+    for (var i = 0; i < _postList.length; i++) {
+      if (_postList[i].id == postId) return i;
     }
     return null;
   }
@@ -88,7 +93,7 @@ class _PostWidgetBuilderState extends State<PostWidgetBuilder> {
             post: _postList[index],
             isShareStarted: selectedPosts.isNotEmpty,
             index: widget.reverse
-                ? (widget.offset + (widget.postLimit - 1) - index)
+                ? (widget.offset + (_postList.length - 1) - index)
                 : (widget.offset + index),
             isSelected: selectedPosts.contains(_postList[index]),
             onQuoteTapped: (id) async {

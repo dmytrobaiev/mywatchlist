@@ -272,8 +272,9 @@ class _DownloadSettingsState extends State<DownloadSettings> {
         final dir = Directory(selectedDirectory);
         if (await dir.exists()) {
           await _userPref.setDownloadPath(selectedDirectory);
+          if (!mounted) return;
           setState(() => _customPath = selectedDirectory);
-          if (mounted) _say(S.current.Dls_Updated);
+          _say(S.current.Dls_Updated);
         } else {
           if (mounted) _say(S.current.Dls_Missing);
         }
@@ -285,7 +286,8 @@ class _DownloadSettingsState extends State<DownloadSettings> {
 
   Future<void> _resetToDefault() async {
     await _userPref.setDownloadPath(null);
+    if (!mounted) return;
     setState(() => _customPath = null);
-    if (mounted) _say(S.current.Dls_Reset_Done);
+    _say(S.current.Dls_Reset_Done);
   }
 }

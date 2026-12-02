@@ -193,18 +193,26 @@ extension _SearchLogic on _GeneralSearchScreenState {
   }
 
   void _setupTabs(SearchPage page) {
-    _tabController?.dispose();
+    final old = _tabController;
     _tabController = null;
     _allTabs = const [];
     final all = page.all;
-    if (page.category != SearchCategory.all || all == null) return;
-    final tabs = [
-      for (final entry in all.categories.entries)
-        if (entry.value.isNotEmpty) entry.key,
-    ];
-    if (tabs.isEmpty) return;
-    _allTabs = tabs;
-    _tabController = TabController(length: tabs.length, vsync: this);
+    if (page.category == SearchCategory.all && all != null) {
+      final tabs = [
+        for (final entry in all.categories.entries)
+          if (entry.value.isNotEmpty) entry.key,
+      ];
+      if (tabs.isNotEmpty) {
+        _allTabs = tabs;
+        _tabController = TabController(length: tabs.length, vsync: this);
+      }
+    }
+    if (old != null) {
+      if (old.indexIsChanging) {
+        old.animateTo(old.index, duration: Duration.zero);
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
   }
 
   bool get _canLoadMore {

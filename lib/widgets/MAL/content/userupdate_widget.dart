@@ -65,6 +65,15 @@ class UserUpdatesPage extends StatefulWidget {
 
 class _UserUpdatesPageState extends State<UserUpdatesPage> with AutomaticKeepAliveClientMixin {
   late Future<AnimeUserUpdatesResponse> _updates = _fetch();
+  Timer? _headTimer;
+  Timer? _budgetTimer;
+
+  @override
+  void dispose() {
+    _headTimer?.cancel();
+    _budgetTimer?.cancel();
+    super.dispose();
+  }
 
   Future<AnimeUserUpdatesResponse> _fetch({bool bypassCache = false}) async {
     if (!bypassCache) {
@@ -86,6 +95,8 @@ class _UserUpdatesPageState extends State<UserUpdatesPage> with AutomaticKeepAli
   /// HTML errors or returns empty). The first non-empty response wins; an empty
   /// state is only returned when all participating sources succeed with no rows.
   Future<AnimeUserUpdatesResponse> _raceSources() {
+    _headTimer?.cancel();
+    _budgetTimer?.cancel();
     final completer = Completer<AnimeUserUpdatesResponse>();
     final skipJikan = JikanClient.instance.isUnreachable;
     var malDone = false;
@@ -101,6 +112,8 @@ class _UserUpdatesPageState extends State<UserUpdatesPage> with AutomaticKeepAli
       if (completer.isCompleted) return;
       headTimer?.cancel();
       budgetTimer?.cancel();
+      if (identical(_headTimer, headTimer)) _headTimer = null;
+      if (identical(_budgetTimer, budgetTimer)) _budgetTimer = null;
       if (result != null) {
         completer.complete(result);
       } else {
@@ -140,7 +153,7 @@ class _UserUpdatesPageState extends State<UserUpdatesPage> with AutomaticKeepAli
     }
 
     void startBackups() {
-      if (backupsStarted || completer.isCompleted) return;
+      if (!mounted || backupsStarted || completer.isCompleted) return;
       backupsStarted = true;
       headTimer?.cancel();
       if (!skipJikan) {
@@ -159,6 +172,8 @@ class _UserUpdatesPageState extends State<UserUpdatesPage> with AutomaticKeepAli
       }
     });
     headTimer = Timer(UserUpdatesPage.malHeadStart, startBackups);
+    _budgetTimer = budgetTimer;
+    _headTimer = headTimer;
 
     Future<AnimeUserUpdatesResponse>.sync(
       () => JikanFallbacks.userUpdates(widget.id, widget.category, 1),

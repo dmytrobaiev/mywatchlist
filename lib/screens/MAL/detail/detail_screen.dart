@@ -24,6 +24,7 @@ import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/user/user_preference.dart';
+import 'package:mywatchlist/utils/deferred_dispose.dart';
 import 'package:mywatchlist/widgets/MAL/content/media_platforms.dart' show ScheduleLinks;
 import 'package:mywatchlist/widgets/MAL/content/synopsis_widget.dart';
 import 'package:mywatchlist/widgets/common/slivers.dart';
@@ -69,6 +70,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   List<DetailSection> _sections = const [];
   List<TabType> _tabTypes = const [];
   late TabController _tabController;
+  final DeferredDisposer _deferredDisposer = DeferredDisposer();
   final Map<TabType, GlobalKey> _sectionKeys = {};
 
   StreamSubscription<List<TabType>>? _tabPrefSub;
@@ -118,6 +120,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     _tabPrefSub?.cancel();
     _titlePrefSub?.cancel();
     _scroll.dispose();
+    _deferredDisposer.disposeAll();
     _tabController.dispose();
     super.dispose();
   }
@@ -250,7 +253,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
         initialIndex: selected == null ? 0 : math.max(0, tabs.indexOf(selected)),
       );
       _tabTypes = tabs;
-      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+      _deferredDisposer.schedule(old);
     }
     for (final type in tabs) {
       _sectionKeys.putIfAbsent(type, () => GlobalKey(debugLabel: type.name));

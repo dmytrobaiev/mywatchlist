@@ -24,7 +24,6 @@ class HeaderWidget extends StatelessWidget {
   final EdgeInsets? listPadding;
   final EdgeInsets? itemPadding;
   final EdgeInsets? contentPadding;
-  final ScrollController scrollController = ScrollController();
   final ItemScrollController itemScrollController = ItemScrollController();
   HeaderWidget({
     super.key,

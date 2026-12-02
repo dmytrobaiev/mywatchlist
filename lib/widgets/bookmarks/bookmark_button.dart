@@ -29,25 +29,31 @@ class BookmarkButton extends StatelessWidget {
     this.showMessage = true,
   });
 
+  Future<bool> _toggleBookmark() => Bookmarks.toggle(
+        tracker: tracker,
+        kind: kind,
+        id: id,
+        title: title,
+        imageUrl: imageUrl,
+        subtitle: subtitle,
+        malId: malId,
+      );
+
   Future<void> _toggle(BuildContext context, {bool showSnack = true}) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final saved = await Bookmarks.toggle(
-      tracker: tracker,
-      kind: kind,
-      id: id,
-      title: title,
-      imageUrl: imageUrl,
-      subtitle: subtitle,
-      malId: malId,
-    );
-    if (!showSnack || !showMessage || messenger == null) return;
+    final messenger = showSnack ? ScaffoldMessenger.maybeOf(context) : null;
+    final saved = await _toggleBookmark();
+    if (!showSnack || !showMessage || messenger == null || !messenger.mounted) {
+      return;
+    }
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text(saved ? S.current.Bm_Added : S.current.Bm_Removed),
         action: SnackBarAction(
           label: S.current.Bm_Undo,
-          onPressed: () => _toggle(context, showSnack: false),
+          onPressed: () {
+            _toggleBookmark();
+          },
         ),
       ));
   }

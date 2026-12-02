@@ -431,7 +431,7 @@ Widget showEmptySliverWidget() {
 
 extension StringExtension on String {
   static final RegExp numberRegExp = RegExp(r'\d');
-  static final RegExp alphaDigitExp = RegExp('^[a-zA-Zd]\$');
+  static final RegExp alphaDigitExp = RegExp(r'^[a-zA-Z\d]$');
 
   String substringToN(int n) {
     if (n >= this.length) {
@@ -712,11 +712,12 @@ void onGenrePress(Genre e, String category, BuildContext context) {
   ));
 }
 
-bool nullOrEmpty(dynamic list) {
-  if (list == null) return true;
-  if (list is! List) return true;
-  if (list.isEmpty) return true;
-  return false;
+bool nullOrEmpty(dynamic value) {
+  if (value == null) return true;
+  if (value is String) return value.trim().isEmpty;
+  if (value is Iterable) return value.isEmpty;
+  if (value is Map) return value.isEmpty;
+  return true;
 }
 
 String formatText(String text) {

@@ -283,7 +283,7 @@ class _UserListViewState extends State<UserListView> with SingleTickerProviderSt
             : null,
       ));
     } finally {
-      _busy.value = {..._busy.value}..remove(entry.id);
+      if (mounted) _busy.value = {..._busy.value}..remove(entry.id);
     }
     // The tracker's follow-up (Kitsu's rating after the last episode), once the row is free.
     if (saved == null || !mounted) return;

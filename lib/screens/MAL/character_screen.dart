@@ -357,7 +357,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
       return;
     }
     final box = ctx.findRenderObject() as RenderBox?;
-    if (box == null || !box.attached) return;
+    if (box == null || !box.attached || !box.hasSize) return;
     final bottomY = box.localToGlobal(Offset(0, box.size.height)).dy;
     final barBottom = MediaQuery.paddingOf(context).top + kToolbarHeight;
     final shouldShow = bottomY <= barBottom;

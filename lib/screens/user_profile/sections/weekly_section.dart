@@ -187,7 +187,7 @@ class _WeeklySectionState extends State<WeeklySection> with AutomaticKeepAliveCl
             ?.showSnackBar(SnackBar(content: Text(S.current.UserList_Update_Failed)));
       }
     } finally {
-      _busy.value = {..._busy.value}..remove(entry.id);
+      if (mounted) _busy.value = {..._busy.value}..remove(entry.id);
     }
   }
 

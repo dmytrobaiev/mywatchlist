@@ -157,6 +157,9 @@ class _VideosWidgetState extends State<VideosWidget> {
         false);
   }
 
+  static bool _hasText(String? value) =>
+      value != null && value.trim().isNotEmpty;
+
   Widget videoTiles(List<VideoTile> tiles, [bool useYTIcon = true]) {
     final borderRadius = BorderRadius.circular(6);
     final surface = Theme.of(context).colorScheme.surfaceContainerHighest;
@@ -168,19 +171,19 @@ class _VideosWidgetState extends State<VideosWidget> {
         scrollDirection: Axis.horizontal,
         itemBuilder: (_, i) {
           final tile = tiles[i];
-          final imageUrl = !nullOrEmpty(tile.imageUrl)
+          final imageUrl = _hasText(tile.imageUrl)
               ? tile.imageUrl
-              : (!nullOrEmpty(tile.fallbackThumbnailUrl)
+              : (_hasText(tile.fallbackThumbnailUrl)
                   ? tile.fallbackThumbnailUrl
                   : widget.fallbackImageUrl);
-          final secondaryUrl = (!nullOrEmpty(tile.fallbackThumbnailUrl) &&
+          final secondaryUrl = (_hasText(tile.fallbackThumbnailUrl) &&
                   tile.fallbackThumbnailUrl != imageUrl)
               ? tile.fallbackThumbnailUrl
-              : (!nullOrEmpty(widget.fallbackImageUrl) &&
+              : (_hasText(widget.fallbackImageUrl) &&
                       widget.fallbackImageUrl != imageUrl)
                   ? widget.fallbackImageUrl
                   : null;
-          final coverFallback = (!nullOrEmpty(widget.fallbackImageUrl) &&
+          final coverFallback = (_hasText(widget.fallbackImageUrl) &&
                   widget.fallbackImageUrl != imageUrl &&
                   widget.fallbackImageUrl != secondaryUrl)
               ? widget.fallbackImageUrl
@@ -240,7 +243,7 @@ class _VideosWidgetState extends State<VideosWidget> {
         );
 
     Widget buildImage(String? url, Widget Function(BuildContext) onError) {
-      if (nullOrEmpty(url)) return emptyBox();
+      if (!_hasText(url)) return emptyBox();
       return AppImage(
         url: url,
         width: 200,
@@ -360,7 +363,12 @@ class _VideosWidgetState extends State<VideosWidget> {
                 ),
               ),
               ToolTipButton(
-                onTap: () => Clipboard.setData(ClipboardData(text: song.name!)),
+                onTap: () {
+                  final name = song.name;
+                  if (name != null && name.isNotEmpty) {
+                    Clipboard.setData(ClipboardData(text: name));
+                  }
+                },
                 padding: const EdgeInsets.symmetric(horizontal: 5),
                 usePadding: true,
                 message: S.current.Copy,
@@ -387,15 +395,24 @@ class _VideosWidgetState extends State<VideosWidget> {
   }
 }
 
+Timer? _orientationResetTimer;
+
+void _cancelOrientationReset() {
+  _orientationResetTimer?.cancel();
+  _orientationResetTimer = null;
+}
+
 Future<void> _restorePortraitOrientation() async {
+  _cancelOrientationReset();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
-  unawaited(Future<void>.delayed(const Duration(milliseconds: 450), () {
+  _orientationResetTimer = Timer(const Duration(milliseconds: 450), () {
+    _orientationResetTimer = null;
     SystemChrome.setPreferredOrientations(const []);
-  }));
+  });
 }
 
 /// Pure helpers & tuning constants for the minimal embedded video overlay.
@@ -565,13 +582,28 @@ Future<void> showYouTubeVideo({
     var failed = false;
     var openExternally = false;
     var wasFullScreen = false;
+    var overlayMounted = false;
     BuildContext? dialogContext;
+    BuildContext? playerContext;
 
-    void closeDialog() {
+    void popDialog() {
       final open = dialogContext;
       if (open != null && open.mounted) {
         Navigator.of(open).pop();
       }
+    }
+
+    void closeDialog() {
+      final pCtx = playerContext;
+      final fullScreen = (pCtx != null && pCtx.mounted)
+          ? YoutubeFullScreen.maybeOf(pCtx, listen: false)
+          : null;
+      if (fullScreen != null && fullScreen.isFullScreen) {
+        fullScreen.exit();
+        WidgetsBinding.instance.addPostFrameCallback((_) => popDialog());
+        return;
+      }
+      popDialog();
     }
 
     void handleFailure() {
@@ -621,28 +653,36 @@ Future<void> showYouTubeVideo({
               backgroundColor: Colors.black,
               onFullScreenChanged: (isFullScreen) {
                 if (isFullScreen) {
+                  _cancelOrientationReset();
                   wasFullScreen = true;
                 } else if (wasFullScreen) {
                   wasFullScreen = false;
                   unawaited(_restorePortraitOrientation());
                 }
               },
-              builder: (playerContext, player, ctrl) => _MinimalVideoOverlay(
-                player: player,
-                controller: ctrl,
-                onOpenExternally: () {
-                  openExternally = true;
-                  closeDialog();
-                },
-                onClose: closeDialog,
-              ),
+              builder: (pCtx, player, ctrl) {
+                playerContext = pCtx;
+                overlayMounted = true;
+                return MinimalVideoOverlay(
+                  player: player,
+                  controller: ctrl,
+                  closeControllerOnDispose: true,
+                  onOpenExternally: () {
+                    openExternally = true;
+                    closeDialog();
+                  },
+                  onClose: closeDialog,
+                );
+              },
             ),
           );
         },
       );
     } finally {
       await sub.cancel();
-      controller.close();
+      if (!overlayMounted) {
+        controller.close();
+      }
       if (wasFullScreen) {
         await _restorePortraitOrientation();
       } else {
@@ -662,24 +702,28 @@ Future<void> showYouTubeVideo({
   }
 }
 
-class _MinimalVideoOverlay extends StatefulWidget {
+@visibleForTesting
+class MinimalVideoOverlay extends StatefulWidget {
   final Widget player;
   final YoutubePlayerController controller;
   final VoidCallback onOpenExternally;
   final VoidCallback onClose;
+  final bool closeControllerOnDispose;
 
-  const _MinimalVideoOverlay({
+  const MinimalVideoOverlay({
+    super.key,
     required this.player,
     required this.controller,
     required this.onOpenExternally,
     required this.onClose,
+    this.closeControllerOnDispose = false,
   });
 
   @override
-  State<_MinimalVideoOverlay> createState() => _MinimalVideoOverlayState();
+  State<MinimalVideoOverlay> createState() => _MinimalVideoOverlayState();
 }
 
-class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
+class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
     with SingleTickerProviderStateMixin {
   static const Duration _autoHideDelay = Duration(seconds: 3);
 
@@ -724,6 +768,7 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
 
   bool get _isPlaying => _playerState == PlayerState.playing;
   bool get _isBuffering => _playerState == PlayerState.buffering;
+  bool get _isEnded => _playerState == PlayerState.ended;
   bool get _isDoubleTapActive =>
       _doubleTapSideIsRight != null && _doubleTapAccumulatedSeconds != 0;
 
@@ -827,12 +872,10 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
           _hideTimer?.cancel();
           _pendingSeekTimer?.cancel();
           _pendingSeekTarget = null;
+          _clearDoubleTapIndicator();
           if (_durationSeconds > 0) {
             _positionSeconds = _durationSeconds;
             _anchorPosition(_durationSeconds);
-            if (_doubleTapPreviewSeconds != null) {
-              _doubleTapPreviewSeconds = _durationSeconds;
-            }
           }
           _controlsVisible = true;
         } else if (state == PlayerState.paused) {
@@ -928,6 +971,20 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
     _scheduleAutoHide();
   }
 
+  void _replay() {
+    _clearDoubleTapIndicator();
+    _pendingSeekTimer?.cancel();
+    _pendingSeekTarget = null;
+    widget.controller.seekTo(seconds: 0, allowSeekAhead: true);
+    widget.controller.playVideo();
+    _anchorPosition(0);
+    setState(() {
+      _positionSeconds = 0;
+      _scrubSeconds = 0;
+    });
+    _scheduleAutoHide();
+  }
+
   void _showSeekToast(double delta, double target, {bool persist = false}) {
     _toastTimer?.cancel();
     setState(() {
@@ -954,12 +1011,14 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
   }
 
   void _onDoubleTap() {
+    if (_isEnded) return;
     final pos = _lastDoubleTapPosition;
     if (pos == null) return;
     _stepDoubleTapAt(pos);
   }
 
   void _stepDoubleTapAt(Offset pos) {
+    if (_isEnded) return;
     final width = context.size?.width ?? 0;
     if (width <= 0 || _durationSeconds <= 0) return;
     final isRight = pos.dx >= width / 2;
@@ -1058,7 +1117,8 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
 
   void _onVerticalDragEnd(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0;
-    final fullScreen = YoutubeFullScreen.of(context, listen: false);
+    final fullScreen = YoutubeFullScreen.maybeOf(context, listen: false);
+    if (fullScreen == null) return;
     if (velocity < -150) {
       fullScreen.enter();
     } else if (velocity > 150) {
@@ -1087,6 +1147,9 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
     _valueSub?.cancel();
     _videoStateSub?.cancel();
     _playPauseAnim.dispose();
+    if (widget.closeControllerOnDispose) {
+      widget.controller.close();
+    }
     super.dispose();
   }
 
@@ -1191,23 +1254,29 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
               alignment: Alignment.centerLeft,
             ),
             const SizedBox(width: 2),
-            if (interactive)
-              IconButton(
-                color: Colors.white,
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints:
-                    const BoxConstraints.tightFor(width: 34, height: 34),
-                icon: Icon(
-                  isFullScreen
-                      ? Icons.fullscreen_exit_rounded
-                      : Icons.fullscreen_rounded,
-                  size: 22,
+            Visibility(
+              visible: interactive,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: IgnorePointer(
+                ignoring: !interactive,
+                child: IconButton(
+                  color: Colors.white,
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints.tightFor(width: 34, height: 34),
+                  icon: Icon(
+                    isFullScreen
+                        ? Icons.fullscreen_exit_rounded
+                        : Icons.fullscreen_rounded,
+                    size: 22,
+                  ),
+                  onPressed: onToggleFullscreen,
                 ),
-                onPressed: onToggleFullscreen,
-              )
-            else
-              const SizedBox(width: 34, height: 34),
+              ),
+            ),
           ],
         ),
       ),
@@ -1217,8 +1286,8 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final fullScreen = YoutubeFullScreen.of(context);
-    final isFullScreen = fullScreen.isFullScreen;
+    final fullScreen = YoutubeFullScreen.maybeOf(context);
+    final isFullScreen = fullScreen?.isFullScreen ?? false;
     final mediaPadding = MediaQuery.paddingOf(context);
     final topPad = isFullScreen ? math.max(8.0, mediaPadding.top) : 4.0;
     final leftPad = isFullScreen ? math.max(16.0, mediaPadding.left) : 10.0;
@@ -1254,14 +1323,14 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
         widget.player,
         GestureDetector(
           behavior: HitTestBehavior.translucent,
-          onTap: _isDoubleTapActive ? null : _toggleControls,
-          onTapUp: _isDoubleTapActive
+          onTap: (_isDoubleTapActive && !_isEnded) ? null : _toggleControls,
+          onTapUp: (_isDoubleTapActive && !_isEnded)
               ? (d) => _stepDoubleTapAt(d.localPosition)
               : null,
-          onDoubleTapDown: _isDoubleTapActive
+          onDoubleTapDown: (_isDoubleTapActive || _isEnded)
               ? null
               : (d) => _lastDoubleTapPosition = d.localPosition,
-          onDoubleTap: _isDoubleTapActive ? null : _onDoubleTap,
+          onDoubleTap: (_isDoubleTapActive || _isEnded) ? null : _onDoubleTap,
           onHorizontalDragStart: _onHorizontalDragStart,
           onHorizontalDragUpdate: _onHorizontalDragUpdate,
           onHorizontalDragEnd: _onHorizontalDragEnd,
@@ -1315,7 +1384,7 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
                     ),
                   ),
                 ),
-                // Center single play/pause button
+                // Center single play/pause or replay button
                 if (!_isBuffering)
                   Center(
                     child: Material(
@@ -1323,18 +1392,32 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
                       shape: const CircleBorder(),
                       child: InkWell(
                         customBorder: const CircleBorder(),
-                        onTap: _togglePlayPause,
-                        child: SizedBox.square(
-                          dimension: 52,
-                          child: Center(
-                            child: AnimatedIcon(
-                              icon: AnimatedIcons.play_pause,
-                              progress: _playPauseAnim,
-                              color: Colors.white,
-                              size: 34,
-                            ),
-                          ),
-                        ),
+                        onTap: _isEnded ? _replay : _togglePlayPause,
+                        child: _isEnded
+                            ? Tooltip(
+                                message: S.current.Video_Replay,
+                                child: const SizedBox.square(
+                                  dimension: 52,
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.replay_rounded,
+                                      color: Colors.white,
+                                      size: 32,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : SizedBox.square(
+                                dimension: 52,
+                                child: Center(
+                                  child: AnimatedIcon(
+                                    icon: AnimatedIcons.play_pause,
+                                    progress: _playPauseAnim,
+                                    color: Colors.white,
+                                    size: 34,
+                                  ),
+                                ),
+                              ),
                       ),
                     ),
                   ),
@@ -1354,7 +1437,7 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
                     interactive: true,
                     isFullScreen: isFullScreen,
                     onToggleFullscreen: () {
-                      fullScreen.toggle();
+                      fullScreen?.toggle();
                       _scheduleAutoHide();
                     },
                   ),
@@ -1385,7 +1468,9 @@ class _MinimalVideoOverlayState extends State<_MinimalVideoOverlay>
               ),
             ),
           ),
-        if (_doubleTapSideIsRight != null && _doubleTapAccumulatedSeconds != 0)
+        if (!_isEnded &&
+            _doubleTapSideIsRight != null &&
+            _doubleTapAccumulatedSeconds != 0)
           IgnorePointer(
             child: Align(
               alignment: Alignment(_doubleTapSideIsRight! ? 0.62 : -0.62, 0),

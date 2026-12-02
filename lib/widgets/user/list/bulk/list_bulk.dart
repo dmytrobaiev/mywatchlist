@@ -366,7 +366,9 @@ Future<BulkResult> runBulkWithProgress(
   final progress = ValueNotifier<int>(0);
   final navigator = Navigator.of(context, rootNavigator: true);
   final messenger = ScaffoldMessenger.maybeOf(context);
-  unawaited(showDialog<void>(
+  var dialogOpen = true;
+  var disposed = false;
+  final dialogFuture = showDialog<void>(
     context: context,
     barrierDismissible: false,
     useRootNavigator: true,
@@ -387,15 +389,31 @@ Future<BulkResult> runBulkWithProgress(
         ),
       ),
     ),
-  ));
-  final result = await work((done) => progress.value = done);
-  navigator.pop();
-  progress.dispose();
+  );
+  unawaited(dialogFuture.whenComplete(() {
+    dialogOpen = false;
+    disposed = true;
+    progress.dispose();
+  }));
+  final BulkResult result;
+  try {
+    result = await work((done) {
+      if (!disposed) progress.value = done;
+    });
+  } finally {
+    if (dialogOpen && navigator.mounted) {
+      navigator.pop();
+    }
+  }
   final s = S.current;
-  messenger
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
-      content: Text(result.failed == 0 ? s.Bulk_Done(result.done) : s.Bulk_Partial(result.done, result.failed)),
-    ));
+  if (messenger != null && messenger.mounted) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(result.failed == 0
+            ? s.Bulk_Done(result.done)
+            : s.Bulk_Partial(result.done, result.failed)),
+      ));
+  }
   return result;
 }

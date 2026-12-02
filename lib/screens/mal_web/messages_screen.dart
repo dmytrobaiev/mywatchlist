@@ -7,6 +7,8 @@ import 'package:mywatchlist/services/api/MAL/web/mal_conversations.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_outbox.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
+import 'package:mywatchlist/services/api/MAL/web/mal_web_form_submitter.dart'
+    show MalWebFormHost;
 import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
@@ -213,7 +215,9 @@ class _MalMessagesScreenState extends State<MalMessagesScreen> {
               )
             : const SizedBox.shrink(),
       ),
-      body: MalSessionGate(session: _session, connected: _list),
+      body: MalWebFormHost(
+        child: MalSessionGate(session: _session, connected: _list),
+      ),
     );
   }
 

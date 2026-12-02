@@ -85,7 +85,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
   late final UserListAdapter _adapter = widget.adapter ?? MalUserListAdapter();
   late final ListStatusCache _cache = widget.cache ?? ListStatusCache.instance;
   final ValueNotifier<Set<int>> _busy = ValueNotifier(const {});
-  late final EntryActions _actions = _signedIn()
+  EntryActions get _actions => _signedIn()
       ? EntryActions(
           onOpen: (e) => _adapter.open(context, e),
           onEdit: _edit,
@@ -281,7 +281,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
             : null,
       ));
     } finally {
-      _busy.value = {..._busy.value}..remove(entry.id);
+      if (mounted) _busy.value = {..._busy.value}..remove(entry.id);
     }
   }
 
@@ -415,6 +415,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
     final now = DateTime.now();
     final locale = Localizations.localeOf(context).toString();
     final visible = _visible;
+    final actions = _actions;
     return [
       if (_continuing.isNotEmpty) _groupChips() else const SliverToBoxAdapter(child: SizedBox(height: 4)),
       if (visible.isEmpty)
@@ -448,7 +449,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
               key: ValueKey(visible[i].id),
               entry: visible[i],
               subType: display.subType,
-              actions: _actions,
+              actions: actions,
               style: style,
               now: now,
             ),
@@ -462,7 +463,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
             key: ValueKey(visible[i].id),
             entry: visible[i],
             subType: display.subType,
-            actions: _actions,
+            actions: actions,
             style: style,
             now: now,
             locale: locale,

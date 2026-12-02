@@ -246,7 +246,7 @@ class _MalChatScreenState extends State<MalChatScreen> {
 
   Future<void> _delete(MalChatMessage message) async {
     final row = message.row;
-    if (!await confirmDeleteMessage(context)) return;
+    if (!await confirmDeleteMessage(context) || !mounted) return;
     if (row == null) {
       await _hidden.hide(_name, message);
       if (!mounted) return;

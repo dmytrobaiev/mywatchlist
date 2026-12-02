@@ -86,7 +86,7 @@ Future<void> applyMalFormatTo(BuildContext context, TextEditingController contro
   if (format == MalFormat.link) {
     final selected = selection.isValid && !selection.isCollapsed ? selection.textInside(controller.text).trim() : '';
     url = await askMalUrl(context, title: S.current.Pmc_Link, initial: isWebUrl(selected) ? selected : '');
-    if (url == null) return;
+    if (url == null || !context.mounted) return;
   }
   controller.value = applyMalFormat(controller.value.copyWith(selection: selection), format, url: url);
   focus?.requestFocus();
@@ -235,7 +235,7 @@ Future<void> showMalAttachSheet(
   if (choice == null || !context.mounted) return;
   if (choice == 2) {
     final url = await askMalUrl(context, title: s.Pmc_Image_Link);
-    if (url == null) return;
+    if (url == null || !context.mounted) return;
     controller.value = insertMalImage(controller.value, url);
     focus?.requestFocus();
     return;

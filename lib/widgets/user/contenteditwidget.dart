@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -107,6 +108,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   final FocusNode _commentsFocus = FocusNode();
   final GlobalKey _commentsFieldKey = GlobalKey();
   bool _commentsDirty = false;
+  Future<void>? _pendingCommentsSave;
 
   /// Last change of the MyAnimeList entry (`my_list_status.updated_at`, then
   /// the time of this sheet's last write); null when unknown.
@@ -140,10 +142,11 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   }
 
   void _onCommentsFocus() {
+    if (!mounted) return;
     if (_commentsFocus.hasFocus) {
       _ensureCommentsVisible();
     } else if (_commentsDirty) {
-      _saveInlineComments();
+      unawaited(_saveInlineComments());
     }
   }
 
@@ -268,9 +271,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(expired ? s.Ms_Session_Expired : s.Ms_Connect),
-        content: const Text(
-          'MyAnimeList\'s official API does not support clearing dates. Connect your MyAnimeList website session to clear dates.',
-        ),
+        content: Text(s.Edit_Clear_Dates_Web_Desc),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -297,6 +298,14 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   }) async {
     final content = _content;
     if (content == null || _busy.contains(field)) return false;
+    if (field != EditField.comments) {
+      if (_commentsDirty) {
+        await _saveInlineComments();
+      } else if (_pendingCommentsSave != null) {
+        await _pendingCommentsSave;
+      }
+      if (!mounted || _content == null || _busy.contains(field)) return false;
+    }
     FocusScope.of(context).unfocus();
     setState(() => _busy.add(field));
     var ok = false;
@@ -428,12 +437,18 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         : S.current.Negative_chapters_not_allowed;
   }
 
-  Future<void> _saveInlineComments() async {
+  Future<void> _saveInlineComments() {
+    final existing = _pendingCommentsSave;
+    if (existing != null) return existing;
     final initial = decodeMalText(_entry?.comments ?? '');
     final text = _commentsController.text;
     _commentsDirty = false;
-    if (text == initial) return;
-    await _send(EditField.comments, EntryPatch(comments: text));
+    if (text == initial) return Future<void>.value();
+    final future = _send(EditField.comments, EntryPatch(comments: text))
+        .then((_) {})
+        .whenComplete(() => _pendingCommentsSave = null);
+    _pendingCommentsSave = future;
+    return future;
   }
 
   Future<void> _editTags() async {
@@ -443,8 +458,13 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         initial: initial,
         multiline: false,
         hint: S.current.Edit_Tags_Hint);
-    if (text == null || textToTags(text) == textToTags(initial)) return;
-    await _send(EditField.tags, EntryPatch(tags: textToTags(text)));
+    if (!mounted || text == null) return;
+    final nextTags = textToTags(text);
+    final prevTags = textToTags(initial);
+    final nextList = nextTags.isEmpty ? const <String>[] : nextTags.split(',');
+    final prevList = prevTags.isEmpty ? const <String>[] : prevTags.split(',');
+    if (listEquals(nextList, prevList)) return;
+    await _send(EditField.tags, EntryPatch(tags: nextTags));
   }
 
   Future<void> _delete() async {
@@ -686,6 +706,33 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         onChanged: _changeStatus,
       );
 
+  Widget _deleteButton() {
+    final scheme = Theme.of(context).colorScheme;
+    final deleting = _busy.contains(EditField.delete);
+    return SizedBox(
+      width: 48,
+      height: 48,
+      child: IconButton(
+        key: const ValueKey('edit-delete'),
+        tooltip: S.current.Delete_from_List,
+        style: IconButton.styleFrom(
+          backgroundColor: scheme.error.withValues(alpha: 0.14),
+          disabledBackgroundColor: scheme.error.withValues(alpha: 0.14),
+          foregroundColor: scheme.error,
+          fixedSize: const Size(48, 48),
+          padding: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        onPressed: deleting ? null : _delete,
+        icon: deleting
+            ? SmallSpinner(color: scheme.error)
+            : const Icon(Icons.delete_outline, size: 22),
+      ),
+    );
+  }
+
   Widget _animeProgress(EditableContent content, ListEntry entry) {
     final pickerCount = episodePickerCount(content, entry.progress, _now);
     final canUseBar = pickerCount != null;
@@ -707,7 +754,13 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FieldCaption(S.current.Status, action: toggle),
-          _statusButton(entry),
+          Row(
+            children: [
+              Expanded(child: _statusButton(entry)),
+              const SizedBox(width: 8),
+              _deleteButton(),
+            ],
+          ),
           const SizedBox(height: 8),
           FieldCaption(S.current.Edit_Episodes_Seen),
           NumberBar(
@@ -733,7 +786,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
             children: [FieldCaption(S.current.Status), _statusButton(entry)],
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 8),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -749,6 +802,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
             ],
           ),
         ),
+        const SizedBox(width: 8),
+        _deleteButton(),
       ],
     );
   }
@@ -758,7 +813,13 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         FieldCaption(S.current.Status),
-        _statusButton(entry),
+        Row(
+          children: [
+            Expanded(child: _statusButton(entry)),
+            const SizedBox(width: 8),
+            _deleteButton(),
+          ],
+        ),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -1058,24 +1119,20 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   }
 
   Widget _bottomBar() {
-    final scheme = Theme.of(context).colorScheme;
-    final deleting = _busy.contains(EditField.delete);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 8, 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          IconButton(
-            key: const ValueKey('edit-delete'),
-            tooltip: S.current.Delete_from_List,
-            color: scheme.error,
-            visualDensity: VisualDensity.compact,
-            onPressed: deleting ? null : _delete,
-            icon: deleting
-                ? SmallSpinner(color: scheme.error)
-                : const Icon(Icons.delete_outline, size: 22),
-          ),
-        ],
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+      child: Text(
+        _advanced
+            ? S.current.Edit_Swipe_Hint_Collapse
+            : S.current.Edit_Swipe_Hint_Expand,
+        key: const ValueKey('edit-swipe-hint'),
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodySmall?.copyWith(
+          fontSize: 11.5,
+          color: scheme.onSurfaceVariant.withValues(alpha: 0.65),
+        ),
       ),
     );
   }

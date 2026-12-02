@@ -5,6 +5,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/search/search_catalog.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart';
 import 'package:mywatchlist/screens/search/search_options.dart';
+import 'package:mywatchlist/utils/deferred_dispose.dart';
 import 'package:mywatchlist/widgets/common/select/select.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
@@ -117,6 +118,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> with TickerProvid
   late TabController _controller = _newController(
     initialTab: _tabs.contains(_PanelTab.filter) ? _PanelTab.filter : _PanelTab.category,
   );
+  final DeferredDisposer _deferredDisposer = DeferredDisposer();
 
   bool get _hasFilters => SearchFilters.allowedKeys(_category).isNotEmpty;
   bool get _hasDisplay => SearchCategory.isMedia(_category);
@@ -147,11 +149,12 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> with TickerProvid
     if (_controller.length == _tabs.length) return;
     final old = _controller;
     _controller = _newController(initialTab: _PanelTab.category);
-    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    _deferredDisposer.schedule(old);
   }
 
   @override
   void dispose() {
+    _deferredDisposer.disposeAll();
     _controller.dispose();
     super.dispose();
   }
