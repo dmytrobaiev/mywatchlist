@@ -4842,7 +4842,7 @@
       "notes": [
         "model: opus"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "rust-security",
@@ -4878,7 +4878,7 @@
       "notes": [
         "model: opus"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "source-routing",
@@ -4912,7 +4912,7 @@
       "notes": [
         "model: opus"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "storage-android10",
@@ -4949,7 +4949,7 @@
       "notes": [
         "model: opus"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "ui-lifecycle",
@@ -4994,7 +4994,7 @@
       "notes": [
         "model: opus"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "round10-ui-polish",
@@ -5208,7 +5208,7 @@
       "notes": [
         "model: opus"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "backend-source-routing",
