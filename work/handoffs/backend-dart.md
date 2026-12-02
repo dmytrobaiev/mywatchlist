@@ -19,6 +19,7 @@
 - `lib/services/api/MAL/mal_connect.dart`
 - `mwl-api/pubspec.yaml`
 - `mwl-api/test/**`
+- `test/units/backend-dart/**`
 - `tools/verify.sh`
 - `.github/workflows/ci.yml`
 - `.github/workflows/release.yml`

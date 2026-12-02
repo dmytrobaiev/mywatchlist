@@ -5196,6 +5196,7 @@
         "lib/services/api/MAL/mal_connect.dart",
         "mwl-api/pubspec.yaml",
         "mwl-api/test/**",
+        "test/units/backend-dart/**",
         "tools/verify.sh",
         ".github/workflows/ci.yml",
         ".github/workflows/release.yml"
@@ -5250,6 +5251,9 @@
         "mwl-rust-api/src/mal_api.rs",
         "mwl-rust-api/src/llm_client.rs",
         "mwl-rust-api/src/model.rs",
+        "mwl-rust-api/src/model_dto.rs",
+        "mwl-rust-api/src/auth.rs",
+        "mwl-rust-api/src/handlers.rs",
         "mwl-rust-api/src/routes.rs",
         "mwl-rust-api/src/main.rs",
         "mwl-rust-api/src/scheduler_service.rs",
