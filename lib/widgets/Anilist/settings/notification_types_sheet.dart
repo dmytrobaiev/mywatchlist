@@ -32,7 +32,9 @@ Future<void> showNotificationTypesSheet(
     isScrollControlled: true,
     showDragHandle: true,
     builder: (sheet) {
+      final confirmed = Map<String, bool>.of(enabled);
       final local = Map<String, bool>.of(enabled);
+      final latestSeq = <String, int>{};
       return StatefulBuilder(
         builder: (context, setState) => SafeArea(
           child: ConstrainedBox(
@@ -56,8 +58,21 @@ Future<void> showNotificationTypesSheet(
                         title: Text(AnilistSettingsLabels.notification(type)),
                         value: local[type] ?? true,
                         onChanged: (v) {
+                          final seq = (latestSeq[type] ?? 0) + 1;
+                          latestSeq[type] = seq;
                           setState(() => local[type] = v);
-                          unawaited(queue.add(() => onChanged(type, v)).catchError((Object _) {}));
+                          unawaited(
+                            queue.add(() async {
+                              try {
+                                await onChanged(type, v);
+                                confirmed[type] = v;
+                              } catch (_) {
+                                if (latestSeq[type] == seq && context.mounted) {
+                                  setState(() => local[type] = confirmed[type] ?? true);
+                                }
+                              }
+                            }),
+                          );
                         },
                       );
                     },

@@ -306,7 +306,7 @@ class _AnilistThreadListState extends State<AnilistThreadList>
         ),
       ),
     );
-    if (picked == null) return;
+    if (!mounted || picked == null) return;
     _setFilter(_filter.copyWith(categoryId: () => picked == 0 ? null : picked));
   }
 

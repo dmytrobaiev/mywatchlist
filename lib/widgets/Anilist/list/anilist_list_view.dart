@@ -385,11 +385,13 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
         action: expired
             ? SnackBarAction(
                 label: S.current.UserList_Sign_In_Again,
-                onPressed: () => _adapter.signInAgain(context))
+                onPressed: () {
+                  if (mounted) _adapter.signInAgain(context);
+                })
             : null,
       ));
     } finally {
-      _busy.value = {..._busy.value}..remove(entry.id);
+      if (mounted) _busy.value = {..._busy.value}..remove(entry.id);
     }
   }
 

@@ -121,6 +121,7 @@ class AnilistSocialTabState extends State<AnilistSocialTab> with AutomaticKeepAl
       // A mutual page may come back empty while more pages exist: keep reading a few so
       // the tab does not look finished.
       var attempts = 0;
+      final before = _users.length;
       while (true) {
         final page = await _service.users(widget.userId, _list,
             page: _page + 1, self: widget.isSelf);
@@ -130,7 +131,7 @@ class AnilistSocialTabState extends State<AnilistSocialTab> with AutomaticKeepAl
         _users.addAll(page.users.where((u) => !known.contains(u.id)));
         _hasNext = page.hasNext;
         attempts++;
-        if (_users.isNotEmpty || !_hasNext || attempts >= 4) break;
+        if (_users.length > before || !_hasNext || attempts >= 4) break;
       }
       setState(() => _loading = false);
     } catch (e) {
@@ -181,7 +182,12 @@ class AnilistSocialTabState extends State<AnilistSocialTab> with AutomaticKeepAl
           onAction: _load,
         );
       } else {
-        message = ProfileMessage(icon: Icons.group_outlined, title: s.Alpp_Social_Empty);
+        message = ProfileMessage(
+          icon: Icons.group_outlined,
+          title: s.Alpp_Social_Empty,
+          actionLabel: _hasNext ? s.Load_More : null,
+          onAction: _hasNext ? _load : null,
+        );
       }
       body = SliverFillRemaining(hasScrollBody: false, child: message);
     } else {

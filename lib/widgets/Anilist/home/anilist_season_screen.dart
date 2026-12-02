@@ -96,6 +96,9 @@ class _AnilistSeasonScreenState extends State<AnilistSeasonScreen> {
         body: FutureBuilder<AnilistFeed>(
           future: _feed,
           builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
             if (snapshot.hasError) {
               return Center(
                 child: AnilistRowMessage(
@@ -111,6 +114,7 @@ class _AnilistSeasonScreenState extends State<AnilistSeasonScreen> {
                 for (final tab in AnilistSeasonTab.values)
                   _SeasonGrid(
                     key: PageStorageKey('al-season-$_season$_year-${tab.name}'),
+                    feed: feed,
                     first: feed.media(tab.name),
                     hasNext: feed.hasNext(tab.name),
                     loadMore: (page) => _service.seasonPage(tab, _season, _year, page),
@@ -128,11 +132,14 @@ class _AnilistSeasonScreenState extends State<AnilistSeasonScreen> {
 class _SeasonGrid extends StatefulWidget {
   const _SeasonGrid({
     super.key,
+    required this.feed,
     required this.first,
     required this.hasNext,
     required this.loadMore,
     required this.onRetry,
   });
+
+  final AnilistFeed feed;
 
   /// Null when this tab's part of the request failed.
   final List<AnilistMedia>? first;
@@ -145,24 +152,50 @@ class _SeasonGrid extends StatefulWidget {
 }
 
 class _SeasonGridState extends State<_SeasonGrid> with AutomaticKeepAliveClientMixin {
-  late final List<AnilistMedia> _items = [...?widget.first];
+  late List<AnilistMedia> _items = [...?widget.first];
   late bool _hasNext = widget.hasNext;
   int _page = 1;
+  int _generation = 0;
   bool _loading = false;
   bool _failed = false;
 
   @override
   bool get wantKeepAlive => true;
 
+  @override
+  void didUpdateWidget(covariant _SeasonGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.feed, widget.feed) ||
+        oldWidget.hasNext != widget.hasNext ||
+        !_sameMediaIds(oldWidget.first, widget.first)) {
+      _generation++;
+      _items = [...?widget.first];
+      _hasNext = widget.hasNext;
+      _page = 1;
+      _loading = false;
+      _failed = false;
+    }
+  }
+
+  static bool _sameMediaIds(List<AnilistMedia>? a, List<AnilistMedia>? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null || a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id) return false;
+    }
+    return true;
+  }
+
   Future<void> _more() async {
     if (_loading || !_hasNext) return;
+    final generation = _generation;
     setState(() {
       _loading = true;
       _failed = false;
     });
     try {
       final next = await widget.loadMore(_page + 1);
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       final seen = {for (final m in _items) m.id};
       setState(() {
         _page++;
@@ -170,9 +203,9 @@ class _SeasonGridState extends State<_SeasonGrid> with AutomaticKeepAliveClientM
         _hasNext = next.hasNext;
       });
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      if (mounted && generation == _generation) setState(() => _failed = true);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _generation) setState(() => _loading = false);
     }
   }
 

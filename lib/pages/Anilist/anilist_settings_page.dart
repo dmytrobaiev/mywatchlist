@@ -1,15 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_feeds_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_media_detail.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_profile_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_settings_service.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
+import 'package:mywatchlist/widgets/Anilist/anilist_home_sections.dart'
+    show AnilistHomeSection;
 import 'package:mywatchlist/widgets/Anilist/anilist_sign_in_prompt.dart';
 import 'package:mywatchlist/widgets/Anilist/settings/about_editor_page.dart';
 import 'package:mywatchlist/widgets/Anilist/settings/list_options_section.dart';
 import 'package:mywatchlist/widgets/Anilist/settings/notification_types_sheet.dart';
 import 'package:mywatchlist/widgets/Anilist/settings/settings_labels.dart';
 import 'package:mywatchlist/widgets/Anilist/settings/settings_tiles.dart';
+import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 
 /// The signed-in AniList account's settings: titles, lists, adult content, notifications,
 /// activity and profile. Every change is one `UpdateUser` and the page shows what AniList
@@ -38,10 +48,20 @@ class _AnilistSettingsPageState extends State<AnilistSettingsPage> {
   void initState() {
     super.initState();
     if (_signedIn) {
-      _load();
+      unawaited(_load());
     } else {
       _loading = false;
     }
+  }
+
+  void _invalidateAnilistCaches() {
+    AnilistDiscoverService.instance.clear();
+    AnilistFeedsService.instance.clear();
+    AnilistMediaDetailService.instance.clear();
+    AnilistProfileService.instance.clear();
+    AnilistProfileService.forgetTitleLang();
+    AnilistListService.instance.invalidate();
+    HomeSectionCache.clearPrefix(AnilistHomeSection.userListCachePrefix);
   }
 
   Future<void> _load() async {
@@ -60,20 +80,29 @@ class _AnilistSettingsPageState extends State<AnilistSettingsPage> {
   }
 
   /// Runs one write; a failure leaves the settings as they were and says so.
-  Future<void> _run(Future<AnilistSettings> Function() write) async {
-    if (_busy) return;
+  Future<void> _run(
+    Future<AnilistSettings> Function() write, {
+    bool rethrowError = false,
+  }) async {
+    if (_busy) {
+      if (rethrowError) throw StateError('busy');
+      return;
+    }
     setState(() => _busy = true);
     try {
       final s = await write();
+      _invalidateAnilistCaches();
       if (mounted) setState(() => _settings = s);
     } catch (e) {
-      if (!mounted) return;
-      if (e is AnilistSessionExpired) {
-        setState(() => _error = e);
-      } else {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.current.Als_Save_Failed)));
+      if (mounted) {
+        if (e is AnilistSessionExpired) {
+          setState(() => _error = e);
+        } else {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(S.current.Als_Save_Failed)));
+        }
       }
+      if (rethrowError) rethrow;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -88,6 +117,7 @@ class _AnilistSettingsPageState extends State<AnilistSettingsPage> {
           onSave: (about, badge) async {
             try {
               final updated = await _service.update(about: about, donatorBadge: badge);
+              _invalidateAnilistCaches();
               if (mounted) setState(() => _settings = updated);
             } catch (e) {
               if (mounted) {
@@ -230,8 +260,10 @@ class _AnilistSettingsPageState extends State<AnilistSettingsPage> {
                     onTap: () => showNotificationTypesSheet(
                       context,
                       enabled: s.notificationOptions,
-                      onChanged: (type, v) =>
-                          _run(() => _service.update(notificationOptions: {type: v})),
+                      onChanged: (type, v) => _run(
+                        () => _service.update(notificationOptions: {type: v}),
+                        rethrowError: true,
+                      ),
                     ),
                   ),
                 ]),

@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/user/base_user.dart' show AuthStatus;
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 
 /// An inclusive range of whole numbers; a null bound is open. AniList's `_greater` and
@@ -681,19 +683,34 @@ class AnilistDiscoverService {
     String Function()? titleLang,
     bool Function()? signedIn,
     bool Function()? appAdult,
+    String Function()? userScope,
+    int maxRowEntries = defaultMaxRowEntries,
     DateTime Function()? clock,
   })  : _client = client,
         _titleLang = titleLang ?? (() => Preferences.general.preferredTitle.name),
         _signedIn = signedIn ?? _anilistSignedIn,
         _appAdult = appAdult ?? (() => Preferences.general.nsfw),
-        _clock = clock ?? DateTime.now;
+        _userScope = userScope,
+        _maxRowEntries = maxRowEntries,
+        _clock = clock ?? DateTime.now {
+    _ensureRegistered();
+  }
+
+  static const int defaultMaxRowEntries = 50;
 
   static AnilistDiscoverService instance = AnilistDiscoverService();
+
+  static void _clearSingleton() => instance.clear();
+
+  static void _ensureRegistered() =>
+      SessionScopedCaches.register(AccountType.anilist, _clearSingleton);
 
   final AnilistGraphql? _client;
   final String Function() _titleLang;
   final bool Function() _signedIn;
   final bool Function() _appAdult;
+  final String Function()? _userScope;
+  final int _maxRowEntries;
   final DateTime Function() _clock;
 
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
@@ -705,6 +722,13 @@ class AnilistDiscoverService {
 
   /// Whether an AniList session can send `auth: true` reads now.
   bool get signedIn => _signedIn();
+
+  String _resolveUserScope() {
+    final custom = _userScope;
+    if (custom != null) return custom();
+    if (!_signedIn()) return 'anon';
+    return 'u:${(UserAnilistV2.instance.username ?? '').toLowerCase()}';
+  }
 
   /// Genres AniList knew on 2026-10-29 (`GenreCollection`), without `Hentai`: what the app
   /// shows until [AnilistCatalog] has loaded the live list.
@@ -728,8 +752,18 @@ class AnilistDiscoverService {
     return (season, m == 12 ? date.year + 1 : date.year);
   }
 
-  ({DateTime at, bool value})? _viewerAdult;
+  ({DateTime at, String user, bool value})? _viewerAdult;
   Future<bool>? _viewerAdultLoading;
+  int _epoch = 0;
+
+  /// Best synchronous estimate of whether adult titles are currently allowed
+  /// (used for cache-key scoping where async calls are unavailable).
+  bool get effectiveAdult {
+    if (!_signedIn()) return _appAdult();
+    final kept = _viewerAdult;
+    if (kept != null && kept.user == _resolveUserScope()) return kept.value;
+    return _appAdult();
+  }
 
   /// Whether adult titles may show: signed in to AniList, the account's own
   /// `displayAdultContent` (kept an hour); signed out, or when it cannot be read, the app's
@@ -739,14 +773,23 @@ class AnilistDiscoverService {
       _viewerAdult = null;
       return _appAdult();
     }
+    final user = _resolveUserScope();
     final kept = _viewerAdult;
-    if (kept != null && _clock().difference(kept.at) < const Duration(hours: 1)) return kept.value;
+    if (kept != null &&
+        kept.user == user &&
+        _clock().difference(kept.at) < const Duration(hours: 1)) {
+      return kept.value;
+    }
+    final epoch = _epoch;
     return _viewerAdultLoading ??= () async {
       try {
         final data = await _gql.query('query { Viewer { options { displayAdultContent } } }', auth: true);
         final options = (data['Viewer'] as Map?)?['options'];
         final value = options is Map && options['displayAdultContent'] == true;
-        _viewerAdult = (at: _clock(), value: value);
+        if (epoch == _epoch) {
+          _ensureRegistered();
+          _viewerAdult = (at: _clock(), user: user, value: value);
+        }
         return value;
       } catch (_) {
         return _appAdult();
@@ -758,6 +801,13 @@ class AnilistDiscoverService {
 
   /// Forgets the account's adult option (account change, settings changed on anilist.co).
   void resetAdult() => _viewerAdult = null;
+
+  /// Forgets cached rows and the account's adult flag (sign-out, account switch, settings save).
+  void clear() {
+    _epoch++;
+    _rows.clear();
+    _viewerAdult = null;
+  }
 
   /// Titles of [q] as cards (home and explore rows).
   Future<AnilistMediaPage> media(AnilistMediaQuery q, {int page = 1, int perPage = 20}) async {
@@ -895,33 +945,56 @@ class AnilistDiscoverService {
 
   final Map<String, ({DateTime at, List<AnilistMedia> items})> _rows = {};
 
+  void _putRow(String key, List<AnilistMedia> items) {
+    _ensureRegistered();
+    _rows.remove(key);
+    _rows[key] = (at: _clock(), items: items);
+    while (_rows.length > _maxRowEntries) {
+      _rows.remove(_rows.keys.first);
+    }
+  }
+
   /// The first [count] titles of [q], kept for [maxAge] (explore rows: coming back to the tab
   /// or switching Anime / Manga does not ask again).
   Future<List<AnilistMedia>> row(AnilistMediaQuery q,
       {int count = 15, Duration maxAge = const Duration(minutes: 10)}) async {
-    final key = '${q.key}#$count';
+    final adult = await adultAllowed();
+    final lang = _titleLang();
+    final user = _resolveUserScope();
+    final key = '${q.key}#$count|$user|${adult ? 1 : 0}|$lang';
     final kept = _rows[key];
-    if (kept != null && DateTime.now().difference(kept.at) < maxAge) return kept.items;
+    if (kept != null && _clock().difference(kept.at) < maxAge) {
+      _rows.remove(key);
+      _rows[key] = kept;
+      return kept.items;
+    }
+    final epoch = _epoch;
     final items = (await media(q, perPage: count)).items;
-    _rows[key] = (at: DateTime.now(), items: items);
+    if (epoch == _epoch) _putRow(key, items);
     return items;
   }
 
   /// The episodes airing in the next [hours] hours as cards (the episode on the card).
   Future<List<AnilistMedia>> airingSoon({int hours = 24}) async {
-    final key = 'airing#$hours';
+    final adult = await adultAllowed();
+    final lang = _titleLang();
+    final user = _resolveUserScope();
+    final key = 'airing#$hours|$user|${adult ? 1 : 0}|$lang';
     final kept = _rows[key];
-    if (kept != null && DateTime.now().difference(kept.at) < const Duration(minutes: 10)) {
+    if (kept != null && _clock().difference(kept.at) < const Duration(minutes: 10)) {
+      _rows.remove(key);
+      _rows[key] = kept;
       return kept.items;
     }
-    final now = DateTime.now();
+    final epoch = _epoch;
+    final now = _clock();
     final rows = await airing(now, now.add(Duration(hours: hours)));
     final seen = <int>{};
     final items = [
       for (final r in rows)
         if (seen.add(r.media.id)) r.media.withEpisode(r.episode, r.at),
     ];
-    _rows[key] = (at: DateTime.now(), items: items);
+    if (epoch == _epoch) _putRow(key, items);
     return items;
   }
 

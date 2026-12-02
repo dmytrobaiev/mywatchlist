@@ -176,9 +176,12 @@ class _AnilistThreadPageState extends State<AnilistThreadPage> {
         content: Text(s.Al_Load_Failed),
         action: SnackBarAction(
           label: s.Open_In_Browser,
-          onPressed: () => openLink(context,
-              'https://anilist.co/forum/thread/${widget.threadId}/comment/${comment.id}',
-              confirm: false),
+          onPressed: () {
+            if (!mounted) return;
+            openLink(context,
+                'https://anilist.co/forum/thread/${widget.threadId}/comment/${comment.id}',
+                confirm: false);
+          },
         ),
       ));
       return;
@@ -205,7 +208,7 @@ class _AnilistThreadPageState extends State<AnilistThreadPage> {
       await _service.deleteComment(comment.id);
       return true;
     }, service: _service);
-    if (done == true) _updateComment(comment.id, (_) => null);
+    if (done == true && mounted) _updateComment(comment.id, (_) => null);
   }
 
   Future<void> _toggleSubscription() async {

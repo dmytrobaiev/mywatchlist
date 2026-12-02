@@ -284,6 +284,7 @@ class AnilistMediaPageState extends State<AnilistMediaPage> with SingleTickerPro
         if (d?.malId != null) await AppRoutes.openContent(context, id: d!.malId!, category: d.category);
       case 'copy':
         await Clipboard.setData(ClipboardData(text: d?.title ?? widget.title ?? ''));
+        if (!mounted) return;
         _snack(S.current.Amp_Copied);
     }
   }
@@ -292,9 +293,12 @@ class AnilistMediaPageState extends State<AnilistMediaPage> with SingleTickerPro
 
   bool _nearEnd(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical || n.depth != 0) return false;
-    if (n.metrics.extentAfter < 600) _pagerOf(_tab)?.loadMore();
+    if (n.metrics.extentAfter < 600) unawaited(_pagerOf(_tab)?.loadMore());
     final barHeight = MediaQuery.paddingOf(context).top + kToolbarHeight;
-    final opacity = (n.metrics.pixels / (_bannerHeight - barHeight)).clamp(0.0, 1.0);
+    final scrollRange = _bannerHeight - barHeight;
+    final opacity = scrollRange <= 0
+        ? 1.0
+        : (n.metrics.pixels / scrollRange).clamp(0.0, 1.0);
     final box = _tabBarKey.currentContext?.findRenderObject() as RenderBox?;
     final under = box != null && box.attached && box.localToGlobal(Offset.zero).dy <= barHeight;
     if (opacity != _barOpacity || under != _tabsUnderBar) {

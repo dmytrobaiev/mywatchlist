@@ -42,7 +42,9 @@ bool requireAnilistSignIn(BuildContext context, {AnilistSocialService? service})
     content: Text(S.current.Als_Sign_In_To_Act),
     action: SnackBarAction(
       label: S.current.Al_Sign_In,
-      onPressed: () => AppRoutes.signInAgain(context, AccountType.anilist),
+      onPressed: () {
+        if (context.mounted) AppRoutes.signInAgain(context, AccountType.anilist);
+      },
     ),
   ));
   return false;
@@ -66,7 +68,9 @@ Future<T?> runAnilistWrite<T>(
       action: e is AnilistSessionExpired && context.mounted
           ? SnackBarAction(
               label: S.current.Al_Sign_In_Again,
-              onPressed: () => AppRoutes.signInAgain(context, AccountType.anilist),
+              onPressed: () {
+                if (context.mounted) AppRoutes.signInAgain(context, AccountType.anilist);
+              },
             )
           : null,
     ));
@@ -229,6 +233,7 @@ Future<void> toggleAnilistLike(
   if (!requireAnilistSignIn(context, service: svc)) return;
   apply(!isLiked, (count + (isLiked ? -1 : 1)).clamp(0, 1 << 31));
   final result = await runAnilistWrite(context, () => svc.toggleLike(type, id), service: svc);
+  if (!context.mounted) return;
   if (result == null) {
     apply(isLiked, count);
   } else {

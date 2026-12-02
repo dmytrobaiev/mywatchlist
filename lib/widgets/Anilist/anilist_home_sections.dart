@@ -7,7 +7,10 @@ import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_feeds_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_profile_service.dart';
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_browse_screen.dart';
@@ -280,6 +283,31 @@ class AnilistHomeSection extends StatelessWidget {
     );
   }
 
+  static const String userListCachePrefix = 'al:userlist:';
+
+  static void _clearSessionCaches() {
+    HomeSectionCache.clearPrefix(userListCachePrefix);
+    AnilistListService.instance.invalidate();
+  }
+
+  /// Registers AniList home user-list and list caches with [SessionScopedCaches].
+  static void registerSessionCaches() {
+    SessionScopedCaches.register(AccountType.anilist, _clearSessionCaches);
+  }
+
+  /// Cache key for AniList home user-list sections, scoped by user, adult flag, and title lang.
+  static String userListCacheKey({
+    required String? username,
+    required bool adult,
+    required String titleLang,
+    required String category,
+    required ListEntryStatus? status,
+    required int itemCount,
+  }) {
+    registerSessionCaches();
+    return '$userListCachePrefix${username ?? ''}:${adult ? 1 : 0}:$titleLang:$category:${status?.name ?? 'all'}:$itemCount';
+  }
+
   Widget _userList(BuildContext context) {
     final category = section.userCategory;
     final status = ListEntryStatus.fromMal(section.userStatus);
@@ -306,7 +334,15 @@ class AnilistHomeSection extends StatelessWidget {
               );
             }
             return HomeAsync<List<AnilistMedia>>(
-              cacheKey: 'al:userlist:$category:${status?.name ?? 'all'}:${section.itemCount}',
+              cacheKey: userListCacheKey(
+                username: UserManager.instance.anilist.username,
+                adult: AnilistDiscoverService.instance.effectiveAdult,
+                titleLang: AnilistProfileService.cachedTitleLang ??
+                    Preferences.general.preferredTitle.name,
+                category: category,
+                status: status,
+                itemCount: section.itemCount,
+              ),
               maxAge: Duration(hours: section.cacheDurationHours),
               refresh: refresh,
               load: () => recentEntries(category, status, section.itemCount, force: refresh > 0),

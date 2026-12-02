@@ -83,7 +83,10 @@ class _AnilistNotificationsPageState extends State<AnilistNotificationsPage> {
       if (!mounted) return;
       setState(() {
         if (refresh) st.items.clear();
-        st.items.addAll(page.items);
+        final seen = {for (final existing in st.items) existing.id};
+        for (final item in page.items) {
+          if (seen.add(item.id)) st.items.add(item);
+        }
         st.page = refresh ? 1 : st.page + 1;
         st.hasNext = page.hasNext;
         st.loaded = true;

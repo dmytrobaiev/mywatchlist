@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart'
     show AnilistFavouriteKind;
@@ -6,6 +7,7 @@ import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_settings_service.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 import 'package:mywatchlist/services/api/MAL/user_anime_statistics.dart' show ListStats;
 
@@ -241,14 +243,31 @@ String titleLangOf(AnilistTitleLanguage language) => switch (language) {
 
 /// Reads profiles from AniList (`Viewer` for the signed-in user, `User(name:)` for others).
 class AnilistProfileService {
-  AnilistProfileService({AnilistGraphql? client, bool? signedIn})
-      : _client = client,
-        _signedIn = signedIn;
+  AnilistProfileService({
+    AnilistGraphql? client,
+    bool? signedIn,
+    int maxCacheEntries = defaultMaxCacheEntries,
+  })  : _client = client,
+        _signedIn = signedIn,
+        _maxCacheEntries = maxCacheEntries {
+    _ensureRegistered();
+  }
+
+  static const int defaultMaxCacheEntries = 30;
 
   static AnilistProfileService instance = AnilistProfileService();
 
+  static void _clearSingleton() {
+    instance.clear();
+    forgetTitleLang();
+  }
+
+  static void _ensureRegistered() =>
+      SessionScopedCaches.register(AccountType.anilist, _clearSingleton);
+
   final AnilistGraphql? _client;
   final bool? _signedIn;
+  final int _maxCacheEntries;
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
 
   /// Reads that can use the account do (titles follow its title language, the follow flags
@@ -285,6 +304,15 @@ class AnilistProfileService {
   ''';
 
   final Map<String, ({DateTime at, AnilistProfile profile})> _kept = {};
+  int _epoch = 0;
+
+  String _viewerScope() =>
+      signedIn ? 'u:${(UserAnilistV2.instance.username ?? '').toLowerCase()}' : 'anon';
+
+  String _cacheKey(String? username) {
+    final lang = _accountTitleLang ?? Preferences.general.preferredTitle.name;
+    return '${(username ?? '').toLowerCase()}|${_viewerScope()}|$lang';
+  }
 
   /// [username] null = the signed-in user (needs the session, throws
   /// [AnilistSessionExpired] without it). A profile read in the last [maxAge] comes from
@@ -294,21 +322,41 @@ class AnilistProfileService {
     bool force = false,
     Duration maxAge = const Duration(minutes: 5),
   }) async {
-    final key = (username ?? '').toLowerCase();
+    final key = _cacheKey(username);
     final kept = _kept[key];
     if (!force && kept != null && DateTime.now().difference(kept.at) < maxAge) {
+      _kept.remove(key);
+      _kept[key] = kept;
       return kept.profile;
     }
+    final epoch = _epoch;
     final profile = await _fetch(username);
-    _kept[key] = (at: DateTime.now(), profile: profile);
+    if (epoch == _epoch) {
+      _ensureRegistered();
+      _kept.remove(key);
+      _kept[key] = (at: DateTime.now(), profile: profile);
+      while (_kept.length > _maxCacheEntries) {
+        _kept.remove(_kept.keys.first);
+      }
+    }
     return profile;
   }
 
   /// The profile kept in memory, if any.
-  AnilistProfile? kept(String? username) => _kept[(username ?? '').toLowerCase()]?.profile;
+  AnilistProfile? kept(String? username) {
+    final key = _cacheKey(username);
+    final hit = _kept[key];
+    if (hit == null) return null;
+    _kept.remove(key);
+    _kept[key] = hit;
+    return hit.profile;
+  }
 
   /// Forgets the kept profiles (sign out).
-  void clear() => _kept.clear();
+  void clear() {
+    _epoch++;
+    _kept.clear();
+  }
 
   Future<AnilistProfile> _fetch(String? username) async {
     final self = username == null;
@@ -592,6 +640,9 @@ class AnilistProfileService {
   // Account title language ---------------------------------------------------------------
 
   static String? _accountTitleLang;
+
+  /// The cached account title language (`en` | `ja` | `ro`), or null when not yet read.
+  static String? get cachedTitleLang => _accountTitleLang;
 
   /// The title language of the signed-in AniList account (`en` | `ja` | `ro`, a `TitleLang`
   /// name), read once from its settings; the app's own title preference when signed out or
