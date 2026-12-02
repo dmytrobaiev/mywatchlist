@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/services/auth/kitsu_authresp.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_user.dart';
@@ -15,14 +16,16 @@ class KitsuAuth {
 
   static const String _baseUrl = "https://kitsu.io/api";
   static const String _tokenEndpoint = "/oauth/token";
+  static const Duration _tokenTimeout = Duration(seconds: 20);
 
   /// Signs in to Kitsu with a username (or email) and a password.
   ///
   /// The status is "in progress" only while the request runs: it ends
-  /// authenticated on success, unauthenticated on any failure (listeners are
-  /// notified of the outcome). Returns true when signed in; a network or parsing
-  /// failure is rethrown after the status is reset, so the caller can tell
-  /// "wrong credentials" (false) from "could not reach Kitsu" (throws).
+  /// authenticated on success, restores an existing live session or ends
+  /// unauthenticated on any failure (listeners are notified of the outcome).
+  /// Returns true when signed in; a network or parsing failure is rethrown
+  /// after the status is reset, so the caller can tell "wrong credentials"
+  /// (false) from "could not reach Kitsu" (throws).
   /// [onComplete] runs after a successful sign in. [context] is unused.
   Future<bool> signInWithKitsu(
       BuildContext? context, String username, String password,
@@ -43,16 +46,20 @@ class KitsuAuth {
       };
       final url = Uri.parse(_baseUrl + _tokenEndpoint);
       final client = _client;
-      final response = client != null
-          ? await client.post(url, headers: headers, body: body)
-          : await http.post(url, headers: headers, body: body);
+      final response = (client != null
+              ? client.post(url, headers: headers, body: body)
+              : http.post(url, headers: headers, body: body))
+          .timeout(_tokenTimeout);
+      final res = await response;
 
-      if (response.statusCode != 200) {
-        debugPrint('Kitsu sign in refused: HTTP ${response.statusCode}');
+      if (res.statusCode != 200) {
+        if (kDebugMode) {
+          debugPrint('Kitsu sign in refused: HTTP ${res.statusCode}');
+        }
         _fail(user);
         return false;
       }
-      final Map<String, dynamic> responseData = json.decode(response.body);
+      final Map<String, dynamic> responseData = json.decode(res.body);
       authResponse = KitsuAuthResponse.fromJson(responseData);
     } catch (_) {
       _fail(user);
@@ -65,7 +72,9 @@ class KitsuAuth {
       final userProfile = await KitsuUser().getUserInfo();
       user.setUserInfo(userProfile.name, userProfile.avatar);
     } catch (e) {
-      debugPrint('Failed to fetch Kitsu user profile: $e');
+      if (kDebugMode) {
+        debugPrint('Failed to fetch Kitsu user profile (${e.runtimeType})');
+      }
     }
 
     if (onComplete != null) onComplete();
@@ -73,7 +82,11 @@ class KitsuAuth {
   }
 
   static void _fail(UserKitsuV2 user) {
-    user.setStatus(AuthStatus.UNAUTHENTICATED);
+    user.setStatus(
+      user.accessToken != null
+          ? AuthStatus.AUTHENTICATED
+          : AuthStatus.UNAUTHENTICATED,
+    );
     user.notifyAccountChange();
   }
 

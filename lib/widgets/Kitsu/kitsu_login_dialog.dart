@@ -54,20 +54,24 @@ class _KitsuLoginDialogState extends State<KitsuLoginDialog> {
     final user = UserKitsuV2.instance;
     String? error;
     try {
-      await KitsuAuth().signInWithKitsu(
-        context,
+      final signedIn = await KitsuAuth().signInWithKitsu(
+        null,
         _username.text.trim(),
         _password.text,
       );
-      if (user.status != AuthStatus.AUTHENTICATED) {
+      if (!signedIn) {
         error = S.current.Acc_Kitsu_Wrong;
       }
     } catch (_) {
       error = S.current.Acc_Kitsu_Network;
     }
     if (error != null) {
-      // The sign in leaves the status "in progress" when it fails: free the button.
-      user.setStatus(AuthStatus.UNAUTHENTICATED);
+      // Preserve an existing live session if re-auth failed; otherwise unauthenticated.
+      user.setStatus(
+        user.accessToken != null
+            ? AuthStatus.AUTHENTICATED
+            : AuthStatus.UNAUTHENTICATED,
+      );
       user.notifyAccountChange();
     }
     if (!mounted) return;

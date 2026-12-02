@@ -193,7 +193,8 @@ class MyWatchListApp extends StatefulWidget {
 }
 
 class _MyWatchListAppState extends State<MyWatchListApp> {
-  StreamSubscription? _sub;
+  StreamSubscription<Uri>? _sub;
+  String? _lastHandledOAuthUri;
 
   /// Payload of the notification that launched the app, taken once so a Phoenix restart or a
   /// rebuilt root does not open it again.
@@ -214,14 +215,14 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
     unawaited(DeepLinks.start());
     // Listen for deep links (OAuth callbacks from multiple trackers)
     final appLinks = AppLinks();
-    _sub = appLinks.uriLinkStream.listen((Uri? uri) {
-      if (uri != null && uri.scheme == 'com.teen.mywatchlist') {
-        _handleOAuthCallback(uri);
+    _sub = appLinks.uriLinkStream.listen((Uri uri) {
+      if (uri.scheme == 'com.teen.mywatchlist') {
+        unawaited(_handleOAuthCallback(uri));
       }
     });
     unawaited(appLinks.getInitialLink().then((Uri? uri) {
       if (uri != null && uri.scheme == 'com.teen.mywatchlist') {
-        _handleOAuthCallback(uri);
+        unawaited(_handleOAuthCallback(uri));
       }
     }).catchError((_) {}));
   }
@@ -236,6 +237,12 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
   /// Based on the callback host (myanimelist-callback, anilist-callback, simkl-callback)
   /// Uses new V2 Auth classes with UserManager architecture
   Future<void> _handleOAuthCallback(Uri uri) async {
+    // Synchronous dedupe before the first await prevents cold-start double
+    // redemption when getInitialLink() and uriLinkStream deliver the same URI.
+    final raw = uri.toString();
+    if (_lastHandledOAuthUri == raw) return;
+    _lastHandledOAuthUri = raw;
+
     if (kDebugMode) {
       debugPrint('OAuth callback received (host=${uri.host})');
     }
@@ -276,7 +283,7 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
 
   @override
   void dispose() {
-    _sub?.cancel(); // Cancel deep link subscription
+    unawaited(_sub?.cancel()); // Cancel deep link subscription
     if (NotificationService.instance.onOpen == _openNotification) {
       NotificationService.instance.onOpen = null;
     }
@@ -360,13 +367,26 @@ const String malHubWorkerTask = 'mal_hub_poll';
 /// How often the job runs (Android's own minimum is 15 minutes).
 const Duration malHubWorkerFrequency = Duration(minutes: 30);
 
+Future<void> _ensureDotenvLoaded() async {
+  if (!dotenv.isInitialized) {
+    await dotenv.load(fileName: 'assets/.env');
+  }
+}
+
 /// Entry point of the background isolate started by WorkManager.
 @pragma('vm:entry-point')
 void malHubCallbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
+    WidgetsFlutterBinding.ensureInitialized();
+    try {
+      await _ensureDotenvLoaded();
+    } catch (e) {
+      if (kDebugMode) debugPrint('Background dotenv load failed (${e.runtimeType})');
+    }
     await runMalHubWorker();
     await runAnilistWorker();
     await runAiringWorker();
+    await UserManager.instance.flushPersistence();
     // Never "retry": the next period comes in 30 minutes anyway.
     return true;
   });
@@ -381,10 +401,16 @@ Future<void> runMalHubWorker({
 }) async {
   try {
     WidgetsFlutterBinding.ensureInitialized();
+    await _ensureDotenvLoaded();
     final prefs = await (storage ?? SharedPreferences.getInstance)();
     // The app process wrote the switches: read the file again, not this isolate's copy.
     await prefs.reload();
     await UserManager.instance.mal.loadFromPreferences();
+    if (UserManager.instance.mal.status == AuthStatus.AUTHENTICATED) {
+      try {
+        await UserManager.instance.mal.ensureFreshToken();
+      } catch (_) {}
+    }
     await MalWebStore.instance.load(UserMalV2.instance.username);
     final language = LanguageBloc(prefs: prefs);
     await language.applyCurrent();
@@ -398,7 +424,9 @@ Future<void> runMalHubWorker({
     // What the round read is on the device for the screens before the isolate ends.
     await MalWebStore.instance.flush();
   } catch (e) {
-    debugPrint('MAL hub worker: $e');
+    if (kDebugMode) debugPrint('MAL hub worker: $e');
+  } finally {
+    await UserManager.instance.mal.flushPersistence();
   }
 }
 
@@ -409,12 +437,12 @@ Future<void> runMalHubWorker({
 Future<void> runAiringWorker({Future<SharedPreferences> Function()? storage}) async {
   try {
     WidgetsFlutterBinding.ensureInitialized();
+    await _ensureDotenvLoaded();
     final prefs = await (storage ?? SharedPreferences.getInstance)();
     await prefs.reload();
     final store = PreferencesStore(prefs);
     if (!store.read().notifications.enabled) return;
-    await dotenv.load(fileName: 'assets/.env');
-    await UserManager.instance.initializeAllUsers();
+    await UserManager.instance.initializeAllUsers(awaitRefresh: true);
     await UserManager.instance.loadCurrentTracker();
     AccountManagerSingleton().updateAccountType(
         NotificationService.candidateTracker(
@@ -427,7 +455,9 @@ Future<void> runAiringWorker({Future<SharedPreferences> Function()? storage}) as
     await NotificationService(backend: backend, readPrefs: () => store.read().notifications)
         .scheduleAll();
   } catch (e) {
-    debugPrint('Airing worker: $e');
+    if (kDebugMode) debugPrint('Airing worker: $e');
+  } finally {
+    await UserManager.instance.flushPersistence();
   }
 }
 
@@ -441,9 +471,15 @@ Future<void> runAnilistWorker({
 }) async {
   try {
     WidgetsFlutterBinding.ensureInitialized();
+    await _ensureDotenvLoaded();
     final prefs = await (storage ?? SharedPreferences.getInstance)();
     await prefs.reload();
     await UserManager.instance.anilist.loadFromPreferences();
+    if (UserManager.instance.anilist.status == AuthStatus.AUTHENTICATED) {
+      try {
+        await UserManager.instance.anilist.ensureFreshToken();
+      } catch (_) {}
+    }
     final store = PreferencesStore(prefs);
     final round = notifier ??
         AnilistBackgroundNotifier(readPrefs: () => store.read().notifications, storage: storage);
@@ -457,7 +493,9 @@ Future<void> runAnilistWorker({
     }
     await round.poll();
   } catch (e) {
-    debugPrint('AniList worker: $e');
+    if (kDebugMode) debugPrint('AniList worker: $e');
+  } finally {
+    await UserManager.instance.anilist.flushPersistence();
   }
 }
 
@@ -469,15 +507,18 @@ abstract class MalHubScheduler {
 }
 
 class WorkmanagerMalHubScheduler implements MalHubScheduler {
-  bool _initialized = false;
+  Future<void>? _initFuture;
 
   @override
   bool get isSupported => !kIsWeb && Platform.isAndroid;
 
-  Future<void> _init() async {
-    if (_initialized) return;
-    await Workmanager().initialize(malHubCallbackDispatcher);
-    _initialized = true;
+  Future<void> _init() {
+    return _initFuture ??= Workmanager()
+        .initialize(malHubCallbackDispatcher)
+        .catchError((Object e) {
+      _initFuture = null;
+      throw e;
+    });
   }
 
   @override
@@ -515,6 +556,7 @@ class MalBackgroundPolling {
   final MalHubScheduler _scheduler;
   final bool Function() _wanted;
   bool? _registered;
+  Future<void> _syncQueue = Future<void>.value();
 
   bool get isRegistered => _registered == true;
 
@@ -543,9 +585,17 @@ class MalBackgroundPolling {
     await sync();
   }
 
-  /// Registers or cancels the job to match [_wanted]. Never throws.
-  Future<void> sync() async {
-    if (!_scheduler.isSupported) return;
+  /// Registers or cancels the job to match [_wanted]. Calls are serialized so
+  /// concurrent preference/account notifications cannot race register vs cancel.
+  /// Never throws.
+  Future<void> sync() {
+    if (!_scheduler.isSupported) return Future<void>.value();
+    final next = _syncQueue.then((_) => _syncOnce());
+    _syncQueue = next;
+    return next;
+  }
+
+  Future<void> _syncOnce() async {
     final wanted = _wanted();
     if (_registered == wanted) return;
     try {
@@ -556,7 +606,7 @@ class MalBackgroundPolling {
       }
       _registered = wanted;
     } catch (e) {
-      debugPrint('MAL hub worker registration: $e');
+      if (kDebugMode) debugPrint('MAL hub worker registration: $e');
     }
   }
 }

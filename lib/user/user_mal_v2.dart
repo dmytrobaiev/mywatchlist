@@ -27,10 +27,10 @@ class UserMalV2 extends BaseUser<AuthResponse> {
 
   // OAuth configuration
   @override
-  String get clientId => Constants.malclientId;
+  String get clientId => Constants.malclientId.trim();
 
   @override
-  String get clientSecret => Constants.malClientSecret;
+  String get clientSecret => Constants.malClientSecret.trim();
 
   @override
   String get redirectUri => Constants.malredirectUri;

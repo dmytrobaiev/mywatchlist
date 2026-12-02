@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart';
@@ -8,6 +10,7 @@ import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
 import 'package:mywatchlist/services/auth/simkl_auth_v2.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/base_user.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_login_dialog.dart';
@@ -62,10 +65,26 @@ abstract final class TrackerActions {
   }
 
   /// Gives up a sign in that is still waiting (the user closed the browser).
+  /// Preserves an existing live session if tokens are still held.
   static void cancelConnecting(AccountType tracker) {
     final user = UserManager.instance.getUserByTracker(tracker);
     if (user == null || user.status != AuthStatus.INPROGRESS) return;
-    user.setStatus(AuthStatus.UNAUTHENTICATED);
+    switch (tracker) {
+      case AccountType.myanimelist:
+        unawaited(MalAuthV2.clearPendingFlow());
+      case AccountType.anilist:
+        unawaited(AnilistAuthV2.clearPendingFlow());
+      case AccountType.simkl:
+        unawaited(SimklAuthV2.clearPendingFlow());
+      case AccountType.kitsu:
+      case AccountType.none:
+        break;
+    }
+    user.setStatus(
+      user.accessToken != null
+          ? AuthStatus.AUTHENTICATED
+          : AuthStatus.UNAUTHENTICATED,
+    );
     user.notifyAccountChange();
   }
 
@@ -91,6 +110,7 @@ abstract final class TrackerActions {
       case AccountType.none:
         return false;
     }
+    SessionScopedCaches.clearFor(tracker);
     bloc.add(RemoveAccountEvent(tracker));
     messenger
       ?..hideCurrentSnackBar()

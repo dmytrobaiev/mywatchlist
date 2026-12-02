@@ -63,7 +63,12 @@ enum MangaListSort {
 }
 
 class MalApi {
-  static String clientId = Constants.malclientId;
+  static String? _clientIdOverride;
+  static String get clientId => _clientIdOverride ?? Constants.malclientId;
+  @visibleForTesting
+  static set clientId(String value) => _clientIdOverride = value;
+  @visibleForTesting
+  static void resetClientIdForTest() => _clientIdOverride = null;
   static const String animeEndPoint = Constants.malanimeEndPoint;
   static const String mangaEndPoint = Constants.malmangaEndPoint;
   static const String animeRankingEndPoint = Constants.malanimeRankingEndPoint;
@@ -933,8 +938,7 @@ class MalApi {
     final user = UserMalV2.instance;
     final notifier = ValueNotifier<bool>(user.needsReLogin);
     user.addListener(() {
-      notifier.value =
-          user.needsReLogin || (notifier.value && user.authResponse == null);
+      notifier.value = user.needsReLogin;
     });
     return notifier;
   }

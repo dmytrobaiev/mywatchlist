@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -26,22 +27,62 @@ class SimklAuthV2 {
   SimklAuthV2({
     http.Client Function()? httpClient,
     Future<({String name, String avatar})?> Function()? fetchProfile,
+    DateTime Function()? now,
   })  : _httpClient = httpClient ?? http.Client.new,
-        _fetchProfile = fetchProfile ?? _defaultProfile;
+        _fetchProfile = fetchProfile ?? _defaultProfile,
+        _now = now ?? DateTime.now;
 
   final http.Client Function() _httpClient;
   final Future<({String name, String avatar})?> Function() _fetchProfile;
+  final DateTime Function() _now;
 
   // Pending flow (SharedPreferences): survives the app being killed while the browser is open.
   static const String _stateKey = 'simkl_oauth_state';
   static const String _verifierKey = 'simkl_oauth_verifier';
   static const String _versionKey = 'simkl_oauth_version';
+  static const String _createdAtKey = 'simkl_oauth_created_at';
+  static const Duration stateTtl = Duration(minutes: 10);
+  static const Duration _tokenTimeout = Duration(seconds: 20);
+
+  static bool _exchangeInFlight = false;
+  static AppLifecycleListener? _resumeResetListener;
+  static Timer? _resumeResetTimer;
 
   String get _redirectUri => Constants.simklRedirectUri;
 
   static Future<({String name, String avatar})?> _defaultProfile() async {
     final profile = await SimklUser(client: SimklApi.sessionClient).getUserInfo();
     return (name: profile.name, avatar: profile.avatar);
+  }
+
+  static void _cancelResumeReset() {
+    _resumeResetTimer?.cancel();
+    _resumeResetTimer = null;
+    _resumeResetListener?.dispose();
+    _resumeResetListener = null;
+  }
+
+  /// Clears any pending OAuth flow and cancels any armed resume reset timer.
+  static Future<void> clearPendingFlow() async {
+    _cancelResumeReset();
+    final prefs = await SharedPreferences.getInstance();
+    await _clearFlow(prefs);
+  }
+
+  void _armResumeReset() {
+    _cancelResumeReset();
+    _resumeResetListener = AppLifecycleListener(
+      onResume: () {
+        _resumeResetTimer?.cancel();
+        _resumeResetTimer = Timer(const Duration(milliseconds: 1500), () {
+          if (UserSimklV2.instance.getStatus() == AuthStatus.INPROGRESS) {
+            unawaited(clearPendingFlow());
+            _endWithoutSignIn();
+          }
+          _cancelResumeReset();
+        });
+      },
+    );
   }
 
   /// A sign in that did not finish leaves a still-working session signed in. The redirect may
@@ -65,7 +106,8 @@ class SimklAuthV2 {
     try {
       return await _oAuthSignIn(context: context);
     } catch (e) {
-      debugPrint('Simkl sign in failed (${e.runtimeType})');
+      if (kDebugMode) debugPrint('Simkl sign in failed (${e.runtimeType})');
+      await clearPendingFlow();
       _endWithoutSignIn();
       return false;
     }
@@ -77,6 +119,7 @@ class SimklAuthV2 {
     final state = SimklOAuth2.randomToken(48);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_stateKey, state);
+    await prefs.setInt(_createdAtKey, _now().millisecondsSinceEpoch);
     if (SimklOAuth2.isConfigured) {
       final verifier = SimklOAuth2.randomToken(64);
       await prefs.setString(_verifierKey, verifier);
@@ -118,56 +161,81 @@ class SimklAuthV2 {
   }
 
   Future<bool> _androidAuth(Uri url, BuildContext? context) async {
-    final colors = context != null && context.mounted ? Theme.of(context).colorScheme : null;
-    await custom_tabs.launchUrl(
-      url,
-      customTabsOptions: custom_tabs.CustomTabsOptions(
-        colorSchemes: colors != null
-            ? custom_tabs.CustomTabsColorSchemes.defaults(toolbarColor: colors.surface)
-            : null,
-        shareState: custom_tabs.CustomTabsShareState.off,
-        urlBarHidingEnabled: true,
-        showTitle: true,
-      ),
-      safariVCOptions: custom_tabs.SafariViewControllerOptions(
-        preferredBarTintColor: colors?.surface,
-        preferredControlTintColor: colors?.primary,
-        barCollapsingEnabled: true,
-      ),
-    );
-    return true; // the redirect is handled by app_links
+    _armResumeReset();
+    try {
+      final colors = context != null && context.mounted ? Theme.of(context).colorScheme : null;
+      await custom_tabs.launchUrl(
+        url,
+        customTabsOptions: custom_tabs.CustomTabsOptions(
+          colorSchemes: colors != null
+              ? custom_tabs.CustomTabsColorSchemes.defaults(toolbarColor: colors.surface)
+              : null,
+          shareState: custom_tabs.CustomTabsShareState.off,
+          urlBarHidingEnabled: true,
+          showTitle: true,
+        ),
+        safariVCOptions: custom_tabs.SafariViewControllerOptions(
+          preferredBarTintColor: colors?.surface,
+          preferredControlTintColor: colors?.primary,
+          barCollapsingEnabled: true,
+        ),
+      );
+      return true; // the redirect is handled by app_links
+    } catch (_) {
+      _cancelResumeReset();
+      rethrow;
+    }
   }
 
   /// Handles the redirect `com.teen.mywatchlist://simkl-callback?code=…&state=…`.
   ///
   /// The state must match the saved one (CSRF), a V2 redirect must come from Simkl's issuer when
   /// it names one, and an `error` (refusal) ends the flow. The code is exchanged once: Simkl
-  /// consumes it even when the exchange fails.
+  /// consumes it even when the exchange fails. Duplicate/missing-state callbacks return `false`
+  /// without touching [UserSimklV2.status].
   Future<bool> checkIfSignIn(Uri? uri) async {
     if (uri == null) return false;
-    final prefs = await SharedPreferences.getInstance();
-    final expected = prefs.getString(_stateKey);
-    final verifier = prefs.getString(_verifierKey);
-    final version = prefs.getString(_versionKey);
-    final params = uri.queryParameters;
-    final code = params['code'];
-    final state = params['state'];
-    final iss = params['iss'];
-
-    final valid = expected != null &&
-        state == expected &&
-        params['error'] == null &&
-        code != null &&
-        code.isNotEmpty &&
-        (version != 'v2' || ((iss == null || iss == SimklOAuth2.issuer) && verifier != null));
-    // A redirect is answered once; the saved flow is dropped whatever happens next.
-    if (expected != null) await _clearFlow(prefs);
-    if (!valid) {
-      _endWithoutSignIn();
-      return false;
-    }
-
+    if (_exchangeInFlight) return false;
+    _exchangeInFlight = true;
     try {
+      final prefs = await SharedPreferences.getInstance();
+      final expected = prefs.getString(_stateKey);
+      final verifier = prefs.getString(_verifierKey);
+      final version = prefs.getString(_versionKey);
+      final createdAtMs = prefs.getInt(_createdAtKey);
+
+      // Missing saved flow: duplicate or stray callback. Never mutate AuthStatus.
+      if (expected == null || expected.isEmpty) {
+        return false;
+      }
+
+      // Immediately clear saved flow (no await between getString and remove) before token POST.
+      final clearing = _clearFlow(prefs);
+      await clearing;
+
+      _cancelResumeReset();
+      if (!kIsWeb && Platform.isAndroid) {
+        unawaited(custom_tabs.closeCustomTabs().catchError((_) {}));
+      }
+
+      final params = uri.queryParameters;
+      final code = params['code'];
+      final state = params['state'];
+      final iss = params['iss'];
+      final expired = createdAtMs == null ||
+          _now().millisecondsSinceEpoch - createdAtMs > stateTtl.inMilliseconds;
+
+      final valid = !expired &&
+          state == expected &&
+          params['error'] == null &&
+          code != null &&
+          code.isNotEmpty &&
+          (version != 'v2' || ((iss == null || iss == SimklOAuth2.issuer) && verifier != null));
+      if (!valid) {
+        _endWithoutSignIn();
+        return false;
+      }
+
       final auth = version == 'v2'
           ? await _exchangeV2(code, verifier!)
           : await _exchangeV1(code);
@@ -178,9 +246,11 @@ class SimklAuthV2 {
       await _finishSignIn(auth);
       return true;
     } catch (e) {
-      debugPrint('Simkl token exchange failed (${e.runtimeType})');
+      if (kDebugMode) debugPrint('Simkl token exchange failed (${e.runtimeType})');
       _endWithoutSignIn();
       return false;
+    } finally {
+      _exchangeInFlight = false;
     }
   }
 
@@ -196,13 +266,17 @@ class SimklAuthV2 {
           clientId: SimklOAuth2.clientId,
           redirectUri: _redirectUri,
         ),
-      ).timeout(const Duration(seconds: 30));
+      ).timeout(_tokenTimeout);
       final auth = SimklOAuth2.parseToken(response);
       if (auth == null) {
-        debugPrint('Simkl V2 token exchange refused: ${response.statusCode} '
-            '${SimklOAuth2.errorOf(response) ?? ''}');
+        if (kDebugMode) {
+          debugPrint('Simkl V2 token exchange refused: ${response.statusCode} '
+              '${SimklOAuth2.errorOf(response) ?? ''}');
+        }
       } else if (!auth.canWrite) {
-        debugPrint('Simkl granted read-only access (${auth.scope})');
+        if (kDebugMode) {
+          debugPrint('Simkl granted read-only access (${auth.scope})');
+        }
       }
       return auth;
     } finally {
@@ -219,15 +293,17 @@ class SimklAuthV2 {
             headers: const {'Content-Type': 'application/json'},
             body: json.encode({
               'code': code,
-              'client_id': Constants.simklClientId,
-              'client_secret': Constants.simklClientSecret,
+              'client_id': Constants.simklClientId.trim(),
+              'client_secret': Constants.simklClientSecret.trim(),
               'redirect_uri': _redirectUri,
               'grant_type': 'authorization_code',
             }),
           )
-          .timeout(const Duration(seconds: 30));
+          .timeout(_tokenTimeout);
       if (response.statusCode != 200) {
-        debugPrint('Simkl V1 token exchange refused: ${response.statusCode}');
+        if (kDebugMode) {
+          debugPrint('Simkl V1 token exchange refused: ${response.statusCode}');
+        }
         return null;
       }
       final data = json.decode(response.body);
@@ -247,14 +323,18 @@ class SimklAuthV2 {
       final profile = await _fetchProfile();
       if (profile != null) user.setUserInfo(profile.name, profile.avatar);
     } catch (e) {
-      debugPrint('Simkl profile fetch failed (${e.runtimeType})');
+      if (kDebugMode) {
+        debugPrint('Simkl profile fetch failed (${e.runtimeType})');
+      }
     }
   }
 
-  Future<void> _clearFlow(SharedPreferences prefs) async {
-    await prefs.remove(_stateKey);
-    await prefs.remove(_verifierKey);
-    await prefs.remove(_versionKey);
+  static Future<void> _clearFlow(SharedPreferences prefs) {
+    final r1 = prefs.remove(_stateKey);
+    final r2 = prefs.remove(_verifierKey);
+    final r3 = prefs.remove(_versionKey);
+    final r4 = prefs.remove(_createdAtKey);
+    return Future.wait([r1, r2, r3, r4]);
   }
 
   /// Ends the V2 grant on Simkl (`/oauth2/revoke`, best effort: always 200, never blocks the
@@ -271,12 +351,12 @@ class SimklAuthV2 {
           'client_id': SimklOAuth2.clientId,
         }).timeout(const Duration(seconds: 10));
       } catch (e) {
-        debugPrint('Simkl revoke failed (${e.runtimeType})');
+        if (kDebugMode) debugPrint('Simkl revoke failed (${e.runtimeType})');
       } finally {
         client.close();
       }
     }
     user.clear();
-    await _clearFlow(await SharedPreferences.getInstance());
+    await clearPendingFlow();
   }
 }

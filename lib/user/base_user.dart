@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:io' show HttpClient;
 
@@ -14,12 +15,21 @@ enum AuthStatus { UNAUTHENTICATED, AUTHENTICATED, INPROGRESS }
 /// Abstract base class for all user types (MAL, AniList, Kitsu, Simkl)
 /// Uses generics to support different AuthResponse types
 abstract class BaseUser<T> with ChangeNotifier {
-  final FlutterSecureStorage secureStorage = const FlutterSecureStorage();
+  FlutterSecureStorage secureStorage = const FlutterSecureStorage();
 
   T? authResponse;
   String? username;
   String? profileImage;
   AuthStatus status = AuthStatus.UNAUTHENTICATED;
+
+  /// Monotonically incremented whenever a session begins, ends, or is replaced.
+  /// Prevents in-flight refreshes from resurrecting signed-out sessions and
+  /// prevents stale 401 responses from wiping a newer session.
+  int _sessionEpoch = 0;
+
+  /// Serialized queue for secure-storage mutations so writes/deletes run in
+  /// FIFO order and background workers can await [flushPersistence].
+  Future<void> _persistQueue = Future<void>.value();
 
   /// Storage keys for secure storage
   String get authResponseKey;
@@ -36,13 +46,41 @@ abstract class BaseUser<T> with ChangeNotifier {
   T? authResponseFromJson(Map<String, dynamic> json);
   Map<String, dynamic>? authResponseToJson(T? response);
 
+  Future<void> _enqueuePersist(Future<void> Function() op) {
+    final next = _persistQueue.then((_) async {
+      try {
+        await op();
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('Secure storage persist failed (${e.runtimeType})');
+        }
+      }
+    });
+    _persistQueue = next;
+    return next;
+  }
+
+  /// Waits for all queued secure-storage writes and deletes to finish.
+  Future<void> flushPersistence() => _persistQueue;
+
   /// Set authentication response and save to secure storage
   void setAuthResponse(T response) {
+    _sessionEpoch++;
+    _applyAuthResponse(response);
+  }
+
+  void _applyAuthResponse(T response) {
     authResponse = response;
     status = AuthStatus.AUTHENTICATED;
     needsReLogin = false;
-    secureStorage.delete(key: _needsReLoginKey).catchError((_) {});
-    _saveAuthResponse();
+    final jsonMap = authResponseToJson(response);
+    final encoded = jsonMap != null ? jsonEncode(jsonMap) : null;
+    unawaited(_enqueuePersist(() async {
+      await secureStorage.delete(key: _needsReLoginKey);
+      if (encoded != null) {
+        await secureStorage.write(key: authResponseKey, value: encoded);
+      }
+    }));
     notifyListeners();
   }
 
@@ -51,7 +89,10 @@ abstract class BaseUser<T> with ChangeNotifier {
     if (kDebugMode) debugPrint('setUserInfo called - name: $name');
     username = name;
     profileImage = image;
-    _saveUserInfo();
+    unawaited(_enqueuePersist(() async {
+      await secureStorage.write(key: usernameKey, value: name);
+      await secureStorage.write(key: profileImageKey, value: image);
+    }));
     notifyListeners();
   }
 
@@ -101,6 +142,7 @@ abstract class BaseUser<T> with ChangeNotifier {
   }
 
   Future<bool>? _refreshInFlight;
+  int? _refreshInFlightEpoch;
 
   /// Whether this tracker can renew its token silently. Trackers without a
   /// refresh token (Simkl) override this to false.
@@ -129,14 +171,15 @@ abstract class BaseUser<T> with ChangeNotifier {
   /// Drop the dead credentials but keep the identity (username, avatar) so
   /// the UI can ask the user to sign in again with the same account.
   void markNeedsReLogin() {
+    _sessionEpoch++;
     authResponse = null;
     status = AuthStatus.UNAUTHENTICATED;
     needsReLogin = true;
-    secureStorage.delete(key: authResponseKey).catchError((_) {});
-    // Remembered across restarts: the "sign in again" prompt must not vanish with the app.
-    secureStorage
-        .write(key: _needsReLoginKey, value: '1')
-        .catchError((_) {});
+    unawaited(_enqueuePersist(() async {
+      await secureStorage.delete(key: authResponseKey);
+      // Remembered across restarts: the "sign in again" prompt must not vanish with the app.
+      await secureStorage.write(key: _needsReLoginKey, value: '1');
+    }));
     notifyListeners();
   }
 
@@ -148,14 +191,16 @@ abstract class BaseUser<T> with ChangeNotifier {
   @protected
   Future<http.Response> sendRefreshRequest(
       http.Client client, String refreshTok) {
+    final trimmedClientId = clientId.trim();
+    final trimmedClientSecret = clientSecret.trim();
     return client.post(
       Uri.parse(tokenEndPoint),
       headers: {'Content-Type': 'application/x-www-form-urlencoded'},
       body: {
         'grant_type': 'refresh_token',
         'refresh_token': refreshTok,
-        'client_id': clientId,
-        'client_secret': clientSecret,
+        'client_id': trimmedClientId,
+        if (trimmedClientSecret.isNotEmpty) 'client_secret': trimmedClientSecret,
         'redirect_uri': redirectUri,
       },
     );
@@ -168,18 +213,33 @@ abstract class BaseUser<T> with ChangeNotifier {
   /// re-login state; a network failure keeps the session untouched.
   Future<bool> refreshAccessToken() {
     if (!supportsRefresh) return Future.value(false);
-    return _refreshInFlight ??= _refresh().whenComplete(() {
-      _refreshInFlight = null;
+    final inFlight = _refreshInFlight;
+    if (inFlight != null && _refreshInFlightEpoch == _sessionEpoch) {
+      return inFlight;
+    }
+    final epoch = _sessionEpoch;
+    late final Future<bool> future;
+    future = _refresh(epoch).whenComplete(() {
+      if (identical(_refreshInFlight, future)) {
+        _refreshInFlight = null;
+        _refreshInFlightEpoch = null;
+      }
     });
+    _refreshInFlight = future;
+    _refreshInFlightEpoch = epoch;
+    return future;
   }
 
-  Future<bool> _refresh() async {
-    final refreshTok = refreshToken!;
+  Future<bool> _refresh(int epoch) async {
+    final refreshTok = refreshToken;
+    if (refreshTok == null || refreshTok.isEmpty) return false;
     try {
       // A POST: never replayed once it may have reached the server, since a
       // rotated refresh token would make the replay fail and log out.
       final response = await retryPolicy.send(
           clientFactory, (client) => sendRefreshRequest(client, refreshTok));
+      // Session ended or replaced while refresh was in flight: never resurrect.
+      if (epoch != _sessionEpoch) return false;
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (data is! Map<String, dynamic>) return false;
@@ -190,17 +250,19 @@ abstract class BaseUser<T> with ChangeNotifier {
         if (rt is! String || rt.isEmpty) data['refresh_token'] = refreshTok;
         final newAuth = authResponseFromJson(data);
         if (newAuth == null) return false;
-        setAuthResponse(newAuth);
+        if (epoch != _sessionEpoch) return false;
+        _applyAuthResponse(newAuth);
         return true;
       }
-      if (response.statusCode == 400 ||
-          response.statusCode == 401 ||
-          response.statusCode == 403) {
+      if ((response.statusCode == 400 ||
+              response.statusCode == 401 ||
+              response.statusCode == 403) &&
+          epoch == _sessionEpoch) {
         markNeedsReLogin();
       }
       return false;
     } catch (e) {
-      debugPrint('Token refresh failed (${e.runtimeType})');
+      if (kDebugMode) debugPrint('Token refresh failed (${e.runtimeType})');
       return false;
     }
   }
@@ -208,15 +270,18 @@ abstract class BaseUser<T> with ChangeNotifier {
   /// Refresh now if the token is about to expire. Returns true when a usable
   /// token is available afterwards.
   Future<bool> ensureFreshToken() async {
-    if (accessToken == null || accessToken!.isEmpty) return false;
+    final token = accessToken;
+    if (token == null || token.isEmpty) return false;
+    final epoch = _sessionEpoch;
     if (needsRefresh) {
       if (supportsRefresh) {
         await refreshAccessToken();
-      } else if (isTokenExpired) {
+      } else if (isTokenExpired && epoch == _sessionEpoch) {
         markNeedsReLogin();
       }
     }
-    return authResponse != null && accessToken != null;
+    final current = accessToken;
+    return authResponse != null && current != null && current.isNotEmpty;
   }
 
   /// Runs [send] with a valid bearer token and handles the whole lifecycle:
@@ -240,27 +305,36 @@ abstract class BaseUser<T> with ChangeNotifier {
     Duration? timeout,
   }) async {
     if (!await ensureFreshToken()) return null;
-    Future<http.Response> attempt(String token) => retryPolicy.send(
+    final token = accessToken;
+    if (token == null || token.isEmpty) return null;
+    final epoch = _sessionEpoch;
+
+    Future<http.Response> attempt(String tok) => retryPolicy.send(
           clientFactory,
-          (client) => send(client, token),
+          (client) => send(client, tok),
           idempotent: idempotent,
           timeout: timeout,
         );
 
-    final token = accessToken!;
     var response = await attempt(token);
     if (response.statusCode != 401) return response;
 
+    // A sign-out, re-login, or earlier invalidation superseded this request.
+    if (epoch != _sessionEpoch) return response;
+
     if (!supportsRefresh) {
-      markNeedsReLogin();
+      if (epoch == _sessionEpoch) markNeedsReLogin();
       return response;
     }
     // Another request may already have renewed the token meanwhile.
     if (accessToken == token && !await refreshAccessToken()) return response;
+    if (epoch != _sessionEpoch) return response;
     final fresh = accessToken;
-    if (fresh == null) return response;
+    if (fresh == null || fresh.isEmpty) return response;
     response = await attempt(fresh);
-    if (response.statusCode == 401) markNeedsReLogin();
+    if (response.statusCode == 401 && epoch == _sessionEpoch) {
+      markNeedsReLogin();
+    }
     return response;
   }
 
@@ -290,62 +364,105 @@ abstract class BaseUser<T> with ChangeNotifier {
         return client.send(request).then(http.Response.fromStream);
       });
     } catch (e) {
-      debugPrint('Authenticated request failed (${e.runtimeType})');
+      if (kDebugMode) {
+        debugPrint('Authenticated request failed (${e.runtimeType})');
+      }
       return null;
     }
   }
 
-  /// Save authentication response to secure storage
-  Future<void> _saveAuthResponse() async {
-    final json = authResponseToJson(authResponse);
-    if (json != null) {
-      await secureStorage.write(
-        key: authResponseKey,
-        value: jsonEncode(json),
-      );
+  Future<String?> _safeRead(String key) async {
+    try {
+      return await secureStorage.read(key: key);
+    } catch (_) {
+      try {
+        await secureStorage.delete(key: key);
+      } catch (_) {}
+      return null;
     }
   }
 
-  /// Save user info to secure storage
-  Future<void> _saveUserInfo() async {
-    await secureStorage.write(key: usernameKey, value: username ?? '');
-    await secureStorage.write(key: profileImageKey, value: profileImage ?? '');
+  Future<void> _safeDeleteCorruptedKeys() async {
+    for (final key in [
+      authResponseKey,
+      usernameKey,
+      profileImageKey,
+      _needsReLoginKey,
+    ]) {
+      try {
+        await secureStorage.delete(key: key);
+      } catch (_) {}
+    }
   }
 
   /// Load user info from secure storage
   Future<void> loadUserInfo() async {
-    username = await secureStorage.read(key: usernameKey);
-    profileImage = await secureStorage.read(key: profileImageKey);
+    username = await _safeRead(usernameKey);
+    profileImage = await _safeRead(profileImageKey);
     notifyListeners();
   }
 
-  /// Load authentication data from secure storage
+  /// Load authentication data from secure storage.
+  /// Corrupted Keystore entries or malformed JSON are deleted and the user
+  /// falls back to unauthenticated instead of crashing startup.
   Future<void> loadFromPreferences() async {
-    final authResponseString = await secureStorage.read(key: authResponseKey);
-    if (authResponseString != null) {
-      final jsonData = json.decode(authResponseString);
-      authResponse = authResponseFromJson(jsonData);
-      username = await secureStorage.read(key: usernameKey);
-      profileImage = await secureStorage.read(key: profileImageKey);
-      status = AuthStatus.AUTHENTICATED;
-      notifyListeners();
-    } else if (await secureStorage.read(key: _needsReLoginKey) != null) {
-      // The session died in a previous run: keep the identity, ask to sign in again.
-      username = await secureStorage.read(key: usernameKey);
-      profileImage = await secureStorage.read(key: profileImageKey);
-      needsReLogin = true;
+    _sessionEpoch++;
+    try {
+      final authResponseString = await secureStorage.read(key: authResponseKey);
+      if (authResponseString != null) {
+        final decoded = json.decode(authResponseString);
+        if (decoded is! Map<String, dynamic>) {
+          throw const FormatException('Corrupted auth payload');
+        }
+        final parsed = authResponseFromJson(decoded);
+        if (parsed == null) {
+          throw const FormatException('Unparseable auth payload');
+        }
+        authResponse = parsed;
+        if (accessToken == null || accessToken!.isEmpty) {
+          throw const FormatException('Missing access token');
+        }
+        username = await _safeRead(usernameKey);
+        profileImage = await _safeRead(profileImageKey);
+        status = AuthStatus.AUTHENTICATED;
+        needsReLogin = false;
+        notifyListeners();
+        return;
+      }
+      final reLoginFlag = await secureStorage.read(key: _needsReLoginKey);
+      if (reLoginFlag != null) {
+        // The session died in a previous run: keep the identity, ask to sign in again.
+        authResponse = null;
+        status = AuthStatus.UNAUTHENTICATED;
+        username = await _safeRead(usernameKey);
+        profileImage = await _safeRead(profileImageKey);
+        needsReLogin = true;
+        notifyListeners();
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint(
+            'Secure storage recovery for $authResponseKey (${e.runtimeType})');
+      }
+      authResponse = null;
+      username = null;
+      profileImage = null;
+      status = AuthStatus.UNAUTHENTICATED;
+      needsReLogin = false;
+      await _safeDeleteCorruptedKeys();
       notifyListeners();
     }
   }
 
   /// Clear all user data
   void clear() {
+    _sessionEpoch++;
     authResponse = null;
     username = null;
     profileImage = null;
     status = AuthStatus.UNAUTHENTICATED;
     needsReLogin = false;
-    _clearPreferences();
+    unawaited(_enqueuePersist(_clearPreferences));
     notifyListeners();
   }
 

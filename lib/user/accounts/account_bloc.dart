@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart';
@@ -7,6 +9,7 @@ import 'package:mywatchlist/user/accounts/account_status.dart';
 import 'package:mywatchlist/user/accounts/models/account.dart';
 import 'package:mywatchlist/user/accounts/provider/account_manager_singleton.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -147,6 +150,10 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
         !_expiredNow.contains(target)) {
       return;
     }
+    final previous = _selected;
+    if (previous != target && previous != AccountType.none) {
+      SessionScopedCaches.clearFor(previous);
+    }
     _publish(emit, target);
     await _persist(target);
   }
@@ -170,6 +177,9 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
           expired: _expiredNow,
           connecting: _connectingNow,
         );
+    if (selected != current && current != AccountType.none) {
+      SessionScopedCaches.clearFor(current);
+    }
     _publish(emit, selected);
     if (selected != current) await _persist(selected);
   }
@@ -180,6 +190,7 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
   /// previous account's badges (#97).
   Future<void> _onRemoveAccount(
       RemoveAccountEvent event, Emitter<AccountState> emit) async {
+    SessionScopedCaches.clearFor(event.accountTypeToRemove);
     final clearing = _cache.clear(tracker: event.accountTypeToRemove);
     final current = _selected;
     final selected = resolveSelection(
@@ -199,6 +210,7 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
   }
 
   Future<void> _onLogout(LogoutEvent event, Emitter<AccountState> emit) async {
+    SessionScopedCaches.clearAll();
     final clearing = _cache.clear();
     _publish(emit, AccountType.none);
     await _persist(AccountType.none);
@@ -215,7 +227,7 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
     ));
     AccountManagerSingleton().updateAccountType(selected);
     AccountManager.instance.mirror(selected);
-    _users.setCurrentTracker(selected);
+    unawaited(_users.setCurrentTracker(selected));
   }
 
   Future<void> _persist(AccountType selected) async {

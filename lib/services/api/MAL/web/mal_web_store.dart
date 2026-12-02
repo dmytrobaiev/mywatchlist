@@ -37,9 +37,17 @@ class MalWebStore {
   /// Reads the saved data of [user] once (again when the user changes). Never throws.
   Future<void> load(String? user) {
     final name = user?.trim();
-    if (name == null || name.isEmpty) return Future.value();
+    if (name == null || name.isEmpty) {
+      _saveTimer?.cancel();
+      _saveTimer = null;
+      _sections = {};
+      _user = null;
+      _loading = null;
+      return Future.value();
+    }
     if (_user?.toLowerCase() == name.toLowerCase()) return _loading ?? Future.value();
     _saveTimer?.cancel();
+    _saveTimer = null;
     _user = name;
     _sections = {};
     return _loading = () async {

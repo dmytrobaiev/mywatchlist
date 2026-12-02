@@ -2,7 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
+import 'package:mywatchlist/services/api/MAL/web/mal_web_store.dart';
+import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/user/base_user.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
@@ -28,6 +32,8 @@ class UserManager with ChangeNotifier {
   final UserAnilistV2 anilist = UserAnilistV2.instance;
   final UserKitsuV2 kitsu = UserKitsuV2.instance;
   final UserSimklV2 simkl = UserSimklV2.instance;
+
+  bool _listenersRegistered = false;
 
   // Current active tracker
   AccountType _currentTracker = AccountType.none;
@@ -146,6 +152,11 @@ class UserManager with ChangeNotifier {
     );
   }
 
+  /// Waits for all queued secure-storage writes/deletes across all trackers.
+  Future<void> flushPersistence() => Future.wait(
+        <BaseUser>[mal, anilist, kitsu, simkl].map((u) => u.flushPersistence()),
+      );
+
   /// Users whose session died (refresh rejected, 401 without refresh token).
   List<AccountType> get trackersNeedingReLogin => [
         for (final t in const [
@@ -157,8 +168,10 @@ class UserManager with ChangeNotifier {
           if (getUserByTracker(t)?.needsReLogin ?? false) t,
       ];
 
-  /// Initialize all users from secure storage
-  Future<void> initializeAllUsers() async {
+  /// Initialize all users from secure storage.
+  /// Set [awaitRefresh] to true in background workers so rotated tokens are
+  /// refreshed and persisted before the isolate exits.
+  Future<void> initializeAllUsers({bool awaitRefresh = false}) async {
     await mal.loadFromPreferences();
     await anilist.loadFromPreferences();
     await kitsu.loadFromPreferences();
@@ -167,27 +180,25 @@ class UserManager with ChangeNotifier {
     // Load current tracker
     await loadCurrentTracker();
 
-    // Setup listeners for all users
+    // Setup listeners for all users (guarded against duplicate registration)
     _setupUserListeners();
 
-    // Renew stale tokens in the background so the first request is clean.
-    unawaited(refreshExpiringTokens());
+    // Renew stale tokens so the first request is clean.
+    if (awaitRefresh) {
+      await refreshExpiringTokens();
+    } else {
+      unawaited(refreshExpiringTokens());
+    }
   }
 
   /// Setup listeners to propagate changes from individual users
   void _setupUserListeners() {
-    mal.addListener(() {
-      notifyListeners();
-    });
-    anilist.addListener(() {
-      notifyListeners();
-    });
-    kitsu.addListener(() {
-      notifyListeners();
-    });
-    simkl.addListener(() {
-      notifyListeners();
-    });
+    if (_listenersRegistered) return;
+    _listenersRegistered = true;
+    mal.addListener(notifyListeners);
+    anilist.addListener(notifyListeners);
+    kitsu.addListener(notifyListeners);
+    simkl.addListener(notifyListeners);
   }
 
   /// Sign out from a specific tracker
@@ -195,6 +206,12 @@ class UserManager with ChangeNotifier {
     final user = getUserByTracker(tracker);
     if (user != null) {
       user.clear();
+      if (tracker == AccountType.myanimelist) {
+        MalWebClient.instance.reset();
+        await MalWebSession.instance.clear(webView: true);
+        await MalWebStore.instance.load(null);
+      }
+      SessionScopedCaches.clearFor(tracker);
 
       // If signing out from current tracker, reset to none
       if (_currentTracker == tracker) {
@@ -211,6 +228,10 @@ class UserManager with ChangeNotifier {
     anilist.clear();
     kitsu.clear();
     simkl.clear();
+    MalWebClient.instance.reset();
+    await MalWebSession.instance.clear(webView: true);
+    await MalWebStore.instance.load(null);
+    SessionScopedCaches.clearAll();
 
     await setCurrentTracker(AccountType.none);
     notifyListeners();

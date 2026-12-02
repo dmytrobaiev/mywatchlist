@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/base_user.dart' show AuthStatus;
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/trackers/provider/tracker_actions.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/sidebar_bg_manager.dart';
@@ -50,7 +52,7 @@ class _AppSidebarState extends State<AppSidebar> {
     _versionFuture ??= PackageInfo.fromPlatform()
         .then<String?>((info) => info.version)
         .catchError((Object _) => null);
-    _loadBackgroundImage();
+    unawaited(_loadBackgroundImage());
   }
 
   Future<void> _loadBackgroundImage() async {
@@ -104,30 +106,9 @@ class _AppSidebarState extends State<AppSidebar> {
 
   Future<void> _confirmLogout(AccountType tracker) async {
     final host = _hostContext;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.logout),
-        title: Text(S.current.Logout_Confirmation),
-        content: Text(S.current.Do_you_wish_to_logout),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(S.current.Cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(S.current.Logout),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted || !host.mounted) return;
-    final accountBloc = host.read<AccountBloc>();
     _go((_) {});
-    await UserManager.instance.signOut(tracker);
-    // The home shell sends the user to the login screen once no account is selected.
-    accountBloc.add(RemoveAccountEvent(tracker));
+    if (!host.mounted) return;
+    await TrackerActions.signOut(host, tracker);
   }
 
   List<SidebarItemPreference> _readSidebarItems(BuildContext context) {
@@ -194,21 +175,21 @@ class _AppSidebarState extends State<AppSidebar> {
           ));
         case SidebarItem.notifications:
           if (!isMal) continue;
-          final item = malNotificationsSidebarItem(context);
+          final item = malNotificationsSidebarItem(_hostContext);
           tiles.add(_SidebarTile(
             icon: item.icon,
             title: item.title,
             trailing: item.trailing,
-            onTap: () => _go((_) => item.onTap()),
+            onTap: () => _go((host) => malNotificationsSidebarItem(host).onTap()),
           ));
         case SidebarItem.messages:
           if (!isMal) continue;
-          final item = malMessagesSidebarItem(context);
+          final item = malMessagesSidebarItem(_hostContext);
           tiles.add(_SidebarTile(
             icon: item.icon,
             title: item.title,
             trailing: item.trailing,
-            onTap: () => _go((_) => item.onTap()),
+            onTap: () => _go((host) => malMessagesSidebarItem(host).onTap()),
           ));
       }
     }

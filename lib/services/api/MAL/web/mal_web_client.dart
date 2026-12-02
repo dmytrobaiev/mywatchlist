@@ -87,8 +87,38 @@ class MalWebClient {
   @visibleForTesting
   String? get cachedCsrf => _csrf;
 
-  Uri _uri(String pathOrUrl) =>
-      pathOrUrl.startsWith('http') ? Uri.parse(pathOrUrl) : Uri.parse('$base$pathOrUrl');
+  /// True only for HTTPS URLs targeting `myanimelist.net` without userInfo or non-default port.
+  @visibleForTesting
+  static bool isAllowedUri(Uri uri) =>
+      uri.scheme == 'https' &&
+      uri.host.toLowerCase() == host &&
+      uri.userInfo.isEmpty &&
+      (!uri.hasPort || uri.port == 443);
+
+  Uri _uri(String pathOrUrl) {
+    final trimmed = pathOrUrl.trim();
+    final Uri resolved;
+    if (trimmed.startsWith('/')) {
+      if (trimmed.startsWith('//')) {
+        throw ArgumentError.value(
+          pathOrUrl,
+          'pathOrUrl',
+          'Protocol-relative URLs are not allowed',
+        );
+      }
+      resolved = Uri.parse('$base$trimmed');
+    } else {
+      resolved = Uri.parse(trimmed);
+    }
+    if (!isAllowedUri(resolved)) {
+      throw ArgumentError.value(
+        pathOrUrl,
+        'pathOrUrl',
+        'MalWebClient only permits https://$host URLs',
+      );
+    }
+    return resolved;
+  }
 
   /// Runs [task] after the previous request and at least [minGap] after it.
   Future<T> _serial<T>(Future<T> Function() task) {
@@ -139,10 +169,11 @@ class MalWebClient {
   /// a redirect to the login page then means the session is dead ([MalWebSessionExpired]).
   /// Redirects inside myanimelist.net are followed (at most 3).
   Future<http.Response> get(String pathOrUrl, {bool withSession = true}) {
+    final initialUri = _uri(pathOrUrl);
     return _serial(() async {
       await session.ensureLoaded();
       final sending = withSession && session.isConnected;
-      var uri = _uri(pathOrUrl);
+      var uri = initialUri;
       for (var hop = 0; hop < 4; hop++) {
         final request = http.Request('GET', uri)
           ..followRedirects = false
@@ -159,7 +190,7 @@ class MalWebClient {
         }
         if (location == null) return response;
         final next = uri.resolve(location);
-        if (next.host != host) return response;
+        if (!isAllowedUri(next)) return response;
         uri = next;
       }
       throw http.ClientException('Too many redirects', uri);
@@ -227,6 +258,7 @@ class MalWebClient {
     bool ajax = true,
     String? csrfOverride,
   }) async {
+    final targetUri = _uri(path);
     await session.ensureLoaded();
     if (!session.isConnected) throw const MalWebNoSession();
     var token = (csrfOverride != null && csrfOverride.isNotEmpty)
@@ -240,7 +272,7 @@ class MalWebClient {
           headers['Accept'] =
               'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
         }
-        final request = http.Request('POST', _uri(path))
+        final request = http.Request('POST', targetUri)
           ..followRedirects = false
           ..headers.addAll(headers)
           ..headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8'
@@ -274,12 +306,13 @@ class MalWebClient {
     Map<String, Object?> body, {
     String? referer,
   }) async {
+    final targetUri = _uri(path);
     await session.ensureLoaded();
     if (!session.isConnected) throw const MalWebNoSession();
     var token = await csrfToken();
     for (var attempt = 0; attempt < 2; attempt++) {
       final response = await _serial(() async {
-        final request = http.Request('POST', _uri(path))
+        final request = http.Request('POST', targetUri)
           ..followRedirects = false
           ..headers.addAll(_headers(withSession: true, referer: referer ?? '$base/', ajax: true))
           ..headers['Accept'] = 'application/json, text/javascript, */*; q=0.01'
