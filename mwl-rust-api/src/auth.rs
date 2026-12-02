@@ -75,8 +75,8 @@ mod tests {
         mal_api::MalAPI,
     };
     use axum::{middleware, routing::get, Router};
-    use futures::lock::Mutex;
     use std::collections::HashMap;
+    use tokio::sync::RwLock;
     use tower::ServiceExt;
 
     async fn build_test_router(bearer_secret: &str) -> Router {
@@ -94,6 +94,7 @@ mod tests {
             },
         };
         let cache_service = CacheService::new(config.clone()).await;
+        let http_client = reqwest::Client::new();
         let state = Arc::new(AppState {
             config: config.clone(),
             image_service: ImageService {
@@ -106,13 +107,18 @@ mod tests {
                 config: config.clone(),
                 mal_api: MalAPI {
                     config: config.clone(),
+                    client: http_client.clone(),
                 },
                 anime_link_service: AnimeLinkService {
                     config: config.clone(),
-                    link_map: Arc::new(Mutex::new(HashMap::new())),
+                    client: http_client.clone(),
+                    link_map: Arc::new(RwLock::new(Arc::new(HashMap::new()))),
                 },
                 cache_service,
-                ai_service: LLMClient { config },
+                ai_service: LLMClient {
+                    config,
+                    client: http_client,
+                },
             },
         });
 

@@ -1,80 +1,68 @@
-use std::{cmp::Ordering, collections::HashMap, sync::Arc};
+use std::{cmp::Ordering, collections::HashMap, sync::Arc, time::Duration};
 
 use serde_json::Value;
+use tokio::sync::RwLock;
 
 use crate::{
     config::Config,
     model::{AnimeLink, AnimeQuery, ApiError},
 };
-use futures::lock::Mutex;
 
 const DEFAULT_PAGE: usize = 1;
 const DEFAULT_PAGE_SIZE: usize = 20;
 const MAX_PAGE_SIZE: usize = 100;
+const ANIME_DB_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub struct AnimeLinkService {
     pub config: Config,
-    pub link_map: Arc<Mutex<HashMap<String, AnimeLink>>>,
+    pub client: reqwest::Client,
+    pub link_map: Arc<RwLock<Arc<HashMap<String, AnimeLink>>>>,
 }
 
 impl AnimeLinkService {
-    async fn get_anime_db(&self) -> Option<Value> {
+    async fn fetch_anime_db_body(&self) -> Option<String> {
         let anime_db_url = self.config.secrets.anime_db_url.clone();
         if anime_db_url.is_empty() {
             println!("ANIME_DB_URL not configured, skipping anime DB fetch");
             return None;
         }
-        println!("Fetching anime DB from: {}", anime_db_url);
+        println!("Fetching anime DB...");
 
-        match reqwest::get(&anime_db_url).await {
-            Ok(res) => match res.text().await {
-                Ok(body) => match serde_json::from_str(&body) {
-                    Ok(value) => {
-                        println!("Anime DB loaded ({} bytes)", body.len());
-                        Some(value)
-                    }
-                    Err(e) => {
-                        eprintln!("Failed to parse anime DB JSON: {}", e);
-                        None
-                    }
-                },
-                Err(e) => {
-                    eprintln!("Failed to read anime DB response: {}", e);
-                    None
-                }
-            },
+        let response = match self
+            .client
+            .get(&anime_db_url)
+            .timeout(ANIME_DB_TIMEOUT)
+            .send()
+            .await
+        {
+            Ok(res) => res,
             Err(e) => {
                 eprintln!("Failed to fetch anime DB: {}", e);
+                return None;
+            }
+        };
+
+        let status = response.status();
+        if !status.is_success() {
+            eprintln!("Failed to fetch anime DB: HTTP {}", status);
+            return None;
+        }
+
+        match response.text().await {
+            Ok(body) => {
+                println!("Anime DB downloaded ({} bytes)", body.len());
+                Some(body)
+            }
+            Err(e) => {
+                eprintln!("Failed to read anime DB response: {}", e);
                 None
             }
         }
     }
 
-    fn extract_sources(&self, anime: &Value) -> Option<(String, AnimeLink)> {
-        anime.get("sources").and_then(|f| f.as_array())?;
-        let anime_link: AnimeLink = anime.clone().into();
-        let mal_id = anime_link.mal_id.clone()?;
-        Some((mal_id, anime_link))
-    }
-
-    fn parse_db_links(&self, anime_db: Value) -> Result<HashMap<String, AnimeLink>, ApiError> {
-        let data = anime_db
-            .get("data")
-            .and_then(|v| v.as_array())
-            .ok_or_else(|| {
-                ApiError::Upstream("Anime DB payload missing 'data' array".to_string())
-            })?;
-
-        let sources: HashMap<String, AnimeLink> = data
-            .iter()
-            .filter_map(|anime| self.extract_sources(anime))
-            .collect();
-        Ok(sources)
-    }
-
     pub(crate) async fn setup_links(&self) {
-        let anime_db = match self.get_anime_db().await {
-            Some(db) => db,
+        let body = match self.fetch_anime_db_body().await {
+            Some(body) => body,
             None => {
                 println!("Anime DB captured at time: {}", chrono::Local::now());
                 println!("Failed to fetch anime DB");
@@ -83,22 +71,37 @@ impl AnimeLinkService {
         };
         println!("Anime DB captured at time: {}", chrono::Local::now());
 
-        let links = match self.parse_db_links(anime_db) {
-            Ok(links) => links,
-            Err(e) => {
+        let parse_result = tokio::task::spawn_blocking(move || {
+            let anime_db: Value = serde_json::from_str(&body)
+                .map_err(|e| ApiError::Upstream(format!("Failed to parse anime DB JSON: {}", e)))?;
+            parse_db_links(anime_db)
+        })
+        .await;
+
+        let links = match parse_result {
+            Ok(Ok(links)) => links,
+            Ok(Err(e)) => {
                 eprintln!("Failed to parse anime DB links: {}", e);
+                return;
+            }
+            Err(e) => {
+                eprintln!("Anime DB parse task failed: {}", e);
                 return;
             }
         };
 
-        let link_map = self.link_map.clone();
-        let mut link_map = link_map.lock().await;
+        self.swap_links(links).await;
+    }
 
-        for (mal_id, sources) in links {
-            link_map.insert(mal_id, sources);
-        }
-
-        println!("Inserted {} links into link map", link_map.len());
+    async fn swap_links(&self, links: HashMap<String, AnimeLink>) {
+        let count = links.len();
+        let next_map = Arc::new(links);
+        let old_map = {
+            let mut guard = self.link_map.write().await;
+            std::mem::replace(&mut *guard, next_map)
+        };
+        drop(old_map);
+        println!("Swapped {} links into link map", count);
     }
 
     pub(crate) async fn search(
@@ -108,16 +111,24 @@ impl AnimeLinkService {
         let query = anime_query
             .query
             .as_deref()
-            .ok_or_else(|| ApiError::BadRequest("Missing 'query' header".to_string()))?;
-        let link_map = self.link_map.lock().await;
-        let mut results = search_in_links_map(query, &link_map);
-        results.sort_by(compare_anime_links);
-        Ok(paginate(&results, anime_query.page, anime_query.size))
+            .ok_or_else(|| ApiError::BadRequest("Missing 'query' header".to_string()))?
+            .to_string();
+        let page = anime_query.page;
+        let size = anime_query.size;
+        let snapshot = Arc::clone(&*self.link_map.read().await);
+
+        tokio::task::spawn_blocking(move || {
+            let mut results = search_in_links_map(&query, &snapshot);
+            results.sort_by(compare_anime_links);
+            paginate(&results, page, size)
+        })
+        .await
+        .map_err(|e| ApiError::Internal(format!("Search task failed: {}", e)))
     }
 
     pub(crate) async fn get_link_by_id(&self, mal_id: &str) -> AnimeLink {
-        let link_map = self.link_map.lock().await;
-        match link_map.get(mal_id) {
+        let snapshot = Arc::clone(&*self.link_map.read().await);
+        match snapshot.get(mal_id) {
             Some(l) => l.clone(),
             None => AnimeLink {
                 mal_id: Some(mal_id.to_string()),
@@ -134,11 +145,35 @@ impl AnimeLinkService {
     }
 
     pub(crate) async fn get_all_anime(&self, anime_query: &AnimeQuery) -> Vec<AnimeLink> {
-        let link_map = self.link_map.lock().await;
-        let mut links: Vec<AnimeLink> = link_map.values().cloned().collect();
-        links.sort_by(compare_anime_links);
-        paginate(&links, anime_query.page, anime_query.size)
+        let page = anime_query.page;
+        let size = anime_query.size;
+        let snapshot = Arc::clone(&*self.link_map.read().await);
+
+        tokio::task::spawn_blocking(move || {
+            let mut links: Vec<AnimeLink> = snapshot.values().cloned().collect();
+            links.sort_by(compare_anime_links);
+            paginate(&links, page, size)
+        })
+        .await
+        .unwrap_or_default()
     }
+}
+
+fn extract_sources(anime: &Value) -> Option<(String, AnimeLink)> {
+    anime.get("sources").and_then(|f| f.as_array())?;
+    let anime_link: AnimeLink = anime.clone().into();
+    let mal_id = anime_link.mal_id.clone()?;
+    Some((mal_id, anime_link))
+}
+
+fn parse_db_links(anime_db: Value) -> Result<HashMap<String, AnimeLink>, ApiError> {
+    let data = anime_db
+        .get("data")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| ApiError::Upstream("Anime DB payload missing 'data' array".to_string()))?;
+
+    let sources: HashMap<String, AnimeLink> = data.iter().filter_map(extract_sources).collect();
+    Ok(sources)
 }
 
 pub(crate) fn paginate<T: Clone>(
@@ -215,7 +250,8 @@ mod tests {
                     anime_db_url: String::new(),
                 },
             },
-            link_map: Arc::new(Mutex::new(map)),
+            client: reqwest::Client::new(),
+            link_map: Arc::new(RwLock::new(Arc::new(map))),
         }
     }
 
@@ -316,26 +352,27 @@ mod tests {
     #[tokio::test]
     async fn search_returns_error_instead_of_panicking_when_query_missing() {
         let service = make_service(vec![]);
-        let err = service.search(&query_with(None, Some(1), Some(10))).await.unwrap_err();
+        let err = service
+            .search(&query_with(None, Some(1), Some(10)))
+            .await
+            .unwrap_err();
         assert!(matches!(err, ApiError::BadRequest(_)));
     }
 
     #[test]
     fn parse_db_links_returns_err_on_malformed_payload_instead_of_panicking() {
-        let service = make_service(vec![]);
-        assert!(service.parse_db_links(json!({})).is_err());
-        assert!(service.parse_db_links(json!({"data": "not-an-array"})).is_err());
+        assert!(parse_db_links(json!({})).is_err());
+        assert!(parse_db_links(json!({"data": "not-an-array"})).is_err());
 
-        let parsed = service
-            .parse_db_links(json!({
-                "data": [
-                    {
-                        "title": "Cowboy Bebop",
-                        "sources": ["https://myanimelist.net/anime/1"]
-                    }
-                ]
-            }))
-            .unwrap();
+        let parsed = parse_db_links(json!({
+            "data": [
+                {
+                    "title": "Cowboy Bebop",
+                    "sources": ["https://myanimelist.net/anime/1"]
+                }
+            ]
+        }))
+        .unwrap();
         assert!(parsed.contains_key("1"));
     }
 
@@ -344,5 +381,24 @@ mod tests {
         let items: Vec<usize> = (0..150).collect();
         assert_eq!(paginate(&items, Some(1), Some(0)).len(), 1);
         assert_eq!(paginate(&items, Some(1), Some(500)).len(), MAX_PAGE_SIZE);
+    }
+
+    #[tokio::test]
+    async fn atomic_swap_replaces_stale_entries_on_refresh() {
+        let service = make_service(vec![sample_anime("old", "Old Show", 7.0)]);
+        assert_eq!(
+            service.get_link_by_id("old").await.title.as_deref(),
+            Some("Old Show")
+        );
+
+        let mut fresh = HashMap::new();
+        fresh.insert("new".to_string(), sample_anime("new", "Fresh Show", 9.0));
+        service.swap_links(fresh).await;
+
+        assert_eq!(service.get_link_by_id("old").await.title, None);
+        assert_eq!(
+            service.get_link_by_id("new").await.title.as_deref(),
+            Some("Fresh Show")
+        );
     }
 }

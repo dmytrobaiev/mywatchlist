@@ -69,7 +69,7 @@ impl From<crate::model::AlternateTitles> for AlternateTitlesDTO {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EdgeDTO {
     pub source: i64,
     pub target: i64,
@@ -89,7 +89,7 @@ impl From<crate::model::Edge> for EdgeDTO {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct MainPictureDTO {
     pub medium: String,
-    pub large: String,
+    pub large: Option<String>,
 }
 
 impl From<crate::model::MainPicture> for MainPictureDTO {
@@ -116,7 +116,7 @@ impl From<crate::model::Season> for SeasonDTO {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum RelationTypeDTO {
     #[serde(rename = "sequel")]
     Sequel,
@@ -140,6 +140,8 @@ pub enum RelationTypeDTO {
     Character,
     #[serde(rename = "other")]
     Other,
+    #[serde(rename = "unknown")]
+    Unknown,
 }
 
 impl From<crate::model::RelationType> for RelationTypeDTO {
@@ -156,6 +158,7 @@ impl From<crate::model::RelationType> for RelationTypeDTO {
             crate::model::RelationType::SpinOff => RelationTypeDTO::SpinOff,
             crate::model::RelationType::Character => RelationTypeDTO::Character,
             crate::model::RelationType::Other => RelationTypeDTO::Other,
+            crate::model::RelationType::Unknown => RelationTypeDTO::Unknown,
         }
     }
 }

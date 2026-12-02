@@ -14,8 +14,7 @@ use axum::{
 };
 use serde_json::{json, Value};
 
-/// Handle GET requests at /health (to be mounted outside auth middleware in routes.rs)
-#[allow(dead_code)]
+/// Handle GET requests at /health (mounted outside auth middleware in routes.rs)
 pub async fn health() -> Json<Value> {
     Json(json!({"status": "ok"}))
 }
@@ -169,7 +168,7 @@ mod tests {
         routing::{delete, get, post},
         Router,
     };
-    use futures::lock::Mutex;
+    use tokio::sync::RwLock;
     use tower::ServiceExt;
 
     async fn build_handler_router() -> Router {
@@ -187,6 +186,7 @@ mod tests {
             },
         };
         let cache_service = CacheService::new(config.clone()).await;
+        let http_client = reqwest::Client::new();
         let state = Arc::new(AppState {
             config: config.clone(),
             image_service: ImageService {
@@ -199,13 +199,18 @@ mod tests {
                 config: config.clone(),
                 mal_api: MalAPI {
                     config: config.clone(),
+                    client: http_client.clone(),
                 },
                 anime_link_service: AnimeLinkService {
                     config: config.clone(),
-                    link_map: Arc::new(Mutex::new(HashMap::new())),
+                    client: http_client.clone(),
+                    link_map: Arc::new(RwLock::new(Arc::new(HashMap::new()))),
                 },
                 cache_service,
-                ai_service: LLMClient { config },
+                ai_service: LLMClient {
+                    config,
+                    client: http_client,
+                },
             },
         });
 

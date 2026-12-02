@@ -25,7 +25,7 @@ pub struct AlternateTitles {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MainPicture {
     pub medium: String,
-    pub large: String,
+    pub large: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -39,7 +39,7 @@ pub struct RelatedAnime {
 pub struct Node {
     pub id: i64,
     pub title: String,
-    pub main_picture: MainPicture,
+    pub main_picture: Option<MainPicture>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -48,14 +48,14 @@ pub struct Season {
     pub season: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Edge {
     pub source: i64,
     pub target: i64,
     pub relation_type: RelationType,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum RelationType {
     #[serde(rename = "sequel")]
     Sequel,
@@ -79,6 +79,8 @@ pub enum RelationType {
     Character,
     #[serde(rename = "other")]
     Other,
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug)]
@@ -227,9 +229,19 @@ pub struct File {
     pub file_name: String,
 }
 
-#[derive(Clone, Deserialize, Serialize, Debug)]
+fn deserialize_null_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    T: Default + Deserialize<'de>,
+    D: serde::Deserializer<'de>,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
+}
+
+#[derive(Clone, Deserialize, Serialize, Debug, PartialEq, Eq)]
 pub struct ReviewResponse {
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub pros: Vec<ReviewItem>,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub cons: Vec<ReviewItem>,
     pub verdict: String,
 }
@@ -239,7 +251,7 @@ pub struct ReviewResponseData {
     pub data: ReviewResponse,
 }
 
-#[derive(Clone, Deserialize, Serialize, Debug)]
+#[derive(Clone, Deserialize, Serialize, Debug, PartialEq, Eq)]
 pub struct ReviewItem {
     pub title: String,
     pub description: String,
@@ -287,11 +299,7 @@ impl From<Value> for AnimeLink {
             .unwrap_or(&empty_sources);
         let map: HashMap<String, String> = sources
             .iter()
-            .filter_map(|source| {
-                source
-                    .as_str()
-                    .and_then(|link| parse_link(link.to_string()))
-            })
+            .filter_map(|source| source.as_str().and_then(parse_link))
             .collect();
         let mut anime_link: AnimeLink = map.into();
         let title = anime.get("title").and_then(|f| f.as_str());
@@ -305,19 +313,37 @@ impl From<Value> for AnimeLink {
     }
 }
 
-fn parse_link(link: String) -> Option<(String, String)> {
-    let parts: Vec<&str> = link.split('/').collect();
-    let id = parts.last().unwrap_or(&"").to_string();
-    if id.is_empty() {
-        return None;
-    }
-    if link.contains("myanimelist") {
+fn parse_link(link: &str) -> Option<(String, String)> {
+    let trimmed = link.trim();
+    let (host, id) = if let Ok(url) = reqwest::Url::parse(trimmed) {
+        let host = url.host_str()?.to_ascii_lowercase();
+        let id = url
+            .path_segments()?
+            .rev()
+            .find(|segment| !segment.is_empty())?
+            .to_string();
+        (host, id)
+    } else {
+        let without_query = trimmed
+            .split(['?', '#'])
+            .next()
+            .unwrap_or("")
+            .trim_end_matches('/');
+        let (_, id) = without_query.rsplit_once('/')?;
+        let id = id.trim();
+        if id.is_empty() {
+            return None;
+        }
+        (trimmed.to_ascii_lowercase(), id.to_string())
+    };
+
+    if host.contains("myanimelist") {
         Some(("malId".to_string(), id))
-    } else if link.contains("anilist") {
+    } else if host.contains("anilist") {
         Some(("anilistId".to_string(), id))
-    } else if link.contains("kitsu") {
+    } else if host.contains("kitsu") {
         Some(("kitsuId".to_string(), id))
-    } else if link.contains("anime-planet") {
+    } else if host.contains("anime-planet") {
         Some(("animePlanet".to_string(), id))
     } else {
         None
@@ -337,12 +363,20 @@ fn get_synonyms(anime: &Value) -> Option<Vec<String>> {
 }
 
 fn get_year(anime: &Value) -> Option<String> {
-    anime
+    let year = anime
         .get("animeSeason")
         .and_then(|f| f.as_object())
-        .and_then(|f| f.get("year"))
-        .and_then(|f| f.as_str())
-        .map(|f| f.to_string())
+        .and_then(|f| f.get("year"))?;
+    if let Some(n) = year.as_i64() {
+        Some(n.to_string())
+    } else if let Some(n) = year.as_u64() {
+        Some(n.to_string())
+    } else {
+        year.as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string)
+    }
 }
 
 fn get_score(anime: &Value) -> f64 {
@@ -350,8 +384,10 @@ fn get_score(anime: &Value) -> f64 {
         .get("score")
         .and_then(|f| f.as_object())
         .and_then(|f| f.get("median"))
-        .map(|f| f.to_string())
-        .and_then(|f| f.parse::<f64>().ok())
+        .and_then(|f| {
+            f.as_f64()
+                .or_else(|| f.as_str().and_then(|s| s.parse::<f64>().ok()))
+        })
         .unwrap_or(0.0)
 }
 
@@ -375,7 +411,8 @@ pub struct Choice {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Message {
     pub role: String,
-    pub content: String,
+    #[serde(default)]
+    pub content: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -454,5 +491,115 @@ mod tests {
         let internal_body = to_bytes(internal.into_body(), 4096).await.unwrap();
         let internal_text = String::from_utf8(internal_body.to_vec()).unwrap();
         assert!(!internal_text.contains("raw debug error"));
+    }
+
+    #[test]
+    fn get_year_parses_numeric_and_string_values() {
+        let numeric = serde_json::json!({
+            "title": "Cowboy Bebop",
+            "sources": ["https://myanimelist.net/anime/1"],
+            "animeSeason": { "season": "SPRING", "year": 1998 }
+        });
+        let link = AnimeLink::from(numeric);
+        assert_eq!(link.year.as_deref(), Some("1998"));
+
+        let string_year = serde_json::json!({
+            "title": "Test",
+            "sources": ["https://myanimelist.net/anime/2"],
+            "animeSeason": { "year": "2024" }
+        });
+        assert_eq!(AnimeLink::from(string_year).year.as_deref(), Some("2024"));
+
+        let null_year = serde_json::json!({
+            "title": "Test",
+            "sources": ["https://myanimelist.net/anime/3"],
+            "animeSeason": { "year": null }
+        });
+        assert_eq!(AnimeLink::from(null_year).year, None);
+    }
+
+    #[test]
+    fn parse_link_handles_trailing_slashes_and_query_strings() {
+        let entry = serde_json::json!({
+            "title": "FMA:B",
+            "sources": [
+                "https://myanimelist.net/anime/5114/",
+                "https://anilist.co/anime/5114///",
+                "https://kitsu.app/anime/3936/?ref=test",
+                "https://anime-planet.com/anime/fullmetal-alchemist-brotherhood/"
+            ]
+        });
+        let link = AnimeLink::from(entry);
+        assert_eq!(link.mal_id.as_deref(), Some("5114"));
+        assert_eq!(link.anilist_id.as_deref(), Some("5114"));
+        assert_eq!(link.kitsu_id.as_deref(), Some("3936"));
+        assert_eq!(
+            link.anime_planet.as_deref(),
+            Some("fullmetal-alchemist-brotherhood")
+        );
+    }
+
+    #[test]
+    fn review_response_allows_missing_or_null_pros_and_cons() {
+        let missing_cons: ReviewResponse =
+            serde_json::from_str(r#"{"pros":[{"title":"Art","description":"Great"}],"verdict":"Watch"}"#)
+                .expect("missing cons should default to empty vec");
+        assert_eq!(missing_cons.pros.len(), 1);
+        assert!(missing_cons.cons.is_empty());
+        assert_eq!(missing_cons.verdict, "Watch");
+
+        let null_pros: ReviewResponse =
+            serde_json::from_str(r#"{"pros":null,"cons":[],"verdict":"Okay"}"#)
+                .expect("null pros should default to empty vec");
+        assert!(null_pros.pros.is_empty());
+        assert!(null_pros.cons.is_empty());
+    }
+
+    #[test]
+    fn relation_type_deserializes_unrecognized_values_to_unknown() {
+        let known: RelationType = serde_json::from_str(r#""sequel""#).unwrap();
+        assert_eq!(known, RelationType::Sequel);
+
+        let unknown_adaptation: RelationType = serde_json::from_str(r#""adaptation""#).unwrap();
+        assert_eq!(unknown_adaptation, RelationType::Unknown);
+
+        let unknown_future: RelationType = serde_json::from_str(r#""some_new_relation""#).unwrap();
+        assert_eq!(unknown_future, RelationType::Unknown);
+    }
+
+    #[test]
+    fn node_and_main_picture_accept_missing_optional_fields() {
+        let node_no_pic: Node =
+            serde_json::from_str(r#"{"id": 42, "title": "No Picture"}"#).unwrap();
+        assert_eq!(node_no_pic.id, 42);
+        assert!(node_no_pic.main_picture.is_none());
+
+        let node_no_large: Node = serde_json::from_str(
+            r#"{"id": 43, "title": "Medium Only", "main_picture": {"medium": "https://img/m.jpg"}}"#,
+        )
+        .unwrap();
+        let pic = node_no_large.main_picture.unwrap();
+        assert_eq!(pic.medium, "https://img/m.jpg");
+        assert_eq!(pic.large, None);
+    }
+
+    #[test]
+    fn openai_message_accepts_null_and_missing_content() {
+        let null_msg: Message =
+            serde_json::from_str(r#"{"role": "assistant", "content": null}"#).unwrap();
+        assert_eq!(null_msg.content, None);
+
+        let missing_msg: Message = serde_json::from_str(r#"{"role": "assistant"}"#).unwrap();
+        assert_eq!(missing_msg.content, None);
+
+        let some_msg: Message =
+            serde_json::from_str(r#"{"role": "assistant", "content": "hello"}"#).unwrap();
+        assert_eq!(some_msg.content.as_deref(), Some("hello"));
+    }
+
+    #[test]
+    fn parse_link_ignores_domain_without_id_segment() {
+        assert_eq!(parse_link("https://myanimelist.net/"), None);
+        assert_eq!(parse_link("https://example.com/anime/123"), None);
     }
 }
