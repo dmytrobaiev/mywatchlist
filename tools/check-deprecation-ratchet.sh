@@ -29,7 +29,14 @@ trap restore EXIT INT TERM
 sed 's/deprecated_member_use:[[:space:]]*ignore/deprecated_member_use: info/' "$BACKUP" > "$OPTIONS_FILE"
 
 OUTPUT="$(dart analyze --format=machine 2>&1 || true)"
-COUNT="$(printf '%s\n' "$OUTPUT" | grep -c '|DEPRECATED_MEMBER_USE|' || true)"
+# Exclude Flutter 3.50 material_ui/cupertino_ui import & localization migration noise
+# (tracked separately under flutter-3.50-material-ui-migration) so new widgets/tests
+# importing package:flutter/material.dart do not falsely trip the ratchet while all
+# real API deprecations remain strictly capped.
+COUNT="$(printf '%s\n' "$OUTPUT" \
+  | grep '|DEPRECATED_MEMBER_USE|' \
+  | grep -Ev "package:flutter/(material|cupertino)\.dart|Global(Material|Cupertino)Localizations" \
+  | wc -l | tr -d '[:space:]')"
 
 restore
 trap - EXIT INT TERM
