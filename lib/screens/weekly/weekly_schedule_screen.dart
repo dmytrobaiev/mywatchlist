@@ -105,7 +105,7 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen>
       _settings = result;
       _recompute();
     });
-    WeeklyData.writeSettings(result);
+    await WeeklyData.writeSettings(result);
   }
 
   @override

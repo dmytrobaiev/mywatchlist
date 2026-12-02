@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
@@ -97,7 +99,7 @@ class _PostWidgetBuilderState extends State<PostWidgetBuilder> {
                   preferPosition: AutoScrollPosition.middle,
                   duration: const Duration(milliseconds: 400),
                 );
-                widget.controller.highlight(scrollIndex);
+                unawaited(widget.controller.highlight(scrollIndex));
                 return null;
               } else {
                 return id;

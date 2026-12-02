@@ -145,7 +145,9 @@ class MalAuthV2 {
       if (webSession && context != null && context.mounted) {
         return await _webViewAuthAndroid(url, codeChallenge, context, allowBrowser: false);
       }
-      final launched = await _mobileAuthAndroid(authUri, codeChallenge, context);
+      final launched = context != null && context.mounted
+          ? await _mobileAuthAndroid(authUri, codeChallenge, context)
+          : await _mobileAuthAndroid(authUri, codeChallenge, null);
       if (launched) return true;
       if (context != null && context.mounted) {
         return await _webViewAuthAndroid(url, codeChallenge, context, allowBrowser: true);
@@ -162,7 +164,7 @@ class MalAuthV2 {
   /// Desktop authentication using flutter_web_auth_2
   Future<bool> _desktopAuth(String url, String codeChallenge) async {
     try {
-      print('Starting OAuth with flutter_web_auth_2 for desktop');
+      if (kDebugMode) debugPrint('Starting OAuth with flutter_web_auth_2 for desktop');
 
       final result = await FlutterWebAuth2.authenticate(
         url: url,
@@ -178,12 +180,12 @@ class MalAuthV2 {
       if (code != null) {
         return await _exchangeCodeForToken(code, codeChallenge);
       } else {
-        print('No code received from OAuth callback');
+        if (kDebugMode) debugPrint('No code received from OAuth callback');
         _endWithoutSignIn();
         return false;
       }
     } catch (e) {
-      print('OAuth error on desktop: $e');
+      if (kDebugMode) debugPrint('OAuth error on desktop: $e');
       _endWithoutSignIn();
       return false;
     }
@@ -264,7 +266,7 @@ class MalAuthV2 {
       return true;
     } catch (e) {
       _cancelResumeReset();
-      print('Custom Tabs error: $e');
+      if (kDebugMode) debugPrint('Custom Tabs error: $e');
       return false;
     }
   }
@@ -285,7 +287,7 @@ class MalAuthV2 {
       }
       return false;
     } catch (e) {
-      print('Fallback auth error: $e');
+      if (kDebugMode) debugPrint('Fallback auth error: $e');
       _endWithoutSignIn();
       return false;
     }

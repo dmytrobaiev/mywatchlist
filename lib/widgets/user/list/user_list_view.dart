@@ -98,7 +98,7 @@ class _UserListViewState extends State<UserListView> with SingleTickerProviderSt
   }
 
   Future<void> _init() async {
-    _cache.ensureLoaded();
+    unawaited(_cache.ensureLoaded().catchError((Object _) {}));
     _cache.bindOwner(_adapter.tracker, _adapter.owner);
     final tracker = _adapter.tracker;
     final results = await Future.wait([
@@ -119,7 +119,7 @@ class _UserListViewState extends State<UserListView> with SingleTickerProviderSt
     _category = widget.categories.contains(wanted) ? wanted : widget.categories.first;
     _tabs.index = _initialTab(_category);
     setState(() => _ready = true);
-    _loadCounts(_category);
+    unawaited(_loadCounts(_category).catchError((Object _) {}));
   }
 
   /// Tab of [category] at opening: the preference when set, else the last one.

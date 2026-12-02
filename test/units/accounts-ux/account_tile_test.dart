@@ -82,7 +82,7 @@ void main() {
   });
 
   testWidgets('the logout dialog is translated and answers a bool', (tester) async {
-    LanguageBloc.apply('fr_FR');
+    await LanguageBloc.apply('fr_FR');
     addTearDown(() => LanguageBloc.apply('en'));
     bool? answer;
     await pumpInApp(

@@ -271,14 +271,15 @@ class UserManager with ChangeNotifier {
 
   /// Debug info
   void printDebugInfo() {
-    print('=== UserManager Debug Info ===');
-    print('Current Tracker: $_currentTracker');
-    print('MAL Authenticated: ${isAuthenticated(AccountType.myanimelist)}');
-    print('AniList Authenticated: ${isAuthenticated(AccountType.anilist)}');
-    print('Kitsu Authenticated: ${isAuthenticated(AccountType.kitsu)}');
-    print('Simkl Authenticated: ${isAuthenticated(AccountType.simkl)}');
-    print('Authenticated Trackers: $authenticatedTrackers');
-    print('Has Any Auth: $hasAnyAuthentication');
-    print('==============================');
+    if (!kDebugMode) return;
+    debugPrint('=== UserManager Debug Info ===');
+    debugPrint('Current Tracker: $_currentTracker');
+    debugPrint('MAL Authenticated: ${isAuthenticated(AccountType.myanimelist)}');
+    debugPrint('AniList Authenticated: ${isAuthenticated(AccountType.anilist)}');
+    debugPrint('Kitsu Authenticated: ${isAuthenticated(AccountType.kitsu)}');
+    debugPrint('Simkl Authenticated: ${isAuthenticated(AccountType.simkl)}');
+    debugPrint('Authenticated Trackers: $authenticatedTrackers');
+    debugPrint('Has Any Auth: $hasAnyAuthentication');
+    debugPrint('==============================');
   }
 }

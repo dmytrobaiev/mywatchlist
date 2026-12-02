@@ -36,7 +36,7 @@ class SidebarBackgroundManager {
     final path = await _pickAndSave(
       prefix: 'sidebar_bg',
       compress: compress,
-      context: context,
+      context: context != null && context.mounted ? context : null,
     );
     if (path == null) return null;
     await prefs.setString(keySidebarImagePath, path);

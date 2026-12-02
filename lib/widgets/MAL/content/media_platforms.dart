@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:mwl_commons/mwl_commons.dart' show LiveChartEpisode;
-import 'package:mwl_commons/src/model/html/anime_detailed_html.dart';
+import 'package:mwl_commons/mwl_commons.dart' show LinkType, LiveChartEpisode;
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/custombutton.dart';
 
-export 'package:mwl_commons/src/model/html/anime_detailed_html.dart' show LinkType;
+export 'package:mwl_commons/mwl_commons.dart' show LinkType;
 
 class AnimeLink {
   final String name;

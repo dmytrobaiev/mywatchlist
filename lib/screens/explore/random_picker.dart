@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/explore/explore_data.dart';
@@ -92,7 +94,7 @@ Future<void> pickRandom(BuildContext context, String category, RandomSource sour
       ? (isAnime ? S.current.Loading_Random_Anime : S.current.Loading_Random_Manga)
       : S.current.Explore_Picking_From(listName);
 
-  showDialog<void>(
+  unawaited(showDialog<void>(
     context: context,
     barrierDismissible: false,
     useRootNavigator: true,
@@ -108,7 +110,7 @@ Future<void> pickRandom(BuildContext context, String category, RandomSource sour
         ),
       ),
     ),
-  );
+  ));
 
   int? id;
   String? error;

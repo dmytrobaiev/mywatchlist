@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -89,7 +91,7 @@ class _AnilistNotificationsPageState extends State<AnilistNotificationsPage> {
           _unreadSince = page.unreadSince;
         }
       });
-      if (group == AnilistNotificationGroup.all && !_markedRead) _markRead();
+      if (group == AnilistNotificationGroup.all && !_markedRead) unawaited(_markRead());
     } catch (e) {
       if (mounted) setState(() => st.error = e);
     } finally {

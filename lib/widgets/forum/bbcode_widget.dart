@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
@@ -67,11 +69,11 @@ class BbcodeWidget extends StatelessWidget {
         if (animeMatch != null) {
           final id = int.tryParse(animeMatch.group(1)!);
           if (id != null) {
-            gotoPage(
+            unawaited(gotoPage(
               context: context,
               newPage: ContentDetailedScreen(
                   node: null, category: 'anime', id: id),
-            );
+            ));
             return true;
           }
         }
@@ -80,11 +82,11 @@ class BbcodeWidget extends StatelessWidget {
         if (mangaMatch != null) {
           final id = int.tryParse(mangaMatch.group(1)!);
           if (id != null) {
-            gotoPage(
+            unawaited(gotoPage(
               context: context,
               newPage: ContentDetailedScreen(
                   node: null, category: 'manga', id: id),
-            );
+            ));
             return true;
           }
         }
@@ -93,10 +95,10 @@ class BbcodeWidget extends StatelessWidget {
         if (charMatch != null) {
           final id = int.tryParse(charMatch.group(1)!);
           if (id != null) {
-            gotoPage(
+            unawaited(gotoPage(
               context: context,
               newPage: CharacterScreen(id: id, category: 'character'),
-            );
+            ));
             return true;
           }
         }
@@ -105,10 +107,10 @@ class BbcodeWidget extends StatelessWidget {
         if (personMatch != null) {
           final id = int.tryParse(personMatch.group(1)!);
           if (id != null) {
-            gotoPage(
+            unawaited(gotoPage(
               context: context,
               newPage: CharacterScreen(id: id, category: 'person'),
-            );
+            ));
             return true;
           }
         }

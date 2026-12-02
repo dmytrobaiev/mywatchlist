@@ -11,7 +11,7 @@ import 'package:mywatchlist/services/api/MAL/models/mal_user_search.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/html_parsers.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
-import 'package:html/parser.dart' as htmlParser;
+import 'package:html/parser.dart' as html_parser;
 
 class MalUser {
   static const String userBaseEndPoint = Constants.maluserBaseEndPoint;
@@ -172,7 +172,7 @@ class MalUser {
       final response = await http.get(Uri.parse(url));
 
       if (response.statusCode == 200) {
-        final document = htmlParser.parse(response.body);
+        final document = html_parser.parse(response.body);
         return HtmlParsers.parseUserSearch(document);
       }
     } catch (e) {

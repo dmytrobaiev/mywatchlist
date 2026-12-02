@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -133,9 +134,9 @@ Future<void> saveImageBytes(Uint8List bytes) async {
     var newPath = '$path/$fileName';
     File file = File(newPath);
     await file.writeAsBytes(bytes);
-    showToast(S.current.Image_Saved);
+    unawaited(showToast(S.current.Image_Saved));
   } catch (e) {
-    showToast(S.current.Image_Save_Failed);
+    unawaited(showToast(S.current.Image_Save_Failed));
   }
 }
 
@@ -146,9 +147,9 @@ void saveImage(String url) async {
     var fileName = _getFileName(url);
     var destPath = '${await _getSavePath()}/$fileName';
     await file.copy(destPath);
-    showToast(S.current.Image_Saved);
+    unawaited(showToast(S.current.Image_Saved));
   } catch (e) {
-    showToast(S.current.Image_Save_Failed);
+    unawaited(showToast(S.current.Image_Save_Failed));
   }
 }
 
@@ -157,9 +158,9 @@ void shareImage(String url) async {
   try {
     var path = await downloadImage(url);
     XFile file = XFile(path);
-    Share.shareXFiles([file], text: S.current.Image_Share_Text);
+    await Share.shareXFiles([file], text: S.current.Image_Share_Text);
   } catch (e) {
-    showToast(S.current.Image_Share_Failed);
+    unawaited(showToast(S.current.Image_Share_Failed));
   }
 }
 

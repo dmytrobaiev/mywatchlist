@@ -85,7 +85,7 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
   }
 
   Future<void> _init() async {
-    _cache.ensureLoaded();
+    unawaited(_cache.ensureLoaded().catchError((Object _) {}));
     _cache.bindOwner(AccountType.anilist, _adapter.owner);
     final results = await Future.wait([
       widget.store.readView(AccountType.anilist, 'anime'),
@@ -102,7 +102,7 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
       ListCategory.none => place.category,
     };
     setState(() => _ready = true);
-    _loadSections(_category);
+    unawaited(_loadSections(_category).catchError((Object _) {}));
   }
 
   // Sections ------------------------------------------------------------------

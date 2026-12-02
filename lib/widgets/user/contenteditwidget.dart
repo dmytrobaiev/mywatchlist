@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -442,7 +444,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         multiline: false,
         hint: S.current.Edit_Tags_Hint);
     if (text == null || textToTags(text) == textToTags(initial)) return;
-    _send(EditField.tags, EntryPatch(tags: textToTags(text)));
+    await _send(EditField.tags, EntryPatch(tags: textToTags(text)));
   }
 
   Future<void> _delete() async {
@@ -539,7 +541,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           actionLabel: S.current.Settings_Accounts_Manage,
           onAction: () async {
             await AppRoutes.openManageAccounts(context);
-            if (mounted) _load();
+            if (mounted) unawaited(_load().catchError((Object _) {}));
           },
         );
       case _Phase.sessionExpired:
@@ -550,7 +552,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           actionLabel: S.current.Shell_Sign_In_Again,
           onAction: () async {
             await AppRoutes.signInAgain(context, AccountType.myanimelist);
-            if (mounted) _load();
+            if (mounted) unawaited(_load().catchError((Object _) {}));
           },
           onRetry: _load,
         );

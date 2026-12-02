@@ -53,14 +53,18 @@ class SelectButton<T> extends StatelessWidget {
   });
 
   Future<void> _open(BuildContext context) async {
-    final T? picked = switch (mode) {
-      SelectMode.sheet => await showSelectSheet<T>(context, options: options, selected: selected, title: title),
-      SelectMode.top => await showTopSheet<T>(
+    final T? picked;
+    switch (mode) {
+      case SelectMode.sheet:
+        picked = await showSelectSheet<T>(context, options: options, selected: selected, title: title);
+      case SelectMode.top:
+        picked = await showTopSheet<T>(
           context: context,
           child: TopSelectSheet<T>(options: options, selected: selected, title: title),
-        ),
-      SelectMode.menu => null,
-    };
+        );
+      case SelectMode.menu:
+        picked = null;
+    }
     if (picked != null && picked != selected) onChanged(picked);
   }
 

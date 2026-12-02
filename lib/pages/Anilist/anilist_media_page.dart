@@ -258,7 +258,7 @@ class AnilistMediaPageState extends State<AnilistMediaPage> with SingleTickerPro
       _recommendations?.dispose();
       _recommendations = null;
     });
-    _pagerOf(AnilistMediaTab.relations)?.loadMore();
+    unawaited(_pagerOf(AnilistMediaTab.relations)?.loadMore());
   }
 
   void _setLanguage(String language) {

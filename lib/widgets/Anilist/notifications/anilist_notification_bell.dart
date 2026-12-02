@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_notifications_page.dart' show openAnilistNotifications;
@@ -44,7 +46,7 @@ class _AnilistNotificationBellState extends State<AnilistNotificationBell>
   Future<void> _open() async {
     if (widget.onOpen != null) return widget.onOpen!();
     await openAnilistNotifications(context);
-    if (mounted) _unread.refresh(force: true);
+    if (mounted) unawaited(_unread.refresh(force: true).catchError((Object _) {}));
   }
 
   @override

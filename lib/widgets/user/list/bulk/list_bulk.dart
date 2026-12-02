@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
@@ -364,7 +366,7 @@ Future<BulkResult> runBulkWithProgress(
   final progress = ValueNotifier<int>(0);
   final navigator = Navigator.of(context, rootNavigator: true);
   final messenger = ScaffoldMessenger.maybeOf(context);
-  showDialog<void>(
+  unawaited(showDialog<void>(
     context: context,
     barrierDismissible: false,
     useRootNavigator: true,
@@ -385,7 +387,7 @@ Future<BulkResult> runBulkWithProgress(
         ),
       ),
     ),
-  );
+  ));
   final result = await work((done) => progress.value = done);
   navigator.pop();
   progress.dispose();

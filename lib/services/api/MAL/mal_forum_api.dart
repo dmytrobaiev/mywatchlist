@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:html/parser.dart' as htmlParser;
+import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
@@ -137,4 +137,4 @@ class MalForumApi {
 
 /// Top-level so `compute` can run it on a background isolate.
 Map<String, dynamic> _parseForumTopicsPage(String body) =>
-    HtmlParsers.parseForumTopicsHtml(htmlParser.parse(body));
+    HtmlParsers.parseForumTopicsHtml(html_parser.parse(body));

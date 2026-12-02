@@ -361,8 +361,10 @@ class UserSimkl with ChangeNotifier {
     profileImage = null;
     status = AuthStatus.UNAUTHENTICATED;
     AccountManager().clear();
-    _clearPreferences();
     notifyListeners(); //Notifiez les widgets en écoute
+    try {
+      await _clearPreferences();
+    } catch (_) {}
   }
 
   Future<void> _clearPreferences() async {

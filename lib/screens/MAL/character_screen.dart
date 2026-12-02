@@ -392,7 +392,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
         _voices = List.of(profile.section(_SectionId.voiceRoles)?.entries ??
             const <_Entry>[]);
       });
-      _loadPictures(profile.image);
+      unawaited(_loadPictures(profile.image));
     } catch (e) {
       debugPrint('Character page failed: $e');
       if (mounted) setState(() => _failed = true);
@@ -520,11 +520,11 @@ class _CharacterScreenState extends State<CharacterScreen> {
     _sortProgress.value = null;
     _applySort();
     if (problem != null) {
-      showToast(problem);
+      unawaited(showToast(problem));
     } else if (complete) {
-      showToast(S.current.Fch_Sorting_Done);
+      unawaited(showToast(S.current.Fch_Sorting_Done));
     } else {
-      showToast(S.current.Fch_Sort_Failed);
+      unawaited(showToast(S.current.Fch_Sort_Failed));
     }
   }
 

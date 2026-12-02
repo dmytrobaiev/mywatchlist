@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -162,7 +164,7 @@ class _InterestStackDetailScreenState extends State<InterestStackDetailScreen> {
       });
       // Non-blocking enrichment for MAL sidebar tabs (Similar & MyAnimeList stacks)
       // and entry scores/genres/members if MwlApi responds.
-      _enrichFromMwl(stackId);
+      unawaited(_enrichFromMwl(stackId));
       return;
     }
 

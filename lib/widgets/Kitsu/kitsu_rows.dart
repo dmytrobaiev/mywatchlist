@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart';
@@ -365,7 +367,7 @@ class _KitsuQuickUpdateRowState extends State<KitsuQuickUpdateRow> {
       service: _service,
     );
     if (result == null || !mounted) return;
-    _load();
+    unawaited(_load().catchError((Object _) {}));
   }
 
   void _openUnit(KitsuMyEntry e) {

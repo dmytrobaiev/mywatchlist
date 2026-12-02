@@ -152,8 +152,8 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
         score: content.mean ?? 0.0,
         members: content.numListUsers ?? 0,
       ));
-      _loadNextEpisode(content.status);
-      _loadFeatured(content.title);
+      unawaited(_loadNextEpisode(content.status));
+      unawaited(_loadFeatured(content.title));
     } catch (e) {
       debugPrint('Error loading MAL details for $_id: $e');
       if (!mounted) return;

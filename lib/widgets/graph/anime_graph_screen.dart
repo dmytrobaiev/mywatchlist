@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -372,9 +374,9 @@ class _AnimeGraphScreenState extends State<AnimeGraphScreen>
     if (!mounted) return;
     setState(() => _sharing = false);
     if (save) {
-      showToast(ok ? S.current.Rg_Saved : S.current.Rg_Save_Failed);
+      unawaited(showToast(ok ? S.current.Rg_Saved : S.current.Rg_Save_Failed));
     } else if (!ok) {
-      showToast(S.current.Rg_Share_Failed);
+      unawaited(showToast(S.current.Rg_Share_Failed));
     }
   }
 

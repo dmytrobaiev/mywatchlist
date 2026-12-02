@@ -65,7 +65,7 @@ class CacheManager {
   }
 
   Future<void> setValue(String key, String value) async {
-    (pref ?? await SharedPreferences.getInstance()).setString(key, value);
+    await (pref ?? await SharedPreferences.getInstance()).setString(key, value);
   }
 
   Future<String?> getValueForService(String serviceName, String key) async {
@@ -111,7 +111,7 @@ class CacheManager {
 
   Future<void> setValueForService(
       String serviceName, String key, String value) async {
-    setValue("$serviceName - $key", value);
+    await setValue("$serviceName - $key", value);
   }
 
   Future<String?> getUserImage(String? username) async {
@@ -147,7 +147,7 @@ class CacheManager {
   Future<bool> isFirstTime(String key) async {
     final value = await getValue(key);
     if (value == null) {
-      setValue(key, "true");
+      await setValue(key, "true");
       return true;
     }
     return false;

@@ -255,7 +255,7 @@ void main() {
     }
 
     testWidgets('mode labels are translated and keep their full size', (tester) async {
-      LanguageBloc.apply('fr_FR');
+      await LanguageBloc.apply('fr_FR');
       addTearDown(() => LanguageBloc.apply('en'));
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3; // 360 dp wide, a small phone

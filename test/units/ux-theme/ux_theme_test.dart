@@ -19,7 +19,7 @@ Future<ThemeBloc> _loaded() async {
 
 void main() {
   testWidgets('no accent caption, no preview card, background title on one line', (tester) async {
-    LanguageBloc.apply('en');
+    await LanguageBloc.apply('en');
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);

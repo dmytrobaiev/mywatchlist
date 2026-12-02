@@ -1,13 +1,14 @@
 import 'dart:convert';
 import 'dart:io' show HttpClient;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:mywatchlist/services/auth/retry_policy.dart';
 
+// ignore: constant_identifier_names
 enum AuthStatus { UNAUTHENTICATED, AUTHENTICATED, INPROGRESS }
 
 /// Abstract base class for all user types (MAL, AniList, Kitsu, Simkl)
@@ -47,13 +48,11 @@ abstract class BaseUser<T> with ChangeNotifier {
 
   /// Set user info (username and profile image)
   void setUserInfo(String name, String image) {
-    print('📝 setUserInfo called - name: $name, image: $image');
+    if (kDebugMode) debugPrint('setUserInfo called - name: $name');
     username = name;
     profileImage = image;
-    print('✅ setUserInfo assigned - username: $username, profileImage: $profileImage');
     _saveUserInfo();
     notifyListeners();
-    print('🔔 setUserInfo notified listeners');
   }
 
   /// Set authentication status

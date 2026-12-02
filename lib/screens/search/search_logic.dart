@@ -131,7 +131,7 @@ extension _SearchLogic on _GeneralSearchScreenState {
           Navigator.of(context)
               .pushReplacement(MaterialPageRoute(builder: (_) => target));
         } else {
-          AppRoutes.push(context, target);
+          unawaited(AppRoutes.push(context, target));
         }
         return;
       }
@@ -156,7 +156,9 @@ extension _SearchLogic on _GeneralSearchScreenState {
     _suggestToken++;
     _suggestions.value = SuggestionState.idle;
     _focusNode.unfocus();
-    if (query.isNotEmpty && preset == null) _history.addQuery(query);
+    if (query.isNotEmpty && preset == null) {
+      unawaited(_history.addQuery(query).catchError((Object _) {}));
+    }
 
     final request = SearchRequest(category: effectiveCategory, query: requestQuery, filters: effectiveFilters);
     final token = ++_searchToken;

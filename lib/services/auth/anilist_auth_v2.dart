@@ -47,7 +47,7 @@ class AnilistAuthV2 {
       final success = await _oAuthSignIn(context: context);
       return success;
     } catch (e) {
-      print('AniList sign-in error: $e');
+      if (kDebugMode) debugPrint('AniList sign-in error: $e');
       UserAnilistV2.instance.setStatus(AuthStatus.UNAUTHENTICATED);
       UserAnilistV2.instance.notifyAccountChange();
       return false;
@@ -73,7 +73,10 @@ class AnilistAuthV2 {
     }
     // Use Custom Tabs for Android
     else if (!kIsWeb && Platform.isAndroid) {
-      return await _mobileAuthAndroid(url, state, context);
+      if (context != null && context.mounted) {
+        return await _mobileAuthAndroid(url, state, context);
+      }
+      return await _mobileAuthAndroid(url, state, null);
     }
     // Use WebView for iOS or fallback
     else {
@@ -84,7 +87,7 @@ class AnilistAuthV2 {
   /// Desktop authentication using flutter_web_auth_2
   Future<bool> _desktopAuth(String url, String state) async {
     try {
-      print('Starting AniList OAuth with flutter_web_auth_2 for desktop');
+      if (kDebugMode) debugPrint('Starting AniList OAuth with flutter_web_auth_2 for desktop');
 
       final result = await FlutterWebAuth2.authenticate(
         url: url,
@@ -94,20 +97,20 @@ class AnilistAuthV2 {
         ),
       );
 
-      print('AniList OAuth callback received: $result');
       final uri = Uri.parse(result);
       final code = uri.queryParameters['code'];
+      if (kDebugMode) debugPrint('AniList OAuth callback received (hasCode=${code != null})');
 
       if (code != null) {
         return await _exchangeCodeForToken(code, state);
       } else {
-        print('No code received from AniList OAuth callback');
+        if (kDebugMode) debugPrint('No code received from AniList OAuth callback');
         UserAnilistV2.instance.setStatus(AuthStatus.UNAUTHENTICATED);
         UserAnilistV2.instance.notifyAccountChange();
         return false;
       }
     } catch (e) {
-      print('AniList OAuth error on desktop: $e');
+      if (kDebugMode) debugPrint('AniList OAuth error on desktop: $e');
       UserAnilistV2.instance.setStatus(AuthStatus.UNAUTHENTICATED);
       UserAnilistV2.instance.notifyAccountChange();
       return false;
@@ -148,7 +151,7 @@ class AnilistAuthV2 {
       // The callback will be handled by app_links
       return true;
     } catch (e) {
-      print('AniList Custom Tabs error: $e');
+      if (kDebugMode) debugPrint('AniList Custom Tabs error: $e');
       UserAnilistV2.instance.setStatus(AuthStatus.UNAUTHENTICATED);
       UserAnilistV2.instance.notifyAccountChange();
       return false;
@@ -171,7 +174,7 @@ class AnilistAuthV2 {
       }
       return false;
     } catch (e) {
-      print('AniList fallback auth error: $e');
+      if (kDebugMode) debugPrint('AniList fallback auth error: $e');
       UserAnilistV2.instance.setStatus(AuthStatus.UNAUTHENTICATED);
       UserAnilistV2.instance.notifyAccountChange();
       return false;
@@ -209,7 +212,7 @@ class AnilistAuthV2 {
           final userProfile = await AnilistUser().getUserInfo();
           UserAnilistV2.instance.setUserInfo(userProfile.name, userProfile.avatarUrl);
         } catch (e) {
-          print('Failed to fetch AniList user profile: $e');
+          if (kDebugMode) debugPrint('Failed to fetch AniList user profile: $e');
         }
 
         // Clear cached state
@@ -217,13 +220,13 @@ class AnilistAuthV2 {
 
         return true;
       } else {
-        print('AniList token exchange failed: ${response.statusCode} - ${response.body}');
+        if (kDebugMode) debugPrint('AniList token exchange failed: HTTP ${response.statusCode}');
         UserAnilistV2.instance.setStatus(AuthStatus.UNAUTHENTICATED);
         UserAnilistV2.instance.notifyAccountChange();
         return false;
       }
     } catch (e) {
-      print('Error exchanging AniList code for token: $e');
+      if (kDebugMode) debugPrint('Error exchanging AniList code for token: $e');
       UserAnilistV2.instance.setStatus(AuthStatus.UNAUTHENTICATED);
       UserAnilistV2.instance.notifyAccountChange();
       return false;

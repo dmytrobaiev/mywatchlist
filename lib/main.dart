@@ -3,7 +3,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -236,49 +236,41 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
   /// Based on the callback host (myanimelist-callback, anilist-callback, simkl-callback)
   /// Uses new V2 Auth classes with UserManager architecture
   Future<void> _handleOAuthCallback(Uri uri) async {
-    print('🔗 OAuth callback received: ${uri.toString()}');
-    print('   Host: ${uri.host}');
-    print('   Code: ${uri.queryParameters['code']?.substring(0, 10)}...');
+    if (kDebugMode) {
+      debugPrint('OAuth callback received (host=${uri.host})');
+    }
 
     // Route based on callback host
     switch (uri.host) {
       case 'myanimelist-callback':
-        print('✅ Routing to MAL auth handler (V2)');
+        if (kDebugMode) debugPrint('Routing to MAL auth handler (V2)');
         final malAuth = MalAuthV2();
         final success = await malAuth.checkIfSignIn(uri);
-        if (success) {
-          print('   ✅ MAL authentication successful');
-          // UserMalV2 is already updated via setAuthResponse
-          // UserManager listeners will propagate the change
-        } else {
-          print('   ❌ MAL authentication failed');
+        if (kDebugMode) {
+          debugPrint(success ? 'MAL authentication successful' : 'MAL authentication failed');
         }
         break;
 
       case 'anilist-callback':
-        print('✅ Routing to AniList auth handler (V2)');
+        if (kDebugMode) debugPrint('Routing to AniList auth handler (V2)');
         final anilistAuth = AnilistAuthV2();
         final success = await anilistAuth.checkIfSignIn(uri);
-        if (success) {
-          print('   ✅ AniList authentication successful');
-        } else {
-          print('   ❌ AniList authentication failed');
+        if (kDebugMode) {
+          debugPrint(success ? 'AniList authentication successful' : 'AniList authentication failed');
         }
         break;
 
       case 'simkl-callback':
-        print('✅ Routing to Simkl auth handler (V2)');
+        if (kDebugMode) debugPrint('Routing to Simkl auth handler (V2)');
         final simklAuth = SimklAuthV2();
         final success = await simklAuth.checkIfSignIn(uri);
-        if (success) {
-          print('   ✅ Simkl authentication successful');
-        } else {
-          print('   ❌ Simkl authentication failed');
+        if (kDebugMode) {
+          debugPrint(success ? 'Simkl authentication successful' : 'Simkl authentication failed');
         }
         break;
 
       default:
-        print('❌ Unknown callback host: ${uri.host}');
+        if (kDebugMode) debugPrint('Unknown callback host: ${uri.host}');
     }
   }
 

@@ -5,6 +5,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:html/parser.dart' as parser;
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:mywatchlist/constants/constants.dart';
@@ -1014,7 +1015,7 @@ class MalApi {
         }
       }
     } catch (e) {
-      print('Error getting airing date: $e');
+      if (kDebugMode) debugPrint('Error getting airing date: $e');
     }
     return null;
   }
@@ -1222,7 +1223,7 @@ class MalApi {
 
     if (maxEpisodes != null && maxEpisodes > 0) {
       if (totalEpisodes > maxEpisodes) {
-        Fluttertoast.showToast(msg: "Maximum reached!");
+        unawaited(Fluttertoast.showToast(msg: "Maximum reached!"));
         return null;
       }
       if (totalEpisodes == maxEpisodes) {

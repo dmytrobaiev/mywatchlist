@@ -100,7 +100,12 @@ class SimklAuthV2 {
 
   Future<bool> _oAuthSignIn({BuildContext? context}) async {
     final url = await startFlow();
-    if (!kIsWeb && Platform.isAndroid) return _androidAuth(url, context);
+    if (!kIsWeb && Platform.isAndroid) {
+      if (context != null && context.mounted) {
+        return _androidAuth(url, context);
+      }
+      return _androidAuth(url, null);
+    }
     // Desktop: system browser; iOS and the rest: the platform's web auth session.
     final result = await FlutterWebAuth2.authenticate(
       url: url.toString(),

@@ -211,7 +211,7 @@ class _KitsuHomePageState extends State<KitsuHomePage> {
   }
 }
 
-/// "Trending in <category>" for two of the categories the user marked as favourite on Kitsu,
+/// "Trending in `<category>`" for two of the categories the user marked as favourite on Kitsu,
 /// drawn at random once per load as the site's explore page does. Nothing when there are none.
 class _FavouriteCategoryRows extends StatelessWidget {
   final double cardWidth;

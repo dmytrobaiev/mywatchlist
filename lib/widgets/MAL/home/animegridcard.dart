@@ -1150,8 +1150,8 @@ class NodeStatusValue {
         ListStatusCache.instance.statusOf(node.id, category: category ?? 'anime'));
   }
 
-  NodeStatusValue.fromString(String _status) {
-    setDynStatus(_status);
+  NodeStatusValue.fromString(String status) {
+    setDynStatus(status);
   }
 
   void setDynStatus(String? dynStatus) {

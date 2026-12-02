@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType, HomePageTileSize, getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -48,7 +50,7 @@ class _KitsuExplorePageState extends State<KitsuExplorePage> {
     if (!mounted) return;
     setState(() => _picking = false);
     if (pick != null) {
-      openKitsuMedia(context, pick);
+      unawaited(openKitsuMedia(context, pick));
       return;
     }
     final s = S.current;

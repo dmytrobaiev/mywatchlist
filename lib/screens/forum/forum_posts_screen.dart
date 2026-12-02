@@ -117,7 +117,7 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> {
     }
     if (!mounted) return;
     _pageIndex = index;
-    _fetchTopicData();
+    await _fetchTopicData();
   }
 
   void _changeSort(bool newestFirst) {

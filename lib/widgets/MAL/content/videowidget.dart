@@ -380,7 +380,9 @@ class _VideosWidgetState extends State<VideosWidget> {
     try {
       text = text?.substring(text.indexOf('"') + 1) ?? '';
       return text.substring(0, text.indexOf('"'));
-    } catch (e) {}
+    } catch (_) {
+      // Missing or unmatched quotes in the song title; fall back to null.
+    }
     return null;
   }
 }

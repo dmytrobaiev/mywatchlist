@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
@@ -115,7 +116,7 @@ Future<bool> launchWebView(String url, {BuildContext? context, bool external = t
       debugPrint('launchWebView($url) failed: $e');
     }
   }
-  if (!opened) showToast('${S.current.Couldn_Launch} $url');
+  if (!opened) unawaited(showToast('${S.current.Couldn_Launch} $url'));
   return opened;
 }
 
@@ -127,7 +128,7 @@ Future<bool> launchWebView(String url, {BuildContext? context, bool external = t
 Future<bool> openInBrowser(BuildContext context, String url) async {
   final uri = Uri.tryParse(url.trim());
   if (uri == null) {
-    showToast('${S.current.Couldn_Launch} $url');
+    unawaited(showToast('${S.current.Couldn_Launch} $url'));
     return false;
   }
   final target = uri.hasScheme
@@ -148,7 +149,7 @@ Future<bool> openInBrowser(BuildContext context, String url) async {
 Future<void> openLink(BuildContext context, String url, {bool confirm = true}) async {
   final uri = Uri.tryParse(url.trim());
   if (uri == null) {
-    showToast('${S.current.Couldn_Launch} $url');
+    unawaited(showToast('${S.current.Couldn_Launch} $url'));
     return;
   }
   final malLink = parseMalLink(uri);

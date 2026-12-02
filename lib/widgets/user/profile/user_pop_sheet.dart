@@ -87,7 +87,7 @@ class _UserPopSheetState extends State<UserPopSheet> {
     setState(() => _busy = false);
     // Cancelling the picker is not an error; the store returns false for it too, so only a
     // saved picture is announced.
-    if (ok) showToast(S.current.Prof_Bg_Set_Done);
+    if (ok) unawaited(showToast(S.current.Prof_Bg_Set_Done));
   }
 
   Future<void> _removeBackground(UserProfileData data) async {
@@ -113,7 +113,7 @@ class _UserPopSheetState extends State<UserPopSheet> {
     final ok = await ProfileBackgroundStore.instance.remove(data.username);
     if (!mounted) return;
     setState(() => _busy = false);
-    showToast(ok ? S.current.Prof_Bg_Removed : S.current.Prof_Bg_Error);
+    unawaited(showToast(ok ? S.current.Prof_Bg_Removed : S.current.Prof_Bg_Error));
   }
 
   void _openFull(UserProfileData data) {
