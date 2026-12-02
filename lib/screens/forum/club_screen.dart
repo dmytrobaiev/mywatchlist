@@ -17,6 +17,7 @@ import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
+import 'package:mywatchlist/widgets/forum/club_html_webview.dart';
 import 'package:mywatchlist/widgets/forum/club_tiles.dart';
 import 'package:mywatchlist/widgets/forum/forum_common.dart';
 
@@ -274,7 +275,10 @@ class _ClubScreenState extends State<ClubScreen> {
         ),
         const SizedBox(height: 16),
         if (info != null && info.isNotEmpty)
-          MalHtmlBody(info, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurface))
+          ClubHtmlWebView(
+            html: info,
+            fallbackStyle: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
+          )
         else
           Text(
             desc != null && desc.isNotEmpty ? desc : S.current.Fc_Club_Info_Empty,

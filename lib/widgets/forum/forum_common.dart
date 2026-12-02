@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
@@ -356,41 +358,199 @@ class ForumStatChip extends StatelessWidget {
   }
 }
 
-final _fontSizeRule = RegExp(r'font-size\s*:\s*[^;]+;');
+final _fontSizeDeclRe = RegExp(
+  r'font-size\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*(%|px|em|rem|pt)\s*(;?)',
+  caseSensitive: false,
+);
 
-/// MAL's HTML (club description, club comments) with tappable pictures and links: a link goes
-/// through [openLink] (in-app screen for MAL pages, else the in-app browser).
+final _spoilerInputRe = RegExp(
+  r'<input\b[^>]*class="[^"]*(?:show_button|hide_button)[^"]*"[^>]*/?>',
+  caseSensitive: false,
+);
+
+/// MAL's HTML (club comments, profile comments, fallback club description) with
+/// inline tappable pictures, interactive spoilers, clamped font sizes and
+/// in-app link handling via [openLink].
 class MalHtmlBody extends StatelessWidget {
   const MalHtmlBody(this.html, {super.key, this.style});
 
   final String html;
   final TextStyle? style;
 
+  /// Clamps inline CSS `font-size` values to the readable 50%..200% range
+  /// (and equivalent px/em/rem/pt bounds) instead of stripping them.
+  @visibleForTesting
+  static String clampFontSizes(String html) {
+    return html.replaceAllMapped(_fontSizeDeclRe, (match) {
+      final raw = double.tryParse(match.group(1) ?? '');
+      final unit = (match.group(2) ?? '').toLowerCase();
+      final semi = match.group(3) ?? '';
+      if (raw == null) return '';
+      switch (unit) {
+        case '%':
+          final clamped = raw.clamp(50.0, 200.0).round();
+          return 'font-size: $clamped%$semi';
+        case 'px':
+          final clamped = raw.clamp(7.0, 28.0).round();
+          return 'font-size: ${clamped}px$semi';
+        case 'em':
+        case 'rem':
+          final clamped = raw.clamp(0.5, 2.0);
+          final formatted = clamped == clamped.roundToDouble()
+              ? clamped.toStringAsFixed(0)
+              : clamped.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '');
+          return 'font-size: $formatted$unit$semi';
+        case 'pt':
+          final clamped = raw.clamp(6.0, 21.0).round();
+          return 'font-size: ${clamped}pt$semi';
+        default:
+          return match.group(0)!;
+      }
+    });
+  }
+
+  static String? _ancestorLinkHref(dynamic element) {
+    dynamic current = element.parent;
+    while (current != null) {
+      if (current.localName == 'a') {
+        final href = current.attributes['href'] as String?;
+        if (href != null && href.trim().isNotEmpty) return href.trim();
+        return '';
+      }
+      current = current.parent;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final maxImageWidth = (MediaQuery.sizeOf(context).width - 48).clamp(160.0, 720.0);
     return HtmlWidget(
-      html.replaceAll(_fontSizeRule, ''),
+      clampFontSizes(html),
       textStyle: style ?? Theme.of(context).textTheme.bodyMedium,
       onTapUrl: (url) {
-        openLink(context, url);
+        unawaited(openLink(context, url));
         return true;
       },
       customWidgetBuilder: (element) {
-        if (element.localName != 'img') return null;
-        final src = element.attributes['src'] ?? element.attributes['data-src'];
-        if (src == null || src.isEmpty) return const SizedBox.shrink();
-        return GestureDetector(
-          onTap: () => zoomInImage(context, src),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+        if (element.localName == 'img') {
+          final src = (element.attributes['src'] ?? element.attributes['data-src'])?.trim();
+          if (src == null || src.isEmpty) return const SizedBox.shrink();
+          final linkHref = _ancestorLinkHref(element);
+          final parsedW = double.tryParse(element.attributes['width']?.trim() ?? '');
+          final parsedH = double.tryParse(element.attributes['height']?.trim() ?? '');
+          final imgW = (parsedW != null && parsedW > 0)
+              ? parsedW.clamp(1.0, maxImageWidth)
+              : null;
+          final imgH = (parsedH != null && parsedH > 0) ? parsedH : null;
+          Widget imageWidget = ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxImageWidth),
             child: AppImage(
               url: src,
-              fit: BoxFit.contain,
+              width: imgW,
+              height: imgH,
+              fit: BoxFit.scaleDown,
+              placeholder: (_) => const SizedBox.shrink(),
               errorWidget: (_) => const SizedBox.shrink(),
             ),
-          ),
-        );
+          );
+          if (linkHref != null) {
+            if (linkHref.isNotEmpty) {
+              imageWidget = GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => unawaited(openLink(context, linkHref)),
+                child: imageWidget,
+              );
+            }
+          } else {
+            imageWidget = GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => zoomInImage(context, src),
+              child: imageWidget,
+            );
+          }
+          return InlineCustomWidget(
+            alignment: PlaceholderAlignment.middle,
+            child: imageWidget,
+          );
+        }
+        if (element.localName == 'div' && element.classes.contains('spoiler')) {
+          final showButton = element.querySelector('.show_button');
+          var label = showButton?.attributes['value']?.trim() ?? '';
+          if (label.toLowerCase().startsWith('show ')) {
+            label = label.substring(5).trim();
+          }
+          if (label.isEmpty) label = S.current.Fc_Spoiler;
+          final contentEl = element.querySelector('.spoiler_content');
+          final innerHtml = (contentEl?.innerHtml ?? element.innerHtml)
+              .replaceAll(_spoilerInputRe, '')
+              .trim();
+          return _MalHtmlSpoiler(
+            label: label,
+            html: innerHtml,
+            style: style,
+          );
+        }
+        return null;
       },
+    );
+  }
+}
+
+class _MalHtmlSpoiler extends StatefulWidget {
+  const _MalHtmlSpoiler({
+    required this.label,
+    required this.html,
+    this.style,
+  });
+
+  final String label;
+  final String html;
+  final TextStyle? style;
+
+  @override
+  State<_MalHtmlSpoiler> createState() => _MalHtmlSpoilerState();
+}
+
+class _MalHtmlSpoilerState extends State<_MalHtmlSpoiler> {
+  bool _revealed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            ),
+            icon: Icon(
+              _revealed ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+              size: 16,
+            ),
+            label: Text(
+              _revealed ? '${S.current.Hide} ${widget.label}' : widget.label,
+              style: const TextStyle(fontSize: 12),
+            ),
+            onPressed: () => setState(() => _revealed = !_revealed),
+          ),
+          if (_revealed)
+            Container(
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: MalHtmlBody(widget.html, style: widget.style),
+            ),
+        ],
+      ),
     );
   }
 }

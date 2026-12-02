@@ -88,11 +88,11 @@ class AnimeCardBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.star_rounded,
-                size: 15, color: AppColors.of(context).score.color),
+                size: 14, color: AppColors.of(context).score.color),
             const SizedBox(width: 3),
             Text(
               score > 0 ? ratingFormat.format(score) : '-',
-              style: const TextStyle(fontSize: 13),
+              style: const TextStyle(fontSize: 11.5),
             ),
           ],
         ),
@@ -138,7 +138,7 @@ class _StatusButton extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 5),
             child: SizedBox(
               height: double.infinity,
               child: Row(
@@ -159,7 +159,7 @@ class _StatusButton extends StatelessWidget {
                         color: foreground,
                       ),
                     ),
-                  const SizedBox(width: 4),
+                  if (hasScore || nsv?.status != null) const SizedBox(width: 4),
                   Icon(Icons.edit, size: 14, color: foreground),
                 ],
               ),

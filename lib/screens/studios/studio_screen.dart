@@ -2,7 +2,7 @@ import 'dart:ui' as ui show ImageByteFormat;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle, Uint8List;
-import 'package:mywatchlist/constants/constants.dart' show gotoPage;
+import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, gotoPage;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
 import 'package:mywatchlist/screens/search/search_tiles.dart'
@@ -13,6 +13,8 @@ import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
+import 'package:mywatchlist/widgets/user/list/user_list_tab.dart'
+    show listGridGaps, listGridPadding;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The page of one studio (MyAnimeList's producer page): its logo in big over a blurred copy,
@@ -386,19 +388,21 @@ class _StudioScreenState extends State<StudioScreen> {
   Widget _grid(BuildContext context, List<StudioAnime> anime,
       {required int columns}) {
     if (anime.isEmpty) return _empty();
-    const spacing = 8.0;
-    final width =
-        (MediaQuery.sizeOf(context).width - 24 - spacing * (columns - 1)) /
-            columns;
+    final gaps = listGridGaps(DisplaySubType.comfortable);
+    final padding = listGridPadding(DisplaySubType.comfortable);
+    final width = (MediaQuery.sizeOf(context).width -
+            padding.horizontal -
+            gaps.column * (columns - 1)) /
+        columns;
     final height = width * 1.5;
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: padding,
       sliver: SliverGrid.builder(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: columns,
           childAspectRatio: width / (height + 36),
-          crossAxisSpacing: spacing,
-          mainAxisSpacing: spacing,
+          crossAxisSpacing: gaps.column,
+          mainAxisSpacing: gaps.row,
         ),
         itemCount: anime.length,
         itemBuilder: (context, i) {
@@ -409,6 +413,7 @@ class _StudioScreenState extends State<StudioScreen> {
             width: width,
             height: height,
             gridHeight: height + 36,
+            horizPadding: 0,
             showMemberCount: true,
             // Score and members on the cover, and the user's list status (edit button).
             showCardBar: true,
