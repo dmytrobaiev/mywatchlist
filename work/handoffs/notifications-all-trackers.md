@@ -5,9 +5,16 @@
 ## Needs done first
 - `tracker-contracts` (Contracts for tracker isolation: tracker-tagged notification payloads, per-tracker preference reads, global notification gate)
 - `prefs-per-tracker` (Tracker settings per tracker (title language, NSFW, list, cards, detail tabs…))
+- `auth-hardening` (OAuth cold-start dedupe, AniList state/TTL, Keystore crash guard, refresh epoch, SessionScopedCaches, sign-out cleanup)
+- `storage-android10` (Android 10+ MediaStore Downloads, ProcessPhoenix-style RestartActivity, backup/storage fixes, Kotlin JUnit tests)
+- `anilist-bugfixes` (AniList season switch, GraphQL HTTP 200 errors, settings cache invalidation, notification dedup/parsing, SessionScopedCaches)
+- `kitsu-simkl-sync-fixes` (Cross-tracker sync REPEATING/Simkl fixes, Simkl V1 fallback & 429 client, Kitsu UTF-8/retry & UI fixes, SessionScopedCaches)
+- `build-hygiene` (Housekeeping: .gitignore, unused root deps, CLAUDE.md, dead restartApp, l10n hardening, changelog.sh, 5 dead files)
 
 ## Owns (may create or edit ONLY these)
 - `lib/services/notifications/notification_service.dart`
+- `lib/services/notifications/notification_planner.dart`
+- `lib/services/notifications/notification_backend.dart`
 - `lib/services/notifications/mal_hub.dart`
 - `lib/services/notifications/anilist_*`
 - `lib/services/notifications/kitsu_*`
@@ -28,7 +35,9 @@ Plus `PROJECT-STATE.md` (rewrite in place, within its cap) and `docs/DECISIONS.m
 - Owner rule 2026-10-29 (memory tracker-account-isolation, docs/DECISIONS.md): switching the active account is switching app; every screen shows the active tracker's own data; tracker settings are per tracker; notifications come from every connected tracker, each with its own switch. Fakes only in tests; never write to the owner's accounts.
 
 ## Known bugs to fix in scope
-- none
+- F-31a [P1] (`lib/services/notifications/notification_gate.dart:23-197`, `notification_payload.dart:83-276`, `notification_service.dart:424,532-541,585,910`, `notification_planner.dart:51`, `notification_backend.dart:159`): Frozen contracts (`NotificationGate`, `TrackerChannel`, `NotificationPayload`) have 0 callers; airing alarms feed from one tracker (`candidateTracker`), cancel all on switch, and always emit legacy MAL `anime:<malId>` payloads & MAL channels. Required fix: Wire `NotificationGate`, `TrackerChannel`, and `NotificationPayload` across `NotificationService`, `NotificationPlanner`, `PluginNotificationBackend`, and `AppRoutes.openFromNotification` so every connected tracker schedules & routes to its own channel/detail page.
+- F-31b [P1] (`lib/services/notifications/notification_service.dart:307-320,344-352`): `_onTrackerChanged()` ignores MAL sign-in (`wasSignedIn == false && signedIn`); `_onListChanged()` ignores adding the first anime to an empty list (`previous.isEmpty`). Required fix: Reschedule on sign-in transitions (`!wasSignedIn && signedIn`) and allow `previous.isEmpty && next.isNotEmpty` in `_onListChanged()`.
+- F-31c [P1] (`lib/services/notifications/mal_hub_poller.dart:200-221,525-530,627`, `mal_hub.dart:232-235,301-323`, `notification_planner.dart:132`, `notification_service.dart:612-619`): `MalHub.answerFriendRequest` & `MalWebSessionExpired` skip `_saveItems()`; `nextBroadcast` misses `hour < 0 || minute < 0`; `dispose()`/`stop()` leak notifiers & `onItemsRead` (poller-side `mal_messages` channel split is in `mal-pm-chat-notifications`). Required fix: Persist `_saveItems()` on friend-request/session-expired; validate `hour < 0 || minute < 0` in `nextBroadcast`; dispose `summary`/`pushHub`/`pushFriends` & clear `hub.onItemsRead`.
 
 ## DailyAL reference (read, never copy blindly)
 Checkout: `/home/thinkpad/.cache/mwl-mab/dailyal-108` (DAL `upstream/2026.2.6+108`, read-only).

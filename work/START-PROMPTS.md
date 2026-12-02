@@ -1401,3 +1401,166 @@ Read work/handoffs/deep-links.md fully, then the DAL reference files it lists, t
 Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
 Deliver with the PR procedure of the brief.
 ```
+
+## gate-fix-2
+
+```text
+Unit gate-fix-2 — Turn the merge gate green (lockfile, deprecation ratchet, CI gates, stale test, fork-safe updater).
+Read work/handoffs/gate-fix-2.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## lint-baseline
+
+```text
+Unit lint-baseline — Enable flutter_lints + 4 high-value rules and fix all 156 baseline violations (MERGE FREEZE).
+Read work/handoffs/lint-baseline.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## queue-sync
+
+```text
+Unit queue-sync — Register all 17 audit units + round10-ui-polish, reconcile work/INDEX.md, patch F-31a..h handoffs, validate waves.
+Read work/handoffs/queue-sync.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## auth-hardening
+
+```text
+Unit auth-hardening — OAuth cold-start dedupe, AniList state/TTL, Keystore crash guard, refresh epoch, SessionScopedCaches, sign-out cleanup.
+Read work/handoffs/auth-hardening.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## rust-security
+
+```text
+Unit rust-security — mwl-rust-api: auth constant-time/panic fixes, ImageKit validation, pagination, ApiError, Dockerfile, rust-ci.yml.
+Read work/handoffs/rust-security.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## source-routing
+
+```text
+Unit source-routing — Enforce single-source routing in TenraiApi._guard, restore Tenrai search filters, fix JikanClient cache/pagination.
+Read work/handoffs/source-routing.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## storage-android10
+
+```text
+Unit storage-android10 — Android 10+ MediaStore Downloads, ProcessPhoenix-style RestartActivity, backup/storage fixes, Kotlin JUnit tests.
+Read work/handoffs/storage-android10.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## ui-lifecycle
+
+```text
+Unit ui-lifecycle — Fix UI use-after-dispose crashes, bulk modal lockups, DeferredDisposer, video/forum/BBCode & Round 10 items 3-6,8.
+Read work/handoffs/ui-lifecycle.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## round10-ui-polish
+
+```text
+Unit round10-ui-polish — Round 10 UI polish: Interest Stacks Mix-style tabs & uncropped covers, Studio grid/score alignment, ClubHtmlWebView.
+Read work/handoffs/round10-ui-polish.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+UI directive applies: compare DAL and MWL, keep the better, improve it.
+Deliver with the PR procedure of the brief.
+```
+
+## ui-links-updater-xml
+
+```text
+Unit ui-links-updater-xml — WebLauncher scheme validation, Open in Browser fixes, image_preview MediaStore/leaks, updater & XML importer hardening.
+Read work/handoffs/ui-links-updater-xml.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## anilist-bugfixes
+
+```text
+Unit anilist-bugfixes — AniList season switch, GraphQL HTTP 200 errors, settings cache invalidation, notification dedup/parsing, SessionScopedCaches.
+Read work/handoffs/anilist-bugfixes.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## kitsu-simkl-sync-fixes
+
+```text
+Unit kitsu-simkl-sync-fixes — Cross-tracker sync REPEATING/Simkl fixes, Simkl V1 fallback & 429 client, Kitsu UTF-8/retry & UI fixes, SessionScopedCaches.
+Read work/handoffs/kitsu-simkl-sync-fixes.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## mal-clients-caches
+
+```text
+Unit mal-clients-caches — MAL URL encoding & timeouts, BackupService rollback atomicity, CacheManager/ListStatusCache/RequestsBloc fixes.
+Read work/handoffs/mal-clients-caches.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## backend-dart
+
+```text
+Unit backend-dart — Harden mwl-api & mwl_commons (crashes, URL validation, cache, 64x retries), add dart test to verify/CI/release.
+Read work/handoffs/backend-dart.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## backend-source-routing
+
+```text
+Unit backend-source-routing — Align mwl-api & mwl_commons Jikan/Tenrai routing with Tenrai-primary + jikan-edge.
+Read work/handoffs/backend-source-routing.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## rust-hardening
+
+```text
+Unit rust-hardening — mwl-rust-api: Redis lock/timeout/eviction, bounded BFS graph, LLM JSON resilience, scheduler/CORS, dotenvy.
+Read work/handoffs/rust-hardening.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## platform-manifests
+
+```text
+Unit platform-manifests — Android manifest deep-link/queries & Gradle fixes (isolated PR with on-device verification).
+Read work/handoffs/platform-manifests.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```
+
+## build-hygiene
+
+```text
+Unit build-hygiene — Housekeeping: .gitignore, unused root deps, CLAUDE.md, dead restartApp, l10n hardening, changelog.sh, 5 dead files.
+Read work/handoffs/build-hygiene.md fully, then the DAL reference files it lists, then the MWL files you own.
+Build exactly the Goal, inside the Owns list. Heavy commands only through tools/heavy.sh; never run flutter build or touch the emulator.
+Deliver with the PR procedure of the brief.
+```

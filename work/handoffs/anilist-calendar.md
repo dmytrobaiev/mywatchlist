@@ -4,6 +4,7 @@
 
 ## Needs done first
 - `tracker-contracts` (Contracts for tracker isolation: tracker-tagged notification payloads, per-tracker preference reads, global notification gate)
+- `anilist-bugfixes` (AniList season switch, GraphQL HTTP 200 errors, settings cache invalidation, notification dedup/parsing, SessionScopedCaches)
 
 ## Owns (may create or edit ONLY these)
 - `lib/widgets/Anilist/calendar/**`

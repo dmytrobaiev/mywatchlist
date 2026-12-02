@@ -103,6 +103,15 @@
 - `versioning-ci` (yyyy.m.n versioning and a release workflow that passes)
 - `in-app-update` (In-app update: check GitHub releases, download and install APK)
 - `deep-links` (Open myanimelist.net links in the app)
+- `build-hygiene` (Housekeeping: .gitignore, unused root deps, CLAUDE.md, dead restartApp, l10n hardening, changelog.sh, 5 dead files)
+- `platform-manifests` (Android manifest deep-link/queries & Gradle fixes (isolated PR with on-device verification))
+- `backend-source-routing` (Align mwl-api & mwl_commons Jikan/Tenrai routing with Tenrai-primary + jikan-edge)
+- `rust-hardening` (mwl-rust-api: Redis lock/timeout/eviction, bounded BFS graph, LLM JSON resilience, scheduler/CORS, dotenvy)
+- `round10-ui-polish` (Round 10 UI polish: Interest Stacks Mix-style tabs & uncropped covers, Studio grid/score alignment, ClubHtmlWebView)
+- `tracker-routes` (Routes and app bar per tracker: calendar, search, bookmarks, bell, sidebar, notification taps, startup page)
+- `bookmarks-per-tracker` (Bookmarks per tracker)
+- `notifications-all-trackers` (Notifications from every connected tracker, one group of switches per tracker)
+- `mal-pm-chat-notifications` (MAL messages: chat-style phone notifications, fast while the app is open)
 
 ## Owns (may create or edit ONLY these)
 - `lib/services/updater/update_controller.dart`

@@ -8,6 +8,7 @@
 - `anilist-calendar` (AniList calendar: the weekly airing schedule from AniList)
 - `kitsu-calendar` (Kitsu calendar: upcoming episodes of the user's Kitsu library)
 - `simkl-search` (Simkl search screen so the search icon opens Simkl's search on Simkl)
+- `auth-hardening` (OAuth cold-start dedupe, AniList state/TTL, Keystore crash guard, refresh epoch, SessionScopedCaches, sign-out cleanup)
 
 ## Owns (may create or edit ONLY these)
 - `lib/utils/app_routes.dart`
@@ -27,7 +28,8 @@ Plus `PROJECT-STATE.md` (rewrite in place, within its cap) and `docs/DECISIONS.m
 - Owner rule 2026-10-29 (memory tracker-account-isolation, docs/DECISIONS.md): switching the active account is switching app; every screen shows the active tracker's own data; tracker settings are per tracker; notifications come from every connected tracker, each with its own switch. Fakes only in tests; never write to the owner's accounts.
 
 ## Known bugs to fix in scope
-- none
+- F-31g [P1] (`lib/widgets/MAL/home/homeappbar.dart:130-156`, `lib/utils/app_routes.dart:113-149`, `simkl_home_page.dart:80`, `simkl_explore_page.dart:215`, `simkl_user_page.dart:35`, `simkl_forum_page.dart:15`, `kitsu_home_page.dart:117`, `kitsu_explore_page.dart:104`, `kitsu_user_page.dart:28-34`, `kitsu_forum_page.dart:52`, `anilist_explore_page.dart:134`): `AppBarHome` & `AppRoutes.openSearch` always open MAL `GeneralSearchScreen`; `openCalendar` opens MAL `CalendarScreen` on AniList & Kitsu; `AppBarHome`/`AppSidebar` omit AniList bell/notifications; `HomeScreen` reads `startupPage` only in `initState`. Required fix: Dispatch `AppRoutes.openSearch` and `openCalendar` by active tracker (using `anilist-calendar`, `kitsu-calendar`, `simkl-search`), surface active tracker's bell/notifications in `AppBarHome`/`AppSidebar`, and re-evaluate `startupPage` on tracker switch.
+- F-31h [P1] (`lib/utils/app_routes.dart:263-279,325-351`): Tapping an AniList or MAL notification opens its screen on top of whichever tracker is currently active without switching accounts. Required fix: Parse tracker from `NotificationPayload`, dispatch `AccountBloc.ChangeAccountEvent(tracker)` first when connected, then open the target screen.
 
 ## DailyAL reference (read, never copy blindly)
 Checkout: `/home/thinkpad/.cache/mwl-mab/dailyal-108` (DAL `upstream/2026.2.6+108`, read-only).

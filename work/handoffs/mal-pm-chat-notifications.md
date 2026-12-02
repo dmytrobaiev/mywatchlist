@@ -5,6 +5,9 @@
 ## Needs done first
 - `tracker-contracts` (Contracts for tracker isolation: tracker-tagged notification payloads, per-tracker preference reads, global notification gate)
 - `mal-pm-composer` (MAL messages: WhatsApp-style formatting, photo upload to catbox.moe, BBCode rendering in threads)
+- `auth-hardening` (OAuth cold-start dedupe, AniList state/TTL, Keystore crash guard, refresh epoch, SessionScopedCaches, sign-out cleanup)
+- `storage-android10` (Android 10+ MediaStore Downloads, ProcessPhoenix-style RestartActivity, backup/storage fixes, Kotlin JUnit tests)
+- `mal-clients-caches` (MAL URL encoding & timeouts, BackupService rollback atomicity, CacheManager/ListStatusCache/RequestsBloc fixes)
 
 ## Owns (may create or edit ONLY these)
 - `lib/services/notifications/mal_hub_poller.dart`
@@ -21,7 +24,7 @@ Plus `PROJECT-STATE.md` (rewrite in place, within its cap) and `docs/DECISIONS.m
 - Owner rule 2026-10-29 (memory tracker-account-isolation, docs/DECISIONS.md): switching the active account is switching app; every screen shows the active tracker's own data; tracker settings are per tracker; notifications come from every connected tracker, each with its own switch. Fakes only in tests; never write to the owner's accounts.
 
 ## Known bugs to fix in scope
-- none
+- F-31c [P1] (`lib/services/notifications/mal_hub_poller.dart:200-221,525-530,627`, `mal_hub.dart:232-235,301-323`, `notification_planner.dart:132`, `notification_service.dart:612-619`): `MalMessagesWatcher` posts PMs to `mal_hub` channel & >=2 PMs overwrite `hubSummaryId` with `MalHubPayload.screen` (shared `mal_hub.dart`/`notification_planner.dart`/`notification_service.dart` fixes live in `notifications-all-trackers`). Required fix: Post PMs to `mal_messages` channel with dedicated summary ID/payload in `mal_hub_poller.dart`.
 
 ## DailyAL reference (read, never copy blindly)
 Checkout: `/home/thinkpad/.cache/mwl-mab/dailyal-108` (DAL `upstream/2026.2.6+108`, read-only).

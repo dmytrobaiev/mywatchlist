@@ -197,6 +197,31 @@
         "in-app-update",
         "deep-links"
       ]
+    },
+    {
+      "id": "audit",
+      "title": "Codebase Audit & Hardening",
+      "priority": "P0",
+      "units": [
+        "gate-fix-2",
+        "lint-baseline",
+        "queue-sync",
+        "auth-hardening",
+        "rust-security",
+        "source-routing",
+        "storage-android10",
+        "ui-lifecycle",
+        "round10-ui-polish",
+        "ui-links-updater-xml",
+        "anilist-bugfixes",
+        "kitsu-simkl-sync-fixes",
+        "mal-clients-caches",
+        "backend-dart",
+        "backend-source-routing",
+        "rust-hardening",
+        "platform-manifests",
+        "build-hygiene"
+      ]
     }
   ],
   "units": [
@@ -1601,7 +1626,16 @@
         "simkl-pages",
         "versioning-ci",
         "in-app-update",
-        "deep-links"
+        "deep-links",
+        "build-hygiene",
+        "platform-manifests",
+        "backend-source-routing",
+        "rust-hardening",
+        "round10-ui-polish",
+        "tracker-routes",
+        "bookmarks-per-tracker",
+        "notifications-all-trackers",
+        "mal-pm-chat-notifications"
       ],
       "owns": [
         "lib/services/updater/update_controller.dart",
@@ -3967,7 +4001,8 @@
       "artifact": "",
       "priority": "P1",
       "needs": [
-        "mal-polish-2"
+        "mal-polish-2",
+        "mal-clients-caches"
       ],
       "owns": [
         "lib/user/MAL/mal_home_page_preferences.dart",
@@ -4055,7 +4090,8 @@
         "mal-polish-2",
         "anilist-calendar",
         "kitsu-calendar",
-        "simkl-search"
+        "simkl-search",
+        "auth-hardening"
       ],
       "owns": [
         "lib/utils/app_routes.dart",
@@ -4085,7 +4121,8 @@
       "artifact": "",
       "priority": "P0",
       "needs": [
-        "tracker-contracts"
+        "tracker-contracts",
+        "anilist-bugfixes"
       ],
       "owns": [
         "lib/widgets/Anilist/calendar/**",
@@ -4111,7 +4148,8 @@
       "artifact": "",
       "priority": "P0",
       "needs": [
-        "tracker-contracts"
+        "tracker-contracts",
+        "kitsu-simkl-sync-fixes"
       ],
       "owns": [
         "lib/widgets/Kitsu/calendar/**",
@@ -4137,7 +4175,8 @@
       "artifact": "",
       "priority": "P0",
       "needs": [
-        "tracker-contracts"
+        "tracker-contracts",
+        "kitsu-simkl-sync-fixes"
       ],
       "owns": [
         "lib/widgets/Simkl/search/**",
@@ -4164,7 +4203,9 @@
       "priority": "P0",
       "needs": [
         "tracker-contracts",
-        "mal-friends-feed"
+        "mal-friends-feed",
+        "auth-hardening",
+        "mal-clients-caches"
       ],
       "owns": [
         "lib/user/MAL/mal_home_page_preferences.dart",
@@ -4192,7 +4233,8 @@
       "priority": "P0",
       "needs": [
         "tracker-contracts",
-        "home-layout-per-tracker"
+        "home-layout-per-tracker",
+        "auth-hardening"
       ],
       "owns": [
         "lib/user/preferences/**",
@@ -4224,7 +4266,10 @@
       "artifact": "",
       "priority": "P0",
       "needs": [
-        "tracker-contracts"
+        "tracker-contracts",
+        "ui-lifecycle",
+        "anilist-bugfixes",
+        "kitsu-simkl-sync-fixes"
       ],
       "owns": [
         "lib/screens/bookmarks_screen.dart",
@@ -4255,10 +4300,17 @@
       "priority": "P0",
       "needs": [
         "tracker-contracts",
-        "prefs-per-tracker"
+        "prefs-per-tracker",
+        "auth-hardening",
+        "storage-android10",
+        "anilist-bugfixes",
+        "kitsu-simkl-sync-fixes",
+        "build-hygiene"
       ],
       "owns": [
         "lib/services/notifications/notification_service.dart",
+        "lib/services/notifications/notification_planner.dart",
+        "lib/services/notifications/notification_backend.dart",
         "lib/services/notifications/mal_hub.dart",
         "lib/services/notifications/anilist_*",
         "lib/services/notifications/kitsu_*",
@@ -4290,7 +4342,10 @@
       "priority": "P0",
       "needs": [
         "tracker-contracts",
-        "mal-pm-composer"
+        "mal-pm-composer",
+        "auth-hardening",
+        "storage-android10",
+        "mal-clients-caches"
       ],
       "owns": [
         "lib/services/notifications/mal_hub_poller.dart",
@@ -4662,6 +4717,621 @@
         "model: sonnet"
       ],
       "status": "✅ done"
+    },
+    {
+      "id": "gate-fix-2",
+      "title": "Turn the merge gate green (lockfile, deprecation ratchet, CI gates, stale test, fork-safe updater)",
+      "kind": "foundation",
+      "entry": "",
+      "artifact": "",
+      "priority": "P0",
+      "needs": [],
+      "owns": [
+        ".gitignore",
+        "pubspec.lock",
+        "analysis_options.yaml",
+        "mwl-api/analysis_options.yaml",
+        "tools/verify.sh",
+        "tools/mab.config",
+        "tools/deprecation-ratchet.ceiling",
+        "tools/check-deprecation-ratchet.sh",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/debug-apk.yml",
+        "test/units/data-source-switch/fallbacks_test.dart",
+        "lib/services/updater/release_service.dart",
+        "linux/flutter/generated_plugins.cmake",
+        "macos/Flutter/GeneratedPluginRegistrant.swift",
+        "windows/flutter/generated_plugin_registrant.cc",
+        "windows/flutter/generated_plugins.cmake"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: opus"
+      ],
+      "status": "✅ done"
+    },
+    {
+      "id": "lint-baseline",
+      "title": "Enable flutter_lints + 4 high-value rules and fix all 156 baseline violations (MERGE FREEZE)",
+      "kind": "foundation",
+      "entry": "",
+      "artifact": "",
+      "priority": "P0",
+      "needs": [
+        "gate-fix-2"
+      ],
+      "owns": [
+        "analysis_options.yaml",
+        "mwl-api/analysis_options.yaml",
+        "tools/deprecation-ratchet.ceiling",
+        "lib/**",
+        "test/**"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: opus"
+      ],
+      "status": "✅ done"
+    },
+    {
+      "id": "queue-sync",
+      "title": "Register all 17 audit units + round10-ui-polish, reconcile work/INDEX.md, patch F-31a..h handoffs, validate waves",
+      "kind": "foundation",
+      "entry": "",
+      "artifact": "",
+      "priority": "P0",
+      "needs": [
+        "gate-fix-2"
+      ],
+      "owns": [
+        "work/**"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: sonnet"
+      ],
+      "status": "✅ done"
+    },
+    {
+      "id": "auth-hardening",
+      "title": "OAuth cold-start dedupe, AniList state/TTL, Keystore crash guard, refresh epoch, SessionScopedCaches, sign-out cleanup",
+      "kind": "unit",
+      "entry": "",
+      "artifact": "",
+      "priority": "P0",
+      "needs": [
+        "lint-baseline",
+        "queue-sync"
+      ],
+      "owns": [
+        "lib/main.dart",
+        "lib/user/session_scoped_caches.dart",
+        "lib/user/base_user.dart",
+        "lib/user/user_mal_v2.dart",
+        "lib/user/user_manager.dart",
+        "lib/user/accounts/account_bloc.dart",
+        "lib/user/trackers/provider/tracker_actions.dart",
+        "lib/services/auth/anilist_auth_v2.dart",
+        "lib/services/auth/mal_auth_v2.dart",
+        "lib/services/auth/simkl_auth_v2.dart",
+        "lib/services/auth/kitsu_auth.dart",
+        "lib/services/auth/auth_webview.dart",
+        "lib/services/auth/mal_web_session.dart",
+        "lib/services/auth/mal_authresp.dart",
+        "lib/services/api/MAL/mal_api.dart",
+        "lib/services/api/MAL/web/mal_web_client.dart",
+        "lib/services/api/MAL/web/mal_web_store.dart",
+        "lib/pages/side_bar.dart",
+        "lib/widgets/Kitsu/kitsu_login_dialog.dart",
+        "test/units/auth-hardening/**"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: opus"
+      ],
+      "status": "⬜ todo"
+    },
+    {
+      "id": "rust-security",
+      "title": "mwl-rust-api: auth constant-time/panic fixes, ImageKit validation, pagination, ApiError, Dockerfile, rust-ci.yml",
+      "kind": "unit",
+      "entry": "",
+      "artifact": "",
+      "priority": "P0",
+      "needs": [
+        "lint-baseline",
+        "queue-sync"
+      ],
+      "owns": [
+        ".github/workflows/rust-ci.yml",
+        "mwl-rust-api/src/auth.rs",
+        "mwl-rust-api/src/config.rs",
+        "mwl-rust-api/src/image_service.rs",
+        "mwl-rust-api/src/file_storage_service.rs",
+        "mwl-rust-api/src/anime_link_service.rs",
+        "mwl-rust-api/src/anime_service.rs",
+        "mwl-rust-api/src/handlers.rs",
+        "mwl-rust-api/src/model.rs",
+        "mwl-rust-api/src/model_dto.rs",
+        "mwl-rust-api/Cargo.toml",
+        "mwl-rust-api/Cargo.lock",
+        "mwl-rust-api/Dockerfile",
+        "mwl-rust-api/.dockerignore"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: opus"
+      ],
+      "status": "⬜ todo"
+    },
+    {
+      "id": "source-routing",
+      "title": "Enforce single-source routing in TenraiApi._guard, restore Tenrai search filters, fix JikanClient cache/pagination",
+      "kind": "unit",
+      "entry": "",
+      "artifact": "",
+      "priority": "P0",
+      "needs": [
+        "lint-baseline",
+        "queue-sync"
+      ],
+      "owns": [
+        "lib/services/api/jikan_source.dart",
+        "lib/services/api/Tenrai/tenrai_api.dart",
+        "lib/services/api/Tenrai/tenrai_client.dart",
+        "lib/services/api/Jikan/jikan_client.dart",
+        "lib/services/api/Jikan/jikan_api.dart",
+        "lib/services/api/Jikan/jikan_anime_videos.dart",
+        "lib/services/api/Jikan/jikan_anime_news.dart",
+        "lib/screens/search/search_service.dart",
+        "lib/widgets/MAL/review/reviews_feed.dart",
+        "test/units/data-source-switch/**",
+        "test/units/tenrai-client/**",
+        "test/units/source-routing/**"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: opus"
+      ],
+      "status": "⬜ todo"
+    },
+    {
+      "id": "storage-android10",
+      "title": "Android 10+ MediaStore Downloads, ProcessPhoenix-style RestartActivity, backup/storage fixes, Kotlin JUnit tests",
+      "kind": "unit",
+      "entry": "",
+      "artifact": "",
+      "priority": "P1",
+      "needs": [
+        "lint-baseline",
+        "queue-sync"
+      ],
+      "owns": [
+        "android/app/src/main/kotlin/com/teen/mywatchlist/MainActivity.kt",
+        "android/app/src/main/kotlin/com/teen/mywatchlist/RestartActivity.kt",
+        "android/app/src/main/kotlin/com/teen/mywatchlist/MediaStoreHelpers.kt",
+        "android/app/src/test/kotlin/com/teen/mywatchlist/MediaStoreHelpersTest.kt",
+        "android/app/src/main/AndroidManifest.xml",
+        "android/app/build.gradle",
+        "lib/utils/app_restart.dart",
+        "lib/utils/gallery_saver.dart",
+        "lib/utils/file_service.dart",
+        "lib/widgets/calendar/calendar_export.dart",
+        "lib/screens/settings/backup_settings.dart",
+        "lib/screens/settings/storage_settings.dart",
+        "lib/services/notifications/notification_service.dart",
+        "lib/l10n/units/storage-android10/**",
+        "test/units/storage-android10/**"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: opus"
+      ],
+      "status": "⬜ todo"
+    },
+    {
+      "id": "ui-lifecycle",
+      "title": "Fix UI use-after-dispose crashes, bulk modal lockups, DeferredDisposer, video/forum/BBCode & Round 10 items 3-6,8",
+      "kind": "unit",
+      "entry": "",
+      "artifact": "",
+      "priority": "P1",
+      "needs": [
+        "lint-baseline",
+        "queue-sync"
+      ],
+      "owns": [
+        "lib/utils/deferred_dispose.dart",
+        "lib/widgets/user/list/user_list_view.dart",
+        "lib/widgets/user/list/bulk/list_bulk.dart",
+        "lib/screens/seasonal/seasonal_screen.dart",
+        "lib/screens/user_profile/sections/weekly_section.dart",
+        "lib/screens/settings/download_settings.dart",
+        "lib/screens/search/search_logic.dart",
+        "lib/screens/search/search_filter_panel.dart",
+        "lib/screens/MAL/detail/detail_screen.dart",
+        "lib/screens/MAL/character_screen.dart",
+        "lib/screens/mal_web/mal_chat_screen.dart",
+        "lib/screens/mal_web/messages_screen.dart",
+        "lib/widgets/user/contenteditwidget.dart",
+        "lib/widgets/mal_web/message_composer/composer_controls.dart",
+        "lib/widgets/MAL/content/videowidget.dart",
+        "lib/widgets/MAL/content/userupdate_widget.dart",
+        "lib/widgets/MAL/search/headerwidget.dart",
+        "lib/widgets/forum/post_widget.dart",
+        "lib/widgets/forum/bbcode_widget.dart",
+        "lib/widgets/bookmarks/bookmark_button.dart",
+        "lib/constants/constants.dart",
+        "lib/l10n/units/ui-lifecycle/**",
+        "test/units/ui-lifecycle/**"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: opus"
+      ],
+      "status": "⬜ todo"
+    },
+    {
+      "id": "round10-ui-polish",
+      "title": "Round 10 UI polish: Interest Stacks Mix-style tabs & uncropped covers, Studio grid/score alignment, ClubHtmlWebView",
+      "kind": "unit",
+      "entry": "",
+      "artifact": "",
+      "priority": "P1",
+      "needs": [
+        "ui-lifecycle"
+      ],
+      "owns": [
+        "lib/widgets/MAL/content/intereststackwidget.dart",
+        "lib/screens/studios/studio_screen.dart",
+        "lib/widgets/MAL/home/animecardbar.dart",
+        "lib/widgets/forum/club_html_webview.dart",
+        "lib/screens/forum/club_screen.dart",
+        "lib/widgets/forum/forum_common.dart",
+        "test/units/jikan-edge-and-mal-fixes/mal_round10_fixes_test.dart"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: opus"
+      ],
+      "status": "⬜ todo"
+    },
+    {
+      "id": "ui-links-updater-xml",
+      "title": "WebLauncher scheme validation, Open in Browser fixes, image_preview MediaStore/leaks, updater & XML importer hardening",
+      "kind": "unit",
+      "entry": "",
+      "artifact": "",
+      "priority": "P1",
+      "needs": [
+        "storage-android10"
+      ],
+      "owns": [
+        "lib/utils/web_launcher.dart",
+        "lib/screens/MAL/featured_screen.dart",
+        "lib/widgets/common/image_preview.dart",
+        "lib/widgets/user/profile/user_pop_sheet.dart",
+        "lib/widgets/MAL/review/reviews_list_screen.dart",
+        "lib/widgets/MAL/review/review_detail_page.dart",
+        "lib/services/updater/update_controller.dart",
+        "lib/services/updater/update_dialog.dart",
+        "lib/services/list_export/mal_xml_import.dart",
+        "test/units/ui-links-updater-xml/**"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: opus"
+      ],
+      "status": "⬜ todo"
+    },
+    {
+      "id": "anilist-bugfixes",
+      "title": "AniList season switch, GraphQL HTTP 200 errors, settings cache invalidation, notification dedup/parsing, SessionScopedCaches",
+      "kind": "unit",
+      "entry": "",
+      "artifact": "",
+      "priority": "P1",
+      "needs": [
+        "auth-hardening",
+        "source-routing"
+      ],
+      "owns": [
+        "lib/services/api/Anilist/anilist_graphql.dart",
+        "lib/services/api/Anilist/anilist_media_detail.dart",
+        "lib/services/api/Anilist/anilist_discover_service.dart",
+        "lib/services/api/Anilist/anilist_feeds_service.dart",
+        "lib/services/api/Anilist/anilist_profile_service.dart",
+        "lib/services/api/Anilist/anilist_notifications_service.dart",
+        "lib/services/api/Anilist/anilist_list_write.dart",
+        "lib/pages/Anilist/anilist_settings_page.dart",
+        "lib/pages/Anilist/anilist_notifications_page.dart",
+        "lib/pages/Anilist/anilist_media_page.dart",
+        "lib/pages/Anilist/anilist_thread_page.dart",
+        "lib/pages/Anilist/anilist_activity_page.dart",
+        "lib/pages/Anilist/anilist_forum_page.dart",
+        "lib/widgets/Anilist/home/anilist_season_screen.dart",
+        "lib/widgets/Anilist/settings/notification_types_sheet.dart",
+        "lib/widgets/Anilist/social/anilist_social_ui.dart",
+        "lib/widgets/Anilist/list/anilist_list_view.dart",
+        "lib/widgets/Anilist/profile/profile_social.dart",
+        "lib/widgets/Anilist/anilist_home_sections.dart",
+        "test/units/anilist-bugfixes/**"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: opus"
+      ],
+      "status": "⬜ todo"
+    },
+    {
+      "id": "kitsu-simkl-sync-fixes",
+      "title": "Cross-tracker sync REPEATING/Simkl fixes, Simkl V1 fallback & 429 client, Kitsu UTF-8/retry & UI fixes, SessionScopedCaches",
+      "kind": "unit",
+      "entry": "",
+      "artifact": "",
+      "priority": "P1",
+      "needs": [
+        "auth-hardening"
+      ],
+      "owns": [
+        "lib/widgets/user/sync/sync_entry.dart",
+        "lib/widgets/user/sync/tracker_entry_editor.dart",
+        "lib/widgets/user/sync/tracker_clients.dart",
+        "lib/services/tracker_sync_service.dart",
+        "lib/services/api/SimKl/simkl_client.dart",
+        "lib/services/api/SimKl/simkl_api.dart",
+        "lib/services/api/SimKl/simkl_list_service.dart",
+        "lib/pages/Simkl/simkl_explore_page.dart",
+        "lib/pages/Simkl/simkl_home_page.dart",
+        "lib/widgets/Simkl/simkl_profile_view.dart",
+        "lib/widgets/Simkl/simkl_edit_sheet.dart",
+        "lib/widgets/Simkl/simkl_home_rows.dart",
+        "lib/services/api/Kitsu/kitsu_api.dart",
+        "lib/services/api/Kitsu/kitsu_media_detail.dart",
+        "lib/pages/Kitsu/kitsu_home_page.dart",
+        "lib/pages/Kitsu/kitsu_media_page.dart",
+        "lib/pages/Kitsu/kitsu_post_page.dart",
+        "lib/widgets/Kitsu/media/kitsu_entry_sheet.dart",
+        "lib/widgets/Kitsu/feed/kitsu_feed_list.dart",
+        "lib/widgets/Kitsu/kitsu_profile_view.dart",
+        "lib/widgets/Kitsu/profile/kitsu_paged_tab.dart",
+        "test/units/kitsu-simkl-sync-fixes/**"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: opus"
+      ],
+      "status": "⬜ todo"
+    },
+    {
+      "id": "mal-clients-caches",
+      "title": "MAL URL encoding & timeouts, BackupService rollback atomicity, CacheManager/ListStatusCache/RequestsBloc fixes",
+      "kind": "unit",
+      "entry": "",
+      "artifact": "",
+      "priority": "P1",
+      "needs": [
+        "auth-hardening",
+        "source-routing"
+      ],
+      "owns": [
+        "lib/services/api/MAL/mal_api.dart",
+        "lib/services/api/MAL/scrapper/mal_scrapper.dart",
+        "lib/services/api/MAL/web/friends_updates_api.dart",
+        "lib/services/api/mwl_api.dart",
+        "lib/services/upload/image_upload.dart",
+        "lib/cache/cachemanager.dart",
+        "lib/user/list_cache/list_status_cache.dart",
+        "lib/user/list_cache/list_status_sync.dart",
+        "lib/user/requests/requests_bloc.dart",
+        "test/units/mal-clients-caches/**"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: opus"
+      ],
+      "status": "⬜ todo"
+    },
+    {
+      "id": "backend-dart",
+      "title": "Harden mwl-api & mwl_commons (crashes, URL validation, cache, 64x retries), add dart test to verify/CI/release",
+      "kind": "unit",
+      "entry": "",
+      "artifact": "",
+      "priority": "P1",
+      "needs": [
+        "lint-baseline",
+        "queue-sync"
+      ],
+      "owns": [
+        "mwl-api/lib/client/http_connect.dart",
+        "mwl-api/lib/cache/cache_manager.dart",
+        "mwl-api/lib/handlers/handler_core.dart",
+        "mwl-api/lib/mwl_local_api.dart",
+        "mwl-api/bin/mwl_api.dart",
+        "mwl-api/mwl_commons/lib/src/services/html_parser.dart",
+        "mwl-api/mwl_commons/lib/src/services/page_parsers.dart",
+        "mwl-api/mwl_commons/lib/src/model/html/anime_detailed_html.dart",
+        "mwl-api/mwl_commons/lib/src/model/html/user_history.dart",
+        "lib/services/api/MAL/mal_connect.dart",
+        "mwl-api/pubspec.yaml",
+        "mwl-api/test/**",
+        "tools/verify.sh",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release.yml"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: opus"
+      ],
+      "status": "⬜ todo"
+    },
+    {
+      "id": "backend-source-routing",
+      "title": "Align mwl-api & mwl_commons Jikan/Tenrai routing with Tenrai-primary + jikan-edge",
+      "kind": "unit",
+      "entry": "",
+      "artifact": "",
+      "priority": "P2",
+      "needs": [
+        "backend-dart",
+        "source-routing"
+      ],
+      "owns": [
+        "mwl-api/mwl_commons/lib/src/constants/constant.dart",
+        "mwl-api/lib/client/http_connect.dart",
+        "mwl-api/test/http_connect_routing_test.dart"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: sonnet"
+      ],
+      "status": "⬜ todo"
+    },
+    {
+      "id": "rust-hardening",
+      "title": "mwl-rust-api: Redis lock/timeout/eviction, bounded BFS graph, LLM JSON resilience, scheduler/CORS, dotenvy",
+      "kind": "unit",
+      "entry": "",
+      "artifact": "",
+      "priority": "P2",
+      "needs": [
+        "rust-security"
+      ],
+      "owns": [
+        "mwl-rust-api/src/cache_service.rs",
+        "mwl-rust-api/src/anime_service.rs",
+        "mwl-rust-api/src/mal_api.rs",
+        "mwl-rust-api/src/llm_client.rs",
+        "mwl-rust-api/src/model.rs",
+        "mwl-rust-api/src/routes.rs",
+        "mwl-rust-api/src/main.rs",
+        "mwl-rust-api/src/scheduler_service.rs",
+        "mwl-rust-api/src/anime_link_service.rs",
+        "mwl-rust-api/Cargo.toml",
+        "mwl-rust-api/Cargo.lock"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: opus"
+      ],
+      "status": "⬜ todo"
+    },
+    {
+      "id": "platform-manifests",
+      "title": "Android manifest deep-link/queries & Gradle fixes (isolated PR with on-device verification)",
+      "kind": "unit",
+      "entry": "",
+      "artifact": "",
+      "priority": "P2",
+      "needs": [
+        "storage-android10"
+      ],
+      "owns": [
+        "android/app/src/main/AndroidManifest.xml",
+        "android/app/build.gradle"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: sonnet"
+      ],
+      "status": "⬜ todo"
+    },
+    {
+      "id": "build-hygiene",
+      "title": "Housekeeping: .gitignore, unused root deps, CLAUDE.md, dead restartApp, l10n hardening, changelog.sh, 5 dead files",
+      "kind": "unit",
+      "entry": "",
+      "artifact": "",
+      "priority": "P2",
+      "needs": [
+        "auth-hardening",
+        "storage-android10",
+        "ui-lifecycle",
+        "ui-links-updater-xml",
+        "anilist-bugfixes",
+        "kitsu-simkl-sync-fixes",
+        "mal-clients-caches",
+        "backend-dart"
+      ],
+      "owns": [
+        ".gitignore",
+        "pubspec.yaml",
+        "pubspec.lock",
+        "CLAUDE.md",
+        "lib/main.dart",
+        "lib/l10n/units/perf-foundation/intl_fr_FR.arb",
+        "tools/l10n/bin/build.dart",
+        "tools/l10n/pubspec.yaml",
+        "tools/verify.sh",
+        "tools/release/changelog.sh",
+        "lib/services/api/Anilist/anilist_settings_service.dart",
+        "lib/screens/account_switcher_page.dart",
+        "lib/pages/settings/optiontile.dart",
+        "lib/screens/plainscreen.dart",
+        "lib/widgets/Anilist/anilist_media_card.dart",
+        "mwl-api/lib/cache/shared_preferences.dart"
+      ],
+      "group": "audit",
+      "dropped": null,
+      "skills": [],
+      "states": [],
+      "notes": [
+        "model: sonnet"
+      ],
+      "status": "⬜ todo"
     }
   ]
 }

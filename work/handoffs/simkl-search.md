@@ -4,6 +4,7 @@
 
 ## Needs done first
 - `tracker-contracts` (Contracts for tracker isolation: tracker-tagged notification payloads, per-tracker preference reads, global notification gate)
+- `kitsu-simkl-sync-fixes` (Cross-tracker sync REPEATING/Simkl fixes, Simkl V1 fallback & 429 client, Kitsu UTF-8/retry & UI fixes, SessionScopedCaches)
 
 ## Owns (may create or edit ONLY these)
 - `lib/widgets/Simkl/search/**`

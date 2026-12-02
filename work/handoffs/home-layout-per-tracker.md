@@ -5,6 +5,8 @@
 ## Needs done first
 - `tracker-contracts` (Contracts for tracker isolation: tracker-tagged notification payloads, per-tracker preference reads, global notification gate)
 - `mal-friends-feed` (MAL home: a Friends activity section (friends' latest list updates))
+- `auth-hardening` (OAuth cold-start dedupe, AniList state/TTL, Keystore crash guard, refresh epoch, SessionScopedCaches, sign-out cleanup)
+- `mal-clients-caches` (MAL URL encoding & timeouts, BackupService rollback atomicity, CacheManager/ListStatusCache/RequestsBloc fixes)
 
 ## Owns (may create or edit ONLY these)
 - `lib/user/MAL/mal_home_page_preferences.dart`
@@ -21,7 +23,7 @@ Plus `PROJECT-STATE.md` (rewrite in place, within its cap) and `docs/DECISIONS.m
 - Owner rule 2026-10-29 (memory tracker-account-isolation, docs/DECISIONS.md): switching the active account is switching app; every screen shows the active tracker's own data; tracker settings are per tracker; notifications come from every connected tracker, each with its own switch. Fakes only in tests; never write to the owner's accounts.
 
 ## Known bugs to fix in scope
-- none
+- F-31e [P1] (`lib/user/MAL/mal_home_preferences_bloc.dart:43-110`, `mal_home_page_preferences.dart:390,402`): `HomePreferencesBloc` persists one global key `'mal_home_preferences'` shared across MAL, AniList, Kitsu, and Simkl home screens. Required fix: Scope keys per tracker (`home_preferences_v2:<tracker>` with one-time migration from `mal_home_preferences`) and reload on tracker switch.
 
 ## DailyAL reference (read, never copy blindly)
 Checkout: `/home/thinkpad/.cache/mwl-mab/dailyal-108` (DAL `upstream/2026.2.6+108`, read-only).

@@ -5,6 +5,7 @@
 ## Needs done first
 - `tracker-contracts` (Contracts for tracker isolation: tracker-tagged notification payloads, per-tracker preference reads, global notification gate)
 - `home-layout-per-tracker` (Home layout settings per tracker)
+- `auth-hardening` (OAuth cold-start dedupe, AniList state/TTL, Keystore crash guard, refresh epoch, SessionScopedCaches, sign-out cleanup)
 
 ## Owns (may create or edit ONLY these)
 - `lib/user/preferences/**`
@@ -26,7 +27,7 @@ Plus `PROJECT-STATE.md` (rewrite in place, within its cap) and `docs/DECISIONS.m
 - Owner rule 2026-10-29 (memory tracker-account-isolation, docs/DECISIONS.md): switching the active account is switching app; every screen shows the active tracker's own data; tracker settings are per tracker; notifications come from every connected tracker, each with its own switch. Fakes only in tests; never write to the owner's accounts.
 
 ## Known bugs to fix in scope
-- none
+- F-31d [P1] (`lib/user/preferences/preferences_bloc.dart:17-35`, `tracker_scope.dart:31-154`): Frozen `TrackerScope` (`readFor`/`writeFor`) has 0 callers; `PreferencesBloc` shares one global blob across all 4 trackers (leaking `nsfw`, `preferredTitle`, `startupPage`, default tabs, detail settings). Required fix: Wire `TrackerScope` into `PreferencesBloc` following `UserManager.instance.currentTracker` and pass explicit tracker in background workers (`readFor(tracker)`).
 
 ## DailyAL reference (read, never copy blindly)
 Checkout: `/home/thinkpad/.cache/mwl-mab/dailyal-108` (DAL `upstream/2026.2.6+108`, read-only).

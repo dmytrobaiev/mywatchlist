@@ -4,6 +4,9 @@
 
 ## Needs done first
 - `tracker-contracts` (Contracts for tracker isolation: tracker-tagged notification payloads, per-tracker preference reads, global notification gate)
+- `ui-lifecycle` (Fix UI use-after-dispose crashes, bulk modal lockups, DeferredDisposer, video/forum/BBCode & Round 10 items 3-6,8)
+- `anilist-bugfixes` (AniList season switch, GraphQL HTTP 200 errors, settings cache invalidation, notification dedup/parsing, SessionScopedCaches)
+- `kitsu-simkl-sync-fixes` (Cross-tracker sync REPEATING/Simkl fixes, Simkl V1 fallback & 429 client, Kitsu UTF-8/retry & UI fixes, SessionScopedCaches)
 
 ## Owns (may create or edit ONLY these)
 - `lib/screens/bookmarks_screen.dart`
@@ -23,7 +26,7 @@ Plus `PROJECT-STATE.md` (rewrite in place, within its cap) and `docs/DECISIONS.m
 - Owner rule 2026-10-29 (memory tracker-account-isolation, docs/DECISIONS.md): switching the active account is switching app; every screen shows the active tracker's own data; tracker settings are per tracker; notifications come from every connected tracker, each with its own switch. Fakes only in tests; never write to the owner's accounts.
 
 ## Known bugs to fix in scope
-- none
+- F-31f [P1] (`lib/widgets/bookmarks/bookmark_opener.dart:19-81`, `lib/screens/bookmarks_screen.dart:31,98-114`): `BookmarksScreen` mixes all trackers' bookmarks; `openBookmark` hardcodes MAL screens and opens MAL `ForumPostsScreen` with foreign tracker topic IDs. Required fix: Filter `BookmarksScreen` by active tracker, route `openBookmark` to `AnilistMediaPage`/`KitsuMediaPage`/`SimklMediaPage` by `bookmark.tracker`, and guard `forumTopic` by tracker.
 
 ## DailyAL reference (read, never copy blindly)
 Checkout: `/home/thinkpad/.cache/mwl-mab/dailyal-108` (DAL `upstream/2026.2.6+108`, read-only).

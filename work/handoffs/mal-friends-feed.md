@@ -4,6 +4,7 @@
 
 ## Needs done first
 - `mal-polish-2` (MAL polish 2: Settings > Accounts uses the new page, Supporter badge for others, time zone in About, dead TrackerTile, cancelled MAL re-login keeps the session)
+- `mal-clients-caches` (MAL URL encoding & timeouts, BackupService rollback atomicity, CacheManager/ListStatusCache/RequestsBloc fixes)
 
 ## Owns (may create or edit ONLY these)
 - `lib/user/MAL/mal_home_page_preferences.dart`
