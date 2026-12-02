@@ -109,9 +109,9 @@ class AddtionalMediaPlatforms extends StatefulWidget {
 
   const AddtionalMediaPlatforms(
     this.links, {
-    Key? key,
+    super.key,
     this.relatedLinks,
-  }) : super(key: key);
+  });
 
   @override
   State<AddtionalMediaPlatforms> createState() =>

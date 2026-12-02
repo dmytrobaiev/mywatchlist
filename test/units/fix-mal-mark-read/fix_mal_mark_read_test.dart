@@ -104,7 +104,7 @@ void main() {
         client: client,
         submitter: MalWebFormSubmitter(
           client: client,
-          pageFactory: pages,
+          pageFactory: pages.call,
           pollInterval: Duration.zero,
           timeout: timeout,
         ),

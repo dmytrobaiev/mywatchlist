@@ -62,7 +62,7 @@ class _CrossTrackerWidgetState extends State<CrossTrackerWidget> {
   /// Open state of the standalone card.
   bool _open = false;
 
-  late final WidgetBuilder _section = (_) => _TrackerRows(owner: this);
+  Widget _section(BuildContext _) => _TrackerRows(owner: this);
 
   bool get _isAnime => widget.category == 'anime';
   EditExtras get _extras => EditExtras.instance;

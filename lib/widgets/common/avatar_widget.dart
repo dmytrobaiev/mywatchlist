@@ -240,7 +240,7 @@ class AvatarAspect extends StatelessWidget {
   final String? username;
   final bool userRoundBorderforLoading;
 
-  AvatarAspect({
+  const AvatarAspect({super.key, 
     this.onTap,
     this.url,
     this.aspectRatio = 1.0,

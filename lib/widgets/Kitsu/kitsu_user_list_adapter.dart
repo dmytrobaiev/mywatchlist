@@ -218,7 +218,7 @@ class KitsuUserListAdapter extends UserListAdapter {
   /// [entry] as the list's [SyncEntry] (score on 0-10, dates as `yyyy-mm-dd`).
   @visibleForTesting
   static SyncEntry syncOf(KitsuMyEntry entry, {required bool isAnime}) {
-    String? day(DateTime? d) => d == null ? null : d.toIso8601String().substring(0, 10);
+    String? day(DateTime? d) => d?.toIso8601String().substring(0, 10);
     return SyncEntry(
       status: entry.status.malValue(isAnime: isAnime),
       score: entry.isRated ? entry.rating! / 2 : null,

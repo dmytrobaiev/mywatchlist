@@ -204,7 +204,7 @@ class MalEpisodesPage {
             : await compute(_parseEpisodeListIn, (body, offset));
         page = parsed;
       } catch (e) {
-        if (apiError != null) throw e;
+        if (apiError != null) rethrow;
         page = EpisodesPage(episodes: const [], total: 0, offset: offset);
       }
     }

@@ -120,7 +120,7 @@ bool anilistShowsSection(HomeSectionPreference section) =>
 /// following feed and the birthdays are wanted.
 @immutable
 class AnilistHomePlan {
-  AnilistHomePlan._(this.sections, this.rows, this.rowOf, this.signedIn);
+  const AnilistHomePlan._(this.sections, this.rows, this.rowOf, this.signedIn);
 
   /// The sections drawn, in order.
   final List<HomeSectionPreference> sections;

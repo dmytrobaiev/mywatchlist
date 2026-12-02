@@ -1,5 +1,6 @@
 /// MAL `GET /anime|manga/{id}?fields=…` answers as the edit sheet requests them
 /// (shape of the real API: partial dates, HTML in comments, tags list).
+library;
 
 Map<String, dynamic> completedAnimeJson() => {
       'id': 5114,

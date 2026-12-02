@@ -920,7 +920,7 @@ class _GenrePickerState extends State<GenrePicker> {
                 );
               }
               final state = _filters.genreState(id);
-              final (IconData icon, Color? color) = switch (state) {
+              final (IconData icon, Color color) = switch (state) {
                 GenreState.included => (Icons.check_circle_rounded, scheme.primary),
                 GenreState.excluded => (Icons.remove_circle_rounded, scheme.error),
                 GenreState.off => (Icons.radio_button_unchecked_rounded, scheme.outline),

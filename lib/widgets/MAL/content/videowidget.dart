@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -78,11 +77,11 @@ class VideosWidget extends StatefulWidget {
   const VideosWidget({
     required this.horizPadding,
     this.videos,
-    Key? key,
+    super.key,
     this.openingSongs,
     this.endingSongs,
     this.fallbackImageUrl,
-  }) : super(key: key);
+  });
 
   @override
   State<VideosWidget> createState() => _VideosWidgetState();
@@ -341,8 +340,7 @@ class _VideosWidgetState extends State<VideosWidget> {
         onTap: () {
           var songname = getSongName(song.name);
           launchURLWithConfirmation(
-              'https://www.youtube.com/results?search_query=' +
-                  Uri.encodeQueryComponent(songname ?? song.name ?? ''),
+              'https://www.youtube.com/results?search_query=${Uri.encodeQueryComponent(songname ?? song.name ?? '')}',
               context: context);
         },
         borderRadius: BorderRadius.circular(12),
@@ -365,11 +363,11 @@ class _VideosWidgetState extends State<VideosWidget> {
                 onTap: () => Clipboard.setData(ClipboardData(text: song.name!)),
                 padding: const EdgeInsets.symmetric(horizontal: 5),
                 usePadding: true,
+                message: S.current.Copy,
                 child: const Icon(
                   Icons.copy,
                   size: 16,
                 ),
-                message: S.current.Copy,
               )
             ],
           ),

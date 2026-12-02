@@ -99,7 +99,7 @@ void main() {
       expect(ics, endsWith('END:VCALENDAR\r\n'));
       expect(ics, contains('DTSTART:20261027T153000Z'));
       expect(ics, contains('DTEND:20261027T155500Z'));
-      expect(ics, contains('SUMMARY:Ep 7 - Title\; one\\, two'));
+      expect(ics, contains('SUMMARY:Ep 7 - Title; one\\, two'));
       expect(ics, contains('DESCRIPTION:Line one\\nLine two'));
       expect(ics, contains('UID:mal-5114-ep7@mywatchlist'));
       expect(ics, isNot(contains('RRULE')));

@@ -34,14 +34,14 @@ class MoreInfoWidget extends StatelessWidget {
   final bool isModal;
 
   const MoreInfoWidget({
-    Key? key,
+    super.key,
     this.anime,
     this.additionalTitles,
     this.html,
     required this.horizPadding,
     this.category = "anime",
     this.isModal = false,
-  }) : super(key: key);
+  });
 
   bool get _isManga => category == "manga";
 

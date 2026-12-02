@@ -89,11 +89,11 @@ class GeneralSearchScreen extends StatefulWidget {
     String category = SearchCategory.anime,
   }) {
     final manga = category == SearchCategory.manga;
-    final include = <int>[
+    final include = <int>{
       ...SearchCatalog.genreIds(names, manga: manga),
       for (final id in ids)
         if (SearchCatalog.genresEng(manga: manga).containsKey(id)) id,
-    ].toSet().toList();
+    }.toList();
     final exclude = SearchCatalog.genreIds(excluded, manga: manga).where((id) => !include.contains(id)).toList();
     return GeneralSearchScreen(
       category: manga ? SearchCategory.manga : SearchCategory.anime,

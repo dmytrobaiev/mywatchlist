@@ -28,11 +28,11 @@ extension FileExtensions on File {
   String get directory => path.dirname(this.path);
   
   /// Get file size in bytes
-  Future<int> get size async => await this.length();
+  Future<int> get size async => await length();
   
   /// Get readable file size
   Future<String> readableSize({int decimals = 1}) async {
-    final bytes = await this.length();
+    final bytes = await length();
     
     if (bytes <= 0) return "0 B";
     

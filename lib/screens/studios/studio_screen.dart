@@ -471,8 +471,9 @@ class _StudioLinks extends StatelessWidget {
   static IconData _icon(String url) {
     final host = Uri.tryParse(url)?.host ?? '';
     if (host.contains('youtube')) return Icons.smart_display_rounded;
-    if (host.contains('twitter') || host.contains('x.com'))
+    if (host.contains('twitter') || host.contains('x.com')) {
       return Icons.alternate_email_rounded;
+    }
     if (host.contains('facebook')) return Icons.facebook_rounded;
     if (host.contains('instagram')) return Icons.camera_alt_outlined;
     if (host.contains('tiktok')) return Icons.music_note_rounded;

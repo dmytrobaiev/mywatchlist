@@ -1,5 +1,5 @@
-# Minimal analyzer baseline (Unit 1a: gate-fix-2).
-# Unit 1b (lint-baseline) adds package:flutter_lints/flutter.yaml + targeted lint rules.
+include: package:flutter_lints/flutter.yaml
+
 analyzer:
   errors:
     # Flutter 3.50 deprecates package:flutter/material.dart -> package:material_ui/material_ui.dart
@@ -7,8 +7,6 @@ analyzer:
     # Tracked follow-up ticket: flutter-3.50-material-ui-migration.
     # Guarded against regressions by tools/check-deprecation-ratchet.sh + tools/deprecation-ratchet.ceiling.
     deprecated_member_use: ignore
-    # 2 pre-existing infos (videowidget.dart:3, data_source_settings_test.dart:5); re-enabled & fixed in Unit 1b (lint-baseline).
-    unnecessary_import: ignore
   exclude:
     - build/**
     - android/**
@@ -17,3 +15,11 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    - lib/generated/**
+
+linter:
+  rules:
+    avoid_print: true
+    use_build_context_synchronously: true
+    cancel_subscriptions: true
+    unawaited_futures: true

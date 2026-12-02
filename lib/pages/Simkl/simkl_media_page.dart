@@ -107,10 +107,12 @@ class _SimklMediaPageState extends State<SimklMediaPage> {
     unawaited(_loadListEntry(force: force));
     try {
       final t = await record;
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _title = t;
         _phase = _Phase.ready;
       });
+      }
     } on SimklTitleNotFound {
       if (mounted && _title == null) setState(() => _phase = _Phase.notFound);
     } catch (_) {
@@ -136,11 +138,13 @@ class _SimklMediaPageState extends State<SimklMediaPage> {
     try {
       final list = await (widget.listService ?? SimklListService.instance).anime(force: force);
       final found = list.where((e) => e.id == widget.simklId).firstOrNull;
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _entry = found;
         _byId = {for (final e in list) e.id: e};
         _listKnown = true;
       });
+      }
     } catch (_) {
       // Dead session or network: no list button rather than a wrong one.
     }

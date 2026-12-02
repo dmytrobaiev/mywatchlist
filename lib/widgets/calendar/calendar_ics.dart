@@ -71,7 +71,7 @@ String _utc(DateTime t) {
 /// Escapes a TEXT value: backslash, semicolon, comma and line breaks.
 String escapeIcsText(String text) => text
     .replaceAll('\\', '\\\\')
-    .replaceAll(';', '\;')
+    .replaceAll(';', ';')
     .replaceAll(',', '\\,')
     .replaceAll('\r\n', '\\n')
     .replaceAll('\n', '\\n');

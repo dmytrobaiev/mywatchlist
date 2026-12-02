@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class CacheManager {
   static const String homepageService = 'homepage';
 
-  static CacheManager instance = new CacheManager();
+  static CacheManager instance = CacheManager();
   static SharedPreferences? pref;
 
   CacheManager() {
@@ -36,8 +36,8 @@ class CacheManager {
       if (!(await checkIfExists(url))) {
         return null;
       }
-      Map<String, dynamic> _map = jsonDecode(pref?.getString(url) ?? "{}");
-      return _map.isEmpty ? null : _map;
+      Map<String, dynamic> map = jsonDecode(pref?.getString(url) ?? "{}");
+      return map.isEmpty ? null : map;
     } catch (e) {
       // logDal(e);
     }
@@ -121,9 +121,10 @@ class CacheManager {
   }
 
   Future<void> setUserImage(String? username, String? url) async {
-    if (username != null && url != null)
+    if (username != null && url != null) {
       await CacheManager.instance
           .setValueForService("cached-user-image", username, url);
+    }
   }
 
   /// The whole backup as a JSON string (settings, bookmarks, private notes); see

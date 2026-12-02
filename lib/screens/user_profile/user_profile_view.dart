@@ -109,11 +109,12 @@ class _UserProfileViewState extends State<UserProfileView> {
     _sub?.cancel();
     _sub = UserProfileRepository.instance.watch(widget.username, forceRefresh: force).listen(
       (data) {
-        if (mounted)
+        if (mounted) {
           setState(() {
             _data = data;
             _error = null;
           });
+        }
       },
       onError: (Object e) {
         // A refresh that fails keeps the profile already on screen.

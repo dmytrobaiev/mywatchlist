@@ -92,14 +92,14 @@ class _FakeMal {
 late FakeMalWebPages _pages;
 
 MalWebFormSubmitter _submitter(MalWebClient client) =>
-    MalWebFormSubmitter(client: client, pageFactory: _pages, pollInterval: Duration.zero);
+    MalWebFormSubmitter(client: client, pageFactory: _pages.call, pollInterval: Duration.zero);
 
 void main() {
   setUpAll(() => initializeDateFormatting());
 
   setUp(() {
     _pages = FakeMalWebPages();
-    MalWebFormSubmitter.instance = MalWebFormSubmitter(pageFactory: _pages, pollInterval: Duration.zero);
+    MalWebFormSubmitter.instance = MalWebFormSubmitter(pageFactory: _pages.call, pollInterval: Duration.zero);
     MalUserPictures.instance = MalUserPictures(
       gap: Duration.zero,
       readCache: (_) async => null,
@@ -249,7 +249,7 @@ void main() {
       final client = mal.client(session);
       final api = MalMessagesApi(
         client: client,
-        submitter: MalWebFormSubmitter(client: client, pageFactory: _pages, pollInterval: Duration.zero),
+        submitter: MalWebFormSubmitter(client: client, pageFactory: _pages.call, pollInterval: Duration.zero),
       );
       await api.send(to: ' Kineta ', subject: ' Hi ', body: '[i]Hello[/i]\r\nthere');
       expect(mal.sent.where((r) => r.method == 'POST'), isEmpty);
@@ -341,7 +341,7 @@ void main() {
       final pages = FakeMalWebPages(() => FakeMalWebPage(answer: _fixture('send_refused_reconstructed.html')));
       final api = MalMessagesApi(
         client: client,
-        submitter: MalWebFormSubmitter(client: client, pageFactory: pages, pollInterval: Duration.zero),
+        submitter: MalWebFormSubmitter(client: client, pageFactory: pages.call, pollInterval: Duration.zero),
       );
       expect(
         () => api.send(to: 'nobody', subject: 'Hi', body: 'Hello'),

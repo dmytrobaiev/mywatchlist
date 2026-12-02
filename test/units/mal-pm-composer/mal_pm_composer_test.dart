@@ -330,7 +330,7 @@ void main() {
 
     setUp(() {
       pages = FakeMalWebPages();
-      MalWebFormSubmitter.instance = MalWebFormSubmitter(pageFactory: pages, pollInterval: Duration.zero);
+      MalWebFormSubmitter.instance = MalWebFormSubmitter(pageFactory: pages.call, pollInterval: Duration.zero);
       MalUserPictures.instance = MalUserPictures(
         gap: Duration.zero,
         readCache: (_) async => null,
@@ -376,7 +376,7 @@ void main() {
       final api = MalMessagesApi(
         client: client,
         friends: (_) async => const [],
-        submitter: MalWebFormSubmitter(client: client, pageFactory: pages, pollInterval: Duration.zero),
+        submitter: MalWebFormSubmitter(client: client, pageFactory: pages.call, pollInterval: Duration.zero),
       );
       final uploader = _FakeUploader();
       await tester.pumpWidget(MaterialApp(

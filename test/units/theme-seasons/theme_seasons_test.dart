@@ -270,7 +270,7 @@ void main() {
         expect(find.ancestor(of: finder, matching: find.byType(FittedBox)), findsNothing,
             reason: label);
       }
-      final size = (String label) => tester.getSize(find.text(label)).height;
+      double size(String label) => tester.getSize(find.text(label)).height;
       expect(size('Sombre'), size('Auto'));
       expect(find.text('Light'), findsNothing);
       await tester.runAsync(bloc.close);

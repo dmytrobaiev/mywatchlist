@@ -14,7 +14,7 @@ import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/widgets/common/custombutton.dart';
 
 class HomeSettingsPage extends StatefulWidget {
-  const HomeSettingsPage({Key? key}) : super(key: key);
+  const HomeSettingsPage({super.key});
 
   @override
   State<HomeSettingsPage> createState() => _HomeSettingsPageState();

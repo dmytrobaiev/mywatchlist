@@ -305,7 +305,7 @@ class AnilistPageFooter extends StatelessWidget {
 
 /// The "write a reply" bar pinned under a page.
 class AnilistReplyBar extends StatelessWidget {
-  const AnilistReplyBar({required this.onTap});
+  const AnilistReplyBar({super.key, required this.onTap});
 
   final VoidCallback onTap;
 

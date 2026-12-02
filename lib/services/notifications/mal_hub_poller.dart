@@ -640,14 +640,14 @@ class MalHubMessagesPoller extends MalHubPoller {
     super.hub,
     super.notifier,
     NotificationPreferences Function()? readPrefs,
-    Future<SharedPreferences> Function()? storage,
+    super.storage,
     super.clock,
     super.malSignedIn,
     MalMessagesWatcher? watcher,
   })  : _watcher = watcher,
         _readPrefsForWatcher = readPrefs ?? (() => Preferences.current.notifications),
         _store = storage ?? SharedPreferences.getInstance,
-        super(readPrefs: readPrefs ?? (() => Preferences.current.notifications), storage: storage);
+        super(readPrefs: readPrefs ?? (() => Preferences.current.notifications));
 
   final MalMessagesWatcher? _watcher;
   final NotificationPreferences Function() _readPrefsForWatcher;

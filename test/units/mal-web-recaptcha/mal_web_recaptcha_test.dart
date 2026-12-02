@@ -57,7 +57,7 @@ void main() {
     test('loads MAL\'s page with the session cookies, fills, clicks, reads goodresult', () async {
       final pages = FakeMalWebPages(() => FakeMalWebPage(loadingPolls: 2));
       final session = await _connected();
-      final submitter = MalWebFormSubmitter(client: _client(session), pageFactory: pages, pollInterval: Duration.zero);
+      final submitter = MalWebFormSubmitter(client: _client(session), pageFactory: pages.call, pollInterval: Duration.zero);
       final api = MalMessagesApi(client: _client(session), submitter: submitter);
 
       await api.send(to: ' Kineta ', subject: ' Hi ', body: '[i]Hello[/i]\r\nthere');
@@ -79,7 +79,7 @@ void main() {
       final session = await _connected();
       final api = MalMessagesApi(
         client: _client(session),
-        submitter: MalWebFormSubmitter(client: _client(session), pageFactory: pages, pollInterval: Duration.zero),
+        submitter: MalWebFormSubmitter(client: _client(session), pageFactory: pages.call, pollInterval: Duration.zero),
       );
       await api.reply(_thread(), 'Sure');
       expect(pages.last.loaded.toString(),
@@ -95,7 +95,7 @@ void main() {
       final session = await _connected();
       final api = MalMessagesApi(
         client: _client(session),
-        submitter: MalWebFormSubmitter(client: _client(session), pageFactory: pages, pollInterval: Duration.zero),
+        submitter: MalWebFormSubmitter(client: _client(session), pageFactory: pages.call, pollInterval: Duration.zero),
       );
       await expectLater(
         api.reply(_thread(), 'Sure'),
@@ -143,7 +143,7 @@ void main() {
     test('no session: no page is opened', () async {
       final pages = FakeMalWebPages();
       final session = MalWebSession(cookies: _FakeCookies(), platformSupported: true);
-      final submitter = MalWebFormSubmitter(client: _client(session), pageFactory: pages);
+      final submitter = MalWebFormSubmitter(client: _client(session), pageFactory: pages.call);
       await expectLater(
         submitter.submit(MalMessagesApi.messageForm('/mymessages.php?go=send', subject: 'a', body: 'b')),
         throwsA(isA<MalWebNoSession>()),
@@ -180,7 +180,7 @@ void main() {
         clientFactory: () => _RecordingClient(sent),
       );
       final pages = FakeMalWebPages();
-      final api = MalMessagesApi(client: client, submitter: MalWebFormSubmitter(client: client, pageFactory: pages));
+      final api = MalMessagesApi(client: client, submitter: MalWebFormSubmitter(client: client, pageFactory: pages.call));
       await api.delete(const MalMessage(id: 1, counterpart: 'Kineta', subject: 's'));
       expect(sent.last.url.toString(), 'https://myanimelist.net/includes/ajax.inc.php?t=75');
       expect(pages.pages, isEmpty);
