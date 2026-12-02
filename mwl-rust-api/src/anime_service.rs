@@ -5,7 +5,7 @@ use std::hash::Hasher;
 use std::sync::{Arc, Mutex};
 
 use crate::model::{
-    Anime, AnimeLink, AnimeQuery, Edge, RelatedAnime, RelationType, ReviewResponse,
+    Anime, AnimeLink, AnimeQuery, ApiError, Edge, RelatedAnime, RelationType, ReviewResponse,
     ReviewResponseData,
 };
 
@@ -163,7 +163,11 @@ impl AnimeService {
             false => None,
         };
 
-        if result.is_none() {
+        if let Some(anime) = result {
+            let then = chrono::Utc::now();
+            self.log_anime(&anime, "Cache hit".to_string(), then, now);
+            Ok(anime)
+        } else {
             println!(
                 "{}: Cache miss anime: {}",
                 now.format("%d/%m/%Y %H:%M:%S"),
@@ -176,11 +180,6 @@ impl AnimeService {
                 .await;
             let then = chrono::Utc::now();
             self.log_anime(&anime, "Saved".to_string(), then, now);
-            Ok(anime)
-        } else {
-            let anime = result.unwrap();
-            let then = chrono::Utc::now();
-            self.log_anime(&anime, "Cache hit".to_string(), then, now);
             Ok(anime)
         }
     }
@@ -240,29 +239,30 @@ impl AnimeService {
         Ok(review_response)
     }
 
-    pub async fn get_anime(&self, query: AnimeQuery) -> Vec<HashMap<String, String>> {
-        let link: Vec<AnimeLink>;
-        if query.query.is_some() {
-            link = self.get_anime_by_query(&query).await;
-        } else if query.mal_id.is_some() {
-            link = self.get_anime_by_mal_id(&query).await;
+    pub async fn get_anime(
+        &self,
+        query: AnimeQuery,
+    ) -> Result<Vec<HashMap<String, String>>, ApiError> {
+        let link = if query.query.is_some() {
+            self.get_anime_by_query(&query).await?
+        } else if let Some(ref mal_id) = query.mal_id {
+            self.get_anime_by_mal_id(mal_id).await
         } else {
-            link = self.get_all_anime().await;
-        }
-        create_map_using_fields(link, &query.fields)
+            self.get_all_anime(&query).await
+        };
+        Ok(create_map_using_fields(link, &query.fields))
     }
 
-    async fn get_all_anime(&self) -> Vec<AnimeLink> {
-        self.anime_link_service.get_all_anime().await
+    async fn get_all_anime(&self, query: &AnimeQuery) -> Vec<AnimeLink> {
+        self.anime_link_service.get_all_anime(query).await
     }
 
-    async fn get_anime_by_mal_id(&self, query: &AnimeQuery) -> Vec<AnimeLink> {
-        let mal_id = query.mal_id.clone().unwrap();
-        let anime_link = self.anime_link_service.get_link_by_id(&mal_id).await;
+    async fn get_anime_by_mal_id(&self, mal_id: &str) -> Vec<AnimeLink> {
+        let anime_link = self.anime_link_service.get_link_by_id(mal_id).await;
         vec![anime_link]
     }
 
-    async fn get_anime_by_query(&self, query: &AnimeQuery) -> Vec<AnimeLink> {
+    async fn get_anime_by_query(&self, query: &AnimeQuery) -> Result<Vec<AnimeLink>, ApiError> {
         self.anime_link_service.search(query).await
     }
 }

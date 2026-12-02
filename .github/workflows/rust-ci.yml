@@ -1,0 +1,48 @@
+name: Rust API CI
+
+# Note: Keep this path-filtered workflow optional (not a required branch-protection check)
+# so PRs that do not touch mwl-rust-api/** are not blocked waiting for a skipped job.
+on:
+  push:
+    branches:
+      - dev
+    paths:
+      - 'mwl-rust-api/**'
+      - '.github/workflows/rust-ci.yml'
+  pull_request:
+    paths:
+      - 'mwl-rust-api/**'
+      - '.github/workflows/rust-ci.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: rust-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mwl-rust-api
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: mwl-rust-api
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run tests
+        run: cargo test

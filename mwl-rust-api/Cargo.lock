@@ -967,9 +967,10 @@ dependencies = [
  "seahash",
  "serde",
  "serde_json",
- "simsearch",
+ "subtle",
  "tokio",
  "tokio-cron-scheduler",
+ "tower",
  "tower-http",
  "uuid",
 ]
@@ -1474,16 +1475,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "simsearch"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "629d21c4ebf25655995cda9eb93e85539fa68b0438acb85e9e5d10f6fe2404bc"
-dependencies = [
- "strsim",
- "triple_accel",
-]
-
-[[package]]
 name = "siphasher"
 version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1795,12 +1786,6 @@ checksum = "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a"
 dependencies = [
  "once_cell",
 ]
-
-[[package]]
-name = "triple_accel"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22048bc95dfb2ffd05b1ff9a756290a009224b60b2f0e7525faeee7603851e63"
 
 [[package]]
 name = "try-lock"

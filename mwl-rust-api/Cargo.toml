@@ -15,13 +15,13 @@ chrono = "0.4.43"
 futures = "0.3.31"
 async-recursion = "1.1.1"
 seahash = "4.1.0"
-simsearch = "0.3.0"
+subtle = "2.6.1"
 uuid = { version = "1.21.0", features = ["serde", "v4"] }
 redis = { version = "0.27.6", features = ["tokio-comp", "aio"] }
 tokio-cron-scheduler = "0.15.1"
 
+[dev-dependencies]
+tower = { version = "0.5.3", features = ["util"] }
+
 [profile.release]
 overflow-checks = true
-
-[profile.dev]
-opt-level = 3

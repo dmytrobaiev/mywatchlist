@@ -5,7 +5,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{Anime, AnimeLink};
+use crate::model::Anime;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ContentGraphDTO {
@@ -156,35 +156,6 @@ impl From<crate::model::RelationType> for RelationTypeDTO {
             crate::model::RelationType::SpinOff => RelationTypeDTO::SpinOff,
             crate::model::RelationType::Character => RelationTypeDTO::Character,
             crate::model::RelationType::Other => RelationTypeDTO::Other,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AnimeLinkDTO {
-    pub title: Option<String>,
-    pub picture: Option<String>,
-    pub year: Option<String>,
-    #[serde(rename(serialize = "malId", deserialize = "malId"))]
-    pub mal_id: Option<String>,
-    #[serde(rename(serialize = "anilistId", deserialize = "anilistId"))]
-    pub anilist_id: Option<String>,
-    #[serde(rename(serialize = "kitsuId", deserialize = "kitsuId"))]
-    pub kitsu_id: Option<String>,
-    #[serde(rename(serialize = "animePlanet", deserialize = "animePlanet"))]
-    pub anime_planet: Option<String>,
-}
-
-impl From<AnimeLink> for AnimeLinkDTO {
-    fn from(anime: AnimeLink) -> Self {
-        AnimeLinkDTO {
-            title: anime.title,
-            anilist_id: anime.anilist_id,
-            mal_id: anime.mal_id,
-            kitsu_id: anime.kitsu_id,
-            anime_planet: anime.anime_planet,
-            picture: anime.picture,
-            year: anime.year,
         }
     }
 }
