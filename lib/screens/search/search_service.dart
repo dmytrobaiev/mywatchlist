@@ -484,7 +484,9 @@ class SearchService {
     int pageNumber,
   ) async {
     // jikan-edge strictly rejects genres_exclude and producers with 400; let MAL's search page answer.
-    if (JikanSource.instance.active == DataSource.jikan &&
+    final source = JikanClient.instance.source ?? JikanSource.instance;
+    await source.ready;
+    if (source.active == DataSource.jikan &&
         (filters.genresOut.isNotEmpty || filters.integer(FilterKey.producer) != null)) {
       throw UnsupportedError('jikan-edge does not support genres_exclude or producers');
     }
@@ -493,6 +495,8 @@ class SearchService {
     final text = query.isEmpty ? null : query;
     final minScore = filters.integer(FilterKey.score)?.toDouble();
     final genres = _ids(filters.genresIn);
+    final genresExclude = _ids(filters.genresOut);
+    final producers = filters.integer(FilterKey.producer)?.toString();
     final sfw = !Preferences.general.nsfw;
     final sort = filters.text(FilterKey.sort);
     final seasonBounds = filters.seasonDateBounds;
@@ -509,6 +513,7 @@ class SearchService {
             minScore: minScore,
             letter: filters.text(FilterKey.letter),
             genres: genres,
+            genresExclude: genresExclude,
             magazines: filters.integer(FilterKey.magazine)?.toString(),
             startDate: startDate,
             endDate: endDate,
@@ -524,6 +529,8 @@ class SearchService {
             minScore: minScore,
             letter: filters.text(FilterKey.letter),
             genres: genres,
+            genresExclude: genresExclude,
+            producers: producers,
             startDate: startDate,
             endDate: endDate,
           );

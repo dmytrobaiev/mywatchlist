@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,6 +9,8 @@ import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_params.dart';
+import 'package:mywatchlist/services/api/jikan_source.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tenrai_fakes.dart';
 
@@ -122,5 +125,141 @@ void main() {
       api401.getAnimeIds(),
       throwsA(isA<TenraiHttpError>().having((e) => e.statusCode, 'statusCode', 401)),
     );
+  });
+
+  group('F-15: TenraiApi._guard single-source routing', () {
+    Future<SharedPreferences> emptyPrefs() async {
+      SharedPreferences.setMockInitialValues({});
+      return SharedPreferences.getInstance();
+    }
+
+    test('obeys JikanSource mute and throws TenraiUnavailable without hitting network', () async {
+      final asked = <Uri>[];
+      final source = JikanSource(
+        tenrai: TenraiClient(
+          client: MockClient((r) async {
+            asked.add(r.url);
+            return http.Response('{"data":[]}', 200);
+          }),
+          minInterval: Duration.zero,
+        ),
+        probe: () async => false,
+      );
+      await source.start(await emptyPrefs());
+      expect(source.active, DataSource.jikan);
+      expect(source.tenraiMuted, isTrue);
+
+      final guarded = TenraiApi(source: source);
+      await expectLater(
+        guarded.getAnimeArticles(1),
+        throwsA(isA<TenraiUnavailable>()),
+      );
+      expect(asked, isEmpty);
+    });
+
+    test('waits for JikanSource.ready before deciding whether to call Tenrai', () async {
+      final asked = <Uri>[];
+      final probeCompleter = Completer<bool>();
+      final source = JikanSource(
+        tenrai: TenraiClient(
+          client: MockClient((r) async {
+            asked.add(r.url);
+            return http.Response('{"data":[]}', 200);
+          }),
+          minInterval: Duration.zero,
+        ),
+        probe: () => probeCompleter.future,
+      );
+      final starting = source.start(await emptyPrefs());
+      final guarded = TenraiApi(source: source);
+      final pending = guarded.getAnimeArticles(1);
+
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(asked, isEmpty, reason: 'nothing leaves while launch probe is pending');
+
+      probeCompleter.complete(false);
+      await starting;
+      await expectLater(pending, throwsA(isA<TenraiUnavailable>()));
+      expect(asked, isEmpty);
+    });
+
+    test('mutes Tenrai on network-level errors (ClientException, SocketException, HandshakeException, timeout)',
+        () async {
+      for (final Object error in [
+        http.ClientException('Connection refused'),
+        const SocketException('Network unreachable'),
+        const HandshakeException('TLS handshake failed'),
+      ]) {
+        final asked = <Uri>[];
+        final source = JikanSource(
+          tenrai: TenraiClient(
+            client: MockClient((r) async {
+              asked.add(r.url);
+              throw error;
+            }),
+            minInterval: Duration.zero,
+          ),
+          probe: () async => true,
+        );
+        await source.start(await emptyPrefs());
+        final guarded = TenraiApi(source: source);
+
+        await expectLater(
+          guarded.getAnimeArticles(1),
+          throwsA(isA<TenraiUnavailable>()),
+        );
+        expect(source.active, DataSource.jikan, reason: '$error must mute Tenrai');
+        expect(source.tenraiMuted, isTrue);
+        expect(asked, hasLength(1));
+
+        // Subsequent call fails fast without touching the network.
+        await expectLater(
+          guarded.getAnimeArticles(2),
+          throwsA(isA<TenraiUnavailable>()),
+        );
+        expect(asked, hasLength(1));
+      }
+
+      // Timeout also mutes Tenrai.
+      final timeoutSource = JikanSource(
+        tenrai: TenraiClient(
+          client: MockClient((_) => Completer<http.Response>().future),
+          minInterval: Duration.zero,
+          requestTimeout: const Duration(milliseconds: 30),
+        ),
+        probe: () async => true,
+      );
+      await timeoutSource.start(await emptyPrefs());
+      await expectLater(
+        TenraiApi(source: timeoutSource).getAnimeArticles(1),
+        throwsA(isA<TenraiUnavailable>()),
+      );
+      expect(timeoutSource.active, DataSource.jikan);
+      expect(timeoutSource.tenraiMuted, isTrue);
+    });
+
+    test('does NOT mute Tenrai on HTTP 5xx for Tenrai-only routes', () async {
+      final asked = <Uri>[];
+      final source = JikanSource(
+        tenrai: TenraiClient(
+          client: MockClient((r) async {
+            asked.add(r.url);
+            return http.Response('{"status":503}', 503);
+          }),
+          minInterval: Duration.zero,
+        ),
+        probe: () async => true,
+      );
+      await source.start(await emptyPrefs());
+      final guarded = TenraiApi(source: source);
+
+      await expectLater(
+        guarded.getAnimeArticles(1),
+        throwsA(isA<TenraiHttpError>().having((e) => e.statusCode, 'statusCode', 503)),
+      );
+      expect(source.active, DataSource.tenrai, reason: '5xx must not mute Tenrai');
+      expect(source.tenraiMuted, isFalse);
+      expect(asked, hasLength(1));
+    });
   });
 }

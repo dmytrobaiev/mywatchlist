@@ -194,8 +194,9 @@ class Images {
 
   factory Images.fromAny(Object? raw, {String? fallbackImageUrl}) {
     final map = jikanMap(raw);
-    if (map != null && map['jpg'] != null) {
-      return Images(jpg: ImageFormat.fromJson(jikanMap(map['jpg'])!));
+    final jpg = map != null ? jikanMap(map['jpg']) : null;
+    if (jpg != null) {
+      return Images(jpg: ImageFormat.fromJson(jpg));
     }
     final sizes = jikanImageSizes(raw, fallbackImageUrl: fallbackImageUrl);
     final url = sizes.medium ?? sizes.large ?? sizes.small;

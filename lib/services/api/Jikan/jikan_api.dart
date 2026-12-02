@@ -23,6 +23,7 @@ import 'package:mywatchlist/services/api/Jikan/jikan_producerfull.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/models/paging.dart';
 import 'package:mywatchlist/services/api/MAL/models/search_result.dart';
+import 'package:mywatchlist/services/api/jikan_source.dart';
 
 enum AnimeForumFilter {
   all,
@@ -303,8 +304,8 @@ class JikanApi {
     }
   }
 
-  /// Largest page `jikan-edge`'s anime search/ranking serves (50; Tenrai serves 25).
-  static const int topPageSize = 50;
+  /// Largest page Tenrai's anime search/ranking serves (25; `jikan-edge` serves 50).
+  static const int topPageSize = 25;
 
   /// `GET /v1/anime?type=<type>&order_by=score&sort=desc&page=<page>`
   /// (`jikan-edge`'s `/top/anime` does not accept `type`, `limit`, or `sfw`).
@@ -323,7 +324,8 @@ class JikanApi {
     int offset = 0,
     bool sfw = false,
   }) async {
-    final size = limit.clamp(1, topPageSize);
+    final maxPageSize = JikanClient.instance.source?.active == DataSource.jikan ? 50 : topPageSize;
+    final size = limit.clamp(1, maxPageSize);
     final page = offset ~/ size + 1;
     final url = topAnimeUrl(type: type, limit: size, page: page, sfw: sfw);
     final response = await JikanClient.instance.get(url);
@@ -557,7 +559,8 @@ class JikanApi {
   static Future<AnimeUserUpdatesResponse> getAnimeUserUpdates(int animeId,
       {int page = 1, String category = "anime"}) async {
     final base = category == "manga" ? '$_jikanv4/manga' : _baseUrl;
-    final url = Uri.parse('$base/$animeId/userupdates');
+    final query = page > 1 ? '?page=$page' : '';
+    final url = Uri.parse('$base/$animeId/userupdates$query');
     final response = await JikanClient.instance.get(url);
 
     if (response.statusCode == 200) {
@@ -601,6 +604,8 @@ class JikanApi {
     AnimeSearchQueryStatus? status,
     AnimeSearchQueryRating? rating,
     String? genres,
+    String? genresExclude,
+    String? producers,
     AnimeSearchQueryOrderBy? orderBy,
     SearchQuerySort? sort,
     String? letter,
@@ -616,6 +621,8 @@ class JikanApi {
       if (status != null) 'status': status.value,
       if (rating != null) 'rating': rating.value,
       if (genres != null) 'genres': genres,
+      if (genresExclude != null) 'genres_exclude': genresExclude,
+      if (producers != null) 'producers': producers,
       if (orderBy != null) 'order_by': orderBy.value,
       if (sort != null) 'sort': sort.value,
       if (letter != null) 'letter': letter,
@@ -671,6 +678,8 @@ class JikanApi {
       status: status,
       rating: rating,
       genres: genres,
+      genresExclude: genresExclude,
+      producers: producers,
       orderBy: orderBy,
       sort: sort,
       letter: letter,
@@ -744,6 +753,11 @@ class JikanApi {
   }) async {
     final queryParameters = <String, String>{
       if (q != null) 'q': q,
+      if (page != null) 'page': page.toString(),
+      if (limit != null) 'limit': limit.toString(),
+      if (orderBy != null) 'order_by': orderBy.value,
+      if (sort != null) 'sort': sort.value,
+      if (letter != null) 'letter': letter,
     };
 
     final url = Uri.parse('$_jikanv4/producers').replace(
@@ -769,6 +783,7 @@ class JikanApi {
     double? minScore,
     String? status,
     String? genres,
+    String? genresExclude,
     String? orderBy,
     String? sort,
     String? letter,
@@ -784,6 +799,7 @@ class JikanApi {
       if (minScore != null) 'min_score': minScore.toString(),
       if (status != null) 'status': status,
       if (genres != null) 'genres': genres,
+      if (genresExclude != null) 'genres_exclude': genresExclude,
       if (orderBy != null) 'order_by': orderBy,
       if (sort != null) 'sort': sort,
       if (letter != null) 'letter': letter,
@@ -838,6 +854,7 @@ class JikanApi {
       minScore: minScore,
       status: status,
       genres: genres,
+      genresExclude: genresExclude,
       orderBy: orderBy,
       sort: sort,
       letter: letter,
@@ -895,6 +912,7 @@ class JikanApi {
   Future<List<Anime>> getSeasonByYearAndSeason(int year, String season,
       {String? filter, int? limit, int? page, bool? continuing}) async {
     final queryParameters = <String, String>{
+      if (page != null) 'page': page.toString(),
       if (continuing != null) 'continuing': continuing.toString(),
     };
 
@@ -937,6 +955,7 @@ class JikanApi {
       {String? filter, int? page, int? limit}) async {
     final queryParameters = <String, String>{
       if (filter != null) 'filter': filter,
+      if (page != null) 'page': page.toString(),
     };
 
     final url = Uri.parse('$_jikanv4/schedules').replace(

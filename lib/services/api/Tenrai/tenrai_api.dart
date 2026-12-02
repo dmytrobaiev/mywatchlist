@@ -19,6 +19,7 @@ import 'package:mywatchlist/services/api/Jikan/jikan_producerfull.dart' show Pro
 import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_params.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
+import 'package:mywatchlist/services/api/jikan_source.dart';
 
 /// Typed access to every endpoint of Tenrai (`https://api.tenrai.org/v1`), the free
 /// MyAnimeList API that follows Jikan v4's schema.
@@ -33,11 +34,15 @@ import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
 /// `/random/users`; `/anime/{id}/forum` and `/manga/{id}/forum` list episode and chapter
 /// threads only.
 class TenraiApi {
-  TenraiApi({TenraiClient? client}) : _client = client;
+  TenraiApi({TenraiClient? client, JikanSource? source})
+      : _client = client,
+        _source = source;
 
   final TenraiClient? _client;
+  final JikanSource? _source;
 
-  TenraiClient get client => _client ?? TenraiClient.instance;
+  JikanSource get source => _source ?? JikanSource.instance;
+  TenraiClient get client => _client ?? source.tenrai;
 
   /// Every path of the OpenAPI document, as templates (`{id}` is a path parameter).
   static const List<String> paths = [
@@ -155,8 +160,34 @@ class TenraiApi {
     '/producers/ids',
   ];
 
+  /// Enforces [JikanSource] single-source routing: waits for [JikanSource.ready],
+  /// fails fast with [TenraiUnavailable] when Tenrai is inactive or muted, and
+  /// mutes Tenrai via [JikanSource.tenraiFailed] on network-level errors
+  /// ([TenraiUnavailable]) only — never on HTTP 5xx ([TenraiHttpError]) for
+  /// Tenrai-only routes.
+  Future<T> _guard<T>(
+    String path,
+    Map<String, String> query,
+    Future<T> Function() run,
+  ) async {
+    final src = source;
+    await src.ready;
+    if (src.active != DataSource.tenrai || src.tenraiMuted) {
+      throw TenraiUnavailable(
+        TenraiClient.uri(path, query),
+        src.tenraiMuted ? 'Tenrai muted' : 'Tenrai inactive',
+      );
+    }
+    try {
+      return await run();
+    } on TenraiUnavailable {
+      src.tenraiFailed();
+      rethrow;
+    }
+  }
+
   Future<Map<String, dynamic>> _get(String path, [Map<String, String> query = const {}]) =>
-      client.getJson(path, query);
+      _guard(path, query, () => client.getJson(path, query));
 
   /// Anime Search: `GET /anime` (`getAnime`).
   Future<TenraiPage<JikanAnime>> searchAnime({String? q, String? letter, List<AnimeSearchQueryType>? type, AnimeSearchQueryStatus? status, List<AnimeSearchQueryRating>? rating, String? source, bool? hasTrailer, String? genres, String? genresExclude, String? producers, double? score, double? minScore, double? maxScore, int? minScoredBy, int? minMembers, int? maxMembers, int? minFavorites, int? maxFavorites, int? minEpisodes, int? maxEpisodes, int? year, TenraiSeason? season, int? minYear, int? maxYear, String? startDate, String? endDate, bool? sfw, bool? sfwStrict, TenraiTriState? unapproved, AnimeSearchQueryOrderBy? orderBy, SearchQuerySort? sort, int? page, int? limit}) async {

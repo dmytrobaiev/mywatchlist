@@ -1,8 +1,16 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:mwl_commons/mwl_commons.dart' show MalSearchItemHtml, MalSearchPageHtml;
+import 'package:mywatchlist/screens/search/search_filters.dart';
+import 'package:mywatchlist/screens/search/search_service.dart';
+import 'package:mywatchlist/screens/search/search_sources.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_anime_news.dart' as jikan_news;
+import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart' as jikan_videos;
+import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -275,6 +283,226 @@ void main() {
       expect(rig.source.baseFor('/anime/1/userupdates'), JikanSource.jikanBase);
       rig.source.tenraiFailed();
       expect(rig.source.baseFor('/anime/1/full'), JikanSource.jikanBase);
+    });
+  });
+
+  group('F-46: JikanClient.get(useCache: false) bypasses Tenrai cache', () {
+    test('useCache: false skips Tenrai cache and fetches a fresh response', () async {
+      final rig = SourceRig(probe: true);
+      var seq = 0;
+      rig.tenraiServer.body = (_) => '{"data":{"mal_id":${++seq},"title":"fresh-$seq"}}';
+      await rig.source.start(await _prefs());
+
+      final url = SourceRig.jikanUrl('/random/anime');
+      final first = await rig.client.get(url, useCache: true);
+      final cached = await rig.client.get(url, useCache: true);
+      expect(first.body, contains('fresh-1'));
+      expect(cached.body, contains('fresh-1'));
+      expect(rig.tenraiServer.requests, hasLength(1));
+
+      final fresh = await rig.client.get(url, useCache: false);
+      expect(fresh.body, contains('fresh-2'));
+      expect(rig.tenraiServer.requests, hasLength(2));
+    });
+  });
+
+  group('F-16: SearchService genres_exclude and producers on Tenrai vs jikan-edge', () {
+    late JikanClient savedClient;
+    late JikanSource savedSource;
+
+    setUp(() {
+      savedClient = JikanClient.instance;
+      savedSource = JikanSource.instance;
+    });
+
+    tearDown(() {
+      JikanClient.instance = savedClient;
+      JikanSource.instance = savedSource;
+      SearchService.reset();
+    });
+
+    test('Tenrai active: anime search sends genres_exclude and producers', () async {
+      final rig = SourceRig(probe: true);
+      rig.tenraiServer.body = (_) => jsonEncode({
+            'data': [
+              {'mal_id': 1, 'title': 'Bebop', 'type': 'TV'}
+            ],
+            'pagination': {'has_next_page': false},
+          });
+      await rig.source.start(await _prefs());
+      JikanSource.instance = rig.source;
+      JikanClient.instance = rig.client;
+      SearchService.malSearchPage = ({
+        required String category,
+        String query = '',
+        Map<String, Object?> filters = const {},
+        int page = 1,
+      }) async =>
+          Completer<MalSearchPageHtml?>().future;
+
+      final page = await const SearchService().search(SearchRequest(
+        category: SearchCategory.anime,
+        query: '',
+        filters: SearchFilters.empty
+            .set(FilterKey.genresOut, [12, 9])
+            .set(FilterKey.producer, 14),
+      ));
+
+      expect(page.source, MediaSource.jikan);
+      expect(page.media.single.id, 1);
+      final req = rig.tenraiServer.requests.single;
+      expect(req.path, '/v1/anime');
+      expect(req.queryParameters['genres_exclude'], '12,9');
+      expect(req.queryParameters['producers'], '14');
+      expect(rig.jikanServer.requests, isEmpty);
+    });
+
+    test('Tenrai active: manga search sends genres_exclude', () async {
+      final rig = SourceRig(probe: true);
+      rig.tenraiServer.body = (_) => jsonEncode({
+            'data': [
+              {'mal_id': 2, 'title': 'Berserk', 'type': 'Manga'}
+            ],
+            'pagination': {'has_next_page': false},
+          });
+      await rig.source.start(await _prefs());
+      JikanSource.instance = rig.source;
+      JikanClient.instance = rig.client;
+      SearchService.malSearchPage = ({
+        required String category,
+        String query = '',
+        Map<String, Object?> filters = const {},
+        int page = 1,
+      }) async =>
+          Completer<MalSearchPageHtml?>().future;
+
+      final page = await const SearchService().search(SearchRequest(
+        category: SearchCategory.manga,
+        query: '',
+        filters: SearchFilters.empty.set(FilterKey.genresOut, [12]),
+      ));
+
+      expect(page.source, MediaSource.jikan);
+      expect(page.media.single.id, 2);
+      final req = rig.tenraiServer.requests.single;
+      expect(req.path, '/v1/manga');
+      expect(req.queryParameters['genres_exclude'], '12');
+    });
+
+    test('jikan-edge active: genres_exclude and producers skip jikan-edge and fall back to MAL page',
+        () async {
+      final rig = SourceRig(probe: false);
+      await rig.source.start(await _prefs());
+      JikanSource.instance = rig.source;
+      JikanClient.instance = rig.client;
+      var malCalled = 0;
+      SearchService.malSearchPage = ({
+        required String category,
+        String query = '',
+        Map<String, Object?> filters = const {},
+        int page = 1,
+      }) async {
+        malCalled++;
+        return const MalSearchPageHtml(
+          items: [MalSearchItemHtml(id: 77, category: 'anime', title: 'From MAL')],
+        );
+      };
+
+      final page = await const SearchService().search(SearchRequest(
+        category: SearchCategory.anime,
+        query: '',
+        filters: SearchFilters.empty
+            .set(FilterKey.genresOut, [12])
+            .set(FilterKey.producer, 14),
+      ));
+
+      expect(page.source, MediaSource.malPage);
+      expect(page.media.single.id, 77);
+      expect(malCalled, 1);
+      expect(rig.jikanServer.requests, isEmpty,
+          reason: 'UnsupportedError skips jikan-edge completely');
+      expect(rig.tenraiServer.requests, isEmpty);
+    });
+  });
+
+  group('F-63: ONA 25-item paging, wired params, and guarded jpg map', () {
+    late JikanClient savedClient;
+
+    setUp(() => savedClient = JikanClient.instance);
+    tearDown(() => JikanClient.instance = savedClient);
+
+    test('ONA ranking uses 25-item pages on Tenrai so offset 25 requests page 2', () async {
+      final rig = SourceRig(probe: true);
+      rig.tenraiServer.body = (_) => jsonEncode({
+            'data': [
+              {'mal_id': 1, 'title': 'ONA', 'type': 'ONA'}
+            ],
+            'pagination': {'has_next_page': true},
+          });
+      await rig.source.start(await _prefs());
+      JikanClient.instance = rig.client;
+
+      expect(JikanApi.topPageSize, 25);
+      await JikanApi().getTopAnimeResult(type: 'ona', limit: 100, offset: 25);
+      expect(rig.tenraiServer.requests.single.queryParameters['page'], '2');
+    });
+
+    test('getAnimeUserUpdates, getProducers, getSeasonByYearAndSeason, getSchedules forward params',
+        () async {
+      final rig = SourceRig(probe: true);
+      rig.tenraiServer.body = (_) => jsonEncode({
+            'data': <Object?>[],
+            'pagination': {'has_next_page': false, 'last_visible_page': 1},
+          });
+      rig.jikanServer.body = (_) => jsonEncode({
+            'data': <Object?>[],
+            'pagination': {'has_next_page': false, 'last_visible_page': 1},
+          });
+      await rig.source.start(await _prefs());
+      JikanClient.instance = rig.client;
+
+      await JikanApi.getAnimeUserUpdates(1, page: 2);
+      expect(rig.jikanServer.requests.last.path, '/v1/anime/1/userupdates');
+      expect(rig.jikanServer.requests.last.queryParameters['page'], '2');
+
+      await JikanApi().getProducers(
+        page: 3,
+        limit: 10,
+        q: 'kyo',
+        orderBy: ProducersQueryOrderBy.favorites,
+        sort: SearchQuerySort.desc,
+        letter: 'K',
+      );
+      expect(rig.tenraiServer.requests.last.path, '/v1/producers');
+      expect(rig.tenraiServer.requests.last.queryParameters, {
+        'q': 'kyo',
+        'page': '3',
+        'limit': '10',
+        'order_by': 'favorites',
+        'sort': 'desc',
+        'letter': 'K',
+      });
+
+      await JikanApi().getSeasonByYearAndSeason(2024, 'fall', page: 2);
+      expect(rig.tenraiServer.requests.last.path, '/v1/seasons/2024/fall');
+      expect(rig.tenraiServer.requests.last.queryParameters['page'], '2');
+
+      await JikanApi().getSchedules(filter: 'monday', page: 4);
+      expect(rig.tenraiServer.requests.last.path, '/v1/schedules');
+      expect(rig.tenraiServer.requests.last.queryParameters, {
+        'filter': 'monday',
+        'page': '4',
+      });
+    });
+
+    test('malformed non-map jpg field in anime videos and news does not throw', () {
+      final videoImg = jikan_videos.Images.fromAny({'jpg': 'not-a-map'},
+          fallbackImageUrl: 'https://cdn.example/v.jpg');
+      expect(videoImg.jpg?.imageUrl, 'https://cdn.example/v.jpg');
+
+      final newsImg = jikan_news.Images.fromAny({'jpg': 123},
+          fallbackImageUrl: 'https://cdn.example/n.jpg');
+      expect(newsImg.jpg?.imageUrl, 'https://cdn.example/n.jpg');
     });
   });
 }

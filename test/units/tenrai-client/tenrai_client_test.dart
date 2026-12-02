@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -98,5 +100,17 @@ void main() {
     expect(seen!.headers.keys.map((k) => k.toLowerCase()),
         isNot(anyOf(contains('authorization'), contains('x-api-key'))));
     expect(seen!.url.queryParameters.keys, isNot(contains('key')));
+  });
+
+  test('raw SocketException throws TenraiUnavailable and marks unreachable', () async {
+    final tenrai = client((_) async => throw const SocketException('Network is unreachable'));
+    await expectLater(tenrai.get(url(1)), throwsA(isA<TenraiUnavailable>()));
+    expect(tenrai.isUnreachable, isTrue);
+  });
+
+  test('raw HandshakeException throws TenraiUnavailable and marks unreachable', () async {
+    final tenrai = client((_) async => throw const HandshakeException('TLS handshake failed'));
+    await expectLater(tenrai.get(url(1)), throwsA(isA<TenraiUnavailable>()));
+    expect(tenrai.isUnreachable, isTrue);
   });
 }
