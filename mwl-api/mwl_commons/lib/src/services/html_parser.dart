@@ -112,7 +112,7 @@ class HtmlParsers {
           var imageQuality = 'r/100x156';
           var imageUrl = getOriginalImageQuality(imageElement, imageQuality);
 
-          if (imageUrl.isNotEmpty) {
+          if (title.isNotEmpty || url.isNotEmpty) {
             return AnimeNewsOrFeaturedItem(
               id: id,
               title: title,
@@ -159,15 +159,13 @@ class HtmlParsers {
     if (paginationElement != null) {
       var currentPageElement =
           paginationElement.querySelector('.link.current');
+      var prevPageElement = currentPageElement?.previousElementSibling;
       var nextPageElement = currentPageElement?.nextElementSibling;
 
-      var currentPage =
-          currentPageElement?.attributes['href']?.trim() ?? '';
-      var nextPage = nextPageElement != null
-          ? nextPageElement.attributes['href']?.trim()
-          : null;
+      var previousPage = prevPageElement?.attributes['href']?.trim();
+      var nextPage = nextPageElement?.attributes['href']?.trim();
 
-      paging = Paging(previous: currentPage, next: nextPage);
+      paging = Paging(previous: previousPage, next: nextPage);
     }
 
     return AnimeNewsOrFeaturedResult(
@@ -182,7 +180,7 @@ class HtmlParsers {
         tagContainer?.querySelectorAll('.tag-list a.tag-name-link');
 
     var tags = tagElements?.map((element) {
-          var url = element.attributes['href']!.trim();
+          var url = element.attributes['href']?.trim() ?? '';
           var name =
               element.querySelector('span.tag-name')?.text.trim() ?? '';
 
@@ -200,9 +198,10 @@ class HtmlParsers {
     var categoryElements =
         menuCategoryTags?.querySelectorAll('.btn-category');
 
-    var listCategory = categoryElements?.map((element) {
-          return element.attributes['data-id']!.trim();
-        }).toList() ??
+    var listCategory = categoryElements
+            ?.map((element) => element.attributes['data-id']?.trim() ?? '')
+            .where((id) => id.isNotEmpty)
+            .toList() ??
         [];
 
     var categories = <AnimeNewsTagCat>[];
@@ -267,10 +266,10 @@ class HtmlParsers {
   }
 
   static List<Link> _getAvailableAtLinks(Document document) {
-    var availableAtElement = document
-        .querySelectorAll('.external_links')
-        .first;
-    var linkElements = availableAtElement.querySelectorAll('a.ga-click');
+    final externalLinksBlocks = document.querySelectorAll('.external_links');
+    if (externalLinksBlocks.isEmpty) return [];
+    final availableAtElement = externalLinksBlocks.first;
+    final linkElements = availableAtElement.querySelectorAll('a.ga-click');
 
     return linkElements.map((e) {
       var name = e.querySelector('.caption')?.text.trim() ?? '';
@@ -630,16 +629,18 @@ class HtmlParsers {
     try {
       text = unescape.convert(text);
       int startIndex = 0;
-      startIndex = text.indexOf(startPattern ?? '');
-      if (startIndex != -1) {
-        int endIndex;
-        endIndex = text.indexOf(endPattern ?? '');
-        if (endIndex != -1) {
-          startIndex =
-              startPattern != null ? (startIndex + 1) : startIndex;
-          return text.substring(startIndex, endIndex).trim();
-        }
+      if (startPattern != null && startPattern.isNotEmpty) {
+        final idx = text.indexOf(startPattern);
+        if (idx == -1) return null;
+        startIndex = idx + startPattern.length;
       }
+      int endIndex = text.length;
+      if (endPattern != null && endPattern.isNotEmpty) {
+        final idx = text.indexOf(endPattern, startIndex);
+        if (idx == -1) return null;
+        endIndex = idx;
+      }
+      return text.substring(startIndex, endIndex).trim();
     } catch (e) {
       // Silently fail
     }
@@ -759,9 +760,13 @@ class HtmlParsers {
         .querySelectorAll('tr')
         .where((e) =>
             e.querySelector('.normal_header') == null &&
-            e.querySelector('td.borderClass') != null)
+            e.querySelectorAll('td.borderClass').length >= 2)
         .map((e) {
-          final a = e.querySelector('a');
+          final cells = e.querySelectorAll('td.borderClass');
+          final borderClassTd = cells[0];
+          final timeElement = cells[1];
+
+          final a = borderClassTd.querySelector('a') ?? e.querySelector('a');
           final url = a?.attributes['href'] ?? '';
           final id =
               int.tryParse(
@@ -772,13 +777,9 @@ class HtmlParsers {
               : (url.contains('manga') ? 'manga' : null);
           final title = a?.text.trim() ?? '';
 
-          final borderClassTd = e.querySelector('td.borderClass');
-          final timeElement =
-              e.querySelectorAll('td.borderClass').elementAt(1);
-
-          borderClassTd?.querySelector('a')?.remove();
+          borderClassTd.querySelector('a')?.remove();
           final historyText =
-              borderClassTd?.text.trim().replaceAll('\n', ' ') ?? '';
+              borderClassTd.text.trim().replaceAll('\n', ' ');
           final history = historyText
               .split(' ')
               .map((e) => e.trim())
@@ -906,43 +907,40 @@ class HtmlParsers {
 
   // Parse MAL genre page
   static GenreCategoryList parseGenres(Document document) {
-    final types = ['Genres', 'Explicit Genres', 'Themes', 'Demographics'];
+    const types = ['Genres', 'Explicit Genres', 'Themes', 'Demographics'];
+    final trailingCount = RegExp(r'\s*\(([\d,]+)\)\s*$');
 
-    final categories = document
-        .querySelectorAll('.genre-link')
-        .sublist(0, 4)
-        .asMap()
-        .entries
-        .map((e) {
-      final genres = e.value
-          .querySelectorAll('a')
-          .map((element) {
-            final uri =
-                Uri.tryParse(element.attributes['href'] ?? '');
-            final id =
-                int.tryParse(uri?.pathSegments.elementAt(2) ?? '');
-            final linkText = element.text.trim();
-            final name = linkText.getAlphabets();
-            final count = int.tryParse(
-                linkText.replaceAll(RegExp(r'\D'), ''));
+    final blocks = document.querySelectorAll('.genre-link');
+    final categories = <GenreCategory>[];
+    for (var index = 0; index < blocks.length && index < types.length; index++) {
+      final genres = <Genre>[];
+      for (final element in blocks[index].querySelectorAll('a')) {
+        final uri = Uri.tryParse(element.attributes['href'] ?? '');
+        final segments = uri?.pathSegments ?? const <String>[];
+        final id = segments.length > 2 ? int.tryParse(segments[2]) : null;
+        final linkText = element.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+        final match = trailingCount.firstMatch(linkText);
+        final name = (match == null
+                ? linkText
+                : linkText.substring(0, match.start))
+            .trim();
+        final count =
+            int.tryParse((match?.group(1) ?? '').replaceAll(',', ''));
 
-            if (id == null || name.isEmpty) return null;
+        if (id == null || name.isEmpty) continue;
 
-            return Genre(
-              id: id,
-              name: name,
-              count: count,
-            );
-          })
-          .where((genre) => genre != null)
-          .cast<Genre>()
-          .toList();
+        genres.add(Genre(
+          id: id,
+          name: name,
+          count: count,
+        ));
+      }
 
-      return GenreCategory(
-        type: types[e.key],
+      categories.add(GenreCategory(
+        type: types[index],
         genres: genres,
-      );
-    }).toList();
+      ));
+    }
 
     return GenreCategoryList(categories: categories);
   }
@@ -1078,14 +1076,15 @@ class HtmlParsers {
             try {
               final img = firstTd.getElementsByTagName('img');
               if (img.isNotEmpty) {
-                imgUrl = img.first.attributes['data-srcset'] ?? '';
-                if (imgUrl.contains('1x,') && imgUrl.contains('2x')) {
-                  imgUrl = imgUrl.substring(
-                      imgUrl.indexOf('1x,') + 3,
-                      imgUrl.indexOf(' 2x'));
-                  imgUrl = imgUrl.trim();
+                final srcset = img.first.attributes['data-srcset'] ?? '';
+                final startIdx = srcset.indexOf('1x,');
+                final endIdx =
+                    startIdx != -1 ? srcset.indexOf(' 2x', startIdx + 3) : -1;
+                if (startIdx != -1 && endIdx != -1) {
+                  imgUrl = srcset.substring(startIdx + 3, endIdx).trim();
                 } else {
-                  imgUrl = img.first.attributes['src'];
+                  imgUrl = img.first.attributes['data-src'] ??
+                      img.first.attributes['src'];
                 }
               }
             } catch (_) {}
@@ -1095,9 +1094,9 @@ class HtmlParsers {
               if (dom.isNotEmpty) {
                 clubName = dom.first.text.trim();
                 final cUrl = dom.first.attributes['href'] ?? '';
-                if (cUrl.contains('cid=')) {
-                  clubId = int.tryParse(
-                      cUrl.substring(cUrl.indexOf('cid=') + 4));
+                final cidMatch = RegExp(r'\bcid=(\d+)').firstMatch(cUrl);
+                if (cidMatch != null) {
+                  clubId = int.tryParse(cidMatch.group(1)!);
                 }
               }
             } catch (_) {}
@@ -1204,14 +1203,35 @@ class HtmlParsers {
     return {'clubs': clubs};
   }
 
+  static String _extractProfileUsername(String href) {
+    final uri = Uri.tryParse(href);
+    if (uri != null) {
+      final segs = uri.pathSegments;
+      final idx = segs.indexOf('profile');
+      if (idx != -1 && idx + 1 < segs.length) {
+        return segs[idx + 1].trim();
+      }
+    }
+    final match = RegExp(r'/profile/([^/?#]+)').firstMatch(href);
+    if (match == null) return '';
+    final raw = match.group(1)!;
+    try {
+      return Uri.decodeComponent(raw).trim();
+    } catch (_) {
+      return raw.trim();
+    }
+  }
+
   /// Parse MAL's /users.php search results page.
   static MalUserSearchResult parseUserSearch(Document document) {
     final users = <MalUserNode>[];
 
     try {
+      final seen = <String>{};
       final rows = document.querySelectorAll('td.borderClass');
       for (final row in rows) {
-        final link = row.querySelector('a');
+        final link = row.querySelector('a[href*="/profile/"]') ??
+            row.querySelector('a');
         final img = row.querySelector('img');
         final infoDiv =
             row.querySelector('.information, .fn-grey4');
@@ -1219,15 +1239,17 @@ class HtmlParsers {
         if (link != null) {
           final href = link.attributes['href'] ?? '';
           if (href.contains('/profile/')) {
+            final extracted = _extractProfileUsername(href);
             final username =
-                href.split('/profile/').last.replaceAll('/', '');
-            users.add(MalUserNode(
-              username:
-                  username.isNotEmpty ? username : link.text.trim(),
-              imageUrl: img?.attributes['data-src'] ??
-                  img?.attributes['src'],
-              lastOnline: infoDiv?.text.trim(),
-            ));
+                extracted.isNotEmpty ? extracted : link.text.trim();
+            if (username.isNotEmpty && seen.add(username)) {
+              users.add(MalUserNode(
+                username: username,
+                imageUrl: img?.attributes['data-src'] ??
+                    img?.attributes['src'],
+                lastOnline: infoDiv?.text.trim(),
+              ));
+            }
           }
         }
       }
@@ -1235,16 +1257,15 @@ class HtmlParsers {
       if (users.isEmpty) {
         final anchors =
             document.querySelectorAll('a[href*="/profile/"]');
-        final seen = <String>{};
         for (final a in anchors) {
           final href = a.attributes['href'] ?? '';
-          final username =
-              href.split('/profile/').last.replaceAll('/', '');
-          if (username.isNotEmpty && !seen.contains(username)) {
-            seen.add(username);
+          final username = _extractProfileUsername(href);
+          if (username.isNotEmpty && seen.add(username)) {
+            final img = a.querySelector('img');
             users.add(MalUserNode(
               username: username,
-              imageUrl: a.querySelector('img')?.attributes['src'],
+              imageUrl: img?.attributes['data-src'] ??
+                  img?.attributes['src'],
             ));
           }
         }
@@ -1782,10 +1803,15 @@ class HtmlParsers {
           }
         }
 
-        // updatedAt from stat text (after '·')
+        // updatedAt from stat text (after '·'), ignoring Entries/Restacks counts
         String? updatedAt;
         if (statText.contains('·')) {
-          updatedAt = statText.split('·').last.trim();
+          final candidate = statText.split('·').last.trim();
+          if (candidate.isNotEmpty &&
+              !RegExp(r'\b(?:entries|restacks)\b', caseSensitive: false)
+                  .hasMatch(candidate)) {
+            updatedAt = candidate;
+          }
         }
 
         final imageUrls = e

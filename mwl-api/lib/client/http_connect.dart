@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as parser;
@@ -20,6 +21,24 @@ class HttpConnect {
   static const quickRetry = RetryOptions(maxAttempts: 2, delayFactor: Duration(milliseconds: 400));
   static const _retryDuration = Duration(seconds: 10);
 
+  static http.Client _client = http.Client();
+
+  /// Shared HTTP client for connection pooling (overrideable in tests).
+  static http.Client get client => _client;
+  static set client(http.Client value) => _client = value;
+
+  static Map<String, dynamic>? _decodeJsonMap(String body, String context) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) return decoded;
+      logMwl('Expected JSON object from $context, got ${decoded.runtimeType}');
+      return null;
+    } on FormatException catch (e) {
+      logMwl('Invalid JSON from $context: $e');
+      return null;
+    }
+  }
+
   /// GET with automatic retry on transient failures.
   static Future<http.Response> retryGet(
     String url,
@@ -28,7 +47,7 @@ class HttpConnect {
   }) async {
     logMwl('hitting -> $url');
     final response = await options.retry(
-      () => http.get(Uri.parse(url), headers: headers).timeout(_retryDuration),
+      () => _client.get(Uri.parse(url), headers: headers).timeout(_retryDuration),
       retryIf: (e) {
         logMwl('retrying... on $e');
         return e is SocketException || e is TimeoutException;
@@ -44,10 +63,12 @@ class HttpConnect {
   ) async {
     final response = await retryGet(url, headers);
     if (response.statusCode != 200) {
-      logMwl('Error ${response.statusCode}: ${response.body.substring(0, 200)}');
+      final preview =
+          response.body.substring(0, math.min(200, response.body.length));
+      logMwl('Error ${response.statusCode}: $preview');
       return null;
     }
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    return _decodeJsonMap(response.body, url);
   }
 
   /// When Jikan failed, it is skipped until then (circuit breaker).
@@ -85,7 +106,13 @@ class HttpConnect {
       if (jikanDown) return null;
       try {
         return await retryGetChecked(jikanUrl, {});
-      } on Exception {
+      } on TimeoutException {
+        _markJikanDown();
+        rethrow;
+      } on SocketException {
+        _markJikanDown();
+        rethrow;
+      } on http.ClientException {
         _markJikanDown();
         rethrow;
       }
@@ -93,11 +120,11 @@ class HttpConnect {
     if (!jikanDown) {
       try {
         logMwl('hitting -> $jikanUrl');
-        final response = await http.get(Uri.parse(jikanUrl)).timeout(jikanTimeout);
+        final response = await _client.get(Uri.parse(jikanUrl)).timeout(jikanTimeout);
         if (response.statusCode < 500) {
           _jikanDownUntil = null;
           if (response.statusCode == 200) {
-            return jsonDecode(response.body) as Map<String, dynamic>;
+            return _decodeJsonMap(response.body, jikanUrl);
           }
           logMwl('Jikan error ${response.statusCode} for $jikanUrl');
           return null;
@@ -134,7 +161,7 @@ class HttpConnect {
         logMwl('Tenrai error ${response.statusCode} for $url');
         return null;
       }
-      return jsonDecode(response.body) as Map<String, dynamic>;
+      return _decodeJsonMap(response.body, url);
     }
   }
 
@@ -164,10 +191,17 @@ class HttpConnect {
     dynamic parsed;
     try {
       parsed = await Isolate.run(() => parseHtml(body, fromHtml));
-    } catch (_) {
-      // No isolate support, an unsendable parser, or a parser error: parse
-      // inline (a genuine parser error then surfaces with its own stack).
+    } on UnsupportedError {
+      // Platform has no isolate support (e.g. web): parse inline.
       parsed = parseHtml(body, fromHtml);
+    } on ArgumentError catch (e) {
+      // Unsendable closure/captured state cannot cross isolate boundary.
+      final msg = e.toString().toLowerCase();
+      if (msg.contains('isolate') || msg.contains('unsendable')) {
+        parsed = parseHtml(body, fromHtml);
+      } else {
+        rethrow;
+      }
     }
     return parsed as T?;
   }

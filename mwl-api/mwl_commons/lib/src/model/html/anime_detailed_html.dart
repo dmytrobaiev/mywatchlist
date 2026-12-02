@@ -60,16 +60,12 @@ class AnimeDetailHtml {
     return AnimeDetailHtml(
       title: json['title'] as String?,
       mainPicture: json['mainPicture'] as String?,
-      trailer: Trailer.fromJson(json['trailer'] as Map<String, dynamic>),
-      availableAt: (json['availableAt'] as List?)
-          ?.map((item) => Link.fromJson(item))
-          .toList(),
-      resources: (json['resources'] as List)
-          .map((item) => Link.fromJson(item))
-          .toList(),
-      streamingPlatforms: (json['streamingPlatforms'] as List?)
-          ?.map((item) => Link.fromJson(item))
-          .toList(),
+      trailer: json['trailer'] is Map
+          ? Trailer.fromJson(Map<String, dynamic>.from(json['trailer'] as Map))
+          : null,
+      availableAt: _links(json['availableAt']),
+      resources: _links(json['resources']),
+      streamingPlatforms: _links(json['streamingPlatforms']),
       adaptation: (json['adaptation'] as List?)
           ?.map((item) => AdaptNode.fromJson(item))
           .toList(),

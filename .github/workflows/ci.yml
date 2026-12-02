@@ -51,11 +51,12 @@ jobs:
       - name: Check deprecation ratchet
         run: bash tools/check-deprecation-ratchet.sh
 
-      - name: Analyze mwl-api
+      - name: Analyze and test mwl-api
         run: |
           cd mwl-api
           dart pub get
           dart analyze .
+          dart test
 
       - name: Run Flutter tests
         run: flutter test --no-pub

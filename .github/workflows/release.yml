@@ -113,11 +113,12 @@ jobs:
       - name: Run Flutter analyzer
         run: flutter analyze
 
-      - name: Analyze mwl-api
+      - name: Analyze and test mwl-api
         run: |
           cd mwl-api
           dart pub get
           dart analyze .
+          dart test
 
       - name: Run Flutter tests
         run: flutter test --no-pub

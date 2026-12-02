@@ -3,8 +3,14 @@ class UserHistoryList {
 
   UserHistoryList({required this.histories});
 
-  factory UserHistoryList.fromJson(List<dynamic> json) {
-    var histories = json.map((item) => UserHistory.fromJson(item as Map<String, dynamic>)).toList();
+  factory UserHistoryList.fromJson(Map<String, dynamic> json) {
+    final raw = json['histories'];
+    final histories = raw is List
+        ? raw
+            .whereType<Map>()
+            .map((item) => UserHistory.fromJson(Map<String, dynamic>.from(item)))
+            .toList()
+        : <UserHistory>[];
     return UserHistoryList(histories: histories);
   }
 
