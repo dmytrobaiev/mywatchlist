@@ -6,8 +6,11 @@ import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/user/user_manager.dart';
+import 'package:mywatchlist/widgets/home/home_sections.dart'
+    show HomeSectionCache;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Fills [ListStatusCache] with the whole MyAnimeList lists (anime and manga) of the signed-in
@@ -26,9 +29,27 @@ class ListStatusSync {
         _get = get ?? _signedGet,
         _signedIn = signedIn ?? (() => UserManager.instance.isAuthenticated(AccountType.myanimelist)),
         _owner = owner ?? (() => UserMalV2.instance.username),
-        _clock = clock ?? DateTime.now;
+        _clock = clock ?? DateTime.now {
+    SessionScopedCaches.register(AccountType.myanimelist, _onSessionClear);
+    SessionScopedCaches.register(
+        AccountType.myanimelist, clearHomeSectionCache);
+  }
 
   static ListStatusSync instance = ListStatusSync();
+
+  /// Clears MAL-scoped entries from [HomeSectionCache].
+  static void clearHomeSectionCache() {
+    HomeSectionCache.clearPrefix('mal:');
+    HomeSectionCache.clearPrefix('userlist:myanimelist:');
+  }
+
+  /// Registers MAL session-scoped cache clear callbacks with [SessionScopedCaches].
+  static void registerSessionCaches() {
+    SessionScopedCaches.register(
+        AccountType.myanimelist, instance._onSessionClear);
+    SessionScopedCaches.register(
+        AccountType.myanimelist, clearHomeSectionCache);
+  }
 
   static const String lastSyncKey = 'list_status_sync_last_v1';
 
@@ -46,12 +67,39 @@ class ListStatusSync {
   final Duration every;
 
   Future<void>? _running;
+  Future<void>? _pendingReset;
+  bool _cooldownReset = false;
+  int _resetEpoch = 0;
 
   ListStatusCache get _target => _cache ?? ListStatusCache.instance;
 
   static Future<String?> _signedGet(String url) async {
     final http.Response response = await MalApi.signedGet(url);
     return response.statusCode == 200 ? response.body : null;
+  }
+
+  void _onSessionClear() {
+    unawaited(resetCooldown());
+  }
+
+  /// Clears the sync cooldown so the next [syncIfDue] runs immediately
+  /// (e.g. after sign-out or switching MyAnimeList accounts).
+  Future<void> resetCooldown() {
+    _resetEpoch++;
+    _cooldownReset = true;
+    final future = _clearCooldownPrefs();
+    _pendingReset = future;
+    return future;
+  }
+
+  Future<void> _clearCooldownPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(lastSyncKey);
+      await prefs.remove(lastOwnerKey);
+    } catch (e) {
+      debugPrint('ListStatusSync resetCooldown: $e');
+    }
   }
 
   /// Reads both lists when the last full read is older than [every] (or [force]). Concurrent
@@ -63,17 +111,33 @@ class ListStatusSync {
   Future<void> _run(bool force) async {
     try {
       if (!_signedIn()) return;
+      final pending = _pendingReset;
+      if (pending != null) {
+        await pending;
+        if (identical(_pendingReset, pending)) {
+          _pendingReset = null;
+        }
+      }
+      final epoch = _resetEpoch;
       final prefs = await SharedPreferences.getInstance();
       final last = prefs.getInt(lastSyncKey);
       final owner = _owner();
-      final sameOwner = prefs.getString(lastOwnerKey) == owner;
+      final lastOwner = prefs.getString(lastOwnerKey);
+      final sameOwner =
+          owner != null && owner.isNotEmpty && lastOwner == owner;
       final now = _clock();
+      final elapsed = last != null
+          ? now.difference(DateTime.fromMillisecondsSinceEpoch(last))
+          : null;
       if (!force &&
+          !_cooldownReset &&
           sameOwner &&
-          last != null &&
-          now.difference(DateTime.fromMillisecondsSinceEpoch(last)) < every) {
+          elapsed != null &&
+          !elapsed.isNegative &&
+          elapsed < every) {
         return;
       }
+      _cooldownReset = false;
       await _target.ensureLoaded();
       _target.bindOwner(AccountType.myanimelist, owner);
       var complete = true;
@@ -83,13 +147,18 @@ class ListStatusSync {
           complete = false;
           continue;
         }
+        if (epoch != _resetEpoch) return;
         // The whole list: entries gone from it (removed on another device) are dropped.
         _target.replaceStatuses(values,
             statuses: null, category: category, tracker: AccountType.myanimelist);
       }
-      if (complete) {
+      if (complete && epoch == _resetEpoch) {
         await prefs.setInt(lastSyncKey, now.millisecondsSinceEpoch);
-        if (owner != null) await prefs.setString(lastOwnerKey, owner);
+        if (owner != null && owner.isNotEmpty) {
+          await prefs.setString(lastOwnerKey, owner);
+        } else {
+          await prefs.remove(lastOwnerKey);
+        }
       }
     } catch (e) {
       debugPrint('List status sync: $e');

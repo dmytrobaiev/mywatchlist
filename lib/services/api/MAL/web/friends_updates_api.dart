@@ -148,6 +148,10 @@ class FriendsUpdatesApi {
     'Accept-Language': 'en-US,en;q=0.9',
   };
 
+  /// Timeout applied to each individual stats page HTTP request.
+  @visibleForTesting
+  static Duration requestTimeout = const Duration(seconds: 15);
+
   /// Delay before the single retry on 429, 503, or transient network errors.
   @visibleForTesting
   static Duration retryDelay = const Duration(milliseconds: 400);
@@ -164,6 +168,7 @@ class FriendsUpdatesApi {
   /// Restores test overrides.
   @visibleForTesting
   static void resetTesting() {
+    requestTimeout = const Duration(seconds: 15);
     retryDelay = const Duration(milliseconds: 400);
     publicGet = null;
     parseInline = false;
@@ -208,7 +213,7 @@ class FriendsUpdatesApi {
     if (!await hasSession) throw const MalWebNoSession();
     final kind = category == 'manga' ? 'manga' : 'anime';
     final response = await _withSingleRetry(
-      () => _web.get('/$kind/$id/_/stats${source.query}'),
+      () => _web.get('/$kind/$id/_/stats${source.query}').timeout(requestTimeout),
     );
     if (response.statusCode != 200) {
       throw MalWebActionFailed(statusCode: response.statusCode);
@@ -233,16 +238,17 @@ class FriendsUpdatesApi {
     final uri = Uri.parse('https://myanimelist.net$path');
 
     final response = await _withSingleRetry(() {
+      final Future<http.Response> future;
       if (_publicClient != null) {
-        return _publicClient.get(uri, headers: publicHeaders);
+        future = _publicClient.get(uri, headers: publicHeaders);
+      } else if (publicGet != null) {
+        future = publicGet!(uri, publicHeaders);
+      } else if (_client != null) {
+        future = _client.get(path);
+      } else {
+        future = http.get(uri, headers: publicHeaders);
       }
-      if (publicGet != null) {
-        return publicGet!(uri, publicHeaders);
-      }
-      if (_client != null) {
-        return _client.get(path);
-      }
-      return http.get(uri, headers: publicHeaders);
+      return future.timeout(requestTimeout);
     });
     if (response.statusCode != 200) {
       throw MalWebActionFailed(statusCode: response.statusCode);

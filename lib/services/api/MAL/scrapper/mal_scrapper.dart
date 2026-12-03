@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:html/parser.dart' as parser;
 import 'package:mywatchlist/constants/constants.dart';
@@ -9,9 +10,36 @@ import 'package:mywatchlist/services/api/MAL/scrapper/http_connect.dart';
 import 'package:mywatchlist/utils/url_formatter.dart';
 
 class MalScraper {
+  MalScraper({http.Client? client}) : _client = client;
+
+  final http.Client? _client;
+
+  /// Default timeout for direct HTTP scraping requests.
+  static const Duration defaultTimeout = Duration(seconds: 15);
+
+  Future<http.Response> _get(Uri uri, {Duration timeout = defaultTimeout}) {
+    final request = _client != null ? _client.get(uri) : http.get(uri);
+    return request.timeout(timeout);
+  }
+
+  /// URL for a user's history page with percent-encoded [username].
+  @visibleForTesting
+  static String userHistoryUrl(String username) =>
+      '${Constants.maluserHistoryUrl}/${Uri.encodeComponent(username)}';
+
+  /// URL for a user's friends page with percent-encoded [username].
+  @visibleForTesting
+  static String userFriendsUrl(String username) =>
+      '${Constants.maluserProfileUrl}/${Uri.encodeComponent(username)}/friends';
+
+  /// URL for a user's clubs page with percent-encoded [username].
+  @visibleForTesting
+  static String userClubsUrl(String username) =>
+      '${Constants.maluserProfileUrl}/${Uri.encodeComponent(username)}/clubs';
+
   // Get anime news by scraping HTML
   Future<List<Map<String, String>>> getNews() async {
-    final response = await http.get(Uri.parse(Constants.malnewsUrl));
+    final response = await _get(Uri.parse(Constants.malnewsUrl));
 
     if (response.statusCode == 200) {
       var document = parser.parse(response.body);
@@ -129,9 +157,8 @@ class MalScraper {
 
   // Get user history by username
   Future<Map<String, dynamic>?> getUserHistory(String username) async {
-    final String userHistoryUrl = '${Constants.maluserHistoryUrl}/$username';
     final userHistoryContent = await HttpConnect.htmlPage(
-      userHistoryUrl,
+      userHistoryUrl(username),
       HtmlParsers.parseUserHistory,
     );
     return userHistoryContent;
@@ -139,7 +166,7 @@ class MalScraper {
 
   // Get user friends list by username with pagination support
   Future<Map<String, dynamic>?> getUserFriends(String username, {bool fetchAll = false}) async {
-    final String baseUrl = '${Constants.maluserProfileUrl}/$username/friends';
+    final String baseUrl = userFriendsUrl(username);
 
     if (!fetchAll) {
       return await HttpConnect.htmlPage(baseUrl, HtmlParsers.parseUserFriends);
@@ -223,8 +250,8 @@ class MalScraper {
   Future<AllSearchResult?> searchAllCategories(String query) async {
     try {
       final url =
-          'https://myanimelist.net/search/all?q=${Uri.encodeComponent(query)}&cat=all';
-      final response = await http.get(Uri.parse(url));
+          'https://myanimelist.net/search/all?q=${Uri.encodeQueryComponent(query)}&cat=all';
+      final response = await _get(Uri.parse(url));
       if (response.statusCode == 200) {
         final document = parser.parse(response.body);
         return HtmlParsersApp.parseAllSearchResults(document);
@@ -248,7 +275,7 @@ class MalScraper {
   Future<Map<String, dynamic>?> searchClubs(String query,
       {int page = 1}) async {
     final clubsContent = await HttpConnect.htmlPage(
-      'https://myanimelist.net/clubs.php?action=find&q=${Uri.encodeComponent(query)}&p=$page',
+      'https://myanimelist.net/clubs.php?action=find&q=${Uri.encodeQueryComponent(query)}&p=$page',
       HtmlParsers.parseClubList,
     );
     return clubsContent;
@@ -257,7 +284,7 @@ class MalScraper {
   /// Get clubs for a specific user (HTML scraping /profile/{username}/clubs).
   Future<Map<String, dynamic>?> getUserClubs(String username) async {
     final clubsContent = await HttpConnect.htmlPage(
-      '${Constants.maluserProfileUrl}/$username/clubs',
+      userClubsUrl(username),
       HtmlParsers.parseUserClubs,
     );
     return clubsContent;
@@ -266,7 +293,7 @@ class MalScraper {
   /// Get a featured article by ID and title (HTML scraping).
   Future<Map<String, dynamic>?> getFeaturedArticle(int id, String? title,
       {String category = "featured"}) async {
-    String url = 'https://myanimelist.net/$category/$id';
+    String url = 'https://myanimelist.net/${Uri.encodeComponent(category)}/$id';
     if (category == 'featured' && title != null) {
       url = '$url/${title.formatForUrl()}';
     }
@@ -282,8 +309,8 @@ class MalScraper {
       {int offset = 0}) async {
     try {
       final url =
-          'https://myanimelist.net/users.php?cat=user&q=${Uri.encodeComponent(query)}&show=$offset';
-      final response = await http.get(Uri.parse(url));
+          'https://myanimelist.net/users.php?cat=user&q=${Uri.encodeQueryComponent(query)}&show=$offset';
+      final response = await _get(Uri.parse(url));
       if (response.statusCode == 200) {
         final document = parser.parse(response.body);
         return HtmlParsers.parseUserSearch(document);
@@ -308,7 +335,7 @@ class MalScraper {
       };
       final uri = Uri.https(
           'myanimelist.net', '/stacks/search', params);
-      final response = await http.get(uri);
+      final response = await _get(uri);
       if (response.statusCode == 200) {
         final document = parser.parse(response.body);
         return HtmlParsers.parseInterestStackSearch(document);
@@ -346,15 +373,17 @@ class MalScraper {
     int page = 1,
   }) async {
     try {
+      final encodedCategory = Uri.encodeComponent(category);
       String url;
       if (tag != null && tag.isNotEmpty) {
-        final formattedTag = tag.toLowerCase().replaceAll(' ', '_');
-        url = 'https://myanimelist.net/$category/tag/$formattedTag?p=$page';
+        final formattedTag =
+            Uri.encodeComponent(tag.toLowerCase().replaceAll(' ', '_'));
+        url = 'https://myanimelist.net/$encodedCategory/tag/$formattedTag?p=$page';
       } else if (query.isNotEmpty) {
         url =
-            'https://myanimelist.net/$category/search?q=${Uri.encodeComponent(query)}&cat=$category&p=$page';
+            'https://myanimelist.net/$encodedCategory/search?q=${Uri.encodeQueryComponent(query)}&cat=${Uri.encodeQueryComponent(category)}&p=$page';
       } else {
-        url = 'https://myanimelist.net/$category?p=$page';
+        url = 'https://myanimelist.net/$encodedCategory?p=$page';
       }
 
       final result = await HttpConnect.htmlPage(

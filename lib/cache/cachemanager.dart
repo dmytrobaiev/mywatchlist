@@ -18,12 +18,12 @@ class CacheManager {
   }
 
   Future<SharedPreferences> get _pref async =>
-      pref ?? await SharedPreferences.getInstance();
+      pref ??= await SharedPreferences.getInstance();
 
   Future<bool> checkIfExists(String url) async {
     try {
-      pref = pref ?? await SharedPreferences.getInstance();
-      return pref!.containsKey(url);
+      final prefs = await _pref;
+      return prefs.containsKey(url);
     } catch (e) {
       // logDal(e);
     }
@@ -32,11 +32,11 @@ class CacheManager {
 
   Future<dynamic> getCachedContent(String url) async {
     try {
-      pref = pref ?? await SharedPreferences.getInstance();
+      final prefs = await _pref;
       if (!(await checkIfExists(url))) {
         return null;
       }
-      Map<String, dynamic> map = jsonDecode(pref?.getString(url) ?? "{}");
+      Map<String, dynamic> map = jsonDecode(prefs.getString(url) ?? "{}");
       return map.isEmpty ? null : map;
     } catch (e) {
       // logDal(e);
@@ -47,8 +47,8 @@ class CacheManager {
   Future<bool> setCachedJson(String url, dynamic result,
       {SharedPreferences? pref}) async {
     try {
-      pref = pref ?? await SharedPreferences.getInstance();
-      return await pref.setString(url, jsonEncode(result));
+      final prefs = pref ?? await _pref;
+      return await prefs.setString(url, jsonEncode(result));
     } catch (e) {
       // logDal(e);
     }
@@ -56,16 +56,16 @@ class CacheManager {
   }
 
   Future<void> resetData() async {
-    pref = pref ?? await SharedPreferences.getInstance();
-    await pref?.clear();
+    final prefs = await _pref;
+    await prefs.clear();
   }
 
   Future<String?> getValue(String key) async {
-    return (pref ?? await SharedPreferences.getInstance()).getString(key);
+    return (await _pref).getString(key);
   }
 
   Future<void> setValue(String key, String value) async {
-    await (pref ?? await SharedPreferences.getInstance()).setString(key, value);
+    await (await _pref).setString(key, value);
   }
 
   Future<String?> getValueForService(String serviceName, String key) async {
@@ -79,16 +79,21 @@ class CacheManager {
   ]) async {
     final value = await getValue("$serviceName - $key");
     if (value != null) {
-      final map = jsonDecode(value);
-      if (map is Map) {
-        final time = map["time"];
-        if (time is int) {
-          final now = DateTime.now().millisecondsSinceEpoch;
-          expiresIn *= 1000;
-          if ((now - time) < expiresIn) {
-            return map['value'];
+      try {
+        final map = jsonDecode(value);
+        if (map is Map) {
+          final time = map["time"];
+          if (time is int) {
+            final now = DateTime.now().millisecondsSinceEpoch;
+            final ttlMs = expiresIn * 1000;
+            if ((now - time) < ttlMs) {
+              final stored = map['value'];
+              if (stored is String) return stored;
+            }
           }
         }
+      } catch (e) {
+        debugPrint('CacheManager decode error ($serviceName - $key): $e');
       }
     }
     return null;
@@ -97,7 +102,7 @@ class CacheManager {
   Future<void> setValueForServiceAutoExpireIn(
       String serviceName, String key, String? value) async {
     if (value == null) {
-      await pref?.remove("$serviceName - $key");
+      await (await _pref).remove("$serviceName - $key");
     } else {
       await setValueForService(
           serviceName,
@@ -153,8 +158,8 @@ class CacheManager {
     return false;
   }
 
-  void setFirstTime(String s) {
-    setValue(s, "true");
+  Future<void> setFirstTime(String s) async {
+    await setValue(s, "true");
   }
 
   // --- Homepage cache helpers ---
@@ -225,11 +230,11 @@ class CacheManager {
   }
 
   Future<void> clearHomepageCache() async {
-    pref = pref ?? await SharedPreferences.getInstance();
+    final prefs = await _pref;
     final keys =
-        pref!.getKeys().where((key) => key.startsWith('$homepageService - '));
+        prefs.getKeys().where((key) => key.startsWith('$homepageService - '));
     for (final key in keys.toList()) {
-      await pref!.remove(key);
+      await prefs.remove(key);
     }
   }
 
@@ -240,6 +245,9 @@ class CacheManager {
     'cached-user-image - ',
     'cached_user_profile_v1_',
     'list_status_cache_v1',
+    'mydublist - ',
+    'mal-user-picture - ',
+    'anilist_catalog_v1',
   ];
 
   /// True for an entry that [clearDataCaches] removes.
@@ -560,7 +568,7 @@ abstract final class BackupService {
     PrivateNotesStore notesStore,
   ) async {
     var settings = 0, bookmarks = 0, notes = 0;
-    if (sections.contains(BackupSection.settings) && bundle.settings.isNotEmpty) {
+    if (sections.contains(BackupSection.settings)) {
       if (replace) {
         for (final key in prefs.getKeys().toList()) {
           if (isSettingsKey(key) && !bundle.settings.containsKey(key)) {

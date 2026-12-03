@@ -2,12 +2,17 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/cache/cachemanager.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/mal_scrapper.dart';
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/user/list_cache/list_status_sync.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
+import 'package:mywatchlist/user/user_mal_v2.dart';
 
 abstract class RequestsEvent extends Equatable {
   final bool forceUpdate;
@@ -132,6 +137,10 @@ class RequestsBloc extends Bloc<RequestsEvent, RequestsState> {
   /// asks for more, or on a forced refresh.
   final Map<SectionType, int> _rowLimits = {};
 
+  /// The scoped cache key each loaded row corresponds to, so switching user or
+  /// toggling NSFW invalidates the in-memory row.
+  final Map<SectionType, String> _rowCacheKeys = {};
+
   /// Rows being fetched, with the item count asked.
   final Map<SectionType, int> _inFlight = {};
 
@@ -143,15 +152,25 @@ class RequestsBloc extends Bloc<RequestsEvent, RequestsState> {
     required this.jikanApi,
     required this.malApi,
   }) : super(const RequestsState()) {
+    SessionScopedCaches.register(
+      AccountType.myanimelist,
+      ListStatusSync.clearHomeSectionCache,
+    );
     on<LoadNewsEvent>(_onLoadNews);
     on<LoadFeaturesEvent>(_onLoadFeatures);
     on<LoadHomeRowEvent>(_onLoadHomeRow);
   }
 
-  /// The cache key of a row: the item count is part of it, so a longer row is never served from
-  /// the cache of a shorter one.
+  /// The cache key of a row: the item count, active MAL user, and NSFW
+  /// preference are part of it, so a longer, another-user, or differently
+  /// filtered row is never served from a mismatched cache entry.
   @visibleForTesting
-  static String rowCacheKey(SectionType type, int limit) {
+  static String rowCacheKey(
+    SectionType type,
+    int limit, {
+    String? owner,
+    bool? nsfw,
+  }) {
     final anime = type.animeRanking;
     final manga = type.mangaRanking;
     final base = switch (type) {
@@ -162,7 +181,12 @@ class RequestsBloc extends Bloc<RequestsEvent, RequestsState> {
       _ when manga != null => 'topManga-${mangaRankingMap[manga]}',
       _ => type.name,
     };
-    return '$base@$limit';
+    final effectiveOwner =
+        (owner ?? UserMalV2.instance.username)?.trim() ?? '';
+    final ownerScope =
+        effectiveOwner.isEmpty ? '' : Uri.encodeComponent(effectiveOwner);
+    final nsfwFlag = (nsfw ?? Preferences.general.nsfw) ? '1' : '0';
+    return '$base@$limit:u=$ownerScope:nsfw=$nsfwFlag';
   }
 
   /// The MAL request behind [type].
@@ -190,21 +214,23 @@ class RequestsBloc extends Bloc<RequestsEvent, RequestsState> {
     if (!type.isContentRow) return;
     final limit = event.limit.clamp(1, kHomeRowMaxItems);
 
+    final cacheKey = rowCacheKey(type, limit);
     final inFlight = _inFlight[type];
     if (!event.forceUpdate && inFlight != null && inFlight >= limit) return;
     if (!event.forceUpdate &&
         state.isRowLoaded(type) &&
+        _rowCacheKeys[type] == cacheKey &&
         (_rowLimits[type] ?? 0) >= limit) {
       return;
     }
 
-    final cacheKey = rowCacheKey(type, limit);
     _inFlight[type] = limit;
     // A request for more items started meanwhile: its result wins.
     bool superseded() => (_inFlight[type] ?? 0) > limit;
     void show(List<Anime> items) {
       if (superseded()) return;
       _rowLimits[type] = limit;
+      _rowCacheKeys[type] = cacheKey;
       emit(state.withRow(type, items));
     }
 

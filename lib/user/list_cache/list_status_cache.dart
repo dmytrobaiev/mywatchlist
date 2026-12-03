@@ -81,12 +81,16 @@ class ListStatusCache extends ChangeNotifier {
 
   final Map<String, Map<int, CachedListStatus>> _items = {};
   final Map<String, String?> _owners = {};
-  final Map<String, ValueNotifier<CachedListStatus?>> _watchers = {};
+  final Map<String, _ManagedStatusNotifier> _watchers = {};
   final Set<String> _dirty = {};
   Future<void>? _loading;
   bool _loaded = false;
   Timer? _saveTimer;
   bool _disposed = false;
+
+  /// Number of active watcher notifiers currently held in memory (tests).
+  @visibleForTesting
+  int get watcherCount => _watchers.length;
 
   /// True once the saved statuses are in memory.
   bool get isLoaded => _loaded;
@@ -118,7 +122,7 @@ class ListStatusCache extends ChangeNotifier {
     }
     _loaded = true;
     if (_disposed) return;
-    for (final entry in _watchers.entries) {
+    for (final entry in _watchers.entries.toList()) {
       entry.value.value = _lookup(entry.key);
     }
     notifyListeners();
@@ -142,7 +146,7 @@ class ListStatusCache extends ChangeNotifier {
   CachedListStatus? entryOf(int? id,
       {String category = 'anime', AccountType tracker = AccountType.myanimelist}) {
     if (id == null) return null;
-    if (!_loaded) ensureLoaded();
+    if (!_loaded) unawaited(ensureLoaded());
     return _items[_bucket(tracker, category)]?[id];
   }
 
@@ -152,13 +156,24 @@ class ListStatusCache extends ChangeNotifier {
       entryOf(id, category: category, tracker: tracker)?.status;
 
   /// A listenable that follows one entry (null = not listed). Cheap: one
-  /// notifier per watched id, shared by every caller.
+  /// notifier per watched id, shared by every caller, evicted once its last
+  /// listener detaches.
   ValueListenable<CachedListStatus?> watch(int id,
       {String category = 'anime', AccountType tracker = AccountType.myanimelist}) {
-    if (!_loaded) ensureLoaded();
+    if (!_loaded) unawaited(ensureLoaded());
     final key = _watchKey(tracker, category, id);
-    return _watchers.putIfAbsent(
-        key, () => ValueNotifier(entryOf(id, category: category, tracker: tracker)));
+    return _watchers.putIfAbsent(key, () {
+      late final _ManagedStatusNotifier notifier;
+      notifier = _ManagedStatusNotifier(
+        entryOf(id, category: category, tracker: tracker),
+        () {
+          if (identical(_watchers[key], notifier)) {
+            _watchers.remove(key);
+          }
+        },
+      );
+      return notifier;
+    });
   }
 
   /// Id to status of every entry known for [tracker] and [category] (scores and progress
@@ -261,19 +276,44 @@ class ListStatusCache extends ChangeNotifier {
 
   /// Forgets everything of [tracker] (sign out), or everything.
   Future<void> clear({AccountType? tracker}) async {
-    final buckets = _items.keys
-        .where((b) => tracker == null || b.startsWith('${tracker.name}:'))
-        .toList();
+    bool matches(String bucket) =>
+        tracker == null || bucket.startsWith('${tracker.name}:');
+
+    final buckets = <String>{
+      ..._items.keys.where(matches),
+      ..._owners.keys.where(matches),
+      ..._dirty.where(matches),
+    };
     for (final b in buckets) {
       _items.remove(b);
       _owners.remove(b);
-      _refreshWatchers(b);
+      _dirty.remove(b);
+    }
+    if (_dirty.isEmpty) {
+      _saveTimer?.cancel();
+      _saveTimer = null;
+    }
+    final matchingWatchers = _watchers.keys
+        .where((k) => tracker == null || k.startsWith('${tracker.name}:'))
+        .toList();
+    for (final key in matchingWatchers) {
+      final notifier = _watchers[key];
+      if (notifier == null) continue;
+      notifier.value = null;
+      if (!notifier.hasListeners) {
+        _watchers.remove(key);
+      }
     }
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      for (final b in buckets) {
-        await prefs.remove('$_prefix:$b');
+      final prefKeys = prefs.getKeys().where((key) {
+        if (!key.startsWith('$_prefix:')) return false;
+        final bucket = key.substring(_prefix.length + 1);
+        return matches(bucket);
+      }).toList();
+      for (final key in prefKeys) {
+        await prefs.remove(key);
       }
     } catch (e) {
       debugPrint('ListStatusCache clear: $e');
@@ -281,12 +321,19 @@ class ListStatusCache extends ChangeNotifier {
   }
 
   void _refreshWatchers(String bucket) {
-    for (final entry in _watchers.entries) {
-      if (entry.key.startsWith('$bucket:')) entry.value.value = _lookup(entry.key);
+    final matching = _watchers.entries
+        .where((entry) => entry.key.startsWith('$bucket:'))
+        .toList();
+    for (final entry in matching) {
+      entry.value.value = _lookup(entry.key);
+      if (!entry.value.hasListeners) {
+        _watchers.remove(entry.key);
+      }
     }
   }
 
   void _markDirty(String bucket) {
+    if (_disposed) return;
     _dirty.add(bucket);
     _saveTimer?.cancel();
     _saveTimer = Timer(saveDelay, flush);
@@ -296,9 +343,10 @@ class ListStatusCache extends ChangeNotifier {
   Future<void> flush() async {
     _saveTimer?.cancel();
     _saveTimer = null;
-    if (_dirty.isEmpty) return;
+    if (_disposed || _dirty.isEmpty) return;
     // Never write a bucket before the saved one is merged into memory.
     if (!_loaded) await ensureLoaded();
+    if (_disposed || _dirty.isEmpty) return;
     final buckets = _dirty.toList();
     _dirty.clear();
     try {
@@ -322,23 +370,48 @@ class ListStatusCache extends ChangeNotifier {
   @visibleForTesting
   void resetForTest() {
     _saveTimer?.cancel();
+    _saveTimer = null;
     _items.clear();
     _owners.clear();
     _dirty.clear();
     _loading = null;
     _loaded = false;
-    for (final w in _watchers.values) {
+    for (final w in _watchers.values.toList()) {
       w.value = null;
     }
+    _watchers.removeWhere((_, w) => !w.hasListeners);
   }
 
   @override
   void dispose() {
     _disposed = true;
     _saveTimer?.cancel();
-    for (final w in _watchers.values) {
+    _saveTimer = null;
+    for (final w in _watchers.values.toList()) {
       w.dispose();
     }
+    _watchers.clear();
+    super.dispose();
+  }
+}
+
+class _ManagedStatusNotifier extends ValueNotifier<CachedListStatus?> {
+  _ManagedStatusNotifier(super.value, this._onUnused);
+
+  final VoidCallback _onUnused;
+  bool _isDisposed = false;
+
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (!_isDisposed && !hasListeners) {
+      _onUnused();
+    }
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
     super.dispose();
   }
 }

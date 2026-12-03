@@ -130,7 +130,8 @@ class MalApi {
   // Search anime - GET /anime
   Future<SearchResult> searchAnimeResult(String query,
       {int limit = 100, int offset = 0, List<String>? fields}) async {
-    String url = '$animeEndPoint?q=$query&limit=$limit&offset=$offset';
+    final encodedQuery = Uri.encodeQueryComponent(query);
+    String url = '$animeEndPoint?q=$encodedQuery&limit=$limit&offset=$offset';
 
     if (fields != null && fields.isNotEmpty) {
       url +=
@@ -159,7 +160,8 @@ class MalApi {
   // Search manga - GET /manga
   Future<SearchResult> searchMangaResult(String query,
       {int limit = 100, int offset = 0, List<String>? fields}) async {
-    String url = '$mangaEndPoint?q=$query&limit=$limit&offset=$offset';
+    final encodedQuery = Uri.encodeQueryComponent(query);
+    String url = '$mangaEndPoint?q=$encodedQuery&limit=$limit&offset=$offset';
 
     if (fields != null && fields.isNotEmpty) {
       url +=
@@ -872,10 +874,13 @@ class MalApi {
   @visibleForTesting
   static http.Client? httpClient;
 
+  static const Duration _publicGetTimeout = Duration(seconds: 15);
+
   static Future<http.Response> _publicGet(String url) {
     final uri = Uri.parse(withNsfw(url));
-    return httpClient?.get(uri, headers: publicHeaders) ??
+    final request = httpClient?.get(uri, headers: publicHeaders) ??
         http.get(uri, headers: publicHeaders);
+    return request.timeout(_publicGetTimeout);
   }
 
   /// Adds the adult content choice (`nsfw=1` or `nsfw=0`) to a MAL API URL

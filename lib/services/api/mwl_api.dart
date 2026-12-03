@@ -40,7 +40,7 @@ class MwlApi {
       if (configUrl.isEmpty) return null;
 
       final variant = Constants.buildVariant;
-      final url = '$configUrl/$variant/serverConfigV1.json';
+      final url = buildEndpointUrl(configUrl, '$variant/serverConfigV1.json');
       final response = await http
           .get(Uri.parse(url))
           .timeout(const Duration(seconds: 10));
@@ -63,41 +63,73 @@ class MwlApi {
   // Server selection
   // ---------------------------------------------------------------------------
 
+  static const String _fallbackServer = 'http://0.0.0.0:8080/';
+
+  /// Default timeout for [httpGet] requests.
+  static const Duration defaultTimeout = Duration(seconds: 15);
+
+  /// Ensures a base server URL ends with a single trailing slash.
+  @visibleForTesting
+  static String normalizeServerUrl(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return _fallbackServer;
+    final withoutTrailing = trimmed.replaceFirst(RegExp(r'/+$'), '');
+    return '$withoutTrailing/';
+  }
+
+  /// Joins [server] and [endpoint] with exactly one `/` between them.
+  @visibleForTesting
+  static String buildEndpointUrl(String server, String endpoint) {
+    final base = normalizeServerUrl(server);
+    final path = endpoint.replaceFirst(RegExp(r'^/+'), '');
+    return '$base$path';
+  }
+
+  /// Picks a server URL from [config] without mutating [Servers.preferredServers].
+  @visibleForTesting
+  static String selectPreferredServer(Servers? config) {
+    if (config == null) return _fallbackServer;
+
+    final servers = config.preferredServers;
+    if (servers == null || servers.isEmpty) return _fallbackServer;
+
+    final strategy = config.strategy ?? 'load';
+    final String? chosen;
+
+    switch (strategy) {
+      case 'random':
+        final copy = List.of(servers)..shuffle();
+        chosen = copy.first.url;
+
+      case 'max_load_random':
+        final maxLoad = config.maxLoad ?? 100;
+        final eligible =
+            servers.where((s) => (s.load ?? 0) < maxLoad).toList();
+        if (eligible.isEmpty) return _fallbackServer;
+        eligible.shuffle();
+        chosen = eligible.first.url;
+
+      case 'load':
+      default:
+        final copy = List.of(servers)
+          ..sort((a, b) => (a.load ?? 0).compareTo(b.load ?? 0));
+        chosen = copy.first.url;
+    }
+
+    if (chosen == null || chosen.trim().isEmpty) return _fallbackServer;
+    return normalizeServerUrl(chosen);
+  }
+
   Future<String> _getPreferredServer() async {
-    const fallback = 'http://0.0.0.0:8080/';
     try {
       final config = await _configFuture;
-      if (config == null) return fallback;
-
-      final servers = config.preferredServers;
-      if (servers == null || servers.isEmpty) return fallback;
-
-      final strategy = config.strategy ?? 'load';
-
-      switch (strategy) {
-        case 'random':
-          servers.shuffle();
-          return servers.first.url ?? fallback;
-
-        case 'max_load_random':
-          final maxLoad = config.maxLoad ?? 100;
-          final eligible =
-              servers.where((s) => (s.load ?? 0) < maxLoad).toList();
-          if (eligible.isEmpty) return fallback;
-          eligible.shuffle();
-          return eligible.first.url ?? fallback;
-
-        case 'load':
-        default:
-          servers.sort((a, b) => (a.load ?? 0).compareTo(b.load ?? 0));
-          return servers.first.url ?? fallback;
-      }
+      return selectPreferredServer(config);
     } catch (e) {
       if (kDebugMode) {
         debugPrint('MwlApi: server selection error: $e');
       }
     }
-    return fallback;
+    return _fallbackServer;
   }
 
   // ---------------------------------------------------------------------------
@@ -109,13 +141,14 @@ class MwlApi {
     String endpoint, {
     bool fromCache = true,
     int ttlHours = 1,
+    Duration timeout = defaultTimeout,
   }) async {
     final server = await _preferredServer;
     final separator = endpoint.contains('?') ? '&' : '?';
     final url =
-        '$server$endpoint${separator}fromCache=$fromCache&ttlHours=$ttlHours';
+        '${buildEndpointUrl(server, endpoint)}${separator}fromCache=$fromCache&ttlHours=$ttlHours';
 
-    final response = await MalConnect.retryGet(url, {});
+    final response = await MalConnect.retryGet(url, {}).timeout(timeout);
     if (response.statusCode == 200 && response.body.isNotEmpty) {
       return decodeJson(response.body);
     }
@@ -161,7 +194,7 @@ class MwlApi {
 
     try {
       final response = await http.get(
-        Uri.parse('$apiUrl$endpoint'),
+        Uri.parse(buildEndpointUrl(apiUrl, endpoint)),
         headers: {
           'Authorization': 'Bearer ${Constants.apiSecret}',
           'Content-Type': 'application/json',
@@ -191,7 +224,7 @@ class MwlApi {
     int ttlHours = 1,
   }) async {
     final result = await httpGet(
-      '$category/$id',
+      '${Uri.encodeComponent(category)}/$id',
       fromCache: fromCache,
       ttlHours: ttlHours,
     );
@@ -205,7 +238,7 @@ class MwlApi {
     bool fromCache = true,
   }) async {
     final result = await httpGet(
-      '$category/$id?htmlOnly=true',
+      '${Uri.encodeComponent(category)}/$id?htmlOnly=true',
       fromCache: fromCache,
     );
     return result as Map<String, dynamic>?;
@@ -294,8 +327,10 @@ class MwlApi {
     String category = 'anime',
     bool fromCache = true,
   }) async {
-    final result =
-        await httpGet('genres?category=$category', fromCache: fromCache);
+    final result = await httpGet(
+      'genres?${_buildQuery({'category': category})}',
+      fromCache: fromCache,
+    );
     return result as Map<String, dynamic>?;
   }
 
@@ -306,7 +341,7 @@ class MwlApi {
     bool fromCache = true,
   }) async {
     final result = await httpGet(
-      'users/about?username=$username',
+      'users/about?username=${Uri.encodeQueryComponent(username)}',
       fromCache: fromCache,
     );
     return result as Map<String, dynamic>?;
@@ -327,6 +362,7 @@ class MwlApi {
     final result = await httpGet(
       'users/friends?username=${Uri.encodeQueryComponent(username)}&page=$page',
       fromCache: fromCache,
+      timeout: timeout,
     ).timeout(timeout);
     return result as Map<String, dynamic>?;
   }
@@ -340,8 +376,9 @@ class MwlApi {
     Duration timeout = profileTabTimeout,
   }) async {
     final result = await httpGet(
-      'users/history?username=${Uri.encodeQueryComponent(username)}&type=$type',
+      'users/history?username=${Uri.encodeQueryComponent(username)}&type=${Uri.encodeQueryComponent(type)}',
       fromCache: fromCache,
+      timeout: timeout,
     ).timeout(timeout);
     return result as Map<String, dynamic>?;
   }
@@ -356,6 +393,7 @@ class MwlApi {
     final result = await httpGet(
       'users/clubs?username=${Uri.encodeQueryComponent(username)}',
       fromCache: fromCache,
+      timeout: timeout,
     ).timeout(timeout);
     return result as Map<String, dynamic>?;
   }
@@ -408,8 +446,10 @@ class MwlApi {
       if (query != null) 'q': query,
     };
     final qs = _buildQuery(params);
-    final result =
-        await httpGet('stacks/$stackType?$qs', fromCache: fromCache);
+    final result = await httpGet(
+      'stacks/${Uri.encodeComponent(stackType)}?$qs',
+      fromCache: fromCache,
+    );
     return result as Map<String, dynamic>?;
   }
 
@@ -428,7 +468,7 @@ class MwlApi {
   }) async {
     try {
       final data = await _getData(
-        'recommendations/recent?category=$category&show=$offset',
+        'recommendations/recent?category=${Uri.encodeQueryComponent(category)}&show=$offset',
         fromCache: fromCache,
       ).timeout(timeout);
       if (data is! List) return null;
@@ -616,7 +656,7 @@ class MwlApi {
     bool fromCache = true,
   }) async {
     final result = await httpGet(
-      'recommendations?id=$id&category=$category',
+      'recommendations?id=$id&category=${Uri.encodeQueryComponent(category)}',
       fromCache: fromCache,
     );
     final data = (result as Map<String, dynamic>?)?['data'];
@@ -954,7 +994,7 @@ class MwlApi {
     bool fromCache = true,
   }) async {
     final result = await getUserAbout(
-      Uri.encodeQueryComponent(username),
+      username,
       fromCache: fromCache,
     );
     final data = _mapOf(result?['data']);
@@ -1011,7 +1051,7 @@ class MwlApi {
 
     try {
       final response = await http.post(
-        Uri.parse('$apiUrl/reviews'),
+        Uri.parse(buildEndpointUrl(apiUrl, 'reviews')),
         headers: {
           'Authorization': 'Bearer ${Constants.apiSecret}',
           'Content-Type': 'application/json',
@@ -1059,9 +1099,10 @@ class MwlApi {
   // ---------------------------------------------------------------------------
 
   String _buildQuery(Map<String, dynamic> params) {
-    final entries = params.entries
-        .where((e) => e.value != null)
-        .map((e) => '${e.key}=${Uri.encodeComponent(e.value.toString())}');
+    final entries = params.entries.where((e) => e.value != null).map(
+          (e) =>
+              '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value.toString())}',
+        );
     return entries.join('&');
   }
 }
