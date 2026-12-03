@@ -350,12 +350,6 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
   }
 }
 
-/// Restarts the application using Phoenix
-void restartApp(BuildContext context) {
-  Phoenix.rebirth(context);
-}
-
-
 // ---------------------------------------------------------------------------------------------
 // MAL hub and AniList notifications in the background
 // ---------------------------------------------------------------------------------------------

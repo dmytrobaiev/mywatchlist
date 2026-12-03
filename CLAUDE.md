@@ -25,7 +25,6 @@ flutter run -d chrome                    # Run on web/Chrome
 flutter build apk                        # Build Android APK
 flutter analyze                          # Run linter
 tools/l10n/build.sh                      # Regenerate S from lib/l10n/** (run after pull/rebase and after editing an ARB)
-dart run build_runner build              # Regenerate JSON serialization models
 flutter pub run flutter_launcher_icons   # Regenerate app icons
 ```
 
@@ -65,7 +64,7 @@ All 4 APIs use OAuth 2.0 with PKCE. Auth flows open an embedded WebView (`AuthWe
 
 ### Data Models
 
-Models use `@JsonSerializable` from `json_annotation`. After modifying model classes, run `dart run build_runner build` to regenerate serialization code.
+Models use hand-written `fromJson` / `toJson` factories and serializers (no `build_runner` or `json_serializable` codegen).
 
 ### Localization
 
@@ -88,7 +87,7 @@ Every user-visible string goes through the generated `S` class: `S.current.Key` 
 3. Optionally translate in `lib/l10n/units/<unit-id>/intl_<locale>.arb` (same keys, `@@locale` = the file's locale; e.g. `intl_fr_FR.arb`). A locale without the key falls back to English.
 4. `tools/heavy.sh tools/l10n/build.sh`, then use `S.current.Calendar_Empty` / `S.current.Episode_Count(3)`.
 
-Rules enforced by the build (it fails, naming the file): a key already defined in the base or in another fragment, a translated key missing from the unit's English file, a locale without a base file, a key that is not `[A-Za-z][A-Za-z0-9_]*` or is a Dart keyword, `@@locale` not matching the file name. Keys look like the base ones (`Upper_Snake`, e.g. `Calendar_Empty`). Never edit the base files, `lib/generated/` or another unit's fragment from a unit; fixing a base translation is its own unit.
+Rules enforced by the build (it fails, naming the file): a key already defined in the base or in another fragment, a translated key missing from the unit's English file, a locale without a base file, a key that is not `[A-Za-z][A-Za-z0-9_]*` or is a Dart keyword, `@@locale` not matching the file name, duplicate JSON keys in the same file, or placeholder mismatches between translations and English. Keys look like the base ones (`Upper_Snake`, e.g. `Calendar_Empty`). Never edit the base files, `lib/generated/` or another unit's fragment from a unit; fixing a base translation is its own unit.
 
 Language at runtime: `LanguageBloc` stores the ARB tag in the `language_code` pref (plus `use_system_language`, default = follow the device), `main.dart` applies it before `runApp`, and `MaterialApp.locale` follows the bloc (Arabic is right-to-left). Strings read once in `initState` will not change until the page is rebuilt: read `S.current` in `build`.
 
@@ -108,9 +107,12 @@ The app loads OAuth credentials from `assets/.env` at runtime via `flutter_doten
 
 ## Device Testing
 
-The app is tested on a physical Android phone connected via USB.
+The app is tested on a physical Android phone connected via USB and an Android 10 (API 29) emulator for Scoped Storage verification.
 
 - **Device ID**: `10591f3e0506` (Xiaomi 21061119BI, Android 13 arm64)
+- **Android 10 (API 29) Emulator AVD**: `mwl_api29`
+  - Create once: `avdmanager create avd -n mwl_api29 -k "system-images;android-29;google_apis;x86_64"`
+  - Launch: `emulator -avd mwl_api29`
 - **Run on phone**: `flutter run -d 10591f3e0506`
 - **Known issue**: The Flutter process often loses connection to the device after deploying the APK (`Lost connection to device`). This is normal — the APK is installed and runs fine, hot-reload just won't work. Simply rebuild and redeploy when needed.
 - **Check device**: Run `flutter devices` first to confirm the phone is connected

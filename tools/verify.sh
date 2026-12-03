@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Gradle 8.13 rejects the Java 25 JBR bundled with Android Studio; pin JDK 21 when it exists.
+# Gradle rejects the Java 25 JBR bundled with Android Studio; pin JDK 21 when it exists.
 if [ -d /usr/lib/jvm/java-21-openjdk-amd64 ]; then
   export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.java.home=/usr/lib/jvm/java-21-openjdk-amd64"
 fi

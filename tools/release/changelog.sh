@@ -47,22 +47,27 @@ section "Documentation" docs
 section "Tests" test
 section "Chores" chore
 section "Build and CI" ci
+other="$(printf '%s\n' "$commits" | grep -v -E '^(feat|fix|perf|refactor|style|docs|test|chore|ci)(\([^)]*\))?!?: ' | sed '/^$/d; s/^/- /' || true)"
+if [ -n "$other" ]; then
+  printf '### Other changes\n%s\n\n' "$other"
+  found=1
+fi
 if [ "$found" = 0 ]; then
   printf 'See the commit history for detailed changes.\n\n'
 fi
-cat <<'MD'
+cat <<MD
 ## Downloads
 
 | File | Devices |
 |------|---------|
-| `arm64-v8a` | Most modern Android phones (64-bit ARM) |
-| `armeabi-v7a` | Older Android phones (32-bit ARM) |
-| `x86_64` | Emulators and x86 devices |
-| `universal` | Every device (larger file) |
+| \`arm64-v8a\` | Most modern Android phones (64-bit ARM) |
+| \`armeabi-v7a\` | Older Android phones (32-bit ARM) |
+| \`x86_64\` | Emulators and x86 devices |
+| \`universal\` | Every device (larger file) |
 
-Each APK comes with a `.sha1` file. Verify a download with:
+Each APK comes with a \`.sha1\` file. Verify a download with:
 
-```bash
-sha1sum -c MyWatchList-<version>-arm64-v8a.apk.sha1
-```
+\`\`\`bash
+sha1sum -c MyWatchList-v${version}-arm64-v8a.apk.sha1
+\`\`\`
 MD

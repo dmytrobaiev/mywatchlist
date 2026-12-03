@@ -1,5 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart'
+    show AnilistScoreFormat;
+
+export 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart'
+    show AnilistScoreFormat;
 
 /// AniList's `UserTitleLanguage`.
 enum AnilistTitleLanguage {
@@ -31,23 +36,6 @@ enum AnilistStaffNameLanguage {
   static AnilistStaffNameLanguage parse(Object? raw) => values.firstWhere(
         (v) => v.value == raw,
         orElse: () => AnilistStaffNameLanguage.romajiWestern,
-      );
-}
-
-/// AniList's `ScoreFormat`.
-enum AnilistScoreFormat {
-  point100('POINT_100'),
-  point10Decimal('POINT_10_DECIMAL'),
-  point10('POINT_10'),
-  point5('POINT_5'),
-  point3('POINT_3');
-
-  const AnilistScoreFormat(this.value);
-  final String value;
-
-  static AnilistScoreFormat parse(Object? raw) => values.firstWhere(
-        (v) => v.value == raw,
-        orElse: () => AnilistScoreFormat.point10,
       );
 }
 

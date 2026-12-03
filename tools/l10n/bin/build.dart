@@ -46,9 +46,18 @@ Future<void> main(List<String> args) async {
   }
   _failIfErrors();
   for (final e in base.entries) {
+    final enBase = base[mainLocale]!;
     for (final key in e.value.keys.where((k) => !k.startsWith('@'))) {
-      if (!base[mainLocale]!.containsKey(key)) {
+      if (!enBase.containsKey(key)) {
         errors.add('lib/l10n/intl_${e.key}.arb: "$key" has no English entry in the base.');
+      } else if (e.key != mainLocale) {
+        _checkPlaceholders(
+          rel: 'lib/l10n/intl_${e.key}.arb',
+          key: key,
+          enValue: enBase[key],
+          enMeta: enBase['@$key'],
+          trValue: e.value[key],
+        );
       }
     }
   }
@@ -112,6 +121,15 @@ Future<void> main(List<String> args) async {
           errors.add('$rel/intl_$locale.arb: "$key" has no English entry in $rel/intl_$mainLocale.arb.');
           continue;
         }
+        if (!key.startsWith('@') && locale != mainLocale) {
+          _checkPlaceholders(
+            rel: '$rel/intl_$locale.arb',
+            key: key,
+            enValue: en[key],
+            enMeta: en['@$key'],
+            trValue: entry.value[key],
+          );
+        }
         if (owner[msgKey] != rel) continue; // collision already reported
         merged[locale]![key] = entry.value[key];
       }
@@ -174,9 +192,10 @@ List<File> _arbFiles(Directory dir) {
 /// Reads and validates one ARB file; returns its entries without `@@` keys.
 Map<String, dynamic>? _readArb(File f, String locale) {
   final rel = f.path.substring(f.path.indexOf('lib${p.separator}l10n'));
+  final raw = f.readAsStringSync();
   final Object? decoded;
   try {
-    decoded = json.decode(f.readAsStringSync());
+    decoded = json.decode(raw);
   } on FormatException catch (e) {
     errors.add('$rel: invalid JSON (${e.message}).');
     return null;
@@ -184,6 +203,9 @@ Map<String, dynamic>? _readArb(File f, String locale) {
   if (decoded is! Map<String, dynamic>) {
     errors.add('$rel: the top level must be a JSON object.');
     return null;
+  }
+  for (final dup in _findDuplicateTopLevelJsonKeys(raw)) {
+    errors.add('$rel: duplicate JSON key "$dup" in file.');
   }
   final out = <String, dynamic>{};
   for (final e in decoded.entries) {
@@ -208,6 +230,233 @@ Map<String, dynamic>? _readArb(File f, String locale) {
     out[key] = e.value;
   }
   return out;
+}
+
+/// Scans a validated JSON object string and returns any duplicate top-level keys.
+List<String> _findDuplicateTopLevelJsonKeys(String source) {
+  final seen = <String>{};
+  final duplicates = <String>[];
+  final n = source.length;
+  var i = 0;
+
+  void skipWs() {
+    while (i < n) {
+      final c = source.codeUnitAt(i);
+      if (c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D) {
+        i++;
+      } else {
+        break;
+      }
+    }
+  }
+
+  String readJsonString() {
+    final start = i;
+    i++; // opening quote
+    while (i < n) {
+      final c = source.codeUnitAt(i);
+      if (c == 0x5C) {
+        i += 2; // escaped char
+      } else if (c == 0x22) {
+        i++; // closing quote
+        return json.decode(source.substring(start, i)) as String;
+      } else {
+        i++;
+      }
+    }
+    return '';
+  }
+
+  void skipValue() {
+    skipWs();
+    if (i >= n) return;
+    final c = source.codeUnitAt(i);
+    if (c == 0x22) {
+      readJsonString();
+    } else if (c == 0x7B || c == 0x5B) {
+      var depth = 0;
+      while (i < n) {
+        final ch = source.codeUnitAt(i);
+        if (ch == 0x22) {
+          readJsonString();
+        } else if (ch == 0x7B || ch == 0x5B) {
+          depth++;
+          i++;
+        } else if (ch == 0x7D || ch == 0x5D) {
+          depth--;
+          i++;
+          if (depth == 0) return;
+        } else {
+          i++;
+        }
+      }
+    } else {
+      while (i < n) {
+        final ch = source.codeUnitAt(i);
+        if (ch == 0x2C || ch == 0x7D || ch == 0x5D ||
+            ch == 0x20 || ch == 0x09 || ch == 0x0A || ch == 0x0D) {
+          return;
+        }
+        i++;
+      }
+    }
+  }
+
+  skipWs();
+  if (i >= n || source.codeUnitAt(i) != 0x7B) return duplicates;
+  i++; // opening '{'
+  while (i < n) {
+    skipWs();
+    if (i >= n || source.codeUnitAt(i) == 0x7D) break;
+    if (source.codeUnitAt(i) == 0x2C) {
+      i++;
+      continue;
+    }
+    if (source.codeUnitAt(i) != 0x22) break;
+    final key = readJsonString();
+    if (!seen.add(key) && !duplicates.contains(key)) {
+      duplicates.add(key);
+    }
+    skipWs();
+    if (i < n && source.codeUnitAt(i) == 0x3A) i++; // ':'
+    skipValue();
+  }
+  return duplicates;
+}
+
+final _placeholderIdent = RegExp(r'^[A-Za-z][A-Za-z0-9_]*$');
+
+/// Extracts ICU placeholder names from an ARB message string.
+Set<String> _extractPlaceholders(String message) {
+  final out = <String>{};
+
+  int findMatchingBrace(int openIdx, int end) {
+    var depth = 1;
+    var j = openIdx + 1;
+    var inQuote = false;
+    while (j < end && depth > 0) {
+      final ch = message.codeUnitAt(j);
+      if (ch == 0x27) {
+        if (j + 1 < end && message.codeUnitAt(j + 1) == 0x27) {
+          j += 2;
+          continue;
+        }
+        if (inQuote) {
+          inQuote = false;
+        } else if (j + 1 < end &&
+            (message.codeUnitAt(j + 1) == 0x7B ||
+                message.codeUnitAt(j + 1) == 0x7D ||
+                message.codeUnitAt(j + 1) == 0x23)) {
+          inQuote = true;
+        }
+        j++;
+        continue;
+      }
+      if (!inQuote) {
+        if (ch == 0x7B) depth++;
+        if (ch == 0x7D) depth--;
+      }
+      j++;
+    }
+    return depth == 0 ? j - 1 : -1;
+  }
+
+  void scanMessage(int start, int end) {
+    var i = start;
+    var inQuote = false;
+    while (i < end) {
+      final c = message.codeUnitAt(i);
+      if (c == 0x27) {
+        if (i + 1 < end && message.codeUnitAt(i + 1) == 0x27) {
+          i += 2;
+          continue;
+        }
+        if (inQuote) {
+          inQuote = false;
+        } else if (i + 1 < end &&
+            (message.codeUnitAt(i + 1) == 0x7B ||
+                message.codeUnitAt(i + 1) == 0x7D ||
+                message.codeUnitAt(i + 1) == 0x23)) {
+          inQuote = true;
+        }
+        i++;
+        continue;
+      }
+      if (inQuote) {
+        i++;
+        continue;
+      }
+      if (c == 0x7B) {
+        final closeIdx = findMatchingBrace(i, end);
+        if (closeIdx != -1) {
+          final inner = message.substring(i + 1, closeIdx);
+          final firstComma = inner.indexOf(',');
+          final name =
+              (firstComma == -1 ? inner : inner.substring(0, firstComma)).trim();
+          if (_placeholderIdent.hasMatch(name)) {
+            out.add(name);
+          }
+          if (firstComma != -1) {
+            final rest = inner.substring(firstComma + 1);
+            final secondComma = rest.indexOf(',');
+            final kind = (secondComma == -1
+                    ? rest
+                    : rest.substring(0, secondComma))
+                .trim()
+                .toLowerCase();
+            if (secondComma != -1 &&
+                (kind == 'plural' ||
+                    kind == 'select' ||
+                    kind == 'selectordinal')) {
+              // Scan each selector{branchBody} inside the plural/select block.
+              var k = i + 1 + firstComma + 1 + secondComma + 1;
+              while (k < closeIdx) {
+                if (message.codeUnitAt(k) == 0x7B) {
+                  final armClose = findMatchingBrace(k, closeIdx);
+                  if (armClose == -1) break;
+                  scanMessage(k + 1, armClose);
+                  k = armClose + 1;
+                } else {
+                  k++;
+                }
+              }
+            }
+          }
+          i = closeIdx + 1;
+          continue;
+        }
+      }
+      i++;
+    }
+  }
+
+  scanMessage(0, message.length);
+  return out;
+}
+
+void _checkPlaceholders({
+  required String rel,
+  required String key,
+  required Object? enValue,
+  required Object? enMeta,
+  required Object? trValue,
+}) {
+  if (enValue is! String || trValue is! String) return;
+  final expected = _extractPlaceholders(enValue);
+  if (enMeta is Map && enMeta['placeholders'] is Map) {
+    expected.addAll((enMeta['placeholders'] as Map).keys.whereType<String>());
+  }
+  final actual = _extractPlaceholders(trValue);
+  final missing = expected.difference(actual);
+  final extra = actual.difference(expected);
+  if (missing.isNotEmpty || extra.isNotEmpty) {
+    final parts = <String>[
+      if (missing.isNotEmpty) 'missing ${missing.toList()..sort()}',
+      if (extra.isNotEmpty) 'unexpected ${extra.toList()..sort()}',
+    ];
+    errors.add('$rel: "$key" placeholder mismatch (${parts.join(', ')}; '
+        'expected ${expected.toList()..sort()}).');
+  }
 }
 
 void _failIfErrors() {
