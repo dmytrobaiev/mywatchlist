@@ -242,7 +242,7 @@ class _UserPopSheetState extends State<UserPopSheet> {
                 ],
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
-                  onPressed: () => openLink(context, data.profileUrl),
+                  onPressed: () => openInBrowser(context, data.profileUrl),
                   icon: const Icon(Icons.open_in_browser),
                   label: Text(s.Open_In_Browser),
                 ),

@@ -140,8 +140,9 @@ Future<bool> openInBrowser(BuildContext context, String url) async {
 /// What a tap on a link does. A MyAnimeList link handled by
 /// [WebLauncher.internalLinkHandler] opens its in-app screen directly; any
 /// other link asks first ([showOpenLinkDialog], skipped when [confirm] is
-/// false) and opens with [launchWebView]. A relative MAL path nobody handles is
-/// resolved against `https://myanimelist.net`.
+/// false for `http`/`https` links — non-web schemes always confirm) and opens
+/// with [launchWebView]. A relative MAL path nobody handles is resolved against
+/// `https://myanimelist.net`.
 ///
 /// ```dart
 /// onTap: () => openLink(context, 'https://myanimelist.net/anime/5114'),
@@ -157,7 +158,9 @@ Future<void> openLink(BuildContext context, String url, {bool confirm = true}) a
   if (malLink != null && handler != null && await handler(context, malLink)) return;
   final target = uri.hasScheme ? uri : Uri.https('myanimelist.net', uri.path, uri.hasQuery ? uri.queryParameters : null);
   if (!context.mounted) return;
-  if (confirm && await showOpenLinkDialog(context, target.toString()) != true) return;
+  final isWebScheme = target.scheme == 'http' || target.scheme == 'https';
+  final requiresConfirmation = confirm || !isWebScheme;
+  if (requiresConfirmation && await showOpenLinkDialog(context, target.toString()) != true) return;
   if (!context.mounted) return;
   await launchWebView(target.toString(), context: context);
 }

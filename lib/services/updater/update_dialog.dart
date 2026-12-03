@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 
@@ -35,7 +37,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
   @override
   void initState() {
     super.initState();
-    _controller.check();
+    unawaited(_controller.check());
   }
 
   @override
@@ -47,7 +49,10 @@ class _UpdateDialogState extends State<UpdateDialog> {
   void _close() => Navigator.of(context).pop();
 
   void _viewRelease() {
-    final url = _controller.release?.url ?? '$updaterRepoUrl/releases';
+    final candidate = _controller.release?.url;
+    final url = isAllowedReleasePageUrl(candidate)
+        ? candidate!.trim()
+        : '$updaterRepoUrl/releases';
     _close();
     widget.onOpen(url);
   }

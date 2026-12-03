@@ -60,22 +60,79 @@ abstract class UpdateDownloader {
   Future<void> download(Uri url, File dest, CancelToken token, void Function(int received, int? total) onProgress);
 }
 
-class HttpUpdateDownloader implements UpdateDownloader {
-  final http.Client _client;
+/// True when [uri] uses `https` on GitHub or a GitHub release asset host.
+bool isAllowedUpdaterUri(Uri uri) {
+  if (uri.scheme != 'https') return false;
+  final host = uri.host.toLowerCase();
+  if (host == 'github.com' || host == 'api.github.com') return true;
+  return host.endsWith('.githubusercontent.com') &&
+      host.length > '.githubusercontent.com'.length;
+}
 
-  HttpUpdateDownloader({http.Client? client}) : _client = client ?? http.Client();
+/// True when [url] is an `https://github.com/...` release page URL.
+bool isAllowedReleasePageUrl(String? url) {
+  if (url == null || url.trim().isEmpty) return false;
+  final uri = Uri.tryParse(url.trim());
+  return uri != null &&
+      uri.scheme == 'https' &&
+      uri.host.toLowerCase() == 'github.com';
+}
+
+class HttpUpdateDownloader implements UpdateDownloader {
+  static const int _maxRedirects = 5;
+
+  final http.Client _client;
+  final bool _ownsClient;
+
+  HttpUpdateDownloader({http.Client? client})
+      : _client = client ?? http.Client(),
+        _ownsClient = client == null;
+
+  void close() {
+    if (_ownsClient) _client.close();
+  }
+
+  Future<http.StreamedResponse> _sendValidated(
+    Uri url, {
+    required Duration timeout,
+    CancelToken? token,
+  }) async {
+    var current = url;
+    for (var hop = 0; hop <= _maxRedirects; hop++) {
+      if (token?.isCancelled ?? false) throw const UpdateCancelled();
+      if (!isAllowedUpdaterUri(current)) {
+        throw HttpException('Disallowed update URL', uri: current);
+      }
+      final request = http.Request('GET', current)..followRedirects = false;
+      final response = await _client.send(request).timeout(timeout);
+      final status = response.statusCode;
+      if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+        await response.stream.drain<void>();
+        final location = response.headers['location'];
+        if (location == null || location.trim().isEmpty) {
+          throw HttpException('Redirect without location', uri: current);
+        }
+        current = current.resolve(location.trim());
+        continue;
+      }
+      if (status != 200) {
+        await response.stream.drain<void>();
+        throw HttpException('HTTP $status', uri: current);
+      }
+      return response;
+    }
+    throw HttpException('Too many redirects', uri: current);
+  }
 
   @override
   Future<String> fetchText(Uri url) async {
-    final response = await _client.get(url).timeout(const Duration(seconds: 15));
-    if (response.statusCode != 200) throw HttpException('HTTP ${response.statusCode}', uri: url);
-    return response.body;
+    final response = await _sendValidated(url, timeout: const Duration(seconds: 15));
+    return response.stream.bytesToString().timeout(const Duration(seconds: 15));
   }
 
   @override
   Future<void> download(Uri url, File dest, CancelToken token, void Function(int, int?) onProgress) async {
-    final response = await _client.send(http.Request('GET', url)).timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) throw HttpException('HTTP ${response.statusCode}', uri: url);
+    final response = await _sendValidated(url, timeout: const Duration(seconds: 20), token: token);
     final total = response.contentLength;
     final sink = dest.openWrite();
     var received = 0;
@@ -135,6 +192,12 @@ class UpdateEnvironment {
     required this.downloadDir,
     required this.supported,
   });
+
+  /// Releases any owned HTTP client held by [downloader].
+  void close() {
+    final d = downloader;
+    if (d is HttpUpdateDownloader) d.close();
+  }
 
   /// Android only; the folder is `<cache>/updates`, the one `updater_paths.xml` exposes.
   factory UpdateEnvironment.device() => UpdateEnvironment(
@@ -204,23 +267,35 @@ class UpdateController extends ChangeNotifier {
   Future<void> downloadAndInstall() async {
     final release = _release;
     if (release == null || _phase == UpdatePhase.downloading || _phase == UpdatePhase.verifying) return;
+
+    // Transition synchronously before awaiting _safeAbis() so rapid double-taps cannot
+    // race into overlapping downloads.
+    final token = _token = CancelToken();
+    _received = 0;
+    _total = null;
+    _set(UpdatePhase.downloading);
+
     final choice = pickApk(release.assets, await _safeAbis());
+    if (_disposed) return;
+    if (token.isCancelled) return _set(UpdatePhase.available);
     _choice = choice;
     if (choice == null) return _set(UpdatePhase.failed, UpdateFailure.noApk);
     final sha = choice.sha1;
     if (sha == null) return _set(UpdatePhase.failed, UpdateFailure.checksumMissing);
 
-    final token = _token = CancelToken();
-    _received = 0;
     _total = choice.apk.size > 0 ? choice.apk.size : null;
-    _set(UpdatePhase.downloading);
+    if (!_disposed) notifyListeners();
+
     File? file;
     try {
       final expected = parseSha1File(await env.downloader.fetchText(Uri.parse(sha.url)));
+      if (_disposed) return;
       if (expected == null) return _set(UpdatePhase.failed, UpdateFailure.checksumMissing);
       if (token.isCancelled) return _set(UpdatePhase.available);
 
       final dir = await env.downloadDir();
+      if (_disposed) return;
+      if (token.isCancelled) return _set(UpdatePhase.available);
       await _clean(dir);
       await dir.create(recursive: true);
       file = File('${dir.path}/${_safeName(choice.apk.name)}');
@@ -233,11 +308,17 @@ class UpdateController extends ChangeNotifier {
 
       _set(UpdatePhase.verifying);
       final actual = await sha1OfStream(file.openRead());
+      if (_disposed) return;
+      if (token.isCancelled) {
+        await _delete(file);
+        return _set(UpdatePhase.available);
+      }
       if (actual != expected) {
         await _delete(file);
         return _set(UpdatePhase.failed, UpdateFailure.checksumMismatch);
       }
       final result = await env.installer.install(file.path);
+      if (_disposed) return;
       switch (result) {
         case InstallResult.started:
           _set(UpdatePhase.installing);
@@ -288,6 +369,7 @@ class UpdateController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _token?.cancel();
+    env.close();
     super.dispose();
   }
 }
@@ -355,7 +437,7 @@ class LaunchUpdateCheck {
   static ReleaseService prefetched(ReleaseService inner, ReleaseInfo release) => _PrefetchedReleases(inner, release);
 }
 
-class _PrefetchedReleases extends ReleaseService {
+class _PrefetchedReleases implements ReleaseService {
   final ReleaseService _inner;
   ReleaseInfo? _first;
 

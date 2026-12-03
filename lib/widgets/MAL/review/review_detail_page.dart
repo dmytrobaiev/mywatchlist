@@ -53,7 +53,7 @@ class ReviewDetailPage extends StatelessWidget {
                 IconButton(
                   tooltip: S.current.Social_Review_Open_Web,
                   icon: const Icon(Icons.open_in_browser),
-                  onPressed: () => openLink(context, url),
+                  onPressed: () => openInBrowser(context, url),
                 ),
               IconButton(
                 tooltip: S.current.Social_Close,

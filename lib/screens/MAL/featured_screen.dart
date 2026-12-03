@@ -5,6 +5,7 @@ import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/enums.dart' show ForumConstants;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/MAL/character_screen.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
@@ -22,7 +23,6 @@ import 'package:mywatchlist/widgets/common/background.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Converts Tenrai's `GET /articles/{id}` payload into a [FeaturedArticle].
 @visibleForTesting
@@ -159,7 +159,7 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
                       ? ShimmerColor(_headerPlaceholder())
                       : _headerWidget(article),
                   title: innerBoxIsScrolled
-                      ? Text(widget.featureTitle ?? '')
+                      ? Text(article?.title ?? widget.featureTitle ?? '')
                       : null,
                   actions: [
                     if (article != null) _bookmark(article),
@@ -482,10 +482,7 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
         textStyle:
             TextStyle(fontSize: 15, color: theme.colorScheme.onSurface),
         onTapUrl: (url) async {
-          final uri = Uri.tryParse(url);
-          if (uri != null) {
-            await launchUrl(uri, mode: LaunchMode.externalApplication);
-          }
+          await openLink(context, url);
           return true;
         },
         customWidgetBuilder: (element) {
@@ -627,34 +624,57 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
   // Related database entries tab (anime, manga, etc.)
   // ---------------------------------------------------------------------------
 
+  static String? _normalizedRelatedCategory(String category) {
+    switch (category.trim().toLowerCase()) {
+      case 'anime':
+        return 'anime';
+      case 'manga':
+        return 'manga';
+      case 'character':
+      case 'characters':
+        return 'character';
+      case 'person':
+      case 'people':
+        return 'person';
+      default:
+        return null;
+    }
+  }
+
   Widget _relatedEntriesTab(String category, List<RelatedEntry> entries) {
     if (entries.isEmpty) {
       return showNoContent();
     }
-    final isTappable =
-        category == 'anime' || category == 'manga';
+    final normalized = _normalizedRelatedCategory(category);
     return ListView.builder(
       padding: const EdgeInsets.only(top: 15),
       itemCount: entries.length,
       itemBuilder: (context, index) {
         final entry = entries[index];
+        final id = entry.id;
+        final canOpen = normalized != null && id != null;
         return ListTile(
           title: Text(
             entry.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
-          trailing: isTappable
+          trailing: canOpen
               ? const Icon(Icons.chevron_right, size: 20)
               : null,
-          onTap: isTappable && entry.id != null
+          onTap: canOpen
               ? () => gotoPage(
                     context: context,
-                    newPage: ContentDetailedScreen(
-                      node: null,
-                      id: entry.id,
-                      category: category,
-                    ),
+                    newPage: normalized == 'anime' || normalized == 'manga'
+                        ? ContentDetailedScreen(
+                            node: null,
+                            id: id,
+                            category: normalized,
+                          )
+                        : CharacterScreen(
+                            id: id,
+                            category: normalized,
+                          ),
                   )
               : null,
         );
@@ -678,31 +698,33 @@ class _SpoilerButton extends StatelessWidget {
       child: SizedBox(
         width: double.infinity,
         child: OutlinedButton.icon(
-          onPressed: () {
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              builder: (ctx) => DraggableScrollableSheet(
-                initialChildSize: 0.5,
-                maxChildSize: 0.9,
-                minChildSize: 0.3,
-                expand: false,
-                builder: (ctx, scrollController) => Material(
-                  child: SingleChildScrollView(
-                    controller: scrollController,
-                    padding: const EdgeInsets.all(15),
-                    child: HtmlWidget(
-                      '<div>$innerHtml</div>',
-                      textStyle: TextStyle(
-                        fontSize: 15,
-                        color: theme.colorScheme.onSurface,
-                      ),
+          onPressed: () => showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            builder: (ctx) => DraggableScrollableSheet(
+              initialChildSize: 0.5,
+              maxChildSize: 0.9,
+              minChildSize: 0.3,
+              expand: false,
+              builder: (ctx, scrollController) => Material(
+                child: SingleChildScrollView(
+                  controller: scrollController,
+                  padding: const EdgeInsets.all(15),
+                  child: HtmlWidget(
+                    '<div>$innerHtml</div>',
+                    textStyle: TextStyle(
+                      fontSize: 15,
+                      color: theme.colorScheme.onSurface,
                     ),
+                    onTapUrl: (url) async {
+                      await openLink(ctx, url);
+                      return true;
+                    },
                   ),
                 ),
               ),
-            );
-          },
+            ),
+          ),
           icon: const Icon(Icons.visibility, size: 16),
           label: Text(label),
         ),

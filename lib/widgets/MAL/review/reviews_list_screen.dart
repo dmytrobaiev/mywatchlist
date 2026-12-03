@@ -90,7 +90,7 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
               IconButton(
                 tooltip: S.current.Social_Review_Open_Web,
                 icon: const Icon(Icons.open_in_browser),
-                onPressed: () => openLink(context, _webUrl),
+                onPressed: () => openInBrowser(context, _webUrl),
               ),
             ],
             bottom: showControls
