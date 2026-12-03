@@ -9,11 +9,10 @@ class Constants {
   static const String malEndPoint = 'https://api.myanimelist.net/v2/';
   static const String malClientHeader = 'X-MAL-Client-ID';
 
-  // Jikan API v4
-  static const String jikanV4 = 'https://api.jikan.moe/v4/';
+  // jikan-edge fallback (Jikan v4 schema)
+  static const String jikanV4 = 'https://jikan.lucashdo.com/v1/';
 
-  // Tenrai: free MyAnimeList API following Jikan v4's schema, used when Jikan
-  // is down (public tier, no key).
+  // Tenrai: primary MyAnimeList API following Jikan v4's schema (public tier, no key).
   static const String tenraiV1 = 'https://api.tenrai.org/v1/';
 
   // MAL website (for HTML scraping)
