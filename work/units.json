@@ -5022,7 +5022,7 @@
       "notes": [
         "model: opus"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "ui-links-updater-xml",
@@ -5053,7 +5053,7 @@
       "notes": [
         "model: opus"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "anilist-bugfixes",
@@ -5095,7 +5095,7 @@
       "notes": [
         "model: opus"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "kitsu-simkl-sync-fixes",
@@ -5138,7 +5138,7 @@
       "notes": [
         "model: opus"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "mal-clients-caches",
@@ -5170,7 +5170,7 @@
       "notes": [
         "model: opus"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "backend-dart",
@@ -5233,7 +5233,7 @@
       "notes": [
         "model: sonnet"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "rust-hardening",
@@ -5268,7 +5268,7 @@
       "notes": [
         "model: opus"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "platform-manifests",
@@ -5291,7 +5291,7 @@
       "notes": [
         "model: sonnet"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "build-hygiene",
