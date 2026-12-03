@@ -185,7 +185,10 @@ class _KitsuEntrySheetState extends State<KitsuEntrySheet> {
     try {
       final service = widget.service;
       var entry = _entry;
-      entry ??= await service.add(widget.kind, widget.mediaId, _status, progress: _progress);
+      if (entry == null) {
+        entry = await service.add(widget.kind, widget.mediaId, _status, progress: _progress);
+        _entry = entry;
+      }
       final saved = await service.update(
         entry.id,
         status: _status,

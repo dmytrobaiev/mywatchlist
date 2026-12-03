@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 
 /// Reads for the native Kitsu title page, on top of [KitsuGraphql] (anonymous, read-only).
 ///
@@ -7,20 +10,43 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 /// page. Answers are kept for [ttl] so reopening a title, or coming back from a related one, is
 /// instant; pull to refresh passes `force`.
 class KitsuMediaDetailService {
-  KitsuMediaDetailService({KitsuGraphql? graphql, this.ttl = const Duration(minutes: 10)})
-      : _graphql = graphql;
+  KitsuMediaDetailService({
+    KitsuGraphql? graphql,
+    this.ttl = const Duration(minutes: 10),
+    this.maxEntries = defaultMaxEntries,
+  }) : _graphql = graphql {
+    SessionScopedCaches.register(AccountType.kitsu, clear);
+  }
+
+  /// Default maximum number of cached entries kept in memory.
+  static const int defaultMaxEntries = 100;
 
   /// Replaced by tests.
   static KitsuMediaDetailService instance = KitsuMediaDetailService();
 
   final KitsuGraphql? _graphql;
   final Duration ttl;
+  final int maxEntries;
   final Map<String, ({DateTime at, Object value})> _cache = {};
 
   KitsuGraphql get _gql => _graphql ?? KitsuGraphql.instance;
 
   static String detailKey(KitsuMediaKind kind, String key) => 'detail:${kind.path}:$key';
   static String ratingsKey(KitsuMediaKind kind, String id) => 'ratings:${kind.path}:$id';
+
+  /// Clears all cached title details and rating histograms.
+  void clear() => _cache.clear();
+
+  @visibleForTesting
+  int get cacheLength => _cache.length;
+
+  void _put(String key, ({DateTime at, Object value}) entry) {
+    _cache.remove(key);
+    _cache[key] = entry;
+    while (_cache.length > maxEntries) {
+      _cache.remove(_cache.keys.first);
+    }
+  }
 
   /// The cached value of [key], even if it is older than [ttl] (a page shows it at once, then
   /// refreshes). Null when never loaded.
@@ -32,10 +58,11 @@ class KitsuMediaDetailService {
   Future<T> _cached<T extends Object>(String key, bool force, Future<T> Function() load) async {
     final hit = _cache[key];
     if (!force && hit != null && hit.value is T && DateTime.now().difference(hit.at) < ttl) {
+      _put(key, hit);
       return hit.value as T;
     }
     final value = await load();
-    _cache[key] = (at: DateTime.now(), value: value);
+    _put(key, (at: DateTime.now(), value: value));
     return value;
   }
 
@@ -43,17 +70,18 @@ class KitsuMediaDetailService {
   /// Kitsu has no such title. Throws on network and server errors.
   Future<KitsuMediaDetail?> detail(KitsuMediaKind kind, {String? id, String? slug, bool force = false}) async {
     assert(id != null || slug != null, 'give an id or a slug');
-    final key = id ?? slug!;
-    final hit = _cache[detailKey(kind, key)];
+    final key = detailKey(kind, id ?? slug!);
+    final hit = _cache[key];
     if (!force && hit != null && hit.value is KitsuMediaDetail && DateTime.now().difference(hit.at) < ttl) {
+      _put(key, hit);
       return hit.value as KitsuMediaDetail;
     }
     final found = await _gql.mediaDetail(kind, id: id, slug: id == null ? slug : null);
     if (found == null) return null;
     final at = DateTime.now();
     // Known under both keys: a tile opens by id, a related title by slug.
-    _cache[detailKey(kind, found.id)] = (at: at, value: found);
-    _cache[detailKey(kind, found.slug)] = (at: at, value: found);
+    _put(detailKey(kind, found.id), (at: at, value: found));
+    _put(detailKey(kind, found.slug), (at: at, value: found));
     return found;
   }
 

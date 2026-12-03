@@ -63,6 +63,7 @@ class _KitsuPostPageState extends State<KitsuPostPage> {
       if (!mounted) return;
       if (thread == null) {
         _gone = true;
+        _next = null;
       } else {
         if (first) {
           _post = thread.post;
@@ -85,6 +86,7 @@ class _KitsuPostPageState extends State<KitsuPostPage> {
   }
 
   void _retry() {
+    if (_loading) return;
     _next = null;
     _load(const KitsuPageArgs());
   }
@@ -108,7 +110,7 @@ class _KitsuPostPageState extends State<KitsuPostPage> {
     } else {
       body = RefreshIndicator(
         onRefresh: () async {
-          _next = null;
+          if (_loading) return;
           await _load(const KitsuPageArgs());
         },
         child: ListView.builder(

@@ -4,26 +4,51 @@ import 'package:mywatchlist/constants/constants.dart';
 
 /// Kitsu API client for public endpoints (no auth required)
 class KitsuApi {
+  KitsuApi({http.Client? client}) : _client = client;
+
   static const String _baseUrl = Constants.kitsuApiUrl;
+  static const Duration _timeout = Duration(seconds: 15);
 
   static const Map<String, String> _headers = {
     'Accept': 'application/vnd.api+json',
     'Content-Type': 'application/vnd.api+json',
   };
 
+  final http.Client? _client;
+
+  Future<http.Response> _get(Uri uri) {
+    final client = _client;
+    final request = client != null
+        ? client.get(uri, headers: _headers)
+        : http.get(uri, headers: _headers);
+    return request.timeout(_timeout);
+  }
+
+  static Map<String, dynamic> _decodeMap(http.Response response) {
+    final decoded = json.decode(utf8.decode(response.bodyBytes));
+    if (decoded is Map<String, dynamic>) return decoded;
+    if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    throw const FormatException('Unexpected JSON payload from Kitsu');
+  }
+
   // Helper to flatten a JSON:API resource
   static Map<String, dynamic> flattenResource(Map<String, dynamic> resource) {
+    final attrs = resource['attributes'];
     return {
       'id': resource['id'],
       'type': resource['type'],
-      ...resource['attributes'] as Map<String, dynamic>,
+      if (attrs is Map) ...Map<String, dynamic>.from(attrs),
     };
   }
 
   // Helper to flatten a JSON:API collection response
   static List<Map<String, dynamic>> flattenCollection(Map<String, dynamic> response) {
-    final data = response['data'] as List<dynamic>;
-    return data.map((item) => flattenResource(item as Map<String, dynamic>)).toList();
+    final data = response['data'];
+    if (data is! List) return const [];
+    return [
+      for (final item in data)
+        if (item is Map) flattenResource(Map<String, dynamic>.from(item)),
+    ];
   }
 
   // Search anime - GET /anime
@@ -38,22 +63,20 @@ class KitsuApi {
       'page[offset]': offset.toString(),
     };
     final uri = Uri.parse('$_baseUrl/anime').replace(queryParameters: params);
-    final response = await http.get(uri, headers: _headers);
+    final response = await _get(uri);
     if (response.statusCode == 200) {
-      return json.decode(response.body) as Map<String, dynamic>;
+      return _decodeMap(response);
     }
     throw Exception('Failed to search anime on Kitsu');
   }
 
   // Get anime details - GET /anime/{id}
   Future<Map<String, dynamic>> getAnimeDetails(int id) async {
-    final response = await http.get(
-      Uri.parse('$_baseUrl/anime/$id'),
-      headers: _headers,
-    );
+    final response = await _get(Uri.parse('$_baseUrl/anime/$id'));
     if (response.statusCode == 200) {
-      final data = json.decode(response.body);
-      return flattenResource(data['data'] as Map<String, dynamic>);
+      final data = _decodeMap(response)['data'];
+      if (data is Map) return flattenResource(Map<String, dynamic>.from(data));
+      throw const FormatException('Missing anime data in Kitsu response');
     }
     throw Exception('Failed to get anime details from Kitsu');
   }
@@ -70,48 +93,42 @@ class KitsuApi {
       'page[offset]': offset.toString(),
     };
     final uri = Uri.parse('$_baseUrl/manga').replace(queryParameters: params);
-    final response = await http.get(uri, headers: _headers);
+    final response = await _get(uri);
     if (response.statusCode == 200) {
-      return json.decode(response.body) as Map<String, dynamic>;
+      return _decodeMap(response);
     }
     throw Exception('Failed to search manga on Kitsu');
   }
 
   // Get manga details - GET /manga/{id}
   Future<Map<String, dynamic>> getMangaDetails(int id) async {
-    final response = await http.get(
-      Uri.parse('$_baseUrl/manga/$id'),
-      headers: _headers,
-    );
+    final response = await _get(Uri.parse('$_baseUrl/manga/$id'));
     if (response.statusCode == 200) {
-      final data = json.decode(response.body);
-      return flattenResource(data['data'] as Map<String, dynamic>);
+      final data = _decodeMap(response)['data'];
+      if (data is Map) return flattenResource(Map<String, dynamic>.from(data));
+      throw const FormatException('Missing manga data in Kitsu response');
     }
     throw Exception('Failed to get manga details from Kitsu');
   }
 
   // Get trending anime - GET /trending/anime
   Future<List<Map<String, dynamic>>> getTrendingAnime({int limit = 20}) async {
-    final response = await http.get(
-      Uri.parse('$_baseUrl/trending/anime?limit=$limit'),
-      headers: _headers,
-    );
+    final uri = Uri.parse('$_baseUrl/trending/anime')
+        .replace(queryParameters: {'limit': '$limit'});
+    final response = await _get(uri);
     if (response.statusCode == 200) {
-      final data = json.decode(response.body);
-      return flattenCollection(data as Map<String, dynamic>);
+      return flattenCollection(_decodeMap(response));
     }
     throw Exception('Failed to get trending anime from Kitsu');
   }
 
   // Get trending manga - GET /trending/manga
   Future<List<Map<String, dynamic>>> getTrendingManga({int limit = 20}) async {
-    final response = await http.get(
-      Uri.parse('$_baseUrl/trending/manga?limit=$limit'),
-      headers: _headers,
-    );
+    final uri = Uri.parse('$_baseUrl/trending/manga')
+        .replace(queryParameters: {'limit': '$limit'});
+    final response = await _get(uri);
     if (response.statusCode == 200) {
-      final data = json.decode(response.body);
-      return flattenCollection(data as Map<String, dynamic>);
+      return flattenCollection(_decodeMap(response));
     }
     throw Exception('Failed to get trending manga from Kitsu');
   }
@@ -123,22 +140,18 @@ class KitsuApi {
       'page[offset]': offset.toString(),
     };
     final uri = Uri.parse('$_baseUrl/categories').replace(queryParameters: params);
-    final response = await http.get(uri, headers: _headers);
+    final response = await _get(uri);
     if (response.statusCode == 200) {
-      return json.decode(response.body) as Map<String, dynamic>;
+      return _decodeMap(response);
     }
     throw Exception('Failed to get categories from Kitsu');
   }
 
   // Get genres - GET /genres
   Future<List<Map<String, dynamic>>> getGenres() async {
-    final response = await http.get(
-      Uri.parse('$_baseUrl/genres?page[limit]=100'),
-      headers: _headers,
-    );
+    final response = await _get(Uri.parse('$_baseUrl/genres?page[limit]=100'));
     if (response.statusCode == 200) {
-      final data = json.decode(response.body);
-      return flattenCollection(data as Map<String, dynamic>);
+      return flattenCollection(_decodeMap(response));
     }
     throw Exception('Failed to get genres from Kitsu');
   }

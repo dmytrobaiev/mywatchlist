@@ -537,10 +537,31 @@ class _CustomListTile extends StatelessWidget {
       );
 }
 
-class _ListItemsSheet extends StatelessWidget {
+class _ListItemsSheet extends StatefulWidget {
   final SimklCustomList list;
 
   const _ListItemsSheet({required this.list});
+
+  @override
+  State<_ListItemsSheet> createState() => _ListItemsSheetState();
+}
+
+class _ListItemsSheetState extends State<_ListItemsSheet> {
+  late Future<List<SimklMedia>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = SimklStatsService.instance.listItems(widget.list.id);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ListItemsSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.list.id != widget.list.id) {
+      _future = SimklStatsService.instance.listItems(widget.list.id);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -548,7 +569,7 @@ class _ListItemsSheet extends StatelessWidget {
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.7,
       child: FutureBuilder<List<SimklMedia>>(
-        future: SimklStatsService.instance.listItems(list.id),
+        future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());

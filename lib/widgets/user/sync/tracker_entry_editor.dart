@@ -91,6 +91,7 @@ class TrackerEntryEditor extends StatefulWidget {
 
 class _TrackerEntryEditorState extends State<TrackerEntryEditor> {
   late String _status;
+  late bool _repeating;
   late double _score;
   late final TextEditingController _progress;
   late final TextEditingController _volumes;
@@ -120,6 +121,7 @@ class _TrackerEntryEditorState extends State<TrackerEntryEditor> {
     super.initState();
     final e = widget.initial;
     _status = e?.status ?? (_isAnime ? 'plan_to_watch' : 'plan_to_read');
+    _repeating = e?.repeating ?? false;
     _score = _snap(e?.score ?? 0);
     _progress = TextEditingController(text: '${e?.progress ?? 0}');
     _volumes = TextEditingController(text: '${e?.volumes ?? 0}');
@@ -160,6 +162,7 @@ class _TrackerEntryEditorState extends State<TrackerEntryEditor> {
         volumes: _isAnime || _simkl ? null : _int(_volumes),
         startDate: _start,
         finishDate: _finish,
+        repeating: _repeating,
       );
       final saved = await widget.service.saveTracker(
           widget.tracker, widget.trackerId, widget.category, entry,
@@ -176,7 +179,10 @@ class _TrackerEntryEditorState extends State<TrackerEntryEditor> {
   }
 
   bool get _canRemove =>
-      widget.allowRemove && widget.initial != null && widget.initial!.status != null;
+      widget.allowRemove &&
+      widget.initial != null &&
+      (widget.initial!.status != null ||
+          (widget.initial!.entryId != null && !widget.initial!.isRemoved));
 
   Future<void> _remove() async {
     final name = TrackerSyncService.trackerName(widget.tracker);
@@ -252,8 +258,12 @@ class _TrackerEntryEditorState extends State<TrackerEntryEditor> {
                 ChoiceChip(
                   label: Text(statusLabel(s)),
                   selected: _status == s,
-                  onSelected:
-                      _saving ? null : (_) => setState(() => _status = s),
+                  onSelected: _saving
+                      ? null
+                      : (_) => setState(() {
+                            if (s != _status) _repeating = false;
+                            _status = s;
+                          }),
                 ),
             ],
           ),

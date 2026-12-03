@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/user_profile/sections/profile_tab.dart' show ProfileTabScroll;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
@@ -9,6 +10,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_profile.dart';
 import 'package:mywatchlist/user/base_user.dart' show AuthStatus;
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
+import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_about_extras.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_category_donut.dart';
@@ -115,8 +117,8 @@ class _ErrorView extends StatelessWidget {
         icon: Icons.lock_outline,
         title: s.Kitsu_Session_Expired,
         body: s.Kitsu_Session_Expired_Hint,
-        actionLabel: s.Prof_Retry,
-        onAction: onRetry,
+        actionLabel: s.UserList_Sign_In_Again,
+        onAction: () => AppRoutes.signInAgain(context, AccountType.kitsu),
       );
     }
     final missing = error is KitsuHttpError && (error as KitsuHttpError).statusCode == 404;

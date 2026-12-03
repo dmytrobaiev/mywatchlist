@@ -93,7 +93,7 @@ class _KitsuPagedListState<T> extends State<KitsuPagedList<T>>
             itemCount: items.length + footer,
             itemBuilder: (context, i) {
               if (i < items.length) return widget.itemBuilder(context, items[i]);
-              return _Footer(pager: _pager);
+              return _Footer(key: ValueKey(items.length), pager: _pager);
             },
           );
         }
@@ -114,7 +114,7 @@ class _KitsuPagedListState<T> extends State<KitsuPagedList<T>>
 class _Footer extends StatefulWidget {
   final KitsuPager pager;
 
-  const _Footer({required this.pager});
+  const _Footer({super.key, required this.pager});
 
   @override
   State<_Footer> createState() => _FooterState();

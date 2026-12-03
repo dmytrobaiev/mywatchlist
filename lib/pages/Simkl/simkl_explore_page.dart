@@ -81,20 +81,25 @@ class _SimklExplorePageState extends State<SimklExplorePage> {
 
   Future<void> _loadFeed({bool force = false}) async {
     final query = _query;
+    final token = ++_token;
     if (!force) {
       final kept = _loaded[query];
       final cached = kept == null ? HomeSectionCache.fresh<List<SimklMedia>>(query.cacheKey, const Duration(minutes: 30)) : null;
       if (kept != null || cached != null) {
         _loaded[query] ??= _Pages(cached!, 1, query.paged && cached.length >= SimklDiscoverService.pageSize);
-        setState(() => _feedState = _Load.ready);
+        setState(() {
+          _feedState = _Load.ready;
+          _loadingMore = false;
+          _moreFailed = false;
+        });
         return;
       }
     } else {
       _service.cdn.invalidate();
     }
-    final token = ++_token;
     setState(() {
       _feedState = _Load.loading;
+      _loadingMore = false;
       _moreFailed = false;
     });
     try {
@@ -116,13 +121,14 @@ class _SimklExplorePageState extends State<SimklExplorePage> {
     final query = _query;
     final current = _loaded[query];
     if (_loadingMore || current == null || !current.hasMore) return;
+    final token = _token;
     setState(() {
       _loadingMore = true;
       _moreFailed = false;
     });
     try {
       final next = await query.load(_service, page: current.page + 1);
-      if (!mounted) return;
+      if (!mounted || token != _token || query != _query) return;
       final seen = {for (final m in current.items) m.simklId};
       setState(() {
         _loaded[query] = _Pages(
@@ -133,7 +139,7 @@ class _SimklExplorePageState extends State<SimklExplorePage> {
         _loadingMore = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || token != _token || query != _query) return;
       setState(() {
         _loadingMore = false;
         _moreFailed = true;
@@ -150,6 +156,8 @@ class _SimklExplorePageState extends State<SimklExplorePage> {
         _text = '';
         _results = const [];
         _searchState = _Load.ready;
+        _loadingMore = false;
+        _moreFailed = false;
       });
       // A feed request cancelled by the search is started again.
       if (_feedState == _Load.loading || _loaded[_query] == null) _loadFeed();
@@ -163,6 +171,8 @@ class _SimklExplorePageState extends State<SimklExplorePage> {
     setState(() {
       _text = text;
       _searchState = _Load.loading;
+      _loadingMore = false;
+      _moreFailed = false;
     });
     try {
       final items = await _service.search(text);

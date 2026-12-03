@@ -5,6 +5,7 @@ import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_api.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
@@ -125,9 +126,11 @@ class AnilistEntryClient implements TrackerEntryClient {
   @override
   Future<SyncEntry?> read(String mediaId,
       {required bool isAnime, int? malId}) async {
+    final id = int.tryParse(mediaId);
+    if (id == null) return null;
     final body = await _gql('''
       query (\$id: Int) { Media(id: \$id) { mediaListEntry { $_entryFields } } }
-    ''', {'id': int.parse(mediaId)});
+    ''', {'id': id});
     final entry = body['data']?['Media']?['mediaListEntry'];
     return entry is Map<String, dynamic> ? parseEntry(entry, isAnime) : null;
   }
@@ -135,11 +138,16 @@ class AnilistEntryClient implements TrackerEntryClient {
   @override
   Future<SyncEntry> write(String mediaId, SyncEntry entry,
       {required bool isAnime, int? malId}) async {
+    final id = int.tryParse(mediaId);
+    if (id == null) {
+      throw SyncRequestFailed(tracker, 400, 'invalid media id');
+    }
     final status = entry.status == null
         ? null
-        : StatusMaps.toTracker(entry.status!, tracker);
+        : StatusMaps.toTracker(entry.status!, tracker,
+            repeating: entry.repeating);
     final vars = <String, dynamic>{
-      'mediaId': int.parse(mediaId),
+      'mediaId': id,
       if (status != null) 'status': status,
       if (entry.score != null) 'scoreRaw': SyncScores.toAnilistRaw(entry.score!),
       if (entry.progress != null) 'progress': entry.progress,
@@ -208,6 +216,7 @@ class AnilistEntryClient implements TrackerEntryClient {
       finishDate: SyncDates.fromFuzzy(m['completedAt']),
       repeat: m['repeat'] as int?,
       notes: m['notes'] as String?,
+      repeating: status == 'REPEATING',
       entryId: m['id']?.toString(),
     );
   }
@@ -218,13 +227,24 @@ class AnilistEntryClient implements TrackerEntryClient {
 // ---------------------------------------------------------------------------
 
 class KitsuEntryClient extends _BaseClient {
-  KitsuEntryClient({AuthSender? auth})
-      : super(auth ?? _defaultAuth(UserKitsuV2.instance.sendAuthenticated));
+  KitsuEntryClient({AuthSender? auth, String? Function()? owner})
+      : _owner = owner ?? (() => UserKitsuV2.instance.username),
+        super(auth ?? _defaultAuth(UserKitsuV2.instance.sendAuthenticated)) {
+    SessionScopedCaches.register(AccountType.kitsu, clearCache);
+  }
 
   static const base = 'https://kitsu.io/api/edge';
   static const _json = 'application/vnd.api+json';
 
+  final String? Function() _owner;
   String? _userId;
+  String? _userIdFor;
+
+  /// Clears the cached Kitsu user id (sign-out or account switch).
+  void clearCache() {
+    _userId = null;
+    _userIdFor = null;
+  }
 
   @override
   AccountType get tracker => AccountType.kitsu;
@@ -239,13 +259,15 @@ class KitsuEntryClient extends _BaseClient {
       };
 
   Future<String> _self() async {
+    final who = _owner();
     final cached = _userId;
-    if (cached != null) return cached;
+    if (cached != null && _userIdFor == who) return cached;
     final response = await send((c, t) =>
         c.get(Uri.parse('$base/users?filter[self]=true'), headers: _headers(t)));
     if (response.statusCode != 200) fail(response);
     final data = (json.decode(response.body) as Map)['data'];
     if (data is! List || data.isEmpty) fail(response);
+    _userIdFor = who;
     return _userId = (data.first as Map)['id'] as String;
   }
 
@@ -393,21 +415,37 @@ class KitsuEntryClient extends _BaseClient {
 /// the client id of the session's AUTH version); its errors become sync errors.
 class SimklEntryClient implements TrackerEntryClient {
   /// [client] wins; [auth] alone (tests) builds a client over that sender.
-  SimklEntryClient({SimklClient? client, AuthSender? auth, DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now,
+  SimklEntryClient({
+    SimklClient? client,
+    AuthSender? auth,
+    DateTime Function()? clock,
+    String? Function()? owner,
+  })  : _clock = clock ?? DateTime.now,
+        _owner = owner ?? (() => UserSimklV2.instance.username),
         _client = client ??
             (auth == null
                 ? SimklApi.sessionClient
                 : SimklClient(
                     auth: auth,
-                    clientId: () => UserSimklV2.instance.apiClientId));
+                    clientId: () => UserSimklV2.instance.apiClientId)) {
+    SessionScopedCaches.register(AccountType.simkl, clearCache);
+  }
 
   static const listTtl = Duration(seconds: 60);
   final DateTime Function() _clock;
+  final String? Function() _owner;
   final SimklClient _client;
 
   List<dynamic>? _items;
   DateTime? _fetchedAt;
+  String? _cachedFor;
+
+  /// Clears the cached Simkl anime list (sign-out, account switch, or after a write).
+  void clearCache() {
+    _items = null;
+    _fetchedAt = null;
+    _cachedFor = null;
+  }
 
   @override
   AccountType get tracker => AccountType.simkl;
@@ -428,9 +466,13 @@ class SimklEntryClient implements TrackerEntryClient {
   }
 
   Future<List<dynamic>> _list() async {
+    final who = _owner();
     final cached = _items;
     final at = _fetchedAt;
-    if (cached != null && at != null && _clock().difference(at) < listTtl) {
+    if (cached != null &&
+        at != null &&
+        _cachedFor == who &&
+        _clock().difference(at) < listTtl) {
       return cached;
     }
     final body = await _run(() => _client.getAuth('/sync/all-items/anime'));
@@ -438,6 +480,7 @@ class SimklEntryClient implements TrackerEntryClient {
         ? body['anime'] as List
         : <dynamic>[];
     _fetchedAt = _clock();
+    _cachedFor = who;
     return _items = items;
   }
 
@@ -491,10 +534,48 @@ class SimklEntryClient implements TrackerEntryClient {
       if (status != null) 'to': status,
       if (entry.hasScore) 'rating': SyncScores.toMal(entry.score!),
     };
-    await _run(() => _client.postAuth('/sync/add-to-list', {
-          'anime': [item]
-        }));
-    _items = null;
+    if (status != null || entry.hasScore) {
+      await _run(() => _client.postAuth('/sync/add-to-list', {
+            'anime': [item]
+          }));
+    }
+    if (entry.score != null && entry.score! <= 0) {
+      await _run(() => _client.postAuth('/sync/ratings/remove', {
+            'shows': [
+              {'ids': ids}
+            ]
+          }));
+    }
+    if (entry.progress != null) {
+      final cached = _cachedFor == _owner() ? _items : null;
+      final existing = cached == null ? null : _match(cached, mediaId, malId);
+      final prev = existing?['watched_episodes_count'] as int? ?? 0;
+      final target = entry.progress!.clamp(0, 100000);
+      if (target > prev) {
+        await _run(() => _client.postAuth('/sync/history', {
+              'shows': [
+                {
+                  'ids': ids,
+                  'episodes': [
+                    for (var n = prev + 1; n <= target; n++) {'number': n},
+                  ],
+                },
+              ],
+            }));
+      } else if (existing != null && target < prev) {
+        await _run(() => _client.postAuth('/sync/history/remove', {
+              'shows': [
+                {
+                  'ids': ids,
+                  'episodes': [
+                    for (var n = target + 1; n <= prev; n++) {'number': n},
+                  ],
+                },
+              ],
+            }));
+      }
+    }
+    clearCache();
     final fresh = await read(mediaId, isAnime: true, malId: malId);
     return fresh ?? entry;
   }
@@ -510,7 +591,7 @@ class SimklEntryClient implements TrackerEntryClient {
             {'ids': ids}
           ]
         }));
-    _items = null;
+    clearCache();
   }
 
   Map<String, dynamic> _ids(String mediaId, int? malId) {

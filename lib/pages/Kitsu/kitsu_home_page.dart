@@ -12,6 +12,8 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuMedia;
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
+import 'package:mywatchlist/user/user_kitsu_v2.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_feed_list.dart';
@@ -35,6 +37,13 @@ import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 class KitsuHomePage extends StatefulWidget {
   const KitsuHomePage({super.key});
 
+  /// Clears all Kitsu entries from [HomeSectionCache].
+  static void clearSessionCache() => HomeSectionCache.clearPrefix('kitsu:');
+
+  /// Registers [clearSessionCache] with [SessionScopedCaches] for Kitsu sign-out/switch.
+  static void registerSessionCaches() =>
+      SessionScopedCaches.register(AccountType.kitsu, clearSessionCache);
+
   @override
   State<KitsuHomePage> createState() => _KitsuHomePageState();
 }
@@ -46,6 +55,7 @@ class _KitsuHomePageState extends State<KitsuHomePage> {
   @override
   void initState() {
     super.initState();
+    KitsuHomePage.registerSessionCaches();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<HomePreferencesBloc>().add(LoadHomePreferencesEvent());
     });
@@ -59,14 +69,17 @@ class _KitsuHomePageState extends State<KitsuHomePage> {
     super.dispose();
   }
 
-  bool? _wasSignedIn;
+  (bool, String?)? _lastAccount;
 
   /// Follows the Kitsu session: the account's title language applies to the rows once read, and
   /// the rows reload when it changes what they show.
   Future<void> _syncAccount() async {
     final signedIn = UserManager.instance.isAuthenticated(AccountType.kitsu);
-    if (signedIn == _wasSignedIn) return;
-    _wasSignedIn = signedIn;
+    final username = UserKitsuV2.instance.username;
+    final current = (signedIn, username);
+    if (current == _lastAccount) return;
+    final previous = _lastAccount;
+    _lastAccount = current;
     final catalog = KitsuCatalog.instance;
     final before = catalog.account?.titleLang;
     if (!signedIn) {
@@ -74,13 +87,14 @@ class _KitsuHomePageState extends State<KitsuHomePage> {
     } else {
       await catalog.loadAccountPrefs();
     }
-    if (!mounted || catalog.account?.titleLang == before) return;
-    HomeSectionCache.clear();
+    if (!mounted) return;
+    if (catalog.account?.titleLang == before && previous?.$2 == username) return;
+    KitsuHomePage.clearSessionCache();
     setState(() => _refresh++);
   }
 
   Future<void> _onRefresh() async {
-    HomeSectionCache.clear();
+    KitsuHomePage.clearSessionCache();
     setState(() => _refresh++);
     await Future<void>.delayed(const Duration(milliseconds: 600));
   }
@@ -141,7 +155,7 @@ class _KitsuHomePageState extends State<KitsuHomePage> {
                     builder: (context, _) => !UserManager.instance.isAuthenticated(AccountType.kitsu)
                         ? const SizedBox.shrink()
                         : KitsuMediaRow(
-                            cacheKey: 'kitsu:local-trending:anime',
+                            cacheKey: 'kitsu:local-trending:${UserKitsuV2.instance.username ?? ''}:anime',
                             title: S.current.Kitsu_Following_Trending,
                             isAnime: true,
                             load: () =>
@@ -222,8 +236,9 @@ class _FavouriteCategoryRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = UserKitsuV2.instance.username ?? '';
     return HomeAsync<List<KitsuCategory>>(
-      cacheKey: 'kitsu:favourite-categories',
+      cacheKey: 'kitsu:favourite-categories:$user',
       maxAge: const Duration(hours: 6),
       refresh: refresh,
       load: () async {
@@ -317,8 +332,9 @@ class _UserListRow extends StatelessWidget {
   Widget _loaded() {
     final category = section.userCategory;
     final status = ListEntryStatus.fromMal(section.userStatus);
+    final user = UserKitsuV2.instance.username ?? '';
     return HomeAsync<List<KitsuMedia>>(
-      cacheKey: 'kitsu:userlist:$category:${status?.name ?? 'all'}:${section.itemCount}',
+      cacheKey: 'kitsu:userlist:$user:$category:${status?.name ?? 'all'}:${section.itemCount}',
       maxAge: Duration(hours: section.cacheDurationHours),
       refresh: refresh,
       load: () async {

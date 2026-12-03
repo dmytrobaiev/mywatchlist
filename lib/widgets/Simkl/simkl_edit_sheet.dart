@@ -33,13 +33,15 @@ class SimklEditSheet extends StatefulWidget {
 }
 
 class _SimklEditSheetState extends State<SimklEditSheet> {
+  late ListEntryView _entry = widget.entry;
   late ListEntryStatus _status = widget.entry.status ?? ListEntryStatus.planned;
   late int _progress = widget.entry.progress;
   late double _score = widget.entry.score.toDouble();
   bool _busy = false;
+  bool _savedAny = false;
+  bool _statusPicked = false;
   String? _error;
 
-  ListEntryView get _entry => widget.entry;
   bool get _isNew => _entry.status == null;
 
   bool get _changed =>
@@ -74,16 +76,26 @@ class _SimklEditSheetState extends State<SimklEditSheet> {
 
   Future<void> _save() => _run(() async {
         var updated = _entry;
+        final statusChanged = _isNew || _status != _entry.status;
         final scoreChanged = _score.round() != _entry.score;
-        if (_isNew || _status != _entry.status || scoreChanged) {
+        if (statusChanged || scoreChanged) {
           updated = await widget.service.save(
             updated,
             status: _status,
             score: scoreChanged || _isNew ? _score.round() : null,
           );
+          _entry = updated;
+          _savedAny = true;
         }
         if (_progress != _entry.progress) {
-          updated = await widget.service.setProgress(updated, _progress);
+          updated = await widget.service.setProgress(
+            updated,
+            _progress,
+            preserveStatus:
+                _statusPicked || statusChanged || _status != ListEntryStatus.current,
+          );
+          _entry = updated;
+          _savedAny = true;
         }
         return ListEditUpdated(updated);
       });
@@ -100,100 +112,117 @@ class _SimklEditSheetState extends State<SimklEditSheet> {
     final s = S.of(context);
     final total = _entry.total;
     final score = _score.round();
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(_entry.title, style: theme.textTheme.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
-          const SizedBox(height: 16),
-          Text(s.Sk_Edit_Status, style: theme.textTheme.labelLarge),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final status in ListEntryStatus.values)
-                ChoiceChip(
-                  avatar: Icon(status.icon, size: 18),
-                  label: Text(status.label(isAnime: true)),
-                  selected: _status == status,
-                  onSelected: _busy ? null : (_) => setState(() => _status = status),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(s.Sk_Edit_Progress, style: theme.textTheme.labelLarge),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              IconButton.filledTonal(
-                tooltip: s.UserList_Minus_One,
-                onPressed: _busy || _progress <= 0 ? null : () => _bump(-1),
-                icon: const Icon(Icons.remove_rounded),
-              ),
-              Expanded(
-                child: Text(
-                  total > 0 ? '$_progress / $total' : '$_progress',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-              IconButton.filledTonal(
-                tooltip: s.UserList_Plus_One,
-                onPressed: _busy || (total > 0 && _progress >= total) ? null : () => _bump(1),
-                icon: const Icon(Icons.add_rounded),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Text(s.Sk_Edit_Score, style: theme.textTheme.labelLarge),
-              const Spacer(),
-              Text(
-                score == 0 ? s.UserList_Not_Scored : '$score / 10',
-                style: theme.textTheme.titleSmall?.copyWith(color: scheme.primary),
-              ),
-            ],
-          ),
-          Slider(
-            value: _score,
-            max: 10,
-            divisions: 10,
-            label: score == 0 ? s.UserList_Not_Scored : '$score',
-            onChanged: _busy ? null : (v) => setState(() => _score = v),
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(_error!, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error)),
+    return PopScope(
+      canPop: !_savedAny,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _savedAny) {
+          Navigator.of(context).pop(ListEditUpdated(_entry));
+        }
+      },
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_entry.title, style: theme.textTheme.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 16),
+            Text(s.Sk_Edit_Status, style: theme.textTheme.labelLarge),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final status in ListEntryStatus.values)
+                  ChoiceChip(
+                    avatar: Icon(status.icon, size: 18),
+                    label: Text(status.label(isAnime: true)),
+                    selected: _status == status,
+                    onSelected: _busy
+                        ? null
+                        : (_) => setState(() {
+                              _status = status;
+                              _statusPicked = true;
+                            }),
+                  ),
+              ],
             ),
-          Row(
-            children: [
-              if (!_isNew)
-                TextButton.icon(
-                  onPressed: _busy ? null : _remove,
-                  style: TextButton.styleFrom(foregroundColor: scheme.error),
-                  icon: const Icon(Icons.delete_outline_rounded),
-                  label: Text(s.Sk_Edit_Remove),
+            const SizedBox(height: 16),
+            Text(s.Sk_Edit_Progress, style: theme.textTheme.labelLarge),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                IconButton.filledTonal(
+                  tooltip: s.UserList_Minus_One,
+                  onPressed: _busy || _progress <= 0 ? null : () => _bump(-1),
+                  icon: const Icon(Icons.remove_rounded),
                 ),
-              const Spacer(),
-              TextButton(
-                onPressed: _busy ? null : () => Navigator.of(context).pop(const ListEditUnchanged()),
-                child: Text(s.Cancel),
+                Expanded(
+                  child: Text(
+                    total > 0 ? '$_progress / $total' : '$_progress',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                IconButton.filledTonal(
+                  tooltip: s.UserList_Plus_One,
+                  onPressed: _busy || (total > 0 && _progress >= total) ? null : () => _bump(1),
+                  icon: const Icon(Icons.add_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Text(s.Sk_Edit_Score, style: theme.textTheme.labelLarge),
+                const Spacer(),
+                Text(
+                  score == 0 ? s.UserList_Not_Scored : '$score / 10',
+                  style: theme.textTheme.titleSmall?.copyWith(color: scheme.primary),
+                ),
+              ],
+            ),
+            Slider(
+              value: _score,
+              max: 10,
+              divisions: 10,
+              label: score == 0 ? s.UserList_Not_Scored : '$score',
+              onChanged: _busy ? null : (v) => setState(() => _score = v),
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(_error!, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error)),
               ),
-              const SizedBox(width: 8),
-              FilledButton(
-                onPressed: _busy || !_changed ? null : _save,
-                child: _busy
-                    ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.5))
-                    : Text(s.UserList_Save),
-              ),
-            ],
-          ),
-        ],
+            Row(
+              children: [
+                if (!_isNew)
+                  TextButton.icon(
+                    onPressed: _busy ? null : _remove,
+                    style: TextButton.styleFrom(foregroundColor: scheme.error),
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    label: Text(s.Sk_Edit_Remove),
+                  ),
+                const Spacer(),
+                TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () => Navigator.of(context).pop(
+                            _savedAny ? ListEditUpdated(_entry) : const ListEditUnchanged(),
+                          ),
+                  child: Text(s.Cancel),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: _busy || !_changed ? null : _save,
+                  child: _busy
+                      ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.5))
+                      : Text(s.UserList_Save),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

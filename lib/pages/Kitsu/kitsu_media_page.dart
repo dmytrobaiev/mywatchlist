@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Kitsu/kitsu_browse_screen.dart';
+import 'package:mywatchlist/pages/Kitsu/kitsu_post_page.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart' show KitsuMediaQuery;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
@@ -119,11 +120,13 @@ class _KitsuMediaPageState extends State<KitsuMediaPage> {
         if (_detail == null) setState(() => _phase = _Phase.notFound);
         return;
       }
+      final hadMine = _my != null;
       setState(() {
         _detail = found;
         _phase = _Phase.ready;
         _startMine(found);
       });
+      if (force && hadMine) unawaited(_my!.load());
       unawaited(_loadRatings(found.id, force));
     } catch (_) {
       if (mounted && _detail == null) setState(() => _phase = _Phase.failed);
@@ -472,7 +475,8 @@ class _KitsuMediaPageState extends State<KitsuMediaPage> {
         title: S.current.Kmp_Posts,
         onViewAll: () => _openDiscussion(d),
         child: Column(children: [
-          for (final p in d.posts.nodes.take(3)) KitsuPostTile(post: p, onTap: () => _openDiscussion(d)),
+          for (final p in d.posts.nodes.take(3))
+            KitsuPostTile(post: p, onTap: () => _push(KitsuPostPage(postId: p.id))),
         ]),
       ));
     }

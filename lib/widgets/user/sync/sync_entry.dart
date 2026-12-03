@@ -17,6 +17,9 @@ class SyncEntry {
   final int? repeat;
   final String? notes;
 
+  /// Whether the entry is in AniList's `REPEATING` (rewatching/rereading) state.
+  final bool repeating;
+
   /// Id of the entry on the tracker (AniList list entry id, Kitsu library
   /// entry id); null when unknown or not applicable.
   final String? entryId;
@@ -30,6 +33,7 @@ class SyncEntry {
     this.finishDate,
     this.repeat,
     this.notes,
+    this.repeating = false,
     this.entryId,
   });
 
@@ -53,6 +57,7 @@ class SyncEntry {
         finishDate: (finishDate?.isEmpty ?? true) ? null : finishDate,
         repeat: (repeat ?? 0) > 0 ? repeat : null,
         notes: (notes?.trim().isEmpty ?? true) ? null : notes!.trim(),
+        repeating: repeating,
         entryId: entryId,
       );
 
@@ -65,6 +70,7 @@ class SyncEntry {
     String? finishDate,
     int? repeat,
     String? notes,
+    bool? repeating,
     String? entryId,
     bool clearScore = false,
     bool clearStartDate = false,
@@ -79,6 +85,7 @@ class SyncEntry {
         finishDate: clearFinishDate ? null : (finishDate ?? this.finishDate),
         repeat: repeat ?? this.repeat,
         notes: notes ?? this.notes,
+        repeating: repeating ?? this.repeating,
         entryId: entryId ?? this.entryId,
       );
 
@@ -92,15 +99,17 @@ class SyncEntry {
       other.startDate == startDate &&
       other.finishDate == finishDate &&
       other.repeat == repeat &&
-      other.notes == notes;
+      other.notes == notes &&
+      other.repeating == repeating;
 
   @override
-  int get hashCode => Object.hash(
-      status, score, progress, volumes, startDate, finishDate, repeat, notes);
+  int get hashCode => Object.hash(status, score, progress, volumes, startDate,
+      finishDate, repeat, notes, repeating);
 
   @override
   String toString() => 'SyncEntry($status, score: $score, progress: $progress, '
-      'volumes: $volumes, $startDate -> $finishDate, repeat: $repeat)';
+      'volumes: $volumes, $startDate -> $finishDate, repeat: $repeat'
+      '${repeating ? ', repeating' : ''})';
 }
 
 /// Status words of each tracker against MyAnimeList's.
@@ -145,13 +154,26 @@ class StatusMaps {
       };
 
   /// MAL key -> tracker word; null when the tracker has none for it.
-  static String? toTracker(String malStatus, AccountType tracker) =>
-      _forward(tracker)?[malStatus];
+  static String? toTracker(
+    String malStatus,
+    AccountType tracker, {
+    bool repeating = false,
+  }) {
+    if (tracker == AccountType.anilist &&
+        repeating &&
+        (malStatus == 'watching' || malStatus == 'reading')) {
+      return 'REPEATING';
+    }
+    return _forward(tracker)?[malStatus];
+  }
 
   /// Tracker word -> MAL key for an anime or a manga (the "current" and
   /// "planned" words are shared by both, MAL's differ).
   static String? fromTracker(
       String trackerStatus, AccountType tracker, bool isAnime) {
+    if (tracker == AccountType.anilist && trackerStatus == 'REPEATING') {
+      return isAnime ? 'watching' : 'reading';
+    }
     final map = _forward(tracker);
     if (map == null) return null;
     for (final e in map.entries) {

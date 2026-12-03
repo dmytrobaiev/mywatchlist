@@ -110,13 +110,27 @@ class _TrendingCardState extends State<_TrendingCard> {
 
   SimklDetailService get _service => widget.details ?? SimklDetailService.instance;
 
-  @override
-  void initState() {
-    super.initState();
+  void _resolveFanart() {
     // The trending file carries the fanart; a record already kept is the fallback (no record
     // call per card on every home open).
     _fanart = widget.media.fanartUrl ??
         _service.peek<SimklTitle>(SimklDetailService.titleKey(widget.media.simklId))?.fanartUrl;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _resolveFanart();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TrendingCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.media.simklId != widget.media.simklId ||
+        oldWidget.media.fanartUrl != widget.media.fanartUrl ||
+        oldWidget.details != widget.details) {
+      _resolveFanart();
+    }
   }
 
   @override

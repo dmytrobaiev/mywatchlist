@@ -62,13 +62,20 @@ class SimklClient {
     SimklSender? auth,
     SimklPublicGet? publicGet,
     String Function()? clientId,
+    String Function()? publicClientId,
     Future<String> Function()? appVersion,
     DateTime Function()? now,
   })  : _auth = auth ?? UserSimklV2.instance.sendAuthenticated,
         _publicGet = publicGet ?? _defaultGet,
         _clientId = clientId ?? (() => UserSimklV2.instance.apiClientId),
+        _publicClientId = publicClientId ?? clientId ?? _defaultPublicClientId,
         _appVersion = appVersion ?? _packageVersion,
         _now = now ?? DateTime.now;
+
+  static String _defaultPublicClientId() {
+    final v1 = Constants.simklClientId;
+    return v1.isNotEmpty ? v1 : UserSimklV2.instance.apiClientId;
+  }
 
   /// Name sent as `app-name` and as the product of the `User-Agent`.
   static const String appName = 'MyWatchList';
@@ -85,6 +92,7 @@ class SimklClient {
   final SimklSender _auth;
   final SimklPublicGet _publicGet;
   final String Function() _clientId;
+  final String Function() _publicClientId;
   final Future<String> Function() _appVersion;
   final DateTime Function() _now;
 
@@ -117,9 +125,9 @@ class SimklClient {
     });
   }
 
-  Map<String, String> _headers([String? token]) => {
+  Map<String, String> _headers({String? token, String? apiKey}) => {
         'Content-Type': 'application/json',
-        'simkl-api-key': _clientId(),
+        'simkl-api-key': apiKey ?? _clientId(),
         'app-name': appName,
         'app-version': _version ?? '0.0.0',
         'User-Agent': '$appName/${_version ?? '0.0.0'}',
@@ -139,7 +147,7 @@ class SimklClient {
   Future<dynamic> getAuth(String path, {Map<String, String>? query}) async {
     await _prepare();
     final target = uri(path, query);
-    final response = await _auth((c, t) => c.get(target, headers: _headers(t)), idempotent: true);
+    final response = await _auth((c, t) => c.get(target, headers: _headers(token: t)), idempotent: true);
     return _decode(response);
   }
 
@@ -150,17 +158,18 @@ class SimklClient {
     final target = uri(path);
     final encoded = jsonEncode(body);
     final response = await _auth(
-      (c, t) => c.post(target, headers: _headers(t), body: encoded),
+      (c, t) => c.post(target, headers: _headers(token: t), body: encoded),
       idempotent: true,
     );
     return _decode(response);
   }
 
-  /// GET without a session (the client id is added as Simkl asks).
+  /// GET without a session (the V1 public client id is added as Simkl asks).
   Future<dynamic> getPublic(String path, {Map<String, String>? query}) async {
     await _prepare();
-    final target = uri(path, {...?query, 'client_id': _clientId()});
-    return _decode(await _publicGet(target, _headers()));
+    final key = _publicClientId();
+    final target = uri(path, {...?query, 'client_id': key});
+    return _decode(await _publicGet(target, _headers(apiKey: key)));
   }
 
   void _readRateLimit(http.Response response) {

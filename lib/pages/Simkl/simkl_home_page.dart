@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:mywatchlist/constants/constants.dart' show getTileSizeValues;
+import 'package:mywatchlist/constants/constants.dart' show AccountType, getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart' show SimklSessionExpired;
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart' hide SimklFormat;
@@ -8,6 +8,7 @@ import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
 import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
@@ -30,6 +31,13 @@ import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 class SimklHomePage extends StatefulWidget {
   const SimklHomePage({super.key});
 
+  /// Clears all Simkl entries from [HomeSectionCache].
+  static void clearSessionCache() => HomeSectionCache.clearPrefix('simkl_');
+
+  /// Registers [clearSessionCache] with [SessionScopedCaches] for Simkl sign-out/switch.
+  static void registerSessionCaches() =>
+      SessionScopedCaches.register(AccountType.simkl, clearSessionCache);
+
   @override
   State<SimklHomePage> createState() => _SimklHomePageState();
 }
@@ -41,6 +49,7 @@ class _SimklHomePageState extends State<SimklHomePage> {
   @override
   void initState() {
     super.initState();
+    SimklHomePage.registerSessionCaches();
     // The profile's title language (once per run); the rows reload when it is not the default.
     if (simklSignedIn) {
       SimklTitlePreference.ensureLoaded().then((_) {
@@ -52,7 +61,7 @@ class _SimklHomePageState extends State<SimklHomePage> {
   }
 
   Future<void> _onRefresh() async {
-    HomeSectionCache.clear();
+    SimklHomePage.clearSessionCache();
     SimklListService.instance.invalidate();
     SimklDiscoverService.instance.cdn.invalidate();
     setState(() => _refresh++);
@@ -145,27 +154,33 @@ class _FeedSection extends StatelessWidget {
       )),
     );
     final Widget body = switch (feed) {
-      SimklFeed.airing => HomeAsync<_AiringData>(
-          cacheKey: '${feed.cacheKey}:home',
-          maxAge: const Duration(minutes: 30),
-          refresh: refresh,
-          load: () async {
-            final list = simklListById();
-            final items = await feed.load(SimklDiscoverService.instance);
-            return _AiringData(items, await list);
-          },
-          loading: const SimklBlockSkeleton(height: 160),
-          builder: (context, data) {
-            // The CDN answer is already today's episodes by air time: the user's shows first.
-            final all = [for (final m in data.items) SimklAiring(m, data.list[m.simklId])];
-            final rows = [...all.where((a) => a.entry != null), ...all.where((a) => a.entry == null)];
-            if (rows.isEmpty) {
-              return HomeMessage(icon: Icons.event_busy_outlined, text: S.of(context).Sk_Feed_Empty);
-            }
-            final shown = rows.length > block.limit ? rows.sublist(0, block.limit) : rows;
-            return Column(children: [
-              for (final a in shown) SimklAiringTile(airing: a, onTap: () => openSimklMedia(context, a.media)),
-            ]);
+      SimklFeed.airing => ListenableBuilder(
+          listenable: UserSimklV2.instance,
+          builder: (context, _) {
+            final user = UserSimklV2.instance.username ?? '';
+            return HomeAsync<_AiringData>(
+              cacheKey: '${feed.cacheKey}:home:$user',
+              maxAge: const Duration(minutes: 30),
+              refresh: refresh,
+              load: () async {
+                final list = simklListById();
+                final items = await feed.load(SimklDiscoverService.instance);
+                return _AiringData(items, await list);
+              },
+              loading: const SimklBlockSkeleton(height: 160),
+              builder: (context, data) {
+                // The CDN answer is already today's episodes by air time: the user's shows first.
+                final all = [for (final m in data.items) SimklAiring(m, data.list[m.simklId])];
+                final rows = [...all.where((a) => a.entry != null), ...all.where((a) => a.entry == null)];
+                if (rows.isEmpty) {
+                  return HomeMessage(icon: Icons.event_busy_outlined, text: S.of(context).Sk_Feed_Empty);
+                }
+                final shown = rows.length > block.limit ? rows.sublist(0, block.limit) : rows;
+                return Column(children: [
+                  for (final a in shown) SimklAiringTile(airing: a, onTap: () => openSimklMedia(context, a.media)),
+                ]);
+              },
+            );
           },
         ),
       _ => HomeAsync<List<SimklMedia>>(
@@ -210,7 +225,7 @@ class _ContinueWatching extends StatelessWidget {
 
   const _ContinueWatching({required this.block, required this.cardWidth, required this.refresh});
 
-  String get _key => 'simkl_continue_watching_${block.limit}';
+  String get _key => 'simkl_continue_watching_${UserSimklV2.instance.username ?? ''}_${block.limit}';
 
   @override
   Widget build(BuildContext context) {

@@ -1,6 +1,8 @@
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/services/notifications/notification_models.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
@@ -151,7 +153,9 @@ class SimklListService {
     this.ratingsTtl = const Duration(hours: 12),
   })  : _client = client ?? SimklClient.instance,
         _clock = clock ?? DateTime.now,
-        _owner = owner ?? (() => UserSimklV2.instance.username);
+        _owner = owner ?? (() => UserSimklV2.instance.username) {
+    SessionScopedCaches.register(AccountType.simkl, reset);
+  }
 
   /// Shared instance; tests build their own with a fake [SimklClient].
   static SimklListService instance = SimklListService();
@@ -205,6 +209,7 @@ class SimklListService {
   void reset() {
     _items = null;
     _at = null;
+    _cachedFor = null;
     _stamp = null;
     _removedStamp = null;
     _dirty = false;
@@ -213,6 +218,7 @@ class SimklListService {
     _ratingAsked = const {};
     _ratingsAt = null;
     _ratingsTried = null;
+    _checkedInAt = null;
   }
 
   /// The whole anime list. [force] checks Simkl even inside the [ttl].
@@ -462,9 +468,13 @@ class SimklListService {
       setProgress(entry, entry.progress + delta);
 
   /// Sets the watched episodes to [target] (clamped to the known total): the episodes in between
-  /// are added to or taken off the watch history. Reaching the known total completes a finished
-  /// title; a planned entry starts watching, as Simkl does.
-  Future<ListEntryView> setProgress(ListEntryView entry, int target) async {
+  /// are added to or taken off the watch history. Unless [preserveStatus] is true, reaching the
+  /// known total completes a finished title and a planned entry starts watching, as Simkl does.
+  Future<ListEntryView> setProgress(
+    ListEntryView entry,
+    int target, {
+    bool preserveStatus = false,
+  }) async {
     final next = target.clamp(0, entry.total > 0 ? entry.total : 100000);
     if (next == entry.progress) return entry;
     final adding = next > entry.progress;
@@ -482,9 +492,11 @@ class SimklListService {
     });
     _wrote();
     var status = entry.status;
-    if (adding && status == ListEntryStatus.planned) status = ListEntryStatus.current;
-    if (adding && entry.total > 0 && next >= entry.total && entry.releaseState != ReleaseState.releasing) {
-      status = ListEntryStatus.completed;
+    if (!preserveStatus) {
+      if (adding && status == ListEntryStatus.planned) status = ListEntryStatus.current;
+      if (adding && entry.total > 0 && next >= entry.total && entry.releaseState != ReleaseState.releasing) {
+        status = ListEntryStatus.completed;
+      }
     }
     return _scored(entry.copyWith(progress: next, status: status, updatedAt: _clock().toUtc()));
   }

@@ -162,8 +162,9 @@ class TrackerSyncService {
       AccountType tracker, String trackerId, String category,
       {int? malId}) {
     final isAnime = category == 'anime';
-    return _client(tracker)
-        .delete(trackerId, isAnime: isAnime, malId: malId);
+    final c = _client(tracker);
+    if (!c.supports(isAnime: isAnime)) throw SyncUnsupported(tracker);
+    return c.delete(trackerId, isAnime: isAnime, malId: malId);
   }
 
   /// Copies one side onto the other. [cancel] stops it at its next step; a
@@ -290,12 +291,16 @@ class TrackerSyncService {
         final rawId = ids?['simkl'] ?? ids?['simkl_id'] ?? m['id'];
         if (rawId == null || int.tryParse(rawId.toString()) == null) continue;
         final poster = m['poster'] as String?;
+        final rawRating = m['ratings']?['simkl']?['rating'] as num?;
         results.add(TrackerSearchResult(
           id: rawId.toString(),
           title: (m['title'] ?? '') as String,
-          imageUrl:
-              poster != null ? 'https://simkl.in/posters/${poster}_m.webp' : null,
-          score: (m['ratings']?['simkl']?['rating'] as num?)?.round(),
+          imageUrl: poster != null && poster.isNotEmpty
+              ? 'https://simkl.in/posters/${poster}_m.webp'
+              : null,
+          score: rawRating != null && rawRating > 0
+              ? (rawRating * 10).round().clamp(0, 100)
+              : null,
         ));
       }
       return results;

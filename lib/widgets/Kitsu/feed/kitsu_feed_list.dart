@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
@@ -27,14 +29,45 @@ class KitsuFeedList extends StatefulWidget {
 }
 
 class _KitsuFeedListState extends State<KitsuFeedList> {
+  static const int _maxEmptyPageAdvances = 5;
+  int _emptyPageAdvances = 0;
+  bool _advanceScheduled = false;
+
   @override
   void initState() {
     super.initState();
-    if (!widget.controller.isLoaded && !widget.controller.isLoading) widget.controller.loadMore();
+    if (!widget.controller.isLoaded && !widget.controller.isLoading) {
+      unawaited(widget.controller.loadMore());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant KitsuFeedList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      _emptyPageAdvances = 0;
+      _advanceScheduled = false;
+      if (!widget.controller.isLoaded && !widget.controller.isLoading) {
+        unawaited(widget.controller.loadMore());
+      }
+    }
+  }
+
+  void _scheduleEmptyPageAdvance(KitsuFeedController c) {
+    if (_advanceScheduled) return;
+    _advanceScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _advanceScheduled = false;
+      if (!mounted || widget.controller != c) return;
+      if (c.length == 0 && c.hasMore && !c.isLoading && c.error == null) {
+        _emptyPageAdvances++;
+        unawaited(c.loadMore());
+      }
+    });
   }
 
   bool _onScroll(ScrollNotification n) {
-    if (n.metrics.extentAfter < 600) widget.controller.loadMore();
+    if (n.metrics.extentAfter < 600) unawaited(widget.controller.loadMore());
     return false;
   }
 
@@ -46,6 +79,9 @@ class _KitsuFeedListState extends State<KitsuFeedList> {
       listenable: c,
       builder: (context, _) {
         final hasHeader = widget.header != null;
+        if (c.length > 0 || !c.isLoaded) {
+          _emptyPageAdvances = 0;
+        }
         if (c.error != null) {
           return Column(children: [
             if (hasHeader) widget.header!,
@@ -59,7 +95,15 @@ class _KitsuFeedListState extends State<KitsuFeedList> {
             ),
           ]);
         }
-        if (c.isFirstLoad || (!c.isLoaded && c.length == 0)) {
+        final advancingEmpty = c.isLoaded &&
+            c.length == 0 &&
+            c.hasMore &&
+            !c.loadMoreFailed &&
+            _emptyPageAdvances < _maxEmptyPageAdvances;
+        if (advancingEmpty && !c.isLoading) {
+          _scheduleEmptyPageAdvance(c);
+        }
+        if (c.isFirstLoad || (!c.isLoaded && c.length == 0) || advancingEmpty) {
           return Column(children: [
             if (hasHeader) widget.header!,
             const Expanded(child: Center(child: CircularProgressIndicator())),
