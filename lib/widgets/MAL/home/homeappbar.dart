@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -8,6 +10,7 @@ import 'package:mywatchlist/services/notifications/mal_hub.dart' show MalNotific
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_bell.dart';
 import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/widgets/home/account_switcher_sheet.dart';
 import 'package:mywatchlist/widgets/mal_web/notification_tiles.dart' show MalNotificationsBell;
@@ -33,7 +36,8 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
   /// Settings sit before the bell (My List) instead of at the end (home).
   final bool settingsBeforeNotifications;
 
-  /// The MyAnimeList notification bell (hidden for the other trackers).
+  /// The active tracker's notification bell (MyAnimeList and AniList; hidden for trackers
+  /// without an inbox).
   final bool showNotifications;
   final bool transparent;
   final Color? backgroundColor;
@@ -121,41 +125,68 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
     final settings = _BarButton(
       icon: Icons.settings_outlined,
       tooltip: s.Hw_Settings,
-      onTap: onSettingsTap ?? () => AppRoutes.openSettings(context),
+      onTap: onSettingsTap ?? () => unawaited(AppRoutes.openSettings(context)),
     );
     // Plain icons like DailyAL's header (no container behind them).
     return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (showSearch)
-              _BarButton(
-                icon: Icons.search_rounded,
-                tooltip: s.Hw_Search,
-                onTap: onSearchTap ?? () => AppRoutes.openSearch(context),
-              ),
-            if (showBookmarks)
-              _BarButton(
-                icon: Icons.bookmark_outline_rounded,
-                tooltip: s.Hw_Bookmarks,
-                onTap: onBookmarksTap ?? () => AppRoutes.openBookmarks(context),
-              ),
-            if (showCalendar)
-              _BarButton(
-                icon: Icons.calendar_today_outlined,
-                tooltip: s.Hw_Calendar,
-                onTap: onCalendarTap ?? () => AppRoutes.openCalendar(context),
-              ),
-            if (showSettings && settingsBeforeNotifications) settings,
-            // The MyAnimeList hub: only when the active account is MyAnimeList.
-            if (showNotifications)
-              BlocSelector<AccountBloc, AccountState, bool>(
-                selector: (state) =>
-                    state is AccountLoaded && state.selectedAccountType == AccountType.myanimelist,
-                builder: (context, isMal) =>
-                    isMal ? const MalBellWithLabel() : const SizedBox.shrink(),
-              ),
-            if (showSettings && !settingsBeforeNotifications) settings,
-          ],
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (showSearch)
+          _BarButton(
+            icon: Icons.search_rounded,
+            tooltip: s.Hw_Search,
+            onTap: onSearchTap ?? () => unawaited(AppRoutes.openSearch(context)),
+          ),
+        if (showBookmarks)
+          _BarButton(
+            icon: Icons.bookmark_outline_rounded,
+            tooltip: s.Hw_Bookmarks,
+            onTap: onBookmarksTap ?? () => unawaited(AppRoutes.openBookmarks(context)),
+          ),
+        if (showCalendar)
+          _BarButton(
+            icon: Icons.calendar_today_outlined,
+            tooltip: s.Hw_Calendar,
+            onTap: onCalendarTap ?? () => unawaited(AppRoutes.openCalendar(context)),
+          ),
+        if (showSettings && settingsBeforeNotifications) settings,
+        // Active tracker's notification bell (MAL hub or AniList inbox; none for Kitsu/Simkl).
+        if (showNotifications)
+          BlocSelector<AccountBloc, AccountState, AccountType>(
+            selector: (state) =>
+                state is AccountLoaded ? state.selectedAccountType : AccountType.none,
+            builder: (context, tracker) => switch (tracker) {
+              AccountType.myanimelist => const MalBellWithLabel(),
+              AccountType.anilist => const _AnilistBell(),
+              AccountType.kitsu || AccountType.simkl || AccountType.none =>
+                const SizedBox.shrink(),
+            },
+          ),
+        if (showSettings && !settingsBeforeNotifications) settings,
+      ],
+    );
+  }
+}
+
+class _AnilistBell extends StatelessWidget {
+  const _AnilistBell();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return IconButtonTheme(
+      // Matches the size and density of the neighbouring app bar buttons.
+      data: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          iconSize: 20,
+          foregroundColor: theme.colorScheme.onSurface,
+          fixedSize: const Size(44, 40),
+          minimumSize: const Size(44, 40),
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+        ),
+      ),
+      child: const AnilistNotificationBell(),
     );
   }
 }
@@ -197,7 +228,8 @@ class _AccountAvatar extends StatelessWidget {
           : (type: AccountType.none, image: null),
       builder: (context, account) {
         final ring = TrackerInfo.of(account.type)?.color ?? scheme.outline;
-        void openSwitcher() => showAccountSwitcherSheet(context, onSwitched: onUiChange);
+        void openSwitcher() =>
+            unawaited(showAccountSwitcherSheet(context, onSwitched: onUiChange));
         return Semantics(
           button: true,
           label: S.current.Hw_Menu_Tooltip,
@@ -273,7 +305,7 @@ class MalBellWithLabel extends StatelessWidget {
         button: true,
         excludeSemantics: true,
         label: bellSemanticsLabel(count),
-        onTap: () => MalNotificationsScreen.open(context),
+        onTap: () => unawaited(MalNotificationsScreen.open(context)),
         child: bell,
       ),
     );

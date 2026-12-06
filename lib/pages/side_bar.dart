@@ -5,7 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/pages/Anilist/anilist_notifications_page.dart'
+    show openAnilistNotifications;
 import 'package:mywatchlist/screens/user_profile/user_profile_view.dart' show UserProfileTab;
+import 'package:mywatchlist/services/api/Anilist/anilist_notifications_service.dart'
+    show AnilistUnreadCount;
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/base_user.dart' show AuthStatus;
@@ -126,14 +130,15 @@ class _AppSidebarState extends State<AppSidebar> {
     required String? username,
   }) {
     final isMal = signedIn && tracker == AccountType.myanimelist;
+    final isAnilist = signedIn && tracker == AccountType.anilist;
     final items = _readSidebarItems(context);
     final tiles = <Widget>[];
     if (signedIn && !isMal) {
       tiles.add(_SidebarTile(
         icon: Icons.person_outline,
         title: S.current.Profile,
-        onTap: () => _go((host) => AppRoutes.openUserProfile(host,
-            tracker: tracker, username: username)),
+        onTap: () => _go((host) => unawaited(AppRoutes.openUserProfile(host,
+            tracker: tracker, username: username))),
       ));
     }
     for (final pref in items) {
@@ -159,29 +164,37 @@ class _AppSidebarState extends State<AppSidebar> {
             icon: pref.item.icon,
             title: pref.item.label,
             onTap: () => _go((host) =>
-                AppRoutes.openUserProfile(host, tracker: tracker, tab: tab)),
+                unawaited(AppRoutes.openUserProfile(host, tracker: tracker, tab: tab))),
           ));
         case SidebarItem.bookmarks:
           tiles.add(_SidebarTile(
             icon: Icons.bookmark_outline,
             title: S.current.Bookmarks,
-            onTap: () => _go(AppRoutes.openBookmarks),
+            onTap: () => _go((host) => unawaited(AppRoutes.openBookmarks(host, tracker: tracker))),
           ));
         case SidebarItem.calendar:
           tiles.add(_SidebarTile(
             icon: Icons.calendar_month_outlined,
             title: S.current.AnimeCalendar,
-            onTap: () => _go(AppRoutes.openCalendar),
+            onTap: () => _go((host) => unawaited(AppRoutes.openCalendar(host, tracker: tracker))),
           ));
         case SidebarItem.notifications:
-          if (!isMal) continue;
-          final item = malNotificationsSidebarItem(_hostContext);
-          tiles.add(_SidebarTile(
-            icon: item.icon,
-            title: item.title,
-            trailing: item.trailing,
-            onTap: () => _go((host) => malNotificationsSidebarItem(host).onTap()),
-          ));
+          if (isMal) {
+            final item = malNotificationsSidebarItem(_hostContext);
+            tiles.add(_SidebarTile(
+              icon: item.icon,
+              title: item.title,
+              trailing: item.trailing,
+              onTap: () => _go((host) => malNotificationsSidebarItem(host).onTap()),
+            ));
+          } else if (isAnilist) {
+            tiles.add(_SidebarTile(
+              icon: Icons.notifications_none_rounded,
+              title: S.current.Aln_Title,
+              trailing: const _AnilistUnreadBadge(),
+              onTap: () => _go((host) => unawaited(openAnilistNotifications(host))),
+            ));
+          }
         case SidebarItem.messages:
           if (!isMal) continue;
           final item = malMessagesSidebarItem(_hostContext);
@@ -570,6 +583,27 @@ class _SessionExpiredCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _AnilistUnreadBadge extends StatelessWidget {
+  const _AnilistUnreadBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: AnilistUnreadCount.instance,
+      builder: (context, _) {
+        final count = AnilistUnreadCount.instance.count;
+        if (count <= 0) return const SizedBox.shrink();
+        return Badge(
+          backgroundColor: scheme.error,
+          textColor: scheme.onError,
+          label: Text(count > 99 ? '99+' : '$count'),
+        );
+      },
     );
   }
 }

@@ -37,6 +37,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/preferences/tracker_scope.dart';
 import 'package:mywatchlist/user/theme/theme_bloc.dart';
 import 'package:mywatchlist/user/theme/theme_state.dart';
 import 'package:mywatchlist/user/user_manager.dart';
@@ -210,6 +211,10 @@ class _HomeScreenState extends State<HomeScreen> {
   final Map<int, Widget> _pages = {};
   AccountType? _pagesFor;
 
+  /// Tracker for which [StartupPage] has already been applied (avoids re-firing
+  /// calendar/search pushes on ordinary rebuilds).
+  AccountType? _startupAppliedFor;
+
   /// Trackers whose "session expired" prompt was already shown.
   final Set<AccountType> _reLoginPrompted = {};
   bool _redirectingToLogin = false;
@@ -226,11 +231,7 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (widget.notificationPayload != null) {
-        AppRoutes.openFromNotification(context, widget.notificationPayload);
-      } else if (widget.pageIndex == null) {
-        // Startup pages that are not tabs open on top of the home tab.
-        if (startup == StartupPage.calendar) AppRoutes.openCalendar(context);
-        if (startup == StartupPage.search) AppRoutes.openSearch(context);
+        unawaited(AppRoutes.openFromNotification(context, widget.notificationPayload));
       }
       _onUsersChanged();
       if (widget.checkForUpdates) unawaited(_checkForUpdate());
@@ -390,12 +391,67 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  StartupPage _startupPageFor(BuildContext context, AccountType tracker) {
+    PreferencesBloc? bloc;
+    try {
+      bloc = context.read<PreferencesBloc>();
+    } catch (_) {
+      bloc = Preferences.bloc;
+    }
+    if (bloc != null) {
+      if (tracker != AccountType.none &&
+          bloc.store.prefs.containsKey(TrackerScope.key(PreferencesStore.keyGeneral, tracker))) {
+        return bloc.store.readFor(tracker).general.startupPage;
+      }
+      return bloc.state.general.startupPage;
+    }
+    return Preferences.general.startupPage;
+  }
+
+  /// Applies [tracker]'s [StartupPage] once per tracker switch: sets the initial tab (and
+  /// rebuilds [BottomNavBar]) and opens Calendar/Search once on top when the shell is current.
+  void _applyStartupForTracker(
+    BuildContext context,
+    AccountType tracker, {
+    required bool isInitial,
+  }) {
+    if (isInitial && (widget.pageIndex != null || widget.notificationPayload != null)) {
+      _startupAppliedFor = tracker;
+      return;
+    }
+    if (_startupAppliedFor == tracker) return;
+    _startupAppliedFor = tracker;
+
+    final startup = _startupPageFor(context, tracker);
+    final targetTab = _tabForStartup(startup).clamp(0, HomeTab.count - 1);
+    if (targetTab != _pageIndex) {
+      _pageIndex = targetTab;
+      _navBarGeneration++;
+    }
+    if (startup == StartupPage.calendar || startup == StartupPage.search) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _pagesFor != tracker) return;
+        if (!(ModalRoute.of(this.context)?.isCurrent ?? true)) return;
+        if (startup == StartupPage.calendar) {
+          unawaited(AppRoutes.openCalendar(this.context, tracker: tracker));
+        } else if (startup == StartupPage.search) {
+          unawaited(AppRoutes.openSearch(this.context, tracker: tracker));
+        }
+      });
+    }
+  }
+
   Widget _buildShell(BuildContext context, AccountType tracker) {
     final keepInMemory = context.select<PreferencesBloc, bool>(
         (bloc) => bloc.state.general.keepPagesInMemory);
-    if (_pagesFor != tracker || !keepInMemory) {
+    final previousTracker = _pagesFor;
+    final trackerChanged = previousTracker != tracker;
+    if (trackerChanged || !keepInMemory) {
       _pages.clear();
       _pagesFor = tracker;
+    }
+    if (trackerChanged) {
+      _applyStartupForTracker(context, tracker, isInitial: previousTracker == null);
     }
 
     final Widget body;

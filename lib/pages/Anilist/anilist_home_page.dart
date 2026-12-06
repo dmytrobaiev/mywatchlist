@@ -7,7 +7,6 @@ import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_chips.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_home_sections.dart';
-import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_bell.dart';
 import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 
@@ -85,12 +84,10 @@ class _AnilistHomePageState extends State<AnilistHomePage> {
               backgroundColor: theme.scaffoldBackgroundColor,
               surfaceTintColor: Colors.transparent,
               toolbarHeight: kToolbarHeight,
-              title: AppBarHome(
+              title: const AppBarHome(
                 backgroundColor: Colors.transparent,
                 showAvatar: true,
                 showSettings: true,
-                titleWidget: const _HomeTitle(),
-                onSearchTap: () => openAnilistSearch(context),
               ),
               bottom: const PreferredSize(
                 preferredSize: Size.fromHeight(52),
@@ -157,46 +154,6 @@ class _AnilistHomePageState extends State<AnilistHomePage> {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// The start of the home app bar: the app logo, and the AniList bell (unread badge) at the
-/// end next to the other actions while an AniList account is signed in.
-class _HomeTitle extends StatelessWidget {
-  const _HomeTitle();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 18,
-          backgroundImage: const AssetImage('assets/images/mwl-black-bg.png'),
-          backgroundColor: theme.colorScheme.surfaceContainerHighest,
-        ),
-        const Spacer(),
-        ListenableBuilder(
-          listenable: UserManager.instance,
-          builder: (context, bell) =>
-              UserManager.instance.isAuthenticated(AccountType.anilist) ? bell! : const SizedBox.shrink(),
-          child: IconButtonTheme(
-            // The size of the other app bar buttons.
-            data: IconButtonThemeData(
-              style: IconButton.styleFrom(
-                iconSize: 20,
-                foregroundColor: theme.colorScheme.onSurface,
-                fixedSize: const Size(44, 40),
-                minimumSize: const Size(44, 40),
-                padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-            child: const AnilistNotificationBell(),
-          ),
-        ),
-      ],
     );
   }
 }

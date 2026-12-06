@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
-import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_states.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_user_list_adapter.dart';
@@ -32,7 +31,6 @@ class _SimklUserPageState extends State<SimklUserPage> {
       showSearch: true,
       showBookmarks: false,
       showCalendar: false,
-      onSearchTap: () => AppRoutes.openSearch(context),
     );
   }
 
