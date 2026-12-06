@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart' show TrackerScopeBanner;
 import 'package:mywatchlist/user/preferences/preferences.dart';
 
-/// Settings screen to reorder and show/hide "My space" sidebar destinations.
+/// Settings screen to reorder and show/hide "My space" sidebar destinations for the active
+/// tracker.
 class SidebarEditorPage extends StatelessWidget {
   const SidebarEditorPage({super.key});
 
@@ -42,21 +44,25 @@ class SidebarEditorPage extends StatelessWidget {
           ),
         ],
       ),
-      body: ReorderableListView.builder(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          12,
-          16,
-          24 + MediaQuery.paddingOf(context).bottom,
-        ),
-        itemCount: items.length,
-        onReorder: (oldIndex, newIndex) {
-          final updated = List<SidebarItemPreference>.of(items);
-          if (newIndex > oldIndex) newIndex--;
-          final moved = updated.removeAt(oldIndex);
-          updated.insert(newIndex, moved);
-          _save(context, updated);
-        },
+      body: Column(
+        children: [
+          const TrackerScopeBanner(),
+          Expanded(
+            child: ReorderableListView.builder(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                12,
+                16,
+                24 + MediaQuery.paddingOf(context).bottom,
+              ),
+              itemCount: items.length,
+              onReorder: (oldIndex, newIndex) {
+                final updated = List<SidebarItemPreference>.of(items);
+                if (newIndex > oldIndex) newIndex--;
+                final moved = updated.removeAt(oldIndex);
+                updated.insert(newIndex, moved);
+                _save(context, updated);
+              },
         itemBuilder: (context, index) {
           final pref = items[index];
           return Card(
@@ -113,6 +119,9 @@ class SidebarEditorPage extends StatelessWidget {
             ),
           );
         },
+            ),
+          ),
+        ],
       ),
     );
   }

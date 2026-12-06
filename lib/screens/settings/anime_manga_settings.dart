@@ -47,6 +47,7 @@ class AnimeMangaSettingsPage extends StatelessWidget {
     final s = S.current;
     return PrefsPage(
       title: s.Anime_Manga_settings,
+      hasAppScopedOptions: true,
       onReset: _reset,
       trailingSlivers: const [DetailTabsEditor()],
       children: [
@@ -109,6 +110,7 @@ class AnimeMangaSettingsPage extends StatelessWidget {
               icon: Icons.schedule,
               title: s.Prefs_Timezone,
               subtitle: s.Prefs_Timezone_Desc,
+              appWide: true,
               options: _timezoneOptions(),
               read: (p) => p.content.timezone,
               toEvent: (v) => ContentPreferencesChanged((p) => p.copyWith(timezone: v)),

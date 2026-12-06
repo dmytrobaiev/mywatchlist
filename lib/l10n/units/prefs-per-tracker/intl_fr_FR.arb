@@ -1,0 +1,40 @@
+{
+  "@@locale": "fr_FR",
+  "Ppt_Settings_For": "Réglages pour {tracker}",
+  "@Ppt_Settings_For": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Ppt_Scope_Tracker_Note": "Ces réglages ne s’appliquent qu’à {tracker}. Les autres services conservent leurs propres valeurs.",
+  "@Ppt_Scope_Tracker_Note": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Ppt_Scope_Mixed_Note": "Ces réglages ne s’appliquent qu’à {tracker}, sauf les options marquées globales.",
+  "@Ppt_Scope_Mixed_Note": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Ppt_App_Wide_Badge": "Global",
+  "Ppt_App_Wide_Note": "Partagé entre tous les services.",
+  "Ppt_Hub_App_Wide_Section": "Tous les services",
+  "Ppt_Hub_Tracker_Desc": "Enregistré séparément pour {tracker}",
+  "@Ppt_Hub_Tracker_Desc": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Ppt_Tag_Suggestions": "Suggestions de balises",
+  "Ppt_Tag_Suggestions_Desc": "Proposer les balises spéciales # lors de la saisie"
+}

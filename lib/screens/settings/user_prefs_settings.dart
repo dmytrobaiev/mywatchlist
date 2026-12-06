@@ -80,6 +80,7 @@ class UserPrefSettingsPage extends StatelessWidget {
     final s = S.current;
     return PrefsPage(
       title: s.User_Preferences,
+      hasAppScopedOptions: true,
       onReset: _reset,
       children: [
         PrefGroup(
@@ -201,6 +202,7 @@ class UserPrefSettingsPage extends StatelessWidget {
               icon: Icons.memory,
               title: s.Prefs_Keep_Pages,
               subtitle: s.Prefs_Keep_Pages_Desc,
+              appWide: true,
               read: (p) => p.general.keepPagesInMemory,
               toEvent: (v) =>
                   GeneralPreferencesChanged((p) => p.copyWith(keepPagesInMemory: v)),
@@ -215,8 +217,8 @@ class UserPrefSettingsPage extends StatelessWidget {
             ),
             PrefSwitchTile(
               icon: Icons.tag_rounded,
-              title: 'Show tag suggestions',
-              subtitle: 'Suggest # special search tags while typing',
+              title: s.Ppt_Tag_Suggestions,
+              subtitle: s.Ppt_Tag_Suggestions_Desc,
               read: (p) => p.general.showTagSuggestions,
               toEvent: (v) =>
                   GeneralPreferencesChanged((p) => p.copyWith(showTagSuggestions: v)),
@@ -226,11 +228,13 @@ class UserPrefSettingsPage extends StatelessWidget {
         PrefGroup(
           title: s.Prefs_Stats_Title,
           description: s.Prefs_Stats_Desc,
+          badge: s.Ppt_App_Wide_Badge,
           children: [
             PrefSelectTile<bool>(
               icon: Icons.donut_large_outlined,
               title: s.Sbc_Breakdown_View,
               subtitle: s.Sbc_Breakdown_View_Desc,
+              appWide: true,
               options: [
                 SelectOption(false, s.Sbc_View_List),
                 SelectOption(true, s.Sbc_View_Chart),

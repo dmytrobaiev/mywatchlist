@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart' show detailTabLabel;
+import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart' show TrackerScopeChip;
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
+import 'package:mywatchlist/user/user_manager.dart';
 
 /// Order and visibility of the sections of the anime / manga detail page (DAL "Customize
 /// tabs"). A switch picks the category; the sections are one reorderable sliver list.
@@ -56,13 +59,29 @@ class _DetailTabsEditorState extends State<DetailTabsEditor> {
               children: [
                 Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 0, 8),
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      S.current.Prefs_Sec_Sections,
-                      style: theme.textTheme.labelLarge
-                          ?.copyWith(color: colors.primary, fontWeight: FontWeight.w600),
-                    ),
+                  child: ListenableBuilder(
+                    listenable: UserManager.instance,
+                    builder: (context, _) {
+                      final info = TrackerInfo.of(UserManager.instance.currentTracker);
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                S.current.Prefs_Sec_Sections,
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: colors.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (info != null)
+                            TrackerScopeChip(label: info.name, emphasized: true),
+                        ],
+                      );
+                    },
                   ),
                 ),
                 SizedBox(

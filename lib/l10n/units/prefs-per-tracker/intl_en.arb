@@ -1,0 +1,40 @@
+{
+  "@@locale": "en",
+  "Ppt_Settings_For": "Settings for {tracker}",
+  "@Ppt_Settings_For": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Ppt_Scope_Tracker_Note": "Changes here apply only to {tracker}. Other trackers keep their own values.",
+  "@Ppt_Scope_Tracker_Note": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Ppt_Scope_Mixed_Note": "Changes here apply only to {tracker}, except options marked app-wide.",
+  "@Ppt_Scope_Mixed_Note": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Ppt_App_Wide_Badge": "App-wide",
+  "Ppt_App_Wide_Note": "Shared across all trackers.",
+  "Ppt_Hub_App_Wide_Section": "All trackers",
+  "Ppt_Hub_Tracker_Desc": "Saved separately for {tracker}",
+  "@Ppt_Hub_Tracker_Desc": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Ppt_Tag_Suggestions": "Show tag suggestions",
+  "Ppt_Tag_Suggestions_Desc": "Suggest # special search tags while typing"
+}
