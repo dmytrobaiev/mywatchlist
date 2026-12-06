@@ -777,33 +777,42 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         ],
       );
     }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [FieldCaption(S.current.Status), _statusButton(entry)],
-          ),
+        Row(
+          children: [
+            Expanded(child: FieldCaption(S.current.Status)),
+            const SizedBox(width: 8),
+            Expanded(child: FieldCaption(S.current.Edit_Episodes_Seen)),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 48,
+              height: 32,
+              child: toggle == null
+                  ? null
+                  : Align(alignment: Alignment.centerRight, child: toggle),
+            ),
+          ],
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FieldCaption(S.current.Edit_Episodes_Seen, action: toggle),
-              ProgressStepper(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: _statusButton(entry)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ProgressStepper(
                 key: const ValueKey('edit-progress'),
                 controller: _progressController,
                 semanticLabel: S.current.Edit_Episodes_Seen,
                 busy: _busy.contains(EditField.progress),
                 onSubmitted: _changeProgress,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            _deleteButton(),
+          ],
         ),
-        const SizedBox(width: 8),
-        _deleteButton(),
       ],
     );
   }
