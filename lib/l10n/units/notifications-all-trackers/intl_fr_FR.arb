@@ -1,0 +1,10 @@
+{
+  "@@locale": "fr_FR",
+  "Nat_Gate_Title": "Autoriser les notifications",
+  "Nat_Gate_Desc": "Activer les notifications pour chaque service connecté (diffusion, boîte de réception, messages)",
+  "Nat_Airing_Switch": "Rappels d'épisodes",
+  "Nat_Kitsu_Section": "Kitsu",
+  "Nat_Kitsu_No_Inbox": "Kitsu ne propose pas d'API de boîte de réception ; les rappels suivent votre bibliothèque Kitsu.",
+  "Nat_Simkl_Section": "Simkl",
+  "Nat_Simkl_No_Inbox": "Simkl ne propose pas d'API de boîte de réception ; les rappels suivent le calendrier Simkl."
+}

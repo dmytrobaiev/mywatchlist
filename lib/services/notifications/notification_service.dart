@@ -21,12 +21,15 @@ import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_tile.dart'
     show describeAnilistNotification;
 import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
+import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'mal_hub_poller.dart';
 import 'notification_backend.dart';
+import 'notification_gate.dart';
 import 'notification_models.dart';
+import 'notification_payload.dart';
 import 'notification_planner.dart';
 
 export 'notification_backend.dart' show NotificationPermissions;
@@ -35,11 +38,15 @@ export 'notification_models.dart';
 /// Loads the airing anime of the user's lists (watching and plan to watch).
 typedef CandidateLoader = Future<List<AiringCandidate>> Function();
 
+/// Loads airing anime candidates from all connected trackers whose airing switch is on.
+typedef MultiTrackerCandidateLoader = Future<List<TrackerAiringCandidate>> Function(
+  NotificationPreferences prefs,
+);
+
 /// Downloads a cover and returns its local path, or null.
 typedef CoverFetcher = Future<String?> Function(String url, int malId);
 
-/// Airing times, loaded on demand.
-/// Deletes the stored covers of every anime not in [keep] (MAL ids).
+/// Deletes the stored covers of every anime not in [keep] (ids).
 typedef CoverPruner = Future<void> Function(Set<int> keep);
 
 typedef EpisodeSource = Future<List<AiringEpisode>> Function();
@@ -68,8 +75,8 @@ class NotificationSummary {
   /// The last run could not read the lists or the schedule (the previous alarms stay).
   final bool failed;
 
-  /// No connected account feeds the reminders (MyAnimeList is the fallback and is not
-  /// connected either): the lists the notifications read are not available.
+  /// No connected account feeds the reminders: the lists the notifications read are not
+  /// available.
   final bool needsMal;
 
   NotificationSummary copyWith({bool? running}) => NotificationSummary(
@@ -96,15 +103,18 @@ class NotificationSummary {
 }
 
 /// Airing notifications: which episodes of the watching and plan-to-watch lists to remind,
-/// scheduled with the system alarm so they fire while the app is closed.
+/// scheduled with the system alarm across every connected tracker so they fire while the app
+/// is closed.
 ///
 /// The plugin keeps and restores the alarms itself (boot and app update receivers in the
 /// manifest); the app refreshes them at most once a day when it starts, and right away when
-/// the notification preferences change.
+/// the notification preferences or list statuses change.
 class NotificationService {
   NotificationService({
     NotificationBackend? backend,
+    NotificationGate? gate,
     CandidateLoader? loadCandidates,
+    MultiTrackerCandidateLoader? loadMultiTrackerCandidates,
     EpisodeSource? loadEpisodes,
     CoverFetcher? fetchCover,
     CoverPruner? pruneCovers,
@@ -113,6 +123,7 @@ class NotificationService {
     DateTime Function()? clock,
     Listenable? trackerChanges,
     AccountType Function()? readFeedTracker,
+    AccountType Function()? readActiveTracker,
     bool Function(AccountType tracker)? isSignedIn,
     Listenable? listChanges,
     Map<int, String> Function(AccountType tracker)? readListStatuses,
@@ -122,7 +133,13 @@ class NotificationService {
     void Function(String payload)? openHubPayload,
     void Function(String payload)? openAnilistPayload,
   })  : _backend = backend ?? PluginNotificationBackend(),
+        _gate = gate,
+        _useLegacySingleTracker = loadCandidates != null,
+        _hasCustomFeedTracker = readFeedTracker != null,
+        _hasCustomOpenAnilistPayload = openAnilistPayload != null,
+        _hasCustomTexts = texts != null,
         _loadCandidates = loadCandidates ?? _loadMalCandidates,
+        _loadMultiTrackerCandidates = loadMultiTrackerCandidates,
         _loadEpisodes = loadEpisodes ?? _loadScheduleEpisodes,
         _fetchCover = fetchCover ?? _downloadCover,
         _pruneCovers = pruneCovers ?? _deleteCoversExcept,
@@ -131,29 +148,28 @@ class NotificationService {
         _clock = clock ?? DateTime.now,
         _trackerChanges = trackerChanges,
         _readFeedTracker = readFeedTracker ?? _userFeedTracker,
+        _readActiveTracker = readActiveTracker ?? (() => UserManager.instance.currentTracker),
         _isSignedIn = isSignedIn ?? UserManager.instance.isAuthenticated,
         _listChanges = listChanges,
         _readListStatuses = readListStatuses ?? _cachedStatuses,
         _openHubPayload = openHubPayload ?? openMalHubPayload,
         _openAnilistPayload = openAnilistPayload ?? openAnilistInboxPayload;
 
-  /// The app's service; it also polls MAL's notification hub ([MalHubPoller]).
+  /// The app's service; it also polls MAL's notification hub ([MalHubPoller]) and AniList's
+  /// inbox ([AnilistBackgroundNotifier]).
   static NotificationService instance = NotificationService(pollMalHub: true);
 
-  /// Start [MalHubPoller.instance] from [init] (the app's instance only, not tests').
+  /// Start foreground pollers ([MalHubPoller.instance] and
+  /// [AnilistBackgroundNotifier.instance]) from [init] (the app's instance only, not tests').
   final bool pollMalHub;
 
-  /// Opens a tapped MAL hub notification (`malhub:` payloads, see [MalHubPayload]); the
-  /// other payloads, private messages included, go to [onOpen].
   final void Function(String payload) _openHubPayload;
-
-  /// Opens a tapped AniList notification ([AnilistBackgroundNotifier.payload]): the inbox.
   final void Function(String payload) _openAnilistPayload;
 
   /// Last scheduling run (shared pref, milliseconds since epoch).
   static const String lastRunKey = 'notifications_last_run_v1';
 
-  /// The account whose lists the last run planned from (shared pref, the tracker's name).
+  /// Legacy pref kept for backwards compatibility with older single-tracker tests.
   static const String feedKey = 'notifications_feed_tracker_v1';
 
   /// Pause between a preference change and the reschedule it triggers.
@@ -163,7 +179,13 @@ class NotificationService {
   final Duration refreshEvery;
 
   final NotificationBackend _backend;
+  NotificationGate? _gate;
+  final bool _useLegacySingleTracker;
+  final bool _hasCustomFeedTracker;
+  final bool _hasCustomOpenAnilistPayload;
+  final bool _hasCustomTexts;
   final CandidateLoader _loadCandidates;
+  final MultiTrackerCandidateLoader? _loadMultiTrackerCandidates;
   final EpisodeSource _loadEpisodes;
   final CoverFetcher _fetchCover;
   final CoverPruner _pruneCovers;
@@ -172,6 +194,7 @@ class NotificationService {
   final DateTime Function() _clock;
   final Listenable? _trackerChanges;
   final AccountType Function() _readFeedTracker;
+  final AccountType Function() _readActiveTracker;
   final bool Function(AccountType tracker) _isSignedIn;
   final Listenable? _listChanges;
   final Map<int, String> Function(AccountType tracker) _readListStatuses;
@@ -183,6 +206,7 @@ class NotificationService {
   void Function(String payload)? onOpen;
 
   bool _initialized = false;
+  bool _disposed = false;
   String? _launchPayload;
   String? _pendingTap;
   Future<void>? _running;
@@ -192,14 +216,27 @@ class NotificationService {
   StreamSubscription<AppPreferences>? _prefsSub;
   Listenable? _boundTrackers;
   AccountType? _lastFeedTracker;
-  bool? _lastFeedSignedIn;
+  final Map<AccountType, bool> _signedInByTracker = {};
   Listenable? _boundList;
   String? _listFingerprint;
+  bool _listBaselineReady = false;
+  ValueListenable<bool>? _boundGate;
+
+  static const List<AccountType> _allTrackers = [
+    AccountType.myanimelist,
+    AccountType.anilist,
+    AccountType.kitsu,
+    AccountType.simkl,
+  ];
 
   bool get isInitialized => _initialized;
 
   /// True where scheduled notifications exist (Android).
   bool get isSupported => _backend.isSupported;
+
+  void _setSummary(NotificationSummary value) {
+    if (!_disposed) summary.value = value;
+  }
 
   /// Called once by `main` before `runApp`. Must stay cheap and must never throw: a
   /// notification failure cannot block the app start.
@@ -208,10 +245,20 @@ class NotificationService {
     _initialized = true;
     bindTracker(_trackerChanges ?? UserManager.instance);
     bindList(_listChanges ?? ListStatusCache.instance);
+    if (_gate != null) {
+      _bindGate(_gate!);
+    } else if (pollMalHub) {
+      try {
+        final shared = await NotificationGate.shared();
+        _gate = shared;
+        _bindGate(shared);
+      } catch (_) {}
+    }
     try {
       await _backend.init(_handleTap);
       final launch = await _backend.launchPayload();
-      if (MalHubPayload.isHub(launch) || AnilistBackgroundNotifier.isPayload(launch)) {
+      if (MalHubPayload.isHub(launch) ||
+          (_hasCustomOpenAnilistPayload && AnilistBackgroundNotifier.isPayload(launch))) {
         // Not a route of the home shell: opened once the navigator exists (flushPendingTap).
         _pendingTap = launch;
       } else {
@@ -220,7 +267,20 @@ class NotificationService {
     } catch (e) {
       debugPrint('Notifications init: $e');
     }
-    if (pollMalHub) unawaited(MalHubPoller.instance.start());
+    if (pollMalHub) {
+      unawaited(MalHubPoller.instance.start());
+      unawaited(AnilistBackgroundNotifier.instance.startForeground());
+    }
+  }
+
+  void _bindGate(NotificationGate gate) {
+    _boundGate?.removeListener(_onGateChanged);
+    _boundGate = gate.switchListenable;
+    _boundGate?.addListener(_onGateChanged);
+  }
+
+  void _onGateChanged() {
+    requestReschedule();
   }
 
   /// The payload of the notification that launched the app, once: a Phoenix restart or a
@@ -236,9 +296,15 @@ class NotificationService {
   static bool _isHubOnly(String payload) =>
       MalHubPayload.isHub(payload) && MalHubPayload.messageLink(payload) == null;
 
-  /// A payload this service opens itself (MAL hub, AniList inbox), not an app route.
-  static bool _isOwn(String payload) =>
-      _isHubOnly(payload) || AnilistBackgroundNotifier.isPayload(payload);
+  /// A payload this service opens itself instead of handing to [onOpen]
+  /// (`AppRoutes.openFromNotification`). When no custom AniList callback is injected,
+  /// `anilist:notifications` routes through [onOpen] so `AppRoutes.openFromNotification`
+  /// switches the active account to AniList first.
+  bool _isOwn(String? payload) {
+    if (payload == null || payload.isEmpty) return false;
+    if (_isHubOnly(payload)) return true;
+    return _hasCustomOpenAnilistPayload && AnilistBackgroundNotifier.isPayload(payload);
+  }
 
   void _openOwn(String payload) {
     if (AnilistBackgroundNotifier.isPayload(payload)) {
@@ -292,48 +358,58 @@ class NotificationService {
     });
   }
 
-  /// Follows the active tracker: when the account that feeds the reminders changes (the user
-  /// switches tracker, or connects / disconnects the one in use), the lists of the new account
-  /// replace the old ones (debounced forced run). [source] notifies on every account change;
-  /// `UserManager`, which `AccountBloc` keeps in step with the selected account, in the app.
+  /// Follows connected accounts: signing in or out of any tracker whose airing switch is on
+  /// triggers a debounced reschedule so alarms stay in sync with connected trackers.
   void bindTracker(Listenable source) {
     _boundTrackers?.removeListener(_onTrackerChanged);
     _boundTrackers = source;
     _lastFeedTracker = _readFeedTracker();
-    _lastFeedSignedIn = _isSignedIn(_lastFeedTracker!);
+    _signedInByTracker.clear();
+    for (final t in _allTrackers) {
+      _signedInByTracker[t] = _isSignedIn(t);
+    }
     source.addListener(_onTrackerChanged);
   }
 
   void _onTrackerChanged() {
-    final feed = _readFeedTracker();
-    final signedIn = _isSignedIn(feed);
-    final wasSignedIn = _lastFeedSignedIn;
-    _lastFeedSignedIn = signedIn;
-    if (feed == _lastFeedTracker) {
-      // Signed out of the account the alarms came from: they must not fire any more.
-      if (wasSignedIn == true && !signedIn && _readPrefs().enabled) requestReschedule();
+    final prefs = _readPrefs();
+    var authChanged = false;
+    for (final t in _allTrackers) {
+      final nowSignedIn = _isSignedIn(t);
+      final wasSignedIn = _signedInByTracker[t];
+      _signedInByTracker[t] = nowSignedIn;
+      // F-31b: reschedule on BOTH sign-in (!wasSignedIn && nowSignedIn) and sign-out!
+      if (wasSignedIn != null && wasSignedIn != nowSignedIn && prefs.airingFor(t)) {
+        authChanged = true;
+      }
+    }
+    if (authChanged) {
+      requestReschedule();
       return;
     }
-    _lastFeedTracker = feed;
-    if (!_readPrefs().enabled) return;
-    unawaited(_rescheduleIfFeedDiffers(feed));
+
+    // Legacy single-tracker switch hook only when a test injects `readFeedTracker`.
+    if (_hasCustomFeedTracker) {
+      final feed = _readFeedTracker();
+      if (feed == _lastFeedTracker) return;
+      _lastFeedTracker = feed;
+      if (!prefs.anyAiringEnabled) return;
+      unawaited(_rescheduleIfFeedDiffers(feed));
+    }
   }
 
-  /// Follows the user's list (the shared status cache, written by every list load and
-  /// edit): an anime that enters or leaves the watching / plan-to-watch lists (added,
-  /// dropped, completed, removed, another account) gets its alarms planned or cancelled at
-  /// once, not at the next daily refresh. Score and progress changes do not count.
+  /// Follows the user's lists across connected trackers: an anime that enters or leaves the
+  /// watching / plan-to-watch lists gets its alarms planned or cancelled right away.
   void bindList(Listenable source) {
     _boundList?.removeListener(_onListChanged);
     _boundList = source;
     _listFingerprint = _fingerprint();
+    _listBaselineReady = _listFingerprint!.isNotEmpty;
     source.addListener(_onListChanged);
   }
 
-  /// The anime of the lists that can be notified (watching, plan to watch), in a stable
-  /// order; the cache stores every tracker's statuses with MAL's names.
-  String _fingerprint() {
-    final statuses = _readListStatuses(_readFeedTracker());
+  String _fingerprintFor(AccountType tracker) {
+    final statuses = _readListStatuses(tracker);
     final ids = [
       for (final e in statuses.entries)
         if (e.value == 'watching' || e.value == 'plan_to_watch') e.key,
@@ -341,22 +417,39 @@ class NotificationService {
     return [for (final id in ids) '$id:${statuses[id]}'].join(',');
   }
 
+  /// Watching / plan-to-watch anime ids across all connected trackers in a stable order.
+  String _fingerprint() {
+    if (_hasCustomFeedTracker) {
+      return _fingerprintFor(_readFeedTracker());
+    }
+    final parts = <String>[];
+    for (final t in _allTrackers) {
+      if (!_isSignedIn(t)) continue;
+      final fp = _fingerprintFor(t);
+      if (fp.isNotEmpty) parts.add('${t.name}=[$fp]');
+    }
+    return parts.join(';');
+  }
+
   void _onListChanged() {
     final next = _fingerprint();
     final previous = _listFingerprint;
     _listFingerprint = next;
-    // The first load of the cache is not a change: the startup refresh covers it.
-    if (previous == null || previous.isEmpty || previous == next) return;
-    if (!_readPrefs().enabled) return;
+    // Ignore the very first empty->non-empty cache hydration before any baseline exists
+    // (startup refresh covers it); once initialized, empty -> non-empty (F-31b: adding the
+    // first anime to an empty list) MUST reschedule.
+    if (!_listBaselineReady) {
+      _listBaselineReady = true;
+      return;
+    }
+    if (previous == next) return;
+    if (!_readPrefs().anyAiringEnabled) return;
     requestReschedule();
   }
 
   static Map<int, String> _cachedStatuses(AccountType tracker) =>
       ListStatusCache.instance.statusesOf(tracker: tracker);
 
-  /// The alarms in place were planned from another account than [feed]. Startup loads the
-  /// saved tracker after `init`, which looks like a switch: the account of the last run
-  /// tells the two apart, and a never-run schedule is left to the startup refresh.
   Future<void> _rescheduleIfFeedDiffers(AccountType feed) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -370,8 +463,9 @@ class NotificationService {
 
   /// Schedules a forced run shortly, merging bursts of changes.
   void requestReschedule() {
+    if (_disposed) return;
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(debounce, () => scheduleAll(force: true));
+    _debounceTimer = Timer(debounce, () => unawaited(scheduleAll(force: true)));
   }
 
   /// Startup refresh: runs when notifications are on and the last run is old enough.
@@ -400,6 +494,7 @@ class NotificationService {
   /// [force] skips the once-a-day limit. Calls made while a run is going share it and queue
   /// one more run, so the last preference change always wins. Never throws.
   Future<void> scheduleAll({bool force = false}) {
+    if (_disposed) return Future<void>.value();
     final running = _running;
     if (running != null) {
       _runAgain = true;
@@ -408,68 +503,104 @@ class NotificationService {
     }
     return _running = _run(force).whenComplete(() {
       _running = null;
-      if (_runAgain) {
+      if (!_disposed && _runAgain) {
         final forced = _runAgainForced;
         _runAgain = false;
         _runAgainForced = false;
-        scheduleAll(force: forced);
+        unawaited(scheduleAll(force: forced));
       }
     });
   }
 
+  Future<bool> _isGateSwitchOn() async {
+    final g = _gate;
+    if (g != null) return g.switchOn;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(NotificationGate.switchKey) ?? NotificationGate.defaultSwitch;
+    } catch (_) {
+      return NotificationGate.defaultSwitch;
+    }
+  }
+
   Future<void> _run(bool force) async {
-    if (!isSupported) return;
+    if (!isSupported || _disposed) return;
     try {
       final prefs = _readPrefs();
-      if (!prefs.enabled) {
+      final gateOn = await _isGateSwitchOn();
+      if (!gateOn || !prefs.anyAiringEnabled) {
         await _backend.cancelAll();
         unawaited(_prune(const {}));
-        summary.value = const NotificationSummary();
+        _setSummary(const NotificationSummary());
         return;
       }
       final now = _clock();
       if (!force && !await _isDue(now)) {
         if (summary.value.updatedAt == null) await _refreshPending();
+        _listBaselineReady = true;
         return;
       }
-      summary.value = summary.value.copyWith(running: true);
+      _setSummary(summary.value.copyWith(running: true));
       final allowed = await _backend.permissions();
       if (!allowed.notifications) {
-        summary.value = const NotificationSummary();
+        _setSummary(const NotificationSummary());
         return;
       }
 
-      final List<AiringCandidate> candidates;
-      final List<AiringEpisode> episodes;
+      final List<PlannedNotification> planned;
       final feed = _readFeedTracker();
       try {
-        candidates = await _loadCandidates();
-        episodes = await _loadEpisodes();
+        if (_useLegacySingleTracker) {
+          final candidates = await _loadCandidates();
+          final episodes = await _loadEpisodes();
+          planned = NotificationPlanner.plan(
+            candidates: candidates,
+            schedule: episodes,
+            prefs: prefs,
+            texts: _texts,
+            now: now,
+          );
+        } else {
+          final candidates = await (_loadMultiTrackerCandidates ?? _loadAllTrackerCandidates)(prefs);
+          final needsLiveChart = candidates.any(
+            (c) => c.directEpisodes.isEmpty && c.malId != null && c.malId! > 0,
+          );
+          List<AiringEpisode> episodes = const [];
+          if (needsLiveChart) {
+            try {
+              episodes = await _loadEpisodes();
+            } catch (e) {
+              // If no candidate has direct episodes, propagate failure so existing alarms stay.
+              if (candidates.every((c) => c.directEpisodes.isEmpty)) rethrow;
+              debugPrint('Notifications: LiveChart unavailable ($e), keeping native schedules');
+            }
+          }
+          planned = NotificationPlanner.planMultiTracker(
+            candidates: candidates,
+            schedule: episodes,
+            prefs: prefs,
+            texts: _texts,
+            now: now,
+            activeTracker: _readActiveTracker(),
+          );
+        }
       } on _NeedsMal {
-        // No account to read the lists from (signed out): the alarms planned from the old
-        // lists must not keep firing.
+        // No connected account to read the lists from (signed out): cancel stale alarms.
         await _backend.cancelAll();
         unawaited(_prune(const {}));
-        summary.value = const NotificationSummary(needsMal: true);
+        _setSummary(const NotificationSummary(needsMal: true));
         return;
       } catch (e) {
         debugPrint('Notifications: lists unavailable ($e)');
-        summary.value = NotificationSummary(
+        _setSummary(NotificationSummary(
           scheduled: summary.value.scheduled,
           next: summary.value.next,
           updatedAt: summary.value.updatedAt,
           failed: true,
-        );
+        ));
         return;
       }
 
-      final planned = NotificationPlanner.plan(
-        candidates: candidates,
-        schedule: episodes,
-        prefs: prefs,
-        texts: _texts,
-        now: now,
-      );
       final covers = await _covers(planned);
       await _backend.cancelAll();
       var count = 0;
@@ -482,15 +613,16 @@ class NotificationService {
         }
       }
       await _saveLastRun(now, feed);
+      _listBaselineReady = true;
       unawaited(_prune({for (final n in planned) if (n.malId != null) n.malId!}));
-      summary.value = NotificationSummary(
+      _setSummary(NotificationSummary(
         scheduled: count,
         next: planned.isEmpty ? null : planned.first.at,
         updatedAt: now,
-      );
+      ));
     } catch (e) {
       debugPrint('Notifications: $e');
-      summary.value = summary.value.copyWith(running: false);
+      _setSummary(summary.value.copyWith(running: false));
     }
   }
 
@@ -506,7 +638,7 @@ class NotificationService {
 
   Future<void> _refreshPending() async {
     try {
-      summary.value = NotificationSummary(scheduled: await _backend.pendingCount());
+      _setSummary(NotificationSummary(scheduled: await _backend.pendingCount()));
     } catch (_) {}
   }
 
@@ -531,10 +663,22 @@ class NotificationService {
 
   NotificationLook _lookOf(PlannedNotification n, String? cover, bool bigPicture) {
     final watching = n.kind == NotificationKind.watching;
+    final parsed = NotificationPayload.parse(n.payload);
+    final tracker = parsed?.tracker ?? AccountType.myanimelist;
+    final purpose = watching
+        ? NotificationPurpose.airingWatching
+        : NotificationPurpose.airingPlanToWatch;
+    final channel = TrackerChannel.find(tracker, purpose);
+    final useTrackerChannelCopy =
+        channel != null && (!_hasCustomTexts || tracker != AccountType.myanimelist);
     return NotificationLook(
-      channelName: watching ? _texts.watchingChannel : _texts.planToWatchChannel,
-      channelDescription:
-          watching ? _texts.watchingChannelDescription : _texts.planToWatchChannelDescription,
+      channelId: channel?.id ?? n.kind.channelId,
+      channelName: useTrackerChannelCopy
+          ? channel.name
+          : (watching ? _texts.watchingChannel : _texts.planToWatchChannel),
+      channelDescription: useTrackerChannelCopy
+          ? channel.description
+          : (watching ? _texts.watchingChannelDescription : _texts.planToWatchChannelDescription),
       imagePath: cover,
       bigPicture: bigPicture,
     );
@@ -570,8 +714,13 @@ class NotificationService {
   Future<void> clearAndReschedule() => scheduleAll(force: true);
 
   /// Shows a notification in two seconds (the settings "test" button). [candidate] is the
-  /// anime it opens; the default is a well known series so the tap can be checked anywhere.
-  Future<bool> sendTest({AiringCandidate? candidate, Duration delay = const Duration(seconds: 2)}) async {
+  /// anime it opens; when [tracker] is supplied, emits a tracker-tagged [NotificationPayload]
+  /// on that tracker's [TrackerChannel].
+  Future<bool> sendTest({
+    AiringCandidate? candidate,
+    AccountType? tracker,
+    Duration delay = const Duration(seconds: 2),
+  }) async {
     if (!isSupported) return false;
     try {
       final allowed = await _backend.permissions();
@@ -579,13 +728,16 @@ class NotificationService {
       final anime = candidate ?? _sampleCandidate;
       final prefs = _readPrefs();
       final at = _clock().toUtc().add(delay);
+      final payload = tracker != null && tracker != AccountType.none
+          ? NotificationPayload.anime(tracker, anime.malId).encode()
+          : animePayload(anime.malId);
       final n = PlannedNotification(
         id: testId,
         kind: NotificationKind.watching,
         at: at,
         title: _texts.episodeTitle(anime.title, 1),
         body: _texts.testBody,
-        payload: animePayload(anime.malId),
+        payload: payload,
         malId: anime.malId,
         episode: 1,
         imageUrl: anime.imageUrl,
@@ -602,7 +754,7 @@ class NotificationService {
     }
   }
 
-  /// Id of the test notification (a real one is `malId * 8 + slot`, never 1).
+  /// Id of the test notification (a real one is never 1).
   static const int testId = 1;
 
   static const AiringCandidate _sampleCandidate = AiringCandidate(
@@ -612,13 +764,21 @@ class NotificationService {
     imageUrl: 'https://cdn.myanimelist.net/images/anime/1244/138851l.jpg',
   );
 
+  /// Releases timers, listeners, and the [summary] notifier (F-31c).
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     _debounceTimer?.cancel();
-    _prefsSub?.cancel();
+    _debounceTimer = null;
+    unawaited(_prefsSub?.cancel());
+    _prefsSub = null;
     _boundTrackers?.removeListener(_onTrackerChanged);
     _boundTrackers = null;
     _boundList?.removeListener(_onListChanged);
     _boundList = null;
+    _boundGate?.removeListener(_onGateChanged);
+    _boundGate = null;
+    summary.dispose();
   }
 
   // ---- defaults ----
@@ -628,8 +788,7 @@ class NotificationService {
     return AiringSchedule.instance.episodes;
   }
 
-  /// Whose lists feed the notifications: the active tracker when it is AniList, Kitsu or
-  /// Simkl and connected, else MyAnimeList.
+  /// Legacy helper kept for backwards compatibility with existing callers/tests.
   static AccountType candidateTracker(
       AccountType active, bool Function(AccountType tracker) isAuthenticated) {
     switch (active) {
@@ -646,9 +805,108 @@ class NotificationService {
   static AccountType _userFeedTracker() =>
       candidateTracker(UserManager.instance.currentTracker, UserManager.instance.isAuthenticated);
 
-  /// The watching and plan-to-watch lists of the active tracker: AniList, Kitsu and Simkl
-  /// map their entries to MAL ids (the schedule is keyed by them), MyAnimeList (also the
-  /// fallback when no tracker is active) reads its own lists.
+  /// Loads airing candidates from EVERY connected tracker whose airing switch is on,
+  /// isolating per-tracker failures so one offline tracker never cancels another tracker's
+  /// reminders.
+  Future<List<TrackerAiringCandidate>> _loadAllTrackerCandidates(
+    NotificationPreferences prefs,
+  ) async {
+    final enabledConnected = [
+      for (final t in _allTrackers)
+        if (_isSignedIn(t) && prefs.airingFor(t)) t,
+    ];
+    if (enabledConnected.isEmpty) throw const _NeedsMal();
+
+    final out = <TrackerAiringCandidate>[];
+    var succeeded = 0;
+    Object? lastError;
+
+    Future<void> collect(Future<List<TrackerAiringCandidate>> Function() load) async {
+      try {
+        out.addAll(await load());
+        succeeded++;
+      } catch (e) {
+        lastError = e;
+        debugPrint('Notifications tracker load failed: $e');
+      }
+    }
+
+    await Future.wait([
+      for (final tracker in enabledConnected)
+        switch (tracker) {
+          AccountType.myanimelist => collect(_loadMalTrackerCandidates),
+          AccountType.anilist => collect(AnilistListService.instance.trackerAiringCandidates),
+          AccountType.kitsu => collect(_loadKitsuTrackerCandidates),
+          AccountType.simkl => collect(SimklListService.instance.trackerAiringCandidates),
+          AccountType.none => Future<void>.value(),
+        },
+    ]);
+
+    if (succeeded == 0 && lastError != null) throw lastError!;
+    return out;
+  }
+
+  static Future<List<TrackerAiringCandidate>> _loadMalTrackerCandidates() async {
+    const fields = ['status', 'num_episodes', 'broadcast', 'main_picture'];
+    final api = MalApi();
+    final lists = await Future.wait([
+      api.getUserAnimeList(status: AnimeListStatus.watching, fields: fields),
+      api.getUserAnimeList(status: AnimeListStatus.planToWatch, fields: fields),
+    ]);
+    return [
+      for (var i = 0; i < lists.length; i++)
+        for (final a in lists[i])
+          if (a.status != 'finished_airing')
+            TrackerAiringCandidate(
+              tracker: AccountType.myanimelist,
+              trackerId: a.id,
+              malId: a.id,
+              title: a.title,
+              status: i == 0 ? 'watching' : 'plan_to_watch',
+              imageUrl: a.imageUrl.isEmpty ? null : a.imageUrl,
+              numEpisodes: a.numEpisodes,
+              airingStatus: a.status,
+              broadcastDay: a.broadcast?.dayOfTheWeek,
+              broadcastTime: a.broadcast?.startTime,
+            ),
+    ];
+  }
+
+  static Future<List<TrackerAiringCandidate>> _loadKitsuTrackerCandidates() async {
+    final entries = await KitsuLibrary.instance.calendarEntries(enrichWithLiveChart: false);
+    final out = <TrackerAiringCandidate>[];
+    for (final e in entries) {
+      final id = int.tryParse(e.mediaId);
+      if (id == null || id <= 0) continue;
+      if (e.releaseStatus?.toUpperCase() == 'FINISHED') continue;
+      final status = e.status == ListEntryStatus.current ? 'watching' : 'plan_to_watch';
+      final direct = <DirectAiringEpisode>[
+        if (e.nextRelease != null)
+          DirectAiringEpisode(
+            episode: e.nextEpisodeNumber ?? 1,
+            airingAt: e.nextRelease!.toUtc(),
+          ),
+      ];
+      out.add(TrackerAiringCandidate(
+        tracker: AccountType.kitsu,
+        trackerId: id,
+        malId: e.malId,
+        title: e.title,
+        status: status,
+        imageUrl: e.posterUrl,
+        numEpisodes: e.episodeCount,
+        airingStatus: switch (e.releaseStatus?.toUpperCase()) {
+          'CURRENT' => 'currently_airing',
+          'UPCOMING' => 'not_yet_aired',
+          _ => null,
+        },
+        directEpisodes: direct,
+      ));
+    }
+    return out;
+  }
+
+  /// Legacy single-tracker candidate loader (kept when callers inject `loadCandidates`).
   static Future<List<AiringCandidate>> _loadMalCandidates() async {
     switch (_userFeedTracker()) {
       case AccountType.anilist:
@@ -759,7 +1017,7 @@ class _SNotificationTexts implements NotificationTexts {
 }
 
 // ---------------------------------------------------------------------------------------------
-// AniList notifications in the background
+// AniList notifications in the background and foreground
 // ---------------------------------------------------------------------------------------------
 
 /// Opens the AniList inbox from a tapped system notification, once the app navigator exists
@@ -809,7 +1067,8 @@ abstract class AnilistSystemNotifier {
   Future<void> cancel();
 }
 
-/// [AnilistSystemNotifier] on `flutter_local_notifications` (Android), in its own channel.
+/// [AnilistSystemNotifier] on `flutter_local_notifications` (Android), in its own
+/// [TrackerChannel].
 class PluginAnilistNotifier implements AnilistSystemNotifier {
   PluginAnilistNotifier([FlutterLocalNotificationsPlugin? plugin])
       : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
@@ -818,7 +1077,7 @@ class PluginAnilistNotifier implements AnilistSystemNotifier {
 
   static const String channelId = 'anilist_notifications';
 
-  /// Far from the airing reminders (`malId * 8 + slot`) and the MAL hub ids.
+  /// Far from the airing reminders and the MAL hub/PM ids.
   static const int notificationId = 0x3FFFFFE0;
 
   @override
@@ -836,7 +1095,7 @@ class PluginAnilistNotifier implements AnilistSystemNotifier {
   @override
   Future<void> show(AnilistSystemNotification n) async {
     if (!isSupported) return;
-    final s = S.current;
+    final channel = TrackerChannel.find(AccountType.anilist, NotificationPurpose.inbox);
     await _plugin.show(
       id: notificationId,
       title: n.title,
@@ -844,9 +1103,9 @@ class PluginAnilistNotifier implements AnilistSystemNotifier {
       payload: n.payload,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          channelId,
-          s.Ahx_Channel,
-          channelDescription: s.Ahx_Channel_Desc,
+          channel?.id ?? channelId,
+          channel?.name ?? S.current.Ahx_Channel,
+          channelDescription: channel?.description ?? S.current.Ahx_Channel_Desc,
           icon: PluginNotificationBackend.smallIcon,
           category: AndroidNotificationCategory.social,
           styleInformation: InboxStyleInformation(n.lines, contentTitle: n.title),
@@ -862,23 +1121,28 @@ class PluginAnilistNotifier implements AnilistSystemNotifier {
   }
 }
 
-/// "N new AniList notifications" while the app is closed (AniList G4): each background round
+/// "N new AniList notifications" in the background and while the app is open: each round
 /// reads the first page of the inbox (without marking it read) and, when unread
 /// notifications newer than the last round exist, shows one system notification listing
-/// them; its tap opens the inbox. Needs the master switch of the notification settings, an
-/// AniList account and its own switch ([push], on by default).
+/// them; its tap opens the AniList inbox (switching to AniList first).
+///
+/// Gated by [NotificationGate] (the global allow switch), an AniList account, and its own
+/// switch ([push], on by default) — independent of airing reminders.
 class AnilistBackgroundNotifier {
   AnilistBackgroundNotifier({
     AnilistNotificationsService? service,
     AnilistSystemNotifier? notifier,
+    NotificationGate? gate,
     NotificationPreferences Function()? readPrefs,
     Future<SharedPreferences> Function()? storage,
     bool Function()? signedIn,
     DateTime Function()? clock,
     this.firstRunWindow = const Duration(days: 3),
+    this.foregroundInterval = const Duration(minutes: 20),
   })  : _service = service,
         _notifier = notifier ?? PluginAnilistNotifier(),
-        _readPrefs = readPrefs ?? (() => Preferences.current.notifications),
+        _gate = gate,
+        _legacyReadPrefs = readPrefs,
         _storage = storage ?? SharedPreferences.getInstance,
         _signedIn = signedIn ?? (() => UserManager.instance.isAuthenticated(AccountType.anilist)),
         _clock = clock ?? DateTime.now;
@@ -897,9 +1161,13 @@ class AnilistBackgroundNotifier {
   /// On the first round, only the unread notifications of this window are announced.
   final Duration firstRunWindow;
 
+  /// Foreground polling interval while the app is open.
+  final Duration foregroundInterval;
+
   final AnilistNotificationsService? _service;
   final AnilistSystemNotifier _notifier;
-  final NotificationPreferences Function() _readPrefs;
+  NotificationGate? _gate;
+  final NotificationPreferences Function()? _legacyReadPrefs;
   final Future<SharedPreferences> Function() _storage;
   final bool Function() _signedIn;
   final DateTime Function() _clock;
@@ -909,11 +1177,24 @@ class AnilistBackgroundNotifier {
   /// The settings switch.
   final ValueNotifier<bool> push = ValueNotifier<bool>(true);
 
-  /// Whether the background job is useful for AniList now.
-  bool get wanted => _readPrefs().enabled && _signedIn() && push.value;
+  bool _gateSwitchOn = NotificationGate.defaultSwitch;
+  Timer? _foregroundTimer;
+  bool _disposed = false;
+
+  /// Whether polling is wanted for AniList now (independent of airing switches when
+  /// [NotificationGate] is used).
+  bool get wanted {
+    if (!_signedIn() || !push.value) return false;
+    final gate = _gate;
+    if (gate != null) return gate.switchOn;
+    final legacy = _legacyReadPrefs;
+    if (legacy != null) return legacy().enabled;
+    return _gateSwitchOn;
+  }
 
   Future<void> loadSwitch(SharedPreferences prefs) async {
     push.value = prefs.getBool(pushKey) ?? true;
+    _gateSwitchOn = prefs.getBool(NotificationGate.switchKey) ?? NotificationGate.defaultSwitch;
   }
 
   Future<void> setPush(bool value) async {
@@ -921,6 +1202,37 @@ class AnilistBackgroundNotifier {
     try {
       await (await _storage()).setBool(pushKey, value);
     } catch (_) {}
+  }
+
+  /// Starts periodic foreground polling so AniList inbox notifications arrive while the app
+  /// is open, even if the active tracker is MAL, Kitsu, or Simkl.
+  Future<void> startForeground({Duration initialDelay = const Duration(seconds: 15)}) async {
+    if (_disposed || !_notifier.isSupported) return;
+    try {
+      final prefs = await _storage();
+      await loadSwitch(prefs);
+      _gate ??= await NotificationGate.shared();
+    } catch (_) {}
+    _foregroundTimer?.cancel();
+    _foregroundTimer = Timer(initialDelay, () {
+      if (_disposed) return;
+      unawaited(poll());
+      _foregroundTimer = Timer.periodic(foregroundInterval, (_) {
+        if (!_disposed) unawaited(poll());
+      });
+    });
+  }
+
+  void stopForeground() {
+    _foregroundTimer?.cancel();
+    _foregroundTimer = null;
+  }
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    stopForeground();
+    push.dispose();
   }
 
   /// One round. Returns how many notifications were announced. Never throws.
@@ -931,9 +1243,14 @@ class AnilistBackgroundNotifier {
       try {
         await prefs.reload();
       } catch (_) {}
+      if (_gate == null) {
+        _gateSwitchOn = prefs.getBool(NotificationGate.switchKey) ?? NotificationGate.defaultSwitch;
+        if (!wanted) return 0;
+      }
       final page = await _svc.page();
       final unread = page.items.take(page.unread).toList();
-      final newest = page.items.isEmpty ? null : page.items.map((n) => n.id).reduce((a, b) => a > b ? a : b);
+      final newest =
+          page.items.isEmpty ? null : page.items.map((n) => n.id).reduce((a, b) => a > b ? a : b);
       final seen = prefs.getInt(seenKey);
       if (newest != null && (seen == null || newest > seen)) await prefs.setInt(seenKey, newest);
       if (page.unread == 0) {

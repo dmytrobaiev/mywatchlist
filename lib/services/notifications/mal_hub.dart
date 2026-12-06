@@ -233,6 +233,7 @@ class MalNotificationsHub extends ChangeNotifier {
       _status = MalHubStatus.expired;
       _items = const [];
       _syncUnread();
+      _saveItems();
     } catch (e) {
       debugPrint('MAL notifications: $e');
       _status = MalHubStatus.error;
@@ -317,6 +318,7 @@ class MalNotificationsHub extends ChangeNotifier {
       _items = [for (final i in _items) if (i.id != item.id) i];
     }
     _syncUnread();
+    _saveItems();
     notifyListeners();
     onItemsRead?.call([item.id]);
     return true;

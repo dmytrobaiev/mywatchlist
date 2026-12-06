@@ -23,6 +23,7 @@ import 'package:mywatchlist/services/auth/simkl_auth_v2.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/notifications/mal_hub_poller.dart';
 import 'package:mywatchlist/services/notifications/notification_backend.dart' show PluginNotificationBackend;
+import 'package:mywatchlist/services/notifications/notification_gate.dart' show NotificationGate;
 import 'package:mywatchlist/services/notifications/notification_service.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/user/user_manager.dart';
@@ -410,7 +411,15 @@ Future<void> runMalHubWorker({
     await language.applyCurrent();
     await language.close();
     final store = PreferencesStore(prefs);
-    final round = poller ?? MalHubMessagesPoller(readPrefs: () => store.read().notifications);
+    final gate = NotificationGate(prefs);
+    final malPrefs = store.readFor(AccountType.myanimelist).notifications;
+    final round = poller ??
+        MalHubMessagesPoller(
+          gate: gate,
+          readPrefs: () => gate.switchOn
+              ? malPrefs.copyWith(subscribedAt: malPrefs.subscribedAt ?? DateTime.now())
+              : const NotificationPreferences(),
+        );
     if (round is MalHubMessagesPoller) await round.loadSwitches(prefs);
     MalHubPoller.instance = round;
     if (poller == null) await PluginNotificationBackend().init((_) {});
@@ -424,30 +433,40 @@ Future<void> runMalHubWorker({
   }
 }
 
-/// The airing part of a background round: plans the episode alarms again from the lists as
-/// they are now (once a day, [NotificationService.refreshEvery]), so an anime that left the
-/// watching / plan-to-watch lists, or the lists of an account signed out, stops notifying
-/// even when the app is not opened. Never throws.
+/// The airing part of a background round: plans episode alarms across EVERY connected tracker
+/// whose airing switch is on (once a day, [NotificationService.refreshEvery]), so alarms keep
+/// coming even when the app is not opened and follow list/account changes. Never throws.
 Future<void> runAiringWorker({Future<SharedPreferences> Function()? storage}) async {
   try {
     WidgetsFlutterBinding.ensureInitialized();
     await _ensureDotenvLoaded();
     final prefs = await (storage ?? SharedPreferences.getInstance)();
     await prefs.reload();
+    final gate = NotificationGate(prefs);
     final store = PreferencesStore(prefs);
-    if (!store.read().notifications.enabled) return;
     await UserManager.instance.initializeAllUsers(awaitRefresh: true);
     await UserManager.instance.loadCurrentTracker();
-    AccountManagerSingleton().updateAccountType(
-        NotificationService.candidateTracker(
-            UserManager.instance.currentTracker, UserManager.instance.isAuthenticated));
+    final active = UserManager.instance.currentTracker;
+    final notifPrefs = store.readFor(active).notifications;
+    if (!gate.switchOn || !notifPrefs.anyAiringEnabled) return;
+    if (active != AccountType.none) {
+      AccountManagerSingleton().updateAccountType(active);
+    }
     final language = LanguageBloc(prefs: prefs);
     await language.applyCurrent();
     await language.close();
     final backend = PluginNotificationBackend();
     await backend.init((_) {});
-    await NotificationService(backend: backend, readPrefs: () => store.read().notifications)
-        .scheduleAll();
+    final service = NotificationService(
+      backend: backend,
+      gate: gate,
+      readPrefs: () => notifPrefs,
+    );
+    try {
+      await service.scheduleAll();
+    } finally {
+      service.dispose();
+    }
   } catch (e) {
     if (kDebugMode) debugPrint('Airing worker: $e');
   } finally {
@@ -457,8 +476,8 @@ Future<void> runAiringWorker({Future<SharedPreferences> Function()? storage}) as
 
 /// The AniList part of a background round (same job as the MAL hub): rebuilds the AniList
 /// session, the language and the notification plugin in the bare isolate, then lets
-/// [AnilistBackgroundNotifier] read the inbox. Skipped without an AniList account or with
-/// its switch off. Never throws.
+/// [AnilistBackgroundNotifier] read the inbox. Skipped without an AniList account, with the
+/// global [NotificationGate] off, or with its switch off. Never throws.
 Future<void> runAnilistWorker({
   Future<SharedPreferences> Function()? storage,
   AnilistBackgroundNotifier? notifier,
@@ -474,9 +493,10 @@ Future<void> runAnilistWorker({
         await UserManager.instance.anilist.ensureFreshToken();
       } catch (_) {}
     }
-    final store = PreferencesStore(prefs);
-    final round = notifier ??
-        AnilistBackgroundNotifier(readPrefs: () => store.read().notifications, storage: storage);
+    final gate = NotificationGate(prefs);
+    // Ensure AniList per-tracker preferences are loaded for this isolate.
+    PreferencesStore(prefs).readFor(AccountType.anilist);
+    final round = notifier ?? AnilistBackgroundNotifier(gate: gate, storage: storage);
     await round.loadSwitch(prefs);
     if (!round.wanted) return;
     if (notifier == null) {
@@ -523,8 +543,8 @@ class WorkmanagerMalHubScheduler implements MalHubScheduler {
       malHubWorkerTask,
       frequency: malHubWorkerFrequency,
       existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
-      // Battery friendly: only with a network, and not while the battery is low.
-      constraints: Constraints(networkType: NetworkType.connected, requiresBatteryNotLow: true),
+      // Connected network only (no battery-not-low gate so chat PM notifications still arrive).
+      constraints: Constraints(networkType: NetworkType.connected),
     );
   }
 
@@ -535,34 +555,69 @@ class WorkmanagerMalHubScheduler implements MalHubScheduler {
   }
 }
 
-/// Keeps the background job registered exactly while it can be useful: the notification
-/// master switch is on and either a MyAnimeList account is signed in with at least one of
-/// the MAL switches (hub, friends, messages) on, an AniList account is signed in with its
-/// switch on ([AnilistBackgroundNotifier.wanted]), or any tracker is signed in (the airing
-/// alarms are refreshed from its lists, [runAiringWorker]).
+/// Keeps the background job registered exactly while [NotificationGate] is on and ANY
+/// connected tracker has ANY notification switch on (MAL hub/friends/messages/airing,
+/// AniList inbox/airing, Kitsu airing, or Simkl airing) — independent of the legacy airing
+/// master switch.
 class MalBackgroundPolling {
-  MalBackgroundPolling({MalHubScheduler? scheduler, bool Function()? wanted})
-      : _scheduler = scheduler ?? WorkmanagerMalHubScheduler(),
-        _wanted = wanted ?? _defaultWanted;
+  MalBackgroundPolling({
+    MalHubScheduler? scheduler,
+    bool Function()? wanted,
+    NotificationGate? gate,
+    NotificationPreferences Function()? readPrefs,
+    bool Function(AccountType tracker)? isSignedIn,
+  })  : _scheduler = scheduler ?? WorkmanagerMalHubScheduler(),
+        _gate = gate,
+        _readPrefs = readPrefs,
+        _isSignedIn = isSignedIn,
+        _customWanted = wanted;
 
   static MalBackgroundPolling instance = MalBackgroundPolling();
 
   final MalHubScheduler _scheduler;
-  final bool Function() _wanted;
+  final bool Function()? _customWanted;
+  NotificationGate? _gate;
+  final NotificationPreferences Function()? _readPrefs;
+  final bool Function(AccountType tracker)? _isSignedIn;
+  bool _gateSwitchOn = NotificationGate.defaultSwitch;
   bool? _registered;
   Future<void> _syncQueue = Future<void>.value();
 
   bool get isRegistered => _registered == true;
 
-  static bool _defaultWanted() {
-    final poller = MalHubPoller.instance;
-    final mal = Preferences.current.notifications.enabled &&
-        UserManager.instance.isAuthenticated(AccountType.myanimelist) &&
-        (poller.pushHub.value || poller.pushFriends.value || MalMessagesWatcher.instance.push.value);
-    // Airing alarms: refreshed in the background so they follow the lists (any tracker).
-    final airing = Preferences.current.notifications.enabled &&
-        AccountType.values.any((t) => t != AccountType.none && UserManager.instance.isAuthenticated(t));
-    return mal || airing || AnilistBackgroundNotifier.instance.wanted;
+  bool _wanted() {
+    final custom = _customWanted;
+    if (custom != null) return custom();
+    return evaluateWanted(
+      gateOn: _gate?.switchOn ?? _gateSwitchOn,
+      prefs: (_readPrefs ?? () => Preferences.current.notifications)(),
+      isSignedIn: _isSignedIn ?? UserManager.instance.isAuthenticated,
+      malHub: MalHubPoller.instance.pushHub.value,
+      malFriends: MalHubPoller.instance.pushFriends.value,
+      malMessages: MalMessagesWatcher.instance.push.value,
+      anilistPush: AnilistBackgroundNotifier.instance.push.value,
+    );
+  }
+
+  /// Pure policy check: true when the global [NotificationGate] is on and at least one
+  /// connected tracker has at least one notification switch on.
+  static bool evaluateWanted({
+    required bool gateOn,
+    required NotificationPreferences prefs,
+    required bool Function(AccountType tracker) isSignedIn,
+    required bool malHub,
+    required bool malFriends,
+    required bool malMessages,
+    required bool anilistPush,
+  }) {
+    if (!gateOn) return false;
+    final mal = isSignedIn(AccountType.myanimelist) &&
+        (malHub || malFriends || malMessages || prefs.airingFor(AccountType.myanimelist));
+    final anilist = isSignedIn(AccountType.anilist) &&
+        (anilistPush || prefs.airingFor(AccountType.anilist));
+    final kitsu = isSignedIn(AccountType.kitsu) && prefs.airingFor(AccountType.kitsu);
+    final simkl = isSignedIn(AccountType.simkl) && prefs.airingFor(AccountType.simkl);
+    return mal || anilist || kitsu || simkl;
   }
 
   /// Registers the job at start and follows what decides it.
@@ -573,6 +628,10 @@ class MalBackgroundPolling {
       final poller = MalHubPoller.instance;
       if (poller is MalHubMessagesPoller) await poller.loadSwitches(prefs);
       await AnilistBackgroundNotifier.instance.loadSwitch(prefs);
+      _gateSwitchOn = prefs.getBool(NotificationGate.switchKey) ?? NotificationGate.defaultSwitch;
+      final sharedGate = _gate ?? await NotificationGate.shared();
+      _gate = sharedGate;
+      sharedGate.switchListenable.addListener(() => unawaited(sync()));
     } catch (_) {}
     preferences.listen((_) => unawaited(sync()));
     accounts.addListener(() => unawaited(sync()));

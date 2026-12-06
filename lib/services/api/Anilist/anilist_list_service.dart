@@ -1,9 +1,12 @@
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_profile_service.dart';
 import 'package:mywatchlist/services/notifications/notification_models.dart';
+import 'package:mywatchlist/services/notifications/notification_planner.dart'
+    show DirectAiringEpisode, TrackerAiringCandidate;
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart' show SyncDates;
@@ -580,6 +583,48 @@ class AnilistListService {
             broadcastTime: e.broadcast == null
                 ? null
                 : '${two(e.broadcast!.minutes ~/ 60)}:${two(e.broadcast!.minutes % 60)}',
+          ),
+    ];
+  }
+
+  /// Watching and Plan to watch anime with AniList's own media id and exact
+  /// `nextAiringEpisode` schedule (no MyAnimeList id required).
+  Future<List<TrackerAiringCandidate>> trackerAiringCandidates() async {
+    final entries = await all('anime', force: true);
+    return trackerAiringCandidatesOf(entries);
+  }
+
+  @visibleForTesting
+  static List<TrackerAiringCandidate> trackerAiringCandidatesOf(List<ListEntryView> entries) {
+    const days = [
+      'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
+    ];
+    String two(int n) => n.toString().padLeft(2, '0');
+    return [
+      for (final e in entries)
+        if (e.id > 0 &&
+            (e.status == ListEntryStatus.current || e.status == ListEntryStatus.planned) &&
+            e.releaseState != ReleaseState.finished)
+          TrackerAiringCandidate(
+            tracker: AccountType.anilist,
+            trackerId: e.id,
+            malId: e.malId,
+            title: e.title,
+            status: e.status == ListEntryStatus.current ? 'watching' : 'plan_to_watch',
+            imageUrl: e.imageUrl,
+            numEpisodes: e.total > 0 ? e.total : null,
+            airingStatus: switch (e.releaseState) {
+              ReleaseState.releasing => 'currently_airing',
+              ReleaseState.notYetReleased => 'not_yet_aired',
+              _ => null,
+            },
+            broadcastDay: e.broadcast == null ? null : days[e.broadcast!.weekday - 1],
+            broadcastTime: e.broadcast == null
+                ? null
+                : '${two(e.broadcast!.minutes ~/ 60)}:${two(e.broadcast!.minutes % 60)}',
+            directEpisodes: e.nextEpisode != null && e.nextAiringAt != null
+                ? [DirectAiringEpisode(episode: e.nextEpisode!, airingAt: e.nextAiringAt!)]
+                : const [],
           ),
     ];
   }

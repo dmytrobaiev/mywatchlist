@@ -1,7 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/services/api/SimKl/simkl_cdn.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/services/notifications/notification_models.dart';
+import 'package:mywatchlist/services/notifications/notification_planner.dart'
+    show DirectAiringEpisode, TrackerAiringCandidate;
 import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -522,6 +526,56 @@ class SimklListService {
             imageUrl: e.imageUrl,
             numEpisodes: e.total > 0 ? e.total : null,
             airingStatus: e.releaseState == ReleaseState.releasing ? 'currently_airing' : null,
+          ),
+    ];
+  }
+
+  /// Watching and Plan to watch anime with Simkl's own id, joined with Simkl's calendar file
+  /// (`data.simkl.in/calendar/v2/anime.json`, no MyAnimeList id required).
+  Future<List<TrackerAiringCandidate>> trackerAiringCandidates({SimklCdn? cdn}) async {
+    final list = await anime();
+    List<SimklMedia> calendar = const [];
+    try {
+      calendar = await (cdn ?? SimklCdn.instance).calendar();
+    } catch (_) {
+      // Calendar CDN unreachable: still return candidates so MAL-mapped LiveChart fallback works.
+    }
+    return trackerAiringCandidatesOf(list, calendar);
+  }
+
+  @visibleForTesting
+  static List<TrackerAiringCandidate> trackerAiringCandidatesOf(
+    List<ListEntryView> list,
+    List<SimklMedia> calendar,
+  ) {
+    final bySimklId = <int, List<DirectAiringEpisode>>{};
+    for (final item in calendar) {
+      final ep = item.episode;
+      final at = item.airDate;
+      if (item.simklId > 0 && ep != null && ep > 0 && at != null) {
+        (bySimklId[item.simklId] ??= [])
+            .add(DirectAiringEpisode(episode: ep, airingAt: at.toUtc()));
+      }
+    }
+    return [
+      for (final e in list)
+        if (e.id > 0 &&
+            e.releaseState != ReleaseState.finished &&
+            (e.status == ListEntryStatus.current || e.status == ListEntryStatus.planned))
+          TrackerAiringCandidate(
+            tracker: AccountType.simkl,
+            trackerId: e.id,
+            malId: e.malId,
+            title: e.title,
+            status: e.status == ListEntryStatus.current ? 'watching' : 'plan_to_watch',
+            imageUrl: e.imageUrl,
+            numEpisodes: e.total > 0 ? e.total : null,
+            airingStatus: switch (e.releaseState) {
+              ReleaseState.releasing => 'currently_airing',
+              ReleaseState.notYetReleased => 'not_yet_aired',
+              _ => null,
+            },
+            directEpisodes: bySimklId[e.id] ?? const [],
           ),
     ];
   }

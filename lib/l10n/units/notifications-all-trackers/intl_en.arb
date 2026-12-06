@@ -1,0 +1,10 @@
+{
+  "@@locale": "en",
+  "Nat_Gate_Title": "Allow notifications",
+  "Nat_Gate_Desc": "Enable notifications across every connected tracker (airing, inbox, messages)",
+  "Nat_Airing_Switch": "Airing episode reminders",
+  "Nat_Kitsu_Section": "Kitsu",
+  "Nat_Kitsu_No_Inbox": "Kitsu has no push inbox API; airing reminders follow your Kitsu library.",
+  "Nat_Simkl_Section": "Simkl",
+  "Nat_Simkl_No_Inbox": "Simkl has no push inbox API; airing reminders follow the Simkl calendar."
+}

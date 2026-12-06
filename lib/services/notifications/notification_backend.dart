@@ -34,10 +34,14 @@ class NotificationLook {
   const NotificationLook({
     required this.channelName,
     required this.channelDescription,
+    this.channelId,
     this.imagePath,
     this.bigPicture = false,
   });
 
+  /// Per-tracker Android channel id ([TrackerChannel.id]); falls back to
+  /// `PlannedNotification.kind.channelId` when omitted.
+  final String? channelId;
   final String channelName;
   final String channelDescription;
 
@@ -156,7 +160,7 @@ class PluginNotificationBackend implements NotificationBackend {
       scheduledDate: tz.TZDateTime.from(n.at, tz.UTC),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          n.kind.channelId,
+          look.channelId ?? n.kind.channelId,
           look.channelName,
           channelDescription: look.channelDescription,
           priority: Priority.high,

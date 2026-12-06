@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -5,23 +7,27 @@ import 'package:intl/intl.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/main.dart' show MalBackgroundPolling, MalMessagesWatcher;
+import 'package:mywatchlist/screens/settings/mal_session_settings.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/services/notifications/mal_hub_poller.dart';
+import 'package:mywatchlist/services/notifications/notification_gate.dart';
 import 'package:mywatchlist/services/notifications/notification_service.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 
-/// Settings page "Notifications" (DailyAL `NotificationSettingsPage`): airing reminders for
-/// the Watching and Plan to watch lists, with the permission state, what is scheduled, a
-/// test notification and a full reschedule. Values live in `PreferencesBloc`; the schedule
-/// itself is `NotificationService`.
+/// Settings page "Notifications": global [NotificationGate] switch, airing reminder list
+/// options, and one dedicated group of switches for every connected tracker (MyAnimeList,
+/// AniList, Kitsu, Simkl), plus status, test notification, and full reschedule.
 class NotificationSettingsPage extends StatefulWidget {
-  const NotificationSettingsPage({super.key, this.service});
+  const NotificationSettingsPage({super.key, this.service, this.gate});
 
   /// Replaced by a fake in tests.
   final NotificationService? service;
+
+  /// Replaced by a fake in tests.
+  final NotificationGate? gate;
 
   @override
   State<NotificationSettingsPage> createState() => _NotificationSettingsPageState();
@@ -30,6 +36,8 @@ class NotificationSettingsPage extends StatefulWidget {
 class _NotificationSettingsPageState extends State<NotificationSettingsPage>
     with WidgetsBindingObserver {
   NotificationPermissions? _permissions;
+  NotificationGate? _gate;
+  bool _gateSwitchOn = NotificationGate.defaultSwitch;
   bool _busy = false;
 
   NotificationService get _service => widget.service ?? NotificationService.instance;
@@ -38,13 +46,28 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _loadPermissions();
+    unawaited(_loadGate());
+    unawaited(_loadPermissions());
     // The page shows what is scheduled right away, even when no run is due.
-    if (Preferences.notifications.enabled) _service.scheduleAll();
+    if (Preferences.notifications.anyAiringEnabled) unawaited(_service.scheduleAll());
+  }
+
+  Future<void> _loadGate() async {
+    final g = widget.gate ?? await NotificationGate.shared();
+    if (!mounted) return;
+    _gate = g;
+    g.switchListenable.addListener(_syncGateState);
+    setState(() => _gateSwitchOn = g.switchOn);
+  }
+
+  void _syncGateState() {
+    final g = _gate;
+    if (g != null && mounted) setState(() => _gateSwitchOn = g.switchOn);
   }
 
   @override
   void dispose() {
+    _gate?.switchListenable.removeListener(_syncGateState);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -52,7 +75,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage>
   /// Back from the system settings: read the permissions again.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _loadPermissions();
+    if (state == AppLifecycleState.resumed) unawaited(_loadPermissions());
   }
 
   Future<void> _loadPermissions() async {
@@ -64,6 +87,27 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _setGateAllowed(bool on) async {
+    final g = _gate ?? widget.gate ?? await NotificationGate.shared();
+    _gate ??= g;
+    if (!on) {
+      await g.setAllowed(false, requestPermission: false);
+      await MalBackgroundPolling.instance.sync();
+      if (mounted) setState(() => _gateSwitchOn = false);
+      return;
+    }
+    final granted = await _service.requestPermissions();
+    if (!mounted) return;
+    setState(() => _permissions = granted);
+    if (!granted.notifications) {
+      _toast(S.current.Notif_Denied);
+      return;
+    }
+    await g.setAllowed(true, requestPermission: false);
+    await MalBackgroundPolling.instance.sync();
+    if (mounted) setState(() => _gateSwitchOn = true);
   }
 
   Future<void> _setEnabled(bool on) async {
@@ -79,7 +123,29 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage>
       _toast(S.current.Notif_Denied);
       return;
     }
+    final g = _gate ?? widget.gate;
+    if (g != null && !g.switchOn) {
+      await g.setAllowed(true, requestPermission: false);
+    }
     bloc.add(NotificationPreferencesChanged((p) => p.copyWith(subscribedAt: DateTime.now())));
+  }
+
+  Future<void> _setTrackerAiring(AccountType tracker, bool on) async {
+    final bloc = context.read<PreferencesBloc>();
+    if (on) {
+      final perms = _permissions ?? await _service.permissions();
+      if (!perms.notifications) {
+        final granted = await _service.requestPermissions();
+        if (!mounted) return;
+        setState(() => _permissions = granted);
+        if (!granted.notifications) {
+          _toast(S.current.Notif_Denied);
+          return;
+        }
+      }
+    }
+    bloc.add(NotificationPreferencesChanged((p) => p.withAiringFor(tracker, on)));
+    await MalBackgroundPolling.instance.sync();
   }
 
   Future<void> _test() async {
@@ -107,15 +173,24 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage>
   Widget build(BuildContext context) {
     final s = S.current;
     final supported = _service.isSupported;
+    final gateOn = _gate?.switchOn ?? _gateSwitchOn;
+    final anyAiring = context.select((PreferencesBloc b) => b.state.notifications.anyAiringEnabled);
     return PrefsPage(
       title: SettingsSection.notifications.title,
+      trackerScoped: false,
       onReset: _reset,
       children: [
         if (!supported)
           _Notice(icon: Icons.info_outline, message: s.Notif_Unsupported)
         else ...[
+          _GateCard(enabled: gateOn, onChanged: _setGateAllowed),
           _MasterCard(onChanged: _setEnabled),
-          _Status(service: _service, permissions: _permissions, onPermissions: _loadPermissions),
+          _Status(
+            service: _service,
+            permissions: _permissions,
+            gateOn: gateOn,
+            onPermissions: _loadPermissions,
+          ),
         ],
         PrefGroup(
           title: s.Notif_Sec_Notify,
@@ -136,8 +211,26 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage>
             ),
           ],
         ),
-        if (supported) const _MalHubGroup(),
-        if (supported) const _AnilistGroup(),
+        if (supported)
+          _MalHubGroup(
+            gateOn: gateOn,
+            onAiringChanged: (v) => _setTrackerAiring(AccountType.myanimelist, v),
+          ),
+        if (supported)
+          _AnilistGroup(
+            gateOn: gateOn,
+            onAiringChanged: (v) => _setTrackerAiring(AccountType.anilist, v),
+          ),
+        if (supported)
+          _KitsuGroup(
+            gateOn: gateOn,
+            onAiringChanged: (v) => _setTrackerAiring(AccountType.kitsu, v),
+          ),
+        if (supported)
+          _SimklGroup(
+            gateOn: gateOn,
+            onAiringChanged: (v) => _setTrackerAiring(AccountType.simkl, v),
+          ),
         PrefGroup(
           title: s.Notif_Sec_Look,
           children: [
@@ -167,7 +260,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage>
                 leading: const PrefIcon(Icons.refresh_rounded),
                 title: Text(s.Notif_Reschedule_Title),
                 subtitle: Text(s.Notif_Reschedule_Desc),
-                enabled: !_busy && context.select((PreferencesBloc b) => b.state.notifications.enabled),
+                enabled: !_busy && gateOn && anyAiring,
                 onTap: _reschedule,
               ),
             ],
@@ -187,52 +280,134 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage>
   }
 }
 
-/// The MyAnimeList switches (hub, friends' activity, private messages): what the app, and the
-/// background job when it is closed, may notify. Only with a MyAnimeList account; all of them
-/// need the master switch.
-class _MalHubGroup extends StatelessWidget {
-  const _MalHubGroup();
+/// Global [NotificationGate] kill switch: enables or pauses notifications across every
+/// connected tracker without tying inbox/messages to airing reminders.
+class _GateCard extends StatelessWidget {
+  const _GateCard({required this.enabled, required this.onChanged});
+
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final signedIn = context.select<UserManager, bool>((m) => m.isAuthenticated(AccountType.myanimelist));
+    final colors = Theme.of(context).colorScheme;
+    final s = S.current;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Material(
+        color: enabled ? colors.primaryContainer : colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: SwitchListTile(
+          contentPadding: const EdgeInsetsDirectional.fromSTEB(20, 8, 16, 8),
+          secondary: Icon(
+            enabled ? Icons.notifications_active : Icons.notifications_off_outlined,
+            color: enabled ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+            size: 28,
+          ),
+          title: Text(
+            s.Nat_Gate_Title,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: enabled ? colors.onPrimaryContainer : colors.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+          subtitle: Text(
+            s.Nat_Gate_Desc,
+            style: TextStyle(color: enabled ? colors.onPrimaryContainer : colors.onSurfaceVariant),
+          ),
+          value: enabled,
+          onChanged: onChanged,
+        ),
+      ),
+    );
+  }
+}
+
+/// The MyAnimeList switches (airing, hub, friends' activity, private messages) and MAL website
+/// session health notice. Shown when MAL is connected; gated by [NotificationGate] only.
+class _MalHubGroup extends StatelessWidget {
+  const _MalHubGroup({required this.gateOn, required this.onAiringChanged});
+
+  final bool gateOn;
+  final Future<void> Function(bool) onAiringChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final signedIn =
+        context.select<UserManager, bool>((m) => m.isAuthenticated(AccountType.myanimelist));
     if (!signedIn) return const SizedBox.shrink();
     final s = S.current;
-    final master = context.select((PreferencesBloc b) => b.state.notifications.enabled);
+    final airingOn = context.select(
+      (PreferencesBloc b) => b.state.notifications.airingFor(AccountType.myanimelist),
+    );
     final poller = MalHubPoller.instance;
     final messages = MalMessagesWatcher.instance;
     Future<void> after() => MalBackgroundPolling.instance.sync();
-    return PrefGroup(
-      title: s.Mhw_Section,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _MalSwitch(
-          icon: Icons.notifications_none_rounded,
-          title: s.Mhw_Switch_Hub,
-          value: poller.pushHub,
-          enabled: master,
-          onChanged: (v) async {
-            await poller.setPushHub(v);
-            await after();
-          },
+        PrefGroup(
+          title: s.Mhw_Section,
+          children: [
+            SwitchListTile(
+              contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
+              secondary: const PrefIcon(Icons.schedule_rounded),
+              title: Text(s.Nat_Airing_Switch),
+              value: airingOn,
+              onChanged: gateOn ? onAiringChanged : null,
+            ),
+            _MalSwitch(
+              icon: Icons.notifications_none_rounded,
+              title: s.Mhw_Switch_Hub,
+              value: poller.pushHub,
+              enabled: gateOn,
+              onChanged: (v) async {
+                await poller.setPushHub(v);
+                await after();
+              },
+            ),
+            _MalSwitch(
+              icon: Icons.people_outline_rounded,
+              title: s.Mhw_Switch_Friends,
+              value: poller.pushFriends,
+              enabled: gateOn,
+              onChanged: (v) async {
+                await poller.setPushFriends(v);
+                await after();
+              },
+            ),
+            _MalSwitch(
+              icon: Icons.mail_outline_rounded,
+              title: s.Mhw_Switch_Messages,
+              value: messages.push,
+              enabled: gateOn,
+              onChanged: (v) async {
+                await messages.setPush(v);
+                await after();
+              },
+            ),
+          ],
         ),
-        _MalSwitch(
-          icon: Icons.people_outline_rounded,
-          title: s.Mhw_Switch_Friends,
-          value: poller.pushFriends,
-          enabled: master,
-          onChanged: (v) async {
-            await poller.setPushFriends(v);
-            await after();
-          },
-        ),
-        _MalSwitch(
-          icon: Icons.mail_outline_rounded,
-          title: s.Mhw_Switch_Messages,
-          value: messages.push,
-          enabled: master,
-          onChanged: (v) async {
-            await messages.setPush(v);
-            await after();
+        ValueListenableBuilder<MalPmSessionState>(
+          valueListenable: messages.sessionState,
+          builder: (context, sessionState, _) {
+            if (sessionState != MalPmSessionState.missing &&
+                sessionState != MalPmSessionState.expired) {
+              return const SizedBox.shrink();
+            }
+            return _Notice(
+              icon: Icons.lock_clock_outlined,
+              message: sessionState == MalPmSessionState.expired
+                  ? s.Pmn_Session_Expired
+                  : s.Pmn_Session_Missing,
+              action: s.Pmn_Reconnect,
+              onAction: () => unawaited(
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const MalSessionSettingsPage()),
+                ),
+              ),
+            );
           },
         ),
       ],
@@ -240,30 +415,107 @@ class _MalHubGroup extends StatelessWidget {
   }
 }
 
-/// The AniList switch: "N new AniList notifications" from the background job while the app
-/// is closed. Only with an AniList account; needs the master switch.
+/// The AniList switches: airing reminders + AniList inbox push. Shown when AniList is
+/// connected; gated by [NotificationGate] only.
 class _AnilistGroup extends StatelessWidget {
-  const _AnilistGroup();
+  const _AnilistGroup({required this.gateOn, required this.onAiringChanged});
+
+  final bool gateOn;
+  final Future<void> Function(bool) onAiringChanged;
 
   @override
   Widget build(BuildContext context) {
-    final signedIn = context.select<UserManager, bool>((m) => m.isAuthenticated(AccountType.anilist));
+    final signedIn =
+        context.select<UserManager, bool>((m) => m.isAuthenticated(AccountType.anilist));
     if (!signedIn) return const SizedBox.shrink();
     final s = S.current;
-    final master = context.select((PreferencesBloc b) => b.state.notifications.enabled);
+    final airingOn = context.select(
+      (PreferencesBloc b) => b.state.notifications.airingFor(AccountType.anilist),
+    );
     final notifier = AnilistBackgroundNotifier.instance;
     return PrefGroup(
       title: s.Ahx_Settings_Section,
       children: [
+        SwitchListTile(
+          contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
+          secondary: const PrefIcon(Icons.schedule_rounded),
+          title: Text(s.Nat_Airing_Switch),
+          value: airingOn,
+          onChanged: gateOn ? onAiringChanged : null,
+        ),
         _MalSwitch(
           icon: Icons.notifications_none_rounded,
           title: s.Ahx_Switch_Push,
           value: notifier.push,
-          enabled: master,
+          enabled: gateOn,
           onChanged: (v) async {
             await notifier.setPush(v);
             await MalBackgroundPolling.instance.sync();
           },
+        ),
+      ],
+    );
+  }
+}
+
+/// The Kitsu group: airing reminders from the user's Kitsu library (Kitsu has no push inbox).
+class _KitsuGroup extends StatelessWidget {
+  const _KitsuGroup({required this.gateOn, required this.onAiringChanged});
+
+  final bool gateOn;
+  final Future<void> Function(bool) onAiringChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final signedIn =
+        context.select<UserManager, bool>((m) => m.isAuthenticated(AccountType.kitsu));
+    if (!signedIn) return const SizedBox.shrink();
+    final s = S.current;
+    final airingOn = context.select(
+      (PreferencesBloc b) => b.state.notifications.airingFor(AccountType.kitsu),
+    );
+    return PrefGroup(
+      title: s.Nat_Kitsu_Section,
+      children: [
+        SwitchListTile(
+          contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
+          secondary: const PrefIcon(Icons.schedule_rounded),
+          title: Text(s.Nat_Airing_Switch),
+          subtitle: Text(s.Nat_Kitsu_No_Inbox),
+          value: airingOn,
+          onChanged: gateOn ? onAiringChanged : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// The Simkl group: airing reminders from the Simkl calendar (Simkl has no push inbox).
+class _SimklGroup extends StatelessWidget {
+  const _SimklGroup({required this.gateOn, required this.onAiringChanged});
+
+  final bool gateOn;
+  final Future<void> Function(bool) onAiringChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final signedIn =
+        context.select<UserManager, bool>((m) => m.isAuthenticated(AccountType.simkl));
+    if (!signedIn) return const SizedBox.shrink();
+    final s = S.current;
+    final airingOn = context.select(
+      (PreferencesBloc b) => b.state.notifications.airingFor(AccountType.simkl),
+    );
+    return PrefGroup(
+      title: s.Nat_Simkl_Section,
+      children: [
+        SwitchListTile(
+          contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
+          secondary: const PrefIcon(Icons.schedule_rounded),
+          title: Text(s.Nat_Airing_Switch),
+          subtitle: Text(s.Nat_Simkl_No_Inbox),
+          value: airingOn,
+          onChanged: gateOn ? onAiringChanged : null,
         ),
       ],
     );
@@ -300,7 +552,7 @@ class _MalSwitch extends StatelessWidget {
   }
 }
 
-/// The master switch, as a prominent card at the top of the page.
+/// Airing reminders toggle card (enables/disables airing reminders across connected trackers).
 class _MasterCard extends StatelessWidget {
   const _MasterCard({required this.onChanged});
 
@@ -309,30 +561,30 @@ class _MasterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final enabled = context.select((PreferencesBloc b) => b.state.notifications.enabled);
+    final enabled = context.select((PreferencesBloc b) => b.state.notifications.anyAiringEnabled);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Material(
-        color: enabled ? colors.primaryContainer : colors.surfaceContainerHigh,
+        color: enabled ? colors.secondaryContainer : colors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(24),
         clipBehavior: Clip.antiAlias,
         child: SwitchListTile(
           contentPadding: const EdgeInsetsDirectional.fromSTEB(20, 8, 16, 8),
           secondary: Icon(
-            enabled ? Icons.notifications_active : Icons.notifications_off_outlined,
-            color: enabled ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+            enabled ? Icons.schedule_rounded : Icons.alarm_off_outlined,
+            color: enabled ? colors.onSecondaryContainer : colors.onSurfaceVariant,
             size: 28,
           ),
           title: Text(
             S.current.Notif_Master_Title,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: enabled ? colors.onPrimaryContainer : colors.onSurface,
+                  color: enabled ? colors.onSecondaryContainer : colors.onSurface,
                   fontWeight: FontWeight.w600,
                 ),
           ),
           subtitle: Text(
             S.current.Notif_Master_Desc,
-            style: TextStyle(color: enabled ? colors.onPrimaryContainer : colors.onSurfaceVariant),
+            style: TextStyle(color: enabled ? colors.onSecondaryContainer : colors.onSurfaceVariant),
           ),
           value: enabled,
           onChanged: onChanged,
@@ -344,20 +596,32 @@ class _MasterCard extends StatelessWidget {
 
 /// What the reminders are doing: permission problems, no account, progress, count and next.
 class _Status extends StatelessWidget {
-  const _Status({required this.service, required this.permissions, required this.onPermissions});
+  const _Status({
+    required this.service,
+    required this.permissions,
+    required this.gateOn,
+    required this.onPermissions,
+  });
 
   final NotificationService service;
   final NotificationPermissions? permissions;
+  final bool gateOn;
   final VoidCallback onPermissions;
+
+  static const _trackers = [
+    AccountType.myanimelist,
+    AccountType.anilist,
+    AccountType.kitsu,
+    AccountType.simkl,
+  ];
 
   @override
   Widget build(BuildContext context) {
     final s = S.current;
-    final enabled = context.select((PreferencesBloc b) => b.state.notifications.enabled);
-    if (!enabled) return const SizedBox.shrink();
-    // The account that feeds the reminders (the active tracker, else MyAnimeList) is signed in.
-    final feedConnected = context.select<UserManager, bool>((m) =>
-        m.isAuthenticated(NotificationService.candidateTracker(m.currentTracker, m.isAuthenticated)));
+    final anyAiring = context.select((PreferencesBloc b) => b.state.notifications.anyAiringEnabled);
+    if (!gateOn || !anyAiring) return const SizedBox.shrink();
+    final anyConnected =
+        context.select<UserManager, bool>((m) => _trackers.any(m.isAuthenticated));
     final permissions = this.permissions;
 
     return ValueListenableBuilder<NotificationSummary>(
@@ -383,7 +647,7 @@ class _Status extends StatelessWidget {
             },
           ));
         }
-        if (!feedConnected || summary.needsMal) {
+        if (!anyConnected || summary.needsMal) {
           children.add(_Notice(
             icon: Icons.link_off,
             message: s.Notif_Needs_Account,
