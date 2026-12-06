@@ -1,0 +1,46 @@
+{
+  "@@locale": "fr_FR",
+  "Hlp_Set_Title": "Accueil — {tracker}",
+  "@Hlp_Set_Title": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Hlp_Set_Scope_Note": "Ces réglages ne s’appliquent qu’à votre accueil {tracker}.",
+  "@Hlp_Set_Scope_Note": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Hlp_Set_Reset_Title": "Rétablir l’accueil {tracker} ?",
+  "@Hlp_Set_Reset_Title": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Hlp_Set_Reset_Body": "La disposition de l’accueil {tracker} reviendra aux valeurs par défaut. Les autres services ne sont pas modifiés.",
+  "@Hlp_Set_Reset_Body": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Hlp_Set_Reset_Done": "Accueil {tracker} rétabli par défaut",
+  "@Hlp_Set_Reset_Done": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Hlp_Err_Load": "Impossible de charger la disposition de l’accueil",
+  "Hlp_Err_Save": "Impossible d’enregistrer la disposition de l’accueil",
+  "Hlp_Err_Reset": "Impossible de réinitialiser la disposition de l’accueil"
+}

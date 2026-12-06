@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,12 +10,13 @@ import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/seasonal/season_utils.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
-import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
-import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
+import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
 import 'package:mywatchlist/widgets/MAL/home/friends_activity_row.dart'
     show FriendsActivityFeedCache, FriendTitleCoverCache;
 import 'package:mywatchlist/widgets/common/custombutton.dart';
+import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 
 class HomeSettingsPage extends StatefulWidget {
   const HomeSettingsPage({super.key});
@@ -24,7 +27,12 @@ class HomeSettingsPage extends StatefulWidget {
 
 class _HomeSettingsPageState extends State<HomeSettingsPage> {
   final ScrollController _scrollController = ScrollController();
+  late AccountType _tracker;
   late MalHomePreferences _preferences;
+  bool _hasLocalEdits = false;
+
+  String get _trackerName =>
+      TrackerInfo.of(_tracker)?.name ?? TrackerInfo.myAnimeList.name;
 
   @override
   void initState() {
@@ -39,111 +47,155 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
   }
 
   void _initPreferences() {
-    final currentPreferences =
-        context.read<HomePreferencesBloc>().state.preferences;
+    final state = context.read<HomePreferencesBloc>().state;
+    _tracker = state.tracker;
+    _preferences = state.preferences.copy();
+  }
 
-    _preferences = MalHomePreferences(
-      sections: [for (final section in currentPreferences.sections) section.copy()],
-      tileSize: currentPreferences.tileSize,
-    );
+  /// Indices in [_preferences.sections] that [_tracker]'s home screen can render.
+  /// Unsupported saved sections (e.g. migrated from legacy storage) are hidden here
+  /// while preserved in [_preferences.sections].
+  List<int> _visibleIndices() {
+    final supported = supportedHomeSectionsFor(_tracker).toSet();
+    return [
+      for (var i = 0; i < _preferences.sections.length; i++)
+        if (supported.contains(_preferences.sections[i].type)) i,
+    ];
   }
 
   void _autoSave() {
-    context
-        .read<HomePreferencesBloc>()
-        .add(UpdateHomePreferencesEvent(_preferences));
+    context.read<HomePreferencesBloc>().add(
+          UpdateHomePreferencesEvent(
+            _preferences.copy(),
+            tracker: _tracker,
+          ),
+        );
   }
 
   void _resetPreferences() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(S.current.Hw_Set_Reset_Title),
-        content: Text(S.current.Hw_Set_Reset_Body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(S.current.Hw_Set_Cancel),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              // Use the BLoC to reset preferences
-              context
-                  .read<HomePreferencesBloc>()
-                  .add(ResetHomePreferencesEvent());
+    final trackerName = _trackerName;
+    final tracker = _tracker;
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(S.current.Hlp_Set_Reset_Title(trackerName)),
+          content: Text(S.current.Hlp_Set_Reset_Body(trackerName)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(S.current.Hw_Set_Cancel),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                if (!mounted) return;
+                _hasLocalEdits = false;
+                context
+                    .read<HomePreferencesBloc>()
+                    .add(ResetHomePreferencesEvent(tracker: tracker));
 
-              // Close the settings page after reset
-              Navigator.of(context).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(S.current.Hw_Set_Reset_Done),
-                  behavior: SnackBarBehavior.floating,
+                final nav = Navigator.of(context);
+                if (nav.canPop()) {
+                  nav.pop();
+                } else {
+                  setState(() {
+                    _preferences = MalHomePreferences.defaultsFor(tracker);
+                  });
+                }
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(S.current.Hlp_Set_Reset_Done(trackerName)),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
+              child: Text(
+                S.current.Hw_Set_Reset_Action,
+                style: TextStyle(
+                  color: Theme.of(dialogContext).colorScheme.error,
                 ),
-              );
-            },
-            child: Text(
-              S.current.Hw_Set_Reset_Action,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.error,
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  void _reorderSections(int oldIndex, int newIndex) {
-    if (oldIndex < newIndex) {
-      newIndex -= 1;
+  void _reorderSections(int oldVisibleIndex, int newVisibleIndex) {
+    final visible = _visibleIndices();
+    if (oldVisibleIndex < newVisibleIndex) {
+      newVisibleIndex -= 1;
+    }
+    if (oldVisibleIndex < 0 ||
+        oldVisibleIndex >= visible.length ||
+        newVisibleIndex < 0 ||
+        newVisibleIndex >= visible.length) {
+      return;
     }
 
     setState(() {
-      final section = _preferences.sections.removeAt(oldIndex);
-      _preferences.sections.insert(newIndex, section);
+      _hasLocalEdits = true;
+      final ordered = [for (final i in visible) _preferences.sections[i]];
+      final moved = ordered.removeAt(oldVisibleIndex);
+      ordered.insert(newVisibleIndex, moved);
+      for (var j = 0; j < visible.length; j++) {
+        _preferences.sections[visible[j]] = ordered[j];
+      }
     });
     _autoSave();
   }
 
-  void _toggleSectionEnabled(int index) {
+  void _toggleSectionEnabled(int actualIndex) {
     setState(() {
-      _preferences.sections[index].enabled =
-          !_preferences.sections[index].enabled;
+      _hasLocalEdits = true;
+      _preferences.sections[actualIndex].enabled =
+          !_preferences.sections[actualIndex].enabled;
     });
     _autoSave();
   }
 
-
-  void _showSectionEditDialog({HomeSectionPreference? section, int? index}) {
-    showCupertinoDialog(
-      context: context,
-      barrierDismissible: true,
-      builder: (dialogContext) => AnimatedPadding(
-        padding: MediaQuery.of(dialogContext).viewInsets,
-        duration: const Duration(milliseconds: 100),
-        curve: Curves.decelerate,
-        child: _SectionEditDialog(
-          section: section,
-          canDelete: section != null && _preferences.sections.length > 3,
-          onSave: (result) {
-            setState(() {
-              if (index != null) {
-                _preferences.sections[index] = result;
-              } else {
-                _preferences.sections.insert(0, result);
-              }
-            });
-            _autoSave();
-          },
-          onDelete: index != null
-              ? () {
-                  setState(() {
-                    _preferences.sections.removeAt(index);
-                  });
-                  _autoSave();
+  void _showSectionEditDialog({
+    HomeSectionPreference? section,
+    int? actualIndex,
+  }) {
+    final supportedTypes = supportedHomeSectionsFor(_tracker);
+    final visibleCount = _visibleIndices().length;
+    unawaited(
+      showCupertinoDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        builder: (dialogContext) => AnimatedPadding(
+          padding: MediaQuery.of(dialogContext).viewInsets,
+          duration: const Duration(milliseconds: 100),
+          curve: Curves.decelerate,
+          child: _SectionEditDialog(
+            tracker: _tracker,
+            supportedTypes: supportedTypes,
+            section: section,
+            canDelete: section != null && visibleCount > 3,
+            onSave: (result) {
+              setState(() {
+                _hasLocalEdits = true;
+                if (actualIndex != null) {
+                  _preferences.sections[actualIndex] = result;
+                } else {
+                  _preferences.sections.insert(0, result);
                 }
-              : null,
+              });
+              _autoSave();
+            },
+            onDelete: actualIndex != null
+                ? () {
+                    setState(() {
+                      _hasLocalEdits = true;
+                      _preferences.sections.removeAt(actualIndex);
+                    });
+                    _autoSave();
+                  }
+                : null,
+          ),
         ),
       ),
     );
@@ -152,20 +204,20 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
   Future<void> _clearCache() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Text(S.current.Hw_Set_Clear_Title),
         content: Text(S.current.Hw_Set_Clear_Body),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(S.current.Hw_Set_Cancel),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(
               S.current.Hw_Set_Clear_Action,
               style: TextStyle(
-                color: Theme.of(context).colorScheme.error,
+                color: Theme.of(dialogContext).colorScheme.error,
               ),
             ),
           ),
@@ -190,10 +242,17 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    Localizations.localeOf(context);
     final theme = Theme.of(context);
     return BlocConsumer<HomePreferencesBloc, HomePreferencesState>(
         listener: (context, state) {
-      // If there was an error, show a message
+      if (!state.isLoading && (state.tracker != _tracker || !_hasLocalEdits)) {
+        setState(() {
+          _tracker = state.tracker;
+          _preferences = state.preferences.copy();
+          _hasLocalEdits = false;
+        });
+      }
       if (state.error != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -204,16 +263,17 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
         );
       }
     }, builder: (context, state) {
+      final visibleIndices = _visibleIndices();
       return Scaffold(
         appBar: AppBar(
-          title: Text(S.current.Hw_Set_Title),
+          title: Text(S.current.Hlp_Set_Title(_trackerName)),
           elevation: 0,
           actions: [
             // Clear cache button
             IconButton(
               icon: const Icon(Icons.delete_sweep_outlined),
               tooltip: S.current.Hw_Set_Clear_Cache,
-              onPressed: _clearCache,
+              onPressed: () => unawaited(_clearCache()),
             ),
             // Reset button
             IconButton(
@@ -226,10 +286,11 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
         body: CustomScrollView(
           controller: _scrollController,
           slivers: [
+            SliverToBoxAdapter(child: _buildTrackerScopeBanner(theme)),
             SliverToBoxAdapter(child: _buildTileSizeSection(theme)),
             const SliverToBoxAdapter(child: Divider(height: 32)),
             SliverToBoxAdapter(child: _buildSectionsHeader(theme)),
-            if (_preferences.sections.length < 40)
+            if (visibleIndices.length < 40)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -256,14 +317,16 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
                 ),
               ),
             SliverReorderableList(
-              itemCount: _preferences.sections.length,
+              itemCount: visibleIndices.length,
               onReorder: _reorderSections,
-              itemBuilder: (context, index) {
-                final section = _preferences.sections[index];
+              itemBuilder: (context, visibleIndex) {
+                final actualIndex = visibleIndices[visibleIndex];
+                final section = _preferences.sections[actualIndex];
                 return _buildSectionTile(
                   theme,
                   section,
-                  index,
+                  visibleIndex: visibleIndex,
+                  actualIndex: actualIndex,
                   key: ObjectKey(section),
                 );
               },
@@ -273,6 +336,40 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
         ),
       );
     });
+  }
+
+  Widget _buildTrackerScopeBanner(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Icon(
+                Icons.dashboard_customize_outlined,
+                size: 18,
+                color: scheme.primary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  S.current.Hlp_Set_Scope_Note(_trackerName),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildTileSizeSection(ThemeData theme) {
@@ -289,8 +386,9 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
         divisions: HomePageTileSize.values.length - 1,
         label: _preferences.tileSize.name.toUpperCase(),
         onChanged: (value) {
-          HapticFeedback.lightImpact();
+          unawaited(HapticFeedback.lightImpact());
           setState(() {
+            _hasLocalEdits = true;
             _preferences.tileSize =
                 HomePageTileSize.values.elementAt(value.toInt());
           });
@@ -319,8 +417,9 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
 
   Widget _buildSectionTile(
     ThemeData theme,
-    HomeSectionPreference section,
-    int index, {
+    HomeSectionPreference section, {
+    required int visibleIndex,
+    required int actualIndex,
     required Key key,
   }) {
     return Card(
@@ -342,19 +441,24 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
               ),
             ),
             IconButton(
-              icon: Icon(Icons.edit, size: 20,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
+              icon: Icon(
+                Icons.edit,
+                size: 20,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+              ),
               onPressed: () => _showSectionEditDialog(
-                  section: section, index: index),
+                section: section,
+                actualIndex: actualIndex,
+              ),
               tooltip: S.current.Hw_Set_Edit_Section,
             ),
             Switch(
               value: section.enabled,
-              onChanged: (value) => _toggleSectionEnabled(index),
+              onChanged: (value) => _toggleSectionEnabled(actualIndex),
               activeThumbColor: theme.colorScheme.primary,
             ),
             ReorderableDragStartListener(
-              index: index,
+              index: visibleIndex,
               child: Icon(
                 Icons.drag_handle,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
@@ -368,12 +472,16 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
 }
 
 class _SectionEditDialog extends StatefulWidget {
+  final AccountType tracker;
+  final List<SectionType> supportedTypes;
   final HomeSectionPreference? section;
   final bool canDelete;
   final void Function(HomeSectionPreference) onSave;
   final VoidCallback? onDelete;
 
   const _SectionEditDialog({
+    required this.tracker,
+    required this.supportedTypes,
     this.section,
     required this.canDelete,
     required this.onSave,
@@ -397,13 +505,24 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
   int? _year;
   bool get _isEditing => widget.section != null;
 
+  List<SectionType> get _pickerTypes {
+    if (widget.supportedTypes.contains(_type)) {
+      return widget.supportedTypes;
+    }
+    return [_type, ...widget.supportedTypes];
+  }
+
   @override
   void initState() {
     super.initState();
     final section = widget.section;
-    _type = section?.type ?? SectionType.seasonNow;
+    final defaultType = widget.supportedTypes.contains(SectionType.seasonNow)
+        ? SectionType.seasonNow
+        : widget.supportedTypes.first;
+    _type = section?.type ?? defaultType;
     _titleController = TextEditingController(text: section?.customTitle ?? '');
-    _itemCount = (section?.itemCount ?? 15).clamp(kHomeRowMinItems, kHomeRowMaxItems);
+    _itemCount =
+        (section?.itemCount ?? 15).clamp(kHomeRowMinItems, kHomeRowMaxItems);
     _cacheDurationHours = section?.cacheDurationHours ?? 2;
     _userCategory = section?.userCategory ?? 'anime';
     _userStatus = section?.userStatus;
@@ -482,7 +601,9 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: theme.colorScheme.outline.withValues(alpha: 0.5)),
+        border: Border.all(
+          color: theme.colorScheme.outline.withValues(alpha: 0.5),
+        ),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
@@ -495,13 +616,15 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
     );
   }
 
-  /// The fields that only exist for some kinds of section.
+  /// The fields that only exist for some kinds of section on trackers that honour them.
   List<Widget> _typeFields(ThemeData theme) {
     final s = S.current;
     switch (_type) {
       case SectionType.seasonNow:
+        if (widget.tracker == AccountType.simkl) return const [];
         final lastYear = lastSeasonYear();
-        final selectedYear = (_year ?? MalApi.getCurrentSeasonYear()).clamp(1970, lastYear);
+        final selectedYear =
+            (_year ?? MalApi.getCurrentSeasonYear()).clamp(1970, lastYear);
         return [
           _field(
             theme,
@@ -512,11 +635,16 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
               items: [
                 DropdownMenuItem(value: null, child: Text(s.Hw_Set_Season_Auto)),
                 for (final season in SeasonType.values)
-                  DropdownMenuItem(value: season, child: Text(seasonLabel(season))),
+                  DropdownMenuItem(
+                    value: season,
+                    child: Text(seasonLabel(season)),
+                  ),
               ],
               onChanged: (value) => setState(() {
                 _season = value;
-                _year = value == null ? null : (_year ?? MalApi.getCurrentSeasonYear());
+                _year = value == null
+                    ? null
+                    : (_year ?? MalApi.getCurrentSeasonYear());
               }),
             ),
           ),
@@ -536,7 +664,9 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
             ),
         ];
       case SectionType.userList:
-        final statuses = _userCategory == 'manga' ? myMangaStatusMap : myAnimeStatusMap;
+        if (widget.tracker == AccountType.simkl) return const [];
+        final statuses =
+            _userCategory == 'manga' ? myMangaStatusMap : myAnimeStatusMap;
         return [
           _field(
             theme,
@@ -570,13 +700,16 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
           ),
         ];
       case SectionType.forum:
+        if (widget.tracker != AccountType.myanimelist) return const [];
         return [
           _field(
             theme,
             s.Hw_Set_Forum_Board,
             _dropdown<int?>(
               theme: theme,
-              value: ForumConstants.boards.containsKey(_boardId) ? _boardId : null,
+              value: ForumConstants.boards.containsKey(_boardId)
+                  ? _boardId
+                  : null,
               items: [
                 DropdownMenuItem(value: null, child: Text(s.Hw_Set_Any)),
                 for (final entry in ForumConstants.boards.entries)
@@ -593,7 +726,9 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
             s.Hw_Set_Forum_Sub,
             _dropdown<int?>(
               theme: theme,
-              value: ForumConstants.subBoards.containsKey(_subboardId) ? _subboardId : null,
+              value: ForumConstants.subBoards.containsKey(_subboardId)
+                  ? _subboardId
+                  : null,
               items: [
                 DropdownMenuItem(value: null, child: Text(s.Hw_Set_Any)),
                 for (final entry in ForumConstants.subBoards.entries)
@@ -618,12 +753,13 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
 
     return Center(
       child: Material(
-        color: Colors.transparent,
+        type: MaterialType.transparency,
         child: Container(
           width: MediaQuery.of(context).size.width * 0.9,
           constraints: const BoxConstraints(maxWidth: 400),
           decoration: BoxDecoration(
-            color: theme.dialogTheme.backgroundColor ?? theme.colorScheme.surface,
+            color:
+                theme.dialogTheme.backgroundColor ?? theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
           ),
           child: SingleChildScrollView(
@@ -644,17 +780,21 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
                     theme: theme,
                     value: _type,
                     items: [
-                      for (final type in kSectionPickerOrder)
+                      for (final type in _pickerTypes)
                         DropdownMenuItem(
                           value: type,
                           child: Row(
                             children: [
-                              Icon(HomeSectionPreference(type: type).getIcon(),
-                                  size: 20, color: theme.colorScheme.primary),
+                              Icon(
+                                HomeSectionPreference(type: type).getIcon(),
+                                size: 20,
+                                color: theme.colorScheme.primary,
+                              ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  HomeSectionPreference(type: type).getDefaultTitle(),
+                                  HomeSectionPreference(type: type)
+                                      .getDefaultTitle(),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
@@ -666,7 +806,8 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
                       if (value != null) {
                         setState(() {
                           _type = value;
-                          if (!_isEditing && value == SectionType.friendsActivity) {
+                          if (!_isEditing &&
+                              value == SectionType.friendsActivity) {
                             _cacheDurationHours = 3;
                           }
                         });
@@ -683,20 +824,26 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
                     decoration: InputDecoration(
                       hintText: _draft().getDefaultTitle(),
                       isDense: true,
-                      contentPadding:
-                          const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                   ),
                 ),
                 Row(
                   children: [
                     Text('${s.Hw_Set_Items}: ', style: theme.textTheme.bodySmall),
-                    Text('$_itemCount',
-                        style: TextStyle(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.bold,
-                        )),
+                    Text(
+                      '$_itemCount',
+                      style: TextStyle(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ],
                 ),
                 Slider(
@@ -705,12 +852,17 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
                   max: kHomeRowMaxItems.toDouble(),
                   divisions: (kHomeRowMaxItems - kHomeRowMinItems) ~/ 5,
                   label: '$_itemCount',
-                  onChanged: (value) => setState(() => _itemCount = value.toInt()),
+                  onChanged: (value) =>
+                      setState(() => _itemCount = value.toInt()),
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Icon(Icons.cached, size: 16, color: theme.colorScheme.onSurfaceVariant),
+                    Icon(
+                      Icons.cached,
+                      size: 16,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(s.Hw_Set_Cache, style: theme.textTheme.bodySmall),
@@ -720,21 +872,28 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: theme.colorScheme.outline.withValues(alpha: 0.5),
+                          color:
+                              theme.colorScheme.outline.withValues(alpha: 0.5),
                         ),
                       ),
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<int>(
-                          value: const [1, 2, 3, 4, 8, 12, 24].contains(_cacheDurationHours)
+                          value: const [1, 2, 3, 4, 8, 12, 24]
+                                  .contains(_cacheDurationHours)
                               ? _cacheDurationHours
                               : 3,
                           isDense: true,
                           items: [
                             for (final hours in const [1, 2, 3, 4, 8, 12, 24])
-                              DropdownMenuItem(value: hours, child: Text(s.Hw_Set_Hours(hours))),
+                              DropdownMenuItem(
+                                value: hours,
+                                child: Text(s.Hw_Set_Hours(hours)),
+                              ),
                           ],
                           onChanged: (value) {
-                            if (value != null) setState(() => _cacheDurationHours = value);
+                            if (value != null) {
+                              setState(() => _cacheDurationHours = value);
+                            }
                           },
                         ),
                       ),
@@ -751,14 +910,22 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
                           widget.onDelete?.call();
                           Navigator.pop(context);
                         },
-                        icon: Icon(Icons.delete_outline,
-                            color: theme.colorScheme.error, size: 20),
-                        label: Text(s.Hw_Set_Delete,
-                            style: TextStyle(color: theme.colorScheme.error)),
+                        icon: Icon(
+                          Icons.delete_outline,
+                          color: theme.colorScheme.error,
+                          size: 20,
+                        ),
+                        label: Text(
+                          s.Hw_Set_Delete,
+                          style: TextStyle(color: theme.colorScheme.error),
+                        ),
                       ),
                     const Spacer(),
                     if (_isEditing)
-                      TextButton(onPressed: _reset, child: Text(s.Hw_Set_Reset_Section)),
+                      TextButton(
+                        onPressed: _reset,
+                        child: Text(s.Hw_Set_Reset_Section),
+                      ),
                     const SizedBox(width: 8),
                     FilledButton(onPressed: _save, child: Text(s.Hw_Set_Save)),
                   ],

@@ -1,0 +1,46 @@
+{
+  "@@locale": "en",
+  "Hlp_Set_Title": "Home layout — {tracker}",
+  "@Hlp_Set_Title": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Hlp_Set_Scope_Note": "Changes here apply only to your {tracker} home screen.",
+  "@Hlp_Set_Scope_Note": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Hlp_Set_Reset_Title": "Reset {tracker} home layout?",
+  "@Hlp_Set_Reset_Title": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Hlp_Set_Reset_Body": "This resets your {tracker} home layout to its defaults. Other trackers are not affected.",
+  "@Hlp_Set_Reset_Body": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Hlp_Set_Reset_Done": "{tracker} home layout reset to default",
+  "@Hlp_Set_Reset_Done": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
+  "Hlp_Err_Load": "Failed to load home layout",
+  "Hlp_Err_Save": "Failed to save home layout",
+  "Hlp_Err_Reset": "Failed to reset home layout"
+}

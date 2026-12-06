@@ -5,6 +5,8 @@ import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/seasonal/season_utils.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/user/preferences/tracker_scope.dart';
+import 'package:mywatchlist/user/user_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 
@@ -76,6 +78,88 @@ const List<SectionType> kSectionPickerOrder = [
   SectionType.news,
   SectionType.features,
 ];
+
+/// The [SectionType]s that [tracker]'s home screen can populate, in picker order
+/// ([kSectionPickerOrder]).
+///
+/// Falls back to MyAnimeList when [tracker] is [AccountType.none].
+List<SectionType> supportedHomeSectionsFor(AccountType tracker) {
+  switch (tracker) {
+    case AccountType.myanimelist:
+    case AccountType.none:
+      return kSectionPickerOrder;
+    case AccountType.anilist:
+      return const [
+        SectionType.seasonNow,
+        SectionType.suggested,
+        SectionType.upcoming,
+        SectionType.topScore,
+        SectionType.topAnimeAiring,
+        SectionType.topPopular,
+        SectionType.topFavorites,
+        SectionType.topAnimeTV,
+        SectionType.topAnimeMovie,
+        SectionType.topAnimeOva,
+        SectionType.topAnimeOna,
+        SectionType.topAnimeSpecial,
+        SectionType.topManga,
+        SectionType.topMangaOnly,
+        SectionType.topMangaPopular,
+        SectionType.topMangaFavorites,
+        SectionType.topManhwa,
+        SectionType.topManhua,
+        SectionType.topLightNovels,
+        SectionType.topNovels,
+        SectionType.topOneshots,
+        SectionType.userList,
+        SectionType.forum,
+      ];
+    case AccountType.kitsu:
+      return const [
+        SectionType.seasonNow,
+        SectionType.upcoming,
+        SectionType.topScore,
+        SectionType.topAnimeAiring,
+        SectionType.topPopular,
+        SectionType.topFavorites,
+        SectionType.topAnimeTV,
+        SectionType.topAnimeMovie,
+        SectionType.topAnimeOva,
+        SectionType.topAnimeOna,
+        SectionType.topAnimeSpecial,
+        SectionType.topManga,
+        SectionType.topMangaOnly,
+        SectionType.topMangaPopular,
+        SectionType.topMangaFavorites,
+        SectionType.topManhwa,
+        SectionType.topManhua,
+        SectionType.topLightNovels,
+        SectionType.topNovels,
+        SectionType.topOneshots,
+        SectionType.topDoujin,
+        SectionType.userList,
+        SectionType.news,
+      ];
+    case AccountType.simkl:
+      return const [
+        SectionType.seasonNow,
+        SectionType.suggested,
+        SectionType.upcoming,
+        SectionType.topScore,
+        SectionType.topAnimeAiring,
+        SectionType.topPopular,
+        SectionType.topFavorites,
+        SectionType.topAnimeTV,
+        SectionType.topAnimeMovie,
+        SectionType.topAnimeSpecial,
+        SectionType.userList,
+      ];
+  }
+}
+
+/// Whether [tracker]'s home screen can populate [type].
+bool isHomeSectionSupported(AccountType tracker, SectionType type) =>
+    supportedHomeSectionsFor(tracker).contains(type);
 
 extension SectionTypeRanking on SectionType {
   /// The MAL anime ranking behind the row, null when it is not an anime ranking.
@@ -343,7 +427,13 @@ class HomeSectionPreference {
 }
 
 class MalHomePreferences {
-  static const String _prefsKey = 'mal_home_preferences';
+  /// Legacy global preference key (pre-tracker-isolation).
+  static const String legacyPrefsKey = 'mal_home_preferences';
+
+  /// Base key for per-tracker storage (`home_preferences_v2:<tracker>`).
+  static const String prefsKeyBase = 'home_preferences_v2';
+
+  static const String _v2MigratedKey = 'home_preferences_v2_migrated';
   static const String _friendsActivityMigratedKey =
       'mal_home_migrated_friends_activity_v1';
 
@@ -355,6 +445,36 @@ class MalHomePreferences {
     List<HomeSectionPreference>? sections,
     this.tileSize = HomePageTileSize.l,
   }) : sections = sections ?? _getDefaultSections();
+
+  /// Resolves [tracker] to a concrete tracker (never [AccountType.none]).
+  /// Defaults to [UserManager.instance.currentTracker], falling back to
+  /// [AccountType.myanimelist] when no tracker is active.
+  static AccountType resolveTracker([AccountType? tracker]) {
+    final effective = tracker ?? UserManager.instance.currentTracker;
+    return effective == AccountType.none ? AccountType.myanimelist : effective;
+  }
+
+  /// Storage key (`home_preferences_v2:<tracker>`) for [tracker].
+  static String storageKeyFor([AccountType? tracker]) =>
+      TrackerScope.key(prefsKeyBase, resolveTracker(tracker));
+
+  /// Default home preferences for [tracker] (only sections that [tracker] can fill).
+  factory MalHomePreferences.defaultsFor(AccountType tracker) {
+    final effective = resolveTracker(tracker);
+    final supported = supportedHomeSectionsFor(effective).toSet();
+    return MalHomePreferences(
+      sections: [
+        for (final s in _getDefaultSections())
+          if (supported.contains(s.type)) s,
+      ],
+    );
+  }
+
+  /// Deep copy of this layout so edits do not mutate previous bloc states.
+  MalHomePreferences copy() => MalHomePreferences(
+        sections: [for (final s in sections) s.copy()],
+        tileSize: tileSize,
+      );
 
   // Default section order and settings
   static List<HomeSectionPreference> _getDefaultSections() {
@@ -384,11 +504,13 @@ class MalHomePreferences {
 
   // Create from JSON when loading
   factory MalHomePreferences.fromJson(Map<String, dynamic> json) {
+    final rawSections = json['sections'];
     return MalHomePreferences(
       sections: [
-        for (final section in json['sections'] as List)
-          if (section is Map<String, dynamic>)
-            if (HomeSectionPreference.tryFromJson(section) case final parsed?) parsed,
+        if (rawSections is List)
+          for (final section in rawSections)
+            if (section is Map<String, dynamic>)
+              if (HomeSectionPreference.tryFromJson(section) case final parsed?) parsed,
       ],
       tileSize: HomePageTileSize.values
               .elementAtOrNull(json['tileSize'] as int? ?? -1) ??
@@ -396,34 +518,63 @@ class MalHomePreferences {
     );
   }
 
-  // Save preferences to SharedPreferences
-  Future<void> save() async {
+  /// One-time migration from the legacy global `'mal_home_preferences'` key into
+  /// every tracker's `home_preferences_v2:<tracker>` key that does not exist yet.
+  /// Idempotent; leaves the legacy key intact until all trackers are seeded.
+  static Future<void> _migrateLegacyIfNeeded(SharedPreferences prefs) async {
+    if (prefs.getBool(_v2MigratedKey) == true) return;
+    final legacyRaw = prefs.getString(legacyPrefsKey);
+    if (legacyRaw == null) return;
+    try {
+      final decoded = jsonDecode(legacyRaw);
+      if (decoded is! Map<String, dynamic>) return;
+    } catch (_) {
+      return;
+    }
+    for (final tracker in TrackerScope.trackers) {
+      final key = TrackerScope.key(prefsKeyBase, tracker);
+      if (!prefs.containsKey(key)) {
+        await prefs.setString(key, legacyRaw);
+      }
+    }
+    await prefs.setBool(_v2MigratedKey, true);
+  }
+
+  // Save preferences to SharedPreferences for [tracker] (defaults to active tracker).
+  Future<void> save({AccountType? tracker}) async {
+    final effectiveTracker = resolveTracker(tracker);
+    final key = TrackerScope.key(prefsKeyBase, effectiveTracker);
     try {
       final prefs = await SharedPreferences.getInstance();
-      // Convert to JSON string properly
+      await _migrateLegacyIfNeeded(prefs);
       final jsonString = jsonEncode(toJson());
-      await prefs.setString(_prefsKey, jsonString);
-      await prefs.setBool(_friendsActivityMigratedKey, true);
+      await prefs.setString(key, jsonString);
+      if (effectiveTracker == AccountType.myanimelist) {
+        await prefs.setBool(_friendsActivityMigratedKey, true);
+      }
     } catch (e) {
-      debugPrint('Error saving MAL home preferences: $e');
+      debugPrint('Error saving home preferences for ${effectiveTracker.name}: $e');
       // Rethrow to handle in UI
       rethrow;
     }
   }
 
-  // Load preferences from SharedPreferences
-  static Future<MalHomePreferences> load() async {
+  // Load preferences from SharedPreferences for [tracker] (defaults to active tracker).
+  static Future<MalHomePreferences> load({AccountType? tracker}) async {
+    final effectiveTracker = resolveTracker(tracker);
+    final key = TrackerScope.key(prefsKeyBase, effectiveTracker);
     try {
       final prefs = await SharedPreferences.getInstance();
-      final jsonString = prefs.getString(_prefsKey);
+      await _migrateLegacyIfNeeded(prefs);
+      final jsonString = prefs.getString(key);
 
       if (jsonString != null) {
-        // Parse JSON string to Map
         final Map<String, dynamic> jsonMap = jsonDecode(jsonString);
         final loaded = MalHomePreferences.fromJson(jsonMap);
-        // Existing installs saved before SectionType.friendsActivity existed get it once
+        // Existing MAL installs saved before SectionType.friendsActivity existed get it once
         // right after the news row; if the user removes or disables it later, we respect that.
-        if (prefs.getBool(_friendsActivityMigratedKey) != true) {
+        if (effectiveTracker == AccountType.myanimelist &&
+            prefs.getBool(_friendsActivityMigratedKey) != true) {
           final hasFriends =
               loaded.sections.any((s) => s.type == SectionType.friendsActivity);
           if (!hasFriends) {
@@ -438,24 +589,34 @@ class MalHomePreferences {
                 cacheDurationHours: 3,
               ),
             );
-            await prefs.setString(_prefsKey, jsonEncode(loaded.toJson()));
+            await prefs.setString(key, jsonEncode(loaded.toJson()));
           }
           await prefs.setBool(_friendsActivityMigratedKey, true);
         }
         return loaded;
       }
     } catch (e) {
-      debugPrint('Error loading MAL home preferences: $e');
-      // Don't rethrow, just return default
+      debugPrint('Error loading home preferences for ${effectiveTracker.name}: $e');
+      // Don't rethrow, just return defaults for this tracker
     }
 
-    // Return default preferences if there was an error or no saved preferences
-    return MalHomePreferences();
+    return MalHomePreferences.defaultsFor(effectiveTracker);
+  }
+
+  /// Resets [tracker]'s persisted home layout to its defaults (other trackers untouched).
+  static Future<MalHomePreferences> resetToDefault({AccountType? tracker}) async {
+    final effectiveTracker = resolveTracker(tracker);
+    final defaults = MalHomePreferences.defaultsFor(effectiveTracker);
+    await defaults.save(tracker: effectiveTracker);
+    return defaults;
   }
 
   // Reset to default preferences
-  void reset() {
-    sections = _getDefaultSections();
+  void reset({AccountType? tracker}) {
+    final defaults = tracker == null
+        ? MalHomePreferences()
+        : MalHomePreferences.defaultsFor(tracker);
+    sections = defaults.sections;
     tileSize = HomePageTileSize.l;
   }
 }
