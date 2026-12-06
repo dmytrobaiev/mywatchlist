@@ -87,7 +87,7 @@ object MediaStoreHelpers {
     }
 
     /**
-     * Resolves an image MIME type from [requestedMimeType] (when valid `image/*`) or the
+     * Resolves an image MIME type from [requestedMimeType] (when a valid image MIME type) or the
      * extension of [fileName], defaulting to `image/png`.
      */
     fun resolveImageMimeType(fileName: String, requestedMimeType: String? = null): String {
