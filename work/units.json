@@ -4138,7 +4138,7 @@
       "notes": [
         "model: sonnet"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "kitsu-calendar",
@@ -4165,7 +4165,7 @@
       "notes": [
         "model: sonnet"
       ],
-      "status": "⬜ todo"
+      "status": "✅ done"
     },
     {
       "id": "simkl-search",
