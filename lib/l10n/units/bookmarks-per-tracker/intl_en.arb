@@ -1,0 +1,12 @@
+{
+  "@@locale": "en",
+  "Bpt_Clear_Body": "{count, plural, one{{count} {tracker} bookmark will be removed from this device.} other{{count} {tracker} bookmarks will be removed from this device.}}",
+  "@Bpt_Clear_Body": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "tracker": { "type": "String" }
+    }
+  },
+  "Bpt_Empty_Body_Media": "Tap the bookmark icon on an anime or a manga to find it here.",
+  "Bpt_Empty_Body_Anime": "Tap the bookmark icon on an anime to find it here."
+}

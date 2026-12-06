@@ -1,0 +1,6 @@
+{
+  "@@locale": "fr_FR",
+  "Bpt_Clear_Body": "{count, plural, one{{count} signet {tracker} sera supprimé de cet appareil.} other{{count} signets {tracker} seront supprimés de cet appareil.}}",
+  "Bpt_Empty_Body_Media": "Touchez l’icône de signet d’un anime ou d’un manga pour le retrouver ici.",
+  "Bpt_Empty_Body_Anime": "Touchez l’icône de signet d’un anime pour le retrouver ici."
+}

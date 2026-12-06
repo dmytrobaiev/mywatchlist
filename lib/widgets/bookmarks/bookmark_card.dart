@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/bookmarks/bookmark_kind_info.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
 /// One bookmark in the grid: cover, title, subtitle and tracker line, and a remove button.
@@ -93,15 +91,10 @@ class BookmarkCard extends StatelessWidget {
   }
 }
 
-/// The secondary line of a bookmark: its subtitle, then its tracker.
+/// The secondary line of a bookmark: its subtitle when present.
 String bookmarkLine(Bookmark bookmark) {
-  final tracker = AppRoutes.trackerLabel(
-      AccountType.values.asNameMap()[bookmark.tracker] ?? AccountType.none);
-  return [
-    if (bookmark.subtitle != null && bookmark.subtitle!.isNotEmpty)
-      bookmark.subtitle!,
-    if (tracker.isNotEmpty) tracker,
-  ].join(' · ');
+  final subtitle = bookmark.subtitle?.trim();
+  return subtitle != null && subtitle.isNotEmpty ? subtitle : '';
 }
 
 /// One picture-less bookmark (a forum topic) as a row: kind icon, title, secondary line and

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mywatchlist/cache/bookmarks.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
@@ -19,6 +21,7 @@ import 'package:mywatchlist/widgets/Anilist/media/anilist_media_tabs.dart';
 import 'package:mywatchlist/widgets/Anilist/media/anilist_recommend_sheet.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart' show runAnilistWrite, requireAnilistSignIn;
+import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -361,6 +364,17 @@ class AnilistMediaPageState extends State<AnilistMediaPage> with SingleTickerPro
                     ),
                   ),
                   if (d != null)
+                    BookmarkButton(
+                      tracker: AccountType.anilist.name,
+                      kind: d.isAnime ? BookmarkKind.anime : BookmarkKind.manga,
+                      id: d.id,
+                      title: name,
+                      imageUrl: d.coverLargeUrl ?? d.coverUrl ?? widget.coverUrl,
+                      subtitle: _anilistBookmarkSubtitle(d),
+                      malId: d.malId,
+                      style: buttonStyle,
+                    ),
+                  if (d != null)
                     IconButton(
                       style: buttonStyle,
                       tooltip: d.isFavourite ? s.Alp_Remove_Favourite : s.Alp_Add_Favourite,
@@ -559,4 +573,13 @@ class _Placeholder extends StatelessWidget {
       ),
     );
   }
+}
+
+String? _anilistBookmarkSubtitle(AnilistMediaDetail d) {
+  final parts = [
+    if (d.format != null && d.format!.isNotEmpty)
+      d.format!.replaceAll('_', ' '),
+    if (d.seasonYear != null) '${d.seasonYear}',
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
 }

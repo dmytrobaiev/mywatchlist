@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Kitsu/kitsu_browse_screen.dart';
@@ -22,6 +23,7 @@ import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_parts.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_unit_sheet.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_paged_screen.dart';
+import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Native Kitsu title page: only Kitsu's own data (owner rule for Kitsu accounts). One
@@ -164,6 +166,7 @@ class _KitsuMediaPageState extends State<KitsuMediaPage> {
   Widget build(BuildContext context) {
     final d = _detail;
     final name = d?.titles.display.isNotEmpty == true ? d!.titles.display : (widget.title ?? '');
+    final bookmarkId = d?.id ?? widget.id;
     return Scaffold(
       body: RefreshIndicator(
         edgeOffset: KitsuMediaHeader.extent(context) * 0.3,
@@ -175,6 +178,18 @@ class _KitsuMediaPageState extends State<KitsuMediaPage> {
               expandedHeight: KitsuMediaHeader.extent(context) - MediaQuery.paddingOf(context).top,
               title: _CollapsedTitle(name),
               actions: [
+                if (bookmarkId != null && name.isNotEmpty)
+                  BookmarkButton(
+                    tracker: AccountType.kitsu.name,
+                    kind: _kind == KitsuMediaKind.manga
+                        ? BookmarkKind.manga
+                        : BookmarkKind.anime,
+                    id: bookmarkId,
+                    title: name,
+                    imageUrl: d?.poster?.url ?? widget.posterUrl,
+                    subtitle: _kitsuBookmarkSubtitle(d),
+                    malId: d?.malId,
+                  ),
                 if (_my != null) KitsuFavouriteButton(my: _my!),
                 IconButton(
                   tooltip: S.current.Kmp_Open_On_Kitsu,
@@ -631,4 +646,13 @@ class _CollapsedTitle extends StatelessWidget {
       child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
   }
+}
+
+String? _kitsuBookmarkSubtitle(KitsuMediaDetail? d) {
+  if (d == null) return null;
+  final parts = [
+    if (d.subtype != null && d.subtype!.isNotEmpty) d.subtype!.toUpperCase(),
+    if (d.startDate != null) '${d.startDate!.year}',
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
 }

@@ -118,6 +118,15 @@ class BookmarkStore extends ChangeNotifier {
   List<Bookmark> get all => (_items.values.toList()
     ..sort((a, b) => b.addedAt.compareTo(a.addedAt)));
 
+  /// Bookmarks saved for [tracker], newest first.
+  List<Bookmark> forTracker(String tracker) =>
+      (_items.values.where((b) => b.tracker == tracker).toList()
+        ..sort((a, b) => b.addedAt.compareTo(a.addedAt)));
+
+  /// Number of bookmarks saved for [tracker].
+  int countForTracker(String tracker) =>
+      _items.values.where((b) => b.tracker == tracker).length;
+
   int get length => _items.length;
 
   Future<void> _load() async {
@@ -150,14 +159,14 @@ class BookmarkStore extends ChangeNotifier {
   Bookmark? get(String key) => _items[key];
 
   Future<void> put(Bookmark bookmark) async {
-    await ready;
+    if (!_loaded) await ready;
     _items[bookmark.key] = bookmark;
     notifyListeners();
     await _save();
   }
 
   Future<bool> remove(String key) async {
-    await ready;
+    if (!_loaded) await ready;
     if (_items.remove(key) == null) return false;
     notifyListeners();
     await _save();
@@ -165,7 +174,7 @@ class BookmarkStore extends ChangeNotifier {
   }
 
   Future<void> clear({String? tracker}) async {
-    await ready;
+    if (!_loaded) await ready;
     if (tracker == null) {
       _items.clear();
     } else {
@@ -177,7 +186,7 @@ class BookmarkStore extends ChangeNotifier {
 
   /// `{"version": 1, "bookmarks": [...]}`, JSON-ready.
   Future<Map<String, dynamic>> export() async {
-    await ready;
+    if (!_loaded) await ready;
     return {
       'version': Bookmarks.exportVersion,
       'bookmarks': all.map((b) => b.toJson()).toList(),
@@ -189,7 +198,7 @@ class BookmarkStore extends ChangeNotifier {
   /// and the others stay. Invalid entries are skipped; a newer version throws a
   /// [FormatException].
   Future<int> import(Map<String, dynamic> data, {bool replace = false}) async {
-    await ready;
+    if (!_loaded) await ready;
     final version = data['version'];
     if (version is! int || version > Bookmarks.exportVersion) {
       throw FormatException('Unsupported bookmarks version: $version');
@@ -241,6 +250,8 @@ abstract final class Bookmarks {
   static String keyOf(String tracker, BookmarkKind kind, Object id) =>
       '$tracker:${kind.name}:$id';
 
+  static List<Bookmark> forTracker(String tracker) => _store.forTracker(tracker);
+
   static bool isBookmarked({
     required String tracker,
     required BookmarkKind kind,
@@ -258,7 +269,7 @@ abstract final class Bookmarks {
     String? subtitle,
     int? malId,
   }) async {
-    await _store.ready;
+    if (!_store.loaded) await _store.ready;
     final key = keyOf(tracker, kind, id);
     if (_store.contains(key)) {
       await _store.remove(key);

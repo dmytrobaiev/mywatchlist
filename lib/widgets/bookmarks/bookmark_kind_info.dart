@@ -1,6 +1,62 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
+
+/// Bookmark kinds natively applicable to [tracker].
+Set<BookmarkKind> supportedBookmarkKinds(AccountType tracker) {
+  switch (tracker) {
+    case AccountType.myanimelist:
+    case AccountType.none:
+      return const {
+        BookmarkKind.anime,
+        BookmarkKind.manga,
+        BookmarkKind.character,
+        BookmarkKind.person,
+        BookmarkKind.forumTopic,
+        BookmarkKind.user,
+        BookmarkKind.club,
+        BookmarkKind.news,
+        BookmarkKind.featured,
+        BookmarkKind.interestStack,
+      };
+    case AccountType.anilist:
+      return const {
+        BookmarkKind.anime,
+        BookmarkKind.manga,
+        BookmarkKind.character,
+        BookmarkKind.person,
+        BookmarkKind.user,
+      };
+    case AccountType.kitsu:
+      return const {
+        BookmarkKind.anime,
+        BookmarkKind.manga,
+        BookmarkKind.user,
+      };
+    case AccountType.simkl:
+      return const {
+        BookmarkKind.anime,
+        BookmarkKind.user,
+      };
+  }
+}
+
+/// Filterable kinds for [tracker] given its saved [items]: hides kinds not applicable
+/// to [tracker] unless items of that kind exist, and keeps native kinds ordered first.
+List<BookmarkKind> visibleBookmarkKinds(
+  AccountType tracker,
+  List<Bookmark> items,
+) {
+  final present = {for (final b in items) b.kind};
+  final supported = supportedBookmarkKinds(tracker);
+  return [
+    for (final k in BookmarkKind.values)
+      if (supported.contains(k) && present.contains(k)) k,
+    for (final k in BookmarkKind.values)
+      if (!supported.contains(k) && present.contains(k)) k,
+  ];
+}
 
 /// Translated label and icon of a [BookmarkKind]; read inside `build`, never cached.
 extension BookmarkKindInfo on BookmarkKind {

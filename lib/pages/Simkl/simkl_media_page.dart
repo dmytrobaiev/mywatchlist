@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/cache/bookmarks.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
@@ -17,6 +19,7 @@ import 'package:mywatchlist/widgets/Simkl/media/simkl_media_lists.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_progress.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_sections.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_edit_sheet.dart';
+import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
@@ -201,6 +204,7 @@ class _SimklMediaPageState extends State<SimklMediaPage> {
     final hasFanart = t?.fanartUrl != null;
     final top = MediaQuery.paddingOf(context).top;
     final canPop = Navigator.of(context).canPop();
+    final colors = AppColors.of(context);
     return Scaffold(
       body: RefreshIndicator(
         edgeOffset: kToolbarHeight + top,
@@ -220,6 +224,23 @@ class _SimklMediaPageState extends State<SimklMediaPage> {
               expandedHeight: hasFanart ? SimklMediaHero.extent(context, hasFanart: true) - top : null,
               title: _CollapsedTitle(name),
               actions: [
+                if (name.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: BookmarkButton(
+                      tracker: AccountType.simkl.name,
+                      kind: BookmarkKind.anime,
+                      id: widget.simklId,
+                      title: name,
+                      imageUrl: t?.posterUrl ?? widget.posterUrl,
+                      subtitle: _simklBookmarkSubtitle(t),
+                      malId: t?.malId,
+                      style: IconButton.styleFrom(
+                        backgroundColor: colors.imageScrim,
+                        foregroundColor: colors.onImageScrim,
+                      ),
+                    ),
+                  ),
                 SimklHeroButton(
                   tooltip: S.current.Smp_Open_On_Simkl,
                   icon: Icons.open_in_browser,
@@ -815,4 +836,14 @@ class _LazyMemosState extends State<_LazyMemos> {
       child: Column(children: [for (final m in top.take(_shown)) SimklMemoTile(m)]),
     );
   }
+}
+
+String? _simklBookmarkSubtitle(SimklTitle? t) {
+  if (t == null) return null;
+  final parts = [
+    if (t.animeType != null && t.animeType!.isNotEmpty)
+      t.animeType!.toUpperCase(),
+    if (t.year != null) '${t.year}',
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
 }

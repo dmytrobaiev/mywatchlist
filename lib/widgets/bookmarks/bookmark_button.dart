@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/generated/l10n.dart';
@@ -16,6 +18,7 @@ class BookmarkButton extends StatelessWidget {
   final String? subtitle;
   final int? malId;
   final bool showMessage;
+  final ButtonStyle? style;
 
   const BookmarkButton({
     super.key,
@@ -27,6 +30,7 @@ class BookmarkButton extends StatelessWidget {
     this.subtitle,
     this.malId,
     this.showMessage = true,
+    this.style,
   });
 
   Future<bool> _toggleBookmark() => Bookmarks.toggle(
@@ -52,7 +56,7 @@ class BookmarkButton extends StatelessWidget {
         action: SnackBarAction(
           label: S.current.Bm_Undo,
           onPressed: () {
-            _toggleBookmark();
+            unawaited(_toggleBookmark());
           },
         ),
       ));
@@ -66,9 +70,10 @@ class BookmarkButton extends StatelessWidget {
         final saved =
             Bookmarks.isBookmarked(tracker: tracker, kind: kind, id: id);
         return IconButton(
+          style: style,
           tooltip: saved ? S.current.Kit_Remove_Bookmark : S.current.Kit_Bookmark,
           icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border),
-          onPressed: () => _toggle(context),
+          onPressed: () => unawaited(_toggle(context)),
         );
       },
     );
