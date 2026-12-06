@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -13,6 +15,7 @@ import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
 import 'package:mywatchlist/user/requests/requests_bloc.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/MAL/home/contentlistwidget.dart';
+import 'package:mywatchlist/widgets/MAL/home/friends_activity_row.dart';
 import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
 import 'package:mywatchlist/widgets/MAL/home/news_widget.dart';
 import 'package:mywatchlist/widgets/MAL/home/section_header.dart';
@@ -77,7 +80,8 @@ class _MalHomePageState extends State<MalHomePage> {
           requestsBloc.add(LoadFeaturesEvent(forceUpdate: forceUpdate, cacheDurationHours: cache));
         case SectionType.userList:
         case SectionType.forum:
-          // Loaded by their own widgets (lib/widgets/home/home_sections.dart).
+        case SectionType.friendsActivity:
+          // Loaded by their own widgets (home_sections.dart / friends_activity_row.dart).
           break;
         case SectionType.seasonNow:
           // Every season row (current or fixed) loads through its own section, sorted by members
@@ -104,6 +108,7 @@ class _MalHomePageState extends State<MalHomePage> {
   Future<void> _onRefresh() async {
     if (!mounted) return;
     HomeSectionCache.clear();
+    unawaited(FriendsActivityFeedCache.instance.clear());
     context.read<HomePreferencesBloc>().add(LoadHomePreferencesEvent());
     setState(() => _refresh++);
     _loadData(forceUpdate: true);
@@ -234,6 +239,8 @@ class _MalHomePageState extends State<MalHomePage> {
         );
       case SectionType.forum:
         return HomeForumSection(section: section, refresh: _refresh);
+      case SectionType.friendsActivity:
+        return FriendsActivityRow(section: section, refresh: _refresh);
       case SectionType.seasonNow:
         return _buildSeasonSection(theme, section, title, tileSize);
       default:

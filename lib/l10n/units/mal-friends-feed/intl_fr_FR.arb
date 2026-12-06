@@ -1,0 +1,9 @@
+{
+  "@@locale": "fr_FR",
+  "Mff_Sec_Friends_Activity": "Activité des amis",
+  "Mff_Ep_Progress": "Ép {progress}",
+  "Mff_Ep_Progress_Total": "Ép {progress}/{total}",
+  "Mff_Ch_Progress": "Ch {progress}",
+  "Mff_Ch_Progress_Total": "Ch {progress}/{total}",
+  "Mff_Open_Profile": "Ouvrir le profil de {name}"
+}

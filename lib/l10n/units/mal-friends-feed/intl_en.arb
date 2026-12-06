@@ -1,0 +1,50 @@
+{
+  "@@locale": "en",
+  "Mff_Sec_Friends_Activity": "Friends activity",
+  "Mff_Ep_Progress": "Ep {progress}",
+  "@Mff_Ep_Progress": {
+    "placeholders": {
+      "progress": {
+        "type": "String"
+      }
+    }
+  },
+  "Mff_Ep_Progress_Total": "Ep {progress}/{total}",
+  "@Mff_Ep_Progress_Total": {
+    "placeholders": {
+      "progress": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "Mff_Ch_Progress": "Ch {progress}",
+  "@Mff_Ch_Progress": {
+    "placeholders": {
+      "progress": {
+        "type": "String"
+      }
+    }
+  },
+  "Mff_Ch_Progress_Total": "Ch {progress}/{total}",
+  "@Mff_Ch_Progress_Total": {
+    "placeholders": {
+      "progress": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "Mff_Open_Profile": "Open {name}'s profile",
+  "@Mff_Open_Profile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
+}

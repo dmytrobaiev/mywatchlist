@@ -37,6 +37,7 @@ enum SectionType {
   topManhwa,
   topManhua,
   topMangaFavorites,
+  friendsActivity,
 }
 
 /// Bounds of the per-section item count (the slider of the home settings). MAL's ranking,
@@ -70,6 +71,7 @@ const List<SectionType> kSectionPickerOrder = [
   SectionType.topOneshots,
   SectionType.topDoujin,
   SectionType.userList,
+  SectionType.friendsActivity,
   SectionType.forum,
   SectionType.news,
   SectionType.features,
@@ -268,6 +270,8 @@ class HomeSectionPreference {
         return s.Hr_Sec_Manhua;
       case SectionType.topMangaFavorites:
         return s.Hr_Sec_Manga_Favorites;
+      case SectionType.friendsActivity:
+        return s.Mff_Sec_Friends_Activity;
     }
   }
 
@@ -332,11 +336,17 @@ class HomeSectionPreference {
         return Icons.view_agenda_outlined;
       case SectionType.topMangaFavorites:
         return Icons.favorite_border;
+      case SectionType.friendsActivity:
+        return Icons.people_outline_rounded;
     }
   }
 }
 
 class MalHomePreferences {
+  static const String _prefsKey = 'mal_home_preferences';
+  static const String _friendsActivityMigratedKey =
+      'mal_home_migrated_friends_activity_v1';
+
   List<HomeSectionPreference> sections;
   HomePageTileSize tileSize;
 
@@ -350,6 +360,11 @@ class MalHomePreferences {
   static List<HomeSectionPreference> _getDefaultSections() {
     return [
       HomeSectionPreference(type: SectionType.news, itemCount: 10, cacheDurationHours: 8),
+      HomeSectionPreference(
+        type: SectionType.friendsActivity,
+        itemCount: 15,
+        cacheDurationHours: 3,
+      ),
       HomeSectionPreference(type: SectionType.seasonNow, itemCount: 15),
       HomeSectionPreference(type: SectionType.suggested, itemCount: 15),
       HomeSectionPreference(type: SectionType.upcoming, itemCount: 15),
@@ -387,7 +402,8 @@ class MalHomePreferences {
       final prefs = await SharedPreferences.getInstance();
       // Convert to JSON string properly
       final jsonString = jsonEncode(toJson());
-      await prefs.setString('mal_home_preferences', jsonString);
+      await prefs.setString(_prefsKey, jsonString);
+      await prefs.setBool(_friendsActivityMigratedKey, true);
     } catch (e) {
       debugPrint('Error saving MAL home preferences: $e');
       // Rethrow to handle in UI
@@ -395,16 +411,38 @@ class MalHomePreferences {
     }
   }
 
-// Load preferences from SharedPreferences
+  // Load preferences from SharedPreferences
   static Future<MalHomePreferences> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final jsonString = prefs.getString('mal_home_preferences');
+      final jsonString = prefs.getString(_prefsKey);
 
       if (jsonString != null) {
         // Parse JSON string to Map
         final Map<String, dynamic> jsonMap = jsonDecode(jsonString);
-        return MalHomePreferences.fromJson(jsonMap);
+        final loaded = MalHomePreferences.fromJson(jsonMap);
+        // Existing installs saved before SectionType.friendsActivity existed get it once
+        // right after the news row; if the user removes or disables it later, we respect that.
+        if (prefs.getBool(_friendsActivityMigratedKey) != true) {
+          final hasFriends =
+              loaded.sections.any((s) => s.type == SectionType.friendsActivity);
+          if (!hasFriends) {
+            final newsIndex =
+                loaded.sections.indexWhere((s) => s.type == SectionType.news);
+            final insertAt = newsIndex >= 0 ? newsIndex + 1 : 0;
+            loaded.sections.insert(
+              insertAt,
+              HomeSectionPreference(
+                type: SectionType.friendsActivity,
+                itemCount: 15,
+                cacheDurationHours: 3,
+              ),
+            );
+            await prefs.setString(_prefsKey, jsonEncode(loaded.toJson()));
+          }
+          await prefs.setBool(_friendsActivityMigratedKey, true);
+        }
+        return loaded;
       }
     } catch (e) {
       debugPrint('Error loading MAL home preferences: $e');

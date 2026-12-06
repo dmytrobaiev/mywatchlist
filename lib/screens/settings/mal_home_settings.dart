@@ -11,6 +11,8 @@ import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/widgets/MAL/home/friends_activity_row.dart'
+    show FriendsActivityFeedCache, FriendTitleCoverCache;
 import 'package:mywatchlist/widgets/common/custombutton.dart';
 
 class HomeSettingsPage extends StatefulWidget {
@@ -174,6 +176,8 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
     if (confirmed == true && mounted) {
       await CacheManager.instance.clearHomepageCache();
       HomeSectionCache.clear();
+      await FriendsActivityFeedCache.instance.clear();
+      await FriendTitleCoverCache.instance.clear();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -659,7 +663,14 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
                         ),
                     ],
                     onChanged: (value) {
-                      if (value != null) setState(() => _type = value);
+                      if (value != null) {
+                        setState(() {
+                          _type = value;
+                          if (!_isEditing && value == SectionType.friendsActivity) {
+                            _cacheDurationHours = 3;
+                          }
+                        });
+                      }
                     },
                   ),
                 ),
@@ -714,10 +725,12 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
                       ),
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<int>(
-                          value: _cacheDurationHours,
+                          value: const [1, 2, 3, 4, 8, 12, 24].contains(_cacheDurationHours)
+                              ? _cacheDurationHours
+                              : 3,
                           isDense: true,
                           items: [
-                            for (final hours in const [1, 2, 4, 8, 12, 24])
+                            for (final hours in const [1, 2, 3, 4, 8, 12, 24])
                               DropdownMenuItem(value: hours, child: Text(s.Hw_Set_Hours(hours))),
                           ],
                           onChanged: (value) {
