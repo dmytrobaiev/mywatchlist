@@ -4009,6 +4009,9 @@
         "lib/screens/settings/mal_home_settings.dart",
         "lib/pages/MAL/mal_home_page.dart",
         "lib/widgets/MAL/home/friends_activity_row.dart",
+        "lib/widgets/Anilist/anilist_home_sections.dart",
+        "lib/widgets/Kitsu/kitsu_rows.dart",
+        "lib/widgets/Simkl/simkl_home_plan.dart",
         "lib/l10n/units/mal-friends-feed/**",
         "test/units/mal-friends-feed/**",
         "test/units/mal-friends-feed/**"
