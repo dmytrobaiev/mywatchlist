@@ -125,9 +125,6 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
 
   void _reorderSections(int oldVisibleIndex, int newVisibleIndex) {
     final visible = _visibleIndices();
-    if (oldVisibleIndex < newVisibleIndex) {
-      newVisibleIndex -= 1;
-    }
     if (oldVisibleIndex < 0 ||
         oldVisibleIndex >= visible.length ||
         newVisibleIndex < 0 ||
@@ -318,7 +315,7 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
               ),
             SliverReorderableList(
               itemCount: visibleIndices.length,
-              onReorder: _reorderSections,
+              onReorderItem: _reorderSections,
               itemBuilder: (context, visibleIndex) {
                 final actualIndex = visibleIndices[visibleIndex];
                 final section = _preferences.sections[actualIndex];

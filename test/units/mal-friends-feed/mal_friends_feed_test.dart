@@ -543,7 +543,7 @@ void main() {
       final reorderList = tester.widget<SliverReorderableList>(
         find.byType(SliverReorderableList),
       );
-      reorderList.onReorder!(1, 0);
+      reorderList.onReorderItem!(1, 0);
       await tester.pumpAndSettle();
 
       expect(

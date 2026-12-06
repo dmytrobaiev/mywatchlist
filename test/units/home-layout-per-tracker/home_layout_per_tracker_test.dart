@@ -588,7 +588,7 @@ void main() {
         find.byType(SliverReorderableList),
       );
       expect(reorderList.itemCount, 3);
-      reorderList.onReorder!(2, 0);
+      reorderList.onReorderItem!(2, 0);
       await tester.pumpAndSettle();
 
       // AniList saved sections: unsupported news & friendsActivity preserved, supported reordered & toggled.
