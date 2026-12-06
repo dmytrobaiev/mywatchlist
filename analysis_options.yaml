@@ -16,6 +16,7 @@ analyzer:
     - macos/**
     - linux/**
     - lib/generated/**
+    - mwl-api/**
 
 linter:
   rules:
