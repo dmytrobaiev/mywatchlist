@@ -1,0 +1,8 @@
+{
+  "@@locale": "ar_EG",
+  "Language_Use_System": "استخدام لغة النظام",
+  "Language_Use_System_Desc": "اتبع لغة الجهاز. تُستخدم الإنجليزية إذا لم يدعم التطبيق لغته.",
+  "Language_Available": "اللغات المتاحة",
+  "Language_Intro_Desc": "اختر لغة واجهة التطبيق. يمكنك تغييرها لاحقاً من الإعدادات.",
+  "Language_Changed_To": "تم تغيير اللغة إلى {language}"
+}
