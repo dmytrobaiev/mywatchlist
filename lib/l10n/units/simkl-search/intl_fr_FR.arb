@@ -1,0 +1,41 @@
+{
+  "@@locale": "fr_FR",
+  "Sks_Title": "Rechercher sur Simkl",
+  "Sks_Kind_All": "Tout",
+  "Sks_Kind_Tv": "TV",
+  "Sks_Kind_Movies": "Films",
+  "Sks_Kind_Ova": "OVA",
+  "Sks_Kind_Ona": "ONA",
+  "Sks_Recent_Searches": "Recherches récentes",
+  "Sks_Clear_History": "Effacer",
+  "Sks_Remove_History_Item": "Supprimer {query}",
+  "@Sks_Remove_History_Item": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "Sks_Empty_Hint": "Recherchez un animé Simkl par titre.",
+  "Sks_Filter_Empty": "Aucun résultat ne correspond au filtre actuel.",
+  "Sks_Show_All": "Tout afficher",
+  "Sks_Hide_In_List": "Masquer ma liste",
+  "Sks_Results_Count": "{count, plural, =0{Aucun résultat} =1{1 résultat} other{{count} résultats}}",
+  "@Sks_Results_Count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Sks_Episodes_Count": "{count, plural, =1{1 ép.} other{{count} ép.}}",
+  "@Sks_Episodes_Count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Sks_View_Grid": "Vue grille",
+  "Sks_View_List": "Vue liste"
+}

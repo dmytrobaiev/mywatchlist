@@ -6,6 +6,9 @@ import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
+import 'package:mywatchlist/widgets/Simkl/search/simkl_search_controller.dart';
+import 'package:mywatchlist/widgets/Simkl/search/simkl_search_history.dart';
+import 'package:mywatchlist/widgets/Simkl/search/simkl_search_widgets.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_feeds.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_media_widgets.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_states.dart';
@@ -18,10 +21,13 @@ import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 /// options row (period, day, bucket, genre, sort, format). Simkl has no manga, so there is no
 /// anime / manga switch.
 class SimklExplorePage extends StatefulWidget {
-  const SimklExplorePage({super.key, this.service});
+  const SimklExplorePage({super.key, this.service, this.history});
 
   /// Test hook; defaults to the shared Simkl discover service.
   final SimklDiscoverService? service;
+
+  /// Test hook; defaults to the shared Simkl search history.
+  final SimklSearchHistory? history;
 
   @override
   State<SimklExplorePage> createState() => _SimklExplorePageState();
@@ -40,41 +46,41 @@ class _Pages {
 
 class _SimklExplorePageState extends State<SimklExplorePage> {
   final TextEditingController _controller = TextEditingController();
+  late final SimklSearchController _search;
   final Map<SimklFeedQuery, _Pages> _loaded = {};
 
   /// The options last picked per feed, so switching feeds keeps them.
   final Map<SimklFeed, SimklFeedQuery> _perFeed = {};
-  Timer? _debounce;
   SimklFeedQuery _query = const SimklFeedQuery(SimklFeed.trending);
   _Load _feedState = _Load.loading;
   bool _loadingMore = false;
   bool _moreFailed = false;
-  String _text = '';
-  List<SimklMedia> _results = const [];
-  _Load _searchState = _Load.ready;
   int _token = 0;
 
-  /// The user's list by Simkl id, for the schedule (My shows, status dots, finale badges).
+  /// The user's list by Simkl id, for the schedule (My shows, status dots, finale badges)
+  /// and inline search list badges.
   Map<int, ListEntryView> _list = const {};
   bool _mine = false;
 
   SimklDiscoverService get _service => widget.service ?? SimklDiscoverService.instance;
-  bool get _searching => _text.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
-    _loadFeed();
+    _search = SimklSearchController(service: widget.service, history: widget.history);
+    unawaited(_loadFeed());
     if (simklSignedIn) {
-      simklListById().then((list) {
-        if (mounted) setState(() => _list = list);
-      });
+      unawaited(simklListById().then((list) {
+        if (!mounted) return;
+        setState(() => _list = list);
+        _search.setListById(list);
+      }));
     }
   }
 
   @override
   void dispose() {
-    _debounce?.cancel();
+    _search.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -147,51 +153,31 @@ class _SimklExplorePageState extends State<SimklExplorePage> {
     }
   }
 
-  void _onQuery(String value) {
-    _debounce?.cancel();
-    final text = value.trim();
-    if (text.isEmpty) {
-      _token++;
-      setState(() {
-        _text = '';
-        _results = const [];
-        _searchState = _Load.ready;
-        _loadingMore = false;
-        _moreFailed = false;
-      });
-      // A feed request cancelled by the search is started again.
-      if (_feedState == _Load.loading || _loaded[_query] == null) _loadFeed();
-      return;
+  void _onSearchChanged(String value) {
+    _search.onQueryChanged(value);
+    if (value.trim().isEmpty && _loaded[_query] == null && _feedState != _Load.loading) {
+      unawaited(_loadFeed());
     }
-    _debounce = Timer(const Duration(milliseconds: 400), () => _search(text));
   }
 
-  Future<void> _search(String text) async {
-    final token = ++_token;
-    setState(() {
-      _text = text;
-      _searchState = _Load.loading;
-      _loadingMore = false;
-      _moreFailed = false;
-    });
-    try {
-      final items = await _service.search(text);
-      if (!mounted || token != _token) return;
-      setState(() {
-        _results = items;
-        _searchState = _Load.ready;
-      });
-    } catch (_) {
-      if (!mounted || token != _token) return;
-      setState(() => _searchState = _Load.failed);
+  void _clearSearch() {
+    _controller.clear();
+    _search.clear();
+    if (_loaded[_query] == null && _feedState != _Load.loading) {
+      unawaited(_loadFeed());
     }
+  }
+
+  void _openSearchResult(SimklMedia media) {
+    _search.recordCurrentQuery();
+    unawaited(openSimklMedia(context, media, service: _service));
   }
 
   void _pick(SimklFeedQuery query) {
     if (query == _query) return;
     _perFeed[_query.feed] = _query;
     _query = query;
-    _loadFeed();
+    unawaited(_loadFeed());
   }
 
   void _pickFeed(SimklFeed feed) {
@@ -199,72 +185,72 @@ class _SimklExplorePageState extends State<SimklExplorePage> {
     _pick(_perFeed[feed] ?? SimklFeedQuery(feed));
   }
 
-  Future<void> _onRefresh() => _searching ? _search(_text) : _loadFeed(force: true);
+  Future<void> _onRefresh() => _search.isActive ? _search.retry() : _loadFeed(force: true);
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final state = _searching ? _searchState : _feedState;
     final pages = _loaded[_query];
-    final items = _searching ? _results : (pages?.items ?? const <SimklMedia>[]);
+    final feedItems = pages?.items ?? const <SimklMedia>[];
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: RefreshIndicator(
         onRefresh: _onRefresh,
-        child: CustomScrollView(
-          slivers: [
-            SliverAppBar(
-              automaticallyImplyLeading: false,
-              // Empty list does not suppress the automatic endDrawer button; a placeholder does.
-              actions: const [SizedBox.shrink()],
-              floating: true,
-              snap: true,
-              titleSpacing: 0,
-              toolbarHeight: kToolbarHeight,
-              title: AppBarHome(title: s.Hw_Tab_Explore, transparent: true, showSettings: true),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(15, 4, 15, 8),
-                child: SearchBar(
-                  controller: _controller,
-                  hintText: s.Sk_Search_Hint,
-                  leading: const Icon(Icons.search_rounded),
-                  elevation: const WidgetStatePropertyAll(0),
-                  backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHigh),
-                  onChanged: _onQuery,
-                  trailing: [
-                    if (_searching || _controller.text.isNotEmpty)
-                      IconButton(
-                        tooltip: s.UserList_Clear,
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () {
-                          _controller.clear();
-                          _onQuery('');
-                        },
-                      ),
-                  ],
+        child: ListenableBuilder(
+          listenable: _search,
+          builder: (context, _) {
+            final searching = _search.isActive;
+            return CustomScrollView(
+              slivers: [
+                SliverAppBar(
+                  automaticallyImplyLeading: false,
+                  // Empty list does not suppress the automatic endDrawer button; a placeholder does.
+                  actions: const [SizedBox.shrink()],
+                  floating: true,
+                  snap: true,
+                  titleSpacing: 0,
+                  toolbarHeight: kToolbarHeight,
+                  title: AppBarHome(title: s.Hw_Tab_Explore, transparent: true, showSettings: true),
                 ),
-              ),
-            ),
-            if (!_searching) ...[
-              SliverToBoxAdapter(
-                child: _ChipRow(children: [
-                  for (final feed in SimklFeed.values)
-                    ChoiceChip(
-                      label: Text(feed.exploreTitle),
-                      selected: feed == _query.feed,
-                      onSelected: (_) => _pickFeed(feed),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(15, 4, 15, 8),
+                    child: SimklSearchField(
+                      controller: _controller,
+                      onChanged: _onSearchChanged,
+                      onSubmitted: (value) => unawaited(_search.submit(value)),
+                      onClear: _clearSearch,
                     ),
-                ]),
-              ),
-              SliverToBoxAdapter(child: _OptionsRow(query: _query, onPick: _pick)),
-            ],
-            const SliverToBoxAdapter(child: SizedBox(height: 8)),
-            ..._content(context, state, items, _searching ? null : pages),
-            SliverToBoxAdapter(child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom)),
-          ],
+                  ),
+                ),
+                if (searching)
+                  SliverToBoxAdapter(child: SimklSearchFilterBar(controller: _search))
+                else ...[
+                  SliverToBoxAdapter(
+                    child: _ChipRow(children: [
+                      for (final feed in SimklFeed.values)
+                        ChoiceChip(
+                          label: Text(feed.exploreTitle),
+                          selected: feed == _query.feed,
+                          onSelected: (_) => _pickFeed(feed),
+                        ),
+                    ]),
+                  ),
+                  SliverToBoxAdapter(child: _OptionsRow(query: _query, onPick: _pick)),
+                ],
+                const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                if (searching)
+                  ...buildSimklSearchResultSlivers(
+                    context,
+                    controller: _search,
+                    onTap: _openSearchResult,
+                  )
+                else
+                  ..._content(context, _feedState, feedItems, pages),
+                SliverToBoxAdapter(child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom)),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -294,7 +280,7 @@ class _SimklExplorePageState extends State<SimklExplorePage> {
           itemCount: rows.length,
           itemBuilder: (context, i) => SimklAiringTile(
             airing: rows[i],
-            onTap: () => openSimklMedia(context, rows[i].media, service: _service),
+            onTap: () => unawaited(openSimklMedia(context, rows[i].media, service: _service)),
           ),
         ),
     ];
@@ -314,7 +300,7 @@ class _SimklExplorePageState extends State<SimklExplorePage> {
               icon: Icons.cloud_off_outlined,
               text: s.Sk_Load_Failed,
               actionLabel: s.Hw_Retry,
-              onAction: () => _searching ? _search(_text) : _loadFeed(force: true),
+              onAction: () => unawaited(_loadFeed(force: true)),
             ),
           ),
         ];
@@ -323,15 +309,18 @@ class _SimklExplorePageState extends State<SimklExplorePage> {
           return [
             SliverToBoxAdapter(
               child: HomeMessage(
-                icon: _searching ? Icons.search_off_rounded : Icons.movie_filter_outlined,
-                text: _searching ? s.Sk_Search_Empty(_text) : s.Sk_Feed_Empty,
+                icon: Icons.movie_filter_outlined,
+                text: s.Sk_Feed_Empty,
               ),
             ),
           ];
         }
-        if (!_searching && _query.feed == SimklFeed.airing) return _schedule(context, items);
+        if (_query.feed == SimklFeed.airing) return _schedule(context, items);
         return [
-          SimklMediaGrid(items: items, onTap: (media) => openSimklMedia(context, media, service: _service)),
+          SimklMediaGrid(
+            items: items,
+            onTap: (media) => unawaited(openSimklMedia(context, media, service: _service)),
+          ),
           if (pages != null && pages.hasMore)
             SliverToBoxAdapter(
               child: _moreFailed
@@ -339,9 +328,9 @@ class _SimklExplorePageState extends State<SimklExplorePage> {
                       icon: Icons.cloud_off_outlined,
                       text: s.Sk_Load_Failed,
                       actionLabel: s.Hw_Retry,
-                      onAction: _loadMore,
+                      onAction: () => unawaited(_loadMore()),
                     )
-                  : _LoadMore(key: ValueKey('${_query.cacheKey}:${pages.page}'), onShown: _loadMore),
+                  : _LoadMore(key: ValueKey('${_query.cacheKey}:${pages.page}'), onShown: () => unawaited(_loadMore())),
             ),
         ];
     }
