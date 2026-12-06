@@ -1,10 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart'
+    show KitsuConnection, KitsuGraphql, KitsuImage, KitsuPageArgs, KitsuTitles;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
 import 'package:mywatchlist/services/notifications/notification_models.dart' show AiringCandidate;
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
+import 'package:mywatchlist/widgets/calendar/airing_schedule.dart' show AiringSchedule;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart' show ListPage;
 
@@ -18,13 +21,151 @@ String kitsuStatusOf(ListEntryStatus status) => switch (status) {
     };
 
 ListEntryStatus? listStatusOfKitsu(Object? value) => switch (value) {
-      'current' => ListEntryStatus.current,
-      'completed' => ListEntryStatus.completed,
-      'on_hold' => ListEntryStatus.onHold,
-      'dropped' => ListEntryStatus.dropped,
-      'planned' => ListEntryStatus.planned,
+      'current' || 'CURRENT' => ListEntryStatus.current,
+      'completed' || 'COMPLETED' => ListEntryStatus.completed,
+      'on_hold' || 'ON_HOLD' => ListEntryStatus.onHold,
+      'dropped' || 'DROPPED' => ListEntryStatus.dropped,
+      'planned' || 'PLANNED' => ListEntryStatus.planned,
       _ => null,
     };
+
+/// One anime from the user's Kitsu library (`CURRENT` or `PLANNED`) for the Kitsu calendar,
+/// carrying Kitsu's `Anime.nextRelease` (or an optional LiveChart fallback via [malId]).
+@immutable
+class KitsuCalendarEntry {
+  final String mediaId;
+  final String? slug;
+  final String title;
+  final String? posterUrl;
+  final ListEntryStatus status;
+  final int progress;
+  final int? episodeCount;
+
+  /// Upcoming episode number when known (e.g. from LiveChart enrichment).
+  final int? nextEpisodeNumber;
+
+  /// UTC release timestamp from Kitsu `Anime.nextRelease` or LiveChart fallback.
+  final DateTime? nextRelease;
+
+  /// Community approval percentage on Kitsu (0–100), null when unrated.
+  final double? averageRating;
+  final String? subtype;
+
+  /// Kitsu release status (`CURRENT`, `UPCOMING`, `UNRELEASED`, `TBA`, `FINISHED`).
+  final String? releaseStatus;
+  final int? malId;
+
+  /// True when [nextRelease] came from optional LiveChart enrichment instead of Kitsu directly.
+  final bool fromLiveChart;
+
+  const KitsuCalendarEntry({
+    required this.mediaId,
+    required this.title,
+    required this.status,
+    this.slug,
+    this.posterUrl,
+    this.progress = 0,
+    this.episodeCount,
+    this.nextEpisodeNumber,
+    this.nextRelease,
+    this.averageRating,
+    this.subtype,
+    this.releaseStatus,
+    this.malId,
+    this.fromLiveChart = false,
+  });
+
+  KitsuCalendarEntry copyWith({
+    int? nextEpisodeNumber,
+    DateTime? nextRelease,
+    bool? fromLiveChart,
+  }) =>
+      KitsuCalendarEntry(
+        mediaId: mediaId,
+        slug: slug,
+        title: title,
+        posterUrl: posterUrl,
+        status: status,
+        progress: progress,
+        episodeCount: episodeCount,
+        nextEpisodeNumber: nextEpisodeNumber ?? this.nextEpisodeNumber,
+        nextRelease: nextRelease ?? this.nextRelease,
+        averageRating: averageRating,
+        subtype: subtype,
+        releaseStatus: releaseStatus,
+        malId: malId,
+        fromLiveChart: fromLiveChart ?? this.fromLiveChart,
+      );
+
+  static String? _str(Object? v) {
+    if (v == null) return null;
+    final s = v.toString().trim();
+    return s.isEmpty ? null : s;
+  }
+
+  static int? _int(Object? v) => v is num ? v.toInt() : (v is String ? int.tryParse(v) : null);
+
+  static double? _dbl(Object? v) =>
+      v is num ? v.toDouble() : (v is String ? double.tryParse(v) : null);
+
+  static String _pickTitle(KitsuTitles titles, String titleLang) {
+    final chosen = switch (titleLang) {
+      'en' => titles.translated ?? titles.canonical ?? titles.romanized ?? titles.original,
+      'ja' => titles.original ?? titles.canonical ?? titles.romanized ?? titles.translated,
+      _ => titles.romanized ?? titles.canonical ?? titles.translated ?? titles.original,
+    };
+    return chosen ?? '';
+  }
+
+  static int? _parseMalId(Object? mappings) {
+    final nodes = mappings is Map ? mappings['nodes'] : null;
+    if (nodes is! List) return null;
+    for (final node in nodes) {
+      if (node is! Map) continue;
+      final site = _str(node['externalSite'])?.toUpperCase();
+      if (site == 'MYANIMELIST_ANIME' || site == 'MYANIMELIST/ANIME') {
+        final id = _int(node['externalId']);
+        if (id != null) return id;
+      }
+    }
+    return null;
+  }
+
+  /// Parses one GraphQL `LibraryEntry` node from [KitsuLibrary.calendarLibraryDocument].
+  static KitsuCalendarEntry? parse(Map<String, dynamic> node, {String titleLang = 'ro'}) {
+    final status = listStatusOfKitsu(node['status']);
+    if (status == null) return null;
+    final media = node['media'];
+    if (media is! Map<String, dynamic>) return null;
+    final typename = _str(media['__typename']);
+    if (typename != null && typename != 'Anime') return null;
+    final mediaId = _str(media['id']);
+    if (mediaId == null) return null;
+
+    final titles = KitsuTitles.parse(media['titles']);
+    final title = _pickTitle(titles, titleLang);
+    if (title.isEmpty) return null;
+
+    final rawNext = _str(media['nextRelease']);
+    final parsedNext = rawNext == null ? null : DateTime.tryParse(rawNext)?.toUtc();
+    final rating = _dbl(media['averageRating']);
+
+    return KitsuCalendarEntry(
+      mediaId: mediaId,
+      slug: _str(media['slug']),
+      title: title,
+      posterUrl: KitsuImage.parse(media['posterImage'])?.url,
+      status: status,
+      progress: _int(node['progress']) ?? 0,
+      episodeCount: _int(media['episodeCount']),
+      nextRelease: parsedNext,
+      averageRating: rating != null && rating > 0 ? rating : null,
+      subtype: _str(media['subtype']),
+      releaseStatus: _str(media['status']),
+      malId: _parseMalId(media['mappings']),
+    );
+  }
+}
 
 /// What the shared card model does not keep of a Kitsu library entry.
 @immutable
@@ -54,15 +195,18 @@ class KitsuLibraryPage {
 /// The signed-in user's Kitsu library (`/library-entries`), read and written through
 /// `sendAuthenticated`.
 class KitsuLibrary {
-  KitsuLibrary({KitsuHttp? http, String? Function()? owner})
+  KitsuLibrary({KitsuHttp? http, KitsuGraphql? graphql, String? Function()? owner})
       : _http = http,
+        _graphql = graphql,
         _owner = owner ?? (() => UserKitsuV2.instance.username);
 
   static KitsuLibrary instance = KitsuLibrary();
 
   final KitsuHttp? _http;
+  final KitsuGraphql? _graphql;
   final String? Function() _owner;
   KitsuHttp get http => _http ?? KitsuHttp.instance;
+  KitsuGraphql get graphql => _graphql ?? KitsuGraphql.instance;
 
   String? _userId;
   String? _userIdOwner;
@@ -198,6 +342,156 @@ class KitsuLibrary {
       }
     }
     return out;
+  }
+
+  /// GraphQL query for the signed-in user's Currently watching and Want to watch anime entries,
+  /// including `Anime.nextRelease` and external mappings (for optional LiveChart enrichment).
+  @visibleForTesting
+  static const String calendarLibraryDocument = r'''
+query KitsuCalendarLibrary($status: [LibraryEntryStatusEnum!], $first: Int!, $after: String) {
+  currentProfile {
+    library {
+      all(
+        mediaType: ANIME
+        status: $status
+        first: $first
+        after: $after
+        sort: [{ on: UPDATED_AT, direction: DESCENDING }]
+      ) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          id
+          status
+          progress
+          media {
+            __typename
+            id
+            slug
+            titles { canonical romanized translated original }
+            posterImage { original { url width height } }
+            status
+            averageRating
+            mappings(first: 20) { nodes { externalSite externalId } }
+            ... on Anime {
+              nextRelease
+              subtype
+              episodeCount
+            }
+          }
+        }
+      }
+    }
+  }
+}''';
+
+  /// Fetches the signed-in user's Watching (`CURRENT`) and Want to watch (`PLANNED`) anime
+  /// entries via GraphQL (`Anime.nextRelease`).
+  ///
+  /// When [enrichWithLiveChart] is true, entries that have a MAL mapping but no Kitsu
+  /// `nextRelease` (and are not finished) are optionally enriched from [schedule] (defaults to
+  /// [AiringSchedule.instance]). LiveChart failures are ignored so the Kitsu calendar never fails
+  /// when LiveChart is unreachable.
+  Future<List<KitsuCalendarEntry>> calendarEntries({
+    bool enrichWithLiveChart = true,
+    bool refreshSchedule = false,
+    AiringSchedule? schedule,
+    DateTime? now,
+    String? titleLang,
+    int maxPages = 6,
+  }) async {
+    final lang =
+        titleLang ?? KitsuCatalog.instance.account?.titleLang ?? Preferences.general.preferredTitle.name;
+    final seen = <String>{};
+    final out = <KitsuCalendarEntry>[];
+    String? after;
+    for (var i = 0; i < maxPages; i++) {
+      final response = await graphql.execute(
+        calendarLibraryDocument,
+        variables: {
+          'status': const ['CURRENT', 'PLANNED'],
+          'first': KitsuPageArgs.maxSize,
+          'after': after,
+        },
+        auth: true,
+      );
+      if (response.data['currentProfile'] is! Map) {
+        throw const KitsuSessionExpired();
+      }
+      final page = parseCalendarPage(response.data, titleLang: lang);
+      for (final entry in page.nodes) {
+        if (seen.add(entry.mediaId)) out.add(entry);
+      }
+      if (!page.hasNextPage || page.endCursor == null) break;
+      after = page.endCursor;
+    }
+
+    if (!enrichWithLiveChart || out.isEmpty) return out;
+    final needsSchedule = out.any((e) =>
+        e.malId != null &&
+        e.releaseStatus?.toUpperCase() != 'FINISHED' &&
+        (e.nextRelease == null || e.nextEpisodeNumber == null));
+    if (!needsSchedule) return out;
+
+    final liveChart = schedule ?? AiringSchedule.instance;
+    try {
+      await liveChart.ensureLoaded(refresh: refreshSchedule, now: now);
+    } catch (_) {
+      // Optional enrichment: never fail the Kitsu calendar if LiveChart is unreachable.
+      return out;
+    }
+    return enrichCalendarEntries(out, liveChart, now: now);
+  }
+
+  /// Parses one GraphQL `data` payload from [calendarLibraryDocument].
+  @visibleForTesting
+  static KitsuConnection<KitsuCalendarEntry> parseCalendarPage(
+    Map<String, dynamic> data, {
+    String titleLang = 'ro',
+  }) {
+    final profile = data['currentProfile'];
+    final library = profile is Map ? profile['library'] : null;
+    final all = library is Map ? library['all'] : null;
+    return KitsuConnection.parse(
+      all,
+      (node) => KitsuCalendarEntry.parse(node, titleLang: titleLang),
+    );
+  }
+
+  /// Enriches [entries] with LiveChart's [schedule] using each entry's MAL mapping.
+  ///
+  /// Entries without a Kitsu `nextRelease` (and not finished) adopt LiveChart's `airingAt` and
+  /// `episode` (`fromLiveChart: true`). Entries that already carry a Kitsu `nextRelease` keep
+  /// Kitsu's timestamp and only adopt LiveChart's `episode` number when it matches within 24 hours.
+  static List<KitsuCalendarEntry> enrichCalendarEntries(
+    List<KitsuCalendarEntry> entries,
+    AiringSchedule schedule, {
+    DateTime? now,
+  }) {
+    return [
+      for (final entry in entries)
+        () {
+          final malId = entry.malId;
+          if (malId == null || entry.releaseStatus?.toUpperCase() == 'FINISHED') {
+            return entry;
+          }
+          final ep = schedule.nextEpisode(malId, now: now);
+          if (ep == null) return entry;
+          final kitsuRelease = entry.nextRelease;
+          if (kitsuRelease == null) {
+            return entry.copyWith(
+              nextRelease: ep.airingAt.toUtc(),
+              nextEpisodeNumber: ep.episode,
+              fromLiveChart: true,
+            );
+          }
+          if (entry.nextEpisodeNumber == null &&
+              ep.airingAt.toUtc().difference(kitsuRelease.toUtc()).abs() <=
+                  const Duration(hours: 24)) {
+            return entry.copyWith(nextEpisodeNumber: ep.episode);
+          }
+          return entry;
+        }(),
+    ];
   }
 
   /// Parses a `/library-entries` answer that included the media and their mappings.

@@ -1,0 +1,98 @@
+{
+  "@@locale": "en",
+  "Kcal_Title": "Calendar",
+  "Kcal_Today": "Today",
+  "Kcal_Tomorrow": "Tomorrow",
+  "Kcal_Filter_All": "All",
+  "Kcal_Filter_Watching": "Watching",
+  "Kcal_Filter_Planned": "Want to watch",
+  "Kcal_Episode_Short": "Ep {number}",
+  "@Kcal_Episode_Short": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "Kcal_Episode_Of_Total": "Ep {number} / {total}",
+  "@Kcal_Episode_Of_Total": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "Kcal_Progress_Of_Total": "{progress} / {total} watched",
+  "@Kcal_Progress_Of_Total": {
+    "placeholders": {
+      "progress": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "Kcal_Progress_Only": "{progress} watched",
+  "@Kcal_Progress_Only": {
+    "placeholders": {
+      "progress": {
+        "type": "int"
+      }
+    }
+  },
+  "Kcal_Aired": "Aired",
+  "Kcal_In_Days_Hours": "in {days} d {hours} h",
+  "@Kcal_In_Days_Hours": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "Kcal_In_Hours_Minutes": "in {hours} h {minutes} min",
+  "@Kcal_In_Hours_Minutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "Kcal_In_Minutes": "in {minutes} min",
+  "@Kcal_In_Minutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "Kcal_Signed_Out_Title": "Sign in to Kitsu",
+  "Kcal_Signed_Out_Body": "Connect your Kitsu account to see upcoming episodes from your Watching and Want to watch lists.",
+  "Kcal_Sign_In_Action": "Sign in",
+  "Kcal_Empty_Title": "No upcoming episodes",
+  "Kcal_Empty_Body": "None of your Kitsu Watching or Want to watch anime have an episode scheduled in the next 7 days.",
+  "Kcal_Filter_Empty": "No episodes in this list for the next 7 days.",
+  "Kcal_Show_All": "Show all",
+  "Kcal_Day_Empty": "No episodes airing on this day.",
+  "Kcal_Load_Error": "Couldn’t load your Kitsu calendar.",
+  "Kcal_Retry": "Retry",
+  "Kcal_Refresh": "Refresh",
+  "Kcal_Timezone": "Time zone",
+  "Kcal_Episode_Count": "{count, plural, =0{No episodes} =1{1 episode} other{{count} episodes}}",
+  "@Kcal_Episode_Count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
+}

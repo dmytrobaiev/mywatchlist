@@ -1,0 +1,135 @@
+{
+  "data": {
+    "currentProfile": {
+      "library": {
+        "all": {
+          "pageInfo": {
+            "hasNextPage": false,
+            "endCursor": null
+          },
+          "nodes": [
+            {
+              "id": "200101",
+              "status": "CURRENT",
+              "progress": 5,
+              "media": {
+                "__typename": "Anime",
+                "id": "46474",
+                "slug": "sousou-no-frieren",
+                "titles": {
+                  "canonical": "Sousou no Frieren",
+                  "romanized": "Sousou no Frieren",
+                  "translated": "Frieren: Beyond Journey's End",
+                  "original": "葬送のフリーレン"
+                },
+                "posterImage": null,
+                "status": "CURRENT",
+                "averageRating": 88.85,
+                "mappings": {
+                  "nodes": [
+                    {
+                      "externalSite": "MYANIMELIST_ANIME",
+                      "externalId": "52991"
+                    },
+                    {
+                      "externalSite": "ANILIST_ANIME",
+                      "externalId": "154587"
+                    }
+                  ]
+                },
+                "nextRelease": "2026-12-05T14:00:00Z",
+                "subtype": "TV",
+                "episodeCount": 28
+              }
+            },
+            {
+              "id": "200102",
+              "status": "CURRENT",
+              "progress": 2,
+              "media": {
+                "__typename": "Anime",
+                "id": "48100",
+                "slug": "dandadan",
+                "titles": {
+                  "canonical": "Dandadan",
+                  "romanized": "Dandadan",
+                  "translated": "DAN DA DAN",
+                  "original": "ダンダダン"
+                },
+                "posterImage": null,
+                "status": "CURRENT",
+                "averageRating": 84.2,
+                "mappings": {
+                  "nodes": [
+                    {
+                      "externalSite": "MYANIMELIST_ANIME",
+                      "externalId": "57334"
+                    }
+                  ]
+                },
+                "nextRelease": null,
+                "subtype": "TV",
+                "episodeCount": 12
+              }
+            },
+            {
+              "id": "200103",
+              "status": "PLANNED",
+              "progress": 0,
+              "media": {
+                "__typename": "Anime",
+                "id": "49201",
+                "slug": "witch-hat-atelier",
+                "titles": {
+                  "canonical": "Tongari Boushi no Atelier",
+                  "romanized": "Tongari Boushi no Atelier",
+                  "translated": "Witch Hat Atelier",
+                  "original": "とんがり帽子のアトリエ"
+                },
+                "posterImage": null,
+                "status": "UPCOMING",
+                "averageRating": null,
+                "mappings": {
+                  "nodes": []
+                },
+                "nextRelease": "2026-12-06T20:00:00Z",
+                "subtype": "TV",
+                "episodeCount": 12
+              }
+            },
+            {
+              "id": "200104",
+              "status": "CURRENT",
+              "progress": 10,
+              "media": {
+                "__typename": "Anime",
+                "id": "12",
+                "slug": "cowboy-bebop",
+                "titles": {
+                  "canonical": "Cowboy Bebop",
+                  "romanized": "Cowboy Bebop",
+                  "translated": "Cowboy Bebop",
+                  "original": "カウボーイビバップ"
+                },
+                "posterImage": null,
+                "status": "FINISHED",
+                "averageRating": 82.5,
+                "mappings": {
+                  "nodes": [
+                    {
+                      "externalSite": "MYANIMELIST_ANIME",
+                      "externalId": "1"
+                    }
+                  ]
+                },
+                "nextRelease": null,
+                "subtype": "TV",
+                "episodeCount": 26
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
