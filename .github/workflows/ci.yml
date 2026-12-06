@@ -68,5 +68,5 @@ jobs:
             if [ ! -x android/gradlew ]; then
               flutter build apk --debug
             fi
-            (cd android && ./gradlew testDebugUnitTest)
+            (cd android && ./gradlew :app:testDebugUnitTest)
           fi
