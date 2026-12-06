@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/mal_web/messages_screen.dart' show openMalMessages;
@@ -5,6 +7,7 @@ import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
 import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
 import 'package:mywatchlist/services/auth/mal_web_session.dart';
+import 'package:mywatchlist/services/notifications/mal_hub_poller.dart' show MalMessagesWatcher;
 import 'package:mywatchlist/utils/sidebar_extension.dart';
 import 'package:mywatchlist/widgets/mal_web/message_composer/message_markup_view.dart';
 import 'package:mywatchlist/widgets/forum/forum_common.dart';
@@ -53,11 +56,20 @@ Future<bool> confirmDeleteMessage(BuildContext context) async {
 /// One row of the inbox or the sent box, like a mail list: initials, name and date on the
 /// first line, subject, then the start of the body. Unread rows are bold with a dot.
 class MalMessageTile extends StatelessWidget {
-  const MalMessageTile({super.key, required this.message, this.onTap, this.onLongPress});
+  const MalMessageTile({
+    super.key,
+    required this.message,
+    this.onTap,
+    this.onLongPress,
+    this.watcher,
+  });
 
   final MalMessage message;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+
+  /// Optional watcher used to cancel the thread's system notification when opened.
+  final MalMessagesWatcher? watcher;
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +81,14 @@ class MalMessageTile extends StatelessWidget {
     final hasSubject = message.subject.trim().isNotEmpty;
     final subject = hasSubject ? message.subject : message.preview;
     return InkWell(
-      onTap: onTap,
+      onTap: onTap == null
+          ? null
+          : () {
+              if (unread) {
+                unawaited((watcher ?? MalMessagesWatcher.instance).cancelForMessage(message));
+              }
+              onTap!();
+            },
       onLongPress: onLongPress,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),

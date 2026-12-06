@@ -6,6 +6,7 @@ import 'package:mywatchlist/screens/mal_web/mal_web_form_errors.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_web_form_submitter.dart';
 import 'package:mywatchlist/services/auth/mal_web_session.dart';
+import 'package:mywatchlist/services/notifications/mal_hub_poller.dart' show MalMessagesWatcher;
 import 'package:mywatchlist/services/upload/image_upload.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/forum/forum_common.dart';
@@ -27,6 +28,7 @@ class MalMessageThreadScreen extends StatefulWidget {
     this.session,
     this.uploader,
     this.pickImage,
+    this.watcher,
   });
 
   final MalMessage message;
@@ -36,6 +38,9 @@ class MalMessageThreadScreen extends StatefulWidget {
   /// Photo upload and picker of the reply bar (tests give fakes).
   final ImageUploader? uploader;
   final MalImagePick? pickImage;
+
+  /// PM notification watcher used to cancel this thread's system notification when read.
+  final MalMessagesWatcher? watcher;
 
   @override
   State<MalMessageThreadScreen> createState() => _MalMessageThreadScreenState();
@@ -50,6 +55,7 @@ class _MalMessageThreadScreenState extends State<MalMessageThreadScreen> {
 
   MalMessagesApi get _api => widget.api ?? MalMessagesApi.instance;
   MalWebSession get _session => widget.session ?? _api.client.session;
+  MalMessagesWatcher get _watcher => widget.watcher ?? MalMessagesWatcher.instance;
 
   @override
   void initState() {
@@ -70,6 +76,10 @@ class _MalMessageThreadScreenState extends State<MalMessageThreadScreen> {
     });
     try {
       final thread = await _api.thread(widget.message);
+      unawaited(_watcher.cancelForMessage(
+        widget.message,
+        threadId: thread.threadId ?? thread.historyThreadId,
+      ));
       if (!mounted) return;
       final other = thread.counterpart.isNotEmpty ? thread.counterpart : widget.message.counterpart;
       _api.pictures.prefetch([other], known: {other: thread.avatarUrl ?? widget.message.avatarUrl});
@@ -115,6 +125,10 @@ class _MalMessageThreadScreenState extends State<MalMessageThreadScreen> {
     if (!await confirmDeleteMessage(context)) return;
     try {
       await _api.delete(widget.message);
+      unawaited(_watcher.cancelForMessage(
+        widget.message,
+        threadId: _thread?.threadId ?? _thread?.historyThreadId,
+      ));
       if (!mounted) return;
       showMessageSnack(context, S.current.Pm_Deleted);
       Navigator.of(context).pop(MessageThreadResult.deleted);
@@ -157,8 +171,8 @@ class _MalMessageThreadScreenState extends State<MalMessageThreadScreen> {
         actions: [
           PopupMenuButton<int>(
             onSelected: (v) {
-              if (v == 0) _delete();
-              if (v == 1) launchWebView(widget.message.url, context: context);
+              if (v == 0) unawaited(_delete());
+              if (v == 1) unawaited(launchWebView(widget.message.url, context: context));
             },
             itemBuilder: (context) => [
               PopupMenuItem(

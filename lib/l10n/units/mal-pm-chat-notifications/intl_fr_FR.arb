@@ -1,0 +1,14 @@
+{
+  "@@locale": "fr_FR",
+  "Pmn_Summary": "{count, plural, one{1 nouveau message} other{{count} nouveaux messages}}",
+  "@Pmn_Summary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Pmn_Session_Missing": "Session web MyAnimeList non connectée. Reconnectez-vous pour recevoir les notifications de messages privés.",
+  "Pmn_Session_Expired": "Session web MyAnimeList expirée. Reconnectez-vous pour continuer à recevoir les notifications de messages privés.",
+  "Pmn_Reconnect": "Reconnecter"
+}
