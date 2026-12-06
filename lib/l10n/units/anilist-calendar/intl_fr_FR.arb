@@ -1,0 +1,23 @@
+{
+  "@@locale": "fr_FR",
+  "Alc_Title": "Calendrier de diffusion",
+  "Alc_Filter_My_List": "Ma liste",
+  "Alc_Filter_All": "Tous",
+  "Alc_Today": "Aujourd’hui",
+  "Alc_Episode_Of_Total": "Ép. {episode} / {total}",
+  "Alc_Premiere": "Première",
+  "Alc_Finale": "Final",
+  "Alc_Aired": "Diffusé",
+  "Alc_In_Days_Hours": "dans {days} j {hours} h",
+  "Alc_In_Hours_Minutes": "dans {hours} h {minutes} min",
+  "Alc_In_Minutes": "dans {minutes} min",
+  "Alc_Day_Episodes": "{count, plural, =0{Aucun épisode} =1{1 épisode} other{{count} épisodes}}",
+  "Alc_Empty_Day": "Rien n’est diffusé ce jour-là",
+  "Alc_Empty_My_List_Day": "Aucun de vos animés en cours ou prévus n’est diffusé ce jour-là.",
+  "Alc_Empty_My_List_Week": "Aucun de vos animés en cours ou prévus n’est diffusé cette semaine.",
+  "Alc_Empty_Schedule": "Aucun épisode prévu cette semaine",
+  "Alc_Empty_Schedule_Desc": "Revenez plus tard pour les prochaines sorties AniList.",
+  "Alc_Show_All": "Tout afficher",
+  "Alc_Error_Title": "Impossible de charger le calendrier",
+  "Alc_Error_Desc": "Vérifiez votre connexion et réessayez."
+}

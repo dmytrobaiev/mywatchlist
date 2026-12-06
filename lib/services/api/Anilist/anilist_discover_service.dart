@@ -675,6 +675,14 @@ class AnilistAiring {
   const AnilistAiring({required this.media, required this.episode, required this.at});
 }
 
+/// One page of airing schedule entries.
+@immutable
+class AnilistAiringPage {
+  final List<AnilistAiring> items;
+  final bool hasNext;
+  const AnilistAiringPage(this.items, {required this.hasNext});
+}
+
 /// AniList's public reads: the lists behind the home and explore rows, search (titles,
 /// characters, staff, studios, users), the airing schedule and the forum.
 class AnilistDiscoverService {
@@ -1015,12 +1023,45 @@ class AnilistDiscoverService {
     );
   }
 
-  /// Episodes airing between [from] and [to], soonest first.
-  Future<List<AnilistAiring>> airing(DateTime from, DateTime to,
-      {int page = 1, int perPage = 50}) async {
+  @visibleForTesting
+  static AnilistAiringPage parseAiringPage(
+    Map<String, dynamic> data, {
+    String titleLang = 'ro',
+    bool adultAllowed = false,
+  }) {
+    final page = data['Page'];
+    if (page is! Map) return const AnilistAiringPage([], hasNext: false);
+    final rows = page['airingSchedules'];
+    final info = page['pageInfo'];
+    return AnilistAiringPage(
+      [
+        if (rows is List)
+          for (final r in rows)
+            if (r is Map && r['media'] is Map<String, dynamic> && r['airingAt'] is num)
+              if (adultAllowed || (r['media'] as Map)['isAdult'] != true)
+                AnilistAiring(
+                  media: AnilistMedia.fromJson(r['media'] as Map<String, dynamic>, titleLang: titleLang),
+                  episode: (r['episode'] as num?)?.toInt() ?? 0,
+                  at: DateTime.fromMillisecondsSinceEpoch((r['airingAt'] as num).toInt() * 1000,
+                      isUtc: true),
+                ),
+      ],
+      hasNext: info is Map && info['hasNextPage'] == true,
+    );
+  }
+
+  /// One page of episodes airing between [from] and [to], soonest first, with paging info.
+  Future<AnilistAiringPage> airingPage(
+    DateTime from,
+    DateTime to, {
+    int page = 1,
+    int perPage = 50,
+  }) async {
+    final adult = await adultAllowed();
     final data = await _gql.query('''
       query (\$page: Int, \$perPage: Int, \$from: Int, \$to: Int) {
         Page(page: \$page, perPage: \$perPage) {
+          pageInfo { hasNextPage }
           airingSchedules(airingAt_greater: \$from, airingAt_lesser: \$to, sort: TIME) {
             episode airingAt
             media { ${AnilistMedia.fields} }
@@ -1033,21 +1074,40 @@ class AnilistDiscoverService {
       'from': from.millisecondsSinceEpoch ~/ 1000,
       'to': to.millisecondsSinceEpoch ~/ 1000,
     });
-    final lang = _titleLang();
-    final rows = (data['Page'] as Map?)?['airingSchedules'];
-    final adult = await adultAllowed();
-    return [
-      if (rows is List)
-        for (final r in rows)
-          if (r is Map && r['media'] is Map<String, dynamic> && r['airingAt'] is num)
-            if (adult || (r['media'] as Map)['isAdult'] != true)
-              AnilistAiring(
-                media: AnilistMedia.fromJson(r['media'] as Map<String, dynamic>, titleLang: lang),
-                episode: (r['episode'] as num?)?.toInt() ?? 0,
-                at: DateTime.fromMillisecondsSinceEpoch((r['airingAt'] as num).toInt() * 1000,
-                    isUtc: true),
-              ),
-    ];
+    return parseAiringPage(data, titleLang: _titleLang(), adultAllowed: adult);
+  }
+
+  /// Episodes airing between [from] and [to], soonest first.
+  Future<List<AnilistAiring>> airing(DateTime from, DateTime to,
+          {int page = 1, int perPage = 50}) async =>
+      (await airingPage(from, to, page: page, perPage: perPage)).items;
+
+  /// Every episode airing between [from] and [to], paged across all pages reported by AniList
+  /// (capped at [maxPages]), deduplicated on `(media.id, episode, at)` and ordered soonest first.
+  Future<List<AnilistAiring>> airingRange(
+    DateTime from,
+    DateTime to, {
+    int perPage = 50,
+    int maxPages = 15,
+  }) async {
+    final out = <AnilistAiring>[];
+    final seen = <(int, int, int)>{};
+    for (var page = 1; page <= maxPages; page++) {
+      final batch = await airingPage(from, to, page: page, perPage: perPage);
+      for (final item in batch.items) {
+        if (seen.add((item.media.id, item.episode, item.at.millisecondsSinceEpoch))) {
+          out.add(item);
+        }
+      }
+      if (!batch.hasNext) break;
+    }
+    out.sort((a, b) {
+      final byTime = a.at.compareTo(b.at);
+      if (byTime != 0) return byTime;
+      final byId = a.media.id.compareTo(b.media.id);
+      return byId != 0 ? byId : a.episode.compareTo(b.episode);
+    });
+    return out;
   }
 
   /// Forum threads; [sort] is a `ThreadSort` value.

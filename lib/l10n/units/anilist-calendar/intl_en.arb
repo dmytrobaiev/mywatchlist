@@ -1,0 +1,67 @@
+{
+  "@@locale": "en",
+  "Alc_Title": "Airing schedule",
+  "Alc_Filter_My_List": "My list",
+  "Alc_Filter_All": "All",
+  "Alc_Today": "Today",
+  "Alc_Episode_Of_Total": "Ep {episode} / {total}",
+  "@Alc_Episode_Of_Total": {
+    "placeholders": {
+      "episode": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "Alc_Premiere": "Premiere",
+  "Alc_Finale": "Finale",
+  "Alc_Aired": "Aired",
+  "Alc_In_Days_Hours": "in {days} d {hours} h",
+  "@Alc_In_Days_Hours": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "Alc_In_Hours_Minutes": "in {hours} h {minutes} min",
+  "@Alc_In_Hours_Minutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "Alc_In_Minutes": "in {minutes} min",
+  "@Alc_In_Minutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "Alc_Day_Episodes": "{count, plural, =0{No episodes} =1{1 episode} other{{count} episodes}}",
+  "@Alc_Day_Episodes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Alc_Empty_Day": "Nothing airs on this day",
+  "Alc_Empty_My_List_Day": "None of your Watching or Planning anime air on this day.",
+  "Alc_Empty_My_List_Week": "None of your Watching or Planning anime air this week.",
+  "Alc_Empty_Schedule": "No episodes scheduled this week",
+  "Alc_Empty_Schedule_Desc": "Check back later for upcoming AniList releases.",
+  "Alc_Show_All": "Show all",
+  "Alc_Error_Title": "Couldn't load the schedule",
+  "Alc_Error_Desc": "Check your connection and try again."
+}
