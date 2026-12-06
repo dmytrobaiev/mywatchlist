@@ -13,7 +13,6 @@ import 'package:mywatchlist/screens/settings/notifications_settings.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_notifications_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart' show AnilistSocialUser;
-import 'package:mywatchlist/services/api/MAL/web/mal_notifications_api.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart' show MalWebSessionExpired;
 import 'package:mywatchlist/services/api/MAL/web/mal_web_store.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
