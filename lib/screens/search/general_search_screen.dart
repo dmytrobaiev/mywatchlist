@@ -29,6 +29,7 @@ import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart' show listGridDelegate, listGridPadding;
 
 import 'package:mywatchlist/widgets/common/select/select.dart' show SelectOption, labelOf;
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 import 'package:mywatchlist/widgets/MAL/search/filtermodal.dart';
 
 part 'search_active_filters.dart';

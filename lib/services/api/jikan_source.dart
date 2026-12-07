@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
@@ -20,19 +21,22 @@ enum DataSource {
 
 /// How long Tenrai stays muted after it did not answer (settings choices).
 enum JikanMuteDuration {
-  oneDay(Duration(days: 1)),
-  threeDays(Duration(days: 3)),
-  oneWeek(Duration(days: 7));
+  nextAppOpen(null),
+  oneHour(Duration(hours: 1)),
+  oneDay(Duration(days: 1));
 
   const JikanMuteDuration(this.duration);
 
-  final Duration duration;
+  /// Timed mute duration, or `null` for session-only ([nextAppOpen]).
+  final Duration? duration;
 
-  static const JikanMuteDuration fallback = JikanMuteDuration.oneDay;
+  static const JikanMuteDuration fallback = JikanMuteDuration.nextAppOpen;
 
   static JikanMuteDuration byName(String? name) =>
       values.where((d) => d.name == name).firstOrNull ?? fallback;
 }
+
+enum _ProbeOutcome { up, serverError, networkError }
 
 /// Which server answers the app's catalogue requests: ONE at a time, never both.
 ///
@@ -57,10 +61,14 @@ class JikanSource extends ChangeNotifier {
     this.readyTimeout = const Duration(seconds: 5),
     Future<bool> Function()? probe,
     http.Client? probeClient,
+    Future<bool> Function()? hasConnectivity,
+    Future<bool> Function()? internetReachable,
     DateTime Function()? now,
   })  : _tenrai = tenrai,
         _probe = probe,
         _probeClient = probeClient,
+        _hasConnectivityOverride = hasConnectivity,
+        _internetReachableOverride = internetReachable,
         _now = now ?? DateTime.now;
 
   /// The selector used by the app's [JikanClient.instance].
@@ -77,6 +85,10 @@ class JikanSource extends ChangeNotifier {
   /// The light request of the launch probe (a small, cached Tenrai answer).
   static final Uri probeUrl = Uri.parse('$tenraiBase/genres/anime?filter=demographics');
 
+  /// Lightweight reachability check used to distinguish offline devices from a
+  /// Tenrai-specific outage before muting Tenrai.
+  static final Uri reachabilityProbeUrl = Uri.parse('$jikanBase/health');
+
   /// Preference keys (device settings, not tracker-scoped).
   static const String mutedUntilKey = 'data_source_tenrai_muted_until_v1';
   static const String mutedSinceKey = 'data_source_tenrai_muted_since_v1';
@@ -85,6 +97,8 @@ class JikanSource extends ChangeNotifier {
   final TenraiClient? _tenrai;
   final Future<bool> Function()? _probe;
   final http.Client? _probeClient;
+  final Future<bool> Function()? _hasConnectivityOverride;
+  final Future<bool> Function()? _internetReachableOverride;
   final DateTime Function() _now;
 
   /// Longest wait for the probe's answer.
@@ -96,6 +110,7 @@ class JikanSource extends ChangeNotifier {
   SharedPreferences? _prefs;
   Completer<void>? _ready;
   DataSource _active = DataSource.tenrai;
+  bool _mutedForSession = false;
   DateTime? _mutedUntil;
   DateTime? _mutedSince;
   JikanMuteDuration _muteDuration = JikanMuteDuration.fallback;
@@ -112,10 +127,19 @@ class JikanSource extends ChangeNotifier {
   /// How long Tenrai stays muted after a failure.
   JikanMuteDuration get muteDuration => _muteDuration;
 
-  /// The date until which Tenrai is not asked (null when it is not muted).
-  DateTime? get tenraiMutedUntil => tenraiMuted ? _mutedUntil : null;
+  /// Current clock time (injectable in tests via `now:`).
+  DateTime get currentTime => _now();
+
+  /// True when Tenrai is muted for the remainder of this app session only.
+  bool get tenraiMutedForSession => _mutedForSession;
+
+  /// The date until which Tenrai is not asked (null when not muted or muted
+  /// only until the next app opening).
+  DateTime? get tenraiMutedUntil =>
+      !_mutedForSession && tenraiMuted ? _mutedUntil : null;
 
   bool get tenraiMuted {
+    if (_mutedForSession) return true;
     final until = _mutedUntil;
     return until != null && _now().isBefore(until);
   }
@@ -132,6 +156,7 @@ class JikanSource extends ChangeNotifier {
   /// started meanwhile wait through [ready].
   Future<void> start(SharedPreferences prefs) async {
     _prefs = prefs;
+    _mutedForSession = false;
     final ready = _ready = Completer<void>();
     try {
       _muteDuration = JikanMuteDuration.byName(prefs.getString(muteDurationKey));
@@ -149,7 +174,8 @@ class JikanSource extends ChangeNotifier {
   }
 
   /// Asks Tenrai again now (Settings > Data sources): an answer ends the mute
-  /// and makes Tenrai the source again; a failure mutes it again from now.
+  /// and makes Tenrai the source again; a verified Tenrai failure mutes it
+  /// again from now (offline devices do not mute Tenrai).
   Future<DataSource> testAgain() async {
     if (_probing) return _active;
     await _runProbe();
@@ -161,8 +187,18 @@ class JikanSource extends ChangeNotifier {
   /// its start. The source of the session does not change.
   Future<void> setMuteDuration(JikanMuteDuration duration) async {
     _muteDuration = duration;
-    final since = _mutedSince;
-    if (since != null && _mutedUntil != null) _mutedUntil = since.add(duration.duration);
+    if (tenraiMuted) {
+      final span = duration.duration;
+      if (span == null) {
+        _mutedForSession = true;
+        _mutedUntil = null;
+      } else {
+        final since = _mutedSince ?? _now();
+        _mutedForSession = false;
+        _mutedSince = since;
+        _mutedUntil = since.add(span);
+      }
+    }
     notifyListeners();
     final prefs = _prefs;
     if (prefs == null) return;
@@ -170,13 +206,29 @@ class JikanSource extends ChangeNotifier {
     await _saveMute();
   }
 
-  /// Tenrai failed at the network/5xx level: `jikan-edge` becomes the source
-  /// and Tenrai is muted (once, however many requests fail together).
-  void tenraiFailed() {
-    if (_active == DataSource.jikan) return;
+  /// Tenrai failed at the server/5xx level or failed while the device is known
+  /// to have working internet: `jikan-edge` becomes the source and Tenrai is
+  /// muted (once, however many requests fail together).
+  ///
+  /// When [verifiedOnline] is false, the failure is ignored so losing Wi-Fi /
+  /// mobile connectivity never mutes Tenrai.
+  void tenraiFailed({bool verifiedOnline = true}) {
+    if (!verifiedOnline) return;
+    if (_active == DataSource.jikan && tenraiMuted) return;
     _active = DataSource.jikan;
     _mute();
     notifyListeners();
+  }
+
+  /// Called when a direct Tenrai request fails with a transport/timeout error
+  /// (no `jikan-edge` fallback ran alongside it). Only mutes Tenrai if the
+  /// device has active connectivity and can reach the internet.
+  Future<bool> reportTenraiNetworkFailure() async {
+    if (_active == DataSource.jikan && tenraiMuted) return false;
+    final online = await _hasConnectivity() && await _isInternetReachable();
+    if (!online) return false;
+    tenraiFailed(verifiedOnline: true);
+    return true;
   }
 
   /// `jikan-edge` failed at the network level: Tenrai takes over unless it is
@@ -191,40 +243,121 @@ class JikanSource extends ChangeNotifier {
   Future<void> _runProbe() async {
     _probing = true;
     notifyListeners();
-    bool up;
     try {
-      up = await _askProbe().timeout(probeTimeout, onTimeout: () => false);
-    } catch (e) {
-      up = false;
-    }
-    _probing = false;
-    if (up) {
-      _active = DataSource.tenrai;
-      _mutedUntil = null;
-      _mutedSince = null;
-      unawaited(_saveMute());
-    } else {
-      _active = DataSource.jikan;
-      _mute();
+      final connected = await _hasConnectivity();
+      if (!connected) {
+        // Offline / no Wi-Fi or mobile data: keep Tenrai active and never mute.
+        if (!tenraiMuted) _active = DataSource.tenrai;
+        return;
+      }
+      final outcome = await _askProbeOutcome();
+      switch (outcome) {
+        case _ProbeOutcome.up:
+          _active = DataSource.tenrai;
+          _mutedForSession = false;
+          _mutedUntil = null;
+          _mutedSince = null;
+          unawaited(_saveMute());
+        case _ProbeOutcome.serverError:
+          _active = DataSource.jikan;
+          _mute();
+        case _ProbeOutcome.networkError:
+          // Only mute Tenrai on a transport error if the device can actually
+          // reach the internet; otherwise it's just offline/poor signal.
+          final online = await _hasConnectivity() && await _isInternetReachable();
+          if (online) {
+            _active = DataSource.jikan;
+            _mute();
+          } else if (!tenraiMuted) {
+            _active = DataSource.tenrai;
+          }
+      }
+    } finally {
+      _probing = false;
     }
   }
 
-  /// The probe's answer as a real `Future<bool>`.
-  Future<bool> _askProbe() async => await (_probe ?? _defaultProbe)();
+  Future<_ProbeOutcome> _askProbeOutcome() async {
+    final custom = _probe;
+    if (custom != null) {
+      try {
+        final up = await custom().timeout(probeTimeout);
+        return up ? _ProbeOutcome.up : _ProbeOutcome.serverError;
+      } on TimeoutException {
+        return _ProbeOutcome.networkError;
+      } catch (_) {
+        return _ProbeOutcome.networkError;
+      }
+    }
+    try {
+      final client = _probeClient;
+      final response = await (client != null ? client.get(probeUrl) : http.get(probeUrl))
+          .timeout(probeTimeout);
+      return response.statusCode < 500
+          ? _ProbeOutcome.up
+          : _ProbeOutcome.serverError;
+    } on TimeoutException {
+      return _ProbeOutcome.networkError;
+    } catch (_) {
+      return _ProbeOutcome.networkError;
+    }
+  }
 
-  /// One light Tenrai request: any answer below 500 (a 429 too) means Tenrai
-  /// is up.
-  Future<bool> _defaultProbe() async {
-    final client = _probeClient;
-    final response = await (client != null ? client.get(probeUrl) : http.get(probeUrl))
-        .timeout(probeTimeout);
-    return response.statusCode < 500;
+  Future<bool> _hasConnectivity() async {
+    final override = _hasConnectivityOverride;
+    if (override != null) {
+      try {
+        return await override();
+      } catch (_) {
+        return false;
+      }
+    }
+    try {
+      final results = await Connectivity()
+          .checkConnectivity()
+          .timeout(const Duration(seconds: 2));
+      return results.any((r) => r != ConnectivityResult.none);
+    } catch (_) {
+      // Plugin unavailable (e.g. unit tests) — treat as connected.
+      return true;
+    }
+  }
+
+  Future<bool> _isInternetReachable() async {
+    final override = _internetReachableOverride;
+    if (override != null) {
+      try {
+        return await override();
+      } catch (_) {
+        return false;
+      }
+    }
+    // When unit tests supply a custom probe callback without an explicit
+    // reachability check, preserve deterministic offline-free test behaviour.
+    if (_probe != null) return true;
+    try {
+      final client = _probeClient;
+      final response = await (client != null
+              ? client.get(reachabilityProbeUrl)
+              : http.get(reachabilityProbeUrl))
+          .timeout(probeTimeout);
+      return response.statusCode < 500;
+    } catch (_) {
+      return false;
+    }
   }
 
   void _mute() {
     final now = _now();
     _mutedSince = now;
-    _mutedUntil = now.add(_muteDuration.duration);
+    final span = _muteDuration.duration;
+    if (span == null) {
+      _mutedForSession = true;
+      _mutedUntil = null;
+    } else {
+      _mutedForSession = false;
+      _mutedUntil = now.add(span);
+    }
     unawaited(_saveMute());
   }
 
@@ -234,7 +367,7 @@ class JikanSource extends ChangeNotifier {
     try {
       final until = _mutedUntil;
       final since = _mutedSince;
-      if (until == null || since == null) {
+      if (_mutedForSession || until == null || since == null) {
         await prefs.remove(mutedUntilKey);
         await prefs.remove(mutedSinceKey);
       } else {

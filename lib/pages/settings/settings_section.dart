@@ -132,12 +132,23 @@ extension SettingsSectionInfo on SettingsSection {
   }
 }
 
-/// "Tenrai muted until 30 Nov 2026" for [source] (date in the app language), null when Tenrai
-/// is not muted.
+/// Mute status text for [source]: "Tenrai muted until next app opening" for
+/// session mutes, "Tenrai muted until ..." with time for 1-hour / 1-day mutes,
+/// or null when Tenrai is not muted.
 String? jikanMutedText(JikanSource source) {
+  if (source.tenraiMutedForSession) {
+    return S.current.Dss_Muted_Next_Open;
+  }
   final until = source.tenraiMutedUntil;
   if (until == null) return null;
-  return S.current.Dss_Muted_Until(DateFormat.yMMMd(Intl.getCurrentLocale()).format(until));
+  final locale = Intl.getCurrentLocale();
+  final now = source.currentTime;
+  final sameDay =
+      until.year == now.year && until.month == now.month && until.day == now.day;
+  final formatted = sameDay
+      ? DateFormat.jm(locale).format(until)
+      : DateFormat.MMMd(locale).add_jm().format(until);
+  return S.current.Dss_Muted_Until(formatted);
 }
 
 /// The data source line of the hub: "Jikan · Tenrai muted until 30 Nov 2026", or the active

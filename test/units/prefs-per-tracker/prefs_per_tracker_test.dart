@@ -530,7 +530,7 @@ void main() {
         locale: const Locale('en'),
       );
       expect(find.text('Settings for Simkl'), findsOneWidget);
-      expect(find.text('Simkl'), findsOneWidget);
+      expect(find.text('Simkl'), findsNothing);
       expect(find.text('App-wide · Shared across all trackers.'), findsOneWidget);
 
       await _pumpPage(
@@ -588,13 +588,15 @@ void main() {
       );
       expect(find.text('Settings for AniList'), findsOneWidget);
       expect(find.text('Saved separately for AniList'), findsOneWidget);
-      expect(find.text('App-wide'), findsWidgets);
+      expect(find.text('App-wide'), findsNothing);
+      expect(find.text('AniList'), findsNothing);
 
       // Switching tracker updates the settings hub header live.
       await UserManager.instance.setCurrentTracker(AccountType.kitsu);
       await tester.pumpAndSettle();
       expect(find.text('Settings for Kitsu'), findsOneWidget);
       expect(find.text('Saved separately for Kitsu'), findsOneWidget);
+      expect(find.text('Kitsu'), findsNothing);
 
       // French translations on SettingsPage.
       await _pumpPage(
@@ -605,7 +607,7 @@ void main() {
       );
       expect(find.text('Réglages pour Kitsu'), findsOneWidget);
       expect(find.text('Enregistré séparément pour Kitsu'), findsOneWidget);
-      expect(find.text('Global'), findsWidgets);
+      expect(find.text('Global'), findsNothing);
     });
   });
 }

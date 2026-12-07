@@ -7,6 +7,7 @@ import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart';
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 
 /// Converts Tenrai's `/anime/{id}/stacks` or `/manga/{id}/stacks` list response
 /// into [InterestStack] items (metadata fallback when `MwlApi` HTML is unavailable).
@@ -111,7 +112,7 @@ class InterestStacksAllBodyState extends State<InterestStacksAllBody> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return loadingCenter();
+    if (_loading) return const SkeletonStackList();
     return InterestStackContentList(
       horizPadding: 0,
       interestStacks: _stacks ?? widget.initialStacks,

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/cache/response_cache.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
@@ -14,9 +15,16 @@ class MalForumApi {
   static const String _forumEndPoint = Constants.malforumEndPoint;
 
   /// Get forum boards/categories list.
-  Future<Categories?> getForumBoards() async {
+  Future<Categories?> getForumBoards({bool forceRefresh = false}) async {
     try {
-      final response = await MalApi.authorizedGet('$_forumEndPoint/boards');
+      final url = '$_forumEndPoint/boards';
+      final response = await ResponseCache.instance.fetchHttp(
+        key: 'forum:boards',
+        url: Uri.parse(url),
+        freshTtl: const Duration(minutes: 15),
+        forceRefresh: forceRefresh,
+        networkFetch: (_) => MalApi.authorizedGet(url),
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body) as Map<String, dynamic>;
@@ -41,6 +49,7 @@ class MalForumApi {
     int offset = 0,
     String sort = 'recent',
     bool fromHtml = false,
+    bool forceRefresh = false,
   }) async {
     // HTML fallback path
     if (fromHtml) {
@@ -70,7 +79,13 @@ class MalForumApi {
       final uri = Uri.parse('$_forumEndPoint/topics')
           .replace(queryParameters: queryParams);
 
-      final response = await MalApi.authorizedGet(uri.toString());
+      final response = await ResponseCache.instance.fetchHttp(
+        key: 'forum:topics:${uri.toString()}',
+        url: uri,
+        freshTtl: const Duration(minutes: 2),
+        forceRefresh: forceRefresh,
+        networkFetch: (_) => MalApi.authorizedGet(uri.toString()),
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body) as Map<String, dynamic>;
@@ -87,12 +102,19 @@ class MalForumApi {
     int topicId, {
     int limit = 14,
     int offset = 0,
+    bool forceRefresh = false,
   }) async {
     try {
       final url =
           '$_forumEndPoint/topic/$topicId?limit=$limit&offset=$offset';
 
-      final response = await MalApi.authorizedGet(url);
+      final response = await ResponseCache.instance.fetchHttp(
+        key: 'forum:topic:$topicId:$limit:$offset',
+        url: Uri.parse(url),
+        freshTtl: const Duration(minutes: 2),
+        forceRefresh: forceRefresh,
+        networkFetch: (_) => MalApi.authorizedGet(url),
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body) as Map<String, dynamic>;

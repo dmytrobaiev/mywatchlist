@@ -11,7 +11,10 @@
       }
     }
   },
+  "Dss_Muted_Next_Open": "Tenrai muted until next app opening",
   "Dss_Mute_Duration": "Mute Tenrai for",
+  "Dss_Next_App_Open": "Next app opening",
+  "Dss_One_Hour": "1 hour",
   "Dss_One_Day": "1 day",
   "Dss_Three_Days": "3 days",
   "Dss_One_Week": "1 week",

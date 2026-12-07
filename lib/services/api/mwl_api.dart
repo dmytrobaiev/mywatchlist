@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:mwl_api/handlers/environment.dart';
 import 'package:mwl_commons/mwl_commons.dart' hide Constants, ContentType;
 
+import 'package:mywatchlist/cache/response_cache.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
 
@@ -136,7 +137,8 @@ class MwlApi {
   // HTTP helpers
   // ---------------------------------------------------------------------------
 
-  /// GET request routed through the preferred backend server.
+  /// GET request routed through the preferred backend server, backed by the
+  /// two-tier [ResponseCache] so revisited pages load instantly across restarts.
   Future<dynamic> httpGet(
     String endpoint, {
     bool fromCache = true,
@@ -148,7 +150,14 @@ class MwlApi {
     final url =
         '${buildEndpointUrl(server, endpoint)}${separator}fromCache=$fromCache&ttlHours=$ttlHours';
 
-    final response = await MalConnect.retryGet(url, {}).timeout(timeout);
+    final freshTtl = Duration(minutes: (ttlHours * 15).clamp(10, 60));
+    final response = await ResponseCache.instance.fetchHttp(
+      key: 'mwl:$endpoint',
+      url: Uri.parse(url),
+      freshTtl: freshTtl,
+      forceRefresh: !fromCache,
+      networkFetch: (_) => MalConnect.retryGet(url, {}).timeout(timeout),
+    );
     if (response.statusCode == 200 && response.body.isNotEmpty) {
       return decodeJson(response.body);
     }

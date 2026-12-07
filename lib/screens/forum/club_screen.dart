@@ -20,6 +20,7 @@ import 'package:mywatchlist/widgets/common/share_builder.dart';
 import 'package:mywatchlist/widgets/forum/club_html_webview.dart';
 import 'package:mywatchlist/widgets/forum/club_tiles.dart';
 import 'package:mywatchlist/widgets/forum/forum_common.dart';
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 
 /// A MyAnimeList club: description, comments, forum, staff, members and what it is about.
 class ClubScreen extends StatefulWidget {
@@ -175,10 +176,7 @@ class _ClubScreenState extends State<ClubScreen> {
       body: NestedScrollView(
         headerSliverBuilder: (context, innerBoxIsScrolled) => [_appBar(sections)],
         body: _loading
-            ? const SingleChildScrollView(
-                physics: NeverScrollableScrollPhysics(),
-                child: ForumSkeleton(count: 6, round: true),
-              )
+            ? const SkeletonDetailPage(hasTabs: true, heroWidth: 84, heroHeight: 84)
             : TabBarView(
                 children: [for (final section in sections) _KeepAlive(child: section.build())],
               ),

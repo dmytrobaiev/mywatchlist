@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:mywatchlist/cache/response_cache.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
@@ -85,13 +86,57 @@ class MalApi {
 
   AccountType selectedAcc = AccountType.none;
 
+  static String _cacheUserScope() {
+    ResponseCache.ensureSessionHooks();
+    try {
+      final user = UserMalV2.instance;
+      if (user.accessToken != null && user.accessToken!.isNotEmpty) {
+        final name = user.username;
+        if (name != null && name.isNotEmpty) return name.toLowerCase();
+        return 'auth';
+      }
+    } catch (_) {}
+    return 'anon';
+  }
+
+  static Future<http.Response> _cachedGet(
+    String url, {
+    required String cacheKey,
+    required Duration freshTtl,
+    Duration staleTtl = const Duration(hours: 24),
+    bool forceRefresh = false,
+    bool allowStaleOnError = true,
+  }) {
+    ResponseCache.ensureSessionHooks();
+    return ResponseCache.instance.fetchHttp(
+      key: cacheKey,
+      url: Uri.parse(url),
+      freshTtl: freshTtl,
+      staleTtl: staleTtl,
+      forceRefresh: forceRefresh,
+      allowStaleOnError: allowStaleOnError,
+      networkFetch: (_) => _get(url),
+    );
+  }
+
+  static void invalidateDetailCache(String category, int id) {
+    final scope = _cacheUserScope();
+    unawaited(ResponseCache.instance.invalidatePrefix('mal:$scope:$category:$id'));
+  }
+
   // Get anime details - GET /anime/{anime_id}
-  Future<MalAnime> getAnimeDetails(int animeId) async {
+  Future<MalAnime> getAnimeDetails(int animeId, {bool forceRefresh = false}) async {
     final fields = animeDetailFields;
 
     final url = '$animeEndPoint/$animeId?fields=$fields';
+    final scope = _cacheUserScope();
 
-    final response = await _get(url);
+    final response = await _cachedGet(
+      url,
+      cacheKey: 'mal:$scope:anime:$animeId',
+      freshTtl: const Duration(minutes: 3),
+      forceRefresh: forceRefresh,
+    );
 
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
@@ -111,12 +156,18 @@ class MalApi {
   static const String mangaDetailFields = Constants.malMangaFields;
 
   // Get manga details - GET /manga/{manga_id}
-  Future<MalAnime> getMangaDetails(int mangaId) async {
+  Future<MalAnime> getMangaDetails(int mangaId, {bool forceRefresh = false}) async {
     final fields = mangaDetailFields;
 
     final url = '$mangaEndPoint/$mangaId?fields=$fields';
+    final scope = _cacheUserScope();
 
-    final response = await _get(url);
+    final response = await _cachedGet(
+      url,
+      cacheKey: 'mal:$scope:manga:$mangaId',
+      freshTtl: const Duration(minutes: 3),
+      forceRefresh: forceRefresh,
+    );
 
     if (response.statusCode == 200) {
       final data = json.decode(response.body) as Map<String, dynamic>;
@@ -129,7 +180,10 @@ class MalApi {
 
   // Search anime - GET /anime
   Future<SearchResult> searchAnimeResult(String query,
-      {int limit = 100, int offset = 0, List<String>? fields}) async {
+      {int limit = 100,
+      int offset = 0,
+      List<String>? fields,
+      bool forceRefresh = false}) async {
     final encodedQuery = Uri.encodeQueryComponent(query);
     String url = '$animeEndPoint?q=$encodedQuery&limit=$limit&offset=$offset';
 
@@ -140,7 +194,13 @@ class MalApi {
       url += "&fields=${Constants.malDefaultAnimeListFields}";
     }
 
-    final response = await _get(url);
+    final response = await _cachedGet(
+      url,
+      cacheKey: 'mal:search:anime:$url',
+      freshTtl: const Duration(minutes: 5),
+      forceRefresh: forceRefresh,
+      allowStaleOnError: false,
+    );
 
     if (response.statusCode == 200) {
       final fullResponse = json.decode(response.body) as Map<String, dynamic>;
@@ -159,7 +219,10 @@ class MalApi {
 
   // Search manga - GET /manga
   Future<SearchResult> searchMangaResult(String query,
-      {int limit = 100, int offset = 0, List<String>? fields}) async {
+      {int limit = 100,
+      int offset = 0,
+      List<String>? fields,
+      bool forceRefresh = false}) async {
     final encodedQuery = Uri.encodeQueryComponent(query);
     String url = '$mangaEndPoint?q=$encodedQuery&limit=$limit&offset=$offset';
 
@@ -171,7 +234,13 @@ class MalApi {
           "&fields=id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity,num_list_users,num_scoring_users,nsfw,media_type,status,genres,my_list_status,num_volumes,num_chapters";
     }
 
-    final response = await _get(url);
+    final response = await _cachedGet(
+      url,
+      cacheKey: 'mal:search:manga:$url',
+      freshTtl: const Duration(minutes: 5),
+      forceRefresh: forceRefresh,
+      allowStaleOnError: false,
+    );
 
     if (response.statusCode == 200) {
       final fullResponse = json.decode(response.body) as Map<String, dynamic>;
@@ -195,6 +264,7 @@ class MalApi {
     int offset = 0,
     String category = "anime",
     List<String>? fields,
+    bool forceRefresh = false,
   }) async {
     // MAL answers 400 to ranking_type=ona: Jikan (Tenrai when it is down) serves it.
     if (category == "anime" && rankingType == RankingType.ONA) {
@@ -220,7 +290,12 @@ class MalApi {
       url += "&fields=${Constants.malDefaultAnimeListFields}";
     }
 
-    final response = await _get(url);
+    final response = await _cachedGet(
+      url,
+      cacheKey: 'mal:ranking:${_cacheUserScope()}:$url',
+      freshTtl: const Duration(minutes: 15),
+      forceRefresh: forceRefresh,
+    );
 
     if (response.statusCode == 200) {
       final fullResponse = json.decode(response.body) as Map<String, dynamic>;
@@ -277,6 +352,7 @@ class MalApi {
     int limit = 100,
     int offset = 0,
     List<String>? fields,
+    bool forceRefresh = false,
   }) async {
     String season = getSeasonName(seasonType).toLowerCase();
     String sortValue = sortMap[sortType] ?? 'anime_score';
@@ -290,7 +366,12 @@ class MalApi {
       url += "&fields=${Constants.malDefaultAnimeListFields}";
     }
 
-    final response = await _get(url);
+    final response = await _cachedGet(
+      url,
+      cacheKey: 'mal:seasonal:${_cacheUserScope()}:$url',
+      freshTtl: const Duration(minutes: 15),
+      forceRefresh: forceRefresh,
+    );
 
     if (response.statusCode == 200) {
       final fullResponse = json.decode(response.body) as Map<String, dynamic>;
@@ -468,6 +549,7 @@ class MalApi {
         ));
 
     if (response.statusCode == 200) {
+      invalidateDetailCache('anime', animeId);
       final responseData = json.decode(response.body) as Map<String, dynamic>;
       if (kDebugMode) {
         print('List status updated successfully: $responseData');
@@ -535,6 +617,7 @@ class MalApi {
       if (kDebugMode) {
         print('Manga list status updated successfully: $responseData');
       }
+      invalidateDetailCache('manga', mangaId);
       return manga_status.MyMangaListStatus.fromJson(responseData);
     } else {
       throw Exception(
@@ -559,20 +642,23 @@ class MalApi {
     String? comments,
     String? startDate,
     String? finishDate,
-  }) =>
-      _saveListStatus('$animeEndPoint/$animeId/my_list_status', {
-        'status': status,
-        'is_rewatching': isRewatching,
-        'score': score,
-        'num_watched_episodes': numWatchedEpisodes,
-        'priority': priority,
-        'num_times_rewatched': numTimesRewatched,
-        'rewatch_value': rewatchValue,
-        'tags': tags,
-        'comments': comments,
-        'start_date': startDate,
-        'finish_date': finishDate,
-      });
+  }) async {
+    final result = await _saveListStatus('$animeEndPoint/$animeId/my_list_status', {
+      'status': status,
+      'is_rewatching': isRewatching,
+      'score': score,
+      'num_watched_episodes': numWatchedEpisodes,
+      'priority': priority,
+      'num_times_rewatched': numTimesRewatched,
+      'rewatch_value': rewatchValue,
+      'tags': tags,
+      'comments': comments,
+      'start_date': startDate,
+      'finish_date': finishDate,
+    });
+    invalidateDetailCache('anime', animeId);
+    return result;
+  }
 
   /// Manga counterpart of [saveAnimeListStatus].
   Future<MyListStatus> saveMangaListStatus({
@@ -589,21 +675,24 @@ class MalApi {
     String? comments,
     String? startDate,
     String? finishDate,
-  }) =>
-      _saveListStatus('$mangaEndPoint/$mangaId/my_list_status', {
-        'status': status,
-        'is_rereading': isRereading,
-        'score': score,
-        'num_volumes_read': numVolumesRead,
-        'num_chapters_read': numChaptersRead,
-        'priority': priority,
-        'num_times_reread': numTimesReread,
-        'reread_value': rereadValue,
-        'tags': tags,
-        'comments': comments,
-        'start_date': startDate,
-        'finish_date': finishDate,
-      });
+  }) async {
+    final result = await _saveListStatus('$mangaEndPoint/$mangaId/my_list_status', {
+      'status': status,
+      'is_rereading': isRereading,
+      'score': score,
+      'num_volumes_read': numVolumesRead,
+      'num_chapters_read': numChaptersRead,
+      'priority': priority,
+      'num_times_reread': numTimesReread,
+      'reread_value': rereadValue,
+      'tags': tags,
+      'comments': comments,
+      'start_date': startDate,
+      'finish_date': finishDate,
+    });
+    invalidateDetailCache('manga', mangaId);
+    return result;
+  }
 
   /// Form body of a list update: only the fields that were given.
   @visibleForTesting
@@ -640,6 +729,7 @@ class MalApi {
       throw Exception(
           'Failed to delete anime from list: ${response.statusCode}');
     }
+    invalidateDetailCache('anime', animeId);
   }
 
   // Delete manga from list - DELETE /manga/{manga_id}/my_list_status
@@ -654,6 +744,7 @@ class MalApi {
       throw Exception(
           'Failed to delete manga from list: ${response.statusCode}');
     }
+    invalidateDetailCache('manga', mangaId);
   }
 
   // Utility methods

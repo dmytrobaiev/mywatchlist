@@ -171,6 +171,7 @@ class HttpConnect {
     String path, {
     bool tenrai = true,
   }) async {
+    var tenraiTransportFailed = false;
     if (tenrai) {
       final probe = _acquireTenraiSlot();
       if (probe != null) {
@@ -182,10 +183,13 @@ class HttpConnect {
           }
           _markTenraiDown();
         } on TimeoutException {
+          tenraiTransportFailed = true;
           _markTenraiDown();
         } on SocketException {
+          tenraiTransportFailed = true;
           _markTenraiDown();
         } on http.ClientException {
+          tenraiTransportFailed = true;
           _markTenraiDown();
         } finally {
           if (probe) _tenraiProbing = false;
@@ -193,7 +197,13 @@ class HttpConnect {
       }
     }
 
-    return _jikanEdgeGetChecked(path, rethrowTransport: !tenrai);
+    final fallback = await _jikanEdgeGetChecked(path, rethrowTransport: !tenrai);
+    // If both Tenrai and jikan-edge failed with transport errors, the device is
+    // likely offline — do not keep Tenrai open-circuit for 5 minutes.
+    if (tenraiTransportFailed && fallback == null && _jikanDownUntil != null) {
+      _tenraiDownUntil = null;
+    }
+    return fallback;
   }
 
   static Future<Map<String, dynamic>?> _jikanEdgeGetChecked(

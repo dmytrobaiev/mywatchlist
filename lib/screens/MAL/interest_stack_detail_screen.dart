@@ -30,23 +30,29 @@ import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 const double stackCoverWidth = 100;
 const double stackCoverHeight = 150;
 
-/// MyAnimeList writes stack dates in English ("Oct 27 2026, 1:37 AM"). Reads one (a leading
-/// "Created"/"Updated" is ignored) and writes it in [locale]; anything unreadable comes back as is.
+/// MyAnimeList writes stack dates in English ("Oct 27 2026, 1:37 AM") or relative
+/// phrases ("Updated Yesterday, 10:05 AM"). Strips any leading "Created"/"Updated"
+/// label, formats absolute dates in [locale], and returns relative/unreadable dates
+/// without duplicating the prefix.
 @visibleForTesting
 String formatStackDate(String raw, String locale) {
-  final trimmed = raw.trim();
-  final iso = DateTime.tryParse(trimmed);
+  final cleaned = raw
+      .trim()
+      .replaceFirst(RegExp(r'^(?:Created|Updated)\s*:?\s*', caseSensitive: false), '')
+      .trim();
+  if (cleaned.isEmpty) return '';
+  final iso = DateTime.tryParse(cleaned);
   if (iso != null) {
     try {
       return DateFormat.yMMMd(locale).format(iso.toLocal());
     } on Object {
-      return trimmed;
+      return cleaned;
     }
   }
-  final match = _stackDate.firstMatch(trimmed);
-  if (match == null) return trimmed;
+  final match = _stackDate.firstMatch(cleaned);
+  if (match == null) return cleaned;
   final month = _months.indexOf(match.group(1)!.toLowerCase()) + 1;
-  if (month == 0) return raw.trim();
+  if (month == 0) return cleaned;
   final day = int.parse(match.group(2)!);
   final year = int.parse(match.group(3)!);
   final hourText = match.group(4);
@@ -56,7 +62,7 @@ String formatStackDate(String raw, String locale) {
     if (match.group(6)!.toUpperCase() == 'PM') hour += 12;
     return DateFormat.yMMMd(locale).add_jm().format(DateTime(year, month, day, hour, int.parse(match.group(5)!)));
   } on Object {
-    return raw.trim();
+    return cleaned;
   }
 }
 
@@ -117,9 +123,21 @@ Map<String, dynamic>? stackDetailFromTenrai(Map<String, dynamic> data) {
 class InterestStackDetailScreen extends StatefulWidget {
   final InterestStack stack;
 
+  /// Optional test overrides for the MwlApi & Tenrai loaders and grace timeout.
+  @visibleForTesting
+  final Future<Map<String, dynamic>?> Function(int stackId, {bool fromCache})?
+      mwlLoader;
+  @visibleForTesting
+  final Future<Map<String, dynamic>?> Function(int stackId)? tenraiLoader;
+  @visibleForTesting
+  final Duration mwlGraceTimeout;
+
   const InterestStackDetailScreen({
     super.key,
     required this.stack,
+    this.mwlLoader,
+    this.tenraiLoader,
+    this.mwlGraceTimeout = const Duration(seconds: 4),
   });
 
   @override
@@ -140,68 +158,106 @@ class _InterestStackDetailScreenState extends State<InterestStackDetailScreen> {
     _fetchDetail();
   }
 
-  Future<void> _fetchDetail() async {
+  Future<Map<String, dynamic>?> _loadMwl(int stackId, {required bool fromCache}) {
+    final override = widget.mwlLoader;
+    if (override != null) return override(stackId, fromCache: fromCache);
+    return MwlApi.i.getInterestStackDetail(stackId, fromCache: fromCache);
+  }
+
+  Future<Map<String, dynamic>?> _loadTenrai(int stackId) async {
+    final override = widget.tenraiLoader;
+    if (override != null) return override(stackId);
+    final res = await TenraiApi().getStackById(stackId);
+    return stackDetailFromTenrai(res.entry);
+  }
+
+  /// Launches MwlApi (complete data: tabs, updatedAt, scores, members, genres)
+  /// and Tenrai (`/stacks/{id}`, fast fallback) in parallel, keeping the
+  /// skeleton visible for up to [InterestStackDetailScreen.mwlGraceTimeout] so
+  /// normal loads reveal complete data in one clean transition with zero jump.
+  Future<void> _fetchDetail({bool forceRefresh = false}) async {
     final stackId = _extractStackId(widget.stack.url);
     if (stackId == null) {
       if (mounted) setState(() => _isLoading = false);
       return;
     }
 
-    // Primary: Tenrai `/stacks/{id}` (single fast call with all entry covers).
-    Map<String, dynamic>? tenraiData;
-    try {
-      final res = await TenraiApi().getStackById(stackId);
-      tenraiData = stackDetailFromTenrai(res.entry);
-    } catch (e) {
-      debugPrint('Tenrai stack $stackId failed, falling back to MwlApi: $e');
+    Object? mwlError;
+    var mwlTimedOut = false;
+    final mwlFuture = _loadMwl(stackId, fromCache: !forceRefresh).catchError((Object e) {
+      mwlError = e;
+      return null;
+    });
+
+    final tenraiFuture = _loadTenrai(stackId).catchError((Object e) {
+      debugPrint('Tenrai stack $stackId failed: $e');
+      return null;
+    });
+
+    // Give MwlApi a bounded grace window so we don't flash partial Tenrai cards
+    // and then jump when tabs/scores/genres arrive a moment later.
+    final mwlData = await mwlFuture.timeout(
+      widget.mwlGraceTimeout,
+      onTimeout: () {
+        mwlTimedOut = true;
+        return null;
+      },
+    );
+
+    if (!mounted) return;
+    if (mwlData != null) {
+      setState(() {
+        _detailedData = mwlData;
+        _isLoading = false;
+      });
+      return;
     }
 
+    // MwlApi failed or exceeded grace window: fall back to Tenrai immediately.
+    final tenraiData = await tenraiFuture;
+    if (!mounted) return;
     if (tenraiData != null) {
-      if (!mounted) return;
       setState(() {
         _detailedData = tenraiData;
         _isLoading = false;
       });
-      // Non-blocking enrichment for MAL sidebar tabs (Similar & MyAnimeList stacks)
-      // and entry scores/genres/members if MwlApi responds.
-      unawaited(_enrichFromMwl(stackId));
+      if (mwlTimedOut) {
+        unawaited(mwlFuture.then(_mergeMwl));
+      }
       return;
     }
 
-    // Fallback: MwlApi (MAL HTML).
-    try {
-      final data = await MwlApi.i.getInterestStackDetail(stackId);
-      if (mounted) {
+    // Tenrai also failed: if MwlApi was still running, wait for it to finish.
+    if (mwlTimedOut) {
+      final lateMwl = await mwlFuture;
+      if (!mounted) return;
+      if (lateMwl != null) {
         setState(() {
-          _detailedData = data;
+          _detailedData = lateMwl;
           _isLoading = false;
         });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.toString();
-          _isLoading = false;
-        });
+        return;
       }
     }
+
+    setState(() {
+      _error = mwlError?.toString() ?? 'Failed to load stack';
+      _isLoading = false;
+    });
   }
 
-  Future<void> _enrichFromMwl(int stackId) async {
-    try {
-      final htmlData = await MwlApi.i.getInterestStackDetail(stackId);
-      if (!mounted || htmlData == null || _detailedData == null) return;
-      final similar = htmlData['similarStacks'];
-      final malStacks = htmlData['myAnimeListStacks'];
-      final updatedAt = htmlData['updatedAt'];
-      final htmlItems = htmlData['items'];
-      final merged = Map<String, dynamic>.from(_detailedData!);
-      if (similar is List && similar.isNotEmpty) merged['similarStacks'] = similar;
-      if (malStacks is List && malStacks.isNotEmpty) merged['myAnimeListStacks'] = malStacks;
-      if (updatedAt is String && updatedAt.trim().isNotEmpty) merged['updatedAt'] = updatedAt;
-      if (htmlItems is List && htmlItems.isNotEmpty) merged['items'] = htmlItems;
-      setState(() => _detailedData = merged);
-    } catch (_) {}
+  void _mergeMwl(Map<String, dynamic>? htmlData) {
+    if (!mounted || htmlData == null || _detailedData == null) return;
+    final similar = htmlData['similarStacks'];
+    final malStacks = htmlData['myAnimeListStacks'];
+    final updatedAt = htmlData['updatedAt'];
+    final htmlItems = htmlData['items'];
+    final merged = Map<String, dynamic>.from(_detailedData!);
+    if (similar is List && similar.isNotEmpty) merged['similarStacks'] = similar;
+    if (malStacks is List && malStacks.isNotEmpty) merged['myAnimeListStacks'] = malStacks;
+    if (updatedAt is String && updatedAt.trim().isNotEmpty) merged['updatedAt'] = updatedAt;
+    if (htmlItems is List && htmlItems.isNotEmpty) merged['items'] = htmlItems;
+    setState(() => _detailedData = merged);
   }
 
   int? _extractStackId(String? url) {
@@ -531,8 +587,16 @@ class _InterestStackDetailScreenState extends State<InterestStackDetailScreen> {
   // --- Shell for loading shimmer ---
 
   Widget _buildShell(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final placeholder = scheme.surfaceContainerHighest;
+    final placeholder = AppColors.of(context).shimmerBase;
+    Widget bone(double width, double height, {double radius = 4}) => Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            color: placeholder,
+            borderRadius: BorderRadius.circular(radius),
+          ),
+        );
+
     return SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -546,131 +610,74 @@ class _InterestStackDetailScreenState extends State<InterestStackDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        height: 22,
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: placeholder,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
+                      bone(double.infinity, 22),
                       const SizedBox(height: 8),
-                      Container(
-                        height: 22,
-                        width: 140,
-                        decoration: BoxDecoration(
-                          color: placeholder,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
+                      bone(150, 22),
                       const SizedBox(height: 12),
-                      Container(
-                        height: 14,
-                        width: 110,
-                        decoration: BoxDecoration(
-                          color: placeholder,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
+                      bone(110, 14),
                       const SizedBox(height: 8),
-                      Container(
-                        height: 12,
-                        width: 160,
-                        decoration: BoxDecoration(
-                          color: placeholder,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
+                      bone(190, 12),
+                      const SizedBox(height: 6),
+                      bone(80, 12),
                     ],
                   ),
                 ),
                 const SizedBox(width: 14),
-                Container(
-                  width: 108,
-                  height: 152,
-                  decoration: BoxDecoration(
-                    color: placeholder,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
+                bone(108, 152, radius: 10),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               children: [
-                Container(
-                  height: 16,
-                  width: 64,
-                  decoration: BoxDecoration(
-                    color: placeholder,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
+                bone(56, 15),
                 const SizedBox(width: 24),
-                Container(
-                  height: 16,
-                  width: 84,
-                  decoration: BoxDecoration(
-                    color: placeholder,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
+                bone(92, 15),
+                const SizedBox(width: 24),
+                bone(116, 15),
               ],
             ),
           ),
           const Divider(height: 1),
           Expanded(
             child: ListView.builder(
+              physics: const NeverScrollableScrollPhysics(),
               itemCount: 5,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               itemBuilder: (_, __) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: stackCoverWidth,
-                      height: stackCoverHeight,
-                      decoration: BoxDecoration(
-                        color: placeholder,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
+                    bone(stackCoverWidth, stackCoverHeight, radius: 8),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            height: 14,
-                            width: 96,
-                            decoration: BoxDecoration(
-                              color: placeholder,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
+                          bone(92, 13),
                           const SizedBox(height: 8),
-                          Container(
-                            height: 18,
-                            width: double.infinity,
-                            decoration: BoxDecoration(
-                              color: placeholder,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
+                          bone(double.infinity, 17),
+                          const SizedBox(height: 6),
+                          bone(150, 17),
                           const SizedBox(height: 8),
-                          Container(
-                            height: 14,
-                            width: 120,
-                            decoration: BoxDecoration(
-                              color: placeholder,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
+                          bone(160, 13),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              bone(64, 22, radius: 6),
+                              const SizedBox(width: 6),
+                              bone(72, 22, radius: 6),
+                            ],
                           ),
                         ],
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: bone(24, 24, radius: 12),
                     ),
                   ],
                 ),
@@ -702,7 +709,7 @@ class _InterestStackDetailScreenState extends State<InterestStackDetailScreen> {
                 _isLoading = true;
                 _error = null;
               });
-              _fetchDetail();
+              _fetchDetail(forceRefresh: true);
             },
             child: Text(S.current.Social_Retry),
           ),
@@ -849,6 +856,7 @@ class StackEntryTile extends StatelessWidget {
   final String category;
 
   const StackEntryTile({
+    super.key,
     required this.item,
     required this.category,
   });

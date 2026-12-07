@@ -20,6 +20,7 @@ import 'package:mywatchlist/screens/search/search_history.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_detail_supplement.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
@@ -29,6 +30,7 @@ import 'package:mywatchlist/widgets/MAL/content/media_platforms.dart' show Sched
 import 'package:mywatchlist/widgets/MAL/content/synopsis_widget.dart';
 import 'package:mywatchlist/widgets/common/slivers.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 
 /// Anime / manga detail page (MyAnimeList data): collapsing header, tab bar
@@ -127,9 +129,9 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
   // ---- Loading -----------------------------------------------------------
 
-  void _load() {
-    _loadMal();
-    _loadHtml();
+  void _load({bool forceRefresh = false}) {
+    _loadMal(forceRefresh: forceRefresh);
+    _loadHtml(forceRefresh: forceRefresh);
     if (_data.isAnime) {
       _loadVideos();
       _loadScheduleLinks();
@@ -138,14 +140,14 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
   void _retry() {
     setState(() => _data = _data.copyWith(state: DetailLoadState.loading));
-    _load();
+    _load(forceRefresh: true);
   }
 
-  Future<void> _loadMal() async {
+  Future<void> _loadMal({bool forceRefresh = false}) async {
     try {
       final content = _data.isManga
-          ? await MalApi().getMangaDetails(_id)
-          : await MalApi().getAnimeDetails(_id);
+          ? await MalApi().getMangaDetails(_id, forceRefresh: forceRefresh)
+          : await MalApi().getAnimeDetails(_id, forceRefresh: forceRefresh);
       if (!mounted) return;
       _data = _data.copyWith(content: content, state: DetailLoadState.loaded);
       _recordVisit(Anime(
@@ -168,15 +170,54 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     _refreshSections();
   }
 
-  Future<void> _loadHtml() async {
+  /// Primary: Tenrai `/{anime|manga}/{id}/full` (+ cast/staff via JikanClient
+  /// + ResponseCache), with MwlApi HTML scrape only as fallback. Interest stacks
+  /// cover-fans load lazily from `MwlApi.getInterestStacksForContent`.
+  Future<void> _loadHtml({bool forceRefresh = false}) async {
     try {
-      final html = await MwlApi.i.getAnimeDetailedHtml(widget.category, _id);
+      final supplement = await TenraiDetailSupplement.fetch(
+        category: widget.category,
+        id: _id,
+        forceRefresh: forceRefresh,
+      );
+      if (!mounted) return;
+      if (supplement != null) {
+        _data = _data.copyWith(html: supplement);
+        _refreshSections();
+        unawaited(_loadInterestStacks(forceRefresh: forceRefresh));
+        return;
+      }
+    } catch (e) {
+      debugPrint('Tenrai detail supplement for $_id failed, falling back to MwlApi: $e');
+    }
+
+    try {
+      final html = await MwlApi.i.getAnimeDetailedHtml(
+        widget.category,
+        _id,
+        fromCache: !forceRefresh,
+      );
       if (!mounted || html == null) return;
       _data = _data.copyWith(html: html);
       _refreshSections();
     } catch (e) {
       debugPrint('Error loading HTML details for $_id: $e');
     }
+  }
+
+  Future<void> _loadInterestStacks({bool forceRefresh = false}) async {
+    try {
+      final stacks = await MwlApi.i.getInterestStacksForContent(
+        category: widget.category,
+        categoryId: _id,
+        fromCache: !forceRefresh,
+      );
+      if (!mounted || stacks.isEmpty) return;
+      final merged = Map<String, dynamic>.from(_data.html ?? const {});
+      merged['interestStacks'] = [for (final s in stacks) s.toJson()];
+      _data = _data.copyWith(html: merged);
+      _refreshSections();
+    } catch (_) {}
   }
 
   Future<void> _loadScheduleLinks() async {
@@ -355,7 +396,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   Future<void> _toggleEdit() async {
     if (!mounted || !_data.hasContent) return;
     if (_showContentEdit) {
-      Navigator.of(context).maybePop();
+      await Navigator.of(context).maybePop();
       return;
     }
     setState(() => _showContentEdit = true);
@@ -400,7 +441,6 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   }
 
   SliverAppBar _appBar(BuildContext context) {
-    final theme = Theme.of(context);
     return SliverAppBar(
       pinned: true,
       expandedHeight: DetailHeader.extentFor(_data),
@@ -408,19 +448,14 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       title: DetailCollapsedTitle(title: _title),
       flexibleSpace: FlexibleSpaceBar(
         collapseMode: CollapseMode.pin,
-        background: ShimmerConditionally(
-          showShimmer: _data.state == DetailLoadState.loading,
-          baseColor: theme.scaffoldBackgroundColor,
-          highlightColor: theme.scaffoldBackgroundColor.withValues(alpha: .3),
-          child: DetailHeader(
-            data: _data,
-            title: _title,
-            titleLang: _titleLang,
-            onTitleLangChanged: (lang) => setState(() => _titleLang = lang),
-            onMoreInfo: _data.hasContent
-                ? () => showMoreInfoModal(context, _data)
-                : null,
-          ),
+        background: DetailHeader(
+          data: _data,
+          title: _title,
+          titleLang: _titleLang,
+          onTitleLangChanged: (lang) => setState(() => _titleLang = lang),
+          onMoreInfo: _data.hasContent
+              ? () => showMoreInfoModal(context, _data)
+              : null,
         ),
       ),
       bottom: _tabBar(),
@@ -434,7 +469,22 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
         preferredSize: const Size(double.infinity, DetailHeader.tabBarHeight),
         child: _data.state == DetailLoadState.failed
             ? const SizedBox.shrink()
-            : const ShimmerColor(SizedBox.shrink()),
+            : const ShimmerColor(
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Row(
+                    children: [
+                      SkeletonLine(width: 68, height: 14),
+                      SizedBox(width: 24),
+                      SkeletonLine(width: 60, height: 14),
+                      SizedBox(width: 24),
+                      SkeletonLine(width: 78, height: 14),
+                      SizedBox(width: 24),
+                      SkeletonLine(width: 58, height: 14),
+                    ],
+                  ),
+                ),
+              ),
       );
     }
     return TabBar(

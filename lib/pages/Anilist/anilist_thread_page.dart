@@ -12,7 +12,8 @@ import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_thread_composer.dart'
     show anilistCategoryName;
 import 'package:mywatchlist/widgets/forum/forum_common.dart'
-    show ForumMessage, ForumSkeleton, ForumStatChip;
+    show ForumMessage, ForumStatChip;
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 
 /// Opens the AniList forum thread [id]; [commentId] (links to
 /// `/forum/thread/<id>/comment/<commentId>`) is highlighted once its page is loaded (AniList
@@ -257,7 +258,7 @@ class _AnilistThreadPageState extends State<AnilistThreadPage> {
                   title: anilistErrorText(_error!),
                   onRetry: _load,
                 )
-              : const ForumSkeleton(count: 6, round: true, rowHeight: 88))
+              : const SkeletonDetailPage(hasTabs: false, heroWidth: 52, heroHeight: 52))
           : _content(context, thread, canReply),
     );
   }

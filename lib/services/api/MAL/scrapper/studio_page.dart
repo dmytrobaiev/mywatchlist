@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html;
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/cache/response_cache.dart';
 
 /// The kinds of anime the studio page groups, as MAL's tabs do.
 enum StudioAnimeType { tv, ona, ova, movie, other }
@@ -216,10 +217,15 @@ class StudioPages {
 
   static Future<StudioPage> _fetch(int id) async {
     final url = Uri.https('myanimelist.net', '/anime/producer/$id');
-    final response = await http.get(url, headers: const {
-      'User-Agent': _userAgent,
-      'Accept-Language': 'en-US,en;q=0.9',
-    }).timeout(const Duration(seconds: 15));
+    final response = await ResponseCache.instance.fetchHttp(
+      key: 'scraper:studio:$id',
+      url: url,
+      freshTtl: const Duration(minutes: 15),
+      networkFetch: (_) => http.get(url, headers: const {
+        'User-Agent': _userAgent,
+        'Accept-Language': 'en-US,en;q=0.9',
+      }).timeout(const Duration(seconds: 15)),
+    );
     if (response.statusCode != 200) {
       throw http.ClientException('MAL answered ${response.statusCode}', url);
     }

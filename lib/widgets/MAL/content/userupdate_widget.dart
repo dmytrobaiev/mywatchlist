@@ -13,6 +13,7 @@ import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
 import 'package:mywatchlist/widgets/MAL/review/user_link.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 
 /// Latest list updates of other users for one title: a two-row horizontal grid of cards
 /// (avatar, name, progress ring, score, age, status). A tap on a card opens the quick user
@@ -282,24 +283,53 @@ class UserUpdatesGrid extends StatelessWidget {
         itemCount: users.length,
         itemBuilder: (context, index) {
           final update = users[index];
-          return ShimmerConditionally(
-            showShimmer: update == null,
-            child: SizedBox(
-              width: 120,
-              child: Card(
-                child: update == null
-                    ? const SizedBox()
-                    : _UpdateCard(
-                        update: update,
-                        category: category,
-                        totalEpisodes: totalEpisodes,
-                        totalChapters: totalChapters,
-                        totalVolumes: totalVolumes,
-                      ),
-              ),
+          return SizedBox(
+            width: 120,
+            child: Card(
+              child: update == null
+                  ? const _UpdateSkeletonCard()
+                  : _UpdateCard(
+                      update: update,
+                      category: category,
+                      totalEpisodes: totalEpisodes,
+                      totalChapters: totalChapters,
+                      totalVolumes: totalVolumes,
+                    ),
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _UpdateSkeletonCard extends StatelessWidget {
+  const _UpdateSkeletonCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return ShimmerColor(
+      Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(
+          children: [
+            const SkeletonCircle(size: 40),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  SkeletonLine(width: 110, height: 12),
+                  SizedBox(height: 6),
+                  SkeletonLine(width: 75, height: 10),
+                  SizedBox(height: 6),
+                  SkeletonPill(width: 60, height: 16),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

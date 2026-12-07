@@ -7,7 +7,8 @@ import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/Anilist/people/anilist_people_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumMessage, ForumSkeleton;
+import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumMessage;
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 
 /// Opens the AniList studio [id] in the app.
 Future<void> openAnilistStudio(BuildContext context, int id) =>
@@ -84,7 +85,7 @@ class _AnilistStudioPageState extends State<AnilistStudioPage> {
                 title: anilistErrorText(_error!),
                 onRetry: _load,
               )
-            : const ForumSkeleton(count: 6),
+            : const SkeletonDetailPage(hasTabs: false),
       );
     }
     return Scaffold(

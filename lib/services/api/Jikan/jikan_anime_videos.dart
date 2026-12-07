@@ -74,12 +74,14 @@ class Trailer {
   final String? url;
   final String? embedUrl;
   final TrailerImages? images;
+  final DateTime? publishedAt;
 
   Trailer({
     this.youtubeId,
     this.url,
     this.embedUrl,
     this.images,
+    this.publishedAt,
   });
 
   factory Trailer.fromFlat({String? videoUrl, String? imageUrl}) {
@@ -109,11 +111,13 @@ class Trailer {
     final flatImg = jikanStr(
       json['imageUrl'] ?? json['image_url'] ?? json['thumbnailUrl'] ?? json['thumbnail_url'] ?? json['thumbnail'],
     );
+    final rawPublished = jikanStr(json['published_at'] ?? json['publishedAt']);
     return Trailer(
       youtubeId: jikanStr(json['youtubeId'] ?? json['youtube_id']) ??
           jikanYoutubeId(embedUrl ?? url),
       url: url,
       embedUrl: embedUrl,
+      publishedAt: rawPublished != null ? DateTime.tryParse(rawPublished) : null,
       images: rawImages != null
           ? TrailerImages.fromJson(rawImages)
           : (flatImg != null

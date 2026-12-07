@@ -181,7 +181,7 @@ class TenraiApi {
     try {
       return await run();
     } on TenraiUnavailable {
-      src.tenraiFailed();
+      await src.reportTenraiNetworkFailure();
       rethrow;
     }
   }

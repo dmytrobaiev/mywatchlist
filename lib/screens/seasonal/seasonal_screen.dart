@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/explore/explore_widgets.dart';
 import 'package:mywatchlist/screens/seasonal/season_utils.dart';
@@ -10,7 +11,7 @@ import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
-import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -472,32 +473,24 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
     ];
   }
 
-  /// Placeholders in the layout the season will be shown in.
+  /// Placeholders in the layout the season will be shown in (single shimmer layer).
   Widget _skeleton() {
-    final shimmer = ShimmerColor(
-      DecoratedBox(
-        decoration: BoxDecoration(
-            color: AppColors.of(context).shimmerBase, borderRadius: BorderRadius.circular(10)),
-      ),
-    );
-    if (!_settings.display.isGrid) {
-      final subType = _settings.display.subType;
-      return SliverFixedExtentList.builder(
-        itemExtent: listRowExtent(subType),
-        itemCount: 6,
-        itemBuilder: (context, _) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          child: shimmer,
+    final display = _settings.display;
+    if (!display.isGrid) {
+      return SliverToBoxAdapter(
+        child: SkeletonMediaList(
+          itemCount: 6,
+          compact: display.subType == DisplaySubType.compact,
+          shrinkWrap: true,
         ),
       );
     }
-    final display = _settings.display;
-    return SliverPadding(
-      padding: listGridPadding(display.subType, top: 8),
-      sliver: SliverGrid.builder(
-        gridDelegate: listGridDelegate(display),
+    return SliverToBoxAdapter(
+      child: SkeletonMediaGrid(
         itemCount: 9,
-        itemBuilder: (context, _) => shimmer,
+        crossAxisCount: display.gridColumns,
+        padding: listGridPadding(display.subType, top: 8),
+        shrinkWrap: true,
       ),
     );
   }

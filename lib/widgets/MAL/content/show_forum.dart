@@ -9,6 +9,7 @@ import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart'
     show formatJikanDisplayDate;
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
 /// Latest forum topics of a title: Jikan `forum`, else MyAnimeList's forum
@@ -307,24 +308,27 @@ class _ShowAnimeForumState extends State<ShowAnimeForum>
       formatJikanDisplayDate(dateStr, Localizations.localeOf(context).toString());
 
   Widget _buildLoadingState() {
+    final base = AppColors.of(context).shimmerBase;
+    final cardColor = Theme.of(context).colorScheme.surfaceContainerLow;
     return SizedBox(
       height: 310,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 15),
-        child: ShimmerColor(
-          Column(
-            children: List.generate(
-              3,
-              (index) => Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: SizedBox(
-                  height: 96,
-                  child: Card(
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Padding(
+        child: Column(
+          children: List.generate(
+            3,
+            (index) => Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: SizedBox(
+                height: 96,
+                child: Card(
+                  elevation: 0,
+                  color: cardColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: ShimmerColor(
+                    Padding(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 12),
                       child: Column(
@@ -332,19 +336,19 @@ class _ShowAnimeForumState extends State<ShowAnimeForum>
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Container(
-                            height: 16,
+                            height: 15,
                             width: double.infinity,
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.onSurface,
+                              color: base,
                               borderRadius: BorderRadius.circular(4),
                             ),
                           ),
                           const SizedBox(height: 6),
                           Container(
-                            height: 14,
+                            height: 13,
                             width: 200,
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.onSurface,
+                              color: base,
                               borderRadius: BorderRadius.circular(4),
                             ),
                           ),
@@ -352,19 +356,19 @@ class _ShowAnimeForumState extends State<ShowAnimeForum>
                           Row(
                             children: [
                               Container(
-                                height: 12,
+                                height: 11,
                                 width: 120,
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.onSurface,
+                                  color: base,
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                               ),
                               const Spacer(),
                               Container(
-                                height: 12,
+                                height: 11,
                                 width: 40,
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.onSurface,
+                                  color: base,
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                               ),

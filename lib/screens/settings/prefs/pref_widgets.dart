@@ -13,40 +13,6 @@ import 'package:mywatchlist/widgets/common/select/select.dart';
 /// and tiles that read one field of the preferences contract and write it back through
 /// its group event (UI only, no storage).
 
-/// Compact pill badge used in settings headers to distinguish active-tracker vs app-wide scope.
-class TrackerScopeChip extends StatelessWidget {
-  final String label;
-  final bool emphasized;
-
-  const TrackerScopeChip({
-    super.key,
-    required this.label,
-    this.emphasized = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: emphasized ? colors.primaryContainer : colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-        child: Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: emphasized ? colors.onPrimaryContainer : colors.onSurfaceVariant,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Banner shown at the top of tracker-scoped settings pages identifying which tracker is
 /// currently being edited. Follows [UserManager.instance] live; renders nothing when no
 /// tracker is active (`AccountType.none`).
@@ -217,15 +183,12 @@ class PrefGroup extends StatelessWidget {
   final String title;
   final String? description;
 
-  /// Optional badge shown beside [title] (for example, marking an app-wide group).
-  final String? badge;
   final List<Widget> children;
 
   const PrefGroup({
     super.key,
     required this.title,
     this.description,
-    this.badge,
     required this.children,
   });
 
@@ -238,20 +201,13 @@ class PrefGroup extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(28, 20, 16, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: theme.textTheme.labelLarge
-                        ?.copyWith(color: colors.primary, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-              if (badge != null) TrackerScopeChip(label: badge!),
-            ],
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: theme.textTheme.labelLarge
+                  ?.copyWith(color: colors.primary, fontWeight: FontWeight.w600),
+            ),
           ),
         ),
         if (description != null)

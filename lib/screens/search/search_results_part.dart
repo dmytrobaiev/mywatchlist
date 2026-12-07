@@ -12,10 +12,10 @@ extension _SearchBody on _GeneralSearchScreenState {
           onFillQuery: _fillFrom,
         );
       case SearchStage.started:
-        return const Align(
-          alignment: Alignment.topCenter,
-          child: Padding(padding: EdgeInsets.only(top: 60), child: CircularProgressIndicator()),
-        );
+        final isGrid = SearchCategory.isMedia(_category) && _display.isGrid;
+        return isGrid
+            ? SkeletonMediaGrid(crossAxisCount: _display.gridColumns)
+            : const SkeletonMediaList();
       case SearchStage.loaded:
         final page = _page!;
         if (page.category == SearchCategory.all && _tabController != null) return _buildAllView(page);

@@ -223,8 +223,33 @@ void main() {
 
       final appImages = tester.widgetList<AppImage>(find.byType(AppImage)).toList();
       expect(appImages, hasLength(2));
-      expect(appImages[0].url, 'https://img.youtube.com/vi/dQw4w9WgXcQ/sddefault.jpg');
-      expect(appImages[1].url, 'https://img.youtube.com/vi/abc123XYZ99/hqdefault.jpg');
+      // VideosWidget orders promos oldest -> newest (undated newest-first lists are reversed)
+      // and uses BoxFit.fitHeight matching AnimePictures.
+      expect(appImages[0].url, 'https://img.youtube.com/vi/abc123XYZ99/hqdefault.jpg');
+      expect(appImages[1].url, 'https://img.youtube.com/vi/dQw4w9WgXcQ/sddefault.jpg');
+      expect(appImages[0].fit, BoxFit.fitHeight);
+      expect(appImages[1].fit, BoxFit.fitHeight);
+    });
+
+    test('VideoTile.orderOldestFirst sorts by publishedAt asc, then sortOrder asc, else reverses', () {
+      final dated = [
+        VideoTile('New', 'v2', 'u2', publishedAt: DateTime.utc(2025, 5, 1)),
+        VideoTile('Old', 'v1', 'u1', publishedAt: DateTime.utc(2024, 1, 1)),
+      ];
+      expect(VideoTile.orderOldestFirst(dated).map((t) => t.title).toList(), ['Old', 'New']);
+
+      final byId = [
+        VideoTile('Ep 12', 'v12', 'u12', sortOrder: 12),
+        VideoTile('Ep 1', 'v1', 'u1', sortOrder: 1),
+      ];
+      expect(VideoTile.orderOldestFirst(byId).map((t) => t.title).toList(), ['Ep 1', 'Ep 12']);
+
+      final undated = [
+        VideoTile('PV 3', 'v3', 'u3'),
+        VideoTile('PV 2', 'v2', 'u2'),
+        VideoTile('PV 1', 'v1', 'u1'),
+      ];
+      expect(VideoTile.orderOldestFirst(undated).map((t) => t.title).toList(), ['PV 1', 'PV 2', 'PV 3']);
     });
   });
 

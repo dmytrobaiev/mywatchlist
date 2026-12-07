@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
+import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
@@ -446,55 +448,68 @@ class _Message extends StatelessWidget {
   }
 }
 
-/// Grey placeholders while the section loads (no animation per row).
+/// Shimmering placeholders while the section loads (single shared shimmer layer).
 class _Skeleton extends StatelessWidget {
   final ListDisplay display;
   const _Skeleton({required this.display});
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
+    final color = AppColors.of(context).shimmerBase;
     Widget box(double? w, double h, double r) => Container(
           width: w,
           height: h,
           decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(r)),
         );
     if (display.isGrid) {
-      return GridView.builder(
-        padding: listGridPadding(display.subType, top: 8),
-        physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: listGridDelegate(display),
-        itemCount: 12,
-        itemBuilder: (_, __) => box(null, display.gridHeight, 10),
+      return ShimmerColor(
+        GridView.builder(
+          padding: listGridPadding(display.subType, top: 8),
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: listGridDelegate(display),
+          itemCount: 12,
+          itemBuilder: (_, __) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: box(double.infinity, display.gridHeight, 10)),
+              const SizedBox(height: 6),
+              box(double.infinity, 12, 4),
+              const SizedBox(height: 4),
+              box(64, 10, 4),
+            ],
+          ),
+        ),
       );
     }
     final compact = display.subType == DisplaySubType.compact;
-    return ListView.builder(
-      physics: const NeverScrollableScrollPhysics(),
-      itemExtent: anilistRowExtent(compact: compact),
-      itemCount: 10,
-      itemBuilder: (_, __) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        child: Row(
-          children: [
-            box(compact ? 50 : 72, compact ? 70 : 104, 8),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  box(double.infinity, 12, 4),
-                  const SizedBox(height: 8),
-                  box(140, 10, 4),
-                  if (!compact) ...[
-                    const SizedBox(height: 18),
-                    box(double.infinity, 4, 2),
+    return ShimmerColor(
+      ListView.builder(
+        physics: const NeverScrollableScrollPhysics(),
+        itemExtent: anilistRowExtent(compact: compact),
+        itemCount: 10,
+        itemBuilder: (_, __) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            children: [
+              box(compact ? 50 : 72, compact ? 70 : 104, 8),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    box(double.infinity, 12, 4),
+                    const SizedBox(height: 8),
+                    box(140, 10, 4),
+                    if (!compact) ...[
+                      const SizedBox(height: 18),
+                      box(double.infinity, 4, 2),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

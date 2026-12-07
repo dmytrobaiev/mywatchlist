@@ -36,19 +36,51 @@ void main() {
       expect(rig.tenraiServer.requests.single.toString(), 'https://api.tenrai.org/v1/anime/1/full');
     });
 
-    test('Tenrai fails the probe: Jikan only, Tenrai muted one day and saved', () async {
+    test('Tenrai fails the probe: Jikan only, Tenrai muted for session by default (not persisted)',
+        () async {
       final rig = SourceRig(probe: false);
       final prefs = await _prefs();
       await rig.source.start(prefs);
       expect(rig.source.active, DataSource.jikan);
-      expect(rig.source.tenraiMutedUntil, rig.clock.add(const Duration(days: 1)));
+      expect(rig.source.muteDuration, JikanMuteDuration.nextAppOpen);
+      expect(rig.source.tenraiMuted, isTrue);
+      expect(rig.source.tenraiMutedForSession, isTrue);
+      expect(rig.source.tenraiMutedUntil, isNull);
       await Future<void>.delayed(Duration.zero);
-      expect(DateTime.parse(prefs.getString(JikanSource.mutedUntilKey)!),
-          rig.clock.add(const Duration(days: 1)));
+      expect(prefs.getString(JikanSource.mutedUntilKey), isNull);
 
       final response = await rig.get('/anime/1/full');
       expect(response.body, contains('"jikan"'));
       expect(rig.tenraiServer.requests, isEmpty);
+
+      // Next app opening probes Tenrai again and recovers.
+      final nextOpen = SourceRig(probe: true);
+      await nextOpen.source.start(prefs);
+      expect(nextOpen.probe.calls, 1);
+      expect(nextOpen.source.active, DataSource.tenrai);
+      expect(nextOpen.source.tenraiMuted, isFalse);
+    });
+
+    test('offline device at launch never mutes Tenrai', () async {
+      final rig = SourceRig(
+        probe: false,
+        hasConnectivity: () async => false,
+      );
+      await rig.source.start(await _prefs());
+      expect(rig.probe.calls, 0, reason: 'offline launch skips probe');
+      expect(rig.source.active, DataSource.tenrai);
+      expect(rig.source.tenraiMuted, isFalse);
+    });
+
+    test('network error on probe while internet is unreachable never mutes Tenrai', () async {
+      final rig = SourceRig(
+        probe: null,
+        hasConnectivity: () async => true,
+        internetReachable: () async => false,
+      );
+      await rig.source.start(await _prefs());
+      expect(rig.source.active, DataSource.tenrai);
+      expect(rig.source.tenraiMuted, isFalse);
     });
 
     test('a probe that times out or throws selects Jikan', () async {
@@ -144,13 +176,43 @@ void main() {
       expect(response.body, contains('"jikan"'));
       expect(rig.source.active, DataSource.jikan);
       expect(rig.source.tenraiMuted, isTrue);
+      expect(rig.source.tenraiMutedForSession, isTrue);
       expect(rig.inFlight.max, 1, reason: 'never both servers at once');
       await Future<void>.delayed(Duration.zero);
-      expect(prefs.getString(JikanSource.mutedUntilKey), isNotNull);
+      expect(prefs.getString(JikanSource.mutedUntilKey), isNull);
 
       await rig.get('/anime/1/characters');
       expect(rig.tenraiServer.requests, hasLength(1));
       expect(rig.client.isUnreachable, isFalse);
+    });
+
+    test('both Tenrai and Jikan refused (offline): throws without muting Tenrai', () async {
+      final rig = SourceRig(tenrai: ServerMode.refused, jikan: ServerMode.refused);
+      await rig.source.start(await _prefs());
+      expect(rig.source.active, DataSource.tenrai);
+
+      await expectLater(rig.get('/anime/1/full'), throwsA(isA<JikanUnavailable>()));
+      expect(rig.source.tenraiMuted, isFalse);
+      expect(rig.source.active, DataSource.tenrai);
+    });
+
+    test('reportTenraiNetworkFailure mutes only when online', () async {
+      final offline = SourceRig(
+        probe: true,
+        hasConnectivity: () async => false,
+      );
+      await offline.source.start(await _prefs());
+      expect(await offline.source.reportTenraiNetworkFailure(), isFalse);
+      expect(offline.source.tenraiMuted, isFalse);
+
+      final online = SourceRig(
+        probe: true,
+        hasConnectivity: () async => true,
+        internetReachable: () async => true,
+      );
+      await online.source.start(await _prefs());
+      expect(await online.source.reportTenraiNetworkFailure(), isTrue);
+      expect(online.source.tenraiMuted, isTrue);
     });
 
     test('a silent Tenrai: Jikan only after the Tenrai timeout, never in parallel', () async {
@@ -200,9 +262,9 @@ void main() {
 
     test('Jikan down while Tenrai is no longer muted: Tenrai takes over', () async {
       final rig = SourceRig(probe: false, jikan: ServerMode.refused);
-      await rig.source.start(await _prefs({JikanSource.muteDurationKey: 'oneWeek'}));
-      rig.clock = rig.clock.add(const Duration(days: 2));
-      await rig.source.setMuteDuration(JikanMuteDuration.oneDay);
+      await rig.source.start(await _prefs({JikanSource.muteDurationKey: 'oneDay'}));
+      rig.clock = rig.clock.add(const Duration(hours: 2));
+      await rig.source.setMuteDuration(JikanMuteDuration.oneHour);
       expect(rig.source.tenraiMuted, isFalse);
       expect(rig.source.active, DataSource.jikan);
       final response = await rig.get('/anime/1/full');
@@ -236,7 +298,7 @@ void main() {
   group('settings', () {
     test('Test again: Tenrai answers -> unmuted and saved; fails -> muted again from now', () async {
       final rig = SourceRig(probe: false);
-      final prefs = await _prefs();
+      final prefs = await _prefs({JikanSource.muteDurationKey: 'oneDay'});
       await rig.source.start(prefs);
       expect(rig.source.active, DataSource.jikan);
 
@@ -258,21 +320,32 @@ void main() {
       final rig = SourceRig(probe: true);
       final prefs = await _prefs();
       await rig.source.start(prefs);
-      await rig.source.setMuteDuration(JikanMuteDuration.oneWeek);
-      expect(prefs.getString(JikanSource.muteDurationKey), 'oneWeek');
+      await rig.source.setMuteDuration(JikanMuteDuration.oneHour);
+      expect(prefs.getString(JikanSource.muteDurationKey), 'oneHour');
 
       final next = SourceRig(probe: false);
       await next.source.start(prefs);
-      expect(next.source.muteDuration, JikanMuteDuration.oneWeek);
-      expect(next.source.tenraiMutedUntil, next.clock.add(const Duration(days: 7)));
+      expect(next.source.muteDuration, JikanMuteDuration.oneHour);
+      expect(next.source.tenraiMutedUntil, next.clock.add(const Duration(hours: 1)));
     });
 
     test('changing the mute duration updates an active mute from its start', () async {
       final start = DateTime(2026, 10, 30, 12);
       final rig = SourceRig(probe: false, now: start);
-      await rig.source.start(await _prefs());
-      await rig.source.setMuteDuration(JikanMuteDuration.threeDays);
-      expect(rig.source.tenraiMutedUntil, start.add(const Duration(days: 3)));
+      await rig.source.start(await _prefs({JikanSource.muteDurationKey: 'oneDay'}));
+      await rig.source.setMuteDuration(JikanMuteDuration.oneHour);
+      expect(rig.source.tenraiMutedUntil, start.add(const Duration(hours: 1)));
+
+      await rig.source.setMuteDuration(JikanMuteDuration.nextAppOpen);
+      expect(rig.source.tenraiMuted, isTrue);
+      expect(rig.source.tenraiMutedForSession, isTrue);
+      expect(rig.source.tenraiMutedUntil, isNull);
+    });
+
+    test('legacy persisted mute durations migrate to nextAppOpen default', () {
+      expect(JikanMuteDuration.byName('threeDays'), JikanMuteDuration.nextAppOpen);
+      expect(JikanMuteDuration.byName('oneWeek'), JikanMuteDuration.nextAppOpen);
+      expect(JikanMuteDuration.byName(null), JikanMuteDuration.nextAppOpen);
     });
 
     test('baseFor follows the active source and Tenrai coverage', () async {

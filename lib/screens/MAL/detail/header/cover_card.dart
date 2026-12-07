@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/constants/constants.dart' show TitleLang, loadingError, loadingInner;
+import 'package:mywatchlist/constants/constants.dart' show TitleLang, loadingError;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/screens/MAL/detail/header/title_lang_switch.dart';
@@ -39,7 +39,8 @@ class DetailCoverCard extends StatelessWidget {
             child: AppImage(
               url: urls.first,
               height: height,
-              placeholder: (context) => loadingInner(),
+              borderRadius: radius,
+              shimmerPlaceholder: true,
               errorWidget: (context) => loadingError(),
               imageBuilder: (context, imageProvider) => Ink(
                 decoration: BoxDecoration(

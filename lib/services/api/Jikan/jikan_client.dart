@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/cache/response_cache.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
 
@@ -38,24 +38,37 @@ class JikanClient {
   JikanClient({
     http.Client? client,
     this.minInterval = const Duration(milliseconds: 350),
-    this.cacheTtl = const Duration(minutes: 5),
+    this.cacheTtl = const Duration(minutes: 10),
+    this.staleCacheTtl = const Duration(hours: 24),
     this.maxCacheEntries = 150,
     this.maxRetries = 3,
     this.baseBackoff = const Duration(seconds: 1),
     this.maxBackoff = const Duration(seconds: 8),
     this.requestTimeout = const Duration(seconds: 12),
     this.unreachableCooldown = const Duration(seconds: 30),
+    this.allowStaleOnError = false,
+    ResponseCache? cache,
     JikanSource? source,
     DateTime Function()? now,
     Future<void> Function(Duration)? delay,
   })  : _client = client,
         _source = source,
         _now = now ?? DateTime.now,
-        _delay = delay ?? Future<void>.delayed;
+        _delay = delay ?? Future<void>.delayed,
+        _cache = cache ??
+            ResponseCache(
+              enableDisk: false,
+              maxMemoryEntries: maxCacheEntries,
+              now: now ?? DateTime.now,
+            );
 
   /// The client used by the app (tests may replace it with one built on a
   /// fake `http.Client`).
-  static JikanClient instance = JikanClient(source: JikanSource.instance);
+  static JikanClient instance = JikanClient(
+    source: JikanSource.instance,
+    cache: ResponseCache.instance,
+    allowStaleOnError: true,
+  );
 
   final http.Client? _client;
   final JikanSource? _source;
@@ -64,10 +77,12 @@ class JikanClient {
   JikanSource? get source => _source;
   final Duration minInterval;
   final Duration cacheTtl;
+  final Duration staleCacheTtl;
   final int maxCacheEntries;
   final int maxRetries;
   final Duration baseBackoff;
   final Duration maxBackoff;
+  final bool allowStaleOnError;
 
   /// Longest wait for one answer.
   final Duration requestTimeout;
@@ -76,39 +91,28 @@ class JikanClient {
   final Duration unreachableCooldown;
   final DateTime Function() _now;
   final Future<void> Function(Duration) _delay;
+  final ResponseCache _cache;
 
   DateTime _nextSlot = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime? _unreachableUntil;
-  final Map<String, Future<http.Response>> _inFlight = {};
-  final LinkedHashMap<String, _CacheEntry> _cache = LinkedHashMap();
 
   /// GET [url]. [useCache] false skips both the cache and the in-flight
   /// sharing (the answer is still stored).
   Future<http.Response> get(Uri url, {bool useCache = true}) {
-    final key = url.toString();
-    if (useCache) {
-      final cached = _cache[key];
-      if (cached != null) {
-        if (_now().isBefore(cached.expires)) {
-          return Future.value(cached.response);
-        }
-        _cache.remove(key);
-      }
-      final pending = _inFlight[key];
-      if (pending != null) return pending;
-    }
-    final future = _fetch(url, key, useCache: useCache);
-    if (useCache) {
-      _inFlight[key] = future;
-      future.then<void>((_) {}, onError: (_) {}).whenComplete(() {
-        if (identical(_inFlight[key], future)) _inFlight.remove(key);
-      });
-    }
-    return future;
+    final key = 'jikan:${url.toString()}';
+    return _cache.fetchHttp(
+      key: key,
+      url: url,
+      freshTtl: cacheTtl,
+      staleTtl: staleCacheTtl,
+      forceRefresh: !useCache,
+      allowStaleOnError: allowStaleOnError,
+      networkFetch: (_) => _fetch(url, key, useCache: useCache),
+    );
   }
 
   /// Forget every stored answer.
-  void clearCache() => _cache.clear();
+  void clearCache() => unawaited(_cache.invalidatePrefix('jikan:'));
 
   /// True while requests fail fast after Jikan did not answer (with a
   /// [source]: after Jikan and Tenrai both failed).
@@ -155,8 +159,10 @@ class JikanClient {
         : _viaJikan(url, key, source, tenraiTried: false, useCache: useCache);
   }
 
-  /// Tenrai is primary: ask it first; on network error or 5xx mute Tenrai and
-  /// fall back once to `jikan-edge`.
+  /// Tenrai is primary: ask it first; on HTTP 5xx mute Tenrai immediately and
+  /// fall back once to `jikan-edge`. On a network/timeout error, try
+  /// `jikan-edge` first and only mute Tenrai if `jikan-edge` actually answers
+  /// (so losing Wi-Fi / mobile internet never mutes Tenrai).
   Future<http.Response> _viaTenrai(
     Uri url,
     String key,
@@ -165,8 +171,8 @@ class JikanClient {
   }) async {
     try {
       return await _fromTenrai(url, key, source, useCache: useCache);
-    } catch (e) {
-      source.tenraiFailed();
+    } on _TenraiServerError catch (e) {
+      source.tenraiFailed(verifiedOnline: true);
       return _viaJikan(
         url,
         key,
@@ -175,6 +181,19 @@ class JikanClient {
         tenraiError: e,
         useCache: useCache,
       );
+    } catch (e) {
+      final response = await _viaJikan(
+        url,
+        key,
+        source,
+        tenraiTried: true,
+        tenraiError: e,
+        useCache: useCache,
+      );
+      // Reaching here means jikan-edge answered — internet works and Tenrai
+      // specifically failed, so mute Tenrai for the configured duration.
+      source.tenraiFailed(verifiedOnline: true);
+      return response;
     }
   }
 
@@ -194,8 +213,13 @@ class JikanClient {
       if (!tenraiTried && source.jikanFailed()) {
         try {
           return await _fromTenrai(url, key, source, useCache: useCache);
+        } on _TenraiServerError catch (e) {
+          source.tenraiFailed(verifiedOnline: true);
+          _markUnreachable();
+          throw JikanUnavailable(url, 'Jikan: ${jikanError.reason}; Tenrai: $e');
         } catch (e) {
-          source.tenraiFailed();
+          // Both jikan-edge and Tenrai failed at transport level (offline):
+          // do NOT mute Tenrai.
           _markUnreachable();
           throw JikanUnavailable(url, 'Jikan: ${jikanError.reason}; Tenrai: $e');
         }
@@ -208,7 +232,7 @@ class JikanClient {
     }
   }
 
-  /// The Tenrai answer to the Jikan URL [url]; a 5xx counts as a failure.
+  /// The Tenrai answer to the Jikan URL [url]; a 5xx counts as a server error.
   Future<http.Response> _fromTenrai(
     Uri url,
     String key,
@@ -218,10 +242,9 @@ class JikanClient {
     final tenraiUrl = source.toTenrai(url);
     final response = await source.tenrai.get(tenraiUrl, useCache: useCache);
     if (response.statusCode >= 500) {
-      throw TenraiUnavailable(tenraiUrl, 'HTTP ${response.statusCode}');
+      throw _TenraiServerError(tenraiUrl, 'HTTP ${response.statusCode}');
     }
     _unreachableUntil = null;
-    if (response.statusCode == 200) _store(key, response);
     return response;
   }
 
@@ -259,7 +282,6 @@ class JikanClient {
         attempt++;
         continue;
       }
-      if (response.statusCode == 200) _store(key, response);
       return response;
     }
   }
@@ -307,14 +329,6 @@ class JikanClient {
     final until = _now().add(wait);
     if (until.isAfter(_nextSlot)) _nextSlot = until;
   }
-
-  void _store(String key, http.Response response) {
-    _cache.remove(key);
-    _cache[key] = _CacheEntry(response, _now().add(cacheTtl));
-    while (_cache.length > maxCacheEntries) {
-      _cache.remove(_cache.keys.first);
-    }
-  }
 }
 
 /// Jikan did not answer in time, the network failed, or a recent failure
@@ -328,8 +342,6 @@ class JikanUnavailable implements Exception {
   String toString() => 'JikanUnavailable($url): $reason';
 }
 
-class _CacheEntry {
-  final http.Response response;
-  final DateTime expires;
-  _CacheEntry(this.response, this.expires);
+class _TenraiServerError extends TenraiUnavailable {
+  const _TenraiServerError(super.url, super.reason);
 }

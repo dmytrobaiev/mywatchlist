@@ -81,18 +81,20 @@ void main() {
   });
 
   group('DataSource & JikanMuteDuration', () {
-    test('uses Jikan label and 1d/3d/1w durations defaulting to oneDay', () {
+    test('uses Jikan label and nextAppOpen/1h/1d durations defaulting to nextAppOpen', () {
       expect(DataSource.jikan.label, 'Jikan');
       expect(
         JikanMuteDuration.values,
-        [JikanMuteDuration.oneDay, JikanMuteDuration.threeDays, JikanMuteDuration.oneWeek],
+        [JikanMuteDuration.nextAppOpen, JikanMuteDuration.oneHour, JikanMuteDuration.oneDay],
       );
-      expect(JikanMuteDuration.fallback, JikanMuteDuration.oneDay);
-      expect(JikanMuteDuration.byName(null), JikanMuteDuration.oneDay);
-      expect(JikanMuteDuration.byName('oneMonth'), JikanMuteDuration.oneDay);
+      expect(JikanMuteDuration.fallback, JikanMuteDuration.nextAppOpen);
+      expect(JikanMuteDuration.byName(null), JikanMuteDuration.nextAppOpen);
+      expect(JikanMuteDuration.byName('oneMonth'), JikanMuteDuration.nextAppOpen);
+      expect(JikanMuteDuration.byName('threeDays'), JikanMuteDuration.nextAppOpen);
+      expect(JikanMuteDuration.byName('oneWeek'), JikanMuteDuration.nextAppOpen);
+      expect(JikanMuteDuration.nextAppOpen.duration, isNull);
+      expect(JikanMuteDuration.oneHour.duration, const Duration(hours: 1));
       expect(JikanMuteDuration.oneDay.duration, const Duration(days: 1));
-      expect(JikanMuteDuration.threeDays.duration, const Duration(days: 3));
-      expect(JikanMuteDuration.oneWeek.duration, const Duration(days: 7));
     });
   });
 

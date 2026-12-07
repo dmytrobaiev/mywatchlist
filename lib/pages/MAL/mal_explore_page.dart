@@ -12,6 +12,7 @@ import 'package:mywatchlist/screens/explore/random_picker.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart';
 import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 
 /// The Explore tab: random picks, rankings, genres, the current season, and what the MyAnimeList
 /// community is recommending, reviewing, stacking and loving.
@@ -335,7 +336,7 @@ class _StacksStrip extends StatelessWidget {
       reloadKey: category,
       load: () => ExploreData.interestStacks(category),
       isEmpty: (list) => list.isEmpty,
-      skeleton: horizontalSkeleton(height: 230, width: 310),
+      skeleton: const SkeletonStackRow(height: 230, width: 310),
       // The strip of the detail page's Interest Stacks section, aligned on the Explore margins
       // (each card already has 5 px on its sides).
       builder: (context, list) => InterestStackContentList(

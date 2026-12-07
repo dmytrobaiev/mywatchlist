@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/cache/response_cache.dart';
 
 /// A character or person page read from MyAnimeList itself
 /// (`https://myanimelist.net/character/<id>` or `/people/<id>`), the fallback
@@ -61,7 +62,12 @@ class MalCharacterPage {
   }
 
   static Future<String> _fetch(Uri url) async {
-    final response = await http.get(url, headers: headers).timeout(timeout);
+    final response = await ResponseCache.instance.fetchHttp(
+      key: 'scraper:char:${url.toString()}',
+      url: url,
+      freshTtl: const Duration(minutes: 15),
+      networkFetch: (_) => http.get(url, headers: headers).timeout(timeout),
+    );
     if (response.statusCode != 200) {
       throw http.ClientException('MAL answered ${response.statusCode}', url);
     }

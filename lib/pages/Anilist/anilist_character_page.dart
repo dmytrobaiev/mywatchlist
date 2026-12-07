@@ -8,7 +8,8 @@ import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/Anilist/people/anilist_people_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumMessage, ForumSkeleton;
+import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumMessage;
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 
 /// Opens the AniList character [id] in the app.
 Future<void> openAnilistCharacter(BuildContext context, int id) =>
@@ -85,7 +86,7 @@ class _AnilistCharacterPageState extends State<AnilistCharacterPage> {
                 title: anilistErrorText(_error!),
                 onRetry: _load,
               )
-            : const ForumSkeleton(count: 6, round: true),
+            : const SkeletonDetailPage(hasTabs: true),
       );
     }
     return DefaultTabController(

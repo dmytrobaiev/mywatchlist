@@ -4,6 +4,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_screen.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/widgets/common/avatar_widget.dart';
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 
 /// Full recommendation page with selector tabs and user comments.
 ///
@@ -52,17 +53,7 @@ class _ContentFullRecommendationState extends State<ContentFullRecommendation>
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              loadingCenter(),
-              SB.h20,
-              Padding(
-                padding: const EdgeInsets.all(10.0),
-                child: title(S.current.Recommendation_Loading),
-              ),
-            ],
-          );
+          return const SkeletonRecommendationList();
         }
         final data = snapshot.data;
         if (data == null || data.isEmpty) return showNoContent();

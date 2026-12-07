@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/cache/cachemanager.dart';
+import 'package:mywatchlist/cache/response_cache.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/services/notifications/notification_service.dart';
@@ -278,11 +279,13 @@ abstract final class AppStorage {
   }
 
   static Future<void> clearTemp() async {
+    await ResponseCache.instance.clear();
     final temp = await tempDir();
     await Isolate.run(() => _deleteTemp(temp.path));
   }
 
   static Future<void> clearData() async {
+    await ResponseCache.instance.clear();
     await CacheManager.instance.clearDataCaches();
     await ListStatusCache.instance.clear();
   }

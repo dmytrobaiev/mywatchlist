@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/screens/studios/studio_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:mwl_commons/mwl_commons.dart' show CompanyHtml;
@@ -588,41 +589,43 @@ class _StudiosSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final block = AppColors.of(context).shimmerBase;
     final radius = BorderRadius.circular(12);
-    return ListView.builder(
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: 10,
-      itemBuilder: (context, index) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(color: block, borderRadius: radius),
-              child: SizedBox.square(dimension: logoSize),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  FractionallySizedBox(
-                    widthFactor: index.isEven ? 0.6 : 0.45,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(color: block, borderRadius: BorderRadius.circular(4)),
-                      child: const SizedBox(height: 14),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  FractionallySizedBox(
-                    widthFactor: 0.3,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(color: block, borderRadius: BorderRadius.circular(4)),
-                      child: const SizedBox(height: 10),
-                    ),
-                  ),
-                ],
+    return ShimmerColor(
+      ListView.builder(
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: 10,
+        itemBuilder: (context, index) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(color: block, borderRadius: radius),
+                child: SizedBox.square(dimension: logoSize),
               ),
-            ),
-          ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FractionallySizedBox(
+                      widthFactor: index.isEven ? 0.6 : 0.45,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(color: block, borderRadius: BorderRadius.circular(4)),
+                        child: const SizedBox(height: 14),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    FractionallySizedBox(
+                      widthFactor: 0.3,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(color: block, borderRadius: BorderRadius.circular(4)),
+                        child: const SizedBox(height: 10),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

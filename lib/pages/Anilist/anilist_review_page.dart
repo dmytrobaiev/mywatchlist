@@ -9,7 +9,8 @@ import 'package:mywatchlist/widgets/Anilist/social/anilist_review_composer.dart'
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumMessage, ForumSkeleton;
+import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumMessage;
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 
 /// Opens the AniList review [id]; [initial] (the row tapped) shows its header at once.
 /// Completes with the review as the page left it (votes), null when it never loaded.
@@ -132,7 +133,7 @@ class _AnilistReviewPageState extends State<AnilistReviewPage> {
                     title: anilistErrorText(_error!),
                     onRetry: _load,
                   )
-                : const ForumSkeleton(count: 6))
+                : const SkeletonDetailPage(hasTabs: false, heroWidth: 88, heroHeight: 124))
             : RefreshIndicator(onRefresh: _load, child: _content(context, review)),
       ),
     );
@@ -184,7 +185,7 @@ class _AnilistReviewPageState extends State<AnilistReviewPage> {
                     scrollable: false,
                   )
                 else
-                  const ForumSkeleton(count: 4, padding: EdgeInsets.zero),
+                  const SkeletonParagraph(lines: 6, padding: EdgeInsets.zero),
               ],
             ),
           ),

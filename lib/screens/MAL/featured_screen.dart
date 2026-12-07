@@ -22,7 +22,9 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/background.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 
 /// Converts Tenrai's `GET /articles/{id}` payload into a [FeaturedArticle].
 @visibleForTesting
@@ -156,7 +158,7 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
                   floating: true,
                   expandedHeight: 340,
                   flexibleSpace: isLoading
-                      ? ShimmerColor(_headerPlaceholder())
+                      ? _headerPlaceholder()
                       : _headerWidget(article),
                   title: innerBoxIsScrolled
                       ? Text(article?.title ?? widget.featureTitle ?? '')
@@ -179,7 +181,7 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
                 ),
               ],
               body: isLoading
-                  ? ShimmerColor(_bodyPlaceholder())
+                  ? _bodyPlaceholder()
                   : TabBarView(children: tabs.values.toList()),
             ),
           ),
@@ -241,6 +243,7 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
   }
 
   Widget _headerPlaceholder() {
+    final base = AppColors.of(context).shimmerBase;
     return FlexibleSpaceBar(
       background: Material(
         child: Stack(
@@ -250,56 +253,67 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
               url: widget.imgUrl,
               forceBg: true,
             ),
-            Padding(
-              padding: const EdgeInsets.only(
-                  top: 100.0, left: 15, right: 15, bottom: 20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 250,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      borderRadius: BorderRadius.circular(8),
+            ShimmerColor(
+              Padding(
+                padding: const EdgeInsets.only(
+                    top: 100.0, left: 15, right: 15, bottom: 20.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 260,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: base,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
                     ),
-                  ),
-                  SB.h30,
-                  Container(
-                    width: 180,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      borderRadius: BorderRadius.circular(6),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: 170,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: base,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
                     ),
-                  ),
-                  SB.h10,
-                  Container(
-                    width: 100,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      borderRadius: BorderRadius.circular(6),
+                    SB.h20,
+                    Container(
+                      width: 180,
+                      height: 13,
+                      decoration: BoxDecoration(
+                        color: base,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                     ),
-                  ),
-                  SB.h15,
-                  Row(
-                    children: List.generate(
-                      3,
-                      (_) => Padding(
-                        padding: const EdgeInsets.only(right: 8.0),
-                        child: Container(
-                          width: 60,
-                          height: 26,
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.onSurface,
-                            borderRadius: BorderRadius.circular(12),
+                    SB.h10,
+                    Container(
+                      width: 100,
+                      height: 13,
+                      decoration: BoxDecoration(
+                        color: base,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    SB.h15,
+                    Row(
+                      children: List.generate(
+                        3,
+                        (_) => Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: Container(
+                            width: 64,
+                            height: 24,
+                            decoration: BoxDecoration(
+                              color: base,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -309,25 +323,9 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
   }
 
   Widget _bodyPlaceholder() {
-    return Column(
-      children: [
-        SB.h20,
-        ...List.generate(
-          6,
-          (_) => Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 15.0, vertical: 6.0),
-            child: Container(
-              width: double.infinity,
-              height: 16,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.onSurface,
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-          ),
-        ),
-      ],
+    return const Padding(
+      padding: EdgeInsets.only(top: 12),
+      child: SkeletonParagraph(lines: 6),
     );
   }
 

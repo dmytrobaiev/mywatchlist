@@ -6,6 +6,7 @@ import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_media_page.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 
 /// Opens a Simkl title on the app's native Simkl page (Simkl's own data only; the page keeps
 /// "Open on MyAnimeList" in its menu when the title has a MyAnimeList id).
@@ -155,7 +156,6 @@ class SimklRowSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
     return ShimmerColor(
       SizedBox(
         height: SimklPosterRow.heightFor(context, cardWidth),
@@ -165,11 +165,21 @@ class SimklRowSkeleton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 15),
           itemCount: 6,
           separatorBuilder: (_, __) => const SizedBox(width: 10),
-          itemBuilder: (_, __) => Align(
-            alignment: Alignment.topCenter,
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
-              child: SizedBox(width: cardWidth, height: cardWidth * SimklPosterCard.aspect),
+          itemBuilder: (_, __) => SizedBox(
+            width: cardWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonBox(
+                  width: cardWidth,
+                  height: cardWidth * SimklPosterCard.aspect,
+                  radius: 10,
+                ),
+                const SizedBox(height: 8),
+                SkeletonLine(width: cardWidth * 0.88, height: 12),
+                const SizedBox(height: 5),
+                SkeletonLine(width: cardWidth * 0.56, height: 10),
+              ],
             ),
           ),
         ),

@@ -35,13 +35,13 @@ void main() {
     await source.start(await SharedPreferences.getInstance());
   });
 
-  testWidgets('shows Jikan and the date until which Tenrai is muted (and no Debug section)',
+  testWidgets('shows Jikan and session mute by default (and no Debug section)',
       (tester) async {
     await _pump(tester, source);
     expect(find.text(S.current.Dss_Title), findsWidgets);
     expect(find.text('Jikan'), findsOneWidget);
-    expect(find.text(S.current.Dss_Muted_Until('Oct 31, 2026')), findsOneWidget);
-    expect(find.text(S.current.Dss_One_Day), findsOneWidget, reason: 'default duration');
+    expect(find.text(S.current.Dss_Muted_Next_Open), findsOneWidget);
+    expect(find.text(S.current.Dss_Next_App_Open), findsOneWidget, reason: 'default duration');
     expect(find.text('Content API source'), findsNothing);
   });
 
@@ -49,13 +49,13 @@ void main() {
     await _pump(tester, source);
     await tester.tap(find.text(S.current.Dss_Mute_Duration));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(S.current.Dss_One_Week).last);
+    await tester.tap(find.text(S.current.Dss_One_Hour).last);
     await tester.pumpAndSettle();
-    expect(source.muteDuration, JikanMuteDuration.oneWeek);
-    expect(find.text(S.current.Dss_One_Week), findsOneWidget);
-    expect(find.text(S.current.Dss_Muted_Until('Nov 6, 2026')), findsOneWidget);
+    expect(source.muteDuration, JikanMuteDuration.oneHour);
+    expect(find.text(S.current.Dss_One_Hour), findsOneWidget);
+    expect(find.text(jikanMutedText(source)!), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(JikanSource.muteDurationKey), 'oneWeek');
+    expect(prefs.getString(JikanSource.muteDurationKey), 'oneHour');
   });
 
   testWidgets('Test again: Tenrai answers -> Tenrai, no date, a message', (tester) async {
@@ -64,7 +64,7 @@ void main() {
     await tester.tap(find.text(S.current.Dss_Test_Again));
     await tester.pumpAndSettle();
     expect(find.text('Tenrai'), findsOneWidget);
-    expect(find.textContaining('Oct'), findsNothing);
+    expect(find.text(S.current.Dss_Muted_Next_Open), findsNothing);
     expect(find.text(S.current.Dss_Jikan_Up), findsOneWidget);
   });
 
@@ -73,7 +73,8 @@ void main() {
     expect(find.text('Sources de données'), findsWidgets);
     expect(find.text('Mettre Tenrai en pause pendant'), findsOneWidget);
     expect(find.text('Tester Tenrai à nouveau'), findsOneWidget);
-    expect(find.text('Tenrai en pause jusqu’au 31 oct. 2026'), findsOneWidget);
+    expect(find.text(S.current.Dss_Muted_Next_Open), findsOneWidget);
+    expect(find.text(S.current.Dss_Next_App_Open), findsOneWidget);
     await S.load(const Locale('en'));
   });
 
@@ -81,6 +82,6 @@ void main() {
     await S.load(const Locale('en'));
     expect(AppRoutes.settingsPageFor(SettingsSection.dataSources), isA<DataSourceSettingsPage>());
     expect(SettingsSection.dataSources.title, S.current.Dss_Title);
-    expect(dataSourceStatus(source), 'Jikan · ${S.current.Dss_Muted_Until('Oct 31, 2026')}');
+    expect(dataSourceStatus(source), 'Jikan · ${S.current.Dss_Muted_Next_Open}');
   });
 }

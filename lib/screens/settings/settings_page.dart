@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart' show TrackerScopeChip;
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
 import 'package:mywatchlist/user/user_manager.dart';
@@ -51,16 +50,13 @@ class _SettingsPageState extends State<SettingsPage> {
 
   List<_SettingsHubGroup> _buildGroups(TrackerInfo? tracker) {
     final s = S.current;
-    final appWideBadge = tracker == null ? null : s.Ppt_App_Wide_Badge;
     return [
       _SettingsHubGroup(
         title: s.Settings_Section_Account,
-        badge: appWideBadge,
         sections: const [SettingsSection.accounts],
       ),
       _SettingsHubGroup(
         title: s.Settings_Section_Appearance,
-        badge: appWideBadge,
         sections: const [
           SettingsSection.theme,
           SettingsSection.language,
@@ -71,18 +67,14 @@ class _SettingsPageState extends State<SettingsPage> {
             ? s.Ppt_Settings_For(tracker.name)
             : s.Settings_Section_Content,
         subtitle: tracker != null ? s.Ppt_Hub_Tracker_Desc(tracker.name) : null,
-        badge: tracker?.name,
-        emphasizedBadge: tracker != null,
         sections: _trackerScopedSections,
       ),
       _SettingsHubGroup(
         title: s.Ppt_Hub_App_Wide_Section,
-        badge: appWideBadge,
         sections: const [SettingsSection.notifications],
       ),
       _SettingsHubGroup(
         title: s.Settings_Section_Data,
-        badge: appWideBadge,
         includeCrossTrackerSwitch: true,
         sections: const [
           SettingsSection.downloads,
@@ -93,7 +85,6 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
       _SettingsHubGroup(
         title: s.Settings_Section_Info,
-        badge: appWideBadge,
         sections: const [SettingsSection.about],
       ),
     ];
@@ -117,8 +108,6 @@ class _SettingsPageState extends State<SettingsPage> {
                   child: _SectionHeader(
                     group.title,
                     subtitle: group.subtitle,
-                    badge: group.badge,
-                    emphasizedBadge: group.emphasizedBadge,
                   ),
                 ),
                 SliverToBoxAdapter(
@@ -170,16 +159,12 @@ class _SettingsPageState extends State<SettingsPage> {
 class _SettingsHubGroup {
   final String title;
   final String? subtitle;
-  final String? badge;
-  final bool emphasizedBadge;
   final bool includeCrossTrackerSwitch;
   final List<SettingsSection> sections;
 
   const _SettingsHubGroup({
     required this.title,
     this.subtitle,
-    this.badge,
-    this.emphasizedBadge = false,
     this.includeCrossTrackerSwitch = false,
     required this.sections,
   });
@@ -195,14 +180,10 @@ Widget _sectionTile(BuildContext context, SettingsSection section) => _SettingsT
 class _SectionHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
-  final String? badge;
-  final bool emphasizedBadge;
 
   const _SectionHeader(
     this.title, {
     this.subtitle,
-    this.badge,
-    this.emphasizedBadge = false,
   });
 
   @override
@@ -214,20 +195,12 @@ class _SectionHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: colors.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              if (badge != null)
-                TrackerScopeChip(label: badge!, emphasized: emphasizedBadge),
-            ],
+          Text(
+            title,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: colors.primary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           if (subtitle != null)
             Padding(

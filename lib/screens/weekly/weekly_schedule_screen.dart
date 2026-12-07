@@ -6,14 +6,13 @@ import 'package:mywatchlist/screens/seasonal/season_utils.dart';
 import 'package:mywatchlist/screens/weekly/weekly_data.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
-import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
-import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart'
-    show listGridDelegate, listGridGaps, listGridPadding;
+    show listGridDelegate, listGridPadding;
 
 /// DailyAL's "Weekly anime" of one season: a tab per broadcast day (Monday to Sunday in the
 /// time zone of the preferences, then "Others"), each with its count, sorted by score,
@@ -168,23 +167,17 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen>
   }
 
   Widget _skeleton(BuildContext context) {
-    final gaps = listGridGaps(DisplaySubType.comfortable);
-    final base = AppColors.of(context).shimmerBase;
-    return GridView.builder(
-      padding: listGridPadding(DisplaySubType.comfortable, top: 12),
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisExtent: 220,
-        crossAxisSpacing: gaps.column,
-        mainAxisSpacing: gaps.row,
-      ),
+    final display = _settings.display;
+    if (!display.isGrid) {
+      return SkeletonMediaList(
+        itemCount: 6,
+        compact: display.subType == DisplaySubType.compact,
+      );
+    }
+    return SkeletonMediaGrid(
       itemCount: 9,
-      itemBuilder: (context, __) => ShimmerColor(
-        DecoratedBox(
-          decoration: BoxDecoration(color: base, borderRadius: BorderRadius.circular(10)),
-        ),
-      ),
+      crossAxisCount: display.gridColumns,
+      padding: listGridPadding(display.subType, top: 12),
     );
   }
 }

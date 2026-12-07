@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/constants/constants.dart';
@@ -411,24 +412,15 @@ class _Message extends StatelessWidget {
   }
 }
 
-/// Static placeholder rows while the schedule loads (no animation to run).
+/// Shimmering calendar placeholder rows while the schedule loads.
 class _LoadingSkeleton extends StatelessWidget {
   const _LoadingSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.surfaceContainerHigh;
-    return ListView.builder(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(12, 80, 12, 0),
-      itemCount: 6,
-      itemBuilder: (_, __) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: DecoratedBox(
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
-          child: const SizedBox(height: 106, width: double.infinity),
-        ),
-      ),
+    return const Padding(
+      padding: EdgeInsets.only(top: 68),
+      child: SkeletonCalendar(days: 2, rowsPerDay: 3),
     );
   }
 }

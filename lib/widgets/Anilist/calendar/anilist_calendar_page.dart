@@ -12,6 +12,7 @@ import 'package:mywatchlist/widgets/Anilist/calendar/anilist_calendar_tile.dart'
 import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart' show openAnilistTitle;
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart' show anilistErrorText;
 import 'package:mywatchlist/widgets/calendar/calendar_logic.dart' show timezoneLabel;
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
 export 'anilist_calendar_logic.dart';
@@ -294,7 +295,7 @@ class _AnilistCalendarPageState extends State<AnilistCalendarPage> {
         ],
       ),
       body: switch (_phase) {
-        _CalendarPhase.loading => const _CalendarSkeleton(),
+        _CalendarPhase.loading => const SkeletonCalendar(),
         _CalendarPhase.error => _CalendarErrorState(
             error: _error,
             onRetry: () => unawaited(_load(force: true)),
@@ -506,31 +507,6 @@ class _CalendarErrorState extends StatelessWidget {
         description: detail,
         actionLabel: s.Al_Retry,
         onAction: onRetry,
-      ),
-    );
-  }
-}
-
-/// Static placeholder rows while the schedule loads (no per-frame animation overhead).
-class _CalendarSkeleton extends StatelessWidget {
-  const _CalendarSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.surfaceContainerHigh;
-    return ListView.builder(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-      itemCount: 7,
-      itemBuilder: (_, index) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: SizedBox(height: index == 0 ? 70 : 94, width: double.infinity),
-        ),
       ),
     );
   }

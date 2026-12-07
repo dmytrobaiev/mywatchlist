@@ -15,6 +15,7 @@ import 'package:mywatchlist/widgets/common/custombutton.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 import 'package:mywatchlist/widgets/common/slivers.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
@@ -250,21 +251,6 @@ Widget heading(String text,
     padding: EdgeInsets.only(left: 20),
     child: title(text, opacity: 1, fontSize: fontSize),
   );
-}
-
-Widget cardLoading({
-  double radius = 1.0,
-  BorderRadius? borderRadius,
-  double height = 150,
-  double width = 100,
-}) {
-  return ShimmerColor(SizedBox(
-    height: height,
-    width: width,
-    child: Material(
-      borderRadius: borderRadius ?? BorderRadius.circular(radius),
-    ),
-  ));
 }
 
 Widget iconAndText(
@@ -614,45 +600,9 @@ Center _logoImage([double? height = 50.0, double? width = 50.0]) {
 }
 
 Widget loadingText(BuildContext context) {
-  return Padding(
-    padding: const EdgeInsets.fromLTRB(15, 5, 15, 60),
-    child: ShimmerColor(
-        Column(
-          mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(
-              height: 20,
-            ),
-            Container(
-              width: 200,
-              height: 15,
-              decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(13),
-                  color: Theme.of(context).dividerColor),
-            ),
-            const SizedBox(
-              height: 20,
-            ),
-            Container(
-              width: 160,
-              height: 15,
-              decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(13),
-                  color: Theme.of(context).dividerColor),
-            ),
-            const SizedBox(
-              height: 20,
-            ),
-            Container(
-              width: 300,
-              height: 15,
-              decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(13),
-                  color: Theme.of(context).dividerColor),
-            )
-          ],
-        )),
+  return const SkeletonParagraph(
+    lines: 4,
+    padding: EdgeInsets.fromLTRB(15, 10, 15, 36),
   );
 }
 
@@ -913,28 +863,7 @@ enum TabType {
 }
 
 Widget loadingGraph(BuildContext context) {
-  return Padding(
-    padding: const EdgeInsets.all(15),
-    child: ShimmerColor(
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: List.generate(5, (index) {
-          // Create bars of varying heights to simulate a graph
-          double height =
-              (index + 1) * 40.0; // Each bar has a different height
-          return Container(
-            width: 20, // Fixed bar width
-            height: height,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              color: AppColors.of(context).shimmerBase,
-            ),
-          );
-        }),
-      ),
-    ),
-  );
+  return const SkeletonScoreBars();
 }
 
 Widget wrapScrollTag({

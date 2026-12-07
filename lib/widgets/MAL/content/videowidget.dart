@@ -6,7 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart' show jikanYoutubeId;
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
@@ -19,7 +22,17 @@ class VideoTile {
   final String? url;
   final String? imageUrl;
   final String? fallbackThumbnailUrl;
-  VideoTile(this.title, this.url, this.imageUrl, {this.fallbackThumbnailUrl});
+  final DateTime? publishedAt;
+  final int? sortOrder;
+
+  VideoTile(
+    this.title,
+    this.url,
+    this.imageUrl, {
+    this.fallbackThumbnailUrl,
+    this.publishedAt,
+    this.sortOrder,
+  });
 
   static String? _clean(String? value) {
     final trimmed = value?.trim();
@@ -27,12 +40,13 @@ class VideoTile {
   }
 
   /// Extract YouTube video ID from youtubeId, embed_url, or watch URL and build
-  /// a VideoTile with reliable thumbnail + hqdefault.jpg fallback.
+  /// a VideoTile preferring uncropped 16:9 thumbnails (`maxresdefault` /
+  /// `mqdefault`) with `hqdefault.jpg` fallback.
   static VideoTile fromTrailer(String? title, Trailer? trailer) {
     String? url = _clean(trailer?.url);
-    String? imageUrl = _clean(trailer?.images?.largeImageUrl) ??
-        _clean(trailer?.images?.maximumImageUrl) ??
+    String? imageUrl = _clean(trailer?.images?.maximumImageUrl) ??
         _clean(trailer?.images?.mediumImageUrl) ??
+        _clean(trailer?.images?.largeImageUrl) ??
         _clean(trailer?.images?.imageUrl);
 
     final videoId = _clean(trailer?.youtubeId) ??
@@ -54,7 +68,55 @@ class VideoTile {
       url,
       imageUrl,
       fallbackThumbnailUrl: fallbackThumbnailUrl,
+      publishedAt: trailer?.publishedAt,
     );
+  }
+
+  /// Orders video tiles from oldest to newest:
+  /// - Uses [publishedAt] ascending when available (e.g. Tenrai promos/MVs).
+  /// - Uses [sortOrder] ascending when available (e.g. episode `mal_id`).
+  /// - Falls back to reversing the API's newest-first order when undated.
+  @visibleForTesting
+  static List<VideoTile> orderOldestFirst(List<VideoTile> tiles) {
+    if (tiles.length <= 1) return tiles;
+    final indexed = [
+      for (var i = 0; i < tiles.length; i++) (tile: tiles[i], index: i),
+    ];
+    final hasDates = tiles.any((t) => t.publishedAt != null);
+    if (hasDates) {
+      indexed.sort((a, b) {
+        final da = a.tile.publishedAt;
+        final db = b.tile.publishedAt;
+        if (da != null && db != null) {
+          final cmp = da.compareTo(db);
+          if (cmp != 0) return cmp;
+          // Tie-break preserving oldest-first relative to API newest-first order.
+          return b.index.compareTo(a.index);
+        }
+        if (da != null) return -1;
+        if (db != null) return 1;
+        return b.index.compareTo(a.index);
+      });
+      return [for (final e in indexed) e.tile];
+    }
+    final hasOrder = tiles.any((t) => t.sortOrder != null);
+    if (hasOrder) {
+      indexed.sort((a, b) {
+        final oa = a.tile.sortOrder;
+        final ob = b.tile.sortOrder;
+        if (oa != null && ob != null) {
+          final cmp = oa.compareTo(ob);
+          if (cmp != 0) return cmp;
+        } else if (oa != null) {
+          return -1;
+        } else if (ob != null) {
+          return 1;
+        }
+        return b.index.compareTo(a.index);
+      });
+      return [for (final e in indexed) e.tile];
+    }
+    return tiles.reversed.toList();
   }
 
   static String? _extractYoutubeId(String? rawUrl) {
@@ -134,41 +196,54 @@ class _VideosWidgetState extends State<VideosWidget> {
   }
 
   Widget get promoWidget {
-    return videoTiles(widget.videos!.promo
+    final raw = widget.videos!.promo
             ?.map((e) => VideoTile.fromTrailer(e.title, e.trailer))
             .toList() ??
-        []);
+        [];
+    return videoTiles(VideoTile.orderOldestFirst(raw));
   }
 
   Widget get musicVidoeWidget {
-    return videoTiles(widget.videos?.musicVideos
+    final raw = widget.videos?.musicVideos
             ?.map((e) => VideoTile.fromTrailer(e.title, e.video))
             .toList() ??
-        []);
+        [];
+    return videoTiles(VideoTile.orderOldestFirst(raw));
   }
 
   Widget get episodesWidget {
-    return videoTiles(
-        widget.videos!.episodes
-                ?.map((e) => VideoTile(
-                    '${e.episode}: ${e.title}', e.url, e.images?.jpg?.imageUrl))
-                .toList() ??
-            [],
-        false);
+    final raw = widget.videos!.episodes
+            ?.map((e) => VideoTile(
+                  '${e.episode}: ${e.title}',
+                  e.url,
+                  e.images?.jpg?.imageUrl,
+                  sortOrder: e.malId,
+                ))
+            .toList() ??
+        [];
+    return videoTiles(VideoTile.orderOldestFirst(raw), false);
   }
 
   static bool _hasText(String? value) =>
       value != null && value.trim().isNotEmpty;
 
   Widget videoTiles(List<VideoTile> tiles, [bool useYTIcon = true]) {
-    final borderRadius = BorderRadius.circular(6);
-    final surface = Theme.of(context).colorScheme.surfaceContainerHighest;
+    final borderRadius = BorderRadius.circular(10);
+    final surface = AppColors.of(context).shimmerBase;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final thumbHeight = AnimePictures.stripHeightFor(screenWidth);
+    final fallbackWidth = math.min(
+      thumbHeight * 16 / 9,
+      math.max(160.0, screenWidth - 30),
+    );
+    const titleBlockHeight = 30.0;
     return SizedBox(
-      height: 170,
-      child: ListView.builder(
+      height: thumbHeight + titleBlockHeight + 16,
+      child: ListView.separated(
         itemCount: tiles.length,
-        padding: EdgeInsets.symmetric(horizontal: widget.horizPadding + 10),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
         scrollDirection: Axis.horizontal,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (_, i) {
           final tile = tiles[i];
           final imageUrl = _hasText(tile.imageUrl)
@@ -188,39 +263,38 @@ class _VideosWidgetState extends State<VideosWidget> {
                   widget.fallbackImageUrl != secondaryUrl)
               ? widget.fallbackImageUrl
               : null;
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 7),
-            child: SizedBox(
-              width: 200,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    height: 140,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: _buildVideoThumbnail(
-                            primaryUrl: imageUrl,
-                            secondaryUrl: secondaryUrl,
-                            coverFallback: coverFallback,
-                            borderRadius: borderRadius,
-                            surface: surface,
-                          ),
+          return IntrinsicWidth(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: thumbHeight,
+                  child: Stack(
+                    children: [
+                      _buildVideoThumbnail(
+                        primaryUrl: imageUrl,
+                        secondaryUrl: secondaryUrl,
+                        coverFallback: coverFallback,
+                        height: thumbHeight,
+                        fallbackWidth: fallbackWidth,
+                        borderRadius: borderRadius,
+                        surface: surface,
+                      ),
+                      Positioned.fill(
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: _videoInkWell(tile, borderRadius, useYTIcon),
                         ),
-                        Positioned.fill(
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child: _videoInkWell(tile, borderRadius, useYTIcon),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 10),
-                  title(tile.title, textOverflow: TextOverflow.ellipsis),
-                ],
-              ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: titleBlockHeight - 8,
+                  child: title(tile.title, textOverflow: TextOverflow.ellipsis),
+                ),
+              ],
             ),
           );
         },
@@ -232,13 +306,32 @@ class _VideosWidgetState extends State<VideosWidget> {
     required String? primaryUrl,
     required String? secondaryUrl,
     required String? coverFallback,
+    required double height,
+    required double fallbackWidth,
     required BorderRadius borderRadius,
     required Color surface,
   }) {
-    Widget emptyBox() => DecoratedBox(
-          decoration: BoxDecoration(
-            color: surface,
-            borderRadius: borderRadius,
+    Widget emptyBox() => SizedBox(
+          width: fallbackWidth,
+          height: height,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: borderRadius,
+            ),
+          ),
+        );
+
+    Widget shimmerBox(BuildContext _) => SizedBox(
+          width: fallbackWidth,
+          height: height,
+          child: ShimmerColor(
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: surface,
+                borderRadius: borderRadius,
+              ),
+            ),
           ),
         );
 
@@ -246,10 +339,10 @@ class _VideosWidgetState extends State<VideosWidget> {
       if (!_hasText(url)) return emptyBox();
       return AppImage(
         url: url,
-        width: 200,
-        height: 140,
+        height: height,
+        fit: BoxFit.fitHeight,
         borderRadius: borderRadius,
-        placeholderColor: surface,
+        placeholder: shimmerBox,
         errorWidget: onError,
       );
     }

@@ -228,7 +228,6 @@ class UserPrefSettingsPage extends StatelessWidget {
         PrefGroup(
           title: s.Prefs_Stats_Title,
           description: s.Prefs_Stats_Desc,
-          badge: s.Ppt_App_Wide_Badge,
           children: [
             PrefSelectTile<bool>(
               icon: Icons.donut_large_outlined,

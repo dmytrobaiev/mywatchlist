@@ -8,7 +8,8 @@ import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/Anilist/people/anilist_people_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumMessage, ForumSkeleton;
+import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumMessage;
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 
 /// Opens the AniList staff member [id] in the app.
 Future<void> openAnilistStaff(BuildContext context, int id) =>
@@ -91,7 +92,7 @@ class _AnilistStaffPageState extends State<AnilistStaffPage> {
                 title: anilistErrorText(_error!),
                 onRetry: _load,
               )
-            : const ForumSkeleton(count: 6, round: true),
+            : const SkeletonDetailPage(hasTabs: true),
       );
     }
     return DefaultTabController(

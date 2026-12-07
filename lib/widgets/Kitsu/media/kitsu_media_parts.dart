@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
 /// Side margin of the title page (DailyAL's 15 dp, titles indented by 10 more).
@@ -196,7 +197,7 @@ class KitsuBlockSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
+    final color = AppColors.of(context).shimmerBase;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: kitsuPagePadding, vertical: 12),
       child: ShimmerColor(

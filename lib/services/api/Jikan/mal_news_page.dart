@@ -3,6 +3,7 @@ import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'package:mywatchlist/cache/response_cache.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_news.dart';
 
 /// News of one title read from MyAnimeList's own page
@@ -21,10 +22,21 @@ class MalNewsPage {
 
   /// Downloads and parses the page; the parsing runs off the UI isolate.
   /// Throws on a network error or a non-200 answer.
-  static Future<List<AnimeNews>> fetch(int id, String category, {http.Client? client}) async {
+  static Future<List<AnimeNews>> fetch(int id, String category,
+      {http.Client? client, bool forceRefresh = false}) async {
     final uri = url(id, category);
-    final request = client != null ? client.get(uri) : http.get(uri);
-    final response = await request.timeout(timeout);
+    final http.Response response;
+    if (client != null) {
+      response = await client.get(uri).timeout(timeout);
+    } else {
+      response = await ResponseCache.instance.fetchHttp(
+        key: 'scraper:news:$category:$id',
+        url: uri,
+        freshTtl: const Duration(minutes: 10),
+        forceRefresh: forceRefresh,
+        networkFetch: (_) => http.get(uri).timeout(timeout),
+      );
+    }
     if (response.statusCode != 200) {
       throw http.ClientException('MAL news page answered ${response.statusCode}', uri);
     }

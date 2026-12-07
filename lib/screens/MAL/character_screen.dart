@@ -23,7 +23,7 @@ import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
 import 'package:mywatchlist/widgets/common/smooth_collapse.dart';
 import 'package:mywatchlist/widgets/common/translator.dart';
-import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 
 // =============================================================================
 // Data (plain objects built in a background isolate)
@@ -785,38 +785,11 @@ class _Skeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.onSurface;
-    Widget bar(double w, double h) => Container(
-          width: w,
-          height: h,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(6),
-          ),
-        );
-    return ShimmerColor(
-      Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            const SizedBox(height: 16),
-            bar(200, 24),
-            const SizedBox(height: 10),
-            bar(120, 16),
-            const SizedBox(height: 24),
-            Container(
-              width: 180,
-              height: 180,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(height: 24),
-            for (var i = 0; i < 5; i++) ...[
-              bar(double.infinity, 14),
-              const SizedBox(height: 10),
-            ],
-          ],
-        ),
-      ),
+    return const SkeletonDetailPage(
+      hasTabs: true,
+      heroWidth: 148,
+      heroHeight: 210,
+      centeredHero: true,
     );
   }
 }

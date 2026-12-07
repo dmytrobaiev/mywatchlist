@@ -17,6 +17,7 @@ import 'package:mywatchlist/widgets/calendar/airing_schedule.dart' show AiringSc
 import 'package:mywatchlist/widgets/calendar/calendar_logic.dart' show timezoneLabel;
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/widgets/loading/skeletons.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 
 /// Kitsu calendar: upcoming episodes over the next 7 days from the user's Kitsu library
@@ -268,7 +269,7 @@ class _KitsuCalendarPageState extends State<KitsuCalendarPage> {
           onAction: () => unawaited(_signIn()),
         );
       case _LoadPhase.loading:
-        return const Center(child: CircularProgressIndicator());
+        return const SkeletonCalendar();
       case _LoadPhase.failed:
         return _EmptyMessage(
           icon: Icons.cloud_off_outlined,

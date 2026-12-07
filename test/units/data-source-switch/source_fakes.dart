@@ -87,6 +87,8 @@ class SourceRig {
     ServerMode jikan = ServerMode.up,
     ServerMode tenrai = ServerMode.up,
     bool? probe = true,
+    Future<bool> Function()? hasConnectivity,
+    Future<bool> Function()? internetReachable,
     DateTime? now,
     Duration requestTimeout = const Duration(milliseconds: 200),
     Duration readyTimeout = const Duration(seconds: 5),
@@ -98,6 +100,8 @@ class SourceRig {
     source = JikanSource(
       tenrai: TenraiClient(client: tenraiServer.client, minInterval: Duration.zero, requestTimeout: requestTimeout),
       probe: this.probe.call,
+      hasConnectivity: hasConnectivity,
+      internetReachable: internetReachable,
       probeTimeout: const Duration(milliseconds: 300),
       readyTimeout: readyTimeout,
       now: () => clock,
