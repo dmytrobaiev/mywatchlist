@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
@@ -303,6 +304,9 @@ class JikanSource extends ChangeNotifier {
     }
   }
 
+  static bool get _isFlutterTest =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
   Future<bool> _hasConnectivity() async {
     final override = _hasConnectivityOverride;
     if (override != null) {
@@ -312,13 +316,14 @@ class JikanSource extends ChangeNotifier {
         return false;
       }
     }
+    if (_probe != null || _isFlutterTest) return true;
     try {
       final results = await Connectivity()
           .checkConnectivity()
           .timeout(const Duration(seconds: 2));
       return results.any((r) => r != ConnectivityResult.none);
     } catch (_) {
-      // Plugin unavailable (e.g. unit tests) — treat as connected.
+      // Plugin unavailable — treat as connected.
       return true;
     }
   }
@@ -335,6 +340,7 @@ class JikanSource extends ChangeNotifier {
     // When unit tests supply a custom probe callback without an explicit
     // reachability check, preserve deterministic offline-free test behaviour.
     if (_probe != null) return true;
+    if (_isFlutterTest) return false;
     try {
       final client = _probeClient;
       final response = await (client != null

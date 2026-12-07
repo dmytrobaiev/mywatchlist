@@ -302,9 +302,9 @@ class ResponseCache {
     bool forceRefresh = false,
     bool allowStaleOnError = true,
     required Future<CachedHttpResponse> Function(String? etag) networkFetch,
-  }) async {
+  }) {
     final now = _now();
-    CachedHttpResponse? staleCandidate;
+    CachedHttpResponse? memStaleCandidate;
 
     if (!forceRefresh) {
       final mem = _memory[key];
@@ -312,23 +312,10 @@ class ResponseCache {
         if (mem.isFresh(now)) {
           _memory.remove(key);
           _memory[key] = mem;
-          return mem;
+          return Future<CachedHttpResponse>.value(mem);
         }
         if (mem.isWithinStale(now)) {
-          staleCandidate = mem;
-        }
-      }
-
-      if (staleCandidate == null) {
-        final disk = await _readDisk(key);
-        if (disk != null) {
-          if (disk.isFresh(now)) {
-            _putMemory(key, disk);
-            return disk;
-          }
-          if (disk.isWithinStale(now)) {
-            staleCandidate = disk;
-          }
+          memStaleCandidate = mem;
         }
       }
 
@@ -336,11 +323,13 @@ class ResponseCache {
       if (pending != null) return pending;
     }
 
-    final future = _runNetwork(
+    final future = _resolveDiskOrNetwork(
       key: key,
+      now: now,
       freshTtl: freshTtl,
       staleTtl: staleTtl,
-      staleCandidate: staleCandidate,
+      forceRefresh: forceRefresh,
+      memStaleCandidate: memStaleCandidate,
       allowStaleOnError: allowStaleOnError,
       networkFetch: networkFetch,
     );
@@ -355,6 +344,39 @@ class ResponseCache {
     }
 
     return future;
+  }
+
+  Future<CachedHttpResponse> _resolveDiskOrNetwork({
+    required String key,
+    required DateTime now,
+    required Duration freshTtl,
+    required Duration staleTtl,
+    required bool forceRefresh,
+    required CachedHttpResponse? memStaleCandidate,
+    required bool allowStaleOnError,
+    required Future<CachedHttpResponse> Function(String? etag) networkFetch,
+  }) async {
+    var staleCandidate = memStaleCandidate;
+    if (!forceRefresh && staleCandidate == null) {
+      final disk = await _readDisk(key);
+      if (disk != null) {
+        if (disk.isFresh(now)) {
+          _putMemory(key, disk);
+          return disk;
+        }
+        if (disk.isWithinStale(now)) {
+          staleCandidate = disk;
+        }
+      }
+    }
+    return _runNetwork(
+      key: key,
+      freshTtl: freshTtl,
+      staleTtl: staleTtl,
+      staleCandidate: staleCandidate,
+      allowStaleOnError: allowStaleOnError,
+      networkFetch: networkFetch,
+    );
   }
 
   Future<CachedHttpResponse> _runNetwork({

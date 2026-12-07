@@ -28,11 +28,13 @@ class TenraiDetailSupplement {
     final seg = category == 'manga' ? 'manga' : 'anime';
     final useCache = !forceRefresh;
 
-    final fullFuture = _getDataMap(
+    final full = await _getDataMap(
       httpClient,
       Uri.parse('${Constants.jikanV4}/$seg/$id/full'),
       useCache: useCache,
     );
+    if (full == null || full.isEmpty) return null;
+
     final charsFuture = _getDataList(
       httpClient,
       Uri.parse('${Constants.jikanV4}/$seg/$id/characters'),
@@ -45,9 +47,6 @@ class TenraiDetailSupplement {
             useCache: useCache,
           ).catchError((_) => const <Map<String, dynamic>>[])
         : Future<List<Map<String, dynamic>>>.value(const []);
-
-    final full = await fullFuture;
-    if (full == null || full.isEmpty) return null;
 
     final chars = await charsFuture;
     final staff = await staffFuture;

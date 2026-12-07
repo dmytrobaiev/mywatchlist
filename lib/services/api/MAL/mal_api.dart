@@ -88,6 +88,9 @@ class MalApi {
 
   static String _cacheUserScope() {
     ResponseCache.ensureSessionHooks();
+    if (AccountManagerSingleton().selectedAcc != AccountType.myanimelist) {
+      return 'public';
+    }
     try {
       final user = UserMalV2.instance;
       if (user.accessToken != null && user.accessToken!.isNotEmpty) {
@@ -106,17 +109,23 @@ class MalApi {
     Duration staleTtl = const Duration(hours: 24),
     bool forceRefresh = false,
     bool allowStaleOnError = true,
-  }) {
+  }) async {
     ResponseCache.ensureSessionHooks();
-    return ResponseCache.instance.fetchHttp(
+    final expiredBefore = _sessionExpired.value;
+    final response = await ResponseCache.instance.fetchHttp(
       key: cacheKey,
       url: Uri.parse(url),
       freshTtl: freshTtl,
       staleTtl: staleTtl,
-      forceRefresh: forceRefresh,
+      forceRefresh: forceRefresh || expiredBefore,
       allowStaleOnError: allowStaleOnError,
       networkFetch: (_) => _get(url),
     );
+    if (_sessionExpired.value &&
+        AccountManagerSingleton().selectedAcc == AccountType.myanimelist) {
+      unawaited(ResponseCache.instance.invalidate(cacheKey));
+    }
+    return response;
   }
 
   static void invalidateDetailCache(String category, int id) {
@@ -1033,8 +1042,15 @@ class MalApi {
   static ValueNotifier<bool> _watchMalUser() {
     final user = UserMalV2.instance;
     final notifier = ValueNotifier<bool>(user.needsReLogin);
+    String? lastToken = user.accessToken;
     user.addListener(() {
+      final wasExpired = notifier.value;
       notifier.value = user.needsReLogin;
+      final token = user.accessToken;
+      if (token != lastToken || (wasExpired && !user.needsReLogin)) {
+        lastToken = token;
+        unawaited(ResponseCache.instance.invalidatePrefix('mal:'));
+      }
     });
     return notifier;
   }

@@ -38,7 +38,7 @@ class JikanClient {
   JikanClient({
     http.Client? client,
     this.minInterval = const Duration(milliseconds: 350),
-    this.cacheTtl = const Duration(minutes: 10),
+    this.cacheTtl = const Duration(minutes: 5),
     this.staleCacheTtl = const Duration(hours: 24),
     this.maxCacheEntries = 150,
     this.maxRetries = 3,
@@ -67,6 +67,7 @@ class JikanClient {
   static JikanClient instance = JikanClient(
     source: JikanSource.instance,
     cache: ResponseCache.instance,
+    cacheTtl: const Duration(minutes: 10),
     allowStaleOnError: true,
   );
 

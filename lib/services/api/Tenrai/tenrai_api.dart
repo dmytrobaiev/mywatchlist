@@ -1,5 +1,7 @@
 // Generated from Tenrai's OpenAPI document (api.tenrai.org/documentation/openapi.json,
 // 103 GET paths) by the tenrai-client unit; edit by hand only with the spec next to you.
+import 'dart:async' show unawaited;
+
 import 'package:mywatchlist/services/api/Jikan/jikan_anime.dart' show JikanAnime;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_character.dart' show AnimeCharacter;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart' show AnimeEpisodesResponse;
@@ -181,7 +183,7 @@ class TenraiApi {
     try {
       return await run();
     } on TenraiUnavailable {
-      await src.reportTenraiNetworkFailure();
+      unawaited(src.reportTenraiNetworkFailure());
       rethrow;
     }
   }

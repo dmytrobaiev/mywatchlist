@@ -557,94 +557,98 @@ class SkeletonDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ShimmerColor(
-      ListView(
+      SingleChildScrollView(
         physics: const NeverScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-        children: [
-          if (centeredHero) ...[
-            Center(child: SkeletonBox(width: heroWidth, height: heroHeight, radius: 14)),
-            const SizedBox(height: 16),
-            const Center(child: SkeletonLine(width: 190, height: 22)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (centeredHero) ...[
+              Center(child: SkeletonBox(width: heroWidth, height: heroHeight, radius: 14)),
+              const SizedBox(height: 16),
+              const Center(child: SkeletonLine(width: 190, height: 22)),
+              const SizedBox(height: 8),
+              const Center(child: SkeletonLine(width: 120, height: 14)),
+              const SizedBox(height: 12),
+              const Center(child: SkeletonPill(width: 96, height: 26)),
+            ] else ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SkeletonBox(width: heroWidth, height: heroHeight, radius: 12),
+                  const SizedBox(width: 16),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(height: 4),
+                        SkeletonLine(height: 20),
+                        SizedBox(height: 8),
+                        SkeletonLine(width: 130, height: 20),
+                        SizedBox(height: 12),
+                        SkeletonLine(width: 100, height: 14),
+                        SizedBox(height: 12),
+                        Row(
+                          children: [
+                            SkeletonPill(width: 68, height: 24),
+                            SizedBox(width: 8),
+                            SkeletonPill(width: 74, height: 24),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (hasTabs) ...[
+              const SizedBox(height: 22),
+              const Row(
+                children: [
+                  SkeletonLine(width: 64, height: 15),
+                  SizedBox(width: 24),
+                  SkeletonLine(width: 76, height: 15),
+                  SizedBox(width: 24),
+                  SkeletonLine(width: 68, height: 15),
+                ],
+              ),
+            ],
+            const SizedBox(height: 20),
+            const SkeletonLine(height: 13),
             const SizedBox(height: 8),
-            const Center(child: SkeletonLine(width: 120, height: 14)),
-            const SizedBox(height: 12),
-            const Center(child: SkeletonPill(width: 96, height: 26)),
-          ] else ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            const SkeletonLine(height: 13),
+            const SizedBox(height: 8),
+            const FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: 0.85,
+              child: SkeletonLine(height: 13),
+            ),
+            const SizedBox(height: 8),
+            const FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: 0.6,
+              child: SkeletonLine(height: 13),
+            ),
+            const SizedBox(height: 22),
+            const Row(
               children: [
-                SkeletonBox(width: heroWidth, height: heroHeight, radius: 12),
-                const SizedBox(width: 16),
-                const Expanded(
+                SkeletonBox(width: 72, height: 104, radius: 8),
+                SizedBox(width: 12),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(height: 4),
-                      SkeletonLine(height: 20),
+                      SkeletonLine(height: 15),
                       SizedBox(height: 8),
-                      SkeletonLine(width: 130, height: 20),
-                      SizedBox(height: 12),
-                      SkeletonLine(width: 100, height: 14),
-                      SizedBox(height: 12),
-                      Row(
-                        children: [
-                          SkeletonPill(width: 68, height: 24),
-                          SizedBox(width: 8),
-                          SkeletonPill(width: 74, height: 24),
-                        ],
-                      ),
+                      SkeletonLine(width: 110, height: 13),
                     ],
                   ),
                 ),
               ],
             ),
           ],
-          if (hasTabs) ...[
-            const SizedBox(height: 22),
-            const Row(
-              children: [
-                SkeletonLine(width: 64, height: 15),
-                SizedBox(width: 24),
-                SkeletonLine(width: 76, height: 15),
-                SizedBox(width: 24),
-                SkeletonLine(width: 68, height: 15),
-              ],
-            ),
-          ],
-          const SizedBox(height: 20),
-          const SkeletonLine(height: 13),
-          const SizedBox(height: 8),
-          const SkeletonLine(height: 13),
-          const SizedBox(height: 8),
-          const FractionallySizedBox(
-            alignment: Alignment.centerLeft,
-            widthFactor: 0.85,
-            child: SkeletonLine(height: 13),
-          ),
-          const SizedBox(height: 8),
-          const FractionallySizedBox(
-            alignment: Alignment.centerLeft,
-            widthFactor: 0.6,
-            child: SkeletonLine(height: 13),
-          ),
-          const SizedBox(height: 22),
-          const Row(
-            children: [
-              SkeletonBox(width: 72, height: 104, radius: 8),
-              SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SkeletonLine(height: 15),
-                    SizedBox(height: 8),
-                    SkeletonLine(width: 110, height: 13),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
