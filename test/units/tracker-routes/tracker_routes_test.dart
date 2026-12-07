@@ -483,6 +483,7 @@ void main() {
       expect(page.id, 5114);
       expect(page.category, 'anime');
       await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets('AniList notifications payload switches to AniList and opens AnilistNotificationsPage',

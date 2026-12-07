@@ -181,8 +181,11 @@ class ResponseCache {
   bool _dirResolved = false;
   int _writesSincePrune = 0;
 
+  static bool get _isFlutterTest =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
   static Future<Directory?> _defaultDirectory() async {
-    if (kIsWeb) return null;
+    if (kIsWeb || _isFlutterTest) return null;
     try {
       final temp = await getTemporaryDirectory();
       final dir = Directory('${temp.path}${Platform.pathSeparator}$folderName');
