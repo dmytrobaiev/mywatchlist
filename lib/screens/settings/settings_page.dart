@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/user/user_preference.dart';
+import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 
 /// Settings hub: one tile per [SettingsSection], grouped by theme (DAL `SettingsPage`).
@@ -79,7 +80,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          SliverAppBar.large(title: Text(S.current.Settings)),
+          SettingsSliverHeader(title: S.current.Settings),
           for (final (title, sections) in _groups) ...[
             SliverToBoxAdapter(child: _SectionHeader(title())),
             SliverToBoxAdapter(
@@ -161,7 +162,7 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(28, 20, 16, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 16, 4),
       child: Text(
         title,
         style: theme.textTheme.labelLarge?.copyWith(
@@ -173,35 +174,14 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-/// Rounded surface holding the tiles of one group, separated by inset dividers.
+/// The tiles of one group, as plain rows (DailyAL's settings).
 class _SettingsGroup extends StatelessWidget {
   final List<Widget> children;
   const _SettingsGroup({required this.children});
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Material(
-        color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0)
-                Divider(
-                  height: 1,
-                  indent: 72,
-                  color: colors.outlineVariant.withValues(alpha: 0.5),
-                ),
-              children[i],
-            ],
-          ],
-        ),
-      ),
-    );
+    return Column(children: children);
   }
 }
 
@@ -227,15 +207,7 @@ class _SettingsTile extends StatelessWidget {
     return ListTile(
       onTap: onTap,
       contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: colors.primaryContainer,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, size: 22, color: colors.onPrimaryContainer),
-      ),
+      leading: Icon(icon),
       title: Text(
         title,
         style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),

@@ -28,7 +28,7 @@ class SettingsScaffold extends StatelessWidget {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          SliverAppBar.large(title: Text(title)),
+          SettingsSliverHeader(title: title),
           SliverList.list(children: children),
           SliverToBoxAdapter(
             child: SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom),
@@ -39,8 +39,8 @@ class SettingsScaffold extends StatelessWidget {
   }
 }
 
-/// One row of a [PrefGroup]: icon badge, title, optional subtitle and trailing widget.
-/// A null [onTap] shows the row disabled. [danger] tints the badge with the danger role.
+/// One row of a [PrefGroup]: icon, title, optional subtitle and trailing widget.
+/// A null [onTap] shows the row disabled. [danger] tints the icon with the danger role.
 class SettingsActionTile extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -66,17 +66,7 @@ class SettingsActionTile extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
       enabled: onTap != null,
-      leading: danger
-          ? Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: role.container,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, size: 22, color: role.onContainer),
-            )
-          : PrefIcon(icon),
+      leading: danger ? Icon(icon, color: role.color) : PrefIcon(icon),
       title: Text(title, style: danger ? TextStyle(color: role.color) : null),
       subtitle: subtitle == null ? null : Text(subtitle!),
       trailing: trailing ??

@@ -11,6 +11,36 @@ import 'package:mywatchlist/widgets/common/select/select.dart';
 /// "restore defaults" menu, grouped rounded surfaces, and tiles that read one field of the
 /// preferences contract and write it back through its group event (UI only, no storage).
 
+/// DailyAL's settings header (`SettingsSliverHeader`): a tall collapsing bar with the title
+/// centred, pinned once collapsed.
+class SettingsSliverHeader extends StatelessWidget {
+  final String title;
+  final List<Widget>? actions;
+
+  const SettingsSliverHeader({super.key, required this.title, this.actions});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SliverAppBar(
+      pinned: true,
+      expandedHeight: 160,
+      actions: actions,
+      flexibleSpace: FlexibleSpaceBar(
+        centerTitle: true,
+        titlePadding: const EdgeInsetsDirectional.only(start: 56, end: 56, bottom: 16),
+        title: Text(
+          title,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.appBarTheme.titleTextStyle ?? theme.textTheme.titleLarge,
+        ),
+      ),
+    );
+  }
+}
+
 /// Settings page: large collapsing title, a lazy list of [children] and a menu to restore
 /// the defaults of the page ([onReset] receives the bloc to dispatch its events on).
 class PrefsPage extends StatelessWidget {
@@ -66,8 +96,8 @@ class PrefsPage extends StatelessWidget {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          SliverAppBar.large(
-            title: Text(title),
+          SettingsSliverHeader(
+            title: title,
             actions: [
               PopupMenuButton<void>(
                 tooltip: MaterialLocalizations.of(context).showMenuTooltip,
@@ -112,7 +142,7 @@ class PrefsPage extends StatelessWidget {
   }
 }
 
-/// A titled rounded surface holding a few tiles separated by inset dividers.
+/// A titled run of tiles.
 class PrefGroup extends StatelessWidget {
   final String title;
   final String? description;
@@ -128,7 +158,7 @@ class PrefGroup extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(28, 20, 16, 8),
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 16, 4),
           child: Semantics(
             header: true,
             child: Text(
@@ -140,55 +170,27 @@ class PrefGroup extends StatelessWidget {
         ),
         if (description != null)
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(28, 0, 16, 8),
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 16, 4),
             child: Text(
               description!,
               style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Material(
-            color: colors.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(20),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (var i = 0; i < children.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      indent: 72,
-                      color: colors.outlineVariant.withValues(alpha: 0.5),
-                    ),
-                  children[i],
-                ],
-              ],
-            ),
-          ),
-        ),
+        // Plain rows, no card around them (DailyAL's settings).
+        ...children,
       ],
     );
   }
 }
 
-/// Rounded icon badge used by every tile (same look as the settings hub).
+/// The icon of a settings tile: the plain icon, like DailyAL's `OptionTile`.
 class PrefIcon extends StatelessWidget {
   final IconData icon;
   const PrefIcon(this.icon, {super.key});
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        color: colors.primaryContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Icon(icon, size: 22, color: colors.onPrimaryContainer),
-    );
+    return Icon(icon);
   }
 }
 

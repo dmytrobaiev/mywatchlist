@@ -206,8 +206,9 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
     }, builder: (context, state) {
       return Scaffold(
         appBar: AppBar(
+          centerTitle: true,
           title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(S.current.Hw_Set_Title),
