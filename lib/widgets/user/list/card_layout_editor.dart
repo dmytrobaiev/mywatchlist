@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/generated/l10n.dart';
@@ -217,6 +220,7 @@ class _CardLayoutEditorState extends State<CardLayoutEditor> {
 
   @override
   void dispose() {
+    _repeat?.cancel();
     _name.dispose();
     super.dispose();
   }
@@ -249,20 +253,65 @@ class _CardLayoutEditorState extends State<CardLayoutEditor> {
     });
   }
 
+  /// Moves a field, keeping it inside the card: each anchored edge stays between the card's
+  /// border and a small strip of the opposite side.
   void _move(CustomizableFieldType type, Offset delta) {
+    // The card is the screen width less its 10 px side margins.
+    final cardWidth = MediaQuery.sizeOf(context).width - 20;
+    final maxX = (cardWidth - 24).clamp(0.0, double.infinity);
+    final maxY = (_height - 12).clamp(0.0, double.infinity);
+    // The whole move stops when one edge reaches its limit, so a field anchored on both
+    // sides keeps its size instead of shrinking against the border.
+    double limit(double by, double? lead, double? trail, double max) {
+      var lo = double.negativeInfinity, hi = double.infinity;
+      // Each range holds 0, so an edge already past its limit (an older layout, a narrower
+      // screen) can still move back.
+      if (lead != null) {
+        lo = math.max(lo, math.min(-lead, 0));
+        hi = math.min(hi, math.max(max - lead, 0));
+      }
+      if (trail != null) {
+        lo = math.max(lo, math.min(trail - max, 0));
+        hi = math.min(hi, math.max(trail, 0));
+      }
+      return by.clamp(lo, hi);
+    }
+
     _update(type, (f) {
       final p = f.position;
-      double? clampV(double? v) => v?.clamp(-40.0, 600.0);
+      final dx = limit(delta.dx, p.left, p.right, maxX);
+      final dy = limit(delta.dy, p.top, p.bottom, maxY);
       return f.copyWith(
         position: FieldPosition(
-          top: clampV(p.top == null ? null : p.top! + delta.dy),
-          bottom: clampV(p.bottom == null ? null : p.bottom! - delta.dy),
-          left: clampV(p.left == null ? null : p.left! + delta.dx),
-          right: clampV(p.right == null ? null : p.right! - delta.dx),
+          top: p.top == null ? null : p.top! + dy,
+          bottom: p.bottom == null ? null : p.bottom! - dy,
+          left: p.left == null ? null : p.left! + dx,
+          right: p.right == null ? null : p.right! - dx,
         ),
       );
     });
   }
+
+  Timer? _repeat;
+
+  /// An arrow moves the field once per tap, and keeps moving it while held.
+  /// (Raw pointer events: the button's tooltip already claims the long press.)
+  Widget _arrow(String tooltip, IconData icon, CustomizableFieldType type, Offset step) =>
+      Listener(
+        onPointerDown: (_) {
+          _repeat?.cancel();
+          _repeat = Timer(const Duration(milliseconds: 400), () {
+            _repeat = Timer.periodic(const Duration(milliseconds: 50), (_) => _move(type, step));
+          });
+        },
+        onPointerUp: (_) => _repeat?.cancel(),
+        onPointerCancel: (_) => _repeat?.cancel(),
+        child: IconButton.filledTonal(
+          tooltip: tooltip,
+          onPressed: () => _move(type, step),
+          icon: Icon(icon),
+        ),
+      );
 
   void _reorder(CustomizableFieldType type, int by) {
     final i = _fields.indexWhere((f) => f.type == type);
@@ -421,26 +470,14 @@ class _CardLayoutEditorState extends State<CardLayoutEditor> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  IconButton.filledTonal(
-                    tooltip: S.current.UserList_Move_Up,
-                    onPressed: () => _move(selected.type, const Offset(0, -_step)),
-                    icon: const Icon(Icons.arrow_upward_rounded),
-                  ),
-                  IconButton.filledTonal(
-                    tooltip: S.current.UserList_Move_Down,
-                    onPressed: () => _move(selected.type, const Offset(0, _step)),
-                    icon: const Icon(Icons.arrow_downward_rounded),
-                  ),
-                  IconButton.filledTonal(
-                    tooltip: S.current.UserList_Move_Left,
-                    onPressed: () => _move(selected.type, const Offset(-_step, 0)),
-                    icon: const Icon(Icons.arrow_back_rounded),
-                  ),
-                  IconButton.filledTonal(
-                    tooltip: S.current.UserList_Move_Right,
-                    onPressed: () => _move(selected.type, const Offset(_step, 0)),
-                    icon: const Icon(Icons.arrow_forward_rounded),
-                  ),
+                  _arrow(S.current.UserList_Move_Up, Icons.arrow_upward_rounded, selected.type,
+                      const Offset(0, -_step)),
+                  _arrow(S.current.UserList_Move_Down, Icons.arrow_downward_rounded,
+                      selected.type, const Offset(0, _step)),
+                  _arrow(S.current.UserList_Move_Left, Icons.arrow_back_rounded, selected.type,
+                      const Offset(-_step, 0)),
+                  _arrow(S.current.UserList_Move_Right, Icons.arrow_forward_rounded,
+                      selected.type, const Offset(_step, 0)),
                 ],
               ),
               const SizedBox(height: 8),
