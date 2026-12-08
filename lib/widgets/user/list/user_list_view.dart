@@ -409,12 +409,16 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   EntryCardStyle _style(BuildContext context, {required bool showStatus}) {
     GeneralPreferences general;
+    double scale;
     try {
       general = context.select((PreferencesBloc b) => b.state.general);
+      // The card size changes the rows at once, not on the next launch.
+      scale = context.select((PreferencesBloc b) => b.state.list.cardScale);
     } on ProviderNotFoundException {
       general = Preferences.general;
+      scale = Preferences.list.cardScale;
     }
-    return EntryCardStyle.fromPreferences(general, showStatus: showStatus);
+    return EntryCardStyle.fromPreferences(general, showStatus: showStatus, scale: scale);
   }
 
   ContentCardProps? _cardProfile(BuildContext context, String? id) {

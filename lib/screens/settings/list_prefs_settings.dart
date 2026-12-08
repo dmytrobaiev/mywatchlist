@@ -40,6 +40,20 @@ class ListPreferenceSettingsPage extends StatelessWidget {
         ...PrefStatusLabels.options(statuses),
       ];
 
+  static List<SelectOption<double>> _sizeOptions() {
+    final s = S.current;
+    final labels = [
+      s.Prefs_Card_Size_Normal,
+      s.Prefs_Card_Size_Large,
+      s.Prefs_Card_Size_Larger,
+      s.Prefs_Card_Size_Largest,
+    ];
+    return [
+      for (var i = 0; i < ListPreferences.cardScales.length; i++)
+        SelectOption(ListPreferences.cardScales[i], labels[i]),
+    ];
+  }
+
   /// Puts back the defaults of this page (card layouts are kept: they are user content).
   static void _reset(PreferencesBloc bloc) {
     const d = ListPreferences();
@@ -47,6 +61,7 @@ class ListPreferenceSettingsPage extends StatelessWidget {
           defaultCategory: d.defaultCategory,
           defaultAnimeTab: d.defaultAnimeTab,
           defaultMangaTab: d.defaultMangaTab,
+          cardScale: d.cardScale,
         )));
   }
 
@@ -86,6 +101,20 @@ class ListPreferenceSettingsPage extends StatelessWidget {
               fallbackLabel: s.Prefs_List_Last_Used,
               read: (p) => p.list.defaultMangaTab,
               toEvent: (v) => ListPreferencesChanged((p) => p.copyWith(defaultMangaTab: v)),
+            ),
+          ],
+        ),
+        PrefGroup(
+          title: s.Prefs_Sec_List_Cards,
+          children: [
+            PrefSelectTile<double>(
+              icon: Icons.format_line_spacing_rounded,
+              title: s.Prefs_Card_Size,
+              subtitle: s.Prefs_Card_Size_Desc,
+              options: _sizeOptions(),
+              fallbackLabel: s.Prefs_Card_Size_Normal,
+              read: (p) => p.list.cardScale,
+              toEvent: (v) => ListPreferencesChanged((p) => p.copyWith(cardScale: v)),
             ),
           ],
         ),

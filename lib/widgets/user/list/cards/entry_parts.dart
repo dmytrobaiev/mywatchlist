@@ -45,15 +45,28 @@ class EntryCardStyle {
   /// Cards drawn on a surface card (DAL `showAnimeMangaCard`).
   final bool cardBackground;
 
+  final double? _scale;
+
+  /// Size factor of the list rows: the given one, else the list preferences' card size
+  /// (the same value [listRowExtent] reads, so a row always fits its slot).
+  double get scale => _scale ?? Preferences.list.cardScale;
+
+  /// Width factor of a list cover: half of [scale]'s growth, so a larger card gives its text
+  /// room too (the cover grows mostly in height and is cropped to fit).
+  double get coverWidthScale => 1 + (scale - 1) / 2;
+
   const EntryCardStyle({
     this.showStatus = true,
     this.showPriority = false,
     this.showAiringInfo = false,
     this.cardBackground = false,
-  });
+    double? scale,
+  }) : _scale = scale;
 
-  factory EntryCardStyle.fromPreferences(GeneralPreferences general, {required bool showStatus}) =>
+  factory EntryCardStyle.fromPreferences(GeneralPreferences general,
+          {required bool showStatus, double? scale}) =>
       EntryCardStyle(
+        scale: scale,
         showStatus: showStatus,
         showPriority: general.showPriority,
         showAiringInfo: general.showAiringInfo,

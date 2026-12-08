@@ -174,7 +174,8 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
           ? DisplaySubType.comfortable
           : display.subType;
       list = SliverFixedExtentList.builder(
-        itemExtent: profile != null ? profile.height + 8 : listRowExtent(subType),
+        itemExtent:
+            profile != null ? profile.height + 8 : listRowExtent(subType, scale: widget.style.scale),
         itemCount: entries.length,
         itemBuilder: (context, i) => pickable(entries[i], profile != null
             ? CustomEntryCard(
@@ -328,9 +329,8 @@ class _Skeleton extends StatelessWidget {
       );
     }
     final compact = display.subType == DisplaySubType.compact;
-    final extent = listRowExtent(display.subType == DisplaySubType.custom
-        ? DisplaySubType.comfortable
-        : display.subType);
+    final extent = listRowExtent(
+        display.subType == DisplaySubType.custom ? DisplaySubType.comfortable : display.subType);
     return ShimmerColor(
       ListView.builder(
         primary: false,
