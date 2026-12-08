@@ -7,9 +7,12 @@ import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/screens/MAL/episodes/episodes_screen.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart';
 
-/// First episodes of an anime; the arrow opens the full list. Anime only.
+/// First episodes of an anime; the arrow opens the full list. Anime only, and
+/// never for a movie (#494).
 DetailSection? episodesSection(DetailData data) {
   if (!data.isAnime || !data.hasContent) return null;
+  final type = (data.content?.mediaType ?? data.node?.mediaType)?.toLowerCase();
+  if (type == 'movie') return null;
   return DetailSection(
     TabType.Episodes,
     _EpisodesPreview(animeId: data.id),
