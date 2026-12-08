@@ -40,7 +40,7 @@ class CardLayoutsPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(S.current.UserList_Custom_Cards)),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _create(context),
+        onPressed: () => createCardLayout(context, sample: sample),
         icon: const Icon(Icons.add_rounded),
         label: Text(S.current.UserList_New_Card),
       ),
@@ -69,7 +69,7 @@ class CardLayoutsPage extends StatelessWidget {
                   leading: const Icon(Icons.view_agenda_outlined),
                   title: Text(p.profileName.isEmpty ? S.current.UserList_Untitled_Card : p.profileName),
                   subtitle: Text(S.current.Tap_to_edit),
-                  onTap: () => _edit(context, p),
+                  onTap: () => editCardLayout(context, p, sample: sample),
                   trailing: IconButton(
                     tooltip: S.current.UserList_Delete_Card,
                     icon: const Icon(Icons.delete_outline_rounded),
@@ -79,61 +79,6 @@ class CardLayoutsPage extends StatelessWidget {
               },
             ),
     );
-  }
-
-  /// A new card starts from a built-in style (Comfortable, Compact, Spacious) or the default
-  /// custom layout.
-  Future<void> _create(BuildContext context) async {
-    final start = await showModalBottomSheet<_CardStart>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: Text(S.current.Cps_Start_From, style: Theme.of(sheet).textTheme.titleMedium),
-            ),
-            for (final start in _CardStart.values)
-              ListTile(
-                key: ValueKey('card-start-${start.name}'),
-                leading: Icon(start.icon),
-                title: Text(start.label),
-                onTap: () => Navigator.pop(sheet, start),
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-    if (start == null || !context.mounted) return;
-    final base = start.style == null ? ContentCardProps.defaultObject() : builtInCardLayout(start.style!);
-    await _edit(
-      context,
-      base.copyWith(
-        id: DateTime.now().microsecondsSinceEpoch.toRadixString(36),
-        profileName: start.style == null ? S.current.UserList_New_Card : start.label,
-      ),
-    );
-  }
-
-  Future<void> _edit(BuildContext context, ContentCardProps props) async {
-    final saved = await Navigator.of(context).push<ContentCardProps>(MaterialPageRoute(
-      builder: (_) => CardLayoutEditor(props: props, sample: sample),
-    ));
-    if (saved == null || !context.mounted) return;
-    _saveProfiles(context, (list) {
-      final next = [...list];
-      final index = next.indexWhere((p) => p.id == saved.id);
-      if (index >= 0) {
-        next[index] = saved;
-      } else {
-        next.add(saved);
-      }
-      return next;
-    });
   }
 
   Future<void> _delete(BuildContext context, ContentCardProps props) async {
@@ -152,6 +97,64 @@ class CardLayoutsPage extends StatelessWidget {
     if (ok != true || !context.mounted) return;
     _saveProfiles(context, (list) => list.where((p) => p.id != props.id).toList());
   }
+}
+
+/// A new card starts from a built-in style (Comfortable, Compact, Spacious) or the default
+/// custom layout.
+Future<void> createCardLayout(BuildContext context, {ListEntryView? sample}) async {
+  final start = await showModalBottomSheet<_CardStart>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheet) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(S.current.Cps_Start_From, style: Theme.of(sheet).textTheme.titleMedium),
+          ),
+          for (final start in _CardStart.values)
+            ListTile(
+              key: ValueKey('card-start-${start.name}'),
+              leading: Icon(start.icon),
+              title: Text(start.label),
+              onTap: () => Navigator.pop(sheet, start),
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
+  if (start == null || !context.mounted) return;
+  final base = start.style == null ? ContentCardProps.defaultObject() : builtInCardLayout(start.style!);
+  await editCardLayout(
+    context,
+    base.copyWith(
+      id: DateTime.now().microsecondsSinceEpoch.toRadixString(36),
+      profileName: start.style == null ? S.current.UserList_New_Card : start.label,
+    ),
+    sample: sample,
+  );
+}
+
+/// Opens [props] in the card editor and saves it (added when new) once the user saves.
+Future<void> editCardLayout(BuildContext context, ContentCardProps props,
+  {ListEntryView? sample}) async {
+  final saved = await Navigator.of(context).push<ContentCardProps>(MaterialPageRoute(
+    builder: (_) => CardLayoutEditor(props: props, sample: sample),
+  ));
+  if (saved == null || !context.mounted) return;
+  _saveProfiles(context, (list) {
+    final next = [...list];
+    final index = next.indexWhere((p) => p.id == saved.id);
+    if (index >= 0) {
+      next[index] = saved;
+    } else {
+      next.add(saved);
+    }
+    return next;
+  });
 }
 
 /// Where a new card starts.

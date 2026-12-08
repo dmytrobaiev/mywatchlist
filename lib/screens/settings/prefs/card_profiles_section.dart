@@ -3,11 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/widgets/user/list/card_layout_editor.dart';
 import 'package:uuid/uuid.dart';
 
-/// Saved card layouts of the user list (`ListPreferences.cardProfiles`): create from the
-/// default layout, rename, duplicate and delete. Arranging the fields of a layout belongs to
-/// the list screen's card editor.
+/// Saved card layouts of the user list (`ListPreferences.cardProfiles`): create and arrange
+/// them in the card editor, rename, duplicate and delete.
 class CardProfilesSection extends StatelessWidget {
   const CardProfilesSection({super.key});
 
@@ -16,16 +16,6 @@ class CardProfilesSection extends StatelessWidget {
   void _update(BuildContext context, List<ContentCardProps> Function(List<ContentCardProps>) edit) {
     context.read<PreferencesBloc>().add(ListPreferencesChanged(
         (p) => p.copyWith(cardProfiles: edit(List.of(p.cardProfiles)))));
-  }
-
-  Future<void> _add(BuildContext context, List<ContentCardProps> profiles) async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => _NameDialog(initial: S.current.Prefs_Cards_Default_Name(profiles.length + 1)),
-    );
-    if (name == null || !context.mounted) return;
-    final profile = ContentCardProps.defaultObject().copyWith(id: _uuid.v4(), profileName: name);
-    _update(context, (list) => [...list, profile]);
   }
 
   Future<void> _rename(BuildContext context, ContentCardProps profile) async {
@@ -101,6 +91,7 @@ class CardProfilesSection extends StatelessWidget {
           _ProfileTile(
             key: ValueKey(profile.id),
             profile: profile,
+            onEdit: () => editCardLayout(context, profile),
             onRename: () => _rename(context, profile),
             onDuplicate: () => _duplicate(context, profile),
             onDelete: () => _delete(context, profile),
@@ -109,7 +100,7 @@ class CardProfilesSection extends StatelessWidget {
           contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 2, 12, 2),
           leading: const PrefIcon(Icons.add),
           title: Text(S.current.Prefs_Cards_New),
-          onTap: () => _add(context, profiles),
+          onTap: () => createCardLayout(context),
         ),
       ],
     );
@@ -120,6 +111,7 @@ enum _ProfileAction { rename, duplicate, delete }
 
 class _ProfileTile extends StatelessWidget {
   final ContentCardProps profile;
+  final VoidCallback onEdit;
   final VoidCallback onRename;
   final VoidCallback onDuplicate;
   final VoidCallback onDelete;
@@ -127,6 +119,7 @@ class _ProfileTile extends StatelessWidget {
   const _ProfileTile({
     super.key,
     required this.profile,
+    required this.onEdit,
     required this.onRename,
     required this.onDuplicate,
     required this.onDelete,
@@ -140,6 +133,7 @@ class _ProfileTile extends StatelessWidget {
       leading: const PrefIcon(Icons.view_agenda_outlined),
       title: Text(profile.profileName, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(S.current.Prefs_Cards_Summary(shown, profile.height.round())),
+      onTap: onEdit,
       trailing: PopupMenuButton<_ProfileAction>(
         tooltip: S.current.Prefs_Cards_Actions,
         onSelected: (action) => switch (action) {

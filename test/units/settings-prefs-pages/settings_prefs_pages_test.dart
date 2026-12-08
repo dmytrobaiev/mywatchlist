@@ -88,7 +88,10 @@ void main() {
     expect(find.text('No custom layout yet. The built-in views are used.'), findsOneWidget);
     await tester.tap(find.text('New layout'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Compact');
+    // New layout starts from a style and opens the card editor; saving adds the layout.
+    await tester.tap(find.byKey(const ValueKey('card-start-compact')));
+    await tester.pumpAndSettle();
+    expect(bloc.state.list.cardProfiles, isEmpty);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(bloc.state.list.cardProfiles.single.profileName, 'Compact');
