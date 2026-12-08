@@ -6,6 +6,7 @@ import 'package:shelf/shelf.dart';
 
 import '../cache/cache_manager.dart';
 import '../client/http_connect.dart';
+import '../services/anilist_airing.dart';
 import '../services/helpers.dart';
 import 'environment.dart';
 
@@ -594,10 +595,25 @@ class HandlerCore {
   /// (`winter|spring|summer|fall`, current one by default), `year` and
   /// `type` (`all`, `tv`, …) give a list of `LiveChartEpisode`.
   /// `source=jikan` keeps the former Jikan `/schedules` proxy.
+  /// `source=anilist&ids=21,235` gives the next real episode of those MAL ids from
+  /// AniList (same `LiveChartEpisode` shape), the fallback for titles LiveChart does not
+  /// list; a title with no upcoming episode (finished, on hiatus) is left out.
   Future<Map<String, dynamic>> _handleSchedules(
       PathMatcher path, Uri uri, Map<String, String> params) async {
     final source = queryParams<String>(uri, 'source', 'livechart')!;
     final type = queryParams<String>(uri, 'type');
+
+    if (source == 'anilist') {
+      final ids = (uri.queryParameters['ids'] ?? '')
+          .split(',')
+          .map((s) => int.tryParse(s.trim()))
+          .whereType<int>()
+          .where((id) => id > 0)
+          .toList();
+      if (ids.isEmpty) throw _missing('ids');
+      final result = await AniListAiring.nextEpisodes(ids);
+      return {'url': uri.path, 'data': result.map((e) => e.toJson()).toList(), 'fromCache': false};
+    }
 
     if (source == 'jikan') {
       var path = 'schedules';

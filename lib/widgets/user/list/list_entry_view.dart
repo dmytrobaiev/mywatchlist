@@ -288,11 +288,10 @@ class ListEntryView {
 
   /// Episodes (or chapters) released so far, or null when unknown:
   /// 1. airing anime: the real schedule ([AiringSchedule.nextEpisode] of
-  ///    [malId], next episode − 1), when it is loaded and lists the anime;
-  /// 2. airing tv/ona anime with a known total and a full start date: one
-  ///    episode per week from the premiere (null when that would exceed the
-  ///    total, i.e. the season had a break);
-  /// 3. finished anime or manga: [total] when known.
+  ///    [malId]: LiveChart, then AniList; next episode − 1). Never a weekly
+  ///    estimate from the premiere: a break would make it announce episodes
+  ///    that did not air;
+  /// 2. finished anime or manga: [total] when known.
   int? releasedCount(DateTime now) {
     if (releaseState == ReleaseState.finished) return total > 0 ? total : null;
     if (!isAnime || releaseState != ReleaseState.releasing) return null;
@@ -301,28 +300,20 @@ class ListEntryView {
       final aired = next.episode - 1;
       return aired < 0 ? 0 : aired;
     }
-    final type = mediaType?.toLowerCase();
-    if (type != null && type != 'tv' && type != 'ona') return null;
-    if (total <= 0) return null;
-    final start = DateTime.tryParse(releaseStart ?? '');
-    if (start == null || (releaseStart?.length ?? 0) < 10) return null;
-    final days = now.difference(start).inDays;
-    if (days < 0) return 0;
-    final aired = days ~/ 7 + 1;
-    return aired > total ? null : aired;
+    return null;
   }
 
   /// Next air time after [now] (UTC) of an airing anime, or null: the real
-  /// schedule first ([AiringSchedule], LiveChart; it also knows ONAs and
-  /// titles MAL gives no broadcast slot), then the tracker's own
-  /// [nextAiringAt], then MAL's weekly [broadcast] slot.
+  /// schedule first ([AiringSchedule]: LiveChart, then AniList), then the
+  /// tracker's own [nextAiringAt]. Never MAL's weekly [broadcast] slot: a
+  /// series on hiatus keeps it.
   DateTime? upcomingAiring(DateTime now) {
     if (!isAnime || releaseState != ReleaseState.releasing) return null;
     final scheduled = AiringSchedule.instance.nextEpisode(malId, now: now);
     if (scheduled != null) return scheduled.airingAt;
     final exact = nextAiringAt;
     if (exact != null && exact.isAfter(now.toUtc())) return exact;
-    return broadcast?.nextAiring(now);
+    return null;
   }
 
   /// Released episodes (chapters) the user has not watched yet (0 when none or unknown).

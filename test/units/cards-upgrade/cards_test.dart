@@ -45,35 +45,6 @@ MyListStatus _mine(String status, {int score = 0, int watched = 0}) => MyListSta
 void main() {
   setUpAll(() => S.load(const Locale('en')));
 
-  group('estimateAiredEpisodes', () {
-    final broadcast = Broadcast(dayOfTheWeek: 'friday', startTime: '23:00');
-
-    test('counts one episode per week from the premiere', () {
-      final anime = _anime(
-          status: 'currently_airing', startDate: '2026-10-02', broadcast: broadcast);
-      // Premiere 2026-10-02 23:00 JST = 14:00 UTC.
-      expect(estimateAiredEpisodes(anime, DateTime.utc(2026, 10, 2, 13)), isNull);
-      expect(estimateAiredEpisodes(anime, DateTime.utc(2026, 10, 2, 15)), 1);
-      expect(estimateAiredEpisodes(anime, DateTime.utc(2026, 10, 9, 15)), 2);
-      expect(estimateAiredEpisodes(anime, DateTime.utc(2026, 10, 27)), 4);
-    });
-
-    test('hides when it cannot be told', () {
-      final now = DateTime.utc(2026, 10, 27);
-      expect(estimateAiredEpisodes(_anime(status: 'finished_airing', startDate: '2026-10-02'), now), isNull);
-      expect(estimateAiredEpisodes(_anime(status: 'currently_airing', startDate: '2026-10'), now), isNull);
-      expect(estimateAiredEpisodes(_anime(status: 'currently_airing', startDate: '2026-10-02', episodes: 0), now), isNull);
-      expect(estimateAiredEpisodes(_anime(status: 'currently_airing', startDate: '2026-10-02', mediaType: 'movie'), now), isNull);
-      // More weeks than episodes: a break, the estimate would be wrong.
-      expect(estimateAiredEpisodes(_anime(status: 'currently_airing', startDate: '2026-01-02'), now), isNull);
-    });
-
-    test('reads Jikan statuses and ISO dates', () {
-      final anime = _anime(status: 'Currently Airing', startDate: '2026-10-02T00:00:00+00:00', mediaType: 'TV');
-      expect(estimateAiredEpisodes(anime, DateTime.utc(2026, 10, 10)), 2);
-    });
-  });
-
   group('resolveCardEntry', () {
     test('cache wins over the node, a removal hides the node entry', () {
       final anime = _anime(mine: _mine('watching', score: 7, watched: 3));

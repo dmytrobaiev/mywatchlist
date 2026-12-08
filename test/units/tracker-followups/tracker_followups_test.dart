@@ -119,7 +119,7 @@ void main() {
           clock: () => DateTime.utc(2026, 10, 27, 12),
           debounce: const Duration(milliseconds: 10),
           loadCandidates: () async => const [],
-          loadEpisodes: () async => const [],
+          loadEpisodes: (_) async => const [],
           fetchCover: (_, __) async => null,
           trackerChanges: tracker,
           readFeedTracker: () => tracker.feed,

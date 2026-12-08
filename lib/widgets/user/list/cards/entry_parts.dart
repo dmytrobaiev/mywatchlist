@@ -224,7 +224,7 @@ class RewatchPill extends StatelessWidget {
 /// Cards that already print the progress ("4 / 12 ep.") pass
 /// `showReleased: false`; the others (grid cards, layouts without the progress
 /// field) show both. The released count comes from [ListEntryView.releasedCount]
-/// (calendar schedule first, then the weekly estimate, then the total); for an
+/// (the real schedule, LiveChart then AniList, or the total once finished); for an
 /// airing anime the badge rebuilds when the schedule loads.
 class EntryEpisodeBadges extends StatefulWidget {
   final ListEntryView entry;
@@ -251,7 +251,7 @@ class _EntryEpisodeBadgesState extends State<EntryEpisodeBadges> {
   @override
   void initState() {
     super.initState();
-    if (_usesSchedule) requestAiringSchedule();
+    if (_usesSchedule) requestAiringSchedule(widget.entry.malId);
   }
 
   @override
@@ -351,7 +351,7 @@ class _AiringScheduleListenerState extends State<AiringScheduleListener> {
   @override
   void initState() {
     super.initState();
-    if (_airing) requestAiringSchedule();
+    if (_airing) requestAiringSchedule(widget.entry.malId);
   }
 
   @override
@@ -367,9 +367,10 @@ class _AiringScheduleListenerState extends State<AiringScheduleListener> {
 DateTime? _lastScheduleRequest;
 
 /// Asks the calendar's [AiringSchedule] to load (shared request, no-op while
-/// fresh); after a failure it is asked again at most every 5 minutes, so a
+/// fresh), and its fallback source for [malId] when the season does not list it
+/// (batched); after a failure it is asked again at most every 5 minutes, so a
 /// scrolling list never hammers the backend.
-void requestAiringSchedule() {
+void requestAiringSchedule([int? malId]) {
   final schedule = AiringSchedule.instance;
   final now = DateTime.now();
   final last = _lastScheduleRequest;
@@ -377,7 +378,8 @@ void requestAiringSchedule() {
     return;
   }
   _lastScheduleRequest = now;
-  schedule.ensureLoaded();
+  final loading = schedule.ensureLoaded();
+  if (malId != null) loading.then((_) => schedule.request(malId));
 }
 
 /// Star + mean score of every user (hidden behind [ScoreReveal] when the

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:mwl_commons/mwl_commons.dart' show LiveChartEpisode;
 import 'package:mywatchlist/services/api/mwl_api.dart';
@@ -40,6 +42,9 @@ class AiringEpisode {
 /// Loads a LiveChart page of episodes; `fromCache: false` forces a refresh.
 typedef AiringScheduleFetcher = Future<List<LiveChartEpisode>> Function({required bool fromCache});
 
+/// Loads the next real episode of the given MAL ids from the fallback source.
+typedef AiringNextFetcher = Future<List<LiveChartEpisode>> Function(List<int> malIds);
+
 /// The real airing schedule of the current season (LiveChart, through the
 /// backend's `schedules` route), shared by the calendar, the list cards and the
 /// notifications.
@@ -51,16 +56,33 @@ typedef AiringScheduleFetcher = Future<List<LiveChartEpisode>> Function({require
 /// final next = AiringSchedule.instance.nextEpisode(malId); // episode + time, or null
 /// ```
 ///
-/// [nextEpisode] returns null while nothing is loaded or when the anime does
-/// not air in the current season: callers then fall back to their own estimate.
-/// Listen to the instance to rebuild when a refresh brings new times.
+/// Titles the LiveChart season does not list (long series, a missed season) are asked to
+/// the fallback source (AniList's real next episode, through the backend's
+/// `schedules?source=anilist` route) with [cover], or [request] for a list card.
+///
+/// [nextEpisode] returns null while nothing is known, or when the anime has no upcoming
+/// episode (finished, on hiatus): callers then show nothing rather than guess an episode
+/// from a weekly slot. Listen to the instance to rebuild when new times arrive.
 class AiringSchedule extends ChangeNotifier {
-  AiringSchedule({AiringScheduleFetcher? fetcher, this.ttl = const Duration(minutes: 30)})
-      : _fetch = fetcher ?? _defaultFetch;
+  AiringSchedule({
+    AiringScheduleFetcher? fetcher,
+    AiringNextFetcher? nextFetcher,
+    this.ttl = const Duration(minutes: 30),
+  })  : _fetch = fetcher ?? _defaultFetch,
+        _fetchNext = nextFetcher ?? _defaultFetchNext;
 
   static AiringSchedule instance = AiringSchedule();
 
   final AiringScheduleFetcher _fetch;
+  final AiringNextFetcher _fetchNext;
+
+  /// Fallback answers per MAL id (an empty list: asked, no upcoming episode).
+  final Map<int, List<AiringEpisode>> _fallback = {};
+  final Map<int, DateTime> _fallbackAt = {};
+  final Set<int> _asking = {};
+  final Set<int> _queue = {};
+  Timer? _queueTimer;
+  DateTime? _fallbackFailedAt;
 
   /// How long a loaded schedule is considered fresh.
   final Duration ttl;
@@ -76,6 +98,9 @@ class AiringSchedule extends ChangeNotifier {
   static Future<List<LiveChartEpisode>> _defaultFetch({required bool fromCache}) =>
       MwlApi.i.getLiveChartSchedule(fromCache: fromCache);
 
+  static Future<List<LiveChartEpisode>> _defaultFetchNext(List<int> malIds) =>
+      MwlApi.i.getNextEpisodes(malIds);
+
   /// True once a schedule has been loaded at least once.
   bool get isLoaded => _loadedAt != null;
 
@@ -85,8 +110,74 @@ class AiringSchedule extends ChangeNotifier {
   /// When the schedule was last loaded.
   DateTime? get loadedAt => _loadedAt;
 
-  /// Every known upcoming episode, sorted by air time.
+  /// Every upcoming episode of the LiveChart season, sorted by air time.
   List<AiringEpisode> get episodes => _all;
+
+  /// [episodes] plus the fallback source's next episodes, sorted by air time: what the
+  /// notifications plan from once [cover] has run for the user's titles.
+  List<AiringEpisode> get allEpisodes {
+    if (_fallback.isEmpty) return _all;
+    final list = [
+      ..._all,
+      for (final e in _fallback.entries)
+        if (!_byMalId.containsKey(e.key)) ...e.value,
+    ]..sort((a, b) => a.airingAt.compareTo(b.airingAt));
+    return list;
+  }
+
+  /// Asks the fallback source for the titles of [malIds] that the LiveChart season does
+  /// not list and that were not asked within [ttl]. Never throws; loads the season first.
+  Future<void> cover(Iterable<int> malIds, {DateTime? now}) async {
+    await ensureLoaded(now: now);
+    final at = now ?? DateTime.now();
+    final missing = <int>{
+      for (final id in malIds)
+        if (id > 0 &&
+            !_byMalId.containsKey(id) &&
+            !_asking.contains(id) &&
+            !_fresh(_fallbackAt[id], at))
+          id,
+    }.toList()
+      ..sort();
+    if (missing.isEmpty) return;
+    _asking.addAll(missing);
+    try {
+      final raw = await _fetchNext(missing);
+      final got = <int, List<AiringEpisode>>{};
+      for (final e in raw) {
+        if (e.malId == null || e.timestamp <= 0) continue;
+        (got[e.malId!] ??= []).add(AiringEpisode.fromLiveChart(e));
+      }
+      for (final id in missing) {
+        _fallback[id] = (got[id] ?? [])..sort((a, b) => a.airingAt.compareTo(b.airingAt));
+        _fallbackAt[id] = at;
+      }
+      _fallbackFailedAt = null;
+      notifyListeners();
+    } catch (e) {
+      // Asked again on the next call; nothing is guessed meanwhile.
+      _fallbackFailedAt = at;
+    } finally {
+      _asking.removeAll(missing);
+    }
+  }
+
+  /// Queues [malId] for one batched [cover] shortly after (list cards ask one by one).
+  /// After a failure of the fallback source, waits 5 minutes before asking again.
+  void request(int? malId) {
+    if (malId == null || malId <= 0 || _byMalId.containsKey(malId)) return;
+    final failed = _fallbackFailedAt;
+    if (failed != null && DateTime.now().difference(failed) < const Duration(minutes: 5)) return;
+    _queue.add(malId);
+    _queueTimer ??= Timer(const Duration(milliseconds: 300), () {
+      _queueTimer = null;
+      final ids = _queue.toList();
+      _queue.clear();
+      cover(ids);
+    });
+  }
+
+  bool _fresh(DateTime? at, DateTime now) => at != null && now.difference(at) <= ttl;
 
   /// The LiveChart season as loaded (links and past episodes included), for the detail
   /// page's next episode and related links: one request for the whole app. Throws when
@@ -143,10 +234,10 @@ class AiringSchedule extends ChangeNotifier {
   }
 
   /// The next episode of the anime with MAL id [malId] that has not aired yet
-  /// at [now], or null when the schedule has none.
+  /// at [now] (LiveChart first, then the fallback source), or null when none is known.
   AiringEpisode? nextEpisode(int? malId, {DateTime? now}) {
     if (malId == null) return null;
-    final list = _byMalId[malId];
+    final list = _byMalId[malId] ?? _fallback[malId];
     if (list == null) return null;
     final at = (now ?? DateTime.now()).toUtc();
     for (final e in list) {
@@ -159,6 +250,13 @@ class AiringSchedule extends ChangeNotifier {
   @visibleForTesting
   void reset() {
     _byMalId.clear();
+    _fallback.clear();
+    _fallbackAt.clear();
+    _asking.clear();
+    _queue.clear();
+    _queueTimer?.cancel();
+    _queueTimer = null;
+    _fallbackFailedAt = null;
     _all = const [];
     _raw = const [];
     _loadedAt = null;

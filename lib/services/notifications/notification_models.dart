@@ -115,7 +115,6 @@ class AiringCandidate {
 /// The translated strings of the notifications (the service reads `S`, tests pass fakes).
 abstract class NotificationTexts {
   String episodeTitle(String anime, int episode);
-  String newEpisodeTitle(String anime);
   String get watchingBody;
   String get planToWatchBody;
   String get watchingChannel;

@@ -122,11 +122,11 @@ void main() {
       expect(shown.at, airing);
     });
 
-    test('a passed moment falls back to the weekly slot', () async {
+    test('a passed moment shows nothing (no weekly slot guess)', () async {
       final past = {'episode': 7, 'airingAt': now.millisecondsSinceEpoch ~/ 1000 - 60};
       final source = _source('POINT_10', [_entry(1, 70, next: past)], []);
       final row = (await source.all('anime')).single;
-      expect(anilistNextAiring(row, now)!.at.isAfter(now), isTrue);
+      expect(anilistNextAiring(row, now), isNull);
     });
 
     test('a finished title shows nothing', () async {

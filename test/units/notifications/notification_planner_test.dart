@@ -73,7 +73,7 @@ void main() {
 
     test('ignores episodes already aired', () {
       final result = plan([anime(7)], [ep(7, 4, DateTime.utc(2026, 10, 27, 11))]);
-      // Nothing upcoming in the schedule: falls back to the broadcast (none here).
+      // Nothing upcoming in the schedule: no notification.
       expect(result, isEmpty);
     });
 
@@ -131,40 +131,24 @@ void main() {
     });
   });
 
-  group('weekly broadcast fallback', () {
-    test('used when the anime is not in the schedule: this week and next, never repeating',
-        () {
-      // Wednesday 23:00 JST = Wednesday 14:00 UTC; now is Tuesday 12:00 UTC.
-      final result = plan([anime(9, day: 'wednesday', time: '23:00')], const []);
-      expect(result, hasLength(NotificationPlanner.broadcastWeeks));
-      expect(result.first.at, DateTime.utc(2026, 10, 28, 14));
-      expect(result.last.at, DateTime.utc(2026, 11, 4, 14));
-      expect(result.map((n) => n.id).toSet().length, result.length);
-      // A repeating alarm would keep firing after the anime left the list.
-      expect(result.any((n) => n.repeatsWeekly), isFalse);
-      expect(result.first.episode, isNull);
-      expect(result.first.title, 'New: Anime 9');
+  group('no real next episode', () {
+    test('MAL\'s weekly slot never announces an episode (series on hiatus)', () {
+      // One Piece on break: MAL keeps it "currently airing" with its Sunday slot, and no
+      // schedule lists a next episode. Nothing is planned.
+      expect(plan([anime(21, day: 'sunday', time: '23:15')], const []), isEmpty);
+      final result = plan(
+        [anime(21, day: 'sunday', time: '23:15'), anime(7)],
+        [ep(7, 5, DateTime.utc(2026, 10, 28, 15))],
+      );
+      expect(result.map((n) => n.malId).toSet(), {7});
     });
 
-    test('not used for a series that has not started', () {
-      expect(plan([anime(9, airing: 'not_yet_aired', day: 'wednesday', time: '23:00')], const []),
-          isEmpty);
-    });
-
-    test('nextBroadcast converts JST to UTC and rolls over midnight', () {
-      // Tuesday 01:00 JST = Monday 16:00 UTC: already past this week, so next Monday.
-      expect(NotificationPlanner.nextBroadcast('tuesday', '01:00', now), DateTime.utc(2026, 11, 2, 16));
-      // Sunday 23:30 JST = Sunday 14:30 UTC.
-      expect(NotificationPlanner.nextBroadcast('Sunday', '23:30', now), DateTime.utc(2026, 11, 1, 14, 30));
-    });
-
-    test('nextBroadcast is strictly in the future and rejects bad slots', () {
-      // Tuesday 21:00 JST = 12:00 UTC = now: not strictly after, so a week later.
-      expect(NotificationPlanner.nextBroadcast('tuesday', '21:00', now), DateTime.utc(2026, 11, 3, 12));
-      expect(NotificationPlanner.nextBroadcast(null, '21:00', now), isNull);
-      expect(NotificationPlanner.nextBroadcast('tuesday', '', now), isNull);
-      expect(NotificationPlanner.nextBroadcast('someday', '21:00', now), isNull);
-      expect(NotificationPlanner.nextBroadcast('tuesday', '25:00', now), isNull);
+    test('a far next episode after a break is the only one planned', () {
+      // AniList: One Piece resumes with episode 1181 weeks later.
+      final result = plan([anime(21, day: 'sunday', time: '23:15')],
+          [ep(21, 1181, DateTime.utc(2027, 1, 3, 14, 16))]);
+      expect(result.first.episode, 1181);
+      expect(result.first.at, DateTime.utc(2027, 1, 3, 14, 16));
     });
   });
 

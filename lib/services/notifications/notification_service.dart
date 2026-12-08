@@ -45,7 +45,9 @@ typedef CoverFetcher = Future<String?> Function(String url, int malId);
 /// Deletes the stored covers of every anime not in [keep] (MAL ids).
 typedef CoverPruner = Future<void> Function(Set<int> keep);
 
-typedef EpisodeSource = Future<List<AiringEpisode>> Function();
+/// Airing times of the season plus the next real episode of [malIds] (the user's
+/// candidates) that the season does not list.
+typedef EpisodeSource = Future<List<AiringEpisode>> Function(List<int> malIds);
 
 /// The Simkl show episodes and movie releases to notify when [feed] is Simkl (empty
 /// otherwise, or when Simkl does not answer).
@@ -455,7 +457,12 @@ class NotificationService {
       final feed = _readFeedTracker();
       try {
         candidates = await _loadCandidates();
-        episodes = await _loadEpisodes();
+        episodes = await _loadEpisodes([
+          for (final c in candidates)
+            if ((c.status == 'watching' || c.status == 'plan_to_watch') &&
+                c.airingStatus != 'finished_airing')
+              c.malId,
+        ]);
       } on _NeedsMal {
         // No account to read the lists from (signed out): the alarms planned from the old
         // lists must not keep firing.
@@ -644,9 +651,9 @@ class NotificationService {
 
   // ---- defaults ----
 
-  static Future<List<AiringEpisode>> _loadScheduleEpisodes() async {
-    await AiringSchedule.instance.ensureLoaded();
-    return AiringSchedule.instance.episodes;
+  static Future<List<AiringEpisode>> _loadScheduleEpisodes(List<int> malIds) async {
+    await AiringSchedule.instance.cover(malIds);
+    return AiringSchedule.instance.allEpisodes;
   }
 
   /// Whose lists feed the notifications: the active tracker when it is AniList, Kitsu or
@@ -826,7 +833,6 @@ class _SNotificationTexts implements NotificationTexts {
   String episodeTitle(String anime, int episode) => S.current.Notif_Episode_Title(episode, anime);
 
   @override
-  String newEpisodeTitle(String anime) => S.current.Notif_New_Episode_Title(anime);
 
   @override
   String get watchingBody => S.current.Notif_Body_Watching;

@@ -40,16 +40,16 @@ void main() {
   setUpAll(() => S.load(const Locale('en')));
 
   group('airedEpisodes', () {
-    test('reads the real schedule before the weekly estimate', () {
+    test('reads the real schedule', () {
       final schedule = AiringSchedule(fetcher: ({required fromCache}) async => const [])
         // A break in the season: episode 3 airs next although four weeks went by.
         ..replace([_ep(1, 3, now.add(const Duration(days: 2)))], now: now);
       expect(airedEpisodes(_anime(), now, schedule: schedule), 2);
     });
 
-    test('falls back to the estimate when the schedule does not list the anime', () {
+    test('nothing when the schedule does not list the anime (no weekly guess)', () {
       final schedule = AiringSchedule(fetcher: ({required fromCache}) async => const []);
-      expect(airedEpisodes(_anime(), now, schedule: schedule), estimateAiredEpisodes(_anime(), now));
+      expect(airedEpisodes(_anime(), now, schedule: schedule), isNull);
     });
 
     test('never above the total, nothing for a finished anime', () {
@@ -94,8 +94,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final saved = AiringSchedule.instance;
     addTearDown(() => AiringSchedule.instance = saved);
-    final schedule = AiringSchedule.instance =
-        AiringSchedule(fetcher: ({required fromCache}) async => const []);
+    final schedule = AiringSchedule.instance = AiringSchedule(
+        fetcher: ({required fromCache}) async => const [], nextFetcher: (_) async => const []);
     final today = DateTime.now().toUtc();
     final start = today.subtract(const Duration(days: 30));
     final anime = Anime(
@@ -120,8 +120,8 @@ void main() {
             node: anime, showCardBar: true, displaySubType: DisplaySubType.compact, gridHeight: 200),
       ),
     );
-    // Nothing loaded yet: the weekly estimate (5 episodes in 30 days).
-    expect(_paintedAired(tester), closeTo(5 / 12, 1e-9));
+    // Nothing loaded yet: no aired part (no weekly guess from the premiere).
+    expect(_paintedAired(tester), isNull);
     // The schedule loads: episode 3 airs next, so 2 aired (a break in the season).
     schedule.replace([_ep(1, 3, today.add(const Duration(days: 2)))]);
     schedule.notifyListeners();

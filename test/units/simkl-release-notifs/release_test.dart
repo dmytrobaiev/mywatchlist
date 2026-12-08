@@ -132,7 +132,7 @@ void main() {
         loadCandidates: () async => const [
           AiringCandidate(malId: 1, title: 'One', status: 'watching', airingStatus: 'currently_airing'),
         ],
-        loadEpisodes: () async => [
+        loadEpisodes: (_) async => [
           AiringEpisode(malId: 1, episode: 3, airingAt: DateTime.utc(2026, 11, 25, 15)),
         ],
         loadSimklReleases: (feed, prefs, now) async {
@@ -175,7 +175,7 @@ void main() {
         loadCandidates: () async => const [
           AiringCandidate(malId: 1, title: 'One', status: 'watching', airingStatus: 'currently_airing'),
         ],
-        loadEpisodes: () async => [
+        loadEpisodes: (_) async => [
           AiringEpisode(malId: 1, episode: 3, airingAt: DateTime.utc(2026, 11, 25, 15)),
         ],
         loadSimklReleases: (_, __, ___) async => throw Exception('offline'),

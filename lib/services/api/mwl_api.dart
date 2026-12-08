@@ -946,6 +946,20 @@ class MwlApi {
         LiveChartEpisode.fromJson);
   }
 
+  /// Next real episode of each anime of [malIds] that has one, from the backend's
+  /// AniList source (`schedules?source=anilist`): the fallback for titles the LiveChart
+  /// season does not list. A finished or paused title has no entry.
+  Future<List<LiveChartEpisode>> getNextEpisodes(
+    Iterable<int> malIds, {
+    bool fromCache = true,
+  }) async {
+    final ids = malIds.toSet().toList()..sort();
+    if (ids.isEmpty) return const [];
+    return _listOf(
+        await _getData('schedules?source=anilist&ids=${ids.join(',')}', fromCache: fromCache),
+        LiveChartEpisode.fromJson);
+  }
+
   /// MAL "all" search, grouped by category (every category key present).
   /// Null when the page failed.
   Future<SearchAllResult?> searchAll(
