@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:mywatchlist/constants/constants.dart' show SB, TabType, nullOrEmpty;
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart';
+import 'package:mywatchlist/services/theme_music/theme_player.dart';
 import 'package:mywatchlist/widgets/MAL/content/media_platforms.dart';
 import 'package:mywatchlist/widgets/MAL/content/videowidget.dart';
 
@@ -50,7 +52,8 @@ bool _videosBlank(DetailData data, AnimeVideos? videos) {
       nullOrEmpty(videos?.musicVideos) &&
       nullOrEmpty(videos?.promo) &&
       nullOrEmpty(data.content?.openingSongs) &&
-      nullOrEmpty(data.content?.endingSongs);
+      nullOrEmpty(data.content?.endingSongs) &&
+      nullOrEmpty(themeTracks(data));
 }
 
 Widget _mediaBody(DetailData data, AnimeVideos? videos, bool videosBlank) {
@@ -64,6 +67,7 @@ Widget _mediaBody(DetailData data, AnimeVideos? videos, bool videosBlank) {
     horizPadding: detailHorizPadding,
     endingSongs: data.content?.endingSongs,
     openingSongs: data.content?.openingSongs,
+    tracks: themeTracks(data),
   );
   if (videosBlank) return platforms;
   if (data.isStreamingBlank) return videoWidget;
@@ -71,4 +75,20 @@ Widget _mediaBody(DetailData data, AnimeVideos? videos, bool videosBlank) {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [platforms, SB.h20, videoWidget],
   );
+}
+
+/// The anime's openings then endings, the playlist of its song cards. AnimeThemes serves WebM
+/// and OGG: Android plays them, iOS and macOS do not (they keep MAL's song names, which search
+/// YouTube).
+List<ThemeTrack>? themeTracks(DetailData data) {
+  final themes = data.themes;
+  if (themes == null ||
+      defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.macOS) {
+    return null;
+  }
+  return [
+    for (final t in [...themes.where((t) => t.isOpening), ...themes.where((t) => t.isEnding)])
+      ThemeTrack(theme: t, animeId: data.id, animeTitle: data.title, animeCover: data.coverUrl),
+  ];
 }

@@ -137,7 +137,15 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       _loadVideos();
       _loadScheduleLinks();
       _loadArt();
+      _loadThemes();
     }
+  }
+
+  Future<void> _loadThemes() async {
+    final themes = await MetaApi.malThemes(_id);
+    if (!mounted || themes == null || themes.isEmpty) return;
+    _data = _data.copyWith(themes: themes);
+    _refreshSections();
   }
 
   Future<void> _loadArt() async {

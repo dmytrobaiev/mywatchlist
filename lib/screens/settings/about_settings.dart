@@ -35,6 +35,8 @@ void _registerCredits() {
         'Logos and artwork provided by TheTVDB.\nhttps://thetvdb.com\n\nPlease consider adding missing information or subscribing.');
     yield const LicenseEntryWithLineBreaks(['Cinemeta'],
         'Movie and series metadata provided by Cinemeta (Stremio).\nhttps://www.stremio.com');
+    yield const LicenseEntryWithLineBreaks(['AnimeThemes'],
+        'Openings and endings (songs, artists, audio and videos) provided by AnimeThemes.\nhttps://animethemes.moe\n\nThe AnimeThemes API is released under the MIT License.');
   });
 }
 

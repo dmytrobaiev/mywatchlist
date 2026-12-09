@@ -24,6 +24,13 @@ class AnimeMangaSettingsPage extends StatelessWidget {
         SelectOption(TitleLang.ja, S.current.Prefs_Title_Japanese),
       ];
 
+  static List<SelectOption<ThemePlayerCorner>> _cornerOptions() => [
+        SelectOption(ThemePlayerCorner.bottomLeft, S.current.Ath_Corner_Bottom_Left),
+        SelectOption(ThemePlayerCorner.bottomRight, S.current.Ath_Corner_Bottom_Right),
+        SelectOption(ThemePlayerCorner.topLeft, S.current.Ath_Corner_Top_Left),
+        SelectOption(ThemePlayerCorner.topRight, S.current.Ath_Corner_Top_Right),
+      ];
+
   /// Puts back the defaults of this page (the title language is shared with the user
   /// preferences page and stays as it is).
   static void _reset(PreferencesBloc bloc) {
@@ -39,6 +46,7 @@ class AnimeMangaSettingsPage extends StatelessWidget {
           defaultMangaAddStatus: d.defaultMangaAddStatus,
           animeTabs: d.animeTabs,
           mangaTabs: d.mangaTabs,
+          themePlayerCorner: d.themePlayerCorner,
         )));
   }
 
@@ -69,6 +77,14 @@ class AnimeMangaSettingsPage extends StatelessWidget {
               read: (p) => p.content.showDetailBackground,
               toEvent: (v) =>
                   ContentPreferencesChanged((p) => p.copyWith(showDetailBackground: v)),
+            ),
+            PrefSelectTile<ThemePlayerCorner>(
+              icon: Icons.music_note_outlined,
+              title: s.Ath_Corner,
+              subtitle: s.Ath_Corner_Desc,
+              options: _cornerOptions(),
+              read: (p) => p.content.themePlayerCorner,
+              toEvent: (v) => ContentPreferencesChanged((p) => p.copyWith(themePlayerCorner: v)),
             ),
             PrefSwitchTile(
               icon: Icons.notes_rounded,

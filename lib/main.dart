@@ -3,6 +3,9 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:just_audio_background/just_audio_background.dart';
+import 'package:mywatchlist/services/theme_music/theme_player.dart';
+import 'package:mywatchlist/widgets/common/theme_music/floating_theme_player.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
@@ -127,13 +130,27 @@ void main() async {
   final languageBloc = LanguageBloc(prefs: sharedPreferences);
   await languageBloc.applyCurrent();
 
+  // Openings and endings (#500): one music player for the whole app, playing on with the
+  // screen off or the app in the background, with its controls in a media notification.
+  await JustAudioBackground.init(
+    androidNotificationChannelId: 'com.teen.mywatchlist.music',
+    androidNotificationChannelName: S.current.Ath_Notification_Channel,
+    androidNotificationIcon: 'drawable/ic_stat_notification',
+  );
+
   // Trigger initial loading of data in Blocs
   accountBloc.add(LoadAccountEvent());
   themeBloc.add(ThemeLoadStarted());
 
   // Update account singleton on account changes
+  AccountType? playingFor;
   accountBloc.stream.listen((state) {
     if (state is AccountLoaded) {
+      // Another account is another app: its music stops.
+      if (playingFor != null && playingFor != state.selectedAccountType) {
+        unawaited(ThemePlayer.instance.stop());
+      }
+      playingFor = state.selectedAccountType;
       AccountManagerSingleton().updateAccountType(state.selectedAccountType);
       // Tracker settings are per tracker (#349): the active account's apply.
       preferencesBloc.add(PreferencesTrackerChanged(state.selectedAccountType));
@@ -325,6 +342,13 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
           darkTheme: themeState.darkThemeData, // Dark theme
           themeMode: themeState.themeMode, // Theme mode (light/dark/system)
           home: OpenScreen(notificationPayload: _launchPayload),
+          // The music player floats over every page (#500).
+          builder: (context, child) => Stack(
+            children: [
+              child ?? const SizedBox.shrink(),
+              FloatingThemePlayer(navigator: () => appNavigatorKey.currentState),
+            ],
+          ),
           routes: {
             '/login': (context) => const LoginPage(),
           },

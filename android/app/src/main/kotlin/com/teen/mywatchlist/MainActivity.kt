@@ -9,11 +9,13 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.webkit.CookieManager
 import java.io.File
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+/** AudioServiceActivity (a FlutterActivity) lets the music of the openings and endings play in
+ * the background with a media notification (just_audio_background). */
+class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, COOKIE_CHANNEL)

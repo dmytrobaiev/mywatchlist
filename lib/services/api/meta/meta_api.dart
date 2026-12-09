@@ -102,6 +102,118 @@ class MetaArt {
   }
 }
 
+/// One version of an opening or ending (v1, v2 with other pictures or episodes).
+@immutable
+class MetaThemeVersion {
+  final int version;
+
+  /// Episodes it plays in, as AnimeThemes writes them ("1-12, 14").
+  final String? episodes;
+  final bool spoiler;
+  final bool nsfw;
+
+  /// WebM video (creditless when [creditless]) and its OGG soundtrack.
+  final String video;
+  final String? audio;
+  final bool creditless;
+
+  const MetaThemeVersion({
+    required this.version,
+    required this.video,
+    this.episodes,
+    this.spoiler = false,
+    this.nsfw = false,
+    this.audio,
+    this.creditless = false,
+  });
+
+  /// What to listen to: the soundtrack, else the video's sound.
+  String get listenUrl => audio ?? video;
+
+  static MetaThemeVersion? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final video = json['video'];
+    if (video is! String || video.isEmpty) return null;
+    final audio = json['audio'];
+    final episodes = json['episodes'];
+    return MetaThemeVersion(
+      version: json['version'] is int ? json['version'] as int : 1,
+      video: video,
+      audio: audio is String && audio.isNotEmpty ? audio : null,
+      episodes: episodes is String && episodes.isNotEmpty ? episodes : null,
+      spoiler: json['spoiler'] == true,
+      nsfw: json['nsfw'] == true,
+      creditless: json['creditless'] == true,
+    );
+  }
+}
+
+/// An opening (`OP`), ending (`ED`) or insert song (`IN`) of a show, from AnimeThemes.
+@immutable
+class MetaTheme {
+  /// "OP1", "ED2".
+  final String slug;
+  final String type;
+  final int sequence;
+  final String? title;
+  final List<String> artists;
+  final List<MetaThemeVersion> versions;
+
+  /// The song's cover (Deezer or iTunes album art), else the artist's picture; null when
+  /// neither is known.
+  final String? cover;
+
+  const MetaTheme({
+    required this.slug,
+    required this.type,
+    required this.versions,
+    this.sequence = 1,
+    this.title,
+    this.artists = const [],
+    this.cover,
+  });
+
+  bool get isOpening => type == 'OP';
+  bool get isEnding => type == 'ED';
+
+  /// The version played: the first one.
+  MetaThemeVersion get main => versions.first;
+
+  /// Hidden until tapped when every version is marked as a spoiler.
+  bool get spoiler => versions.every((v) => v.spoiler);
+
+  String get artistLine => artists.join(', ');
+
+  static MetaTheme? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final versions = json['versions'];
+    final list = versions is List
+        ? versions.map(MetaThemeVersion.fromJson).whereType<MetaThemeVersion>().toList()
+        : const <MetaThemeVersion>[];
+    final slug = json['slug'];
+    final type = json['type'];
+    if (list.isEmpty || slug is! String || type is! String) return null;
+    final title = json['title'];
+    final artists = json['artists'];
+    final cover = json['cover'];
+    return MetaTheme(
+      cover: cover is String && cover.isNotEmpty ? cover : null,
+      slug: slug,
+      type: type,
+      sequence: json['sequence'] is int ? json['sequence'] as int : 1,
+      title: title is String && title.isNotEmpty ? title : null,
+      artists: artists is List ? artists.whereType<String>().toList() : const [],
+      versions: list,
+    );
+  }
+
+  static List<MetaTheme> listFromJson(Object? json) {
+    final list = json is Map ? json['themes'] : null;
+    if (list is! List) return const [];
+    return list.map(fromJson).whereType<MetaTheme>().toList();
+  }
+}
+
 /// Client of MyWatchList's metadata API (`meta.mywatchlist.goddivor.dev`): pictures and
 /// episodes of a show from its tracker id. No key: the API holds them. Answers are kept for
 /// the session; a failure gives an empty answer, never an error.
@@ -116,6 +228,7 @@ class MetaApi {
 
   static final Map<String, Future<Map<int, MetaEpisode>>> _episodes = {};
   static final Map<String, Future<MetaArt>> _art = {};
+  static final Map<String, Future<List<MetaTheme>?>> _themes = {};
 
   /// The app's language as the API reads it ("fr", "pt-BR").
   static String get language {
@@ -148,6 +261,21 @@ class MetaApi {
   }
 
   /// Logos and banner of a MyAnimeList anime; [MetaArt.empty] when the API has none.
+  /// Openings and endings of a MyAnimeList anime (AnimeThemes); an empty list when it has
+  /// none, null when the API does not answer (not kept: the next page asks again).
+  static Future<List<MetaTheme>?> malThemes(int malId) {
+    final key = 'mal:$malId';
+    final cached = _themes[key];
+    if (cached != null) return cached;
+    final future = _getJson('/themes/mal/$malId', {})
+        .then((body) => body is Map ? MetaTheme.listFromJson(body) : null);
+    _themes[key] = future;
+    future.then((list) {
+      if (list == null) _themes.remove(key);
+    });
+    return future;
+  }
+
   static Future<MetaArt> malArt(int malId) {
     final key = 'mal:$malId';
     final cached = _art[key];
@@ -188,5 +316,6 @@ class MetaApi {
   static void clearCache() {
     _episodes.clear();
     _art.clear();
+    _themes.clear();
   }
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mywatchlist/services/theme_music/theme_player.dart';
+import 'package:mywatchlist/widgets/common/theme_music/theme_cards.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
@@ -55,6 +57,10 @@ class VideosWidget extends StatefulWidget {
   final List<ThemeSong>? openingSongs;
   final List<ThemeSong>? endingSongs;
 
+  /// AnimeThemes' openings and endings (the anime's playlist): playable cards instead of MAL's
+  /// song names.
+  final List<ThemeTrack>? tracks;
+
   /// Picture (usually the cover) shown on a video that has no thumbnail.
   final String? fallbackImageUrl;
 
@@ -65,6 +71,7 @@ class VideosWidget extends StatefulWidget {
     this.openingSongs,
     this.endingSongs,
     this.fallbackImageUrl,
+    this.tracks,
   }) : super(key: key);
 
   @override
@@ -76,14 +83,21 @@ class _VideosWidgetState extends State<VideosWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final playlist = widget.tracks ?? const <ThemeTrack>[];
+    final openings = [...playlist.where((t) => t.theme.isOpening)];
+    final endings = [...playlist.where((t) => t.theme.isEnding)];
     final pages = <(String, Widget Function())>[
       if (!nullOrEmpty(widget.videos?.promo))
         (S.current.Promotional, () => promoWidget),
       if (!nullOrEmpty(widget.videos?.musicVideos))
         (S.current.Music_Videos, () => musicVidoeWidget),
-      if (!nullOrEmpty(widget.openingSongs))
+      if (openings.isNotEmpty)
+        (S.current.Opening_Songs, () => ThemeRow(tracks: openings, playlist: playlist, horizPadding: widget.horizPadding))
+      else if (!nullOrEmpty(widget.openingSongs))
         (S.current.Opening_Songs, () => themesWidget(widget.openingSongs!)),
-      if (!nullOrEmpty(widget.endingSongs))
+      if (endings.isNotEmpty)
+        (S.current.Ending_Songs, () => ThemeRow(tracks: endings, playlist: playlist, horizPadding: widget.horizPadding))
+      else if (!nullOrEmpty(widget.endingSongs))
         (S.current.Ending_Songs, () => themesWidget(widget.endingSongs!)),
     ];
     if (pages.isEmpty) return const SizedBox.shrink();

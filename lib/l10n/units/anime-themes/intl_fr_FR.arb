@@ -1,0 +1,23 @@
+{
+  "@@locale": "fr_FR",
+  "Ath_Play": "Lire",
+  "Ath_Pause": "Pause",
+  "Ath_Watch_Video": "Voir la vidéo",
+  "Ath_Stop": "Arrêter",
+  "Ath_Episodes": "Ép. {episodes}",
+  "Ath_Spoiler_Tap": "Divulgâcheur, touchez pour afficher",
+  "Ath_Play_Failed": "Impossible de lire ce morceau",
+  "Ath_Corner": "Position du lecteur de musique",
+  "Ath_Corner_Desc": "Coin de l’écran du lecteur flottant des génériques ; vous pouvez aussi le déplacer du doigt",
+  "Ath_Corner_Bottom_Left": "En bas à gauche",
+  "Ath_Corner_Bottom_Right": "En bas à droite",
+  "Ath_Corner_Top_Left": "En haut à gauche",
+  "Ath_Corner_Top_Right": "En haut à droite",
+  "Ath_Repeat_Off": "Répétition désactivée",
+  "Ath_Repeat_All": "Répéter la liste de lecture",
+  "Ath_Repeat_One": "Répéter ce morceau",
+  "Ath_Shuffle": "Lecture aléatoire",
+  "Ath_More": "Plus de commandes",
+  "Ath_Less": "Moins de commandes",
+  "Ath_Notification_Channel": "Lecteur de musique"
+}

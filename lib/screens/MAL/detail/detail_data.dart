@@ -45,6 +45,9 @@ class DetailData {
   /// Logos and banner from the metadata API (anime only); null until it answers.
   final MetaArt? art;
 
+  /// Openings and endings from AnimeThemes (anime only); null until they come.
+  final List<MetaTheme>? themes;
+
   final DetailLoadState state;
 
   /// Error of the last failed MyAnimeList load.
@@ -61,6 +64,7 @@ class DetailData {
     this.scheduleLinks,
     this.nextEpisode,
     this.art,
+    this.themes,
     this.state = DetailLoadState.loading,
     this.error,
   });
@@ -72,6 +76,7 @@ class DetailData {
     RelatedLinks? scheduleLinks,
     NextEpisode? nextEpisode,
     MetaArt? art,
+    List<MetaTheme>? themes,
     DetailLoadState? state,
     Object? error,
   }) {
@@ -86,6 +91,7 @@ class DetailData {
       scheduleLinks: scheduleLinks ?? this.scheduleLinks,
       nextEpisode: nextEpisode ?? this.nextEpisode,
       art: art ?? this.art,
+      themes: themes ?? this.themes,
       state: state ?? this.state,
       error: error,
     );
