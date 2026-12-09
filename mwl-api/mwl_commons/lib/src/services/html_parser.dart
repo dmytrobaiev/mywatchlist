@@ -239,10 +239,9 @@ class HtmlParsers {
   }
 
   static List<Link> _getAvailableAtLinks(Document document) {
-    var availableAtElement = document
-        .querySelectorAll('.external_links')
-        .first;
-    var linkElements = availableAtElement.querySelectorAll('a.ga-click');
+    var blocks = document.querySelectorAll('.external_links');
+    if (blocks.isEmpty) return [];
+    var linkElements = blocks.first.querySelectorAll('a.ga-click');
 
     return linkElements.map((e) {
       var name = e.querySelector('.caption')?.text.trim() ?? '';
@@ -284,12 +283,15 @@ class HtmlParsers {
 
     return streamingElements.map((e) {
       var name = e.querySelector('.caption')?.text.trim() ?? '';
-      var title = e.attributes['title'] ?? e.text.trim();
       var url = e.attributes['href']?.trim() ?? '';
+      // The page gives each platform its icon (JustWatch's); none: the app shows a link icon.
+      var icon = e.querySelector('img.broadcast-icon') ?? e.querySelector('img');
+      var imageUrl =
+          (icon?.attributes['data-src'] ?? icon?.attributes['src'])?.trim() ?? '';
       return Link(
         name: name,
         url: url,
-        imageUrl: getDomainAsset(title),
+        imageUrl: imageUrl,
         linkType: LinkType.streaming,
       );
     }).toList();

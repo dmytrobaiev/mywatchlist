@@ -229,25 +229,25 @@ List<AnimeLink> _adaptRelatedLinks(RelatedLinks? links) {
       _adaptLink(
         links.anilist!,
         'Anilist',
-        getDomainAsset('Anilist', 'other_list'),
+        'assets/images/anilist-icon.png',
       ),
     if (links.animePlanet != null)
       _adaptLink(
         links.animePlanet!,
         'AnimePlanet',
-        getDomainAsset('AnimePlanet', 'other_list'),
+        'assets/images/animeplanet-icon.png',
       ),
     if (links.anisearch != null)
       _adaptLink(
         links.anisearch!,
         'Anisearch',
-        getDomainAsset('Anisearch', 'other_list'),
+        'assets/images/anisearch-icon.png',
       ),
     if (links.kitsu != null)
       _adaptLink(
         links.kitsu!,
         'Kitsu',
-        getDomainAsset('Kitsu', 'other_list'),
+        'assets/images/kitsu-icon.png',
       ),
   ];
 }
@@ -269,13 +269,19 @@ Widget _buildLinkImage({
         ? ToolTipButton(
             message: link.name,
             onTap: () => _onLinkTap(context, link),
-            child: AvatarAspect(
-              url: link.imageUrl,
-              useUserImageOnError: false,
-              radius: _borderRadiusTypes.contains(link.linkType)
-                  ? null
-                  : BorderRadius.zero,
-            ),
+            child: link.imageUrl!.startsWith('assets/')
+                // The other trackers' logos ship with the app.
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: Image.asset(link.imageUrl!, fit: BoxFit.cover),
+                  )
+                : AvatarAspect(
+                    url: link.imageUrl,
+                    useUserImageOnError: false,
+                    radius: _borderRadiusTypes.contains(link.linkType)
+                        ? null
+                        : BorderRadius.zero,
+                  ),
           )
         : ToolTipButton(
             message: link.name,

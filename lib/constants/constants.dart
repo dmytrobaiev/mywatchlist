@@ -1038,9 +1038,6 @@ TileSize getTileSizeValues(HomePageTileSize size) {
   }
 }
 
-String getDomainAsset(String e, [String domain = 'streaming']) =>
-    'https://dailyanimelist.web.app/assets/$domain/${e.trim()}.png';
-
 /// Opens [url] after asking the user; MyAnimeList links go to their in-app
 /// screen when one is registered. Kept for existing callers: new code calls
 /// `openLink` from `lib/utils/web_launcher.dart`.

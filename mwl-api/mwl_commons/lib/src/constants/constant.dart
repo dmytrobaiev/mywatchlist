@@ -49,6 +49,3 @@ void logMwl(dynamic message) {
   print('[MWL-API] $message');
 }
 
-/// Generate a CDN asset URL for streaming/platform logos.
-String getDomainAsset(String e, [String domain = 'streaming']) =>
-    'https://dailyanimelist.web.app/assets/$domain/${e.trim()}.png';
