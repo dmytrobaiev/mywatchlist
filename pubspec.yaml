@@ -144,7 +144,6 @@ flutter:
     - assets/images/
     # Explore category and genre pictures from DailyAL (MIT, credited in the licences page).
     - assets/images/explore/
-    - assets/animes/
     - assets/.env
 
   # An image asset can refer to one or more resolution-specific "variants", see
