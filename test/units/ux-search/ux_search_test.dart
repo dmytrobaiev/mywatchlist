@@ -114,7 +114,7 @@ void main() {
     );
     expect(find.textContaining('9.3'), findsOneWidget);
     expect(find.text('MANGA'), findsOneWidget);
-    expect(find.textContaining('1,540,000'), findsOneWidget);
+    expect(find.textContaining('1.54M'), findsOneWidget);
     expect(find.byType(SearchStatusCircleButton), findsOneWidget);
     final title = tester.widget<Text>(find.text('Sousou no Frieren'));
     expect(title.style?.fontWeight, FontWeight.w700);

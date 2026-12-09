@@ -55,9 +55,9 @@ void main() {
       final sections = DetailSections.build(_data(content: _content()));
       expect(_types(sections), [
         TabType.Synopsis,
+        TabType.Media,
         TabType.Episodes,
         TabType.Reviews,
-        TabType.Media,
         TabType.Pictures,
         TabType.News,
         TabType.Featured_Articles,

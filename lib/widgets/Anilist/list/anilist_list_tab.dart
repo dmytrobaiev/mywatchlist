@@ -252,25 +252,28 @@ class AnilistEntryRow extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Row(
-                children: [
-                  Flexible(
-                    child: _ProgressAndPlusOne(entry: entry, actions: actions),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _ProgressAndPlusOne(entry: entry, actions: actions),
+                      if (!compact && anilistPercentOf(entry) != null) ...[
+                        const SizedBox(width: 6),
+                        _Percent(percent: anilistPercentOf(entry)!),
+                      ],
+                      if (entry.timesRewatched > 0) ...[
+                        const SizedBox(width: 6),
+                        RewatchPill(entry: entry, short: true),
+                      ],
+                      const SizedBox(width: 4),
+                      EntryCardBadges(entry: entry, short: true),
+                    ],
                   ),
-                  if (!compact && anilistPercentOf(entry) != null) ...[
-                    const SizedBox(width: 6),
-                    _Percent(percent: anilistPercentOf(entry)!),
-                  ],
-                  if (entry.timesRewatched > 0) ...[
-                    const SizedBox(width: 6),
-                    RewatchPill(entry: entry, short: true),
-                  ],
-                  const SizedBox(width: 4),
-                  Flexible(
-                    flex: 0,
-                    child: EntryCardBadges(entry: entry, short: true),
-                  ),
-                ],
+                ),
               ),
             ),
             const SizedBox(width: 6),
@@ -345,15 +348,13 @@ class _ProgressAndPlusOne extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Flexible(
-              child: Text(
-                progressText(entry),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w600,
-                ),
+            Text(
+              progressText(entry),
+              maxLines: 1,
+              softWrap: false,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w600,
               ),
             ),
             if (showPlusOne) ...[
