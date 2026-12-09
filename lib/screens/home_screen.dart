@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show ValueListenable, debugPrint, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mywatchlist/services/app_shortcuts/app_shortcuts.dart';
 import 'package:mywatchlist/services/startup/launch_sync.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType, Constants;
 import 'package:mywatchlist/apps/anilist/anilist_app.dart';
@@ -70,6 +71,10 @@ class HomeShell extends InheritedWidget {
   final ValueChanged<int> selectTab;
 
   const HomeShell({super.key, required this.openSidebar, required this.selectTab, required super.child});
+
+  /// The tab switch of the home shell on screen, for routes opened from outside it (an app
+  /// icon shortcut, #421); null when no shell is up.
+  static ValueChanged<int>? selectActive;
 
   static HomeShell? maybeOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<HomeShell>();
@@ -232,6 +237,7 @@ class _HomeScreenState extends State<HomeScreen> {
         .clamp(0, HomeTab.count - 1);
     UserManager.instance.addListener(_onUsersChanged);
     MalApi.sessionExpired.addListener(_onUsersChanged);
+    HomeShell.selectActive = _selectTab;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -284,6 +290,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    if (HomeShell.selectActive == _selectTab) HomeShell.selectActive = null;
     UserManager.instance.removeListener(_onUsersChanged);
     MalApi.sessionExpired.removeListener(_onUsersChanged);
     _switching?.cancel();
@@ -379,6 +386,10 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _pageIndex = HomeTab.home);
   }
 
+  void _selectTab(int index) {
+    if (mounted && index >= 0 && index < HomeTab.count) _onTabSelected(index);
+  }
+
   void _onTabSelected(int index) {
     if (index == _pageIndex) return;
     setState(() => _pageIndex = index);
@@ -398,6 +409,9 @@ class _HomeScreenState extends State<HomeScreen> {
           return const AppStartupLoader();
         }
         _redirectingToLogin = false;
+        // The app icon shortcuts follow the tracker's app (and the language: a language
+        // change rebuilds the whole tree).
+        unawaited(AppShortcuts.instance.sync(tracker));
         // Another account is another app: a short loading screen, then that tracker's app on
         // its home (never the tab the previous one was on).
         if (_shownTracker != null && _shownTracker != tracker) {

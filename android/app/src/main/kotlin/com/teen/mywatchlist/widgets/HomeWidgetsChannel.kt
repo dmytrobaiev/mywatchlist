@@ -50,6 +50,12 @@ class HomeWidgetsChannel(private val activity: Activity, messenger: BinaryMessen
                     }
                     result.success(pinAnime(malId, title, cover, style))
                 }
+                "setShortcuts" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val items = (call.arguments as? List<Map<String, String>>) ?: emptyList()
+                    AppShortcuts.set(context, items)
+                    result.success(null)
+                }
                 "takePayload" -> {
                     dartReady = true
                     result.success(pending)
