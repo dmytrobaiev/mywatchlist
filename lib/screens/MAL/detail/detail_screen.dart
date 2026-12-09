@@ -30,6 +30,7 @@ import 'package:mywatchlist/widgets/MAL/content/media_platforms.dart' show Sched
 import 'package:mywatchlist/widgets/MAL/content/synopsis_widget.dart';
 import 'package:mywatchlist/widgets/common/slivers.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
+import 'package:mywatchlist/widgets/user/edit/number_bar.dart' show editEaseOut;
 import 'package:scroll_to_index/scroll_to_index.dart';
 
 /// Anime / manga detail page (MyAnimeList data): collapsing header, tab bar
@@ -367,12 +368,33 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
                 const SliverWrapper(SizedBox(height: 80)),
               ],
             ),
-            if (_showContentEdit && _data.hasContent)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 70,
-                child: DetailEditPanel(
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 70,
+              // Grows out of the edit button and goes back into it; no wait, the panel
+              // opens on the list entry the page already holds.
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 240),
+                reverseDuration: const Duration(milliseconds: 180),
+                switchInCurve: editEaseOut,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(
+                    alignment: AlignmentDirectional.bottomEnd.resolve(Directionality.of(context)),
+                    scale: Tween<double>(begin: 0.85, end: 1).animate(animation),
+                    child: child,
+                  ),
+                ),
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.bottomCenter,
+                  children: [...previous, if (current != null) current],
+                ),
+                child: !(_showContentEdit && _data.hasContent)
+                    ? const SizedBox.shrink(key: ValueKey('edit-closed'))
+                    : DetailEditPanel(
+                  key: const ValueKey('edit-open'),
                   data: _data,
                   showCrossTracker: _crossTrackerEnabled && _hasOtherTrackers,
                   live: _liveStatus,
@@ -387,6 +409,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
                   onClose: () => setState(() => _showContentEdit = false),
                 ),
               ),
+            ),
           ],
         ),
       ),

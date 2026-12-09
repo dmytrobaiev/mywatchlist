@@ -6,6 +6,7 @@ import 'package:mywatchlist/services/api/MAL/models/my_manga_list_status.dart'
     as mal_manga_status;
 import 'package:mywatchlist/widgets/user/contenteditwidget.dart';
 import 'package:mywatchlist/widgets/user/cross_tracker_widget.dart';
+import 'package:mywatchlist/widgets/user/edit/list_entry.dart' show EditableContent;
 
 /// MAL list status the user just saved, so the cross-tracker panel follows
 /// an edit at once (before the details reload).
@@ -84,6 +85,10 @@ class DetailEditPanel extends StatelessWidget {
               },
               onDelete: onDelete,
               onDismiss: onClose,
+              // The page already holds the whole list entry: no wait when opening.
+              initial: content == null
+                  ? null
+                  : EditableContent.fromMalJson(content.toJson(), isAnime: data.isAnime),
             ),
             if (showCrossTracker)
               CrossTrackerWidget(

@@ -48,7 +48,9 @@ enum _Phase { loading, ready, failed, sessionExpired, notEditable }
 ///
 /// The entry is loaded with every list field when the sheet opens, so each
 /// field is pre-filled exactly as on the tracker; [contentDetailed] is not
-/// needed for that and may be null.
+/// needed for that and may be null. With [initial] (the anime page already
+/// holds the whole entry) the sheet opens at once on it and checks the
+/// tracker quietly behind, taking its answer only if nothing was written since.
 class ContentEditWidget extends StatefulWidget {
   final int id;
   final MalAnime? contentDetailed;
@@ -64,6 +66,10 @@ class ContentEditWidget extends StatefulWidget {
   /// "More options" is collapsed. Without it the swipe only collapses.
   final VoidCallback? onDismiss;
 
+  /// The entry as the caller already knows it, every list field included: shown at
+  /// once instead of the loading skeleton.
+  final EditableContent? initial;
+
   /// Defaults to MyAnimeList; tests inject a fake.
   final ListEntryService? service;
   final PrivateNotesStore? notesStore;
@@ -78,6 +84,7 @@ class ContentEditWidget extends StatefulWidget {
     this.onListStatusChange,
     this.onDelete,
     this.onDismiss,
+    this.initial,
     this.service,
     this.notesStore,
     this.clock,
@@ -95,6 +102,9 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   EditableContent? _content;
   ListEntry? _entry;
   final Set<EditField> _busy = {};
+
+  /// Counts the writes (and loads), so a quiet check answered after one is dropped.
+  int _generation = 0;
 
   final TextEditingController _progressController = TextEditingController();
   final TextEditingController _volumesController = TextEditingController();
@@ -180,10 +190,22 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       setState(() => _phase = _Phase.notEditable);
       return;
     }
-    setState(() => _phase = _Phase.loading);
+    final generation = ++_generation;
+    final initial = widget.initial;
+    final quiet = initial != null && initial.id == widget.id && _phase != _Phase.ready;
+    if (quiet) {
+      // Shown at once; the tracker's answer below only corrects it.
+      _content = initial;
+      _entry = initial.entry;
+      _phase = _Phase.ready;
+      _syncControllers();
+      if (mounted) setState(() {});
+    } else {
+      setState(() => _phase = _Phase.loading);
+    }
     try {
       final content = await _service.load(widget.id, isAnime: _isAnime);
-      if (!mounted) return;
+      if (!mounted || generation != _generation || _busy.isNotEmpty) return;
       setState(() {
         _content = content;
         _entry = content.entry;
@@ -191,10 +213,11 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         _syncControllers();
       });
     } on MalSessionExpired {
-      if (mounted) setState(() => _phase = _Phase.sessionExpired);
+      if (mounted && generation == _generation) setState(() => _phase = _Phase.sessionExpired);
     } catch (e) {
       debugPrint('ContentEditWidget: $e');
-      if (mounted) setState(() => _phase = _Phase.failed);
+      // The entry already shown stays when only the quiet check failed.
+      if (mounted && generation == _generation && !quiet) setState(() => _phase = _Phase.failed);
     }
   }
 
@@ -223,6 +246,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     if (content == null || _busy.contains(field)) return false;
     FocusScope.of(context).unfocus();
     setState(() => _busy.add(field));
+    _generation++;
     var ok = false;
     try {
       final result = await _service.update(widget.id,
@@ -373,6 +397,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     );
     if (confirmed != true || !mounted) return;
     setState(() => _busy.add(EditField.delete));
+    _generation++;
     var ok = false;
     try {
       await _service.delete(widget.id, isAnime: _isAnime);
