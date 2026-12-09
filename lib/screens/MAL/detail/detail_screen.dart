@@ -8,6 +8,7 @@ import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/screens/MAL/detail/actions/detail_actions.dart';
 import 'package:mywatchlist/screens/MAL/detail/actions/more_info_modal.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
+import 'package:mywatchlist/services/api/meta/meta_api.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_edit_panel.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_error.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_fab.dart';
@@ -135,7 +136,14 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     if (_data.isAnime) {
       _loadVideos();
       _loadScheduleLinks();
+      _loadArt();
     }
+  }
+
+  Future<void> _loadArt() async {
+    final art = await MetaApi.malArt(_id);
+    if (!mounted || (art.logos.isEmpty && art.background == null)) return;
+    setState(() => _data = _data.copyWith(art: art));
   }
 
   void _retry() {

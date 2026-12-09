@@ -4,6 +4,7 @@ import 'package:mywatchlist/screens/MAL/detail/header/next_episode.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart';
+import 'package:mywatchlist/services/api/meta/meta_api.dart';
 import 'package:mywatchlist/widgets/MAL/content/media_platforms.dart';
 
 /// Load state of the main MyAnimeList details (the scraped page and the
@@ -41,6 +42,9 @@ class DetailData {
   /// Next episode of an airing anime (LiveChart), for the header countdown.
   final NextEpisode? nextEpisode;
 
+  /// Logos and banner from the metadata API (anime only); null until it answers.
+  final MetaArt? art;
+
   final DetailLoadState state;
 
   /// Error of the last failed MyAnimeList load.
@@ -56,6 +60,7 @@ class DetailData {
     this.videos,
     this.scheduleLinks,
     this.nextEpisode,
+    this.art,
     this.state = DetailLoadState.loading,
     this.error,
   });
@@ -66,6 +71,7 @@ class DetailData {
     AnimeVideos? videos,
     RelatedLinks? scheduleLinks,
     NextEpisode? nextEpisode,
+    MetaArt? art,
     DetailLoadState? state,
     Object? error,
   }) {
@@ -79,6 +85,7 @@ class DetailData {
       videos: videos ?? this.videos,
       scheduleLinks: scheduleLinks ?? this.scheduleLinks,
       nextEpisode: nextEpisode ?? this.nextEpisode,
+      art: art ?? this.art,
       state: state ?? this.state,
       error: error,
     );

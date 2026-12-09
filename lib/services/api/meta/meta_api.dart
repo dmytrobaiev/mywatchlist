@@ -45,6 +45,63 @@ class MetaEpisode {
   }
 }
 
+/// One transparent logo of a show; [language] is a 2-letter code ("en", "ja") or null.
+@immutable
+class MetaLogo {
+  final String url;
+  final String? language;
+  const MetaLogo(this.url, this.language);
+}
+
+/// Pictures of a show from the metadata API: its logos (best first in each language)
+/// and its wide banner.
+@immutable
+class MetaArt {
+  final List<MetaLogo> logos;
+  final String? background;
+
+  const MetaArt({this.logos = const [], this.background});
+
+  static const empty = MetaArt();
+
+  /// Flutter cannot draw SVG; TMDB serves the same logo as a PNG under the `.png` name (older
+  /// API answers, still in the CDN cache, give the `.svg` one).
+  static String drawableUrl(String url) =>
+      url.contains('image.tmdb.org') ? url.replaceFirst(RegExp(r'\.svg$', caseSensitive: false), '.png') : url;
+
+  /// TheTVDB writes 3-letter codes ("eng", "jpn"), TMDB 2-letter ones.
+  static String? _lang(Object? code) {
+    if (code is! String || code.isEmpty) return null;
+    return switch (code.toLowerCase()) { 'eng' => 'en', 'jpn' => 'ja', final c => c };
+  }
+
+  static MetaArt fromJson(Object? json) {
+    if (json is! Map) return empty;
+    final logos = <MetaLogo>[];
+    final list = json['logos'];
+    if (list is List) {
+      for (final l in list) {
+        final url = l is Map ? l['url'] : null;
+        if (url is String && url.isNotEmpty) logos.add(MetaLogo(drawableUrl(url), _lang(l['language'])));
+      }
+    }
+    final bg = json['background'];
+    return MetaArt(logos: logos, background: bg is String && bg.isNotEmpty ? bg : null);
+  }
+
+  /// The one logo to show for a title language: the language's best logo (English for
+  /// romaji), else the English one, else none (the title stays text). The API lists TMDB's
+  /// logos first, each language by vote, then TheTVDB's by score.
+  String? logoFor(String language) {
+    for (final lang in {language, 'en'}) {
+      for (final l in logos) {
+        if (l.language == lang) return l.url;
+      }
+    }
+    return null;
+  }
+}
+
 /// Client of MyWatchList's metadata API (`meta.mywatchlist.goddivor.dev`): pictures and
 /// episodes of a show from its tracker id. No key: the API holds them. Answers are kept for
 /// the session; a failure gives an empty answer, never an error.
@@ -58,6 +115,7 @@ class MetaApi {
   static http.Client Function() client = http.Client.new;
 
   static final Map<String, Future<Map<int, MetaEpisode>>> _episodes = {};
+  static final Map<String, Future<MetaArt>> _art = {};
 
   /// The app's language as the API reads it ("fr", "pt-BR").
   static String get language {
@@ -89,28 +147,46 @@ class MetaApi {
     return future;
   }
 
-  static Future<Map<int, MetaEpisode>> _loadEpisodes(
-      String base, int id, String lang) async {
-    final uri = Uri.https(host, '/episodes/$base/$id', {'lang': lang});
+  /// Logos and banner of a MyAnimeList anime; [MetaArt.empty] when the API has none.
+  static Future<MetaArt> malArt(int malId) {
+    final key = 'mal:$malId';
+    final cached = _art[key];
+    if (cached != null) return cached;
+    final future = _getJson('/art/mal/$malId', {}).then(MetaArt.fromJson);
+    _art[key] = future;
+    future.then((art) {
+      if (art.logos.isEmpty && art.background == null) _art.remove(key);
+    });
+    return future;
+  }
+
+  static Future<Object?> _getJson(String path, Map<String, String> query) async {
+    final uri = Uri.https(host, path, query.isEmpty ? null : query);
     final c = client();
     try {
       final res = await c.get(uri).timeout(const Duration(seconds: 12));
-      if (res.statusCode != 200) return const {};
-      final body = jsonDecode(utf8.decode(res.bodyBytes));
-      final list = body is Map ? body['episodes'] : null;
-      if (list is! List) return const {};
-      return {
-        for (final e in list.map(MetaEpisode.fromJson).whereType<MetaEpisode>())
-          e.number: e,
-      };
+      if (res.statusCode != 200) return null;
+      return jsonDecode(utf8.decode(res.bodyBytes));
     } catch (e) {
       if (kDebugMode) debugPrint('MetaApi: $uri: $e');
-      return const {};
+      return null;
     } finally {
       c.close();
     }
   }
 
+  static Future<Map<int, MetaEpisode>> _loadEpisodes(String base, int id, String lang) async {
+    final body = await _getJson('/episodes/$base/$id', {'lang': lang});
+    final list = body is Map ? body['episodes'] : null;
+    if (list is! List) return const {};
+    return {
+      for (final e in list.map(MetaEpisode.fromJson).whereType<MetaEpisode>()) e.number: e,
+    };
+  }
+
   @visibleForTesting
-  static void clearCache() => _episodes.clear();
+  static void clearCache() {
+    _episodes.clear();
+    _art.clear();
+  }
 }
