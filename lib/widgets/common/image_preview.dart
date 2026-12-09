@@ -9,10 +9,8 @@ import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/utils/gallery_saver.dart';
-import 'package:mywatchlist/utils/streamutils.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/common/custombutton.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -27,11 +25,6 @@ bool _isHttpUrl(String url) {
       (uri.scheme == 'http' || uri.scheme == 'https') &&
       uri.host.isNotEmpty;
 }
-
-/// Static scrim behind the image viewer. A BackdropFilter blur here re-blurred the whole screen
-/// on every frame of a pinch or a swipe; a flat dark layer costs nothing (docs/PERFORMANCE.md).
-Color _viewerScrim(BuildContext context) =>
-    Theme.of(context).colorScheme.scrim.withValues(alpha: 0.7);
 
 /// Provider for the viewer: cached on disk, decoded no larger than twice the screen (enough
 /// detail to zoom, never a 4000 px banner decoded at full size).
@@ -52,30 +45,13 @@ void zoomInImage(BuildContext context, String url, [bool showButtons = true]) {
   unawaited(
     showDialog<void>(
       context: context,
-      builder: (context) {
-        return SizedBox(
-          height: MediaQuery.of(context).size.height,
-          width: MediaQuery.of(context).size.width,
-          child: ColoredBox(
-            color: _viewerScrim(context),
-            child: Stack(
-              children: [
-                PhotoView(
-                  imageProvider: _viewerImage(context, url),
-                  backgroundDecoration: const BoxDecoration(),
-                  loadingBuilder: (context, event) => _imageLoader(event),
-                ),
-                Positioned(
-                  bottom: 30.0,
-                  left: 0.0,
-                  right: 0.0,
-                  child: imageButtons(url, context, showButtons),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+      useSafeArea: false,
+      barrierColor: Colors.black,
+      builder: (_) => _ImageGalleryDialog(
+        urlList: [url],
+        initialIndex: 0,
+        showActionButtons: showButtons,
+      ),
     ),
   );
 }
@@ -244,21 +220,28 @@ void zoomInImageList(BuildContext context, List<String> urlList,
   unawaited(
     showDialog<void>(
       context: context,
+      useSafeArea: false,
+      barrierColor: Colors.black,
       builder: (_) => _ImageGalleryDialog(
         urlList: urlList,
         initialIndex: initialIndex,
+        showActionButtons: true,
       ),
     ),
   );
 }
 
+/// Niro-style (#23) pure-black fullscreen picture viewer with pinch zoom,
+/// double-tap zoom (`1.0x` <-> `2.5x`), and single-tap / zoom chrome hiding.
 class _ImageGalleryDialog extends StatefulWidget {
   final List<String> urlList;
   final int initialIndex;
+  final bool showActionButtons;
 
   const _ImageGalleryDialog({
     required this.urlList,
     required this.initialIndex,
+    this.showActionButtons = true,
   });
 
   @override
@@ -267,93 +250,244 @@ class _ImageGalleryDialog extends StatefulWidget {
 
 class _ImageGalleryDialogState extends State<_ImageGalleryDialog> {
   late final PageController _pageController;
-  late final StreamListener<int> _listener;
+  late final List<PhotoViewController> _controllers;
+  late final List<PhotoViewScaleStateController> _scaleControllers;
+  late int _currentIndex;
+  bool _showChrome = true;
+  bool _isZoomed = false;
 
   @override
   void initState() {
     super.initState();
+    _currentIndex = widget.initialIndex;
     _pageController = PageController(initialPage: widget.initialIndex);
-    _listener = StreamListener<int>(widget.initialIndex);
-    _pageController.addListener(_onPageChanged);
+    _controllers = List.generate(
+      widget.urlList.length,
+      (_) => PhotoViewController(),
+    );
+    _scaleControllers = List.generate(
+      widget.urlList.length,
+      (_) => PhotoViewScaleStateController(),
+    );
+    for (final c in _controllers) {
+      c.outputStateStream.listen(_onPhotoState);
+    }
   }
 
-  void _onPageChanged() {
-    final page = _pageController.page?.round();
-    if (page != null) {
-      _listener.update(page.clamp(0, widget.urlList.length - 1));
+  void _onPhotoState(PhotoViewControllerValue value) {
+    final scale = value.scale;
+    if (scale == null) return;
+    final zoomed = scale > 1.05;
+    if (zoomed != _isZoomed && mounted) {
+      setState(() {
+        _isZoomed = zoomed;
+        if (zoomed) _showChrome = false;
+      });
+    }
+  }
+
+  void _handleSingleTap() {
+    setState(() => _showChrome = !_showChrome);
+  }
+
+  void _handleDoubleTap() {
+    final sc = _scaleControllers[_currentIndex];
+    final controller = _controllers[_currentIndex];
+    final zoomedNow = _isZoomed ||
+        sc.scaleState != PhotoViewScaleState.initial &&
+            sc.scaleState != PhotoViewScaleState.originalSize;
+    if (zoomedNow) {
+      sc.scaleState = PhotoViewScaleState.initial;
+      controller.position = Offset.zero;
+      setState(() => _isZoomed = false);
+    } else {
+      sc.scaleState = PhotoViewScaleState.covering;
+      setState(() {
+        _isZoomed = true;
+        _showChrome = false;
+      });
     }
   }
 
   @override
   void dispose() {
-    _pageController.removeListener(_onPageChanged);
     _pageController.dispose();
-    _listener.dispose();
+    for (final c in _controllers) {
+      c.dispose();
+    }
+    for (final sc in _scaleControllers) {
+      sc.dispose();
+    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final urlList = widget.urlList;
-    return SizedBox(
-      height: MediaQuery.of(context).size.height,
-      width: MediaQuery.of(context).size.width,
-      child: ColoredBox(
-        color: _viewerScrim(context),
-        child: Stack(
-          children: [
-            PhotoViewGallery.builder(
+    final currentUrl = urlList[_currentIndex];
+    final isWebUrl = _isHttpUrl(currentUrl);
+    final multi = urlList.length > 1;
+    final visible = _showChrome;
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: _handleSingleTap,
+            onDoubleTap: _handleDoubleTap,
+            child: PhotoViewGallery.builder(
               pageController: _pageController,
-              scrollPhysics: const BouncingScrollPhysics(),
+              scrollPhysics: _isZoomed
+                  ? const NeverScrollableScrollPhysics()
+                  : const BouncingScrollPhysics(),
+              onPageChanged: (i) {
+                setState(() {
+                  _currentIndex = i.clamp(0, urlList.length - 1);
+                  _isZoomed = false;
+                });
+              },
               builder: (BuildContext context, int i) {
                 final url = urlList[i];
                 return PhotoViewGalleryPageOptions(
                   imageProvider: _viewerImage(context, url),
-                  initialScale: PhotoViewComputedScale.contained * 0.8,
+                  controller: _controllers[i],
+                  scaleStateController: _scaleControllers[i],
+                  initialScale: PhotoViewComputedScale.contained,
+                  minScale: PhotoViewComputedScale.contained,
+                  maxScale: PhotoViewComputedScale.covered * 3.0,
+                  disableGestures: false,
                 );
               },
-              backgroundDecoration: const BoxDecoration(),
+              backgroundDecoration: const BoxDecoration(color: Colors.black),
               itemCount: urlList.length,
               loadingBuilder: (context, event) => _imageLoader(event),
             ),
-            StreamBuilder<int>(
-              initialData: widget.initialIndex,
-              stream: _listener.stream,
-              builder: (context, snapshot) {
-                final imageIndex = (snapshot.data ?? widget.initialIndex)
-                    .clamp(0, urlList.length - 1);
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _pageIndicator(imageIndex, urlList),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 40.0),
-                      child: imageButtons(urlList[imageIndex], context),
+          ),
+          // Top bar: close (×), "1 of N" counter, Share (#23)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              ignoring: !visible,
+              child: AnimatedOpacity(
+                opacity: visible ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 180),
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    child: Row(
+                      children: [
+                        _ViewerCircleButton(
+                          tooltip: S.current.Close,
+                          icon: Icons.close_rounded,
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                        Expanded(
+                          child: Center(
+                            child: multi
+                                ? Text(
+                                    '${_currentIndex + 1} of ${urlList.length}',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ),
+                        if (widget.showActionButtons && isWebUrl)
+                          _ViewerCircleButton(
+                            tooltip: S.current.Share,
+                            icon: Icons.share_outlined,
+                            onPressed: () => shareImage(currentUrl),
+                          )
+                        else
+                          const SizedBox(width: 42),
+                      ],
                     ),
-                  ],
-                );
-              },
+                  ),
+                ),
+              ),
             ),
-          ],
-        ),
+          ),
+          // Subtle bottom Save & Open in Browser pills (hidden on tap/zoom)
+          if (widget.showActionButtons && isWebUrl)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                ignoring: !visible,
+                child: AnimatedOpacity(
+                  opacity: visible ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 180),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 20),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _ViewerCircleButton(
+                            tooltip: S.current.Save,
+                            icon: Icons.download_rounded,
+                            onPressed: () => saveImage(currentUrl),
+                          ),
+                          const SizedBox(width: 14),
+                          _ViewerCircleButton(
+                            tooltip: S.current.Open_In_Browser,
+                            icon: Icons.open_in_new_rounded,
+                            onPressed: () => openInBrowser(context, currentUrl),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
 }
 
-Widget _pageIndicator(int imageIndex, List<String> urlList) {
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 25.0),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        ShadowButton(
-          onPressed: () {},
-          child: Text('${imageIndex + 1} / ${urlList.length}'),
+class _ViewerCircleButton extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  const _ViewerCircleButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.14),
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Icon(icon, color: Colors.white, size: 21),
+          ),
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 Center _imageLoader(ImageChunkEvent? event) {

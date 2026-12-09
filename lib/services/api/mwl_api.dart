@@ -24,8 +24,12 @@ class MwlApi {
   Servers? _config;
 
   MwlApi._() {
-    // Initialize the backend environment with MAL credentials.
-    Environment.i.initFromValues(malClientId: Constants.malclientId);
+    // Initialize the backend environment with MAL and AnimeSchedule credentials.
+    Environment.i.initFromValues(
+      malClientId: Constants.malclientId,
+      animeScheduleId: Constants.animeScheduleId,
+      animeScheduleToken: Constants.animeScheduleToken,
+    );
 
     _configFuture = _loadConfig();
     _preferredServer = _getPreferredServer();

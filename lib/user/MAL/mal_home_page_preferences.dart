@@ -74,7 +74,6 @@ const List<SectionType> kSectionPickerOrder = [
   SectionType.topDoujin,
   SectionType.userList,
   SectionType.friendsActivity,
-  SectionType.forum,
   SectionType.news,
   SectionType.features,
 ];
@@ -111,47 +110,6 @@ List<SectionType> supportedHomeSectionsFor(AccountType tracker) {
         SectionType.topLightNovels,
         SectionType.topNovels,
         SectionType.topOneshots,
-        SectionType.userList,
-        SectionType.forum,
-      ];
-    case AccountType.kitsu:
-      return const [
-        SectionType.seasonNow,
-        SectionType.upcoming,
-        SectionType.topScore,
-        SectionType.topAnimeAiring,
-        SectionType.topPopular,
-        SectionType.topFavorites,
-        SectionType.topAnimeTV,
-        SectionType.topAnimeMovie,
-        SectionType.topAnimeOva,
-        SectionType.topAnimeOna,
-        SectionType.topAnimeSpecial,
-        SectionType.topManga,
-        SectionType.topMangaOnly,
-        SectionType.topMangaPopular,
-        SectionType.topMangaFavorites,
-        SectionType.topManhwa,
-        SectionType.topManhua,
-        SectionType.topLightNovels,
-        SectionType.topNovels,
-        SectionType.topOneshots,
-        SectionType.topDoujin,
-        SectionType.userList,
-        SectionType.news,
-      ];
-    case AccountType.simkl:
-      return const [
-        SectionType.seasonNow,
-        SectionType.suggested,
-        SectionType.upcoming,
-        SectionType.topScore,
-        SectionType.topAnimeAiring,
-        SectionType.topPopular,
-        SectionType.topFavorites,
-        SectionType.topAnimeTV,
-        SectionType.topAnimeMovie,
-        SectionType.topAnimeSpecial,
         SectionType.userList,
       ];
   }

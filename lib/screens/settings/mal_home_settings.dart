@@ -618,7 +618,6 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
     final s = S.current;
     switch (_type) {
       case SectionType.seasonNow:
-        if (widget.tracker == AccountType.simkl) return const [];
         final lastYear = lastSeasonYear();
         final selectedYear =
             (_year ?? MalApi.getCurrentSeasonYear()).clamp(1970, lastYear);
@@ -661,7 +660,6 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
             ),
         ];
       case SectionType.userList:
-        if (widget.tracker == AccountType.simkl) return const [];
         final statuses =
             _userCategory == 'manga' ? myMangaStatusMap : myAnimeStatusMap;
         return [
@@ -697,47 +695,7 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
           ),
         ];
       case SectionType.forum:
-        if (widget.tracker != AccountType.myanimelist) return const [];
-        return [
-          _field(
-            theme,
-            s.Hw_Set_Forum_Board,
-            _dropdown<int?>(
-              theme: theme,
-              value: ForumConstants.boards.containsKey(_boardId)
-                  ? _boardId
-                  : null,
-              items: [
-                DropdownMenuItem(value: null, child: Text(s.Hw_Set_Any)),
-                for (final entry in ForumConstants.boards.entries)
-                  DropdownMenuItem(
-                    value: entry.key,
-                    child: Text(entry.value, overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _boardId = value),
-            ),
-          ),
-          _field(
-            theme,
-            s.Hw_Set_Forum_Sub,
-            _dropdown<int?>(
-              theme: theme,
-              value: ForumConstants.subBoards.containsKey(_subboardId)
-                  ? _subboardId
-                  : null,
-              items: [
-                DropdownMenuItem(value: null, child: Text(s.Hw_Set_Any)),
-                for (final entry in ForumConstants.subBoards.entries)
-                  DropdownMenuItem(
-                    value: entry.key,
-                    child: Text(entry.value, overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _subboardId = value),
-            ),
-          ),
-        ];
+        return const [];
       default:
         return const [];
     }

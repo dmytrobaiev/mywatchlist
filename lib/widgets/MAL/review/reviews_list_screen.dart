@@ -20,8 +20,14 @@ import 'package:mywatchlist/widgets/MAL/review/reviews_feed.dart';
 class ReviewsListScreen extends StatefulWidget {
   final int id;
   final String category;
+  final bool isCurrentlyAiring;
 
-  const ReviewsListScreen({super.key, required this.id, this.category = 'anime'});
+  const ReviewsListScreen({
+    super.key,
+    required this.id,
+    this.category = 'anime',
+    this.isCurrentlyAiring = false,
+  });
 
   @override
   State<ReviewsListScreen> createState() => _ReviewsListScreenState();
@@ -31,9 +37,16 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
   static const double _cardHeight = 400;
   static const double _loadMoreDistance = 800;
 
-  late final ReviewsFeed _feed = ReviewsFeed(id: widget.id, category: widget.category);
+  late final Set<String> _initialTags =
+      widget.isCurrentlyAiring ? const {'Preliminary'} : const {};
+
+  late final ReviewsFeed _feed = ReviewsFeed(
+    id: widget.id,
+    category: widget.category,
+    initialTags: _initialTags,
+  );
   final ScrollController _scroll = ScrollController();
-  ReviewFilters _filters = const ReviewFilters();
+  late ReviewFilters _filters = ReviewFilters(tags: _initialTags);
   List<AnimeReview> _visible = const [];
 
   @override
@@ -76,7 +89,12 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final hasContent = !_feed.isEmpty;
-    final showControls = hasContent || _feed.everLoaded || _filters.narrowed || _filters.sort != ReviewSort.helpful;
+    final showControls = hasContent ||
+        _feed.everLoaded ||
+        _feed.hasLoadedOnce ||
+        !_feed.loading ||
+        _filters.narrowed ||
+        _filters.sort != ReviewSort.helpful;
     return Scaffold(
       body: CustomScrollView(
         controller: _scroll,

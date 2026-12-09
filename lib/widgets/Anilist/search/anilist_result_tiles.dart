@@ -9,6 +9,7 @@ import 'package:mywatchlist/widgets/Anilist/media/anilist_media_entry.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart' show anilistErrorText;
 import 'package:mywatchlist/widgets/Anilist/search/anilist_search_links.dart';
+import 'package:mywatchlist/screens/search/search_tiles.dart' show SearchStatusCircleButton;
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
@@ -165,17 +166,18 @@ AnilistListEntry? anilistEntryOf(SyncEntry saved, {int fallbackId = 0}) {
 
 NumberFormat _compact() => NumberFormat.compact(locale: Intl.getCurrentLocale());
 
-/// A search result as a list row: `#rank`, score and members, title, type line, own status,
-/// and the edit pencil while signed in. Fixed height so the list never measures it.
+/// A search result as a Niro-style list card (#09): rounded surface card,
+/// poster with bottom-left score overlay, title, format pill + length/year,
+/// members count, and right circular status or `+` quick-add button.
 class AnilistResultRow extends StatelessWidget {
-  static const double height = 124;
+  static const double height = 148;
 
   final AnilistSearchMedia item;
 
-  /// Position in the results (0 based), shown as `#rank`.
+  /// Position in the results (0 based).
   final int index;
 
-  /// Shows the pencil (signed in to AniList).
+  /// Shows the circular status / `+` quick-add button (signed in to AniList).
   final bool editable;
   final ValueChanged<AnilistSearchMedia>? onEdited;
 
@@ -191,87 +193,179 @@ class AnilistResultRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final colors = AppColors.of(context);
     final muted = cs.onSurfaceVariant;
     final m = item.media;
     final members = m.popularity ?? 0;
-    final typeLine = anilistTypeLine(item);
-    return InkWell(
-      onTap: () => openAnilistSearchTitle(context,
-          category: m.category, id: m.id, title: m.title, coverUrl: m.coverUrl),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: SizedBox(
-          height: height - 12,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppImage(
-                url: m.coverUrl,
-                width: 80,
-                height: 112,
-                borderRadius: BorderRadius.circular(8),
-                placeholderColor: cs.surfaceContainerHighest,
-                errorWidget: (_) => ColoredBox(
-                  color: cs.surfaceContainerHighest,
-                  child: Icon(Icons.image_not_supported_outlined, color: muted),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text('#${index + 1}', style: theme.textTheme.titleMedium),
-                        const SizedBox(width: 8),
-                        if (item.score != null) AnilistScoreLabel(score: item.score!),
-                        if (members > 0)
-                          Flexible(
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.only(start: 4),
-                              child: Text(
-                                '(${_compact().format(members)})',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(color: muted),
+    final formatLabel = m.format != null ? AnilistLabels.format(m.format!) : null;
+    final subParts = [
+      if (m.isAnime && m.episodes != null && m.episodes! > 0)
+        S.current.Srch_Episodes_Short(m.episodes!)
+      else if (!m.isAnime && m.chapters != null && m.chapters! > 0)
+        S.current.Als_Chapters_Short(m.chapters!),
+      if ((item.startYear ?? m.seasonYear) != null) '${item.startYear ?? m.seasonYear}',
+    ].join(', ');
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      child: Material(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => openAnilistSearchTitle(context,
+              category: m.category, id: m.id, title: m.title, coverUrl: m.coverUrl),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 84,
+                  height: 118,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      AppImage(
+                        url: m.coverUrl,
+                        width: 84,
+                        height: 118,
+                        borderRadius: BorderRadius.circular(10),
+                        placeholderColor: cs.surfaceContainerHighest,
+                        errorWidget: (_) => ColoredBox(
+                          color: cs.surfaceContainerHighest,
+                          child: Icon(Icons.image_not_supported_outlined, color: muted),
+                        ),
+                      ),
+                      if (item.score != null)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: const BorderRadius.vertical(
+                                bottom: Radius.circular(10),
+                              ),
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.black.withValues(alpha: 0.78),
+                                ],
                               ),
                             ),
+                            padding: const EdgeInsets.fromLTRB(6, 12, 6, 5),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.star_rounded, size: 13, color: Colors.white),
+                                const SizedBox(width: 3),
+                                Text(
+                                  '${item.score}%',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SizedBox(
+                    height: 118,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              m.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (formatLabel != null)
+                                  DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: colors.danger.color.withValues(alpha: 0.24),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      child: Text(
+                                        formatLabel,
+                                        style: theme.textTheme.labelSmall?.copyWith(
+                                          color: cs.onSurface,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                if (subParts.isNotEmpty)
+                                  Text(
+                                    subParts,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        if (members > 0)
+                          Row(
+                            children: [
+                              Icon(Icons.people_outline_rounded, size: 15, color: muted),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  _compact().format(members),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                                ),
+                              ),
+                            ],
                           ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      m.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w400),
-                    ),
-                    if (typeLine.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        typeLine,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                      ),
-                    ],
-                    const Spacer(),
-                    if (item.entry != null) AnilistStatusBadge(entry: item.entry!, anime: m.isAnime),
-                  ],
+                  ),
                 ),
-              ),
-              if (editable)
-                IconButton(
-                  tooltip: S.current.Edit,
-                  icon: const Icon(Icons.edit_rounded),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () async {
-                    final edited = await editAnilistSearchEntry(context, item);
-                    if (edited != null) onEdited?.call(edited);
-                  },
-                ),
-            ],
+                if (editable) ...[
+                  const SizedBox(width: 8),
+                  SearchStatusCircleButton(
+                    status: item.entry?.status,
+                    size: 40,
+                    onTap: () async {
+                      final edited = await editAnilistSearchEntry(context, item);
+                      if (edited != null) onEdited?.call(edited);
+                    },
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
@@ -279,81 +373,157 @@ class AnilistResultRow extends StatelessWidget {
   }
 }
 
-/// A search result as a grid card: cover with the score and own status, title, type line.
+/// A search result as a Niro-style 2-column grid card (#10): cover with bottom
+/// gradient scrim (score, members, circular status / `+` button), title & type below.
 class AnilistResultCard extends StatelessWidget {
   final AnilistSearchMedia item;
-  const AnilistResultCard({super.key, required this.item});
+  final bool editable;
+  final ValueChanged<AnilistSearchMedia>? onEdited;
+
+  const AnilistResultCard({
+    super.key,
+    required this.item,
+    this.editable = false,
+    this.onEdited,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final colors = AppColors.of(context);
     final m = item.media;
+    final members = m.popularity ?? 0;
+    final formatLabel = m.format != null ? AnilistLabels.format(m.format!) : null;
+    final year = item.startYear ?? m.seasonYear;
+    final caption = [
+      if (formatLabel != null) formatLabel,
+      if (year != null) '$year',
+    ].join(' | ');
+
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       onTap: () => openAnilistSearchTitle(context,
           category: m.category, id: m.id, title: m.title, coverUrl: m.coverUrl),
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
                   AppImage(
                     url: m.coverUrl,
-                    borderRadius: BorderRadius.circular(10),
+                    fit: BoxFit.cover,
                     placeholderColor: cs.surfaceContainerHighest,
                     errorWidget: (_) => ColoredBox(
                       color: cs.surfaceContainerHighest,
                       child: Icon(Icons.image_not_supported_outlined, color: cs.onSurfaceVariant),
                     ),
                   ),
-                  if (item.score != null)
-                    PositionedDirectional(
-                      top: 6,
-                      start: 6,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: colors.imageScrim,
-                          borderRadius: BorderRadius.circular(8),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.85),
+                          ],
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          child: Text(
-                            '${item.score}%',
-                            style: theme.textTheme.labelSmall
-                                ?.copyWith(color: colors.onImageScrim, fontWeight: FontWeight.w700),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(8, 22, 8, 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (item.score != null)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.star_rounded,
+                                          size: 14, color: Colors.white),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        '${item.score}%',
+                                        style: theme.textTheme.labelMedium?.copyWith(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                if (members > 0) ...[
+                                  const SizedBox(height: 2),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.people_outline_rounded,
+                                        size: 12,
+                                        color: Colors.white.withValues(alpha: 0.85),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Flexible(
+                                        child: Text(
+                                          _compact().format(members),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.labelSmall?.copyWith(
+                                            color: Colors.white.withValues(alpha: 0.85),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
-                        ),
+                          if (editable)
+                            SearchStatusCircleButton(
+                              status: item.entry?.status,
+                              size: 34,
+                              onDarkOverlay: true,
+                              onTap: () async {
+                                final edited = await editAnilistSearchEntry(context, item);
+                                if (edited != null) onEdited?.call(edited);
+                              },
+                            ),
+                        ],
                       ),
                     ),
-                  if (item.entry != null)
-                    PositionedDirectional(
-                      bottom: 6,
-                      start: 6,
-                      end: 6,
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: AnilistStatusBadge(entry: item.entry!, anime: m.isAnime),
-                      ),
-                    ),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 6),
-            Text(m.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyMedium),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            m.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          if (caption.isNotEmpty) ...[
+            const SizedBox(height: 2),
             Text(
-              anilistTypeLine(item),
+              caption,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           ],
-        ),
+        ],
       ),
     );
   }

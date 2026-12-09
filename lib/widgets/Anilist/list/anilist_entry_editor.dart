@@ -404,27 +404,16 @@ class AnilistEntryEditorState extends State<AnilistEntryEditor> {
       );
 
   Widget _dateField(String label, String? value, ValueChanged<String?> onChanged) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(
-          child: DateField(
-            label: label,
-            date: value == null || value.isEmpty ? null : value,
-            busy: _saving,
-            onPicked: (d) {
-              String two(int n) => n.toString().padLeft(2, '0');
-              onChanged('${d.year}-${two(d.month)}-${two(d.day)}');
-            },
-          ),
-        ),
-        if (value != null && value.isNotEmpty)
-          IconButton(
-            tooltip: S.current.Alf_Clear_Date,
-            onPressed: _saving ? null : () => onChanged(null),
-            icon: const Icon(Icons.close_rounded),
-          ),
-      ],
+    final normalized = value == null || value.isEmpty ? null : value;
+    return DateField(
+      label: label,
+      date: normalized,
+      busy: _saving,
+      onCleared: normalized == null ? null : () => onChanged(null),
+      onPicked: (d) {
+        String two(int n) => n.toString().padLeft(2, '0');
+        onChanged('${d.year}-${two(d.month)}-${two(d.day)}');
+      },
     );
   }
 

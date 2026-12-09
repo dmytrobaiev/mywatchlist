@@ -23,11 +23,16 @@ class ShowAnimeReviews extends StatefulWidget {
   final String category;
   final VoidCallback? onViewAll;
 
+  /// When true (currently airing/publishing title), automatically includes
+  /// `Preliminary` reviews so airing shows never appear empty by default.
+  final bool isCurrentlyAiring;
+
   const ShowAnimeReviews({
     super.key,
     required this.animeId,
     this.category = 'anime',
     this.onViewAll,
+    this.isCurrentlyAiring = false,
   });
 
   @override
@@ -43,8 +48,15 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
   @override
   bool get wantKeepAlive => true;
 
-  late final ReviewsFeed _feed = ReviewsFeed(id: widget.animeId, category: widget.category);
-  ReviewFilters _filters = const ReviewFilters();
+  late final Set<String> _initialTags =
+      widget.isCurrentlyAiring ? const {'Preliminary'} : const {};
+
+  late final ReviewsFeed _feed = ReviewsFeed(
+    id: widget.animeId,
+    category: widget.category,
+    initialTags: _initialTags,
+  );
+  late ReviewFilters _filters = ReviewFilters(tags: _initialTags);
   List<AnimeReview> _visible = const [];
 
   // One controller drives the list, the "near the end" listener and the jump made when the
@@ -107,7 +119,12 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
     super.build(context);
     final reviews = _feed.reviews;
     final hasContent = reviews.isNotEmpty;
-    final showControls = hasContent || _feed.everLoaded || _filters.narrowed || _filters.sort != ReviewSort.helpful;
+    final showControls = hasContent ||
+        _feed.everLoaded ||
+        _feed.hasLoadedOnce ||
+        !_feed.loading ||
+        _filters.narrowed ||
+        _filters.sort != ReviewSort.helpful;
     final Widget body;
     if (_feed.loading && !hasContent) {
       body = SizedBox(height: _listHeight, child: _buildLoadingState());

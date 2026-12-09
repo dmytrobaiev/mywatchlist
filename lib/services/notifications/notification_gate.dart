@@ -172,17 +172,6 @@ class TrackerChannel {
           'anilist_airing_plan_to_watch'),
       TrackerChannel._(AccountType.anilist, NotificationPurpose.inbox, 'anilist_notifications'),
     ],
-    AccountType.kitsu: [
-      TrackerChannel._(AccountType.kitsu, NotificationPurpose.airingWatching, 'kitsu_airing_watching'),
-      TrackerChannel._(
-          AccountType.kitsu, NotificationPurpose.airingPlanToWatch, 'kitsu_airing_plan_to_watch'),
-      TrackerChannel._(AccountType.kitsu, NotificationPurpose.inbox, 'kitsu_notifications'),
-    ],
-    AccountType.simkl: [
-      TrackerChannel._(AccountType.simkl, NotificationPurpose.airingWatching, 'simkl_airing_watching'),
-      TrackerChannel._(
-          AccountType.simkl, NotificationPurpose.airingPlanToWatch, 'simkl_airing_plan_to_watch'),
-    ],
   };
 
   @override
@@ -203,10 +192,6 @@ String _brand(AccountType tracker) {
       return 'MyAnimeList';
     case AccountType.anilist:
       return 'AniList';
-    case AccountType.kitsu:
-      return 'Kitsu';
-    case AccountType.simkl:
-      return 'Simkl';
     case AccountType.none:
       return '';
   }

@@ -28,22 +28,19 @@ void main() {
     test('the new kinds keep their fields through JSON', () {
       final list = HomeSectionPreference(
           type: SectionType.userList, userCategory: 'manga', userStatus: 'reading');
-      final forum = HomeSectionPreference(type: SectionType.forum, boardId: 11, subboardId: 2);
       final season = HomeSectionPreference(
           type: SectionType.seasonNow, season: SeasonType.FALL, year: 2026);
-      final prefs = MalHomePreferences(sections: [list, forum, season]);
+      final prefs = MalHomePreferences(sections: [list, season]);
 
       final back = MalHomePreferences.fromJson(
           jsonDecode(jsonEncode(prefs.toJson())) as Map<String, dynamic>);
 
       expect(back.sections.map((s) => s.type),
-          [SectionType.userList, SectionType.forum, SectionType.seasonNow]);
+          [SectionType.userList, SectionType.seasonNow]);
       expect(back.sections[0].userCategory, 'manga');
       expect(back.sections[0].userStatus, 'reading');
-      expect(back.sections[1].boardId, 11);
-      expect(back.sections[1].subboardId, 2);
-      expect(back.sections[2].season, SeasonType.FALL);
-      expect(back.sections[2].year, 2026);
+      expect(back.sections[1].season, SeasonType.FALL);
+      expect(back.sections[1].year, 2026);
     });
 
     test('a kind this version does not know is dropped, not a crash', () {
@@ -60,10 +57,10 @@ void main() {
     });
 
     test('copy is independent of the original', () {
-      final original = HomeSectionPreference(type: SectionType.forum, boardId: 3);
-      final copy = original.copy()..boardId = 4;
-      expect(original.boardId, 3);
-      expect(copy.boardId, 4);
+      final original = HomeSectionPreference(type: SectionType.userList, userCategory: 'anime');
+      final copy = original.copy()..userCategory = 'manga';
+      expect(original.userCategory, 'anime');
+      expect(copy.userCategory, 'manga');
     });
   });
 

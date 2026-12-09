@@ -3,7 +3,6 @@
 import 'package:mywatchlist/services/api/Jikan/jikan_anime.dart' show JikanAnime;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_character.dart' show AnimeCharacter;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart' show AnimeEpisodesResponse;
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_forum.dart' show AnimeForumResponse;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_news.dart' show AnimeNewsResponse;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_picture.dart' show AnimePicturesResponse;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart' show AnimeReviewsResponse;
@@ -307,14 +306,14 @@ class TenraiApi {
   }
 
   /// Anime Forum Topics: `GET /anime/{id}/forum` (`getAnimeByIdForum`).
-  Future<AnimeForumResponse> getAnimeForum(int id, {TenraiForumFilter? filter, TenraiAnimeForumOrderBy? orderBy, SearchQuerySort? sort, int? page}) async {
+  Future<TenraiResponse> getAnimeForum(int id, {TenraiForumFilter? filter, TenraiAnimeForumOrderBy? orderBy, SearchQuerySort? sort, int? page}) async {
     final b = await _get('/anime/$id/forum', {
       if (filter != null) 'filter': filter.value,
       if (orderBy != null) 'order_by': orderBy.value,
       if (sort != null) 'sort': sort.value,
       if (page != null) 'page': page.toString(),
     });
-    return AnimeForumResponse.fromJson(b);
+    return TenraiResponse(b);
   }
 
   /// Anime Episode by ID: `GET /anime/{id}/episodes/{episode_id}` (`getAnimeByIdEpisodesByEpisodeId`).
@@ -644,14 +643,14 @@ class TenraiApi {
   }
 
   /// Manga Forum Topics: `GET /manga/{id}/forum` (`getMangaByIdForum`).
-  Future<AnimeForumResponse> getMangaForum(int id, {TenraiForumFilter? filter, TenraiMangaForumOrderBy? orderBy, SearchQuerySort? sort, int? page}) async {
+  Future<TenraiResponse> getMangaForum(int id, {TenraiForumFilter? filter, TenraiMangaForumOrderBy? orderBy, SearchQuerySort? sort, int? page}) async {
     final b = await _get('/manga/$id/forum', {
       if (filter != null) 'filter': filter.value,
       if (orderBy != null) 'order_by': orderBy.value,
       if (sort != null) 'sort': sort.value,
       if (page != null) 'page': page.toString(),
     });
-    return AnimeForumResponse.fromJson(b);
+    return TenraiResponse(b);
   }
 
   /// Manga Stacks: `GET /manga/{id}/stacks` (`getMangaByIdStacks`).

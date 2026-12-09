@@ -22,6 +22,8 @@ import 'package:mywatchlist/widgets/Anilist/media/anilist_recommend_sheet.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart' show runAnilistWrite, requireAnilistSignIn;
 import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
+import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -100,6 +102,7 @@ class AnilistMediaPageState extends State<AnilistMediaPage> with SingleTickerPro
 
   /// The tab bar scrolled under the top bar: the top bar shows the tabs itself.
   bool _tabsUnderBar = false;
+  bool _fabExtended = true;
   final GlobalKey _tabBarKey = GlobalKey();
 
   String _language = 'JAPANESE';
@@ -304,10 +307,13 @@ class AnilistMediaPageState extends State<AnilistMediaPage> with SingleTickerPro
         : (n.metrics.pixels / scrollRange).clamp(0.0, 1.0);
     final box = _tabBarKey.currentContext?.findRenderObject() as RenderBox?;
     final under = box != null && box.attached && box.localToGlobal(Offset.zero).dy <= barHeight;
-    if (opacity != _barOpacity || under != _tabsUnderBar) {
+    final pixels = n.metrics.pixels;
+    final nextExtended = _fabExtended ? pixels <= 56 : pixels <= 24;
+    if (opacity != _barOpacity || under != _tabsUnderBar || nextExtended != _fabExtended) {
       setState(() {
         _barOpacity = opacity;
         _tabsUnderBar = under;
+        _fabExtended = nextExtended;
       });
     }
     return false;
@@ -382,14 +388,34 @@ class AnilistMediaPageState extends State<AnilistMediaPage> with SingleTickerPro
                           color: d.isFavourite ? scheme.error : null),
                       onPressed: _toggleFavourite,
                     ),
-                  PopupMenuButton<String>(
-                    style: buttonStyle,
-                    onSelected: _menu,
-                    itemBuilder: (_) => [
-                      PopupMenuItem(value: 'share', child: Text(s.Share)),
-                      PopupMenuItem(value: 'anilist', child: Text(s.Amp_Open_Anilist)),
-                      if (d?.malId != null) PopupMenuItem(value: 'mal', child: Text(s.Amp_Open_Mal)),
-                      PopupMenuItem(value: 'copy', child: Text(s.Amp_Copy_Title)),
+                  AppBarMenu(
+                    icon: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: scheme.surface.withValues(alpha: 0.72),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.more_vert_rounded, color: scheme.onSurface),
+                    ),
+                    onShare: () => unawaited(_menu('share')),
+                    items: [
+                      AppBarMenuItem(
+                        label: s.Amp_Open_Anilist,
+                        icon: Icons.open_in_new_rounded,
+                        onTap: () => unawaited(_menu('anilist')),
+                      ),
+                      if (d?.malId != null)
+                        AppBarMenuItem(
+                          label: s.Amp_Open_Mal,
+                          icon: Icons.launch_rounded,
+                          onTap: () => unawaited(_menu('mal')),
+                        ),
+                      AppBarMenuItem(
+                        label: s.Amp_Copy_Title,
+                        icon: Icons.copy_rounded,
+                        onTap: () => unawaited(_menu('copy')),
+                      ),
                     ],
                   ),
                   const SizedBox(width: 4),
@@ -406,15 +432,31 @@ class AnilistMediaPageState extends State<AnilistMediaPage> with SingleTickerPro
       child: AnilistMediaBanner(
           bannerUrl: d?.bannerUrl, coverUrl: d?.coverLargeUrl ?? d?.coverUrl, coverColor: d?.coverColor),
     );
+    final statusRole = AppColors.of(context).statusOf(d?.entry?.status);
+    final statusIcon = switch (d?.entry?.status) {
+      'CURRENT' || 'REPEATING' => Icons.play_arrow_rounded,
+      'COMPLETED' => Icons.check_rounded,
+      'PLANNING' => Icons.bookmark_rounded,
+      'PAUSED' => Icons.pause_rounded,
+      'DROPPED' => Icons.close_rounded,
+      _ => Icons.add_rounded,
+    };
     return Scaffold(
       floatingActionButton: d == null
           ? null
           : FloatingActionButton.extended(
               onPressed: _edit,
-              icon: Icon(d.entry == null ? Icons.add : Icons.edit_outlined),
-              label: Text(d.entry?.status == null
-                  ? s.Amp_Add_To_List
-                  : AnilistLabels.listStatus(d.entry!.status!, anime: d.isAnime)),
+              isExtended: _fabExtended,
+              shape: const StadiumBorder(),
+              backgroundColor: statusRole?.color,
+              foregroundColor: statusRole?.onColor,
+              icon: Icon(statusIcon),
+              label: Text(
+                d.entry?.status == null
+                    ? s.Amp_Add_To_List
+                    : AnilistLabels.listStatus(d.entry!.status!, anime: d.isAnime),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
       body: Stack(
         children: [

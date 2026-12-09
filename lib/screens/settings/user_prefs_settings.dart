@@ -22,17 +22,15 @@ class UserPrefSettingsPage extends StatelessWidget {
 
   static List<SelectOption<StartupPage>> _startupOptions() => [
         SelectOption(StartupPage.home, S.current.Prefs_Startup_Home, icon: Icons.home_outlined),
-        SelectOption(StartupPage.explore, S.current.Prefs_Startup_Explore,
-            icon: Icons.explore_outlined),
+        SelectOption(StartupPage.search, S.current.Prefs_Startup_Search, icon: Icons.search),
         SelectOption(StartupPage.userList, S.current.Prefs_Startup_List,
             icon: Icons.view_list_outlined),
-        SelectOption(StartupPage.forum, S.current.Prefs_Startup_Forums,
-            icon: Icons.forum_outlined),
+        SelectOption(StartupPage.explore, S.current.Prefs_Startup_Explore,
+            icon: Icons.explore_outlined),
         SelectOption(StartupPage.profile, S.current.Prefs_Startup_Profile,
             icon: Icons.person_outline),
         SelectOption(StartupPage.calendar, S.current.Prefs_Startup_Calendar,
             icon: Icons.calendar_month_outlined),
-        SelectOption(StartupPage.search, S.current.Prefs_Startup_Search, icon: Icons.search),
       ];
 
   static List<SelectOption<DisplayType>> _displayOptions() => [
@@ -63,7 +61,6 @@ class UserPrefSettingsPage extends StatelessWidget {
           keepPagesInMemory: d.keepPagesInMemory,
           showPriority: d.showPriority,
           autoTranslateSynopsis: d.autoTranslateSynopsis,
-          showOnlyLastQuote: d.showOnlyLastQuote,
           autoAddStartEndDate: d.autoAddStartEndDate,
           showAiringInfo: d.showAiringInfo,
           statsChartColors: d.statsChartColors,
@@ -206,14 +203,6 @@ class UserPrefSettingsPage extends StatelessWidget {
               read: (p) => p.general.keepPagesInMemory,
               toEvent: (v) =>
                   GeneralPreferencesChanged((p) => p.copyWith(keepPagesInMemory: v)),
-            ),
-            PrefSwitchTile(
-              icon: Icons.format_quote,
-              title: s.Prefs_Last_Quote,
-              subtitle: s.Prefs_Last_Quote_Desc,
-              read: (p) => p.general.showOnlyLastQuote,
-              toEvent: (v) =>
-                  GeneralPreferencesChanged((p) => p.copyWith(showOnlyLastQuote: v)),
             ),
             PrefSwitchTile(
               icon: Icons.tag_rounded,

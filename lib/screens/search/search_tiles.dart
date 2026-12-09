@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/widgets/user/list/list_status_pill.dart';
+import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/character_screen.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/MAL/featured_screen.dart';
 import 'package:mywatchlist/screens/forum/club_screen.dart';
-import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart' show InterestStack;
 import 'package:mywatchlist/services/api/MAL/models/club/club_html.dart';
-import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
 import 'package:mywatchlist/services/api/MAL/models/mal_user_search.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_news_featured.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -37,8 +35,6 @@ IconData iconForCategory(String category) {
       return Icons.face_rounded;
     case SearchCategory.person:
       return Icons.person_rounded;
-    case SearchCategory.forum:
-      return Icons.forum_rounded;
     case SearchCategory.club:
       return Icons.groups_rounded;
     case SearchCategory.news:
@@ -108,9 +104,10 @@ class SearchThumb extends StatelessWidget {
 /// How much an anime / manga list row shows.
 enum MediaTileSize { compact, comfortable, spacious }
 
-/// An anime or manga result row as DailyAL draws it: `#rank` and the score with its member count
-/// on top, the title (regular weight) under them, the type and length, and a pencil on the
-/// right that opens the edit sheet. The spacious size adds the status and the synopsis.
+/// An anime or manga result row adapted to Niro's search list card (#09):
+/// rounded surface card, poster with bottom-left score overlay, title, type
+/// pill + episodes/season line, members count, and a right circular status or
+/// `+` quick-add button. Compact mode keeps a slim row for autocomplete.
 class MediaTile extends StatelessWidget {
   final Anime item;
   final String category;
@@ -138,151 +135,280 @@ class MediaTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = size == MediaTileSize.compact;
+    if (compact) return _buildCompact(context);
+    return _buildCard(context);
+  }
+
+  Widget _buildCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final colors = AppColors.of(context);
+    final muted = scheme.onSurfaceVariant;
+    final (double w, double h) = size == MediaTileSize.spacious
+        ? (96.0, 134.0)
+        : (84.0, 118.0);
+    final isMedia = category == SearchCategory.anime || category == SearchCategory.manga;
+    final editable = (showEdit ?? true) && isMedia;
+    final length = _lengthText(item, category);
+    final season = _seasonOrYear(item);
+    final subParts = [
+      if (length != null) length,
+      if (season != null) season,
+    ].join(', ');
+    final mediaType = item.mediaType?.trim().toUpperCase();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      child: Material(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => openMedia(context, item, category),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: w,
+                  height: h,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      SearchThumb(url: item.imageUrl, width: w, height: h, radius: 10),
+                      if (item.score > 0)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: const BorderRadius.vertical(
+                                bottom: Radius.circular(10),
+                              ),
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.black.withValues(alpha: 0.78),
+                                ],
+                              ),
+                            ),
+                            padding: const EdgeInsets.fromLTRB(6, 12, 6, 5),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.star_rounded, size: 13, color: Colors.white),
+                                const SizedBox(width: 3),
+                                Text(
+                                  ratingFormat.format(item.score),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (category == SearchCategory.anime)
+                        PositionedDirectional(
+                          top: 4,
+                          end: 4,
+                          child: DubStatusBadge(animeId: item.id, radius: 5),
+                        ),
+                      if (thumbOverlay != null) thumbOverlay!,
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: h),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              item.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (mediaType != null && mediaType.isNotEmpty)
+                                  DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: colors.danger.color.withValues(alpha: 0.24),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      child: Text(
+                                        mediaType,
+                                        style: theme.textTheme.labelSmall?.copyWith(
+                                          color: scheme.onSurface,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                if (subParts.isNotEmpty)
+                                  Text(
+                                    subParts,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                                  ),
+                              ],
+                            ),
+                            if (size == MediaTileSize.spacious &&
+                                item.synopsis != null &&
+                                item.synopsis!.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  item.synopsis!,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            if (item.members > 0) ...[
+                              Icon(Icons.people_outline_rounded, size: 15, color: muted),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  userCountFormat.format(item.members),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (editable) ...[
+                  const SizedBox(width: 8),
+                  _MalStatusCircleButton(
+                    item: item,
+                    category: category,
+                    size: 40,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompact(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final compact = size == MediaTileSize.compact;
-    final (double w, double h) = switch (size) {
-      MediaTileSize.compact => (40.0, 56.0),
-      MediaTileSize.comfortable => (80.0, 112.0),
-      MediaTileSize.spacious => (100.0, 140.0),
-    };
     final length = _lengthText(item, category);
     final typeLine = [
       if (item.mediaType != null && item.mediaType!.isNotEmpty) item.mediaType!.toUpperCase(),
       if (length != null) length,
-      if (size == MediaTileSize.spacious && item.status != null) item.status!.replaceAll('_', ' '),
     ].join(' · ');
-    final rank = index != null ? index! + 1 : item.rank;
-    final isMedia = category == SearchCategory.anime || category == SearchCategory.manga;
-    final editable = (showEdit ?? !compact) && isMedia;
-    final showStatusPill = !compact && isMedia;
-
-    final meta = Row(
-      children: [
-        if (rank != null && rank > 0 && !compact) ...[
-          Text('#$rank', style: theme.textTheme.titleMedium),
-          const SizedBox(width: 8),
-        ],
-        if (item.score > 0) ...[
-          Icon(Icons.star_rounded, size: 16, color: AppColors.of(context).score.color),
-          const SizedBox(width: 2),
-          Text(ratingFormat.format(item.score), style: theme.textTheme.bodySmall),
-          if (item.members > 0)
-            Flexible(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(start: 4),
-                child: Text(
-                  '(${userCountFormat.format(item.members)})',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(color: muted),
-                ),
-              ),
-            ),
-        ] else if (item.members > 0) ...[
-          Icon(Icons.people_outline, size: 14, color: muted),
-          const SizedBox(width: 3),
-          Flexible(
-            child: Text(
-              userCountFormat.format(item.members),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(color: muted),
-            ),
-          ),
-        ],
-      ],
-    );
 
     return InkWell(
       onTap: () => openMedia(context, item, category),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 4 : 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Stack(
-              children: [
-                SearchThumb(url: item.imageUrl, width: w, height: h),
-                if (category == SearchCategory.anime && !compact)
-                  PositionedDirectional(
-                    top: 4,
-                    end: 4,
-                    child: DubStatusBadge(animeId: item.id, radius: 5),
-                  ),
-                if (thumbOverlay != null) thumbOverlay!,
-              ],
-            ),
+            SearchThumb(url: item.imageUrl, width: 40, height: 56),
             const SizedBox(width: 12),
             Expanded(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: h),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (!compact) ...[meta, const SizedBox(height: 4)],
-                        Text(
-                          item.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: size == MediaTileSize.spacious
-                              ? theme.textTheme.titleMedium
-                              : theme.textTheme.titleSmall,
-                        ),
-                        if (typeLine.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            typeLine,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                          ),
-                        ],
-                        // The user's own status and score when it is in their list.
-                        if (showStatusPill) ...[
-                          const SizedBox(height: 6),
-                          ListStatusPill(id: item.id, category: category),
-                        ],
-                      ],
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  if (typeLine.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      typeLine,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
                     ),
-                    if (size == MediaTileSize.spacious &&
-                        item.synopsis != null &&
-                        item.synopsis!.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          item.synopsis!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                        ),
-                      ),
-                    if (compact)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: meta,
-                      ),
                   ],
-                ),
+                  if (item.score > 0 || item.members > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Row(
+                        children: [
+                          if (item.score > 0) ...[
+                            Icon(Icons.star_rounded,
+                                size: 14, color: AppColors.of(context).score.color),
+                            const SizedBox(width: 2),
+                            Text(ratingFormat.format(item.score),
+                                style: theme.textTheme.labelSmall),
+                            const SizedBox(width: 6),
+                          ],
+                          if (item.members > 0)
+                            Text(
+                              userCountFormat.format(item.members),
+                              style: theme.textTheme.labelSmall?.copyWith(color: muted),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
               ),
             ),
-            if (editable)
-              IconButton(
-                tooltip: S.current.Edit,
-                icon: const Icon(Icons.edit_rounded),
-                visualDensity: VisualDensity.compact,
-                onPressed: () => showContentEditSheet(context, category, item),
-              ),
           ],
         ),
       ),
     );
+  }
+
+  static String? _seasonOrYear(Anime item) {
+    final s = item.startSeason;
+    if (s != null && s.season.isNotEmpty && s.year > 0) {
+      final cap = s.season[0].toUpperCase() + s.season.substring(1).toLowerCase();
+      return '$cap ${s.year}';
+    }
+    final raw = item.startDate?.trim();
+    if (raw != null && raw.length >= 4) return raw.substring(0, 4);
+    return null;
   }
 
   static String? _lengthText(Anime item, String category) {
@@ -296,6 +422,266 @@ class MediaTile extends StatelessWidget {
       return S.current.Srch_Episodes_Short(item.numEpisodes!);
     }
     return null;
+  }
+}
+
+/// Niro-style (#10) search grid card: cover with bottom gradient scrim carrying
+/// score, members count and circular status / `+` quick-add button, plus bold
+/// 2-line title and `TV | Season` caption underneath.
+class SearchMediaGridCard extends StatelessWidget {
+  final Anime item;
+  final String category;
+
+  const SearchMediaGridCard({
+    super.key,
+    required this.item,
+    required this.category,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final muted = scheme.onSurfaceVariant;
+    final isMedia = category == SearchCategory.anime || category == SearchCategory.manga;
+    final mediaType = item.mediaType?.trim().toUpperCase();
+    final season = MediaTile._seasonOrYear(item);
+    final caption = [
+      if (mediaType != null && mediaType.isNotEmpty) mediaType,
+      if (season != null) season,
+    ].join(' | ');
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => openMedia(context, item, category),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  AppImage(
+                    url: item.imageUrl,
+                    fit: BoxFit.cover,
+                    placeholderColor: scheme.surfaceContainerHighest,
+                  ),
+                  if (category == SearchCategory.anime)
+                    PositionedDirectional(
+                      top: 6,
+                      end: 6,
+                      child: DubStatusBadge(animeId: item.id, radius: 5),
+                    ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.85),
+                          ],
+                        ),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(8, 22, 8, 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (item.score > 0)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.star_rounded,
+                                          size: 14, color: Colors.white),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        ratingFormat.format(item.score),
+                                        style: theme.textTheme.labelMedium?.copyWith(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                if (item.members > 0) ...[
+                                  const SizedBox(height: 2),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.people_outline_rounded,
+                                        size: 12,
+                                        color: Colors.white.withValues(alpha: 0.85),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Flexible(
+                                        child: Text(
+                                          userCountFormat.format(item.members),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.labelSmall?.copyWith(
+                                            color: Colors.white.withValues(alpha: 0.85),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          if (isMedia)
+                            _MalStatusCircleButton(
+                              item: item,
+                              category: category,
+                              size: 34,
+                              onDarkOverlay: true,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            item.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          if (caption.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              caption,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(color: muted),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Circular status icon button (or `+` when not in the user's list) that opens
+/// the Quick Edit sheet for MAL media results.
+class _MalStatusCircleButton extends StatelessWidget {
+  final Anime item;
+  final String category;
+  final double size;
+  final bool onDarkOverlay;
+
+  const _MalStatusCircleButton({
+    required this.item,
+    required this.category,
+    this.size = 40,
+    this.onDarkOverlay = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cacheCategory = category == SearchCategory.manga ? 'manga' : 'anime';
+    return ValueListenableBuilder<CachedListStatus?>(
+      valueListenable: ListStatusCache.instance.watch(item.id, category: cacheCategory),
+      builder: (context, cached, _) {
+        final status = cached?.status ?? item.myListStatus?.status;
+        return SearchStatusCircleButton(
+          status: status,
+          size: size,
+          onDarkOverlay: onDarkOverlay,
+          onTap: () => showContentEditSheet(context, category, item),
+        );
+      },
+    );
+  }
+}
+
+/// Shared circular status indicator / `+` button for MAL and AniList search cards.
+class SearchStatusCircleButton extends StatelessWidget {
+  final String? status;
+  final double size;
+  final bool onDarkOverlay;
+  final VoidCallback onTap;
+
+  const SearchStatusCircleButton({
+    super.key,
+    required this.status,
+    required this.onTap,
+    this.size = 40,
+    this.onDarkOverlay = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final colors = AppColors.of(context);
+    final norm = status?.toLowerCase();
+    final (Color bg, Color fg, IconData icon) = switch (norm) {
+      'watching' || 'reading' || 'current' || 'repeating' => (
+          colors.watching.color,
+          colors.watching.onColor,
+          Icons.play_arrow_rounded,
+        ),
+      'completed' => (
+          colors.completed.color,
+          colors.completed.onColor,
+          Icons.check_rounded,
+        ),
+      'plan_to_watch' || 'plan_to_read' || 'planning' => (
+          colors.planned.color,
+          colors.planned.onColor,
+          Icons.bookmark_rounded,
+        ),
+      'on_hold' || 'paused' => (
+          colors.onHold.color,
+          colors.onHold.onColor,
+          Icons.pause_rounded,
+        ),
+      'dropped' => (
+          colors.dropped.color,
+          colors.dropped.onColor,
+          Icons.close_rounded,
+        ),
+      _ => (
+          onDarkOverlay
+              ? Colors.white.withValues(alpha: 0.22)
+              : scheme.surfaceContainerHighest,
+          onDarkOverlay ? Colors.white : scheme.onSurface,
+          Icons.add_rounded,
+        ),
+    };
+
+    return Tooltip(
+      message: S.current.Edit,
+      child: Material(
+        color: bg,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(icon, size: size * 0.52, color: fg),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -424,56 +810,7 @@ class PersonTile extends StatelessWidget {
   }
 }
 
-/// A forum topic from the forum search.
-class ForumTopicTile extends StatelessWidget {
-  final ForumTopicsData topic;
-
-  const ForumTopicTile({super.key, required this.topic});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final date = topic.lastPostCreatedAt;
-    final by = topic.createdBy?.name ?? '';
-    final subtitle = [
-      if (by.isNotEmpty) by,
-      if (date != null) MaterialLocalizations.of(context).formatShortDate(date),
-    ].join('  ·  ');
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      title: Text(
-        topic.title ?? '',
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.titleSmall,
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ),
-            Text(
-              S.current.Srch_Posts_Count(topic.numberOfPosts ?? 0),
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary),
-            ),
-          ],
-        ),
-      ),
-      onTap: topic.id == null
-          ? null
-          : () => gotoPage(context: context, newPage: ForumPostsScreen(topic: topic)),
-    );
-  }
-}
-
-/// A forum topic, club, article or other result of the "all" view, which MyAnimeList gives as
+/// A club, article or other result of the "all" view, which MyAnimeList gives as
 /// the shared [Anime] shape (`status` carries the author, `startDate` the date).
 class AllItemTile extends StatelessWidget {
   final Anime item;
@@ -507,11 +844,6 @@ class AllItemTile extends StatelessWidget {
 
   void _open(BuildContext context) {
     switch (category) {
-      case SearchCategory.forum:
-        gotoPage(
-          context: context,
-          newPage: ForumPostsScreen(topic: ForumTopicsData(id: item.id, title: item.title)),
-        );
       case SearchCategory.club:
         gotoPage(
           context: context,

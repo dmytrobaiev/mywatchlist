@@ -146,12 +146,6 @@ extension _SearchBody on _GeneralSearchScreenState {
     final media = SearchCategory.isMedia(category);
     final Widget content;
     switch (category) {
-      case SearchCategory.forum:
-        content = SliverList.separated(
-          itemCount: page.forum.length,
-          separatorBuilder: (_, __) => const Divider(height: 1, indent: 16, endIndent: 16),
-          itemBuilder: (_, i) => ForumTopicTile(topic: page.forum[i]),
-        );
       case SearchCategory.user:
         content = SliverList.builder(
           itemCount: page.users.length,
@@ -218,7 +212,7 @@ extension _SearchBody on _GeneralSearchScreenState {
     );
   }
 
-  /// The grid of the user's list (same cards, same gaps), with the user's status.
+  /// Niro-style (#10) media grid of search results.
   Widget _gridSliver(
     List<Anime> items,
     String category, {
@@ -226,58 +220,23 @@ extension _SearchBody on _GeneralSearchScreenState {
     required double height,
     required DisplaySubType subType,
   }) {
-    final type = switch (subType) {
-      DisplaySubType.compact || DisplaySubType.cover_only_grid => subType,
-      _ => DisplaySubType.comfortable,
-    };
-    final display = ListDisplay(
-      type: DisplayType.grid,
-      subType: type,
-      gridColumns: columns,
-      gridHeight: height,
-    );
+    final effectiveCols = columns.clamp(2, 6);
     return SliverPadding(
-      padding: listGridPadding(type),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       sliver: SliverGrid.builder(
-        gridDelegate: listGridDelegate(display),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: effectiveCols,
+          childAspectRatio: effectiveCols == 2 ? 0.57 : 0.55,
+          mainAxisSpacing: 14,
+          crossAxisSpacing: 10,
+        ),
         itemCount: items.length,
-        itemBuilder: (context, index) =>
-            _entryCard(items[index], category, grid: true, subType: type),
+        itemBuilder: (context, index) => SearchMediaGridCard(
+          key: ValueKey('grid-$category:${items[index].id}'),
+          item: items[index],
+          category: category,
+        ),
       ),
-    );
-  }
-
-  /// One result as a card of the user's list: rebuilt when its list entry changes (an edit,
-  /// the background list read), so the status is always the user's current one.
-  Widget _entryCard(Anime item, String category,
-      {required bool grid, required DisplaySubType subType}) {
-    final cacheCategory = category == SearchCategory.manga ? 'manga' : 'anime';
-    final editable = category == SearchCategory.anime || category == SearchCategory.manga;
-    final actions = EntryActions(
-      onOpen: (_) => openMedia(context, item, category),
-      onEdit: editable ? (_) => showContentEditSheet(context, category, item) : null,
-      onStep: null,
-      canStep: (_) => false,
-      busy: _noBusy,
-    );
-    final style = EntryCardStyle.fromPreferences(Preferences.general, showStatus: true);
-    return ValueListenableBuilder<CachedListStatus?>(
-      key: ValueKey('$category:${item.id}'),
-      valueListenable: ListStatusCache.instance.watch(item.id, category: cacheCategory),
-      builder: (context, _, __) {
-        final entry = entryFromAnime(item, category: cacheCategory);
-        final now = DateTime.now();
-        return grid
-            ? EntryGridCard(entry: entry, subType: subType, actions: actions, style: style, now: now)
-            : EntryListTile(
-                entry: entry,
-                subType: subType,
-                actions: actions,
-                style: style,
-                now: now,
-                locale: Localizations.localeOf(context).toString(),
-              );
-      },
     );
   }
 
@@ -339,6 +298,3 @@ class _UserFoundCard extends StatelessWidget {
     );
   }
 }
-
-/// No write is ever in progress on a search card (the edit sheet does its own).
-final ValueNotifier<Set<int>> _noBusy = ValueNotifier(const {});

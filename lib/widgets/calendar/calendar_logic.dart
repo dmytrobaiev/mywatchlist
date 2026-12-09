@@ -31,6 +31,8 @@ class CalendarFilter {
   static const all = 'all';
   static const watching = 'watching';
   static const planToWatch = 'plan_to_watch';
+  static const onHold = 'on_hold';
+  static const dropped = 'dropped';
 
   /// Watching or Plan to Watch: DailyAL's default (both status chips on).
   static const watchingOrPlanned = 'watching_or_planned';
@@ -45,6 +47,8 @@ bool matchesFilter(CalendarEntry entry, String? filter, {required bool listKnown
   return switch (filter) {
     CalendarFilter.watching => entry.listStatus == 'watching',
     CalendarFilter.planToWatch => entry.listStatus == 'plan_to_watch',
+    CalendarFilter.onHold => entry.listStatus == 'on_hold',
+    CalendarFilter.dropped => entry.listStatus == 'dropped',
     CalendarFilter.watchingOrPlanned => entry.isHighlighted,
     CalendarFilter.inList => entry.listStatus != null,
     CalendarFilter.notInList => entry.listStatus == null,

@@ -63,7 +63,7 @@ void main() {
         expect(store.readFor(t), store.read(), reason: t.name);
       }
       await store.migrateToTrackerScope();
-      expect(store.readFor(AccountType.kitsu), store.read());
+      expect(store.readFor(AccountType.anilist), store.read());
     });
 
     test('a tracker write does not leak into another tracker', () async {
@@ -78,7 +78,7 @@ void main() {
       expect(anilist.list.defaultAnimeTab, 'Planning');
       expect(anilist.content.hideScore, isTrue);
 
-      for (final t in [AccountType.myanimelist, AccountType.kitsu, AccountType.simkl]) {
+      for (final t in [AccountType.myanimelist]) {
         final other = store.readFor(t);
         expect(other.general, base.general, reason: t.name);
         expect(other.content, base.content, reason: t.name);
@@ -100,7 +100,7 @@ void main() {
       final store = await _store();
       const base = AppPreferences();
       await store.writeFor(
-          AccountType.simkl, _with(base, keep: false, tz: TimezonePref.utc, watching: false));
+          AccountType.anilist, _with(base, keep: false, tz: TimezonePref.utc, watching: false));
       for (final t in [...TrackerScope.trackers, AccountType.none]) {
         final p = store.readFor(t);
         expect(p.general.keepPagesInMemory, isFalse, reason: t.name);
@@ -111,11 +111,11 @@ void main() {
 
     test('the per-tracker copy holds only tracker fields', () async {
       final store = await _store();
-      await store.writeFor(AccountType.kitsu, const AppPreferences());
-      final own = jsonDecode(store.prefs.getString('prefs_general_v1:kitsu')!) as Map;
+      await store.writeFor(AccountType.anilist, const AppPreferences());
+      final own = jsonDecode(store.prefs.getString('prefs_general_v1:anilist')!) as Map;
       expect(own.containsKey('nsfw'), isTrue);
       expect(own.containsKey('keepPagesInMemory'), isFalse);
-      expect(store.prefs.containsKey('prefs_notifications_v1:kitsu'), isFalse);
+      expect(store.prefs.containsKey('prefs_notifications_v1:anilist'), isFalse);
     });
 
     test('a tracker-field value sneaked into the global blob after a write stays a fallback',
@@ -155,10 +155,10 @@ void main() {
       final store = await _store();
       const base = AppPreferences();
       await store.writeFor(AccountType.anilist, _with(base, nsfw: true));
-      await store.writeFor(AccountType.kitsu, _with(base, nsfw: true));
+      await store.writeFor(AccountType.myanimelist, _with(base, nsfw: true));
       await store.clearFor(AccountType.anilist);
       expect(store.readFor(AccountType.anilist).general.nsfw, isFalse);
-      expect(store.readFor(AccountType.kitsu).general.nsfw, isTrue);
+      expect(store.readFor(AccountType.myanimelist).general.nsfw, isTrue);
     });
   });
 }

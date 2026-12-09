@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mwl_commons/mwl_commons.dart' show LinkType, LiveChartEpisode;
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
@@ -142,66 +141,108 @@ class _AddtionalMediaPlatformsState extends State<AddtionalMediaPlatforms> {
         {}, (map, e) => map..putIfAbsent(e.linkType, () => []).add(e));
   }
 
-  List<AnimeLink> _displayed(LinkType preferred) {
-    final links = categorizedLinks[preferred] ??
-        categorizedLinks[LinkType.streaming] ??
-        categorizedLinks[LinkType.availableAt] ??
-        categorizedLinks[LinkType.resources] ??
-        categorizedLinks[LinkType.otherLists] ??
-        const <AnimeLink>[];
-    return links.where((e) => e.url.isNotEmpty && e.name.isNotEmpty).toList();
+  @override
+  Widget build(BuildContext context) {
+    final streaming = <AnimeLink>[
+      ...?categorizedLinks[LinkType.streaming],
+      ...?categorizedLinks[LinkType.availableAt],
+    ].where((e) => e.url.isNotEmpty && e.name.isNotEmpty).toList();
+    final external = <AnimeLink>[
+      ...?categorizedLinks[LinkType.resources],
+      ...?categorizedLinks[LinkType.otherLists],
+    ].where((e) => e.url.isNotEmpty && e.name.isNotEmpty).toList();
+
+    if (streaming.isEmpty && external.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (streaming.isNotEmpty) ...[
+            _LinkGroupSection(
+              title: S.current.Links_Streaming,
+              links: streaming,
+            ),
+            if (external.isNotEmpty) const SizedBox(height: 16),
+          ],
+          if (external.isNotEmpty)
+            _LinkGroupSection(
+              title: S.current.Resources,
+              links: external,
+            ),
+        ],
+      ),
+    );
   }
+}
+
+/// Niro-style (#66) titled group of compact icon + label pill chips.
+class _LinkGroupSection extends StatelessWidget {
+  final String title;
+  final List<AnimeLink> links;
+
+  const _LinkGroupSection({
+    required this.title,
+    required this.links,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final preferred = context.select<PreferencesBloc?, LinkType>((bloc) =>
-        (bloc?.state ?? Preferences.current).general.preferredLinkType);
-    final displayed = _displayed(preferred);
-    return SizedBox(
-      height: 45,
-      child: Row(
-        children: [
-          Expanded(
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 25),
-              itemCount: displayed.length,
-              itemBuilder: (context, i) => Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
-                child: _buildLinkImage(context: context, link: displayed[i]),
-              ),
-            ),
-          ),
-          const SizedBox(width: 20),
-          SizedBox(
-            height: 40,
-            width: 40,
-            child: ShadowButton(
-              onPressed: () => showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                showDragHandle: true,
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final link in links)
+              Material(
+                color: scheme.surfaceContainerHigh,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.3)),
                 ),
-                builder: (context) => DetailedLinks(
-                  categorizedLinks: categorizedLinks,
-                  preferred: preferred,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _onLinkTap(context, link),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.language_rounded,
+                          size: 16,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            link.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: scheme.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
               ),
-              padding: EdgeInsets.zero,
-              backgroundColor: Colors.transparent,
-              child: Tooltip(
-                message: S.current.moreLinks,
-                child: const Icon(Icons.more, size: 20.0),
-              ),
-            ),
-          ),
-          const SizedBox(width: 20),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }

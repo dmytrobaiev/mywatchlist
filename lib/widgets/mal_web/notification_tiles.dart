@@ -4,7 +4,6 @@ import 'package:mywatchlist/screens/mal_web/notifications_screen.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
 import 'package:mywatchlist/services/notifications/mal_hub.dart';
 import 'package:mywatchlist/services/notifications/mal_hub_texts.dart';
-import 'package:mywatchlist/utils/sidebar_extension.dart' show SidebarMenuItem;
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumAvatar;
@@ -314,35 +313,6 @@ class MalNotificationsBell extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       constraints: const BoxConstraints.tightFor(width: 40, height: 40),
       padding: EdgeInsets.zero,
-    );
-  }
-}
-
-/// The sidebar's "Notifications" entry (for `AppSidebar(extraItems:)`), with the count.
-SidebarMenuItem malNotificationsSidebarItem(BuildContext context, {VoidCallback? onTap}) {
-  return SidebarMenuItem(
-    icon: Icons.notifications_none_rounded,
-    title: S.of(context).Mn_Title,
-    onTap: onTap ?? () => MalNotificationsScreen.open(context),
-    trailing: const _UnreadCount(),
-  );
-}
-
-class _UnreadCount extends StatelessWidget {
-  const _UnreadCount();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ValueListenableBuilder<int>(
-      valueListenable: MalNotificationsHub.instance.unread,
-      builder: (context, count, _) => count == 0
-          ? const SizedBox.shrink()
-          : Badge(
-              backgroundColor: scheme.error,
-              textColor: scheme.onError,
-              label: Text(count > 99 ? '99+' : '$count'),
-            ),
     );
   }
 }

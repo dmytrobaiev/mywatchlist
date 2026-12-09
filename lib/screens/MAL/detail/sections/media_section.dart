@@ -6,6 +6,7 @@ import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart' show jikanStr, jikanYoutubeId;
 import 'package:mywatchlist/widgets/MAL/content/media_platforms.dart';
 import 'package:mywatchlist/widgets/MAL/content/videowidget.dart';
+import 'package:mywatchlist/widgets/themes/themes_section.dart';
 
 /// Streaming / resource links, then videos and theme songs (anime only).
 /// Without Jikan's videos, the PV of the scraped MAL page stands in.
@@ -14,7 +15,7 @@ DetailSection? mediaSection(DetailData data) {
   final videosBlank = _videosBlank(data, videos);
   final visible = data.isManga
       ? !data.isStreamingBlank
-      : (data.hasContent && !videosBlank) || !data.isStreamingBlank;
+      : data.hasContent || !data.isStreamingBlank;
   if (!visible) return null;
   return DetailSection(TabType.Media, _mediaBody(data, videos, videosBlank));
 }
@@ -62,12 +63,10 @@ Trailer _trailerOf(String url, {String? imageUrl}) {
 }
 
 bool _videosBlank(DetailData data, AnimeVideos? videos) {
-  if (videos == null && data.content == null) return true;
-  return nullOrEmpty(videos?.episodes) &&
-      nullOrEmpty(videos?.musicVideos) &&
-      nullOrEmpty(videos?.promo) &&
-      nullOrEmpty(data.content?.openingSongs) &&
-      nullOrEmpty(data.content?.endingSongs);
+  if (videos == null) return true;
+  return nullOrEmpty(videos.episodes) &&
+      nullOrEmpty(videos.musicVideos) &&
+      nullOrEmpty(videos.promo);
 }
 
 Widget _mediaBody(DetailData data, AnimeVideos? videos, bool videosBlank) {
@@ -79,13 +78,32 @@ Widget _mediaBody(DetailData data, AnimeVideos? videos, bool videosBlank) {
     videos: videos,
     fallbackImageUrl: data.coverUrl,
     horizPadding: detailHorizPadding,
-    endingSongs: data.content?.endingSongs,
-    openingSongs: data.content?.openingSongs,
   );
-  if (videosBlank) return platforms;
-  if (data.isStreamingBlank) return videoWidget;
+  final themes = data.isAnime && data.hasContent
+      ? ThemesSection(
+          malId: data.id,
+          animeTitle: data.content?.title ?? '',
+          coverUrl: data.coverUrl,
+          fallbackOpenings: data.content?.openingSongs,
+          fallbackEndings: data.content?.endingSongs,
+        )
+      : null;
+
+  final children = <Widget>[
+    if (!data.isStreamingBlank) platforms,
+    if (!videosBlank) ...[
+      if (!data.isStreamingBlank) SB.h20,
+      videoWidget,
+    ],
+    if (themes != null) ...[
+      if (!data.isStreamingBlank || !videosBlank) SB.h20,
+      themes,
+    ],
+  ];
+  if (children.isEmpty) return const SizedBox.shrink();
+  if (children.length == 1) return children.first;
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
-    children: [platforms, SB.h20, videoWidget],
+    children: children,
   );
 }

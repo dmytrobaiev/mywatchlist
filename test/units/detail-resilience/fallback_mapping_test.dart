@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mwl_commons/mwl_commons.dart'
     show ContentCharacterHtml, ImageSet, ReviewHtml, StaffMemberHtml, VoiceActorHtml;
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
-import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
 
 void main() {
   test('a MAL page review becomes a Jikan review', () {
@@ -32,25 +31,6 @@ void main() {
     final review = reviewFromHtml(const ReviewHtml(timeAdded: 'yesterday', overallRating: '?'));
     expect(review.date, isNull);
     expect(review.score, isNull);
-  });
-
-  test('a MAL forum topic becomes a Jikan topic', () {
-    final topic = forumFromMal(ForumTopicsData(
-      id: 7,
-      title: 'Episode 1 discussion',
-      createdAt: DateTime.utc(2026, 1, 2),
-      createdBy: ForumUser(name: 'mod'),
-      numberOfPosts: 120,
-      lastPostCreatedBy: ForumUser(name: 'bob'),
-      lastPostTimeText: '10 minutes ago',
-    ));
-    expect(topic.malId, 7);
-    expect(topic.title, 'Episode 1 discussion');
-    expect(topic.authorUsername, 'mod');
-    expect(topic.comments, 120);
-    expect(DateTime.parse(topic.date!), DateTime.utc(2026, 1, 2));
-    expect(topic.lastComment?.authorUsername, 'bob');
-    expect(topic.lastComment?.date, '10 minutes ago');
   });
 
   test('characters and staff of the MAL page become Jikan models', () {

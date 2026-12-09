@@ -21,7 +21,6 @@ import 'package:mywatchlist/widgets/MAL/content/videowidget.dart';
 import 'package:mywatchlist/widgets/MAL/home/animecardbar.dart';
 import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/forum/bbcode_widget.dart';
 import 'package:mywatchlist/widgets/forum/club_html_webview.dart';
 import 'package:mywatchlist/widgets/forum/forum_common.dart';
 import 'package:mywatchlist/widgets/user/contenteditwidget.dart';
@@ -223,33 +222,33 @@ void main() {
 
       final appImages = tester.widgetList<AppImage>(find.byType(AppImage)).toList();
       expect(appImages, hasLength(2));
-      // VideosWidget orders promos oldest -> newest (undated newest-first lists are reversed)
-      // and uses BoxFit.fitHeight matching AnimePictures.
-      expect(appImages[0].url, 'https://img.youtube.com/vi/abc123XYZ99/hqdefault.jpg');
-      expect(appImages[1].url, 'https://img.youtube.com/vi/dQw4w9WgXcQ/sddefault.jpg');
+      // VideosWidget orders promos newest -> oldest and uses BoxFit.fitHeight matching AnimePictures.
+      expect(appImages[0].url, 'https://img.youtube.com/vi/dQw4w9WgXcQ/sddefault.jpg');
+      expect(appImages[1].url, 'https://img.youtube.com/vi/abc123XYZ99/hqdefault.jpg');
       expect(appImages[0].fit, BoxFit.fitHeight);
       expect(appImages[1].fit, BoxFit.fitHeight);
+      expect(VideosWidget.promoThumbHeight, 140.0);
     });
 
-    test('VideoTile.orderOldestFirst sorts by publishedAt asc, then sortOrder asc, else reverses', () {
+    test('VideoTile.orderNewestFirst sorts by publishedAt desc, then sortOrder desc, else preserves order', () {
       final dated = [
-        VideoTile('New', 'v2', 'u2', publishedAt: DateTime.utc(2025, 5, 1)),
         VideoTile('Old', 'v1', 'u1', publishedAt: DateTime.utc(2024, 1, 1)),
+        VideoTile('New', 'v2', 'u2', publishedAt: DateTime.utc(2025, 5, 1)),
       ];
-      expect(VideoTile.orderOldestFirst(dated).map((t) => t.title).toList(), ['Old', 'New']);
+      expect(VideoTile.orderNewestFirst(dated).map((t) => t.title).toList(), ['New', 'Old']);
 
       final byId = [
-        VideoTile('Ep 12', 'v12', 'u12', sortOrder: 12),
         VideoTile('Ep 1', 'v1', 'u1', sortOrder: 1),
+        VideoTile('Ep 12', 'v12', 'u12', sortOrder: 12),
       ];
-      expect(VideoTile.orderOldestFirst(byId).map((t) => t.title).toList(), ['Ep 1', 'Ep 12']);
+      expect(VideoTile.orderNewestFirst(byId).map((t) => t.title).toList(), ['Ep 12', 'Ep 1']);
 
       final undated = [
         VideoTile('PV 3', 'v3', 'u3'),
         VideoTile('PV 2', 'v2', 'u2'),
         VideoTile('PV 1', 'v1', 'u1'),
       ];
-      expect(VideoTile.orderOldestFirst(undated).map((t) => t.title).toList(), ['PV 1', 'PV 2', 'PV 3']);
+      expect(VideoTile.orderNewestFirst(undated).map((t) => t.title).toList(), ['PV 3', 'PV 2', 'PV 1']);
     });
   });
 
@@ -624,62 +623,6 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // 6. BbcodeWidget.applyTransform
-  // -------------------------------------------------------------------------
-  group('Round 10 (6) — BbcodeWidget.applyTransform formatting fixes', () {
-    const bb = BbcodeWidget(body: '');
-
-    test('preserves bare newlines as <br /> without duplicating after block tags', () {
-      expect(bb.applyTransform('Line 1\nLine 2'), 'Line 1<br />Line 2');
-      final blockOut = bb.applyTransform('[center]Hello[/center]\nWorld');
-      expect(blockOut, contains('<div style="text-align: center;">Hello</div>World'));
-      final codeOut = bb.applyTransform('[code]a\nb[/code]');
-      expect(codeOut, '<pre><code>a\nb</code></pre>');
-    });
-
-    test('supports [size=200] and clamps to 50%..200%', () {
-      expect(
-        bb.applyTransform('[size=200]Big[/size]'),
-        '<span style="font-size: 200%;">Big</span>',
-      );
-      expect(
-        bb.applyTransform('[size=350]Huge[/size]'),
-        '<span style="font-size: 200%;">Huge</span>',
-      );
-      expect(
-        bb.applyTransform('[size=20]Tiny[/size]'),
-        '<span style="font-size: 50%;">Tiny</span>',
-      );
-    });
-
-    test('supports [img align=left|right]', () {
-      expect(
-        bb.applyTransform('[img align=left]https://cdn.example/a.png[/img]'),
-        '<img src="https://cdn.example/a.png" align="left" />',
-      );
-      expect(
-        bb.applyTransform('[img align=right]https://cdn.example/b.png[/img]'),
-        '<img src="https://cdn.example/b.png" align="right" />',
-      );
-    });
-
-    test('renders plain [quote], linked [url][img], and [yt]', () {
-      expect(
-        bb.applyTransform('[quote]Framed box[/quote]'),
-        '<blockquote>Framed box</blockquote>',
-      );
-      expect(
-        bb.applyTransform('[url=https://myanimelist.net/anime/1][img]https://cdn.example/c.png[/img][/url]'),
-        '<a href="https://myanimelist.net/anime/1"><img src="https://cdn.example/c.png" /></a>',
-      );
-      expect(
-        bb.applyTransform('[yt]dQw4w9WgXcQ[/yt]'),
-        contains('https://www.youtube.com/embed/dQw4w9WgXcQ'),
-      );
-    });
-  });
-
-  // -------------------------------------------------------------------------
   // 7 (Item 7). ClubHtmlWebView & MalHtmlBody
   // -------------------------------------------------------------------------
   group('Round 10 (Item 7) — ClubHtmlWebView & MalHtmlBody', () {
@@ -858,29 +801,8 @@ void main() {
       expect(deleteRect.left, greaterThan(statusRect.right));
       expect((deleteRect.center.dy - statusRect.center.dy).abs(), lessThan(4.0));
 
-      // Collapsed bottom gesture hint.
-      final hintFinder = find.byKey(const ValueKey('edit-swipe-hint'));
-      expect(hintFinder, findsOneWidget);
-      expect(
-        tester.widget<Text>(hintFinder).data,
-        'Swipe up for more options',
-      );
-
-      // Expand via the top handle button.
-      await tester.tap(find.byKey(const ValueKey('edit-handle')));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<Text>(hintFinder).data,
-        'Swipe down to collapse',
-      );
-
-      // Collapse again.
-      await tester.tap(find.byKey(const ValueKey('edit-handle')));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<Text>(hintFinder).data,
-        'Swipe up for more options',
-      );
+      // Swipe hint text was removed while keeping bottom spacing.
+      expect(find.byKey(const ValueKey('edit-swipe-hint')), findsNothing);
     });
   });
 }

@@ -1,46 +1,57 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show loadingCenter;
 import 'package:mywatchlist/enums.dart' show combinedStatusMap;
+import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 
-/// Edit button: spinner while loading, extended "status + pencil" when the
-/// edit panel is closed, compact close button when it is open. Null (no
-/// button) when the details failed to load. A title in the list takes its
-/// list status colours (theme tokens: DailyAL's green, blue, orange, red,
-/// brown chips with their own foreground); otherwise the theme's FAB colours.
+IconData _statusFabIcon(String? status) => switch (status) {
+      'watching' || 'reading' => Icons.play_arrow_rounded,
+      'completed' => Icons.check_rounded,
+      'plan_to_watch' || 'plan_to_read' => Icons.bookmark_rounded,
+      'on_hold' => Icons.pause_rounded,
+      'dropped' => Icons.close_rounded,
+      _ => Icons.add_rounded,
+    };
+
+/// Collapsible status FAB on the detail screen:
+/// - Spinner while loading, null when failed.
+/// - Compact close button while the edit sheet is open.
+/// - Status icon + label when [extended] is true (at the top of the page),
+///   collapsing into a compact circular status icon button when scrolled.
 Widget? buildDetailFab({
   required DetailData data,
   required bool editOpen,
   required VoidCallback onPressed,
+  bool extended = true,
 }) {
   final content = data.content;
   if (content == null) {
     if (data.state == DetailLoadState.failed) return null;
     return FloatingActionButton(onPressed: () {}, child: loadingCenter());
   }
-  final editIcon = Icon(editOpen ? Icons.close : Icons.edit);
   if (editOpen) {
     return FloatingActionButton(
       heroTag: 'compact-floating',
       onPressed: onPressed,
-      child: editIcon,
+      child: const Icon(Icons.close),
     );
   }
   final status = content.myListStatus?.status;
-  final statusLabel = status == null ? null : combinedStatusMap[status];
+  final statusLabel =
+      (status == null ? null : combinedStatusMap[status]) ?? S.current.Add_to_List;
+  final statusIcon = Icon(_statusFabIcon(status));
   return Builder(builder: (context) {
     final role = AppColors.of(context).statusOf(status);
     return FloatingActionButton.extended(
       heroTag: 'extended-floating',
       onPressed: onPressed,
-      isExtended: true,
-      icon: statusLabel != null
-          ? Text(statusLabel, style: const TextStyle(fontWeight: FontWeight.w600))
-          : const SizedBox(),
-      label: editIcon,
-      backgroundColor: role?.container,
-      foregroundColor: role?.onContainer,
+      isExtended: extended,
+      shape: const StadiumBorder(),
+      icon: statusIcon,
+      label: Text(statusLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
+      backgroundColor: role?.color,
+      foregroundColor: role?.onColor,
     );
   });
 }

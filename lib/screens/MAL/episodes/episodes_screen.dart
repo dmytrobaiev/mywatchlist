@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:mywatchlist/constants/constants.dart' show gotoPage;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
-import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
-import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
@@ -120,17 +117,6 @@ class EpisodeTile extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (date.isNotEmpty) Text(date, style: metaStyle),
-          if (e.replies > 0)
-            Semantics(
-              label: S.of(context).FixMalB4_Episode_Replies(e.replies),
-              excludeSemantics: true,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.forum_outlined, size: 14, color: scheme.onSurfaceVariant),
-                const SizedBox(width: 3),
-                Text(NumberFormat.decimalPattern(Localizations.localeOf(context).toString())
-                    .format(e.replies), style: metaStyle),
-              ]),
-            ),
           if (e.filler) _Tag(S.of(context).Ep_Filler, colors.warning),
           if (e.recap) _Tag(S.of(context).Ep_Recap, colors.warning),
         ],
@@ -244,24 +230,6 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
           ),
           const SizedBox(height: 16),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            if (e.topicId != null)
-              FilledButton.tonalIcon(
-                icon: const Icon(Icons.forum_outlined, size: 18),
-                label: Text(s.Ep_Discussion),
-                onPressed: () {
-                  Navigator.pop(context);
-                  gotoPage(
-                    context: context,
-                    newPage: ForumPostsScreen(
-                      topic: ForumTopicsData(
-                        id: e.topicId,
-                        title: e.title,
-                        numberOfPosts: e.replies,
-                      ),
-                    ),
-                  );
-                },
-              ),
             OutlinedButton.icon(
               icon: const Icon(Icons.open_in_new, size: 18),
               label: Text(s.Ep_Open_Mal),

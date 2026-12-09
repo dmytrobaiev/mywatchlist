@@ -2,8 +2,8 @@
   "@@locale": "fr_FR",
 
   "Abt_Version_Value": "{version} (build {build})",
-  "Abt_Tagline": "Suivez vos animes et mangas sur MyAnimeList, AniList, Kitsu et Simkl.",
-  "Abt_Unofficial": "MyWatchList est une application indépendante. Elle n’est affiliée ni à MyAnimeList, ni à AniList, ni à Kitsu, ni à Simkl.",
+  "Abt_Tagline": "Suivez vos animes et mangas sur MyAnimeList et AniList.",
+  "Abt_Unofficial": "MyWatchList est une application indépendante. Elle n’est affiliée ni à MyAnimeList, ni à AniList.",
   "Abt_Section_Release": "Cette version",
   "Abt_Changelog_Desc": "Voir ce qui a changé dans cette version",
   "Abt_Check_Updates_Desc": "Comparer avec la dernière version publiée sur GitHub",

@@ -24,8 +24,6 @@ enum AccountType {
   none,
   myanimelist,
   anilist,
-  kitsu,
-  simkl,
 }
 
 // ContentType is re-exported from mwl_commons (shared with backend).
@@ -53,11 +51,9 @@ class Constants {
   static const String anilistRedirectUri = 'com.teen.mywatchlist://anilist-callback';
   static const String anilistCallbackScheme = 'com.teen.mywatchlist';
 
-  // Simkl client id, secret and redirect URI
-  static String get simklClientId => dotenv.env['SIMKL_CLIENT_ID'] ?? '';
-  static String get simklClientSecret => dotenv.env['SIMKL_CLIENT_SECRET'] ?? '';
-  static const String simklRedirectUri = 'com.teen.mywatchlist://simkl-callback';
-  static const String simklCallbackScheme = 'com.teen.mywatchlist';
+  // AnimeSchedule.net API v3 credentials
+  static String get animeScheduleId => dotenv.env['ANIMESCHEDULE_ID'] ?? '';
+  static String get animeScheduleToken => dotenv.env['ANIMESCHEDULE_TOKEN'] ?? '';
 
   // Backend config
   static String get appConfigUrl => dotenv.env['APP_CONFIG_URL'] ?? '';
@@ -96,13 +92,6 @@ class Constants {
       'https://anilist.co/api/v2/oauth/authorize';
   static const String anilistTokenEndPoint =
       'https://anilist.co/api/v2/oauth/token';
-
-  // Simkl API endpoints
-  static const String simklapiUrl = 'https://api.simkl.com/';
-  static const String simklOAuthEndPoint = 'https://simkl.com/oauth/authorize';
-  static const String simklTokenEndPoint = 'https://api.simkl.com/oauth/token';
-  static const String simkUserSettingEndPoint =
-      'https://api.simkl.com/users/settings';
 
   // Standard token keys for all APIs
   static const String refreshToken = 'refreshToken';
@@ -147,14 +136,8 @@ class Constants {
   static const String malDefaultAnimeListFields =
       'id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity,num_list_users,num_scoring_users,nsfw,created_at,updated_at,media_type,status,genres,my_list_status,num_episodes,start_season,broadcast,source,average_episode_duration,rating,pictures,background,related_anime,related_manga,recommendations,studios,statistics';
 
-  // Kitsu API
-  static const String kitsuApiUrl = 'https://kitsu.io/api/edge';
-
   // AniList API
   static const String anilistApiUrl = 'https://graphql.anilist.co';
-
-  // Simkl API
-  static const String simklApiBaseUrl = 'https://api.simkl.com';
 }
 
 Future<T?> gotoPage<T>(
@@ -850,7 +833,6 @@ enum TabType {
   Interest_Stacks,
   Characters,
   Staff,
-  Forums,
   Pictures,
   Related_Anime,
   News,

@@ -278,10 +278,6 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
         return 'MyAnimeList';
       case AccountType.anilist:
         return 'AniList';
-      case AccountType.kitsu:
-        return 'Kitsu';
-      case AccountType.simkl:
-        return 'Simkl';
       case AccountType.none:
         return '';
     }

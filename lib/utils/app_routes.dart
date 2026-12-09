@@ -6,11 +6,7 @@ import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/pages/Anilist/anilist_media_page.dart' show openAnilistMediaPage;
 import 'package:mywatchlist/pages/Anilist/anilist_notifications_page.dart' show openAnilistNotifications;
 import 'package:mywatchlist/pages/Anilist/anilist_user_profile_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_browse_screen.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_user_profile_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_user_profile_page.dart';
 import 'package:mywatchlist/pages/settings/settings_section.dart';
-import 'package:mywatchlist/pages/side_bar.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/bookmarks_screen.dart';
 import 'package:mywatchlist/screens/calendar/calendar_screen.dart';
@@ -31,17 +27,14 @@ import 'package:mywatchlist/screens/settings/language_settings.dart';
 import 'package:mywatchlist/screens/settings/list_prefs_settings.dart';
 import 'package:mywatchlist/screens/settings/mal_home_settings.dart';
 import 'package:mywatchlist/screens/settings/notifications_settings.dart';
-import 'package:mywatchlist/screens/settings/prefs/sidebar_editor.dart';
 import 'package:mywatchlist/screens/settings/settings_page.dart';
 import 'package:mywatchlist/screens/settings/storage_settings.dart';
 import 'package:mywatchlist/screens/settings/theme_settings.dart';
 import 'package:mywatchlist/screens/settings/user_prefs_settings.dart';
 import 'package:mywatchlist/screens/user_profile/user_profile_screen.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart' show AnilistSearchKind;
-import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuMediaKind;
 import 'package:mywatchlist/services/auth/anilist_auth_v2.dart';
 import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
-import 'package:mywatchlist/services/auth/simkl_auth_v2.dart';
 import 'package:mywatchlist/services/notifications/mal_hub.dart' show MalHubStatus, MalNotificationsHub;
 import 'package:mywatchlist/services/notifications/mal_hub_poller.dart' show MalMessageLink;
 import 'package:mywatchlist/services/notifications/notification_payload.dart'
@@ -49,21 +42,11 @@ import 'package:mywatchlist/services/notifications/notification_payload.dart'
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/base_user.dart' show AuthStatus;
 import 'package:mywatchlist/user/user_anilist_v2.dart';
-import 'package:mywatchlist/user/user_kitsu_v2.dart';
 import 'package:mywatchlist/user/user_manager.dart';
-import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/utils/web_launcher.dart' show openLink;
 import 'package:mywatchlist/widgets/Anilist/anilist_chips.dart' show openAnilistSearch;
 import 'package:mywatchlist/widgets/Anilist/anilist_profile_view.dart';
 import 'package:mywatchlist/widgets/Anilist/calendar/anilist_calendar_page.dart';
-import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_page.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart' show openKitsuTitle;
-import 'package:mywatchlist/widgets/Kitsu/kitsu_profile_view.dart';
-import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
-import 'package:mywatchlist/widgets/Simkl/search/simkl_search_screen.dart';
-import 'package:mywatchlist/widgets/Simkl/simkl_media_widgets.dart' show openSimklTitle;
-import 'package:mywatchlist/widgets/Simkl/simkl_profile_view.dart';
-import 'package:mywatchlist/widgets/Simkl/simkl_states.dart' show simklSignedIn;
 import 'package:mywatchlist/widgets/user/profile/user_pop_sheet.dart';
 
 export 'package:mywatchlist/pages/settings/settings_section.dart';
@@ -116,8 +99,6 @@ abstract final class AppRoutes {
         return const LanguageSettings();
       case SettingsSection.homePage:
         return const HomeSettingsPage();
-      case SettingsSection.sidebar:
-        return const SidebarEditorPage();
       case SettingsSection.notifications:
         return const NotificationSettingsPage();
       case SettingsSection.userPreferences:
@@ -153,14 +134,11 @@ abstract final class AppRoutes {
   }
 
   /// Opens the weekly airing calendar for [tracker] (defaults to the active tracker):
-  /// AniList -> [AnilistCalendarPage], Kitsu -> [KitsuCalendarPage],
-  /// Simkl -> [SimklCalendarPage], MyAnimeList -> [CalendarScreen].
+  /// AniList -> [AnilistCalendarPage], MyAnimeList -> [CalendarScreen].
   static Future<void> openCalendar(BuildContext context, {AccountType? tracker}) {
     final active = _activeTracker(context, override: tracker);
     final Widget page = switch (active) {
       AccountType.anilist => const AnilistCalendarPage(),
-      AccountType.kitsu => const KitsuCalendarPage(),
-      AccountType.simkl => const SimklCalendarPage(),
       AccountType.myanimelist || AccountType.none => const CalendarScreen(),
     };
     return push<void>(context, page);
@@ -186,8 +164,7 @@ abstract final class AppRoutes {
       );
 
   /// Opens the active tracker's search screen (or [tracker]'s when explicitly provided):
-  /// AniList -> [openAnilistSearch], Kitsu -> [KitsuBrowseScreen.search],
-  /// Simkl -> [SimklSearchScreen], MyAnimeList -> [GeneralSearchScreen].
+  /// AniList -> [openAnilistSearch], MyAnimeList -> [GeneralSearchScreen].
   static Future<void> openSearch(
     BuildContext context, {
     AccountType? tracker,
@@ -208,13 +185,6 @@ abstract final class AppRoutes {
         };
         openAnilistSearch(context, category: alCategory, text: query, kind: alKind);
         return Future<void>.value();
-      case AccountType.kitsu:
-        return push<void>(
-          context,
-          KitsuBrowseScreen.search(isAnime: category != SearchCategory.manga),
-        );
-      case AccountType.simkl:
-        return push<void>(context, SimklSearchScreen(initialQuery: query));
       case AccountType.myanimelist:
       case AccountType.none:
         return openMalSearch(
@@ -227,14 +197,11 @@ abstract final class AppRoutes {
   }
 
   /// The profile screen of [tracker] pushed as a page. AniList shows any public profile by
-  /// username, Kitsu one by user id (a username that is not a number opens the signed-in
-  /// profile), Simkl only the signed-in one.
+  /// username.
   static Widget _profileScreen(AccountType tracker, String? username,
       {UserProfileTab? tab}) {
     switch (tracker) {
       case AccountType.anilist:
-      case AccountType.kitsu:
-      case AccountType.simkl:
         return TrackerProfileScreen(tracker: tracker, username: username);
       case AccountType.myanimelist:
       case AccountType.none:
@@ -295,14 +262,6 @@ abstract final class AppRoutes {
     switch (tracker) {
       case AccountType.anilist:
         return openAnilistMediaPage(context, id: id);
-      case AccountType.kitsu:
-        return openKitsuTitle(
-          context,
-          kind: category == 'manga' ? KitsuMediaKind.manga : KitsuMediaKind.anime,
-          id: '$id',
-        );
-      case AccountType.simkl:
-        return openSimklTitle(context, simklId: id);
       case AccountType.myanimelist:
       case AccountType.none:
         return openContent(context, id: id, category: category);
@@ -330,31 +289,14 @@ abstract final class AppRoutes {
   static Future<void> openManageAccounts(BuildContext context) =>
       push<void>(context, const ManageAccountsPage());
 
-  /// Opens the sidebar of the home shell; outside the shell, pushes it as a page.
-  static void openSidebar(BuildContext context) {
-    final shell = HomeShell.maybeOf(context);
-    if (shell != null) {
-      shell.openSidebar();
-      return;
-    }
-    unawaited(push<void>(
-      context,
-      const Scaffold(body: SafeArea(child: AppSidebar())),
-    ));
-  }
-
   /// Starts the sign-in flow of [tracker] again (session expired). OAuth trackers open
-  /// their browser flow directly; Kitsu (username/password) opens the tracker manager.
+  /// their browser flow directly.
   static Future<void> signInAgain(BuildContext context, AccountType tracker) async {
     switch (tracker) {
       case AccountType.myanimelist:
         await MalAuthV2().handleSignIn(context: context);
       case AccountType.anilist:
         await AnilistAuthV2().handleSignIn(context: context);
-      case AccountType.simkl:
-        await SimklAuthV2().handleSignIn(context: context);
-      case AccountType.kitsu:
-        await openManageAccounts(context);
       case AccountType.none:
         await openLogin(context);
     }
@@ -410,8 +352,6 @@ abstract final class AppRoutes {
             await openAnilistNotifications(context);
           case AccountType.myanimelist:
             await MalNotificationsScreen.open(context);
-          case AccountType.kitsu:
-          case AccountType.simkl:
           case AccountType.none:
             break;
         }
@@ -462,10 +402,6 @@ abstract final class AppRoutes {
         return 'MyAnimeList';
       case AccountType.anilist:
         return 'AniList';
-      case AccountType.kitsu:
-        return 'Kitsu';
-      case AccountType.simkl:
-        return 'Simkl';
       case AccountType.none:
         return '';
     }
@@ -608,7 +544,7 @@ class NotificationRoute {
   }
 }
 
-/// A pushed profile page of AniList, Kitsu or Simkl: the tracker's profile view with a back
+/// A pushed profile page of AniList: the tracker's profile view with a back
 /// button when the account is connected (or when another AniList user is shown), else the
 /// tracker's own sign-in prompt under a plain app bar.
 @visibleForTesting
@@ -631,25 +567,6 @@ class TrackerProfileScreen extends StatelessWidget {
           signedIn: (u) => u.status == AuthStatus.AUTHENTICATED,
           view: (u) => AnilistProfileView(key: ValueKey(u.username), showBack: true),
           prompt: const AnilistUserProfilePage(isSelf: true),
-        );
-      case AccountType.kitsu:
-        final id = username == null ? null : int.tryParse(username!.trim());
-        if (id != null) {
-          return Scaffold(
-              body: KitsuProfileView(userId: '$id', showBack: true));
-        }
-        return _own(
-          UserKitsuV2.instance,
-          signedIn: (u) => u.status == AuthStatus.AUTHENTICATED,
-          view: (u) => KitsuProfileView(key: ValueKey(u.username), showBack: true),
-          prompt: const KitsuUserProfilePage(isSelf: true),
-        );
-      case AccountType.simkl:
-        return _own(
-          UserSimklV2.instance,
-          signedIn: (_) => simklSignedIn,
-          view: (u) => SimklProfileView(key: ValueKey(u.username), showBack: true),
-          prompt: const SimklUserProfilePage(isSelf: true),
         );
       case AccountType.myanimelist:
       case AccountType.none:

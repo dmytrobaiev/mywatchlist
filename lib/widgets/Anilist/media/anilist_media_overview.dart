@@ -13,6 +13,7 @@ import 'package:mywatchlist/widgets/Anilist/social/anilist_html.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_review_tile.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/widgets/themes/themes_section.dart';
 
 /// The synopsis (AniList HTML, spoilers hidden), five lines until expanded.
 class AnilistSynopsis extends StatefulWidget {
@@ -203,6 +204,14 @@ class AnilistOverview extends StatelessWidget {
       if (other.isNotEmpty) ...[
         AnilistSectionTitle(s.Amp_Links),
         _Links(links: other),
+      ],
+      if (d.isAnime && d.malId != null && d.malId! > 0) ...[
+        const SizedBox(height: 16),
+        ThemesSection(
+          malId: d.malId,
+          animeTitle: d.title,
+          coverUrl: d.coverLargeUrl ?? d.coverUrl,
+        ),
       ],
       AnilistTitlesTable(detail: d),
       if (d.recommendations.isNotEmpty) ...[

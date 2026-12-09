@@ -8,7 +8,7 @@ enum TrackerStatus {
   /// No account.
   disconnected,
 
-  /// A sign in is running (the browser is open, or Kitsu is checking the password).
+  /// A sign in is running (the browser is open).
   connecting,
 
   /// Signed in.
@@ -18,12 +18,10 @@ enum TrackerStatus {
   needsSignIn,
 }
 
-/// The four trackers, in display order.
+/// The supported trackers, in display order.
 const List<AccountType> kTrackers = [
   AccountType.myanimelist,
   AccountType.anilist,
-  AccountType.kitsu,
-  AccountType.simkl,
 ];
 
 /// Status of [tracker] right now (reads the user singletons, no state kept here).

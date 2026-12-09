@@ -1,5 +1,5 @@
 {
   "@@locale": "en",
-  "Notif_Needs_Account": "Reminders follow the lists of your active account (MyAnimeList, AniList, Kitsu or Simkl). Connect one to receive them.",
+  "Notif_Needs_Account": "Reminders follow the lists of your active account (MyAnimeList or AniList). Connect one to receive them.",
   "Notif_Needs_Account_Action": "Accounts"
 }

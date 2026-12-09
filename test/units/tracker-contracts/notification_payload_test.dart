@@ -8,7 +8,7 @@ void main() {
 
   group('build and parse round trip', () {
     final built = <NotificationPayload>[
-      for (final t in [mal, AccountType.anilist, AccountType.kitsu, AccountType.simkl]) ...[
+      for (final t in [mal, AccountType.anilist]) ...[
         NotificationPayload.anime(t, 21),
         NotificationPayload.manga(t, 2),
         NotificationPayload.calendar(t),
@@ -34,7 +34,7 @@ void main() {
 
     test('the documented strings', () {
       expect(NotificationPayload.anime(AccountType.anilist, 21).encode(), 'anilist:anime:21');
-      expect(NotificationPayload.calendar(AccountType.kitsu).encode(), 'kitsu:calendar');
+      expect(NotificationPayload.calendar(AccountType.anilist).encode(), 'anilist:calendar');
       expect(NotificationPayload.malMessage(123, threadId: 456).encode(),
           'myanimelist:message:123:456');
       expect(NotificationPayload.malHub(url: 'https://a.b/c').encode(),
@@ -53,7 +53,7 @@ void main() {
       final p = NotificationPayload.parse('myanimelist:message:123:456')!;
       expect(p.intId, 123);
       expect(p.intExtra, 456);
-      expect(NotificationPayload.parse('simkl:calendar')!.intId, isNull);
+      expect(NotificationPayload.parse('anilist:calendar')!.intId, isNull);
     });
   });
 

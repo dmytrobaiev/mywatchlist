@@ -5,15 +5,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/auth/anilist_auth_v2.dart';
-import 'package:mywatchlist/services/auth/kitsu_auth.dart';
 import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
-import 'package:mywatchlist/services/auth/simkl_auth_v2.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
 import 'package:mywatchlist/user/user_manager.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_login_dialog.dart';
 import 'package:mywatchlist/widgets/common/logout_dialog.dart';
 
 /// The things a user can do to a tracker account: connect it, sign in again, give up a
@@ -22,8 +19,8 @@ import 'package:mywatchlist/widgets/common/logout_dialog.dart';
 /// singletons and `AccountBloc`.
 abstract final class TrackerActions {
   /// Starts the sign in of [tracker] (also used to sign in again after a dead session).
-  /// OAuth trackers open their web sign in and finish through the deep link; Kitsu opens
-  /// its credentials dialog. A sign in that cannot even start shows a message.
+  /// OAuth trackers open their web sign in and finish through the deep link.
+  /// A sign in that cannot even start shows a message.
   static Future<void> connect(BuildContext context, AccountType tracker) async {
     final user = UserManager.instance.getUserByTracker(tracker);
     final info = TrackerInfo.of(tracker);
@@ -32,11 +29,6 @@ abstract final class TrackerActions {
 
     // A previous attempt that never came back (browser closed) must not block a new one.
     if (user.status == AuthStatus.INPROGRESS) cancelConnecting(tracker);
-
-    if (info.usesPassword) {
-      await KitsuLoginDialog.show(context, initialUsername: user.username);
-      return;
-    }
 
     final started = await _oauthSignIn(context, tracker);
     if (!started) {
@@ -56,9 +48,6 @@ abstract final class TrackerActions {
         return MalAuthV2().handleSignIn(context: context);
       case AccountType.anilist:
         return AnilistAuthV2().handleSignIn(context: context);
-      case AccountType.simkl:
-        return SimklAuthV2().handleSignIn(context: context);
-      case AccountType.kitsu:
       case AccountType.none:
         return Future.value(false);
     }
@@ -74,9 +63,6 @@ abstract final class TrackerActions {
         unawaited(MalAuthV2.clearPendingFlow());
       case AccountType.anilist:
         unawaited(AnilistAuthV2.clearPendingFlow());
-      case AccountType.simkl:
-        unawaited(SimklAuthV2.clearPendingFlow());
-      case AccountType.kitsu:
       case AccountType.none:
         break;
     }
@@ -103,10 +89,6 @@ abstract final class TrackerActions {
         await MalAuthV2().signOut();
       case AccountType.anilist:
         await AnilistAuthV2().signOut();
-      case AccountType.simkl:
-        await SimklAuthV2().signOut();
-      case AccountType.kitsu:
-        await KitsuAuth().signout();
       case AccountType.none:
         return false;
     }

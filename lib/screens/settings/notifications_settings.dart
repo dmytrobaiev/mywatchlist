@@ -221,16 +221,6 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage>
             gateOn: gateOn,
             onAiringChanged: (v) => _setTrackerAiring(AccountType.anilist, v),
           ),
-        if (supported)
-          _KitsuGroup(
-            gateOn: gateOn,
-            onAiringChanged: (v) => _setTrackerAiring(AccountType.kitsu, v),
-          ),
-        if (supported)
-          _SimklGroup(
-            gateOn: gateOn,
-            onAiringChanged: (v) => _setTrackerAiring(AccountType.simkl, v),
-          ),
         PrefGroup(
           title: s.Notif_Sec_Look,
           children: [
@@ -458,70 +448,6 @@ class _AnilistGroup extends StatelessWidget {
   }
 }
 
-/// The Kitsu group: airing reminders from the user's Kitsu library (Kitsu has no push inbox).
-class _KitsuGroup extends StatelessWidget {
-  const _KitsuGroup({required this.gateOn, required this.onAiringChanged});
-
-  final bool gateOn;
-  final Future<void> Function(bool) onAiringChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final signedIn =
-        context.select<UserManager, bool>((m) => m.isAuthenticated(AccountType.kitsu));
-    if (!signedIn) return const SizedBox.shrink();
-    final s = S.current;
-    final airingOn = context.select(
-      (PreferencesBloc b) => b.state.notifications.airingFor(AccountType.kitsu),
-    );
-    return PrefGroup(
-      title: s.Nat_Kitsu_Section,
-      children: [
-        SwitchListTile(
-          contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
-          secondary: const PrefIcon(Icons.schedule_rounded),
-          title: Text(s.Nat_Airing_Switch),
-          subtitle: Text(s.Nat_Kitsu_No_Inbox),
-          value: airingOn,
-          onChanged: gateOn ? onAiringChanged : null,
-        ),
-      ],
-    );
-  }
-}
-
-/// The Simkl group: airing reminders from the Simkl calendar (Simkl has no push inbox).
-class _SimklGroup extends StatelessWidget {
-  const _SimklGroup({required this.gateOn, required this.onAiringChanged});
-
-  final bool gateOn;
-  final Future<void> Function(bool) onAiringChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final signedIn =
-        context.select<UserManager, bool>((m) => m.isAuthenticated(AccountType.simkl));
-    if (!signedIn) return const SizedBox.shrink();
-    final s = S.current;
-    final airingOn = context.select(
-      (PreferencesBloc b) => b.state.notifications.airingFor(AccountType.simkl),
-    );
-    return PrefGroup(
-      title: s.Nat_Simkl_Section,
-      children: [
-        SwitchListTile(
-          contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
-          secondary: const PrefIcon(Icons.schedule_rounded),
-          title: Text(s.Nat_Airing_Switch),
-          subtitle: Text(s.Nat_Simkl_No_Inbox),
-          value: airingOn,
-          onChanged: gateOn ? onAiringChanged : null,
-        ),
-      ],
-    );
-  }
-}
-
 class _MalSwitch extends StatelessWidget {
   const _MalSwitch({
     required this.icon,
@@ -611,8 +537,6 @@ class _Status extends StatelessWidget {
   static const _trackers = [
     AccountType.myanimelist,
     AccountType.anilist,
-    AccountType.kitsu,
-    AccountType.simkl,
   ];
 
   @override

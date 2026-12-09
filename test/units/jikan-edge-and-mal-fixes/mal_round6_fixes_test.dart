@@ -16,7 +16,6 @@ import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
-import 'package:mywatchlist/widgets/MAL/content/show_forum.dart';
 import 'package:mywatchlist/widgets/MAL/content/synopsis_widget.dart';
 import 'package:mywatchlist/widgets/MAL/home/show_news.dart';
 import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
@@ -51,52 +50,6 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-  });
-
-  group('Forum reply count flush-right alignment', () {
-    testWidgets('reply counts align flush right regardless of author name length',
-        (tester) async {
-      final original = JikanClient.instance;
-      addTearDown(() => JikanClient.instance = original);
-
-      JikanClient.instance = JikanClient(
-        client: MockClient((_) async => http.Response(
-              jsonEncode({
-                'data': [
-                  {
-                    'mal_id': 101,
-                    'title': 'Episode 1 Discussion',
-                    'date': '2026-10-01T10:00:00+00:00',
-                    'author_username': 'Al',
-                    'comments': 12,
-                  },
-                  {
-                    'mal_id': 102,
-                    'title': 'Episode 2 Discussion',
-                    'date': '2026-10-08T10:00:00+00:00',
-                    'author_username': 'ExtremelyLongUsernameForTestingAlignment',
-                    'comments': 1234,
-                  },
-                ],
-              }),
-              200,
-            )),
-        minInterval: Duration.zero,
-      );
-
-      await tester.pumpWidget(_app(const SizedBox(
-        width: 390,
-        child: ShowAnimeForum(animeId: 1),
-      )));
-      for (var i = 0; i < 6; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-
-      final r1 = tester.getTopRight(find.text('12'));
-      final r2 = tester.getTopRight(find.text('1234'));
-      expect((r1.dx - r2.dx).abs(), lessThanOrEqualTo(1.0));
-      expect(tester.takeException(), isNull);
-    });
   });
 
   group('Synopsis tags-to-description gap', () {
@@ -135,7 +88,7 @@ void main() {
 
       await tester.tap(find.byType(InkWell).at(2));
       await tester.pump();
-      expect(find.text('3 / 3'), findsOneWidget);
+      expect(find.text('3 of 3'), findsOneWidget);
     });
   });
 

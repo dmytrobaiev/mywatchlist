@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:mwl_commons/mwl_commons.dart' show LiveChartEpisode;
+import 'package:mywatchlist/services/api/Anilist/anilist_airing_batch.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 
 /// One upcoming episode of an airing anime, as listed by LiveChart.me.
@@ -65,15 +68,28 @@ class AiringSchedule extends ChangeNotifier {
   /// How long a loaded schedule is considered fresh.
   final Duration ttl;
 
-  /// Next episode per MAL id, the earliest first.
+  /// Next episode per MAL id from the weekly schedule, earliest first.
   final Map<int, List<AiringEpisode>> _byMalId = {};
+
+  /// Per-title next episodes resolved in batches via AniList `idMal_in`.
+  final Map<int, AiringEpisode> _anilistByMalId = {};
+  final Set<int> _pendingMalIds = {};
+  bool _batchScheduled = false;
+
   List<AiringEpisode> _all = const [];
   DateTime? _loadedAt;
   Future<void>? _loading;
   Object? _error;
 
-  static Future<List<LiveChartEpisode>> _defaultFetch({required bool fromCache}) =>
-      MwlApi.i.getLiveChartSchedule(fromCache: fromCache);
+  static Future<List<LiveChartEpisode>> _defaultFetch({required bool fromCache}) async {
+    try {
+      final result = await MwlApi.i.getLiveChartSchedule(fromCache: fromCache);
+      if (result.isNotEmpty) return result;
+    } catch (_) {
+      // Fall back to AniList GraphQL weekly airing schedules.
+    }
+    return AnilistAiringBatch.instance.fetchWeeklyAiringSchedule();
+  }
 
   /// True once a schedule has been loaded at least once.
   bool get isLoaded => _loadedAt != null;
@@ -131,13 +147,69 @@ class AiringSchedule extends ChangeNotifier {
     return map.entries;
   }
 
+  /// Queues [malId] to be resolved via batched AniList `idMal_in` lookup.
+  ///
+  /// Multiple calls within the same event turn are coalesced into a single
+  /// chunked GraphQL request (up to 50 IDs per call).
+  void requestMalId(int? malId) {
+    if (malId == null || malId <= 0) return;
+    if (_anilistByMalId.containsKey(malId)) return;
+    if (!_pendingMalIds.add(malId)) return;
+    if (!_batchScheduled) {
+      _batchScheduled = true;
+      scheduleMicrotask(_flushMalIdBatch);
+    }
+  }
+
+  Future<void> _flushMalIdBatch() async {
+    _batchScheduled = false;
+    if (_pendingMalIds.isEmpty) return;
+    final ids = List<int>.of(_pendingMalIds);
+    _pendingMalIds.clear();
+    await ensureForMalIds(ids);
+  }
+
+  /// Resolves next episodes for [malIds] in batches of 50 via AniList GraphQL.
+  Future<void> ensureForMalIds(Iterable<int> malIds, {bool force = false}) async {
+    try {
+      final fetched = await AnilistAiringBatch.instance.forMalIds(malIds, force: force);
+      if (fetched.isEmpty) return;
+      var changed = false;
+      for (final entry in fetched.entries) {
+        final next = AiringEpisode(
+          malId: entry.key,
+          episode: entry.value.episode,
+          airingAt: entry.value.airingAt,
+          title: entry.value.title,
+          relatedLinks: {
+            'mal': 'https://myanimelist.net/anime/${entry.key}',
+            if (entry.value.anilistId != null && entry.value.anilistId! > 0)
+              'anilist': 'https://anilist.co/anime/${entry.value.anilistId}',
+          },
+        );
+        final prev = _anilistByMalId[entry.key];
+        if (prev == null ||
+            prev.episode != next.episode ||
+            prev.airingAt != next.airingAt) {
+          _anilistByMalId[entry.key] = next;
+          changed = true;
+        }
+      }
+      if (changed) notifyListeners();
+    } catch (_) {
+      // Non-fatal: callers keep weekly schedule or broadcast estimate.
+    }
+  }
+
   /// The next episode of the anime with MAL id [malId] that has not aired yet
-  /// at [now], or null when the schedule has none.
+  /// at [now], or null when neither AniList nor the weekly schedule has one.
   AiringEpisode? nextEpisode(int? malId, {DateTime? now}) {
     if (malId == null) return null;
+    final at = (now ?? DateTime.now()).toUtc();
+    final ani = _anilistByMalId[malId];
+    if (ani != null && ani.airingAt.isAfter(at)) return ani;
     final list = _byMalId[malId];
     if (list == null) return null;
-    final at = (now ?? DateTime.now()).toUtc();
     for (final e in list) {
       if (e.airingAt.isAfter(at)) return e;
     }
@@ -148,6 +220,9 @@ class AiringSchedule extends ChangeNotifier {
   @visibleForTesting
   void reset() {
     _byMalId.clear();
+    _anilistByMalId.clear();
+    _pendingMalIds.clear();
+    _batchScheduled = false;
     _all = const [];
     _loadedAt = null;
     _error = null;

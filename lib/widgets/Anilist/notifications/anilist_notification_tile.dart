@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_activity_page.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_thread_page.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_notifications_service.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart'
@@ -82,7 +81,8 @@ Future<void> openAnilistNotification(BuildContext context, AnilistNotification n
     return;
   }
   if (kind.isThread && n.threadId != null) {
-    return openAnilistThread(context, n.threadId!, commentId: n.commentId);
+    final commentSuffix = n.commentId != null ? '/comment/${n.commentId}' : '';
+    return openLink(context, 'https://anilist.co/forum/thread/${n.threadId}$commentSuffix');
   }
   if (subject == null) return;
   if (subject.isMedia) {

@@ -7,20 +7,15 @@ import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/MAL/mal_user_page.dart';
-import 'package:mywatchlist/screens/forum/forum_topics_screen.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
-import 'package:mywatchlist/services/api/MAL/mal_forum_api.dart';
 import 'package:mywatchlist/services/api/MAL/mal_user.dart';
-import 'package:mywatchlist/services/api/MAL/models/forum/forum_topics_data.dart';
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/MAL/home/contentlistwidget.dart';
 import 'package:mywatchlist/widgets/MAL/home/section_header.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart';
-import 'package:mywatchlist/widgets/forum/forum_topic_widget.dart';
 import 'package:mywatchlist/widgets/loading/loadingcard.dart';
 
 /// Answers of the home sections kept in memory, so coming back to the home (or a rebuild)
@@ -376,70 +371,6 @@ class _HomeUserListSectionState extends State<HomeUserListSection> {
           tileHeight: widget.cardHeight,
         );
       },
-    );
-  }
-}
-
-/// The latest topics of the MyAnimeList forum (one board or sub-board, or the whole forum).
-class HomeForumSection extends StatelessWidget {
-  final HomeSectionPreference section;
-  final int refresh;
-
-  /// Topics shown at most; the header opens the full board.
-  static const int maxTopics = 6;
-
-  const HomeForumSection({super.key, required this.section, this.refresh = 0});
-
-  Future<List<ForumTopicsData>> _load() async {
-    final result = await MalForumApi().getForumTopics(
-      boardId: section.boardId,
-      subboardId: section.subboardId,
-      limit: maxTopics + 2,
-      fromHtml: true,
-    );
-    // null = the request failed: the section shows its error state with "Try again".
-    if (result == null) throw StateError('forum topics unavailable');
-    return result.data ?? const [];
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final title = section.getDisplayTitle();
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SectionHeader(
-            title: title,
-            onTap: () => AppRoutes.push<void>(
-              context,
-              ForumTopicsScreen(
-                boardId: section.boardId,
-                subBoardId: section.subboardId,
-                title: title,
-              ),
-            ),
-          ),
-          HomeAsync<List<ForumTopicsData>>(
-            cacheKey: 'forum:${section.boardId}:${section.subboardId}',
-            maxAge: Duration(hours: section.cacheDurationHours),
-            refresh: refresh,
-            load: _load,
-            loading: const ForumSkeleton(count: 3),
-            builder: (context, topics) {
-              final shown = topics.take(maxTopics).toList();
-              if (shown.isEmpty) {
-                return HomeMessage(
-                    icon: Icons.forum_outlined, text: S.current.Fc_Topics_Empty_Title);
-              }
-              return Column(
-                children: [for (final topic in shown) ForumTopicWidget(topic: topic)],
-              );
-            },
-          ),
-        ],
-      ),
     );
   }
 }

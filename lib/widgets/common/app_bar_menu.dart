@@ -74,20 +74,41 @@ class AppBarMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final all = entries;
     if (all.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return PopupMenuButton<int>(
       tooltip: S.current.Show_Menu,
       icon: icon ?? const Icon(Icons.more_vert),
       position: PopupMenuPosition.under,
+      offset: const Offset(0, 8),
+      color: scheme.surfaceContainerHigh,
+      elevation: 8,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.35)),
+      ),
       onSelected: (index) => all[index].onTap(),
       itemBuilder: (_) => [
         for (var i = 0; i < all.length; i++)
           PopupMenuItem<int>(
             value: i,
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(all[i].icon, size: 20),
-                const SizedBox(width: 12),
-                Expanded(child: Text(all[i].label, overflow: TextOverflow.ellipsis)),
+                Icon(all[i].icon, size: 20, color: scheme.onSurface),
+                const SizedBox(width: 14),
+                Flexible(
+                  child: Text(
+                    all[i].label,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

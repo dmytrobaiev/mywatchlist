@@ -175,6 +175,19 @@ class MalConnect {
             body: body,
           ));
 
+  /// Authenticated PATCH (form encoded or raw [body], as given).
+  static Future<http.Response> authPatch(
+    String url, {
+    Map<String, String>? headers,
+    Object? body,
+    BaseUser? user,
+  }) =>
+      _authSend(user, (client, token) => client.patch(
+            Uri.parse(url),
+            headers: {...?headers, 'Authorization': 'Bearer $token'},
+            body: body,
+          ));
+
   /// Authenticated DELETE.
   static Future<http.Response> authDelete(
     String url, {

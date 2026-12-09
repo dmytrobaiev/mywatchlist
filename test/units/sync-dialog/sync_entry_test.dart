@@ -8,8 +8,6 @@ void main() {
       expect(StatusMaps.toTracker('watching', AccountType.anilist), 'CURRENT');
       expect(StatusMaps.toTracker('reading', AccountType.anilist), 'CURRENT');
       expect(StatusMaps.toTracker('on_hold', AccountType.anilist), 'PAUSED');
-      expect(StatusMaps.toTracker('plan_to_read', AccountType.kitsu), 'planned');
-      expect(StatusMaps.toTracker('on_hold', AccountType.simkl), 'hold');
       expect(StatusMaps.toTracker('watching', AccountType.myanimelist), isNull);
     });
 
@@ -18,13 +16,9 @@ void main() {
           'watching');
       expect(StatusMaps.fromTracker('CURRENT', AccountType.anilist, false),
           'reading');
-      expect(StatusMaps.fromTracker('planned', AccountType.kitsu, false),
-          'plan_to_read');
-      expect(StatusMaps.fromTracker('plantowatch', AccountType.simkl, true),
-          'plan_to_watch');
       expect(StatusMaps.fromTracker('COMPLETED', AccountType.anilist, false),
           'completed');
-      expect(StatusMaps.fromTracker('nonsense', AccountType.kitsu, true),
+      expect(StatusMaps.fromTracker('nonsense', AccountType.anilist, true),
           isNull);
     });
   });
@@ -34,13 +28,6 @@ void main() {
       expect(SyncScores.toAnilistRaw(7.5), 75);
       expect(SyncScores.toAnilistRaw(8.3), 83);
       expect(SyncScores.toAnilistRaw(10), 100);
-    });
-
-    test('Kitsu works in half points', () {
-      expect(SyncScores.toKitsuTwenty(7.5), 15);
-      expect(SyncScores.toKitsuTwenty(0), isNull);
-      expect(SyncScores.toKitsuTwenty(0.5), 2); // Kitsu's minimum rating
-      expect(SyncScores.fromKitsuTwenty(15), 7.5);
     });
 
     test('MAL only keeps whole points', () {

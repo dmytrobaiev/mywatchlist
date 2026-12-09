@@ -121,41 +121,68 @@ class DateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final empty = date == null;
-    final clearBtn = (!empty && onCleared != null && !busy)
-        ? IconButton(
-            tooltip: S.current.Clear,
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-            icon: Icon(Icons.close, size: 16, color: theme.colorScheme.onSurfaceVariant),
-            onPressed: onCleared,
-          )
-        : null;
+    final showClear = !empty && onCleared != null && !busy;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FieldCaption(label, action: clearBtn),
+        FieldCaption(label),
         SizedBox(
           height: 48,
           width: double.infinity,
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              alignment: AlignmentDirectional.centerStart,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
-              foregroundColor: empty
-                  ? theme.colorScheme.onSurfaceVariant
-                  : theme.colorScheme.onSurface,
+          child: Material(
+            color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: scheme.outline.withValues(alpha: 0.45)),
             ),
-            onPressed: busy ? null : () => _pick(context),
-            icon: busy
-                ? const SmallSpinner()
-                : const Icon(Icons.event_outlined, size: 18),
-            label: Text(
-              display(context, date),
-              overflow: TextOverflow.ellipsis,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: busy ? null : () => _pick(context),
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: 12,
+                  end: showClear ? 4 : 12,
+                ),
+                child: Row(
+                  children: [
+                    if (busy)
+                      const SmallSpinner()
+                    else
+                      Icon(
+                        Icons.event_outlined,
+                        size: 18,
+                        color: empty ? scheme.onSurfaceVariant : scheme.onSurface,
+                      ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        display(context, date),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: empty ? scheme.onSurfaceVariant : scheme.onSurface,
+                          fontWeight: empty ? FontWeight.w400 : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    if (showClear)
+                      IconButton(
+                        tooltip: S.current.Clear,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 17,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        onPressed: onCleared,
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

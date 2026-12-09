@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/utils/deferred_dispose.dart';
-import 'package:mywatchlist/widgets/forum/bbcode_widget.dart';
 import 'package:mywatchlist/widgets/user/list/bulk/list_bulk.dart';
 
 class _CountingNotifier extends ChangeNotifier {
@@ -168,76 +167,6 @@ void main() {
       expect(StringExtension.alphaDigitExp.hasMatch('ab'), isFalse);
       expect(StringExtension.alphaDigitExp.hasMatch(''), isFalse);
       expect(StringExtension.alphaDigitExp.hasMatch('!'), isFalse);
-    });
-  });
-
-  group('BbcodeWidget hardening & Round 10 Item 6 (F-52)', () {
-    const widget = BbcodeWidget(body: '');
-
-    test('safeDecodeComponent handles malformed percent-encoding without throwing', () {
-      expect(BbcodeWidget.safeDecodeComponent('hello%20world'), 'hello world');
-      expect(BbcodeWidget.safeDecodeComponent('100%'), '100%');
-      expect(BbcodeWidget.safeDecodeComponent('%E0%A4%A'), '%E0%A4%A');
-    });
-
-    test('parseMalUrl anchors host strictly to myanimelist.net', () {
-      final anime = BbcodeWidget.parseMalUrl('https://myanimelist.net/anime/5114/FMAB');
-      expect(anime?.kind, 'anime');
-      expect(anime?.value, '5114');
-
-      final profile = BbcodeWidget.parseMalUrl('https://myanimelist.net/profile/User%20Name');
-      expect(profile?.kind, 'profile');
-      expect(profile?.value, 'User Name');
-
-      expect(
-        BbcodeWidget.parseMalUrl('https://evil.example/myanimelist.net/anime/5114'),
-        isNull,
-      );
-      expect(
-        BbcodeWidget.parseMalUrl('javascript:myanimelist.net/anime/5114'),
-        isNull,
-      );
-    });
-
-    test('applyTransform preserves newlines, sizes up to 200%, alignments, quotes, linked images, and [yt]', () {
-      final html = widget.applyTransform(
-        'Line 1\nLine 2\n'
-        '[size=200]Big Title[/size]\n'
-        '[img align=left]https://cdn.example/a.jpg[/img]\n'
-        '[left]Left text[/left][justify]Justified[/justify][sub]2[/sub][sup]3[/sup]\n'
-        '[quote]Plain framed box[/quote]\n'
-        '[url=https://myanimelist.net/anime/1][img]https://cdn.example/b.jpg[/img][/url]\n'
-        '[yt]dQw4w9WgXcQ[/yt]',
-      );
-
-      expect(html, contains('Line 1<br />Line 2'));
-      expect(html, contains('font-size: 200%'));
-      expect(html, contains('align="left"'));
-      expect(html, contains('text-align: left'));
-      expect(html, contains('text-align: justify'));
-      expect(html, contains('<sub>2</sub>'));
-      expect(html, contains('<sup>3</sup>'));
-      expect(html, contains('<blockquote>Plain framed box</blockquote>'));
-      expect(
-        html,
-        contains('<a href="https://myanimelist.net/anime/1"><img src="https://cdn.example/b.jpg"'),
-      );
-      expect(html, contains('youtube.com/embed/dQw4w9WgXcQ'));
-    });
-  });
-
-  group('ui-lifecycle l10n strings (F-50, Round 10 Item 8)', () {
-    test('English and French swipe hints and web clear-dates strings load cleanly', () async {
-      await S.load(const Locale('en'));
-      expect(S.current.Edit_Swipe_Hint_Expand, 'Swipe up for more options');
-      expect(S.current.Edit_Swipe_Hint_Collapse, 'Swipe down to collapse');
-      expect(S.current.Edit_Clear_Dates_Web_Desc, isNotEmpty);
-
-      await S.load(const Locale('fr', 'FR'));
-      expect(S.current.Edit_Swipe_Hint_Expand, contains('Glissez'));
-      expect(S.current.Edit_Swipe_Hint_Collapse, contains('Glissez'));
-      expect(S.current.Edit_Clear_Dates_Web_Desc, contains('MyAnimeList'));
-      await S.load(const Locale('en'));
     });
   });
 }

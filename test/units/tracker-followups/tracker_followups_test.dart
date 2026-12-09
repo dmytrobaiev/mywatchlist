@@ -1,21 +1,15 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
 import 'package:mywatchlist/services/notifications/notification_service.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_user_list_adapter.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_user_list_adapter.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../anilist-pages/anilist_pages_test.dart' show entry, fakeGql, media;
-import '../kitsu-pages/kitsu_fakes.dart';
 import '../notifications/fakes.dart';
 
 /// Fakes only: no editor opens, no tracker is written.
@@ -83,28 +77,6 @@ void main() {
       final result = await tester.runAsync(() => adapter.edit(context, all.first));
       expect(result, isA<ListEditUpdated>());
     });
-
-    testWidgets('Kitsu: ListEditRemoved', (tester) async {
-      final fake = FakeKitsu((r) async => jsonResponse({'data': []}));
-      final adapter = KitsuUserListAdapter(
-        library: KitsuLibrary(http: fake.kitsu, owner: () => 'me'),
-        owner: () => 'me',
-        editor: (context, view, initial) async => SyncEntry.removed,
-      );
-      final context = await _context(tester);
-      const view = ListEntryView(
-          id: 5, category: 'anime', title: 'Five', status: ListEntryStatus.current, progress: 2);
-      final result = await tester.runAsync(() => adapter.edit(context, view));
-      expect(result, isA<ListEditRemoved>());
-      expect(fake.requests, isEmpty, reason: 'the fake editor wrote nothing');
-    });
-  });
-
-  test('the Simkl list page has one category and no title workaround', () {
-    final source = File('lib/pages/Simkl/simkl_user_page.dart').readAsStringSync();
-    expect(source, contains("categories: const ['anime']"));
-    expect(source, isNot(contains('keepSwitch')));
-    expect(source, isNot(contains('defaultCategory')));
   });
 
   group('switching the account that feeds the reminders', () {
@@ -152,7 +124,7 @@ void main() {
     test('startup loading the saved tracker does not force a run', () async {
       final service = build();
       await service.init();
-      tracker.switchTo(AccountType.kitsu);
+      tracker.switchTo(AccountType.anilist);
       await settle();
       expect(backend.cancelAllCalls, 0, reason: 'never run yet: the startup refresh decides');
       service.dispose();
@@ -174,7 +146,7 @@ void main() {
       prefs = const NotificationPreferences();
       final service = build();
       await service.init();
-      tracker.switchTo(AccountType.simkl);
+      tracker.switchTo(AccountType.anilist);
       await settle();
       expect(backend.cancelAllCalls, 0);
       service.dispose();

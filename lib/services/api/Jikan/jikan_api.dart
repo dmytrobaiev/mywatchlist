@@ -5,7 +5,6 @@ import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_character.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_forum.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_news.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_picture.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
@@ -24,23 +23,6 @@ import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/models/paging.dart';
 import 'package:mywatchlist/services/api/MAL/models/search_result.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
-
-enum AnimeForumFilter {
-  all,
-  episode,
-  other,
-}
-
-String getAnimeForumFilterValue(AnimeForumFilter filter) {
-  switch (filter) {
-    case AnimeForumFilter.all:
-      return 'all';
-    case AnimeForumFilter.episode:
-      return 'episode';
-    case AnimeForumFilter.other:
-      return 'other';
-  }
-}
 
 enum AnimeSearchQueryType {
   tv,
@@ -439,40 +421,6 @@ class JikanApi {
       return AnimeNewsResponse.fromJson(jsonData);
     } else {
       throw Exception('Failed to load $category news');
-    }
-  }
-
-  /// Forum topics of a title. Prefers MyAnimeList's live forum HTML
-  /// ([JikanFallbacks.forum]) because Tenrai only serves episode threads and
-  /// `jikan-edge` drops `>= 1,000` reply counts (`null`) and omits
-  /// `lastComment.date`, falling back to `jikan-edge` only if MAL HTML fails.
-  Future<AnimeForumResponse> getAnimeForum(int animeId, AnimeForumFilter filter,
-      {String category = "anime"}) async {
-    if (filter != AnimeForumFilter.all) {
-      return _getAnimeForum(animeId, filter, category: category);
-    }
-    try {
-      final mal = await JikanFallbacks.forum(animeId, category);
-      return AnimeForumResponse(data: mal);
-    } catch (_) {
-      return _getAnimeForum(animeId, filter, category: category);
-    }
-  }
-
-  Future<AnimeForumResponse> _getAnimeForum(int animeId, AnimeForumFilter filter,
-      {String category = "anime"}) async {
-    final base = category == "manga" ? '$_jikanv4/manga' : _baseUrl;
-    final query = filter == AnimeForumFilter.all
-        ? ''
-        : '?filter=${getAnimeForumFilterValue(filter)}';
-    final url = Uri.parse('$base/$animeId/forum$query');
-    final response = await JikanClient.instance.get(url);
-
-    if (response.statusCode == 200) {
-      final jsonData = jsonDecode(response.body);
-      return AnimeForumResponse.fromJson(jsonData);
-    } else {
-      throw Exception('Failed to load $category forum');
     }
   }
 

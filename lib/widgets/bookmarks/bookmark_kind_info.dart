@@ -13,7 +13,6 @@ Set<BookmarkKind> supportedBookmarkKinds(AccountType tracker) {
         BookmarkKind.manga,
         BookmarkKind.character,
         BookmarkKind.person,
-        BookmarkKind.forumTopic,
         BookmarkKind.user,
         BookmarkKind.club,
         BookmarkKind.news,
@@ -26,17 +25,6 @@ Set<BookmarkKind> supportedBookmarkKinds(AccountType tracker) {
         BookmarkKind.manga,
         BookmarkKind.character,
         BookmarkKind.person,
-        BookmarkKind.user,
-      };
-    case AccountType.kitsu:
-      return const {
-        BookmarkKind.anime,
-        BookmarkKind.manga,
-        BookmarkKind.user,
-      };
-    case AccountType.simkl:
-      return const {
-        BookmarkKind.anime,
         BookmarkKind.user,
       };
   }

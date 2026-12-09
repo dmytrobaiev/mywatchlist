@@ -156,7 +156,6 @@ class _StartupPicker extends StatelessWidget {
       StartupPage.home: s.Prefs_Startup_Home,
       StartupPage.explore: s.Prefs_Startup_Explore,
       StartupPage.userList: s.Prefs_Startup_List,
-      StartupPage.forum: s.Prefs_Startup_Forums,
       StartupPage.profile: s.Prefs_Startup_Profile,
       StartupPage.calendar: s.Prefs_Startup_Calendar,
       StartupPage.search: s.Prefs_Startup_Search,

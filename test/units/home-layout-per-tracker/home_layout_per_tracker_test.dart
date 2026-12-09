@@ -14,8 +14,6 @@ import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:mywatchlist/user/preferences/tracker_scope.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_home_sections.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_rows.dart';
-import 'package:mywatchlist/widgets/Simkl/simkl_home_plan.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/no_network.dart';
@@ -94,47 +92,6 @@ void main() {
       expect(actual, isNot(contains(SectionType.news)));
       expect(actual, isNot(contains(SectionType.features)));
       expect(actual, isNot(contains(SectionType.topDoujin)));
-      expect(actual, contains(SectionType.forum));
-      expect(actual, contains(SectionType.userList));
-    });
-
-    test('Kitsu matches kitsuSectionSupported exactly', () {
-      final expected = {
-        for (final t in SectionType.values)
-          if (kitsuSectionSupported(HomeSectionPreference(type: t))) t,
-      };
-      final actual = supportedHomeSectionsFor(AccountType.kitsu);
-      expect(actual.toSet(), expected);
-      expect(actual.length, expected.length);
-      expect(actual, isNot(contains(SectionType.friendsActivity)));
-      expect(actual, isNot(contains(SectionType.forum)));
-      expect(actual, isNot(contains(SectionType.features)));
-      expect(actual, isNot(contains(SectionType.suggested)));
-      expect(actual, contains(SectionType.news));
-      expect(actual, contains(SectionType.userList));
-    });
-
-    test('Simkl matches simklHomePlan handled sections exactly', () {
-      final handled = <SectionType>{};
-      for (final t in SectionType.values) {
-        if (t == SectionType.userList) {
-          handled.add(t);
-          continue;
-        }
-        final plan = simklHomePlan([HomeSectionPreference(type: t)]);
-        if (plan.any((b) => b.feed != null)) {
-          handled.add(t);
-        }
-      }
-      final actual = supportedHomeSectionsFor(AccountType.simkl);
-      expect(actual.toSet(), handled);
-      expect(actual.length, handled.length);
-      expect(actual, isNot(contains(SectionType.friendsActivity)));
-      expect(actual, isNot(contains(SectionType.forum)));
-      expect(actual, isNot(contains(SectionType.news)));
-      expect(actual, isNot(contains(SectionType.features)));
-      expect(actual, isNot(contains(SectionType.topManga)));
-      expect(actual, contains(SectionType.seasonNow));
       expect(actual, contains(SectionType.userList));
     });
   });
@@ -169,7 +126,7 @@ void main() {
       final anilistEdited = MalHomePreferences(
         sections: [
           HomeSectionPreference(type: SectionType.topPopular, enabled: false, itemCount: 25),
-          HomeSectionPreference(type: SectionType.forum, itemCount: 10),
+          HomeSectionPreference(type: SectionType.topScore, itemCount: 10),
           HomeSectionPreference(type: SectionType.userList, userCategory: 'manga'),
         ],
         tileSize: HomePageTileSize.xl,
@@ -195,7 +152,7 @@ void main() {
       expect(anilistLoaded.tileSize, HomePageTileSize.xl);
       expect(
         anilistLoaded.sections.map((s) => s.type),
-        [SectionType.topPopular, SectionType.forum, SectionType.userList],
+        [SectionType.topPopular, SectionType.topScore, SectionType.userList],
       );
       expect(anilistLoaded.sections[0].enabled, isFalse);
 
@@ -208,7 +165,7 @@ void main() {
       expect(anilistAfterMalEdit.tileSize, HomePageTileSize.xl);
       expect(
         anilistAfterMalEdit.sections.map((s) => s.type),
-        [SectionType.topPopular, SectionType.forum, SectionType.userList],
+        [SectionType.topPopular, SectionType.topScore, SectionType.userList],
       );
     });
 
@@ -218,7 +175,7 @@ void main() {
         tileSize: HomePageTileSize.xs,
       );
       final customAnilist = MalHomePreferences(
-        sections: [HomeSectionPreference(type: SectionType.forum, itemCount: 10)],
+        sections: [HomeSectionPreference(type: SectionType.topScore, itemCount: 10)],
         tileSize: HomePageTileSize.xl,
       );
       await customMal.save(tracker: AccountType.myanimelist);
@@ -237,19 +194,19 @@ void main() {
     });
 
     test('load() and save() default to UserManager.instance.currentTracker', () async {
-      await UserManager.instance.setCurrentTracker(AccountType.kitsu);
-      final kitsuPrefs = MalHomePreferences(
+      await UserManager.instance.setCurrentTracker(AccountType.anilist);
+      final anilistPrefs = MalHomePreferences(
         sections: [
-          HomeSectionPreference(type: SectionType.news, itemCount: 10),
-          HomeSectionPreference(type: SectionType.topDoujin, itemCount: 15),
+          HomeSectionPreference(type: SectionType.topScore, itemCount: 10),
+          HomeSectionPreference(type: SectionType.topManhwa, itemCount: 15),
         ],
         tileSize: HomePageTileSize.s,
       );
-      await kitsuPrefs.save();
+      await anilistPrefs.save();
 
-      final loadedKitsu = await MalHomePreferences.load();
-      expect(loadedKitsu.tileSize, HomePageTileSize.s);
-      expect(loadedKitsu.sections.map((s) => s.type), [SectionType.news, SectionType.topDoujin]);
+      final loadedAni = await MalHomePreferences.load();
+      expect(loadedAni.tileSize, HomePageTileSize.s);
+      expect(loadedAni.sections.map((s) => s.type), [SectionType.topScore, SectionType.topManhwa]);
 
       // MAL still has its defaults (untouched).
       final loadedMal = await MalHomePreferences.load(tracker: AccountType.myanimelist);
@@ -288,16 +245,9 @@ void main() {
         );
       }
 
-      // Modifying AniList must not affect MAL, Kitsu, or Simkl.
+      // Modifying AniList must not affect MAL.
       anilist.tileSize = HomePageTileSize.xl;
       await anilist.save(tracker: AccountType.anilist);
-
-      final kitsu = await MalHomePreferences.load(tracker: AccountType.kitsu);
-      expect(kitsu.tileSize, HomePageTileSize.s);
-      expect(kitsu.sections.map((s) => s.type), [SectionType.topScore, SectionType.seasonNow]);
-
-      final simkl = await MalHomePreferences.load(tracker: AccountType.simkl);
-      expect(simkl.tileSize, HomePageTileSize.s);
 
       // MAL gets its migrated legacy layout plus one-time friendsActivity insertion.
       final mal = await MalHomePreferences.load(tracker: AccountType.myanimelist);
@@ -315,7 +265,7 @@ void main() {
 
     test('migration preserves pre-existing v2 keys and handles corrupt legacy JSON', () async {
       final existingAnilist = MalHomePreferences(
-        sections: [HomeSectionPreference(type: SectionType.forum, itemCount: 10)],
+        sections: [HomeSectionPreference(type: SectionType.topPopular, itemCount: 10)],
         tileSize: HomePageTileSize.xl,
       );
       final legacy = MalHomePreferences(
@@ -329,21 +279,21 @@ void main() {
 
       final anilist = await MalHomePreferences.load(tracker: AccountType.anilist);
       expect(anilist.tileSize, HomePageTileSize.xl);
-      expect(anilist.sections.map((s) => s.type), [SectionType.forum]);
+      expect(anilist.sections.map((s) => s.type), [SectionType.topPopular]);
 
-      final kitsu = await MalHomePreferences.load(tracker: AccountType.kitsu);
-      expect(kitsu.tileSize, HomePageTileSize.xs);
-      expect(kitsu.sections.map((s) => s.type), [SectionType.topScore]);
+      final mal = await MalHomePreferences.load(tracker: AccountType.myanimelist);
+      expect(mal.tileSize, HomePageTileSize.xs);
+      expect(mal.sections.map((s) => s.type), contains(SectionType.topScore));
 
       // Corrupt legacy blob falls back to defaults without throwing.
       SharedPreferences.setMockInitialValues({
         MalHomePreferences.legacyPrefsKey: '{not valid json',
       });
-      final fallback = await MalHomePreferences.load(tracker: AccountType.simkl);
+      final fallback = await MalHomePreferences.load(tracker: AccountType.anilist);
       expect(fallback.tileSize, HomePageTileSize.l);
       expect(
         fallback.sections.map((s) => s.type),
-        MalHomePreferences.defaultsFor(AccountType.simkl).sections.map((s) => s.type),
+        MalHomePreferences.defaultsFor(AccountType.anilist).sections.map((s) => s.type),
       );
     });
   });
@@ -397,12 +347,12 @@ void main() {
 
     test('rapid tracker switching drops stale async loads via epoch check', () async {
       final anilistCompleter = Completer<MalHomePreferences>();
-      final kitsuCompleter = Completer<MalHomePreferences>();
+      final malCompleter = Completer<MalHomePreferences>();
 
       final bloc = HomePreferencesBloc(
         loader: (tracker) {
           if (tracker == AccountType.anilist) return anilistCompleter.future;
-          if (tracker == AccountType.kitsu) return kitsuCompleter.future;
+          if (tracker == AccountType.myanimelist) return malCompleter.future;
           return Future.value(MalHomePreferences.defaultsFor(tracker));
         },
       );
@@ -412,13 +362,13 @@ void main() {
       final sub = bloc.stream.listen(emitted.add);
       addTearDown(sub.cancel);
 
-      // Rapidly switch AniList -> Kitsu before AniList finishes loading.
+      // Rapidly switch AniList -> MAL before AniList finishes loading.
       bloc.add(SwitchHomeTrackerEvent(AccountType.anilist));
-      bloc.add(SwitchHomeTrackerEvent(AccountType.kitsu));
+      bloc.add(SwitchHomeTrackerEvent(AccountType.myanimelist));
       await Future<void>.delayed(Duration.zero);
 
-      // Kitsu completes first.
-      kitsuCompleter.complete(
+      // MAL completes first.
+      malCompleter.complete(
         MalHomePreferences(
           sections: [HomeSectionPreference(type: SectionType.topDoujin)],
           tileSize: HomePageTileSize.xs,
@@ -426,20 +376,20 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
 
-      expect(bloc.state.tracker, AccountType.kitsu);
+      expect(bloc.state.tracker, AccountType.myanimelist);
       expect(bloc.state.isLoading, isFalse);
       expect(bloc.state.preferences.tileSize, HomePageTileSize.xs);
 
-      // Stale AniList completes AFTER Kitsu: must be ignored!
+      // Stale AniList completes AFTER MAL: must be ignored!
       anilistCompleter.complete(
         MalHomePreferences(
-          sections: [HomeSectionPreference(type: SectionType.forum)],
+          sections: [HomeSectionPreference(type: SectionType.topScore)],
           tileSize: HomePageTileSize.xl,
         ),
       );
       await Future<void>.delayed(Duration.zero);
 
-      expect(bloc.state.tracker, AccountType.kitsu);
+      expect(bloc.state.tracker, AccountType.myanimelist);
       expect(bloc.state.preferences.tileSize, HomePageTileSize.xs);
       expect(bloc.state.preferences.sections.map((s) => s.type), [SectionType.topDoujin]);
       expect(
@@ -453,7 +403,7 @@ void main() {
       await bloc.close();
 
       // Switching trackers after close must not throw.
-      await UserManager.instance.setCurrentTracker(AccountType.simkl);
+      await UserManager.instance.setCurrentTracker(AccountType.myanimelist);
       await UserManager.instance.setCurrentTracker(AccountType.anilist);
       expect(bloc.isClosed, isTrue);
     });
@@ -515,7 +465,6 @@ void main() {
 
       final malTypes = await openPickerTypesFor(AccountType.myanimelist);
       expect(malTypes, contains(SectionType.friendsActivity));
-      expect(malTypes, contains(SectionType.forum));
       expect(malTypes, contains(SectionType.news));
       expect(malTypes, contains(SectionType.features));
 
@@ -523,23 +472,7 @@ void main() {
       expect(anilistTypes, isNot(contains(SectionType.friendsActivity)));
       expect(anilistTypes, isNot(contains(SectionType.news)));
       expect(anilistTypes, isNot(contains(SectionType.features)));
-      expect(anilistTypes, contains(SectionType.forum));
-
-      final kitsuTypes = await openPickerTypesFor(AccountType.kitsu);
-      expect(kitsuTypes, isNot(contains(SectionType.friendsActivity)));
-      expect(kitsuTypes, isNot(contains(SectionType.forum)));
-      expect(kitsuTypes, isNot(contains(SectionType.features)));
-      expect(kitsuTypes, isNot(contains(SectionType.suggested)));
-      expect(kitsuTypes, contains(SectionType.news));
-
-      final simklTypes = await openPickerTypesFor(AccountType.simkl);
-      expect(simklTypes, isNot(contains(SectionType.friendsActivity)));
-      expect(simklTypes, isNot(contains(SectionType.forum)));
-      expect(simklTypes, isNot(contains(SectionType.news)));
-      expect(simklTypes, isNot(contains(SectionType.features)));
-      expect(simklTypes, isNot(contains(SectionType.topManga)));
-      expect(simklTypes, contains(SectionType.seasonNow));
-      expect(simklTypes, contains(SectionType.userList));
+      expect(anilistTypes, contains(SectionType.userList));
     });
 
     testWidgets(
@@ -634,7 +567,7 @@ void main() {
         ],
         tileSize: HomePageTileSize.xs,
       );
-      final customSimkl = MalHomePreferences(
+      final customAni = MalHomePreferences(
         sections: [
           HomeSectionPreference(type: SectionType.topScore, itemCount: 20),
           HomeSectionPreference(type: SectionType.userList, itemCount: 10),
@@ -642,29 +575,29 @@ void main() {
         tileSize: HomePageTileSize.xl,
       );
       await customMal.save(tracker: AccountType.myanimelist);
-      await customSimkl.save(tracker: AccountType.simkl);
+      await customAni.save(tracker: AccountType.anilist);
 
-      await UserManager.instance.setCurrentTracker(AccountType.simkl);
+      await UserManager.instance.setCurrentTracker(AccountType.anilist);
       final bloc = HomePreferencesBloc();
       addTearDown(bloc.close);
       bloc.add(LoadHomePreferencesEvent());
       await bloc.stream.firstWhere((s) => !s.isLoading);
 
       await _pumpApp(tester, const HomeSettingsPage(), bloc: bloc);
-      expect(find.text('Home layout — Simkl'), findsOneWidget);
+      expect(find.text('Home layout — AniList'), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.restore));
       await tester.pumpAndSettle();
-      expect(find.text('Reset Simkl home layout?'), findsOneWidget);
+      expect(find.text('Reset AniList home layout?'), findsOneWidget);
 
       await tester.tap(find.text(S.current.Hw_Set_Reset_Action));
       await tester.pumpAndSettle();
 
-      final simklAfter = await MalHomePreferences.load(tracker: AccountType.simkl);
-      expect(simklAfter.tileSize, HomePageTileSize.l);
+      final aniAfter = await MalHomePreferences.load(tracker: AccountType.anilist);
+      expect(aniAfter.tileSize, HomePageTileSize.l);
       expect(
-        simklAfter.sections.map((s) => s.type),
-        MalHomePreferences.defaultsFor(AccountType.simkl).sections.map((s) => s.type),
+        aniAfter.sections.map((s) => s.type),
+        MalHomePreferences.defaultsFor(AccountType.anilist).sections.map((s) => s.type),
       );
 
       final malAfter = await MalHomePreferences.load(tracker: AccountType.myanimelist);

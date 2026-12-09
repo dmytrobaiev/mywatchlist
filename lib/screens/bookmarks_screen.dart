@@ -146,10 +146,7 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
 
   String _emptyBodyFor(AccountType tracker) {
     switch (tracker) {
-      case AccountType.simkl:
-        return S.current.Bpt_Empty_Body_Anime;
       case AccountType.anilist:
-      case AccountType.kitsu:
         return S.current.Bpt_Empty_Body_Media;
       case AccountType.myanimelist:
       case AccountType.none:

@@ -16,7 +16,6 @@ import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/services/notifications/mal_hub.dart';
 import 'package:mywatchlist/services/notifications/mal_hub_poller.dart';
 import 'package:mywatchlist/services/notifications/notification_service.dart';
-import 'package:mywatchlist/pages/side_bar.dart' show SidebarMenuItem;
 import 'package:mywatchlist/user/base_user.dart' show AuthStatus;
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
@@ -101,7 +100,7 @@ void main() {
     MalMessagesApi.unread.value = 0;
   });
 
-  group('bell and sidebar entries', () {
+  group('bell', () {
     testWidgets('the bell shows the unread count of the hub', (tester) async {
       await tester.pumpWidget(_app(const MalNotificationsBell()));
       expect(find.text('4'), findsNothing);
@@ -111,23 +110,6 @@ void main() {
       MalNotificationsHub.instance.unread.value = 120;
       await tester.pump();
       expect(find.text('99+'), findsOneWidget);
-    });
-
-    testWidgets('the sidebar entries carry the notification and message counts', (tester) async {
-      late SidebarMenuItem notifications;
-      late SidebarMenuItem messages;
-      await tester.pumpWidget(_app(Builder(builder: (context) {
-        notifications = malNotificationsSidebarItem(context);
-        messages = malMessagesSidebarItem(context);
-        return Column(children: [notifications.trailing!, messages.trailing!]);
-      })));
-      MalNotificationsHub.instance.unread.value = 2;
-      MalMessagesApi.unread.value = 7;
-      await tester.pump();
-      expect(find.text('2'), findsOneWidget);
-      expect(find.text('7'), findsOneWidget);
-      expect(notifications.title, S.current.Mn_Title);
-      expect(messages.title, S.current.Pm_Title);
     });
   });
 

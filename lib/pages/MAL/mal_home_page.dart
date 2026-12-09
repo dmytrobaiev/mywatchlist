@@ -238,7 +238,7 @@ class _MalHomePageState extends State<MalHomePage> {
           refresh: _refresh,
         );
       case SectionType.forum:
-        return HomeForumSection(section: section, refresh: _refresh);
+        return const SizedBox.shrink();
       case SectionType.friendsActivity:
         return FriendsActivityRow(section: section, refresh: _refresh);
       case SectionType.seasonNow:

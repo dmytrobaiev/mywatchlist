@@ -81,8 +81,6 @@ abstract final class NotificationPlanner {
     final base = switch (tracker) {
       AccountType.myanimelist => 0,
       AccountType.anilist => 0x08000000,
-      AccountType.kitsu => 0x10000000,
-      AccountType.simkl => 0x18000000,
       AccountType.none => 0,
     };
     final local = (trackerId & 0x00FFFFFF) * slotsPerAnime + slot;
@@ -165,7 +163,7 @@ abstract final class NotificationPlanner {
 
   /// Plans airing reminders across all connected trackers whose airing switch is on,
   /// deduplicating the same anime across trackers (preferring [activeTracker] when present,
-  /// otherwise MAL -> AniList -> Kitsu -> Simkl) and emitting tracker-tagged
+  /// otherwise MAL -> AniList) and emitting tracker-tagged
   /// [NotificationPayload] strings.
   static List<PlannedNotification> planMultiTracker({
     required List<TrackerAiringCandidate> candidates,
@@ -189,9 +187,7 @@ abstract final class NotificationPlanner {
       return switch (tracker) {
         AccountType.myanimelist => 1,
         AccountType.anilist => 2,
-        AccountType.kitsu => 3,
-        AccountType.simkl => 4,
-        AccountType.none => 5,
+        AccountType.none => 3,
       };
     }
 

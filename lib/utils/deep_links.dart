@@ -9,13 +9,10 @@ import 'package:mywatchlist/screens/MAL/character_screen.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/MAL/featured_screen.dart';
 import 'package:mywatchlist/screens/forum/club_screen.dart';
-import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
-import 'package:mywatchlist/screens/forum/forum_topics_screen.dart';
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart';
 import 'package:mywatchlist/screens/user_profile/user_profile_screen.dart';
 import 'package:mywatchlist/services/api/MAL/models/club/club_html.dart';
-import 'package:mywatchlist/services/api/MAL/models/forum/forum_topics_data.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 
@@ -132,8 +129,6 @@ abstract final class DeepLinks {
         if (name.isEmpty) return null;
         // Profile links are MyAnimeList usernames whatever tracker is signed in.
         return UserProfileScreen(username: name);
-      case 'forum':
-        return _forum(link);
       case 'clubs.php':
         final id = int.tryParse(link.query['cid'] ?? '');
         if (id == null || id <= 0) return null;
@@ -188,16 +183,6 @@ abstract final class DeepLinks {
     for (final season in SeasonType.values) {
       if (season.name.toLowerCase() == value.toLowerCase()) return season;
     }
-    return null;
-  }
-
-  static Widget? _forum(MalLink link) {
-    final topic = int.tryParse(link.query['topicid'] ?? '');
-    if (topic != null && topic > 0) return ForumPostsScreen(topic: ForumTopicsData(id: topic));
-    final board = int.tryParse(link.query['board'] ?? '');
-    if (board != null && board > 0) return ForumTopicsScreen(boardId: board);
-    final sub = int.tryParse(link.query['subboard'] ?? '');
-    if (sub != null && sub > 0) return ForumTopicsScreen(subBoardId: sub);
     return null;
   }
 }

@@ -86,7 +86,6 @@
       }
     }
   },
-  "Sync_Simkl_Limited": "Simkl keeps the status and the score only.",
   "Sync_Remove_Title": "Remove from list",
   "Sync_Remove_Message": "Remove this entry from {tracker}?",
   "@Sync_Remove_Message": {

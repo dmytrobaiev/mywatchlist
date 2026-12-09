@@ -31,7 +31,7 @@ void main() {
     for (final path in ['/anime', '/manga', '/character', '/people', '/profile', '/forum', '/clubs.php', '/featured', '/news']) {
       expect(filter, contains('android:pathPrefix="$path"'));
     }
-    for (final host in ['myanimelist-callback', 'anilist-callback', 'simkl-callback']) {
+    for (final host in ['myanimelist-callback', 'anilist-callback']) {
       expect(manifest, contains('android:host="$host"'));
     }
   });

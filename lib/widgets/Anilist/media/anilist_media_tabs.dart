@@ -2,11 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_forum_page.dart' show AnilistForumPage;
 import 'package:mywatchlist/services/api/Anilist/anilist_media_detail.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart' show AnilistRecommendationVote;
 import 'package:mywatchlist/utils/app_routes.dart';
-import 'package:mywatchlist/widgets/Anilist/anilist_thread_tile.dart';
 import 'package:mywatchlist/widgets/Anilist/media/anilist_media_cards.dart';
 import 'package:mywatchlist/widgets/Anilist/media/anilist_media_format.dart';
 import 'package:mywatchlist/widgets/Anilist/media/anilist_media_header.dart' show openAnilistRanking;
@@ -512,17 +510,6 @@ class AnilistSocialTab extends StatelessWidget {
                 onTap: () => openAnilistUser(context, f.user.name),
               ),
         ],
-        AnilistSectionTitle(
-          s.Amp_Forum_Threads,
-          trailing: TextButton(
-            onPressed: () => AppRoutes.push<void>(
-              context,
-              AnilistForumPage(mediaId: d.id, standalone: true),
-            ),
-            child: Text(s.Amp_All_Threads),
-          ),
-        ),
-        for (final t in d.threads) AnilistThreadTile(thread: t),
         ListTile(
           leading: const Icon(Icons.dynamic_feed_outlined),
           title: Text(s.Als_Activity),

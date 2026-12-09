@@ -1,32 +1,29 @@
 import 'dart:async' show unawaited;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/mal_web/notifications_screen.dart' show MalNotificationsScreen;
 import 'package:mywatchlist/services/notifications/mal_hub.dart' show MalNotificationsHub;
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
-import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_bell.dart';
-import 'package:mywatchlist/widgets/common/avatar_widget.dart';
-import 'package:mywatchlist/widgets/home/account_switcher_sheet.dart';
 import 'package:mywatchlist/widgets/mal_web/notification_tiles.dart' show MalNotificationsBell;
 
-/// The header of the home tabs: logo (or [titleWidget]), the shortcut buttons and the account
-/// avatar.
+/// The header of the home tabs: logo (or [titleWidget]) and the shortcut buttons.
 ///
-/// Every button works without a callback: search, bookmarks, calendar and settings open their
-/// screen through [AppRoutes]; pass an `on…Tap` only to do something else. The avatar opens the
-/// sidebar of the home shell; a long press (or the small switch badge) opens the account
-/// switcher as a bottom sheet.
+/// Search now lives on its own bottom navigation tab, so [showSearch] defaults
+/// to `false`. Account switching lives on the right-most Profile tab long-press
+/// menu (the sidebar and top-right avatar have been removed).
 class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
-  /// Called after another account became active from the switcher sheet.
+  /// Kept for source compatibility with callers; unused now that the top-right
+  /// account avatar has been removed.
   final VoidCallback? onUiChange;
   final Widget? titleWidget;
   final String? title;
+
+  /// Kept for source compatibility; top-right avatar is no longer shown.
   final bool showAvatar;
   final bool showSearch;
   final bool showBookmarks;
@@ -36,8 +33,7 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
   /// Settings sit before the bell (My List) instead of at the end (home).
   final bool settingsBeforeNotifications;
 
-  /// The active tracker's notification bell (MyAnimeList and AniList; hidden for trackers
-  /// without an inbox).
+  /// The active tracker's notification bell (MyAnimeList and AniList).
   final bool showNotifications;
   final bool transparent;
   final Color? backgroundColor;
@@ -51,8 +47,8 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
     this.onUiChange,
     this.titleWidget,
     this.title,
-    this.showAvatar = true,
-    this.showSearch = true,
+    this.showAvatar = false,
+    this.showSearch = false,
     this.showBookmarks = true,
     this.showCalendar = true,
     this.showSettings = false,
@@ -93,10 +89,6 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
                   ),
                 ),
                 _buildActionButtons(context, theme),
-                if (showAvatar) ...[
-                  const SizedBox(width: 12),
-                  _AccountAvatar(onUiChange: onUiChange),
-                ],
               ],
             ),
           ),
@@ -127,7 +119,6 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
       tooltip: s.Hw_Settings,
       onTap: onSettingsTap ?? () => unawaited(AppRoutes.openSettings(context)),
     );
-    // Plain icons like DailyAL's header (no container behind them).
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -150,7 +141,6 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
             onTap: onCalendarTap ?? () => unawaited(AppRoutes.openCalendar(context)),
           ),
         if (showSettings && settingsBeforeNotifications) settings,
-        // Active tracker's notification bell (MAL hub or AniList inbox; none for Kitsu/Simkl).
         if (showNotifications)
           BlocSelector<AccountBloc, AccountState, AccountType>(
             selector: (state) =>
@@ -158,8 +148,7 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
             builder: (context, tracker) => switch (tracker) {
               AccountType.myanimelist => const MalBellWithLabel(),
               AccountType.anilist => const _AnilistBell(),
-              AccountType.kitsu || AccountType.simkl || AccountType.none =>
-                const SizedBox.shrink(),
+              AccountType.none => const SizedBox.shrink(),
             },
           ),
         if (showSettings && !settingsBeforeNotifications) settings,
@@ -175,7 +164,6 @@ class _AnilistBell extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return IconButtonTheme(
-      // Matches the size and density of the neighbouring app bar buttons.
       data: IconButtonThemeData(
         style: IconButton.styleFrom(
           iconSize: 20,
@@ -208,84 +196,6 @@ class _BarButton extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       constraints: const BoxConstraints.tightFor(width: 44, height: 40),
       padding: EdgeInsets.zero,
-    );
-  }
-}
-
-/// The account avatar: a tap opens the sidebar, a long press the account switcher sheet. The
-/// ring takes the colour of the active tracker; the badge shows that the account can be switched.
-class _AccountAvatar extends StatelessWidget {
-  final VoidCallback? onUiChange;
-
-  const _AccountAvatar({this.onUiChange});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return BlocSelector<AccountBloc, AccountState, ({AccountType type, String? image})>(
-      selector: (state) => state is AccountLoaded
-          ? (type: state.selectedAccountType, image: state.profileImageUrl)
-          : (type: AccountType.none, image: null),
-      builder: (context, account) {
-        final ring = TrackerInfo.of(account.type)?.color ?? scheme.outline;
-        void openSwitcher() =>
-            unawaited(showAccountSwitcherSheet(context, onSwitched: onUiChange));
-        return Semantics(
-          button: true,
-          label: S.current.Hw_Menu_Tooltip,
-          onTap: () => AppRoutes.openSidebar(context),
-          onLongPress: openSwitcher,
-          customSemanticsActions: {
-            CustomSemanticsAction(label: S.current.Hw_Switch_Account): openSwitcher,
-          },
-          child: Tooltip(
-            message: S.current.Hw_Account_Tooltip,
-            excludeFromSemantics: true,
-            child: SizedBox(
-              width: 42,
-              height: 42,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  ExcludeSemantics(
-                    child: AvatarWidget(
-                      url: account.image,
-                      isNetworkImage: account.image != null,
-                      height: 36,
-                      width: 36,
-                      borderColor: ring,
-                      borderWidth: 2,
-                      onTap: () => AppRoutes.openSidebar(context),
-                      onLongPress: openSwitcher,
-                    ),
-                  ),
-                  PositionedDirectional(
-                    end: -2,
-                    bottom: -2,
-                    child: IgnorePointer(
-                      child: ExcludeSemantics(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: scheme.surface, width: 1.5),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(2),
-                            child: Icon(Icons.swap_horiz_rounded,
-                                size: 12, color: scheme.onSurface),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

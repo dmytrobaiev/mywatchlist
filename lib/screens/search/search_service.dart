@@ -14,9 +14,7 @@ import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
-import 'package:mywatchlist/services/api/MAL/mal_forum_api.dart';
 import 'package:mywatchlist/services/api/MAL/models/all_search_result.dart';
-import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
 import 'package:mywatchlist/services/api/MAL/models/mal_user_search.dart';
 import 'package:mywatchlist/services/api/MAL/models/search_result.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_news_featured.dart';
@@ -50,7 +48,6 @@ class SearchPage {
   /// Anime, manga, characters and people.
   List<Anime> media = [];
   AllSearchResult? all;
-  List<ForumTopicsData> forum = [];
   List<MalUserNode> users = [];
   List<Map<String, dynamic>> clubs = [];
   List<AnimeNewsOrFeaturedItem> articles = [];
@@ -71,7 +68,6 @@ class SearchPage {
   int _jikanPage = 1;
   int _malPage = 1;
   int _userOffset = 0;
-  int _forumOffset = 0;
   int _clubPage = 1;
   int _stackPage = 1;
   int _articlePage = 1;
@@ -82,8 +78,6 @@ class SearchPage {
     switch (category) {
       case SearchCategory.all:
         return all != null && all!.categories.values.any((l) => l.isNotEmpty);
-      case SearchCategory.forum:
-        return forum.isNotEmpty;
       case SearchCategory.user:
         return users.isNotEmpty || foundUser != null;
       case SearchCategory.club:
@@ -200,7 +194,6 @@ class SearchService {
   static const int mediaPageSize = 30;
   static const int jikanPageSize = 25;
   static const int _userPageSize = 24;
-  static const int _forumPageSize = 30;
   static const int _stackPageSize = 10;
 
   Future<SearchPage> search(SearchRequest request) => _search(request).timeout(searchBudget);
@@ -225,8 +218,6 @@ class SearchService {
       case SearchCategory.character:
       case SearchCategory.person:
         await _people(page, query);
-      case SearchCategory.forum:
-        await _forum(page, query, filters);
       case SearchCategory.user:
         await _users(page, query, filters);
       case SearchCategory.club:
@@ -244,11 +235,6 @@ class SearchService {
     final query = request.query.trim();
     final filters = request.filters.forCategory(page.category);
     switch (page.category) {
-      case SearchCategory.forum:
-        page._forumOffset += _forumPageSize;
-        final result = await _forumTopics(query, filters, page._forumOffset);
-        page.forum.addAll(result);
-        page.hasMore = result.length >= _forumPageSize;
       case SearchCategory.user:
         page._userOffset += _userPageSize;
         final result = await _userPage(query, filters, page._userOffset);
@@ -629,27 +615,6 @@ class SearchService {
       ],
       hasMore: result.hasNextPage,
     );
-  }
-
-  // --- Forum --------------------------------------------------------------------------------
-
-  Future<void> _forum(SearchPage page, String query, SearchFilters filters) async {
-    page._forumOffset = 0;
-    page.forum = await _forumTopics(query, filters, 0);
-    page.hasMore = page.forum.length >= _forumPageSize;
-  }
-
-  Future<List<ForumTopicsData>> _forumTopics(String query, SearchFilters filters, int offset) async {
-    final result = await MalForumApi().getForumTopics(
-      q: query.isEmpty ? null : query,
-      boardId: filters.integer(FilterKey.boardId),
-      subboardId: filters.integer(FilterKey.subboardId),
-      topicUserName: filters.text(FilterKey.topicUser),
-      userName: filters.text(FilterKey.user),
-      limit: _forumPageSize,
-      offset: offset,
-    );
-    return result?.data ?? [];
   }
 
   // --- Users ---------------------------------------------------------------------------------

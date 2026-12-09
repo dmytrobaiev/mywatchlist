@@ -6,6 +6,7 @@ import 'package:shelf/shelf.dart';
 
 import '../cache/cache_manager.dart';
 import '../client/http_connect.dart';
+import '../services/animeschedule_client.dart';
 import '../services/helpers.dart';
 import 'environment.dart';
 
@@ -663,17 +664,22 @@ class HandlerCore {
 
   /// Anime schedules.
   ///
-  /// Default source is LiveChart.me (DailyAL behaviour): `season`
-  /// (`winter|spring|summer|fall`, current one by default), `year` and
-  /// `type` (`all`, `tv`, …) give a list of `LiveChartEpisode`.
-  /// `source=jikan` keeps the former Jikan `/schedules` proxy.
+  /// Default source is AnimeSchedule.net API v3 (with automatic AniList GraphQL
+  /// fallback on 429, error, or missing token). `source=livechart` keeps the
+  /// LiveChart.me scraper as a one-line revert, and `source=jikan` keeps the
+  /// former Jikan `/schedules` proxy.
   Future<Map<String, dynamic>> _handleSchedules(
       PathMatcher path, Uri uri, Map<String, String> params) async {
-    final source = queryParams<String>(uri, 'source', 'livechart')!;
-    if (source != 'livechart' && source != 'jikan') {
+    final source = queryParams<String>(uri, 'source', 'animeschedule')!;
+    if (source != 'animeschedule' && source != 'livechart' && source != 'jikan') {
       throw _missing('source');
     }
     final rawType = queryParams<String>(uri, 'type');
+
+    if (source == 'animeschedule') {
+      final result = await AnimeScheduleClient.fetchWeeklySchedule();
+      return {'url': uri.path, 'data': result, 'fromCache': false};
+    }
 
     if (source == 'jikan') {
       var jikanPath = 'schedules';

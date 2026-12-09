@@ -4,13 +4,12 @@ import 'package:equatable/equatable.dart';
 import 'package:mwl_commons/mwl_commons.dart' show LinkType;
 import 'package:mywatchlist/constants/constants.dart' show DisplayType, TitleLang;
 import 'package:mywatchlist/user/preferences/json_read.dart';
-import 'package:mywatchlist/user/preferences/sidebar_preferences.dart';
 
 /// Page shown when the app opens (DAL `startUpPageMobile` / `startUpPageTablet`).
 ///
 /// The app shell maps each value to its own destination and falls back to [home] when a
 /// destination does not exist on the current layout or tracker.
-enum StartupPage { home, explore, userList, forum, profile, calendar, search }
+enum StartupPage { home, search, userList, explore, profile, calendar }
 
 /// Number of list statuses drawn in the stats chart (watching, completed, on hold, dropped,
 /// plan to watch), in that order.
@@ -42,9 +41,6 @@ class GeneralPreferences extends Equatable {
   /// Show the priority of each entry in the user list.
   final bool showPriority;
   final bool autoTranslateSynopsis;
-
-  /// Home page quote widget shows only the last quote.
-  final bool showOnlyLastQuote;
 
   /// Set the start date when an entry moves to watching/reading and the finish date when it
   /// moves to completed.
@@ -84,9 +80,6 @@ class GeneralPreferences extends Equatable {
   final int dubIconStyle;
   final int dubMinSourceCount;
 
-  /// Order and visibility of "My space" items in the app sidebar.
-  final List<SidebarItemPreference> sidebarItems;
-
   /// Whether `#...` special tag suggestions appear while typing in Search.
   final bool showTagSuggestions;
 
@@ -99,7 +92,6 @@ class GeneralPreferences extends Equatable {
     this.keepPagesInMemory = false,
     this.showPriority = false,
     this.autoTranslateSynopsis = false,
-    this.showOnlyLastQuote = true,
     this.autoAddStartEndDate = true,
     this.showAiringInfo = false,
     this.statsBreakdownChart = false,
@@ -120,7 +112,6 @@ class GeneralPreferences extends Equatable {
     this.dubLanguage = 'english',
     this.dubIconStyle = 0,
     this.dubMinSourceCount = 1,
-    this.sidebarItems = defaultSidebarItems,
     this.showTagSuggestions = false,
   });
 
@@ -140,7 +131,6 @@ class GeneralPreferences extends Equatable {
     bool? keepPagesInMemory,
     bool? showPriority,
     bool? autoTranslateSynopsis,
-    bool? showOnlyLastQuote,
     bool? autoAddStartEndDate,
     bool? showAiringInfo,
     List<int>? statsChartColors,
@@ -155,7 +145,6 @@ class GeneralPreferences extends Equatable {
     String? dubLanguage,
     int? dubIconStyle,
     int? dubMinSourceCount,
-    List<SidebarItemPreference>? sidebarItems,
     bool? showTagSuggestions,
   }) {
     return GeneralPreferences(
@@ -167,7 +156,6 @@ class GeneralPreferences extends Equatable {
       keepPagesInMemory: keepPagesInMemory ?? this.keepPagesInMemory,
       showPriority: showPriority ?? this.showPriority,
       autoTranslateSynopsis: autoTranslateSynopsis ?? this.autoTranslateSynopsis,
-      showOnlyLastQuote: showOnlyLastQuote ?? this.showOnlyLastQuote,
       autoAddStartEndDate: autoAddStartEndDate ?? this.autoAddStartEndDate,
       showAiringInfo: showAiringInfo ?? this.showAiringInfo,
       statsBreakdownChart: statsBreakdownChart ?? this.statsBreakdownChart,
@@ -184,9 +172,6 @@ class GeneralPreferences extends Equatable {
       dubLanguage: dubLanguage ?? this.dubLanguage,
       dubIconStyle: dubIconStyle ?? this.dubIconStyle,
       dubMinSourceCount: dubMinSourceCount ?? this.dubMinSourceCount,
-      sidebarItems: sidebarItems != null
-          ? normalizeSidebarItems(sidebarItems)
-          : this.sidebarItems,
       showTagSuggestions: showTagSuggestions ?? this.showTagSuggestions,
     );
   }
@@ -208,7 +193,6 @@ class GeneralPreferences extends Equatable {
         'keepPagesInMemory': keepPagesInMemory,
         'showPriority': showPriority,
         'autoTranslateSynopsis': autoTranslateSynopsis,
-        'showOnlyLastQuote': showOnlyLastQuote,
         'autoAddStartEndDate': autoAddStartEndDate,
         'showAiringInfo': showAiringInfo,
         'statsChartColors': statsChartColors,
@@ -223,7 +207,6 @@ class GeneralPreferences extends Equatable {
         'dubLanguage': dubLanguage,
         'dubIconStyle': dubIconStyle,
         'dubMinSourceCount': dubMinSourceCount,
-        'sidebarItems': encodeSidebarItems(sidebarItems),
         'showTagSuggestions': showTagSuggestions,
       };
 
@@ -238,7 +221,6 @@ class GeneralPreferences extends Equatable {
       keepPagesInMemory: readBool(json, 'keepPagesInMemory', d.keepPagesInMemory),
       showPriority: readBool(json, 'showPriority', d.showPriority),
       autoTranslateSynopsis: readBool(json, 'autoTranslateSynopsis', d.autoTranslateSynopsis),
-      showOnlyLastQuote: readBool(json, 'showOnlyLastQuote', d.showOnlyLastQuote),
       autoAddStartEndDate: readBool(json, 'autoAddStartEndDate', d.autoAddStartEndDate),
       showAiringInfo: readBool(json, 'showAiringInfo', d.showAiringInfo),
       statsBreakdownChart: readBool(json, 'statsBreakdownChart', d.statsBreakdownChart),
@@ -256,7 +238,6 @@ class GeneralPreferences extends Equatable {
       dubLanguage: readString(json, 'dubLanguage', d.dubLanguage),
       dubIconStyle: readInt(json, 'dubIconStyle', d.dubIconStyle),
       dubMinSourceCount: readInt(json, 'dubMinSourceCount', d.dubMinSourceCount),
-      sidebarItems: decodeSidebarItems(json['sidebarItems']),
       showTagSuggestions: readBool(json, 'showTagSuggestions', d.showTagSuggestions),
     );
   }
@@ -277,7 +258,6 @@ class GeneralPreferences extends Equatable {
         keepPagesInMemory,
         showPriority,
         autoTranslateSynopsis,
-        showOnlyLastQuote,
         autoAddStartEndDate,
         showAiringInfo,
         statsChartColors,
@@ -292,7 +272,6 @@ class GeneralPreferences extends Equatable {
         dubLanguage,
         dubIconStyle,
         dubMinSourceCount,
-        sidebarItems,
         showTagSuggestions,
       ];
 }

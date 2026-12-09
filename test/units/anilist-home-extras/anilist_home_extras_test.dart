@@ -174,14 +174,12 @@ void main() {
         section(SectionType.suggested),
         section(SectionType.news),
         section(SectionType.topScore),
-        section(SectionType.forum),
       ];
       final out = AnilistHomePlan.of(sections, signedIn: false);
       expect(out.sections.map((s) => s.type),
-          [SectionType.userList, SectionType.suggested, SectionType.topScore, SectionType.forum]);
+          [SectionType.userList, SectionType.suggested, SectionType.topScore]);
       expect(out.rowOf, {1: 0, 2: 1});
       expect(out.recommended, isFalse);
-      expect(out.forum, isTrue);
       final signedIn = AnilistHomePlan.of(sections, signedIn: true);
       expect(signedIn.recommended, isTrue);
       expect(signedIn.key, isNot(out.key));
@@ -216,7 +214,7 @@ void main() {
             },
           });
       final plan = AnilistHomePlan.of(
-        [section(SectionType.suggested), section(SectionType.forum)],
+        [section(SectionType.suggested)],
         signedIn: true,
       );
       final feed = await plan.load(_service(gql, signedIn: true));
@@ -228,7 +226,6 @@ void main() {
       expect(recs.map((r) => r.to.id), [61], reason: 'not on the list, voted, once');
       expect(recs.single.from!.title, 'Mine');
       expect(feed.activities(AnilistHomeParts.following)!.single.user!.name, 'Ann');
-      expect(feed.threads(AnilistHomeParts.forum)!.single.title, 'Best of 2026');
       expect(feed.people(AnilistHomeParts.birthdayCharacters, isStaff: false)!.single.person.name, 'Kuririn');
       expect(feed.media(AnilistHomeParts.row(0))!.single.id, 1);
     });

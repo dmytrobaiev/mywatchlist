@@ -7,6 +7,7 @@ import 'package:mywatchlist/widgets/user/list/bulk/list_bulk.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
+import 'package:mywatchlist/widgets/user/list/plan_to_watch_picker.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_controller.dart';
 
@@ -180,6 +181,7 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
         ),
       );
     }
+    final showPtwBanner = c.status == ListEntryStatus.planned && entries.isNotEmpty;
     return RefreshIndicator(
       onRefresh: c.refresh,
       child: CustomScrollView(
@@ -187,6 +189,19 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           const SliverToBoxAdapter(child: SizedBox(height: 4)),
+          if (showPtwBanner)
+            SliverToBoxAdapter(
+              child: PlanToWatchBanner(
+                entries: entries,
+                isAnime: c.category == 'anime',
+                onTap: () => showPickForMeSheet(
+                  context,
+                  entries: entries,
+                  isAnime: c.category == 'anime',
+                  onOpen: widget.actions.onOpen,
+                ),
+              ),
+            ),
           list,
           SliverToBoxAdapter(child: _Footer(controller: c)),
           // Room for the selection bar over the end of the list.

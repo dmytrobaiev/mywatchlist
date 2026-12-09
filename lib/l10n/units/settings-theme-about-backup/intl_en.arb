@@ -3,8 +3,8 @@
 
   "Abt_Version_Value": "{version} (build {build})",
   "@Abt_Version_Value": { "placeholders": { "version": { "type": "String" }, "build": { "type": "String" } } },
-  "Abt_Tagline": "Track anime and manga across MyAnimeList, AniList, Kitsu and Simkl.",
-  "Abt_Unofficial": "MyWatchList is an independent app. It is not affiliated with MyAnimeList, AniList, Kitsu or Simkl.",
+  "Abt_Tagline": "Track anime and manga across MyAnimeList and AniList.",
+  "Abt_Unofficial": "MyWatchList is an independent app. It is not affiliated with MyAnimeList or AniList.",
   "Abt_Section_Release": "This version",
   "Abt_Changelog_Desc": "See what changed in this release",
   "Abt_Check_Updates_Desc": "Compare with the latest release on GitHub",

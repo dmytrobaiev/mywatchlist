@@ -46,7 +46,7 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
     {
       'icon': Icons.sync_rounded,
       'title': 'Multi-Platform Sync',
-      'description': 'Connect MAL, AniList, Kitsu & Simkl accounts',
+      'description': 'Connect MAL & AniList accounts',
       'color': 2,
     },
   ];

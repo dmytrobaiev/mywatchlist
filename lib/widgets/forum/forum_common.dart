@@ -11,27 +11,15 @@ import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/widgets/MAL/review/user_link.dart' show isLinkableUser;
 
-/// MyAnimeList pages the forum and club screens link to.
+/// MyAnimeList pages the club screens link to.
 abstract final class ForumUrls {
   static const _base = 'https://myanimelist.net';
 
-  static String topic(int id) => '$_base/forum/?topicid=$id';
-  static String reply(int topicId) => '$_base/forum/?action=message&topic_id=$topicId';
   static String club(int id) => '$_base/clubs.php?cid=$id';
   static String joinClub(int id) => '$_base/clubs.php?action=join&id=$id';
   static String createClub() => '$_base/clubs.php?action=create';
   static String report(String type, Map<String, String> query) =>
       '$_base/modules.php?go=report&type=$type&${query.entries.map((e) => '${e.key}=${e.value}').join('&')}';
-
-  static String board({int? boardId, int? subBoardId, int? animeId, int? mangaId}) {
-    final query = <String>[
-      if (boardId != null) 'board=$boardId',
-      if (subBoardId != null) 'subboard=$subBoardId',
-      if (animeId != null) 'animeid=$animeId',
-      if (mangaId != null) 'mangaid=$mangaId',
-    ];
-    return query.isEmpty ? '$_base/forum/' : '$_base/forum/?${query.join('&')}';
-  }
 }
 
 /// Opens the quick profile sheet of a MyAnimeList user (forum and clubs always show MAL users,

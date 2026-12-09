@@ -102,6 +102,8 @@ class EntryListTile extends StatelessWidget {
                           style: theme.textTheme.bodySmall
                               ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                     ),
+                    const SizedBox(width: 6),
+                    EntryPlusOnePill(entry: entry, actions: actions),
                     const SizedBox(width: 8),
                     MyScore(entry: entry, fontSize: 11),
                     if (mark != null) ...[const SizedBox(width: 6), mark!],
@@ -119,8 +121,8 @@ class EntryListTile extends StatelessWidget {
           EntryDubBadge(entry: entry, radius: 4),
           // The row prints the progress: only the red "+N" badge.
           EntryEpisodeBadges(entry: entry, now: now, showReleased: false),
-          const SizedBox(width: 6),
-          EntryStepper(entry: entry, actions: actions, compact: true),
+          const SizedBox(width: 8),
+          EntryStatusButton(entry: entry, actions: actions, size: 34),
         ],
       ),
     );
@@ -195,18 +197,41 @@ class EntryListTile extends StatelessWidget {
                 Row(
                   children: [
                     MyScore(entry: entry),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(progressText(entry),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  progressText(entry),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              EntryPlusOnePill(entry: entry, actions: actions),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                     if (mark != null) ...[
                       const SizedBox(width: 8),
                       mark!,
                     ],
-                    EntryStepper(entry: entry, actions: actions),
+                    const Spacer(),
+                    EntryStatusButton(entry: entry, actions: actions, size: 38),
                   ],
                 ),
                 const SizedBox(height: 4),

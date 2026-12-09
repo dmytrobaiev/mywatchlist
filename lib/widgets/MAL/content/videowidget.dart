@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
@@ -119,6 +118,32 @@ class VideoTile {
     return tiles.reversed.toList();
   }
 
+  /// Orders video tiles from newest to oldest (for Promos):
+  /// - Uses [publishedAt] descending when available.
+  /// - Preserves the API's newest-first order when undated.
+  @visibleForTesting
+  static List<VideoTile> orderNewestFirst(List<VideoTile> tiles) {
+    if (tiles.length <= 1) return tiles;
+    final hasDates = tiles.any((t) => t.publishedAt != null);
+    if (!hasDates) return List<VideoTile>.of(tiles);
+    final indexed = [
+      for (var i = 0; i < tiles.length; i++) (tile: tiles[i], index: i),
+    ];
+    indexed.sort((a, b) {
+      final da = a.tile.publishedAt;
+      final db = b.tile.publishedAt;
+      if (da != null && db != null) {
+        final cmp = db.compareTo(da);
+        if (cmp != 0) return cmp;
+        return a.index.compareTo(b.index);
+      }
+      if (da != null) return -1;
+      if (db != null) return 1;
+      return a.index.compareTo(b.index);
+    });
+    return [for (final e in indexed) e.tile];
+  }
+
   static String? _extractYoutubeId(String? rawUrl) {
     final cleaned = _clean(rawUrl);
     if (cleaned == null) return null;
@@ -200,7 +225,7 @@ class _VideosWidgetState extends State<VideosWidget> {
             ?.map((e) => VideoTile.fromTrailer(e.title, e.trailer))
             .toList() ??
         [];
-    return videoTiles(VideoTile.orderOldestFirst(raw));
+    return videoTiles(VideoTile.orderNewestFirst(raw));
   }
 
   Widget get musicVidoeWidget {
@@ -227,11 +252,14 @@ class _VideosWidgetState extends State<VideosWidget> {
   static bool _hasText(String? value) =>
       value != null && value.trim().isNotEmpty;
 
+  /// Reverted compact thumbnail height for detail promo & media strips.
+  static const double promoThumbHeight = 140.0;
+
   Widget videoTiles(List<VideoTile> tiles, [bool useYTIcon = true]) {
-    final borderRadius = BorderRadius.circular(10);
+    final borderRadius = BorderRadius.circular(12);
     final surface = AppColors.of(context).shimmerBase;
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final thumbHeight = AnimePictures.stripHeightFor(screenWidth);
+    const thumbHeight = promoThumbHeight;
     final fallbackWidth = math.min(
       thumbHeight * 16 / 9,
       math.max(160.0, screenWidth - 30),
@@ -365,48 +393,20 @@ class _VideosWidgetState extends State<VideosWidget> {
     return InkWell(
       borderRadius: borderRadius,
       onTap: url == null ? null : () => showYouTubeVideo(url: url, context: context),
-      child: Stack(
-        children: [
-          Align(
-            alignment: Alignment.bottomLeft,
-            child: _videoIconWidget(borderRadius, useYTIcon),
+      child: Center(
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.56),
+            shape: BoxShape.circle,
           ),
-          if (url != null) _copyButton(url),
-        ],
-      ),
-    );
-  }
-
-  Positioned _copyButton(String url) {
-    return Positioned(
-      top: 5.0,
-      left: 5.0,
-      child: SizedBox(
-        height: 30.0,
-        width: 30.0,
-        child: IconButton.filledTonal(
-          tooltip: S.current.Copy,
-          onPressed: () => Clipboard.setData(ClipboardData(text: url)),
-          icon: const Icon(Icons.copy),
-          iconSize: 14.0,
+          child: const Icon(
+            Icons.play_arrow_rounded,
+            color: Colors.white,
+            size: 28,
+          ),
         ),
-      ),
-    );
-  }
-
-  Container _videoIconWidget([
-    BorderRadius? borderRadius,
-    bool useYTIcon = true,
-  ]) {
-    return Container(
-      height: 50,
-      width: 50,
-      decoration: BoxDecoration(borderRadius: borderRadius),
-      child: ClipRRect(
-        borderRadius: borderRadius ?? BorderRadius.circular(6),
-        child: Image.asset(useYTIcon
-            ? 'assets/images/youtube.png'
-            : 'assets/images/mal-icon.png'),
       ),
     );
   }

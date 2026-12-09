@@ -13,7 +13,6 @@ import 'package:mywatchlist/screens/MAL/featured_screen.dart';
 import 'package:mywatchlist/screens/MAL/interest_stack_detail_screen.dart';
 import 'package:mywatchlist/screens/search/search_queries.dart';
 import 'package:mywatchlist/screens/settings/data_source_settings.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_forum.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_animeuserupdate.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
@@ -21,7 +20,6 @@ import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
-import 'package:mywatchlist/widgets/MAL/content/show_forum.dart';
 import 'package:mywatchlist/widgets/MAL/content/userupdate_widget.dart';
 import 'package:mywatchlist/widgets/MAL/content/videowidget.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_swipe.dart';
@@ -229,46 +227,6 @@ void main() {
         SpecialQuery.stepBackspace('#suggested', '#suggeste', wasSpecialTag: true),
         '',
       );
-    });
-  });
-
-  group('Forums reply icon alignment', () {
-    testWidgets('Icons.forum_outlined aligns vertically across 1-digit and 4-digit counts',
-        (tester) async {
-      final originalClient = JikanClient.instance;
-      addTearDown(() => JikanClient.instance = originalClient);
-      JikanClient.instance = JikanClient(
-        client: MockClient((_) async => http.Response('err', 500)),
-        minInterval: Duration.zero,
-      );
-      JikanFallbacks.forum = (_, __) async => [
-            AnimeForum(
-              malId: 1,
-              title: 'Zero replies',
-              authorUsername: 'alice',
-              date: '2026-11-28T00:00:00+00:00',
-              comments: 0,
-            ),
-            AnimeForum(
-              malId: 2,
-              title: 'Many replies',
-              authorUsername: 'bob',
-              date: '2026-11-28T00:00:00+00:00',
-              comments: 1234,
-            ),
-          ];
-
-      await tester.pumpWidget(_app(const SizedBox(
-        width: 390,
-        child: ShowAnimeForum(animeId: 52991),
-      )));
-      await tester.pumpAndSettle();
-
-      final icons = find.byIcon(Icons.forum_outlined);
-      expect(icons, findsNWidgets(2));
-      final dx0 = tester.getTopLeft(icons.at(0)).dx;
-      final dx1 = tester.getTopLeft(icons.at(1)).dx;
-      expect(dx0, closeTo(dx1, 0.01));
     });
   });
 

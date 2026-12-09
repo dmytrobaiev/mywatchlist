@@ -3,9 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
-import 'package:mywatchlist/widgets/Simkl/simkl_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -58,7 +56,7 @@ class _HookedTracker extends FakeListAdapter {
   final List<(ListEntryView, ListEntryView)> followUps = [];
 
   @override
-  AccountType get tracker => AccountType.kitsu;
+  AccountType get tracker => AccountType.anilist;
 
   @override
   String statusLabel(ListEntryStatus status, {required bool isAnime}) =>
@@ -222,7 +220,7 @@ void main() {
         titleBuilder: (context, categorySwitch) => categorySwitch,
       )));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.add_rounded).first);
+      await tester.tap(find.text('+1').first);
       await tester.pumpAndSettle();
       expect(adapter.steps, [(5, 1)]);
       expect(adapter.followUps, hasLength(1));
@@ -238,8 +236,6 @@ void main() {
     test('only the MyAnimeList adapter declares the episode length by default', () {
       expect(MalUserListAdapter(get: (_) => throw UnimplementedError()).fillsEpisodeLength, isTrue);
       expect(FakeListAdapter(const []).fillsEpisodeLength, isFalse);
-      expect(SimklUserListAdapter(service: SimklListService(), owner: () => 'me').fillsEpisodeLength,
-          isFalse);
     });
 
     test('MyAnimeList line unchanged', () {

@@ -402,7 +402,14 @@ class _AiringScheduleListenerState extends State<AiringScheduleListener> {
   @override
   void initState() {
     super.initState();
-    if (_airing) requestAiringSchedule();
+    if (_airing) {
+      final malId = widget.entry.malId;
+      if (malId != null && malId > 0) {
+        AiringSchedule.instance.requestMalId(malId);
+      } else {
+        requestAiringSchedule();
+      }
+    }
   }
 
   @override
@@ -720,61 +727,86 @@ class EntryProgressBar extends StatelessWidget {
   }
 }
 
-/// [-] [edit] [+] buttons of an entry (only edit when it cannot step).
-class EntryStepper extends StatelessWidget {
+/// Single circular colored status button (Niro #59) that opens Quick Edit.
+class EntryStatusButton extends StatelessWidget {
   final ListEntryView entry;
   final EntryActions actions;
-  final bool compact;
+  final double size;
 
-  const EntryStepper({super.key, required this.entry, required this.actions, this.compact = false});
+  const EntryStatusButton({
+    super.key,
+    required this.entry,
+    required this.actions,
+    this.size = 40,
+  });
 
   @override
   Widget build(BuildContext context) {
+    if (actions.onEdit == null) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
-    final onStep = actions.onStep;
-    final canStep = onStep != null && actions.canStep(entry);
-    final atEnd = entry.total > 0 && entry.progress >= entry.total;
+    final colors = AppColors.of(context);
+    final (Color bg, Color fg, IconData icon) = switch (entry.status) {
+      ListEntryStatus.current => (
+          colors.watching.color,
+          colors.watching.onColor,
+          Icons.play_arrow_outlined,
+        ),
+      ListEntryStatus.completed => (
+          colors.completed.color,
+          colors.completed.onColor,
+          Icons.check_rounded,
+        ),
+      ListEntryStatus.planned => (
+          colors.planned.color,
+          colors.planned.onColor,
+          Icons.bookmark_border_rounded,
+        ),
+      ListEntryStatus.onHold => (
+          colors.onHold.color,
+          colors.onHold.onColor,
+          Icons.pause_rounded,
+        ),
+      ListEntryStatus.dropped => (
+          colors.dropped.color,
+          colors.dropped.onColor,
+          Icons.close_rounded,
+        ),
+      null => (
+          scheme.surfaceContainerHighest,
+          scheme.onSurface,
+          Icons.add_rounded,
+        ),
+    };
+
     return ValueListenableBuilder<Set<int>>(
       valueListenable: actions.busy,
       builder: (context, busy, _) {
         final isBusy = busy.contains(entry.id);
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHigh,
-            borderRadius: const BorderRadius.all(Radius.circular(20)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (canStep && !compact)
-                _StepButton(
-                  icon: Icons.remove_rounded,
-                  tooltip: S.current.UserList_Minus_One,
-                  onPressed: isBusy || entry.progress <= 0 ? null : () => onStep(entry, -1),
+        return Tooltip(
+          message: S.current.UserList_Edit_Entry,
+          child: Material(
+            color: bg,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: isBusy ? null : () => actions.onEdit!(entry),
+              child: SizedBox(
+                width: size,
+                height: size,
+                child: Center(
+                  child: isBusy
+                      ? SizedBox(
+                          width: size * 0.42,
+                          height: size * 0.42,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: fg,
+                          ),
+                        )
+                      : Icon(icon, size: size * 0.54, color: fg),
                 ),
-              if (actions.onEdit != null)
-                isBusy
-                    ? const SizedBox(
-                        width: 36,
-                        height: 32,
-                        child: Center(
-                            child: SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2))),
-                      )
-                    : _StepButton(
-                        icon: Icons.edit_rounded,
-                        tooltip: S.current.UserList_Edit_Entry,
-                        onPressed: () => actions.onEdit!(entry),
-                      ),
-              if (canStep)
-                _StepButton(
-                  icon: Icons.add_rounded,
-                  tooltip: S.current.UserList_Plus_One,
-                  onPressed: isBusy || atEnd ? null : () => onStep(entry, 1),
-                ),
-            ],
+              ),
+            ),
           ),
         );
       },
@@ -782,22 +814,93 @@ class EntryStepper extends StatelessWidget {
   }
 }
 
-class _StepButton extends StatelessWidget {
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback? onPressed;
+/// Inline `+1` pill button placed next to the episode/chapter counter (Niro #59).
+class EntryPlusOnePill extends StatelessWidget {
+  final ListEntryView entry;
+  final EntryActions actions;
 
-  const _StepButton({required this.icon, required this.tooltip, required this.onPressed});
+  const EntryPlusOnePill({
+    super.key,
+    required this.entry,
+    required this.actions,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      icon: Icon(icon, size: 18),
-      tooltip: tooltip,
-      onPressed: onPressed,
-      visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints(minWidth: 36, minHeight: 32),
-      padding: EdgeInsets.zero,
+    final onStep = actions.onStep;
+    final canStep = onStep != null && actions.canStep(entry);
+    final atEnd = entry.total > 0 && entry.progress >= entry.total;
+    if (!canStep || atEnd) return const SizedBox.shrink();
+
+    final scheme = Theme.of(context).colorScheme;
+    return ValueListenableBuilder<Set<int>>(
+      valueListenable: actions.busy,
+      builder: (context, busy, _) {
+        final isBusy = busy.contains(entry.id);
+        return Tooltip(
+          message: S.current.UserList_Plus_One,
+          child: Material(
+            color: scheme.inverseSurface,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: isBusy ? null : () => onStep(entry, 1),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3),
+                child: isBusy
+                    ? SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: scheme.onInverseSurface,
+                        ),
+                      )
+                    : Text(
+                        '+1',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: scheme.onInverseSurface,
+                              fontWeight: FontWeight.w800,
+                            ),
+                      ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Legacy wrapper preserved for grid/shared callers; renders the Niro #59
+/// circular status button (plus inline `+1` when requested).
+class EntryStepper extends StatelessWidget {
+  final ListEntryView entry;
+  final EntryActions actions;
+  final bool compact;
+
+  const EntryStepper({
+    super.key,
+    required this.entry,
+    required this.actions,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        EntryPlusOnePill(entry: entry, actions: actions),
+        if (actions.onEdit != null) ...[
+          const SizedBox(width: 8),
+          EntryStatusButton(
+            entry: entry,
+            actions: actions,
+            size: compact ? 32 : 38,
+          ),
+        ],
+      ],
     );
   }
 }

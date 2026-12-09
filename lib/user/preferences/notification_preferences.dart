@@ -28,8 +28,6 @@ class NotificationPreferences extends Equatable {
   static const List<AccountType> _trackers = [
     AccountType.myanimelist,
     AccountType.anilist,
-    AccountType.kitsu,
-    AccountType.simkl,
   ];
 
   const NotificationPreferences({

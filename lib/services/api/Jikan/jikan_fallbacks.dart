@@ -11,16 +11,13 @@ import 'package:mwl_commons/mwl_commons.dart'
         ReviewHtml,
         StaffMemberHtml;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_character.dart' show AnimeCharacter;
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_forum.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_staff.dart' as staff;
 import 'package:mywatchlist/services/api/Jikan/jikan_animeuserupdate.dart' as updates;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_news.dart' show AnimeNews;
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/mal_news_page.dart';
-import 'package:mywatchlist/services/api/MAL/mal_forum_api.dart';
 import 'package:mywatchlist/services/api/MAL/web/friends_updates_api.dart';
-import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart' show ForumTopicsData;
 import 'package:mywatchlist/services/api/mwl_api.dart';
 
 /// Which source answered a [JikanFallbacks.race].
@@ -210,11 +207,6 @@ class JikanFallbacks {
     String? spoiler,
   }) reviewsQuery = _mwlReviewsQuery;
 
-  /// Forum topics of one title from MyAnimeList's forum page
-  /// (`forum/?animeid=` / `mangaid=`).
-  static Future<List<AnimeForum>> Function(int id, String category) forum =
-      _malForum;
-
   /// Characters, voice actors and staff from the mwl-api `content/characters`
   /// route (MAL characters page parsed by the backend).
   static Future<ContentCharactersHtml?> Function(int id, String category)
@@ -274,7 +266,6 @@ class JikanFallbacks {
 
   /// Clears cached fallback responses (e.g. when switching debug API source).
   static void clearCache() {
-    _forumMemo.clear();
     _userUpdatesCache.clear();
   }
 
@@ -286,18 +277,11 @@ class JikanFallbacks {
     mwlUserUpdates = _mwlUserUpdates;
     reviews = _mwlReviews;
     reviewsQuery = _mwlReviewsQuery;
-    forum = _malForum;
     characters = _mwlCharacters;
     headStart = const Duration(seconds: 3);
     budget = const Duration(seconds: 12);
-    _forumMemo.clear();
     _userUpdatesCache.clear();
   }
-
-  /// Recent forum loads, so the forum section asking again right after a
-  /// failed race shares that answer instead of waiting a second time.
-  static final Map<String, _Memo<List<AnimeForum>>> _forumMemo = {};
-  static const Duration _memoTtl = Duration(seconds: 20);
 
   static Future<List<AnimeReview>> _mwlReviews(
       int id, String category, int page) async {
@@ -355,33 +339,6 @@ class JikanFallbacks {
     return userUpdatesFromHtml(html);
   }
 
-  static Future<List<AnimeForum>> _malForum(int id, String category) {
-    final key = '$category:$id';
-    final generation = JikanClient.instance.retryGeneration;
-    final memo = _forumMemo[key];
-    if (memo != null && memo.isFresh(generation)) return memo.future;
-    _forumMemo.removeWhere((_, m) => !m.isFresh(generation));
-    final future = _loadMalForum(id, category);
-    _forumMemo[key] = _Memo(future, DateTime.now().add(_memoTtl), generation);
-    future.then<void>((_) {}, onError: (_) {});
-    return future;
-  }
-
-  static Future<List<AnimeForum>> _loadMalForum(int id, String category) async {
-    final isManga = category == 'manga';
-    final topics = await MalForumApi()
-        .getForumTopics(
-          animeId: isManga ? null : id,
-          mangaId: isManga ? id : null,
-          fromHtml: true,
-        )
-        .timeout(timeout);
-    if (topics == null) throw StateError('MAL forum page unavailable');
-    return (topics.data ?? const <ForumTopicsData>[])
-        .map(forumFromMal)
-        .toList();
-  }
-
   static Future<ContentCharactersHtml?> _mwlCharacters(
       int id, String category) async {
     final page =
@@ -390,17 +347,6 @@ class JikanFallbacks {
     if (page == null) throw StateError('mwl-api characters page unavailable');
     return page;
   }
-}
-
-class _Memo<T> {
-  final Future<T> future;
-  final DateTime expires;
-  final int generation;
-
-  _Memo(this.future, this.expires, this.generation);
-
-  bool isFresh(int currentGeneration) =>
-      generation == currentGeneration && DateTime.now().isBefore(expires);
 }
 
 class _TimedValue<T> {
@@ -457,27 +403,6 @@ AnimeReview reviewFromHtml(ReviewHtml html) {
       wellWritten: count('Well-written'),
       creative: count('Creative'),
     ),
-  );
-}
-
-/// A topic of MAL's forum (API or page) in the Jikan shape.
-AnimeForum forumFromMal(ForumTopicsData topic) {
-  final last = topic.lastPostCreatedBy?.name;
-  final lastDate =
-      topic.lastPostCreatedAt?.toIso8601String() ?? topic.lastPostTimeText;
-  return AnimeForum(
-    malId: topic.id,
-    url: topic.id == null
-        ? null
-        : 'https://myanimelist.net/forum/?topicid=${topic.id}',
-    title: topic.title,
-    date: topic.createdAt?.toIso8601String(),
-    authorUsername: topic.createdBy?.name,
-    // MAL counts the first post; Jikan counts the replies.
-    comments: topic.numberOfPosts,
-    lastComment: last == null && lastDate == null
-        ? null
-        : LastComment(authorUsername: last, date: lastDate),
   );
 }
 

@@ -579,13 +579,6 @@ class _FiltersTab extends StatelessWidget {
               labelOverride: f.text(FilterKey.magazineLabel)),
           picker(S.current.Srch_F_Letter, FilterKey.letter, SearchOptions.letters()),
         ];
-      case SearchCategory.forum:
-        return [
-          picker(S.current.Srch_F_Board, FilterKey.boardId, SearchOptions.boards()),
-          picker(S.current.Srch_F_SubBoard, FilterKey.subboardId, SearchOptions.subBoards()),
-          text(S.current.Srch_F_TopicUser, FilterKey.topicUser),
-          text(S.current.Srch_F_Username, FilterKey.user),
-        ];
       case SearchCategory.user:
         return [
           text(S.current.Srch_F_Location, FilterKey.location, hint: S.current.Srch_F_Location_Hint),

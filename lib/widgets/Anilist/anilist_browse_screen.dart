@@ -26,6 +26,7 @@ class AnilistBrowseScreen extends StatefulWidget {
   final String title;
   final AnilistMediaQuery query;
   final bool searchable;
+  final bool autoFocus;
   final AnilistDiscoverService? service;
   final AnilistCatalog? catalog;
 
@@ -37,6 +38,7 @@ class AnilistBrowseScreen extends StatefulWidget {
     required this.title,
     required this.query,
     this.searchable = false,
+    this.autoFocus = true,
     this.service,
     this.catalog,
     this.kind,
@@ -225,7 +227,7 @@ class _AnilistBrowseScreenState extends State<AnilistBrowseScreen> {
         title: widget.searchable
             ? TextField(
                 controller: _text,
-                autofocus: (widget.query.search ?? '').isEmpty,
+                autofocus: widget.autoFocus && (widget.query.search ?? '').isEmpty,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(hintText: s.Als_Search_Hint, border: InputBorder.none),
                 onChanged: _onText,
@@ -291,13 +293,19 @@ class _AnilistBrowseScreenState extends State<AnilistBrowseScreen> {
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         sliver: SliverGrid.builder(
           gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 140,
-            childAspectRatio: 0.52,
-            mainAxisSpacing: 4,
-            crossAxisSpacing: 4,
+            maxCrossAxisExtent: 200,
+            childAspectRatio: 0.56,
+            mainAxisSpacing: 14,
+            crossAxisSpacing: 10,
           ),
           itemCount: _items.length,
-          itemBuilder: (context, i) => RepaintBoundary(child: AnilistResultCard(item: _items[i])),
+          itemBuilder: (context, i) => RepaintBoundary(
+            child: AnilistResultCard(
+              item: _items[i],
+              editable: signedIn,
+              onEdited: _onEdited,
+            ),
+          ),
         ),
       );
     } else {
@@ -348,6 +356,8 @@ class _KindBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return SizedBox(
       height: _barHeight,
       child: ListView(
@@ -356,12 +366,26 @@ class _KindBar extends StatelessWidget {
         children: [
           for (final k in AnilistSearchKind.values)
             Padding(
-              padding: const EdgeInsetsDirectional.only(end: 6),
-              child: ChoiceChip(
-                label: Text(AnilistLabels.kind(k)),
-                selected: k == kind,
-                showCheckmark: false,
-                onSelected: (_) => onChanged(k),
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: Material(
+                color: k == kind ? scheme.inverseSurface : scheme.surfaceContainerHigh,
+                shape: const StadiumBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => onChanged(k),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    child: Center(
+                      child: Text(
+                        AnilistLabels.kind(k),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: k == kind ? scheme.onInverseSurface : scheme.onSurface,
+                          fontWeight: k == kind ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
         ],

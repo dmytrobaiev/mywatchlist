@@ -7,12 +7,10 @@ import 'package:mywatchlist/enums.dart' show ForumConstants;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/character_screen.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
-import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart'
     show formatJikanDisplayDate, jikanInt, jikanMap, jikanStr;
 import 'package:mywatchlist/services/api/MAL/models/featured/featured_article.dart';
-import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/mal_scrapper.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
@@ -443,17 +441,6 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
       if (entry.value.isNotEmpty) {
         tabs[entry.key] = _relatedEntriesTab(entry.key, entry.value);
       }
-    }
-
-    // Comments tab (if has topicId)
-    if (article.topicId != null) {
-      tabs[S.current.Comments] = ForumPostsScreen(
-        showAppbar: false,
-        topic: ForumTopicsData(
-          id: article.topicId,
-          numberOfPosts: int.tryParse(article.views ?? ''),
-        ),
-      );
     }
 
     // Dynamic tabs for related news

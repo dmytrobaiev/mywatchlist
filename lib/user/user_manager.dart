@@ -9,12 +9,10 @@ import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
-import 'package:mywatchlist/user/user_kitsu_v2.dart';
-import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Centralized User Manager for all trackers
-/// Manages authentication state for MAL, AniList, Kitsu, and Simkl
+/// Manages authentication state for MAL and AniList
 /// Uses singleton pattern with ChangeNotifier for reactive UI updates
 class UserManager with ChangeNotifier {
   static final UserManager _instance = UserManager._internal();
@@ -30,8 +28,6 @@ class UserManager with ChangeNotifier {
   // Tracker instances - All using V2 with BaseUser inheritance
   final UserMalV2 mal = UserMalV2.instance;
   final UserAnilistV2 anilist = UserAnilistV2.instance;
-  final UserKitsuV2 kitsu = UserKitsuV2.instance;
-  final UserSimklV2 simkl = UserSimklV2.instance;
 
   bool _listenersRegistered = false;
 
@@ -47,10 +43,6 @@ class UserManager with ChangeNotifier {
         return mal;
       case AccountType.anilist:
         return anilist;
-      case AccountType.kitsu:
-        return kitsu;
-      case AccountType.simkl:
-        return simkl;
       case AccountType.none:
         return null;
     }
@@ -63,10 +55,6 @@ class UserManager with ChangeNotifier {
         return mal;
       case AccountType.anilist:
         return anilist;
-      case AccountType.kitsu:
-        return kitsu;
-      case AccountType.simkl:
-        return simkl;
       case AccountType.none:
         return null;
     }
@@ -81,9 +69,7 @@ class UserManager with ChangeNotifier {
   /// Check if any tracker is authenticated
   bool get hasAnyAuthentication {
     return isAuthenticated(AccountType.myanimelist) ||
-        isAuthenticated(AccountType.anilist) ||
-        isAuthenticated(AccountType.kitsu) ||
-        isAuthenticated(AccountType.simkl);
+        isAuthenticated(AccountType.anilist);
   }
 
   /// Get list of authenticated trackers
@@ -94,12 +80,6 @@ class UserManager with ChangeNotifier {
     }
     if (isAuthenticated(AccountType.anilist)) {
       authenticated.add(AccountType.anilist);
-    }
-    if (isAuthenticated(AccountType.kitsu)) {
-      authenticated.add(AccountType.kitsu);
-    }
-    if (isAuthenticated(AccountType.simkl)) {
-      authenticated.add(AccountType.simkl);
     }
     return authenticated;
   }
@@ -140,7 +120,7 @@ class UserManager with ChangeNotifier {
   /// Each tracker is handled on its own: one failure never blocks the others.
   Future<void> refreshExpiringTokens() async {
     await Future.wait(
-      <BaseUser>[mal, anilist, kitsu, simkl].map((user) async {
+      <BaseUser>[mal, anilist].map((user) async {
         try {
           if (user.status == AuthStatus.AUTHENTICATED) {
             await user.ensureFreshToken();
@@ -154,7 +134,7 @@ class UserManager with ChangeNotifier {
 
   /// Waits for all queued secure-storage writes/deletes across all trackers.
   Future<void> flushPersistence() => Future.wait(
-        <BaseUser>[mal, anilist, kitsu, simkl].map((u) => u.flushPersistence()),
+        <BaseUser>[mal, anilist].map((u) => u.flushPersistence()),
       );
 
   /// Users whose session died (refresh rejected, 401 without refresh token).
@@ -162,8 +142,6 @@ class UserManager with ChangeNotifier {
         for (final t in const [
           AccountType.myanimelist,
           AccountType.anilist,
-          AccountType.kitsu,
-          AccountType.simkl,
         ])
           if (getUserByTracker(t)?.needsReLogin ?? false) t,
       ];
@@ -174,8 +152,6 @@ class UserManager with ChangeNotifier {
   Future<void> initializeAllUsers({bool awaitRefresh = false}) async {
     await mal.loadFromPreferences();
     await anilist.loadFromPreferences();
-    await kitsu.loadFromPreferences();
-    await simkl.loadFromPreferences();
 
     // Load current tracker
     await loadCurrentTracker();
@@ -197,8 +173,6 @@ class UserManager with ChangeNotifier {
     _listenersRegistered = true;
     mal.addListener(notifyListeners);
     anilist.addListener(notifyListeners);
-    kitsu.addListener(notifyListeners);
-    simkl.addListener(notifyListeners);
   }
 
   /// Sign out from a specific tracker
@@ -226,8 +200,6 @@ class UserManager with ChangeNotifier {
   Future<void> signOutAll() async {
     mal.clear();
     anilist.clear();
-    kitsu.clear();
-    simkl.clear();
     MalWebClient.instance.reset();
     await MalWebSession.instance.clear(webView: true);
     await MalWebStore.instance.load(null);
@@ -297,8 +269,6 @@ class UserManager with ChangeNotifier {
     debugPrint('Current Tracker: $_currentTracker');
     debugPrint('MAL Authenticated: ${isAuthenticated(AccountType.myanimelist)}');
     debugPrint('AniList Authenticated: ${isAuthenticated(AccountType.anilist)}');
-    debugPrint('Kitsu Authenticated: ${isAuthenticated(AccountType.kitsu)}');
-    debugPrint('Simkl Authenticated: ${isAuthenticated(AccountType.simkl)}');
     debugPrint('Authenticated Trackers: $authenticatedTrackers');
     debugPrint('Has Any Auth: $hasAnyAuthentication');
     debugPrint('==============================');

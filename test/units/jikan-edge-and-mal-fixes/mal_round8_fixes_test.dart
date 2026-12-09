@@ -12,18 +12,14 @@ import 'package:http/testing.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/episodes/episodes_screen.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart' as ep;
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_forum.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_news.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_animeuserupdate.dart' as uu;
-import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart';
 import 'package:mywatchlist/services/api/MAL/web/friends_updates_api.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
-import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
-import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
 import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
@@ -310,53 +306,6 @@ void main() {
       expect(first.replies, 791);
       expect(first.topicId, 2119201);
       expect(first.synopsis, 'After a 10-year quest, Frieren returns.');
-    });
-
-    test('JikanApi.getAnimeForum prefers MAL HTML and falls back to bare jikan-edge /forum',
-        () async {
-      final jikanRequested = <Uri>[];
-      final tenraiRequested = <Uri>[];
-      final tenrai = TenraiClient(
-        minInterval: Duration.zero,
-        client: MockClient((r) async {
-          tenraiRequested.add(r.url);
-          return http.Response(
-            jsonEncode({'data': []}),
-            200,
-            headers: {'content-type': 'application/json; charset=utf-8'},
-          );
-        }),
-      );
-      final source = JikanSource(tenrai: tenrai);
-      JikanClient.instance = JikanClient(
-        source: source,
-        minInterval: Duration.zero,
-        client: MockClient((r) async {
-          jikanRequested.add(r.url);
-          return http.Response(
-            jsonEncode({'data': []}),
-            200,
-            headers: {'content-type': 'application/json; charset=utf-8'},
-          );
-        }),
-      );
-      JikanFallbacks.forum = (_, __) async => [
-            AnimeForum(malId: 77, title: 'MAL HTML topic'),
-          ];
-
-      final malRes = await JikanApi().getAnimeForum(52991, AnimeForumFilter.all);
-      expect(malRes.data.single.title, 'MAL HTML topic');
-
-      // When MAL HTML fails, all-topics forum routes to bare jikan-edge /forum (not Tenrai).
-      JikanFallbacks.forum = (_, __) async => throw StateError('mal down');
-      await JikanApi().getAnimeForum(52991, AnimeForumFilter.all);
-      expect(jikanRequested.last.path, endsWith('/anime/52991/forum'));
-      expect(jikanRequested.last.queryParameters.containsKey('filter'), isFalse);
-
-      // Episode-filtered forum routes to Tenrai.
-      await JikanApi().getAnimeForum(52991, AnimeForumFilter.episode);
-      expect(tenraiRequested.last.path, endsWith('/anime/52991/forum'));
-      expect(tenraiRequested.last.queryParameters['filter'], 'episode');
     });
   });
 

@@ -20,7 +20,6 @@ import 'package:mywatchlist/screens/MAL/detail/sections/adaptations_section.dart
 import 'package:mywatchlist/screens/MAL/detail/sections/characters_section.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/episodes_section.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/featured_section.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/forums_section.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/interest_stacks_section.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/media_section.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/more_info_section.dart';
@@ -89,7 +88,6 @@ String detailTabLabel(TabType type) {
     TabType.Interest_Stacks => s.Dh_Tab_Interest_Stacks,
     TabType.Characters => s.Dh_Tab_Characters,
     TabType.Staff => s.Dh_Tab_Staff,
-    TabType.Forums => s.Dh_Tab_Forums,
     TabType.Pictures => s.Dh_Tab_Pictures,
     TabType.Related_Anime => s.Dh_Tab_Related_Anime,
     TabType.News => s.Dh_Tab_News,
@@ -114,7 +112,6 @@ abstract final class DetailSections {
     TabType.Interest_Stacks: interestStacksSection,
     TabType.Characters: charactersSection,
     TabType.Staff: staffSection,
-    TabType.Forums: forumsSection,
     TabType.Pictures: picturesSection,
     TabType.Related_Anime: relatedAnimeSection,
     TabType.News: newsSection,

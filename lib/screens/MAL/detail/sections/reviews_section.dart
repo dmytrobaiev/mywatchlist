@@ -9,9 +9,16 @@ import 'package:mywatchlist/widgets/MAL/review/reviews_list_screen.dart';
 /// every review in one vertical list, as DailyAL.
 DetailSection? reviewsSection(DetailData data) {
   if (!data.hasContent) return null;
+  final status = data.content?.status?.toLowerCase();
+  final isCurrentlyAiring =
+      status == 'currently_airing' || status == 'currently_publishing';
   void openAll(BuildContext context) => gotoPage(
         context: context,
-        newPage: ReviewsListScreen(id: data.id, category: data.category),
+        newPage: ReviewsListScreen(
+          id: data.id,
+          category: data.category,
+          isCurrentlyAiring: isCurrentlyAiring,
+        ),
       );
   return DetailSection(
     TabType.Reviews,
@@ -19,6 +26,7 @@ DetailSection? reviewsSection(DetailData data) {
       builder: (context) => ShowAnimeReviews(
         animeId: data.id,
         category: data.category,
+        isCurrentlyAiring: isCurrentlyAiring,
         onViewAll: () => openAll(context),
       ),
     ),

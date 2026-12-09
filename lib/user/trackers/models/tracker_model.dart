@@ -16,13 +16,9 @@ class TrackerInfo {
       'MyAnimeList', 'assets/images/mal-icon.png', Color(0xFF2E51A2));
   static const TrackerInfo aniList = TrackerInfo._(AccountType.anilist,
       'AniList', 'assets/images/anilist-icon.png', Color(0xFF02A9FF));
-  static const TrackerInfo kitsu = TrackerInfo._(AccountType.kitsu, 'Kitsu',
-      'assets/images/kitsu-icon.png', Color(0xFFEF5D5D));
-  static const TrackerInfo simkl = TrackerInfo._(AccountType.simkl, 'Simkl',
-      'assets/images/simkl-icon.png', Color(0xFFCA1960));
 
-  /// The four trackers, in display order.
-  static const List<TrackerInfo> all = [myAnimeList, aniList, kitsu, simkl];
+  /// The supported trackers, in display order.
+  static const List<TrackerInfo> all = [myAnimeList, aniList];
 
   /// Info of [type]; null for [AccountType.none].
   static TrackerInfo? of(AccountType type) {
@@ -32,9 +28,6 @@ class TrackerInfo {
     return null;
   }
 
-  /// Kitsu signs in with a username and a password; the others open their web sign in.
-  bool get usesPassword => type == AccountType.kitsu;
-
   /// One line about the service, in the current language.
   String get description {
     switch (type) {
@@ -42,10 +35,6 @@ class TrackerInfo {
         return S.current.Acc_Desc_Mal;
       case AccountType.anilist:
         return S.current.Acc_Desc_Anilist;
-      case AccountType.kitsu:
-        return S.current.Acc_Desc_Kitsu;
-      case AccountType.simkl:
-        return S.current.Acc_Desc_Simkl;
       case AccountType.none:
         return '';
     }

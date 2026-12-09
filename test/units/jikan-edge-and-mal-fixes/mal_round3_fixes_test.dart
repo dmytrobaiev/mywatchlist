@@ -12,7 +12,6 @@ import 'package:mywatchlist/services/api/Jikan/jikan_animeuserupdate.dart'
 import 'package:mywatchlist/services/api/MAL/scrapper/title_clubs.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/user/preferences/general_preferences.dart';
-import 'package:mywatchlist/user/preferences/sidebar_preferences.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart';
 import 'package:mywatchlist/widgets/MAL/content/userupdate_widget.dart';
@@ -95,70 +94,6 @@ void main() {
       expect(JikanMuteDuration.nextAppOpen.duration, isNull);
       expect(JikanMuteDuration.oneHour.duration, const Duration(hours: 1));
       expect(JikanMuteDuration.oneDay.duration, const Duration(days: 1));
-    });
-  });
-
-  group('MalListEntryService.extractClearDateForm', () {
-    test('extracts form#main-form and clears start/finish date fields with submitIt=1', () {
-      const html = '''
-<html><body>
-<form id="main-form" action="https://myanimelist.net/ownlist/anime/5114/edit?hideLayout=1" method="post">
-  <input type="hidden" name="csrf_token" value="tok123">
-  <input type="hidden" name="anime_id" value="5114">
-  <select name="add_anime[status]"><option value="2" selected>Completed</option></select>
-  <select name="add_anime[start_date][month]"><option value="">--</option><option value="1" selected>Jan</option></select>
-  <select name="add_anime[start_date][day]"><option value="">--</option><option value="5" selected>5</option></select>
-  <select name="add_anime[start_date][year]"><option value="">--</option><option value="2019" selected>2019</option></select>
-  <select name="add_anime[finish_date][month]"><option value="">--</option><option value="3" selected>Mar</option></select>
-  <select name="add_anime[finish_date][day]"><option value="">--</option><option value="10" selected>10</option></select>
-  <select name="add_anime[finish_date][year]"><option value="">--</option><option value="2019" selected>2019</option></select>
-</form>
-</body></html>''';
-      final extracted = MalListEntryService.extractClearDateForm(
-        html,
-        isAnime: true,
-        clearStart: true,
-        clearFinish: false,
-        fallbackPath: '/ownlist/anime/5114/edit',
-      );
-      expect(extracted, isNotNull);
-      expect(extracted!.actionPath, '/ownlist/anime/5114/edit?hideLayout=1');
-      // csrf_token is captured separately so postForm sends the form's live token.
-      expect(extracted.csrfToken, 'tok123');
-      expect(extracted.fields.containsKey('csrf_token'), isFalse);
-      expect(extracted.fields['anime_id'], '5114');
-      expect(extracted.fields['add_anime[status]'], '2');
-      expect(extracted.fields['add_anime[start_date][month]'], '');
-      expect(extracted.fields['add_anime[start_date][day]'], '');
-      expect(extracted.fields['add_anime[start_date][year]'], '');
-      expect(extracted.fields['add_anime[finish_date][month]'], '3');
-      expect(extracted.fields['add_anime[finish_date][day]'], '10');
-      expect(extracted.fields['add_anime[finish_date][year]'], '2019');
-      expect(extracted.fields['submitIt'], '1');
-    });
-
-    test('skips disabled fields and preserves form submitIt value', () {
-      const html = '''
-<html><body>
-<form id="main-form" action="/ownlist/anime/1/edit?hideLayout=1" method="post">
-  <input type="hidden" name="csrf_token" value="live_tok">
-  <input type="hidden" name="submitIt" value="0">
-  <input type="text" name="ignored_disabled" value="nope" disabled>
-  <select name="add_anime[start_date][year]"><option value="2025" selected>2025</option></select>
-</form>
-</body></html>''';
-      final extracted = MalListEntryService.extractClearDateForm(
-        html,
-        isAnime: true,
-        clearStart: true,
-        clearFinish: false,
-        fallbackPath: '/ownlist/anime/1/edit',
-      );
-      expect(extracted, isNotNull);
-      expect(extracted!.csrfToken, 'live_tok');
-      expect(extracted.fields['submitIt'], '0');
-      expect(extracted.fields.containsKey('ignored_disabled'), isFalse);
-      expect(extracted.fields['add_anime[start_date][year]'], '');
     });
   });
 
@@ -319,35 +254,6 @@ void main() {
       expect(find.text('Completed'), findsOneWidget);
       expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
       expect(find.text('×2'), findsOneWidget);
-    });
-  });
-
-  group('SidebarPreferences', () {
-    test('defaults match master order, normalize deduplicates and appends missing items, JSON round-trips', () {
-      expect(
-        defaultSidebarItems.map((e) => e.item).toList(),
-        [
-          SidebarItem.stats,
-          SidebarItem.about,
-          SidebarItem.friends,
-          SidebarItem.clubs,
-          SidebarItem.favorites,
-          SidebarItem.history,
-          SidebarItem.bookmarks,
-          SidebarItem.calendar,
-          SidebarItem.notifications,
-          SidebarItem.messages,
-        ],
-      );
-      final normalized = normalizeSidebarItems([
-        const SidebarItemPreference(SidebarItem.calendar, visible: false),
-        const SidebarItemPreference(SidebarItem.calendar, visible: true),
-      ]);
-      expect(normalized.first, const SidebarItemPreference(SidebarItem.calendar, visible: false));
-      expect(normalized, hasLength(SidebarItem.values.length));
-
-      final encoded = encodeSidebarItems(normalized);
-      expect(decodeSidebarItems(encoded), normalized);
     });
   });
 

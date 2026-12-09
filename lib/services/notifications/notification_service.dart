@@ -12,9 +12,7 @@ import 'package:mywatchlist/pages/Anilist/anilist_notifications_page.dart' show 
 import 'package:mywatchlist/screens/mal_web/notifications_screen.dart' show openMalHubPayload;
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_notifications_service.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
@@ -225,8 +223,6 @@ class NotificationService {
   static const List<AccountType> _allTrackers = [
     AccountType.myanimelist,
     AccountType.anilist,
-    AccountType.kitsu,
-    AccountType.simkl,
   ];
 
   bool get isInitialized => _initialized;
@@ -793,8 +789,6 @@ class NotificationService {
       AccountType active, bool Function(AccountType tracker) isAuthenticated) {
     switch (active) {
       case AccountType.anilist:
-      case AccountType.kitsu:
-      case AccountType.simkl:
         return isAuthenticated(active) ? active : AccountType.myanimelist;
       case AccountType.myanimelist:
       case AccountType.none:
@@ -836,8 +830,6 @@ class NotificationService {
         switch (tracker) {
           AccountType.myanimelist => collect(_loadMalTrackerCandidates),
           AccountType.anilist => collect(AnilistListService.instance.trackerAiringCandidates),
-          AccountType.kitsu => collect(_loadKitsuTrackerCandidates),
-          AccountType.simkl => collect(SimklListService.instance.trackerAiringCandidates),
           AccountType.none => Future<void>.value(),
         },
     ]);
@@ -872,49 +864,11 @@ class NotificationService {
     ];
   }
 
-  static Future<List<TrackerAiringCandidate>> _loadKitsuTrackerCandidates() async {
-    final entries = await KitsuLibrary.instance.calendarEntries(enrichWithLiveChart: false);
-    final out = <TrackerAiringCandidate>[];
-    for (final e in entries) {
-      final id = int.tryParse(e.mediaId);
-      if (id == null || id <= 0) continue;
-      if (e.releaseStatus?.toUpperCase() == 'FINISHED') continue;
-      final status = e.status == ListEntryStatus.current ? 'watching' : 'plan_to_watch';
-      final direct = <DirectAiringEpisode>[
-        if (e.nextRelease != null)
-          DirectAiringEpisode(
-            episode: e.nextEpisodeNumber ?? 1,
-            airingAt: e.nextRelease!.toUtc(),
-          ),
-      ];
-      out.add(TrackerAiringCandidate(
-        tracker: AccountType.kitsu,
-        trackerId: id,
-        malId: e.malId,
-        title: e.title,
-        status: status,
-        imageUrl: e.posterUrl,
-        numEpisodes: e.episodeCount,
-        airingStatus: switch (e.releaseStatus?.toUpperCase()) {
-          'CURRENT' => 'currently_airing',
-          'UPCOMING' => 'not_yet_aired',
-          _ => null,
-        },
-        directEpisodes: direct,
-      ));
-    }
-    return out;
-  }
-
   /// Legacy single-tracker candidate loader (kept when callers inject `loadCandidates`).
   static Future<List<AiringCandidate>> _loadMalCandidates() async {
     switch (_userFeedTracker()) {
       case AccountType.anilist:
         return AnilistListService.instance.airingCandidates();
-      case AccountType.kitsu:
-        return KitsuLibrary.instance.airingCandidates();
-      case AccountType.simkl:
-        return SimklListService.instance.airingCandidates();
       case AccountType.myanimelist:
       case AccountType.none:
         break;

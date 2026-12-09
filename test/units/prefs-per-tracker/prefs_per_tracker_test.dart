@@ -11,7 +11,6 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/settings/anime_manga_settings.dart';
 import 'package:mywatchlist/screens/settings/dub_settings.dart';
 import 'package:mywatchlist/screens/settings/list_prefs_settings.dart';
-import 'package:mywatchlist/screens/settings/prefs/sidebar_editor.dart';
 import 'package:mywatchlist/screens/settings/settings_page.dart';
 import 'package:mywatchlist/screens/settings/user_prefs_settings.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
@@ -112,9 +111,6 @@ void main() {
       final customAnimeTabs = ContentPreferences.defaultAnimeTabs
           .map((t) => t.tabType == TabType.Synopsis ? t.copyWith(visible: false) : t)
           .toList();
-      final customSidebar = defaultSidebarItems
-          .map((s) => s.item == SidebarItem.friends ? s.copyWith(visible: false) : s)
-          .toList();
 
       bloc.add(GeneralPreferencesChanged((p) => p.copyWith(
             nsfw: true,
@@ -123,7 +119,6 @@ void main() {
             defaultDisplayType: DisplayType.grid,
             showDubStatus: true,
             dubLanguage: 'french',
-            sidebarItems: customSidebar,
           )));
       bloc.add(ContentPreferencesChanged((p) => p.copyWith(
             hideScore: true,
@@ -184,12 +179,6 @@ void main() {
       expect(Preferences.content.hideScore, isTrue);
       expect(Preferences.content.animeTabs.first.visible, isFalse);
       expect(Preferences.list.defaultAnimeTab, 'completed');
-      expect(
-        Preferences.general.sidebarItems
-            .firstWhere((i) => i.item == SidebarItem.friends)
-            .visible,
-        isFalse,
-      );
 
       // And MAL retained its own edits.
       expect(store.readFor(AccountType.myanimelist).general.preferredTitle, TitleLang.en);
@@ -208,7 +197,7 @@ void main() {
         ),
       );
       await store.writeFor(
-        AccountType.kitsu,
+        AccountType.anilist,
         const AppPreferences(
           general: GeneralPreferences(preferredTitle: TitleLang.ja, nsfw: false),
           list: ListPreferences(defaultAnimeTab: 'completed'),
@@ -223,10 +212,10 @@ void main() {
       expect(Preferences.general.nsfw, isTrue);
       expect(Preferences.list.defaultAnimeTab, 'watching');
 
-      final switchedToKitsu = bloc.stream.first;
-      await UserManager.instance.setCurrentTracker(AccountType.kitsu);
-      await switchedToKitsu;
-      expect(bloc.activeTracker, AccountType.kitsu);
+      final switchedToAni = bloc.stream.first;
+      await UserManager.instance.setCurrentTracker(AccountType.anilist);
+      await switchedToAni;
+      expect(bloc.activeTracker, AccountType.anilist);
       expect(bloc.state.general.preferredTitle, TitleLang.ja);
       expect(bloc.state.general.nsfw, isFalse);
       expect(Preferences.current, bloc.state);
@@ -259,8 +248,6 @@ void main() {
 
       for (final tracker in [
         AccountType.myanimelist,
-        AccountType.kitsu,
-        AccountType.simkl,
       ]) {
         await UserManager.instance.setCurrentTracker(tracker);
         await Future<void>.delayed(Duration.zero);
@@ -273,7 +260,7 @@ void main() {
         expect(bloc.state.content.hideScore, isFalse, reason: tracker.name);
       }
 
-      // Updating timezone on Simkl updates it for AniList without clobbering AniList's hideScore.
+      // Updating timezone on MAL updates it for AniList without clobbering AniList's hideScore.
       bloc.add(ContentPreferencesChanged((p) => p.copyWith(timezone: TimezonePref.utc)));
       await bloc.stream.firstWhere((s) => s.content.timezone == TimezonePref.utc);
 
@@ -306,23 +293,22 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(slowStore.writeStarted, 1);
 
-      // Rapidly switch trackers while MAL's write is still in flight.
+      // Switch tracker while MAL's write is still in flight.
       await UserManager.instance.setCurrentTracker(AccountType.anilist);
-      await UserManager.instance.setCurrentTracker(AccountType.kitsu);
 
       // Now finish MAL's write.
       gate.complete();
       await Future<void>.delayed(const Duration(milliseconds: 20));
 
-      // Final state must belong to Kitsu (nsfw: false), and MAL's write must NOT have been
+      // Final state must belong to AniList (nsfw: false), and MAL's write must NOT have been
       // emitted as an active state after switching away.
-      expect(bloc.activeTracker, AccountType.kitsu);
+      expect(bloc.activeTracker, AccountType.anilist);
       expect(bloc.state.general.nsfw, isFalse);
       expect(Preferences.general.nsfw, isFalse);
       expect(emitted.any((s) => s.general.nsfw), isFalse);
       // MAL's storage did receive its persisted value.
       expect(slowStore.readFor(AccountType.myanimelist).general.nsfw, isTrue);
-      expect(slowStore.readFor(AccountType.kitsu).general.nsfw, isFalse);
+      expect(slowStore.readFor(AccountType.anilist).general.nsfw, isFalse);
     });
 
     test('closing PreferencesBloc removes its UserManager listener', () async {
@@ -334,7 +320,7 @@ void main() {
       expect(Preferences.bloc, isNull);
       // Switching trackers after close must not throw ("Cannot add new events after calling close").
       await UserManager.instance.setCurrentTracker(AccountType.anilist);
-      await UserManager.instance.setCurrentTracker(AccountType.kitsu);
+      await UserManager.instance.setCurrentTracker(AccountType.myanimelist);
     });
   });
 
@@ -407,11 +393,11 @@ void main() {
       expect(store.readFor(AccountType.anilist).general.nsfw, isFalse);
       expect(store.readFor(AccountType.myanimelist).general.nsfw, isTrue);
 
-      // Re-running migration is idempotent (even after clearing Kitsu's copy).
-      await store.clearFor(AccountType.kitsu);
+      // Re-running migration is idempotent (even after clearing AniList's copy).
+      await store.clearFor(AccountType.anilist);
       await store.migrateToTrackerScope();
       expect(
-        store.prefs.containsKey(TrackerScope.key(PreferencesStore.keyGeneral, AccountType.kitsu)),
+        store.prefs.containsKey(TrackerScope.key(PreferencesStore.keyGeneral, AccountType.anilist)),
         isFalse,
       );
     });
@@ -442,7 +428,7 @@ void main() {
         ),
       );
       await store.writeFor(
-        AccountType.simkl,
+        AccountType.anilist,
         const AppPreferences(
           general: GeneralPreferences(nsfw: false, preferredTitle: TitleLang.ja),
           content: ContentPreferences(timezone: TimezonePref.utc, hideScore: false),
@@ -456,17 +442,17 @@ void main() {
 
       final freshStore = PreferencesStore(await SharedPreferences.getInstance());
       final mal = freshStore.readFor(AccountType.myanimelist);
-      final simkl = freshStore.readFor(AccountType.simkl);
+      final anilist = freshStore.readFor(AccountType.anilist);
 
       expect(mal.general.nsfw, isTrue);
       expect(mal.general.preferredTitle, TitleLang.en);
       expect(mal.content.hideScore, isTrue);
       expect(mal.content.timezone, TimezonePref.utc);
 
-      expect(simkl.general.nsfw, isFalse);
-      expect(simkl.general.preferredTitle, TitleLang.ja);
-      expect(simkl.content.hideScore, isFalse);
-      expect(simkl.content.timezone, TimezonePref.utc);
+      expect(anilist.general.nsfw, isFalse);
+      expect(anilist.general.preferredTitle, TitleLang.ja);
+      expect(anilist.content.hideScore, isFalse);
+      expect(anilist.content.timezone, TimezonePref.utc);
     });
   });
 
@@ -507,18 +493,18 @@ void main() {
       await _pumpPage(
         tester,
         const ListPreferenceSettingsPage(),
-        tracker: AccountType.kitsu,
+        tracker: AccountType.anilist,
         locale: const Locale('en'),
       );
-      expect(find.text('Settings for Kitsu'), findsOneWidget);
+      expect(find.text('Settings for AniList'), findsOneWidget);
 
       await _pumpPage(
         tester,
         const ListPreferenceSettingsPage(),
-        tracker: AccountType.kitsu,
+        tracker: AccountType.anilist,
         locale: const Locale('fr', 'FR'),
       );
-      expect(find.text('Réglages pour Kitsu'), findsOneWidget);
+      expect(find.text('Réglages pour AniList'), findsOneWidget);
     });
 
     testWidgets('AnimeMangaSettingsPage and DetailTabsEditor show active tracker scope (EN + FR)',
@@ -526,24 +512,24 @@ void main() {
       await _pumpPage(
         tester,
         const AnimeMangaSettingsPage(),
-        tracker: AccountType.simkl,
+        tracker: AccountType.anilist,
         locale: const Locale('en'),
       );
-      expect(find.text('Settings for Simkl'), findsOneWidget);
-      expect(find.text('Simkl'), findsNothing);
+      expect(find.text('Settings for AniList'), findsOneWidget);
+      expect(find.text('AniList'), findsNothing);
       expect(find.text('App-wide · Shared across all trackers.'), findsOneWidget);
 
       await _pumpPage(
         tester,
         const AnimeMangaSettingsPage(),
-        tracker: AccountType.simkl,
+        tracker: AccountType.anilist,
         locale: const Locale('fr', 'FR'),
       );
-      expect(find.text('Réglages pour Simkl'), findsOneWidget);
+      expect(find.text('Réglages pour AniList'), findsOneWidget);
       expect(find.text('Global · Partagé entre tous les services.'), findsOneWidget);
     });
 
-    testWidgets('DubSettingsPage and SidebarEditorPage show active tracker scope (EN + FR)',
+    testWidgets('DubSettingsPage shows active tracker scope (EN + FR)',
         (tester) async {
       await _pumpPage(
         tester,
@@ -560,22 +546,6 @@ void main() {
         locale: const Locale('fr', 'FR'),
       );
       expect(find.text('Réglages pour MyAnimeList'), findsOneWidget);
-
-      await _pumpPage(
-        tester,
-        const SidebarEditorPage(),
-        tracker: AccountType.anilist,
-        locale: const Locale('en'),
-      );
-      expect(find.text('Settings for AniList'), findsOneWidget);
-
-      await _pumpPage(
-        tester,
-        const SidebarEditorPage(),
-        tracker: AccountType.anilist,
-        locale: const Locale('fr', 'FR'),
-      );
-      expect(find.text('Réglages pour AniList'), findsOneWidget);
     });
 
     testWidgets('SettingsPage distinguishes tracker-scoped vs app-wide settings and updates live',
@@ -592,21 +562,21 @@ void main() {
       expect(find.text('AniList'), findsNothing);
 
       // Switching tracker updates the settings hub header live.
-      await UserManager.instance.setCurrentTracker(AccountType.kitsu);
+      await UserManager.instance.setCurrentTracker(AccountType.myanimelist);
       await tester.pumpAndSettle();
-      expect(find.text('Settings for Kitsu'), findsOneWidget);
-      expect(find.text('Saved separately for Kitsu'), findsOneWidget);
-      expect(find.text('Kitsu'), findsNothing);
+      expect(find.text('Settings for MyAnimeList'), findsOneWidget);
+      expect(find.text('Saved separately for MyAnimeList'), findsOneWidget);
+      expect(find.text('MyAnimeList'), findsNothing);
 
       // French translations on SettingsPage.
       await _pumpPage(
         tester,
         const SettingsPage(),
-        tracker: AccountType.kitsu,
+        tracker: AccountType.myanimelist,
         locale: const Locale('fr', 'FR'),
       );
-      expect(find.text('Réglages pour Kitsu'), findsOneWidget);
-      expect(find.text('Enregistré séparément pour Kitsu'), findsOneWidget);
+      expect(find.text('Réglages pour MyAnimeList'), findsOneWidget);
+      expect(find.text('Enregistré séparément pour MyAnimeList'), findsOneWidget);
       expect(find.text('Global'), findsNothing);
     });
   });

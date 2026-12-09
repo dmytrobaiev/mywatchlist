@@ -8,7 +8,6 @@ import 'package:http/testing.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/content_stats_source.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_forum.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
@@ -16,7 +15,6 @@ import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart';
 import 'package:mywatchlist/services/api/MAL/web/friends_updates_api.dart';
 import 'package:mywatchlist/widgets/MAL/content/scorestatisticswidget.dart';
-import 'package:mywatchlist/widgets/MAL/content/show_forum.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_reviews.dart';
 import 'package:mywatchlist/widgets/MAL/content/userupdate_widget.dart';
 import 'package:mywatchlist/widgets/MAL/home/animecharacterwidget.dart';
@@ -123,27 +121,6 @@ void main() {
     await _settle(tester);
     expect(find.text(S.current.Social_Updates_Failed), findsOneWidget);
     expect(find.text(S.current.Res_Retry), findsOneWidget);
-  });
-
-  group('Forums', () {
-    testWidgets('Jikan down: topics from MyAnimeList', (tester) async {
-      JikanClient.instance = _deadJikan();
-      JikanFallbacks.forum = (id, category) async => [
-            AnimeForum(malId: 5, title: 'Episode 1 discussion', authorUsername: 'mod', comments: 3),
-          ];
-      await pumpInApp(tester, const ShowAnimeForum(animeId: 1));
-      await _settle(tester);
-      expect(find.text('Episode 1 discussion'), findsOneWidget);
-    });
-
-    testWidgets('every source down: a translated error with Retry', (tester) async {
-      JikanClient.instance = _deadJikan();
-      JikanFallbacks.forum = (id, category) async => throw StateError('down');
-      await pumpInApp(tester, const ShowAnimeForum(animeId: 1));
-      await _settle(tester);
-      expect(find.text(S.current.Res_Forum_Failed), findsOneWidget);
-      expect(find.text(S.current.Res_Retry), findsOneWidget);
-    });
   });
 
   testWidgets('Reviews: Jikan down, reviews from the mwl-api', (tester) async {

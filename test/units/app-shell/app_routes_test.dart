@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/settings/coming_soon_page.dart';
-import 'package:mywatchlist/screens/home_screen.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -61,13 +60,11 @@ void main() {
     ));
   }
 
-  testWidgets('profile helpers of AniList, Kitsu and Simkl open their real profile pages',
+  testWidgets('profile helpers of AniList open its real profile page',
       (tester) async {
     // Not signed in (no network, no tracker written): each page shows its own prompt.
     final openers = <void Function(BuildContext)>[
       (c) => AppRoutes.openUserProfile(c, tracker: AccountType.anilist),
-      (c) => AppRoutes.openUserStats(c, tracker: AccountType.kitsu),
-      (c) => AppRoutes.openUserPop(c, tracker: AccountType.simkl),
     ];
     for (final open in openers) {
       await tester.pumpWidget(const SizedBox()); // fresh navigator per helper
@@ -101,22 +98,5 @@ void main() {
       expect(find.byType(ComingSoonPage), findsNothing, reason: section.name);
       expect(find.text(section.title), findsWidgets, reason: section.name);
     }
-  });
-
-  testWidgets('openSidebar inside the shell asks the shell', (tester) async {
-    var opened = 0;
-    await tester.pumpWidget(MaterialApp(
-      home: HomeShell(
-        openSidebar: () => opened++,
-        child: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => AppRoutes.openSidebar(context),
-            child: const Text('menu'),
-          ),
-        ),
-      ),
-    ));
-    await tester.tap(find.text('menu'));
-    expect(opened, 1);
   });
 }

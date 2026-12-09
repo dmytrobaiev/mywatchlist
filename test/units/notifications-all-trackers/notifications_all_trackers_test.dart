@@ -15,8 +15,6 @@ import 'package:mywatchlist/services/api/Anilist/anilist_notifications_service.d
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart' show AnilistSocialUser;
 import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart' show MalWebSessionExpired;
 import 'package:mywatchlist/services/api/MAL/web/mal_web_store.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/services/notifications/mal_hub.dart';
 import 'package:mywatchlist/services/notifications/mal_hub_poller.dart';
@@ -171,26 +169,6 @@ void main() {
               DirectAiringEpisode(episode: 2, airingAt: now.add(const Duration(hours: 4))),
             ],
           ),
-          TrackerAiringCandidate(
-            tracker: AccountType.kitsu,
-            trackerId: 30300,
-            title: 'Kitsu Library Show',
-            status: 'plan_to_watch',
-            airingStatus: 'currently_airing',
-            directEpisodes: [
-              DirectAiringEpisode(episode: 1, airingAt: now.add(const Duration(hours: 5))),
-            ],
-          ),
-          TrackerAiringCandidate(
-            tracker: AccountType.simkl,
-            trackerId: 40400,
-            title: 'Simkl Calendar Show',
-            status: 'watching',
-            airingStatus: 'currently_airing',
-            directEpisodes: [
-              DirectAiringEpisode(episode: 7, airingAt: now.add(const Duration(hours: 6))),
-            ],
-          ),
         ],
         loadEpisodes: () async => const [],
         fetchCover: (_, __) async => null,
@@ -202,8 +180,6 @@ void main() {
       final payloads = backend.scheduled.map((n) => n.payload).toSet();
       expect(payloads, contains('myanimelist:anime:101'));
       expect(payloads, contains('anilist:anime:20200'));
-      expect(payloads, contains('kitsu:anime:30300'));
-      expect(payloads, contains('simkl:anime:40400'));
 
       // Each tracker uses its own frozen TrackerChannel id.
       final channelByTracker = <AccountType, String?>{};
@@ -213,8 +189,6 @@ void main() {
       }
       expect(channelByTracker[AccountType.myanimelist], 'airing_watching');
       expect(channelByTracker[AccountType.anilist], 'anilist_airing_watching');
-      expect(channelByTracker[AccountType.kitsu], 'kitsu_airing_plan_to_watch');
-      expect(channelByTracker[AccountType.simkl], 'simkl_airing_watching');
 
       // All scheduled alarm ids are unique across trackers.
       expect(backend.scheduled.map((n) => n.id).toSet().length, backend.scheduled.length);
@@ -263,7 +237,6 @@ void main() {
       expect(prefs.anyAiringEnabled, isTrue);
       expect(prefs.airingFor(AccountType.anilist), isTrue);
       expect(prefs.airingFor(AccountType.myanimelist), isFalse);
-      expect(prefs.airingFor(AccountType.kitsu), isFalse);
 
       final planned = NotificationPlanner.planMultiTracker(
         now: now,
@@ -325,7 +298,7 @@ void main() {
       expect(backend.scheduled, isEmpty);
     });
 
-    test('AnilistListService & SimklListService build native candidates without requiring malId', () {
+    test('AnilistListService builds native candidates without requiring malId', () {
       final airAt = now.add(const Duration(hours: 8));
       final anilist = AnilistListService.trackerAiringCandidatesOf([
         ListEntryView(
@@ -343,31 +316,6 @@ void main() {
       expect(anilist.single.trackerId, 151807);
       expect(anilist.single.malId, isNull);
       expect(anilist.single.directEpisodes.single.episode, 9);
-
-      final simkl = SimklListService.trackerAiringCandidatesOf(
-        [
-          const ListEntryView(
-            id: 210055,
-            category: 'anime',
-            title: 'Simkl Only Show',
-            status: ListEntryStatus.current,
-            releaseState: ReleaseState.releasing,
-          ),
-        ],
-        [
-          SimklMedia(
-            simklId: 210055,
-            title: 'Simkl Only Show',
-            episode: 6,
-            airDate: airAt,
-          ),
-        ],
-      );
-      expect(simkl, hasLength(1));
-      expect(simkl.single.tracker, AccountType.simkl);
-      expect(simkl.single.trackerId, 210055);
-      expect(simkl.single.malId, isNull);
-      expect(simkl.single.directEpisodes.single.episode, 6);
     });
   });
 
@@ -540,8 +488,8 @@ void main() {
       final polling = MalBackgroundPolling(
         scheduler: scheduler,
         gate: gate,
-        readPrefs: () => const NotificationPreferences().withAiringFor(AccountType.simkl, true),
-        isSignedIn: (t) => t == AccountType.simkl,
+        readPrefs: () => const NotificationPreferences().withAiringFor(AccountType.anilist, true),
+        isSignedIn: (t) => t == AccountType.anilist,
       );
       await polling.sync();
       expect(scheduler.registers, 1);
@@ -596,14 +544,10 @@ void main() {
       final um = UserManager.instance;
       final oldMal = um.mal.status;
       final oldAni = um.anilist.status;
-      final oldKitsu = um.kitsu.status;
-      final oldSimkl = um.simkl.status;
       final oldSessionState = MalMessagesWatcher.instance.sessionState.value;
       addTearDown(() {
         um.mal.status = oldMal;
         um.anilist.status = oldAni;
-        um.kitsu.status = oldKitsu;
-        um.simkl.status = oldSimkl;
         MalMessagesWatcher.instance.sessionState.value = oldSessionState;
       });
     });
@@ -617,8 +561,6 @@ void main() {
       final um = UserManager.instance;
       um.mal.status = AuthStatus.AUTHENTICATED;
       um.anilist.status = AuthStatus.AUTHENTICATED;
-      um.kitsu.status = AuthStatus.AUTHENTICATED;
-      um.simkl.status = AuthStatus.AUTHENTICATED;
       MalMessagesWatcher.instance.sessionState.value = MalPmSessionState.expired;
 
       final prefs = await SharedPreferences.getInstance();
@@ -658,14 +600,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Global Allow notifications card + all 4 connected tracker sections.
+      // Global Allow notifications card + both connected tracker sections.
       expect(find.text('Allow notifications'), findsOneWidget);
       expect(find.text('MyAnimeList'), findsOneWidget);
       expect(find.text('AniList'), findsOneWidget);
-      expect(find.text('Kitsu'), findsOneWidget);
-      expect(find.text('Simkl'), findsOneWidget);
-      // 4 per-tracker airing switches (one per connected tracker).
-      expect(find.text('Airing episode reminders'), findsNWidgets(4));
+      // 2 per-tracker airing switches (one per connected tracker).
+      expect(find.text('Airing episode reminders'), findsNWidgets(2));
       // MAL PM web session expired banner with Reconnect action.
       expect(find.text(S.current.Pmn_Session_Expired), findsOneWidget);
       expect(find.text(S.current.Pmn_Reconnect), findsOneWidget);

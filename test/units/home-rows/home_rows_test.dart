@@ -14,9 +14,10 @@ void main() {
     expect(SectionType.topAnimeOva.index, 16);
   });
 
-  test('the section picker lists every kind exactly once', () {
-    expect(kSectionPickerOrder.toSet(), SectionType.values.toSet());
-    expect(kSectionPickerOrder.length, SectionType.values.length);
+  test('the section picker lists every supported kind exactly once', () {
+    final expected = SectionType.values.where((t) => t != SectionType.forum).toSet();
+    expect(kSectionPickerOrder.toSet(), expected);
+    expect(kSectionPickerOrder.length, expected.length);
   });
 
   test('every MAL anime and manga ranking has a home row', () {

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_forum_page.dart';
+import 'package:mywatchlist/pages/Anilist/anilist_activity_feed_page.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_user_page.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
@@ -14,11 +14,9 @@ import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_browse_screen.dart';
-import 'package:mywatchlist/widgets/Anilist/anilist_thread_tile.dart';
 import 'package:mywatchlist/widgets/Anilist/home/anilist_following_preview.dart';
 import 'package:mywatchlist/widgets/Anilist/home/anilist_home_cards.dart';
 import 'package:mywatchlist/widgets/MAL/home/section_header.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumSkeleton;
 import 'package:mywatchlist/widgets/home/home_sections.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
@@ -116,7 +114,6 @@ AnilistMediaQuery? anilistQueryFor(HomeSectionPreference section) {
 /// Whether the AniList home draws [section] at all.
 bool anilistShowsSection(HomeSectionPreference section) =>
     section.type == SectionType.userList ||
-    section.type == SectionType.forum ||
     anilistQueryFor(section) != null;
 
 /// What the AniList home asks in its one request: the media row of each section (by the
@@ -153,7 +150,7 @@ class AnilistHomePlan {
   }
 
   bool get recommended => signedIn && sections.any((s) => s.type == SectionType.suggested);
-  bool get forum => sections.any((s) => s.type == SectionType.forum);
+  bool get forum => false;
 
   /// The shortest cache time the sections ask for (2 hours by default).
   Duration get maxAge {
@@ -215,7 +212,7 @@ class AnilistHomeSection extends StatelessWidget {
       case SectionType.userList:
         return Padding(padding: padding, child: _userList(context));
       case SectionType.forum:
-        return Padding(padding: padding, child: _forum(context));
+        return const SizedBox.shrink();
       default:
         final query = anilistQueryFor(section);
         if (query == null) return const SizedBox.shrink();
@@ -379,42 +376,11 @@ class AnilistHomeSection extends StatelessWidget {
         ),
     ];
   }
-
-  Widget _forum(BuildContext context) {
-    final title = _custom.isNotEmpty ? _custom : S.current.Al_Forum_Title;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader(
-          title: title,
-          onTap: () => openAnilistForumTab(context, title),
-        ),
-        if (feed.hasError)
-          AnilistRowMessage(failed: true, onRetry: onRetry)
-        else if (feed.data == null)
-          const ForumSkeleton(count: 3)
-        else
-          Builder(builder: (context) {
-            final threads = feed.data!.threads(AnilistHomeParts.forum);
-            if (threads == null || threads.isEmpty) {
-              return AnilistRowMessage(failed: threads == null, onRetry: onRetry);
-            }
-            return Column(
-              children: [for (final t in threads.take(6)) AnilistThreadTile(thread: t)],
-            );
-          }),
-      ],
-    );
-  }
 }
 
-/// Opens the AniList forum tab ([initialTab] 0 = Forum, 1 = Activity) as a page of its own,
-/// with an app bar and a back button.
-Future<void> openAnilistForumTab(BuildContext context, String title, {int initialTab = 0}) =>
-    AppRoutes.push<void>(
-      context,
-      AnilistForumPage(initialTab: initialTab, standalone: true),
-    );
+/// Opens the standalone AniList activity feed page.
+Future<void> openAnilistActivityFeed(BuildContext context) =>
+    AppRoutes.push<void>(context, const AnilistActivityFeedPage());
 
 /// The blocks of the AniList home that are not home settings sections: what the people the
 /// user follows did (signed in), then today's birthdays. Each one hides when it has nothing.
@@ -441,7 +407,7 @@ class AnilistHomeExtras extends StatelessWidget {
           const SizedBox(height: 10),
           SectionHeader(
             title: s.Ahx_Sec_Following,
-            onTap: () => openAnilistForumTab(context, s.Al_Forum_Title, initialTab: 1),
+            onTap: () => openAnilistActivityFeed(context),
           ),
           AnilistFollowingPreview(items: following),
         ],

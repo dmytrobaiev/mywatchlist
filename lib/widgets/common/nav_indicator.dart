@@ -12,6 +12,7 @@ class NavItemContainer extends StatelessWidget {
   /// Pill colour of the active tab (`BottomNavBar.pillColor`); `secondaryContainer` if null.
   final Color? pillColor;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final double borderRadius;
 
   const NavItemContainer({
@@ -20,6 +21,7 @@ class NavItemContainer extends StatelessWidget {
     required this.isSelected,
     required this.activeColor,
     required this.onTap,
+    this.onLongPress,
     this.pillColor,
     this.borderRadius = 16.0,
   });
@@ -32,6 +34,7 @@ class NavItemContainer extends StatelessWidget {
       type: MaterialType.transparency,
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         borderRadius: radius,
         splashColor: activeColor.withValues(alpha: 0.12),
         highlightColor: activeColor.withValues(alpha: 0.06),

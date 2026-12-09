@@ -141,11 +141,6 @@ void main() {
         'anilist_airing_watching',
         'anilist_airing_plan_to_watch',
         'anilist_notifications',
-        'kitsu_airing_watching',
-        'kitsu_airing_plan_to_watch',
-        'kitsu_notifications',
-        'simkl_airing_watching',
-        'simkl_airing_plan_to_watch',
       ]);
     });
 
@@ -160,7 +155,6 @@ void main() {
     });
 
     test('what each tracker has', () {
-      expect(TrackerChannel.find(AccountType.simkl, NotificationPurpose.inbox), isNull);
       expect(TrackerChannel.find(AccountType.anilist, NotificationPurpose.messages), isNull);
       expect(TrackerChannel.of(AccountType.none), isEmpty);
       final pm = TrackerChannel.find(AccountType.myanimelist, NotificationPurpose.messages)!;
@@ -173,8 +167,8 @@ void main() {
         expect(c.name, isNotEmpty);
         expect(c.description, isNotEmpty);
       }
-      expect(TrackerChannel.find(AccountType.kitsu, NotificationPurpose.inbox)!.name,
-          'Kitsu · Notifications');
+      expect(TrackerChannel.find(AccountType.anilist, NotificationPurpose.inbox)!.name,
+          contains('AniList'));
       expect(
           TrackerChannel.find(AccountType.anilist, NotificationPurpose.airingWatching)!.name,
           contains('AniList'));

@@ -53,7 +53,7 @@ class _OtherTracker extends FakeListAdapter {
   final bool fills;
 
   @override
-  AccountType get tracker => AccountType.kitsu;
+  AccountType get tracker => AccountType.anilist;
 
   @override
   bool get fillsEpisodeLength => fills;

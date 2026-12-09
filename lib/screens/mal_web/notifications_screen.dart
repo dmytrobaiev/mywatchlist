@@ -113,6 +113,11 @@ class _MalNotificationsScreenState extends State<MalNotificationsScreen> with Si
       appBar: AppBar(
         title: Text(s.Mn_Title),
         actions: [
+          IconButton(
+            tooltip: s.Pm_Title,
+            icon: const Icon(Icons.mail_outline_rounded),
+            onPressed: () => unawaited(AppRoutes.openMalMessages(context)),
+          ),
           if (_tabs.index == 0)
             ValueListenableBuilder<int>(
               valueListenable: _hub.unread,

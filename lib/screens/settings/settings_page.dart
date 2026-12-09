@@ -22,7 +22,6 @@ class SettingsPage extends StatefulWidget {
 
 const List<SettingsSection> _trackerScopedSections = [
   SettingsSection.homePage,
-  SettingsSection.sidebar,
   SettingsSection.userPreferences,
   SettingsSection.listPreferences,
   SettingsSection.animeManga,

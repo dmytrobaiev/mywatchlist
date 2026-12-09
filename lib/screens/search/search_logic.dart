@@ -294,6 +294,30 @@ extension _SearchLogic on _GeneralSearchScreenState {
     }
   }
 
+  void _toggleDisplayLayout() {
+    final nextType = _display.isGrid ? DisplayType.list_vert : DisplayType.grid;
+    final next = _display.copyWith(type: nextType);
+    _history
+      ..displayType = next.type
+      ..saveDisplaySettings();
+    _set(() => _display = next);
+  }
+
+  void _selectCategoryQuick(String category) {
+    if (category == _category) return;
+    _set(() {
+      _category = category;
+      _filters = _filters.forCategory(category);
+      _specialQuery = false;
+    });
+    final text = _searchController.text;
+    if (text.trim().isNotEmpty || _filters.isNotEmpty || SearchCategory.isBrowsable(_category)) {
+      _runSearch(text);
+    } else {
+      _resetResults();
+    }
+  }
+
   void _clearAll() {
     _lastQueryText = '';
     _specialTagBackspace = false;

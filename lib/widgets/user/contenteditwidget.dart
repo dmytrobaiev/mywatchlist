@@ -9,9 +9,6 @@ import 'package:mywatchlist/constants/constants.dart'
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
-import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
-import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/private_notes/private_notes_store.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -264,38 +261,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     }
   }
 
-  Future<bool> _promptConnectMalWeb({required bool expired}) async {
-    if (!mounted) return false;
-    final s = S.current;
-    final connect = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(expired ? s.Ms_Session_Expired : s.Ms_Connect),
-        content: Text(s.Edit_Clear_Dates_Web_Desc),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(s.Cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(s.Ms_Connect),
-          ),
-        ],
-      ),
-    );
-    if (connect != true || !mounted) return false;
-    await MalAuthV2().handleSignIn(context: context, webSession: true);
-    await MalWebSession.instance.ensureLoaded();
-    return MalWebSession.instance.isConnected;
-  }
-
   /// Sends [patch]; the sheet then shows the tracker's answer.
-  Future<bool> _send(
-    EditField field,
-    EntryPatch patch, {
-    bool allowWebConnectPrompt = true,
-  }) async {
+  Future<bool> _send(EditField field, EntryPatch patch) async {
     final content = _content;
     if (content == null || _busy.contains(field)) return false;
     if (field != EditField.comments) {
@@ -309,7 +276,6 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     FocusScope.of(context).unfocus();
     setState(() => _busy.add(field));
     var ok = false;
-    var retryAfterConnect = false;
     try {
       final result = await _service.update(widget.id,
           isAnime: _isAnime, patch: patch, previous: _entry);
@@ -327,24 +293,6 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         _notify(S.current.Edit_Session_Expired);
         setState(() => _phase = _Phase.sessionExpired);
       }
-    } on MalWebNoSession {
-      if (mounted) {
-        setState(_syncControllers);
-        if (allowWebConnectPrompt) {
-          retryAfterConnect = await _promptConnectMalWeb(expired: false);
-        } else {
-          _notify(S.current.Couldnt_Update);
-        }
-      }
-    } on MalWebSessionExpired {
-      if (mounted) {
-        setState(_syncControllers);
-        if (allowWebConnectPrompt) {
-          retryAfterConnect = await _promptConnectMalWeb(expired: true);
-        } else {
-          _notify(S.current.Ms_Session_Expired);
-        }
-      }
     } catch (e) {
       debugPrint('ContentEditWidget update: $e');
       if (mounted) {
@@ -353,9 +301,6 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       }
     } finally {
       if (mounted) setState(() => _busy.remove(field));
-    }
-    if (retryAfterConnect && mounted) {
-      return _send(field, patch, allowWebConnectPrompt: false);
     }
     widget.onUpdate?.call(ok);
     return ok;
@@ -1127,24 +1072,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     return '${DateFormat.yMMMd(locale).format(local)} ${DateFormat.Hm(locale).format(local)}';
   }
 
-  Widget _bottomBar() {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-      child: Text(
-        _advanced
-            ? S.current.Edit_Swipe_Hint_Collapse
-            : S.current.Edit_Swipe_Hint_Expand,
-        key: const ValueKey('edit-swipe-hint'),
-        textAlign: TextAlign.center,
-        style: theme.textTheme.bodySmall?.copyWith(
-          fontSize: 11.5,
-          color: scheme.onSurfaceVariant.withValues(alpha: 0.65),
-        ),
-      ),
-    );
-  }
+  Widget _bottomBar() => const SizedBox(height: 16);
 }
 
 /// The private note section, built only when `showPrivateNotes` is on; it

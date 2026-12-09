@@ -175,12 +175,6 @@ class _SyncDialogState extends State<SyncDialog> {
                 style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant),
               ),
-              if (widget.tracker == AccountType.simkl) ...[
-                const SizedBox(height: 4),
-                Text(S.current.Sync_Simkl_Limited,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant)),
-              ],
               const SizedBox(height: 16),
               _DirectionTile(
                 from: AccountType.myanimelist,

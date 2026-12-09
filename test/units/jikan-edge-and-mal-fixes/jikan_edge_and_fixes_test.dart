@@ -8,7 +8,6 @@ import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_character.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_forum.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_news.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_picture.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
@@ -24,7 +23,6 @@ import 'package:mywatchlist/services/api/Jikan/jikan_producerfull.dart' as jpf;
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/user_anime_statistics.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
-import 'package:mywatchlist/widgets/forum/bbcode_widget.dart';
 
 void main() {
   group('jikan-edge v1 parsing + Tenrai backwards compatibility', () {
@@ -169,15 +167,6 @@ void main() {
       });
       expect(news.data.single.authorUsername, 'bob');
       expect(news.pagination.hasNextPage, isFalse);
-
-      final forum = AnimeForumResponse.fromJson({
-        'data': [
-          {'topicId': 42, 'title': 'Ep 1 Discussion', 'startedBy': 'mod', 'replies': 500, 'lastPostBy': 'charlie'}
-        ],
-      });
-      expect(forum.data.single.malId, 42);
-      expect(forum.data.single.comments, 500);
-      expect(forum.data.single.lastComment?.authorUsername, 'charlie');
 
       final videos = AnimeVideos.fromJson({
         'promos': [
@@ -373,22 +362,6 @@ void main() {
       expect(reviewTags(reviews), ['Recommended', 'Preliminary', 'Mixed Feelings']);
       final prelim = filterReviews(reviews, tags: {'Preliminary'});
       expect(prelim, hasLength(3));
-    });
-  });
-
-  group('Section 13: BBCode parser', () {
-    test('preserves plain brackets, handles nested/repeated tags and strips img whitespace/br', () {
-      const w = BbcodeWidget(body: '');
-      expect(w.applyTransform('Item [1] [edit] [Level]'), 'Item [1] [edit] [Level]');
-
-      final nested = w.applyTransform(
-        '[color=red][img] https://cdn.example/a.png <br /> [/img][/color] [b]hi[/b] [b]hi[/b]',
-      );
-      expect(nested, contains('<span style="color: red;"><img src="https://cdn.example/a.png" /></span>'));
-      expect(nested, contains('<b>hi</b> <b>hi</b>'));
-
-      final spoiler = w.applyTransform('[spoiler=Ending]Secret [i]twist[/i][/spoiler]');
-      expect(spoiler, '<spoiler name="Ending">Secret <i>twist</i></spoiler>');
     });
   });
 }

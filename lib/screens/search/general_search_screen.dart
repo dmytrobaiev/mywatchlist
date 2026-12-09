@@ -16,17 +16,10 @@ import 'package:mywatchlist/screens/search/search_sources.dart';
 import 'package:mywatchlist/screens/search/search_tiles.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
 import 'package:mywatchlist/screens/seasonal/season_utils.dart' show SeasonKey;
-import 'package:mywatchlist/screens/seasonal/seasonal_data.dart' show entryFromAnime;
 import 'package:mywatchlist/screens/seasonal/seasonal_screen.dart';
-import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
-import 'package:mywatchlist/widgets/common/list_sort_filter.dart' show ListDisplay;
-import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
-import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
-import 'package:mywatchlist/widgets/user/list/user_list_tab.dart' show listGridDelegate, listGridPadding;
 
 import 'package:mywatchlist/widgets/common/select/select.dart' show SelectOption, labelOf;
 import 'package:mywatchlist/widgets/loading/skeletons.dart';

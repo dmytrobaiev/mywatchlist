@@ -1,12 +1,15 @@
 part of 'general_search_screen.dart';
 
-/// The bar on top: back or clear, the field, the filter button, then the sections of an "all"
-/// search and the chips of the active filters.
+/// The bar on top (kept at the top per user preference): back or clear, the
+/// search field, quick List/Grid toggle, the filter button, Niro-style category
+/// pills, and the chips of active filters.
 extension _SearchBar on _GeneralSearchScreenState {
   Widget _buildSearchBar(BuildContext context) {
     final theme = Theme.of(context);
     final hasText = _searchController.text.isNotEmpty;
-    final loadedAll = _category == SearchCategory.all && _stage == SearchStage.loaded && _allTabs.isNotEmpty;
+    final loadedAll =
+        _category == SearchCategory.all && _stage == SearchStage.loaded && _allTabs.isNotEmpty;
+    final isMedia = SearchCategory.isMedia(_category);
     return Material(
       color: theme.colorScheme.surface,
       elevation: 1,
@@ -22,10 +25,12 @@ extension _SearchBar on _GeneralSearchScreenState {
                   _buildLeading(hasText),
                   if (_specialQuery) _buildSpecialTag(theme),
                   Expanded(child: _buildField()),
+                  if (isMedia) _buildLayoutToggleButton(theme),
                   _buildFilterButton(theme),
                 ],
               ),
             ),
+            if (!_showPanel && !loadedAll) _buildCategoryPills(theme),
             if (_filters.isNotEmpty && !_specialQuery)
               _ActiveFilters(
                 filters: _filters,
@@ -48,6 +53,51 @@ extension _SearchBar on _GeneralSearchScreenState {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildCategoryPills(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    return SizedBox(
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        itemCount: SearchCategory.values.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final cat = SearchCategory.values[index];
+          final selected = cat == _category;
+          return Material(
+            color: selected ? scheme.inverseSurface : scheme.surfaceContainerHigh,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _selectCategoryQuick(cat),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                child: Center(
+                  child: Text(
+                    SearchOptions.categoryLabel(cat),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: selected ? scheme.onInverseSurface : scheme.onSurface,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildLayoutToggleButton(ThemeData theme) {
+    return IconButton(
+      tooltip: _display.isGrid ? S.current.Srch_Display_List : S.current.Srch_Display_Grid,
+      onPressed: _toggleDisplayLayout,
+      icon: Icon(_display.isGrid ? Icons.view_agenda_outlined : Icons.grid_view_rounded),
     );
   }
 
@@ -126,7 +176,7 @@ extension _SearchBar on _GeneralSearchScreenState {
       icon: Badge(
         isLabelVisible: count > 0,
         label: Text('$count'),
-        child: Icon(count > 0 ? Icons.filter_alt_rounded : Icons.filter_alt_outlined),
+        child: Icon(count > 0 ? Icons.tune_rounded : Icons.tune_outlined),
       ),
     );
   }

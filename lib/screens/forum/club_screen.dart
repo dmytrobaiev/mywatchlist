@@ -5,7 +5,6 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/character_screen.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/forum/club_comments_screen.dart';
-import 'package:mywatchlist/screens/forum/club_forum_screen.dart';
 import 'package:mywatchlist/screens/forum/club_members_screen.dart';
 import 'package:mywatchlist/services/api/MAL/mal_clubs_api.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
@@ -113,7 +112,6 @@ class _ClubScreenState extends State<ClubScreen> {
     return [
       _Section(S.current.Fc_Tab_General, _buildGeneral),
       if (data.comments?.isNotEmpty ?? false) _Section(S.current.Fc_Tab_Comments, _buildComments),
-      if (data.forumTopics?.isNotEmpty ?? false) _Section(S.current.Fc_Tab_Forums, _buildForumTopics),
       if (staffs.isNotEmpty) _Section(S.current.Fc_Tab_Staff, _buildStaff),
       if (data.members?.isNotEmpty ?? false) _Section(S.current.Fc_Tab_Members, _buildMembers),
       if (relations?.anime?.isNotEmpty ?? false)
@@ -303,23 +301,6 @@ class _ClubScreenState extends State<ClubScreen> {
         }
         final comment = comments[index];
         return ClubCommentTile(comment: comment, position: _staffPositions[comment.by?.username]);
-      },
-    );
-  }
-
-  Widget _buildForumTopics() {
-    final topics = _clubData?.forumTopics ?? const <ClubForumTopic>[];
-    return ListView.builder(
-      padding: const EdgeInsets.only(top: 8),
-      itemCount: topics.length + 1,
-      itemBuilder: (context, index) {
-        if (index == topics.length) {
-          return _viewAllButton(
-            S.current.Fc_View_All_Topics,
-            () => ClubForumScreen(clubId: _id, clubTitle: _clubTitle),
-          );
-        }
-        return ClubTopicTile(topic: topics[index]);
       },
     );
   }

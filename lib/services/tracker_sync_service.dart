@@ -3,8 +3,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_api.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_api.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_api.dart';
 import 'package:mywatchlist/widgets/user/sync/mal_side.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_errors.dart';
@@ -55,8 +53,6 @@ class TrackerSyncService {
   })  : _clients = clients ??
             {
               AccountType.anilist: AnilistEntryClient(),
-              AccountType.kitsu: KitsuEntryClient(),
-              AccountType.simkl: SimklEntryClient(),
             },
         mal = mal ?? const MalApiSide();
 
@@ -212,10 +208,6 @@ class TrackerSyncService {
     switch (tracker) {
       case AccountType.anilist:
         return _searchAnilist(query, category);
-      case AccountType.kitsu:
-        return _searchKitsu(query, category);
-      case AccountType.simkl:
-        return _searchSimkl(query, category);
       default:
         return [];
     }
@@ -253,79 +245,18 @@ class TrackerSyncService {
     }
   }
 
-  Future<List<TrackerSearchResult>> _searchKitsu(
-      String query, String category) async {
-    try {
-      final api = KitsuApi();
-      final response = category == 'anime'
-          ? await api.searchAnime(query: query, limit: 15)
-          : await api.searchManga(query: query, limit: 15);
-      return KitsuApi.flattenCollection(response).map((m) {
-        final posterImage = m['posterImage'] as Map<String, dynamic>?;
-        return TrackerSearchResult(
-          id: m['id'].toString(),
-          title: (m['canonicalTitle'] ?? m['titles']?['en_jp'] ?? '') as String,
-          imageUrl: posterImage?['small'] ?? posterImage?['medium'],
-          status: m['status'] as String?,
-          score: m['averageRating'] != null
-              ? (double.tryParse(m['averageRating'].toString()) ?? 0).round()
-              : null,
-          mediaType: m['subtype'] as String?,
-        );
-      }).toList();
-    } catch (e) {
-      debugPrint('Kitsu search failed (${e.runtimeType})');
-      return [];
-    }
-  }
-
-  Future<List<TrackerSearchResult>> _searchSimkl(
-      String query, String category) async {
-    try {
-      // Simkl lists anime only.
-      if (category != 'anime') return [];
-      final items = await SimklApi().searchAnime(query);
-      final results = <TrackerSearchResult>[];
-      for (final m in items) {
-        final ids = m['ids'] as Map<String, dynamic>?;
-        final rawId = ids?['simkl'] ?? ids?['simkl_id'] ?? m['id'];
-        if (rawId == null || int.tryParse(rawId.toString()) == null) continue;
-        final poster = m['poster'] as String?;
-        final rawRating = m['ratings']?['simkl']?['rating'] as num?;
-        results.add(TrackerSearchResult(
-          id: rawId.toString(),
-          title: (m['title'] ?? '') as String,
-          imageUrl: poster != null && poster.isNotEmpty
-              ? 'https://simkl.in/posters/${poster}_m.webp'
-              : null,
-          score: rawRating != null && rawRating > 0
-              ? (rawRating * 10).round().clamp(0, 100)
-              : null,
-        ));
-      }
-      return results;
-    } catch (e) {
-      debugPrint('Simkl search failed (${e.runtimeType})');
-      return [];
-    }
-  }
-
   // -------------------------------------------------------------------------
   // Display
   // -------------------------------------------------------------------------
 
   static String trackerName(AccountType tracker) => switch (tracker) {
         AccountType.anilist => 'AniList',
-        AccountType.kitsu => 'Kitsu',
-        AccountType.simkl => 'Simkl',
         AccountType.myanimelist => 'MyAnimeList',
         _ => '',
       };
 
   static String trackerLogo(AccountType tracker) => switch (tracker) {
         AccountType.anilist => 'assets/images/anilist-icon.png',
-        AccountType.kitsu => 'assets/images/kitsu-icon.png',
-        AccountType.simkl => 'assets/images/simkl-icon.png',
         AccountType.myanimelist => 'assets/images/mal-icon.png',
         _ => '',
       };

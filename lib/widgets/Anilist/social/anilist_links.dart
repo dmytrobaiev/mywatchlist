@@ -6,7 +6,6 @@ import 'package:mywatchlist/pages/Anilist/anilist_media_page.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_review_page.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_staff_page.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_studio_page.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_thread_page.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 
@@ -75,14 +74,6 @@ AnilistLink? parseAnilistLink(String url) {
       return id == null ? null : AnilistLink(AnilistLinkKind.activity, id: id);
     case 'review':
       return id == null ? null : AnilistLink(AnilistLinkKind.review, id: id);
-    case 'forum':
-      if (parts.length < 3 || parts[1] != 'thread') return null;
-      final thread = number(2);
-      if (thread == null) return null;
-      final comment = parts.length >= 5 && parts[3] == 'comment' ? number(4) : null;
-      return comment != null
-          ? AnilistLink(AnilistLinkKind.comment, id: comment, threadId: thread)
-          : AnilistLink(AnilistLinkKind.thread, id: thread);
   }
   return null;
 }
@@ -122,9 +113,8 @@ Future<void> openAnilistLink(BuildContext context, String url) async {
     case AnilistLinkKind.user:
       return openAnilistUser(context, link.name);
     case AnilistLinkKind.thread:
-      return openAnilistThread(context, link.id);
     case AnilistLinkKind.comment:
-      return openAnilistThread(context, link.threadId!, commentId: link.id);
+      return openLink(context, absolute);
     case AnilistLinkKind.activity:
       await openAnilistActivity(context, link.id);
     case AnilistLinkKind.review:

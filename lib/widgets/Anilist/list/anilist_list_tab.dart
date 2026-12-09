@@ -12,6 +12,7 @@ import 'package:mywatchlist/widgets/common/score_reveal.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart' show EntryGridCard;
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/widgets/user/list/plan_to_watch_picker.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_controller.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart' show listGridDelegate, listGridPadding;
@@ -149,6 +150,7 @@ class _AnilistListTabState extends State<AnilistListTab> with AutomaticKeepAlive
         },
       );
     }
+    final showPtwBanner = c.status == ListEntryStatus.planned && entries.isNotEmpty;
     return RefreshIndicator(
       onRefresh: c.refresh,
       child: CustomScrollView(
@@ -156,6 +158,19 @@ class _AnilistListTabState extends State<AnilistListTab> with AutomaticKeepAlive
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           const SliverToBoxAdapter(child: SizedBox(height: 4)),
+          if (showPtwBanner)
+            SliverToBoxAdapter(
+              child: PlanToWatchBanner(
+                entries: entries,
+                isAnime: c.category == 'anime',
+                onTap: () => showPickForMeSheet(
+                  context,
+                  entries: entries,
+                  isAnime: c.category == 'anime',
+                  onOpen: widget.actions.onOpen,
+                ),
+              ),
+            ),
           list,
           SliverToBoxAdapter(child: _Footer(controller: c)),
         ],
@@ -237,15 +252,36 @@ class AnilistEntryRow extends StatelessWidget {
         Row(
           children: [
             Flexible(
-              child: Text(
-                progressText(entry),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          progressText(entry),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      EntryPlusOnePill(entry: entry, actions: actions),
+                    ],
+                  ),
+                ),
               ),
             ),
             if (!compact && anilistPercentOf(entry) != null) ...[
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               _Percent(percent: anilistPercentOf(entry)!),
             ],
             if (entry.timesRewatched > 0) ...[
@@ -255,8 +291,7 @@ class AnilistEntryRow extends StatelessWidget {
             const SizedBox(width: 6),
             EntryCardBadges(entry: entry, short: true),
             const Spacer(),
-            // AniHyou's row: +1 only (and edit); -1 stays in the editor.
-            EntryStepper(entry: entry, actions: actions, compact: true),
+            EntryStatusButton(entry: entry, actions: actions, size: compact ? 34 : 38),
           ],
         ),
       ],

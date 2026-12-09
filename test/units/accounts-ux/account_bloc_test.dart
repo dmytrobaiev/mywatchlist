@@ -34,8 +34,6 @@ void main() {
     for (final t in [
       AccountType.myanimelist,
       AccountType.anilist,
-      AccountType.kitsu,
-      AccountType.simkl,
     ]) {
       disconnect(t);
     }
@@ -47,27 +45,29 @@ void main() {
 
   test('startup picks the first connected account when nothing is saved', () async {
     connect(AccountType.anilist);
-    connect(AccountType.simkl);
     final bloc = AccountBloc()..add(LoadAccountEvent());
     await settle();
     expect(loaded(bloc).selectedAccountType, AccountType.anilist);
     expect(loaded(bloc).availableAccounts.map((a) => a.typeAcc),
-        [AccountType.anilist, AccountType.simkl]);
+        [AccountType.anilist]);
     await bloc.close();
   });
 
   test('one event switches the account, no confirmation step', () async {
     connect(AccountType.myanimelist);
-    connect(AccountType.kitsu);
+    connect(AccountType.anilist);
     final bloc = AccountBloc()..add(LoadAccountEvent());
     await settle();
-    bloc.add(ChangeAccountEvent(AccountType.kitsu));
+    bloc.add(ChangeAccountEvent(AccountType.anilist));
     await settle();
-    expect(loaded(bloc).selectedAccountType, AccountType.kitsu);
+    expect(loaded(bloc).selectedAccountType, AccountType.anilist);
     // A tracker that is not connected cannot be activated.
-    bloc.add(ChangeAccountEvent(AccountType.simkl));
+    disconnect(AccountType.myanimelist);
+    bloc.add(ForceUpdateAccountsEvent());
     await settle();
-    expect(loaded(bloc).selectedAccountType, AccountType.kitsu);
+    bloc.add(ChangeAccountEvent(AccountType.myanimelist));
+    await settle();
+    expect(loaded(bloc).selectedAccountType, AccountType.anilist);
     await bloc.close();
   });
 
@@ -106,10 +106,10 @@ void main() {
     final bloc = AccountBloc()..add(LoadAccountEvent());
     await settle();
     expect(loaded(bloc).selectedAccountType, AccountType.none);
-    connect(AccountType.simkl);
+    connect(AccountType.anilist);
     bloc.add(ForceUpdateAccountsEvent());
     await settle();
-    expect(loaded(bloc).selectedAccountType, AccountType.simkl);
+    expect(loaded(bloc).selectedAccountType, AccountType.anilist);
     await bloc.close();
   });
 }

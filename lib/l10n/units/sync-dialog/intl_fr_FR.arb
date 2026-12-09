@@ -86,7 +86,6 @@
       }
     }
   },
-  "Sync_Simkl_Limited": "Simkl ne garde que le statut et la note.",
   "Sync_Remove_Title": "Retirer de la liste",
   "Sync_Remove_Message": "Retirer cette entrée de {tracker} ?",
   "@Sync_Remove_Message": {

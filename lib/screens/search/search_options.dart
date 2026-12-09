@@ -18,8 +18,6 @@ abstract final class SearchOptions {
         return S.current.Srch_Cat_Person;
       case SearchCategory.user:
         return S.current.Srch_Cat_User;
-      case SearchCategory.forum:
-        return S.current.Srch_Cat_Forum;
       case SearchCategory.featured:
         return S.current.Srch_Cat_Featured;
       case SearchCategory.news:

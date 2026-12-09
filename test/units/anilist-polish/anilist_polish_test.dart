@@ -5,10 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_forum_page.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/widgets/Anilist/settings/notification_types_sheet.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
@@ -174,43 +172,6 @@ void main() {
     testWidgets('a bounded slot is unchanged', (tester) async {
       await pumpInApp(tester, const AppImage(url: null, width: 50, height: 70));
       expect(tester.getSize(find.byType(AppImage)), const Size(50, 70));
-    });
-  });
-
-  group('AnilistForumPage standalone', () {
-    AnilistSocialService service() => AnilistSocialService(
-          client: AnilistGraphql(sender: (body, {required auth}) => Completer<http.Response>().future),
-          signedIn: false,
-        );
-
-    testWidgets('shows an app bar with a back button when pushed', (tester) async {
-      tester.view.physicalSize = const Size(1000, 2400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: const [S.delegate],
-        supportedLocales: S.delegate.supportedLocales,
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute(
-                builder: (_) => AnilistForumPage(service: service(), standalone: true),
-              )),
-              child: const Text('go'),
-            ),
-          ),
-        ),
-      ));
-      await tester.tap(find.text('go'));
-      // The skeleton shimmer never settles: pump a fixed time.
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(AppBar), findsOneWidget);
-      expect(find.byType(BackButton), findsOneWidget);
-      await tester.tap(find.byType(BackButton));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(AnilistForumPage), findsNothing);
     });
   });
 }

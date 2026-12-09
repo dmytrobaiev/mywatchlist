@@ -465,7 +465,8 @@ class MoreInfoWidget extends StatelessWidget {
       };
 }
 
-/// A titled tonal card (no elevation, theme roles only).
+/// Niro-style (#22) grouped information table: title header above a rounded
+/// surface card with hairline dividers separating each key-value row.
 class _InfoCard extends StatelessWidget {
   final String title;
   final List<Widget> children;
@@ -474,56 +475,87 @@ class _InfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      color: theme.colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: SizedBox(
-          width: double.infinity,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 10),
-              ...children,
-            ],
+    final scheme = theme.colorScheme;
+    if (children.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 10),
+          child: Text(
+            title,
+            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
-      ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: scheme.outlineVariant.withValues(alpha: 0.28),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    child: children[i],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
-/// A label on the left, its value (text or links) filling the rest of the row.
+/// Muted left label with right-aligned bold value or chip group (#22).
 class _InfoRow extends StatelessWidget {
   final String label;
   final Widget value;
   final double labelWidth;
-  const _InfoRow(this.label, this.value, {this.labelWidth = 110});
+  const _InfoRow(this.label, this.value, {this.labelWidth = 112});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: labelWidth,
+    final scheme = theme.colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConstrainedBox(
+          constraints: BoxConstraints(minWidth: labelWidth * 0.75, maxWidth: labelWidth),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 2, right: 10),
             child: Text(
               label,
-              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
-          Expanded(
-            child: DefaultTextStyle.merge(style: theme.textTheme.bodyMedium, child: value),
+        ),
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: DefaultTextStyle.merge(
+              textAlign: TextAlign.end,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
+              ),
+              child: value,
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -531,41 +563,74 @@ class _InfoRow extends StatelessWidget {
 class _Link {
   final String label;
 
-  /// Null for a value that has no destination: it is shown as a disabled-looking plain chip.
+  /// Null for a value that has no destination: shown as plain text.
   final VoidCallback? onTap;
   const _Link(this.label, this.onTap);
 }
 
-/// Chips that open a screen. A link without a destination is plain text, never a dead chip.
-class _LinkWrap extends StatelessWidget {
+/// Right-aligned compact pill chips with an expandable `+N more` pill (#22).
+class _LinkWrap extends StatefulWidget {
   final List<_Link> links;
   const _LinkWrap(this.links);
 
   @override
+  State<_LinkWrap> createState() => _LinkWrapState();
+}
+
+class _LinkWrapState extends State<_LinkWrap> {
+  static const int _collapsedMax = 5;
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final links = widget.links;
+    final hasOverflow = !_expanded && links.length > _collapsedMax;
+    final visible = hasOverflow ? links.take(_collapsedMax).toList() : links;
+    final hiddenCount = links.length - visible.length;
+
+    Widget pill(String text, VoidCallback? onTap, {bool muted = false}) {
+      return Material(
+        color: muted
+            ? scheme.surfaceContainerHighest.withValues(alpha: 0.7)
+            : scheme.surfaceContainerHighest,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.35)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            child: Text(
+              text,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: muted ? scheme.onSurfaceVariant : scheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Wrap(
-      spacing: 8,
-      runSpacing: 0,
+      alignment: WrapAlignment.end,
+      spacing: 6,
+      runSpacing: 6,
       children: [
-        for (final link in links)
+        for (final link in visible)
           if (link.onTap == null)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(link.label),
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Text(link.label, textAlign: TextAlign.end),
             )
           else
-            ActionChip(
-              label: Text(link.label),
-              onPressed: link.onTap,
-              visualDensity: VisualDensity.compact,
-              backgroundColor: scheme.secondaryContainer,
-              labelStyle: Theme.of(context)
-                  .textTheme
-                  .labelLarge
-                  ?.copyWith(color: scheme.onSecondaryContainer),
-              side: BorderSide.none,
-            ),
+            pill(link.label, link.onTap),
+        if (hasOverflow)
+          pill('+$hiddenCount more', () => setState(() => _expanded = true), muted: true),
       ],
     );
   }

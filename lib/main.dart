@@ -19,7 +19,6 @@ import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/mal_scrapper.dart';
 import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
 import 'package:mywatchlist/services/auth/anilist_auth_v2.dart';
-import 'package:mywatchlist/services/auth/simkl_auth_v2.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/notifications/mal_hub_poller.dart';
 import 'package:mywatchlist/services/notifications/notification_backend.dart' show PluginNotificationBackend;
@@ -145,8 +144,6 @@ void main() async {
           // Legacy User singletons (used by existing API/UI code)
           ChangeNotifierProvider(create: (_) => UserMal()),
           ChangeNotifierProvider(create: (_) => UserAnilist()),
-          ChangeNotifierProvider(create: (_) => UserKitsu()),
-          ChangeNotifierProvider(create: (_) => UserSimkl()),
           // UserManager with V2 architecture
           ChangeNotifierProvider.value(value: userManager),
         ],
@@ -235,7 +232,7 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
   }
 
   /// Route OAuth callbacks to the appropriate tracker auth handler
-  /// Based on the callback host (myanimelist-callback, anilist-callback, simkl-callback)
+  /// Based on the callback host (myanimelist-callback, anilist-callback)
   /// Uses new V2 Auth classes with UserManager architecture
   Future<void> _handleOAuthCallback(Uri uri) async {
     // Synchronous dedupe before the first await prevents cold-start double
@@ -265,15 +262,6 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
         final success = await anilistAuth.checkIfSignIn(uri);
         if (kDebugMode) {
           debugPrint(success ? 'AniList authentication successful' : 'AniList authentication failed');
-        }
-        break;
-
-      case 'simkl-callback':
-        if (kDebugMode) debugPrint('Routing to Simkl auth handler (V2)');
-        final simklAuth = SimklAuthV2();
-        final success = await simklAuth.checkIfSignIn(uri);
-        if (kDebugMode) {
-          debugPrint(success ? 'Simkl authentication successful' : 'Simkl authentication failed');
         }
         break;
 
@@ -556,9 +544,8 @@ class WorkmanagerMalHubScheduler implements MalHubScheduler {
 }
 
 /// Keeps the background job registered exactly while [NotificationGate] is on and ANY
-/// connected tracker has ANY notification switch on (MAL hub/friends/messages/airing,
-/// AniList inbox/airing, Kitsu airing, or Simkl airing) — independent of the legacy airing
-/// master switch.
+/// connected tracker has ANY notification switch on (MAL hub/friends/messages/airing
+/// or AniList inbox/airing) — independent of the legacy airing master switch.
 class MalBackgroundPolling {
   MalBackgroundPolling({
     MalHubScheduler? scheduler,
@@ -615,9 +602,7 @@ class MalBackgroundPolling {
         (malHub || malFriends || malMessages || prefs.airingFor(AccountType.myanimelist));
     final anilist = isSignedIn(AccountType.anilist) &&
         (anilistPush || prefs.airingFor(AccountType.anilist));
-    final kitsu = isSignedIn(AccountType.kitsu) && prefs.airingFor(AccountType.kitsu);
-    final simkl = isSignedIn(AccountType.simkl) && prefs.airingFor(AccountType.simkl);
-    return mal || anilist || kitsu || simkl;
+    return mal || anilist;
   }
 
   /// Registers the job at start and follows what decides it.

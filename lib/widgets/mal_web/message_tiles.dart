@@ -8,7 +8,6 @@ import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
 import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
 import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/services/notifications/mal_hub_poller.dart' show MalMessagesWatcher;
-import 'package:mywatchlist/utils/sidebar_extension.dart';
 import 'package:mywatchlist/widgets/mal_web/message_composer/message_markup_view.dart';
 import 'package:mywatchlist/widgets/forum/forum_common.dart';
 import 'package:mywatchlist/widgets/user/profile/profile_comments.dart' show formatCommentDate;
@@ -359,14 +358,4 @@ class MalMessagesUnreadBadge extends StatelessWidget {
       child: child,
     );
   }
-}
-
-/// A sidebar destination for the messages (`AppSidebar.extraItems`), with the unread count.
-SidebarMenuItem malMessagesSidebarItem(BuildContext context, {VoidCallback? onTap}) {
-  return SidebarMenuItem(
-    icon: Icons.mail_outline_rounded,
-    title: S.of(context).Pm_Title,
-    onTap: onTap ?? () => openMalMessages(context),
-    trailing: const MalMessagesUnreadBadge(),
-  );
 }

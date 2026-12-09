@@ -3,13 +3,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/home_screen.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<void> _pump(WidgetTester tester, {required VoidCallback openSidebar, Locale? locale}) {
+Future<void> _pump(
+  WidgetTester tester, {
+  Locale? locale,
+  bool showSearch = false,
+}) {
   return tester.pumpWidget(BlocProvider(
     create: (_) => AccountBloc(),
     child: MaterialApp(
@@ -21,9 +24,8 @@ Future<void> _pump(WidgetTester tester, {required VoidCallback openSidebar, Loca
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: S.delegate.supportedLocales,
-      home: HomeShell(
-        openSidebar: openSidebar,
-        child: const Scaffold(body: AppBarHome(showSettings: true)),
+      home: Scaffold(
+        body: AppBarHome(showSettings: true, showSearch: showSearch),
       ),
     ),
   ));
@@ -33,32 +35,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('the avatar opens the sidebar', (tester) async {
+  testWidgets('the sidebar avatar is no longer shown in AppBarHome', (tester) async {
     await LanguageBloc.apply('en');
-    var opened = 0;
-    await _pump(tester, openSidebar: () => opened++);
+    await _pump(tester);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Menu. Long press to switch account'));
-    await tester.pump();
-    expect(opened, 1);
+    expect(find.byTooltip('Menu. Long press to switch account'), findsNothing);
+    expect(find.byTooltip('Search'), findsNothing);
   });
 
-  testWidgets('a long press on the avatar opens the account switcher as a bottom sheet',
-      (tester) async {
-    await LanguageBloc.apply('en');
-    await _pump(tester, openSidebar: () {});
-    await tester.pumpAndSettle();
-
-    await tester.longPress(find.byTooltip('Menu. Long press to switch account'));
-    await tester.pumpAndSettle();
-    expect(find.text('Switch account'), findsOneWidget);
-    expect(find.byType(BottomSheet), findsOneWidget);
-  });
-
-  testWidgets('the four buttons have translated tooltips', (tester) async {
+  testWidgets('the shortcut buttons have translated tooltips when enabled', (tester) async {
     await LanguageBloc.apply('fr_FR');
-    await _pump(tester, openSidebar: () {}, locale: const Locale('fr', 'FR'));
+    await _pump(tester, locale: const Locale('fr', 'FR'), showSearch: true);
     await tester.pumpAndSettle();
     for (final tooltip in ['Recherche', 'Signets', 'Calendrier', 'Paramètres']) {
       expect(find.byTooltip(tooltip), findsOneWidget, reason: tooltip);

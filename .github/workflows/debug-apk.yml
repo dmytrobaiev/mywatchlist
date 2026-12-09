@@ -39,9 +39,8 @@ jobs:
           MAL_CLIENT_SECRET: ${{ secrets.MAL_CLIENT_SECRET }}
           ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
           ANILIST_CLIENT_SECRET: ${{ secrets.ANILIST_CLIENT_SECRET }}
-          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
-          SIMKL_CLIENT_SECRET: ${{ secrets.SIMKL_CLIENT_SECRET }}
-          SIMKL_V2_CLIENT_ID: ${{ secrets.SIMKL_V2_CLIENT_ID }}
+          ANIMESCHEDULE_ID: ${{ secrets.ANIMESCHEDULE_ID }}
+          ANIMESCHEDULE_TOKEN: ${{ secrets.ANIMESCHEDULE_TOKEN }}
           APP_CONFIG_URL: ${{ secrets.APP_CONFIG_URL }}
           API_URL: ${{ secrets.API_URL }}
           API_SECRET: ${{ secrets.API_SECRET }}
@@ -52,9 +51,8 @@ jobs:
             echo "MAL_CLIENT_SECRET=$MAL_CLIENT_SECRET"
             echo "ANILIST_CLIENT_ID=$ANILIST_CLIENT_ID"
             echo "ANILIST_CLIENT_SECRET=$ANILIST_CLIENT_SECRET"
-            echo "SIMKL_CLIENT_ID=$SIMKL_CLIENT_ID"
-            echo "SIMKL_CLIENT_SECRET=$SIMKL_CLIENT_SECRET"
-            echo "SIMKL_V2_CLIENT_ID=$SIMKL_V2_CLIENT_ID"
+            echo "ANIMESCHEDULE_ID=$ANIMESCHEDULE_ID"
+            echo "ANIMESCHEDULE_TOKEN=$ANIMESCHEDULE_TOKEN"
             echo "APP_CONFIG_URL=$APP_CONFIG_URL"
             echo "BUILD_VARIANT=debug"
             echo "API_URL=$API_URL"

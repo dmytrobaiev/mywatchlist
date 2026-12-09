@@ -126,30 +126,8 @@ class StatusMaps {
     'plan_to_read': 'PLANNING',
   };
 
-  static const _kitsu = {
-    'watching': 'current',
-    'reading': 'current',
-    'completed': 'completed',
-    'on_hold': 'on_hold',
-    'dropped': 'dropped',
-    'plan_to_watch': 'planned',
-    'plan_to_read': 'planned',
-  };
-
-  static const _simkl = {
-    'watching': 'watching',
-    'reading': 'watching',
-    'completed': 'completed',
-    'on_hold': 'hold',
-    'dropped': 'dropped',
-    'plan_to_watch': 'plantowatch',
-    'plan_to_read': 'plantowatch',
-  };
-
   static Map<String, String>? _forward(AccountType t) => switch (t) {
         AccountType.anilist => _anilist,
-        AccountType.kitsu => _kitsu,
-        AccountType.simkl => _simkl,
         _ => null,
       };
 
@@ -196,14 +174,6 @@ class SyncScores {
   static int toAnilistRaw(double score) =>
       (score * 10).round().clamp(0, 100).toInt();
 
-  /// Kitsu `ratingTwenty`: 2-20, in 0.5 point steps; null when unscored.
-  static int? toKitsuTwenty(double score) {
-    if (score <= 0) return null;
-    return (score * 2).round().clamp(2, 20).toInt();
-  }
-
-  static double fromKitsuTwenty(num twenty) => twenty / 2;
-
   /// MAL only stores whole points: 7.5 becomes 8.
   static int toMal(double score) => score.round().clamp(0, 10).toInt();
 
@@ -247,19 +217,5 @@ class SyncDates {
       if (d is int) b.write('-${d.toString().padLeft(2, '0')}');
     }
     return b.toString();
-  }
-
-  /// Kitsu timestamp (midnight UTC) of a complete date; null when partial.
-  static String? toTimestamp(String? text) {
-    if (text == null) return null;
-    final d = DateTime.tryParse(text.trim());
-    if (d == null || text.trim().length < 10) return null;
-    return '${text.trim().substring(0, 10)}T00:00:00.000Z';
-  }
-
-  static String? fromTimestamp(Object? stamp) {
-    if (stamp is! String || stamp.length < 10) return null;
-    final head = stamp.substring(0, 10);
-    return DateTime.tryParse(head) == null ? null : head;
   }
 }

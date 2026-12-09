@@ -38,10 +38,9 @@ void main() {
     bool connected(AccountType t) => true;
     bool none(AccountType t) => false;
 
-    test('AniList, Kitsu and Simkl feed the planner when active and connected', () {
-      for (final t in [AccountType.anilist, AccountType.kitsu, AccountType.simkl]) {
-        expect(NotificationService.candidateTracker(t, connected), t);
-      }
+    test('AniList feeds the planner when active and connected', () {
+      expect(NotificationService.candidateTracker(AccountType.anilist, connected),
+          AccountType.anilist);
     });
 
     test('a disconnected tracker, MAL and none fall back to MyAnimeList', () {
@@ -181,7 +180,7 @@ void main() {
     test('applies to every tracker but MyAnimeList', () {
       expect(PrefSubtitle.noteApplies(AccountType.myanimelist), isFalse);
       expect(PrefSubtitle.noteApplies(AccountType.none), isFalse);
-      for (final t in [AccountType.anilist, AccountType.kitsu, AccountType.simkl]) {
+      for (final t in [AccountType.anilist]) {
         expect(PrefSubtitle.noteApplies(t), isTrue);
       }
     });

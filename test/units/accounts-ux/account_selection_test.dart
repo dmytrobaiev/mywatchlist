@@ -7,7 +7,6 @@ import 'package:mywatchlist/user/user.dart' as legacy;
 void main() {
   const mal = AccountType.myanimelist;
   const ani = AccountType.anilist;
-  const kitsu = AccountType.kitsu;
 
   group('resolveSelection', () {
     test('keeps the current tracker while it is connected', () {
@@ -19,8 +18,8 @@ void main() {
     });
 
     test('falls back to the first connected tracker, no picker', () {
-      expect(resolveSelection(current: AccountType.none, connected: [ani, kitsu], expired: []), ani);
-      expect(resolveSelection(current: kitsu, connected: [mal], expired: []), mal);
+      expect(resolveSelection(current: AccountType.none, connected: [ani, mal], expired: []), ani);
+      expect(resolveSelection(current: ani, connected: [mal], expired: []), mal);
     });
 
     test('nothing connected means the sign-in screen', () {
@@ -31,7 +30,7 @@ void main() {
 
   group('autoSelectNewConnection', () {
     test('first sign in activates the new tracker', () {
-      expect(autoSelectNewConnection(current: AccountType.none, before: [], connected: [kitsu]), kitsu);
+      expect(autoSelectNewConnection(current: AccountType.none, before: [], connected: [ani]), ani);
     });
 
     test('never switches an active account behind the user back', () {

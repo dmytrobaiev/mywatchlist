@@ -110,14 +110,6 @@
                 <!-- AniList OAuth callback -->
                 <data android:scheme="com.teen.mywatchlist" android:host="anilist-callback" />
             </intent-filter>
-
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <!-- Simkl OAuth callback -->
-                <data android:scheme="com.teen.mywatchlist" android:host="simkl-callback" />
-            </intent-filter>
             <!-- myanimelist.net pages open in the app (lib/utils/deep_links.dart). Not verified:
                  MyAnimeList serves no assetlinks for this app, so on Android 12+ the user enables
                  "Open by default" once. -->
@@ -134,7 +126,6 @@
                 <data android:pathPrefix="/character" />
                 <data android:pathPrefix="/people" />
                 <data android:pathPrefix="/profile" />
-                <data android:pathPrefix="/forum" />
                 <data android:pathPrefix="/clubs.php" />
                 <data android:pathPrefix="/featured" />
                 <data android:pathPrefix="/news" />

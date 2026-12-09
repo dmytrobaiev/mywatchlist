@@ -38,8 +38,6 @@ abstract final class TrackerScope {
   static const List<AccountType> trackers = [
     AccountType.myanimelist,
     AccountType.anilist,
-    AccountType.kitsu,
-    AccountType.simkl,
   ];
 
   /// Marker set once [PreferencesStore.migrateToTrackerScope] has copied any existing

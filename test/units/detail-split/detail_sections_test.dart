@@ -57,7 +57,6 @@ void main() {
         TabType.Synopsis,
         TabType.Episodes,
         TabType.Reviews,
-        TabType.Forums,
         TabType.Pictures,
         TabType.News,
         TabType.Featured_Articles,
@@ -90,7 +89,7 @@ void main() {
       expect(types, isNot(contains(TabType.Media)));
       expect(types, isNot(contains(TabType.Episodes)));
       expect(types.indexOf(TabType.Pictures),
-          lessThan(types.indexOf(TabType.Forums)));
+          lessThan(types.indexOf(TabType.News)));
     });
 
     test('scraped streaming links bring the Media section', () {
@@ -155,17 +154,17 @@ void main() {
         (tester) async {
       var opened = 0;
       final section = DetailSection(
-        TabType.Forums,
+        TabType.Reviews,
         const Text('body'),
         onViewAll: (_) => opened++,
       );
       await pumpInApp(
           tester, DetailSectionFrame(section: section, isFirst: true));
-      expect(find.text(S.current.Forums), findsNothing);
+      expect(find.text(S.current.Reviews), findsNothing);
 
       await pumpInApp(
           tester, DetailSectionFrame(section: section, isFirst: false));
-      expect(find.text(S.current.Forums), findsOneWidget);
+      expect(find.text(S.current.Reviews), findsOneWidget);
       await tester.tap(find.byIcon(Icons.arrow_forward));
       expect(opened, 1);
     });

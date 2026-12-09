@@ -1,40 +1,26 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show ValueListenable, debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart' show AccountType, Constants;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_explore_page.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_forum_page.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_home_page.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_user_page.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_user_profile_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_explore_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_forum_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_home_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_user_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_user_profile_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_explore_page.dart';
-import 'package:mywatchlist/pages/MAL/mal_forum_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_home_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_user_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_user_profile_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_explore_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_forum_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_home_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_user_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_user_profile_page.dart';
-import 'package:mywatchlist/pages/side_bar.dart';
 import 'package:mywatchlist/screens/open_screen.dart';
-import 'package:http/http.dart' as http;
+import 'package:mywatchlist/screens/search/search_tab_page.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/updater/release_service.dart';
 import 'package:mywatchlist/services/updater/update_controller.dart';
 import 'package:mywatchlist/services/updater/update_dialog.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/preferences/tracker_scope.dart';
@@ -45,63 +31,33 @@ import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/common/background.dart';
 import 'package:mywatchlist/widgets/common/bottomnavbar.dart';
+import 'package:mywatchlist/widgets/themes/theme_mini_player_bar.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Tabs of the bottom bar, in [BottomNavBar] order.
 abstract final class HomeTab {
   static const int home = 0;
-  static const int forum = 1;
+  static const int search = 1;
   static const int userList = 2;
-  static const int profile = 3;
-  static const int explore = 4;
+  static const int explore = 3;
+  static const int profile = 4;
   static const int count = 5;
 }
 
-/// Lets any page inside the home shell reach the shell (e.g. open the sidebar) without a
-/// global key; read it through `AppRoutes.openSidebar`.
-class HomeShell extends InheritedWidget {
-  /// Opens the shell's sidebar (end drawer).
-  final VoidCallback openSidebar;
-
-  const HomeShell({super.key, required this.openSidebar, required super.child});
-
-  static HomeShell? maybeOf(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<HomeShell>();
-
-  @override
-  bool updateShouldNotify(HomeShell oldWidget) => false;
-}
-
-/// Width of the swipe zone that opens the sidebar (end drawer): past the system
-/// back-gesture zone of the end edge, so a swipe that starts just inside it still reaches
-/// the drawer. The zone itself belongs to Android: a swipe there is system Back, which
-/// [ShellBackScope] handles, so it never closes the app by accident.
-double sidebarEdgeDragWidth(EdgeInsets systemGestureInsets, TextDirection direction) {
-  final insets = systemGestureInsets;
-  final endInset = direction == TextDirection.ltr ? insets.right : insets.left;
-  return endInset + 24;
-}
-
-/// System Back inside the home shell, in this order: closes the open sidebar, returns to
-/// the home tab from any other tab (DAL behaviour), then on the home tab asks for a second
-/// Back within [exitWindow] before leaving the app.
-///
-/// The scope also keeps Android informed that Flutter handles Back (predictive back): a
-/// Scaffold drawer alone never does, so the system closed the app with the sidebar open.
+/// System Back inside the home shell: returns to the home tab from any other
+/// tab (DAL behaviour), then on the home tab asks for a second Back within
+/// [exitWindow] before leaving the app.
 class ShellBackScope extends StatefulWidget {
   /// How long the "press Back again" warning keeps the exit armed.
   static const Duration exitWindow = Duration(seconds: 2);
 
-  /// Whether the sidebar is open (fed by `Scaffold.onEndDrawerChanged`).
-  final ValueListenable<bool> sidebarOpen;
-  final VoidCallback closeSidebar;
   final bool onHomeTab;
   final VoidCallback goHome;
   final Widget child;
 
   const ShellBackScope({
     super.key,
-    required this.sidebarOpen,
-    required this.closeSidebar,
     required this.onHomeTab,
     required this.goHome,
     required this.child,
@@ -132,9 +88,7 @@ class _ShellBackScopeState extends State<ShellBackScope> {
   }
 
   void _onBack() {
-    if (widget.sidebarOpen.value) {
-      widget.closeSidebar();
-    } else if (!widget.onHomeTab) {
+    if (!widget.onHomeTab) {
       widget.goHome();
     } else {
       final messenger = ScaffoldMessenger.maybeOf(context);
@@ -156,21 +110,17 @@ class _ShellBackScopeState extends State<ShellBackScope> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: widget.sidebarOpen,
+    return PopScope(
+      canPop: widget.onHomeTab && _exitArmed != null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onBack();
+      },
       child: widget.child,
-      builder: (context, sidebarOpen, child) => PopScope(
-        canPop: !sidebarOpen && widget.onHomeTab && _exitArmed != null,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _onBack();
-        },
-        child: child!,
-      ),
     );
   }
 }
 
-/// The home shell: bottom bar, the five tabs of the active tracker, the sidebar, the
+/// The home shell: bottom bar, the five tabs of the active tracker, the
 /// startup page, the notification hook and the "session expired" prompt.
 class HomeScreen extends StatefulWidget {
   /// Tab to open; null = the startup page preference.
@@ -198,9 +148,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  final ValueNotifier<bool> _sidebarOpen = ValueNotifier<bool>(false);
-
   /// Bumped when the shell changes tab itself (Back to home): [BottomNavBar] reads its
   /// index only once, so it is rebuilt to show the new tab.
   int _navBarGeneration = 0;
@@ -212,7 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
   AccountType? _pagesFor;
 
   /// Tracker for which [StartupPage] has already been applied (avoids re-firing
-  /// calendar/search pushes on ordinary rebuilds).
+  /// calendar pushes on ordinary rebuilds).
   AccountType? _startupAppliedFor;
 
   /// Trackers whose "session expired" prompt was already shown.
@@ -274,23 +221,21 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     UserManager.instance.removeListener(_onUsersChanged);
     MalApi.sessionExpired.removeListener(_onUsersChanged);
-    _sidebarOpen.dispose();
     super.dispose();
   }
 
   static int _tabForStartup(StartupPage page) {
     switch (page) {
-      case StartupPage.forum:
-        return HomeTab.forum;
+      case StartupPage.search:
+        return HomeTab.search;
       case StartupPage.userList:
         return HomeTab.userList;
-      case StartupPage.profile:
-        return HomeTab.profile;
       case StartupPage.explore:
         return HomeTab.explore;
+      case StartupPage.profile:
+        return HomeTab.profile;
       case StartupPage.home:
       case StartupPage.calendar:
-      case StartupPage.search:
         return HomeTab.home;
     }
   }
@@ -302,15 +247,14 @@ class _HomeScreenState extends State<HomeScreen> {
         if (MalApi.sessionExpired.value) AccountType.myanimelist,
       };
 
-  /// Shows one non-blocking prompt per tracker whose session died (any tracker, not only
-  /// MAL); forgets the tracker once it is signed in again.
+  /// Shows one non-blocking prompt per tracker whose session died; forgets the
+  /// tracker once it is signed in again.
   void _onUsersChanged() {
     if (!mounted) return;
     final expired = expiredTrackers();
     _reLoginPrompted.removeWhere((t) => !expired.contains(t));
     for (final tracker in expired) {
       if (_reLoginPrompted.add(tracker)) {
-        // Listeners may fire during a build: show the snackbar right after it.
         scheduleMicrotask(() => _showSessionExpired(tracker));
       }
     }
@@ -346,8 +290,6 @@ class _HomeScreenState extends State<HomeScreen> {
         _redirectingToLogin = false;
         return;
       }
-      // Reset once the login route returns, so a shell still on screen redirects again
-      // (or shows the new account) instead of staying on its loader.
       Navigator.of(context)
           .pushReplacementNamed<Object?, Object?>('/login')
           .whenComplete(_onLoginReturned);
@@ -374,8 +316,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Rebuild the shell only when the selected tracker changes (not on avatar or account
-    // list updates); null while the accounts are loading.
     return BlocSelector<AccountBloc, AccountState, AccountType?>(
       selector: (state) =>
           state is AccountLoaded ? state.selectedAccountType : null,
@@ -409,7 +349,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Applies [tracker]'s [StartupPage] once per tracker switch: sets the initial tab (and
-  /// rebuilds [BottomNavBar]) and opens Calendar/Search once on top when the shell is current.
+  /// rebuilds [BottomNavBar]) and opens Calendar once on top when the shell is current.
   void _applyStartupForTracker(
     BuildContext context,
     AccountType tracker, {
@@ -428,15 +368,11 @@ class _HomeScreenState extends State<HomeScreen> {
       _pageIndex = targetTab;
       _navBarGeneration++;
     }
-    if (startup == StartupPage.calendar || startup == StartupPage.search) {
+    if (startup == StartupPage.calendar) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || _pagesFor != tracker) return;
         if (!(ModalRoute.of(this.context)?.isCurrent ?? true)) return;
-        if (startup == StartupPage.calendar) {
-          unawaited(AppRoutes.openCalendar(this.context, tracker: tracker));
-        } else if (startup == StartupPage.search) {
-          unawaited(AppRoutes.openSearch(this.context, tracker: tracker));
-        }
+        unawaited(AppRoutes.openCalendar(this.context, tracker: tracker));
       });
     }
   }
@@ -456,7 +392,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final Widget body;
     if (keepInMemory) {
-      // Tabs are built the first time they are opened, then kept alive.
       _pages.putIfAbsent(_pageIndex, () => _createTab(tracker, _pageIndex));
       body = IndexedStack(
         index: _pageIndex,
@@ -466,37 +401,32 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       );
     } else {
-      // Only the current tab exists, so the other tabs fire no request (DAL behaviour).
       body = KeyedSubtree(
         key: ValueKey((tracker, _pageIndex)),
         child: _createTab(tracker, _pageIndex),
       );
     }
 
-    return HomeShell(
-      openSidebar: () => _scaffoldKey.currentState?.openEndDrawer(),
-      child: ShellBackScope(
-        sidebarOpen: _sidebarOpen,
-        closeSidebar: () => _scaffoldKey.currentState?.closeEndDrawer(),
-        onHomeTab: _pageIndex == HomeTab.home,
-        goHome: _goHomeTab,
-        child: Scaffold(
-          key: _scaffoldKey,
-          endDrawer: const AppSidebar(),
-          onEndDrawerChanged: (open) => _sidebarOpen.value = open,
-          drawerEdgeDragWidth: sidebarEdgeDragWidth(
-              MediaQuery.systemGestureInsetsOf(context), Directionality.of(context)),
-          bottomNavigationBar: BottomNavBar(
-            key: ValueKey(_navBarGeneration),
-            startIndex: _pageIndex,
-            onChanged: _onTabSelected,
-          ),
-          body: Stack(
-            children: [
-              _HomeBackground(visible: _pageIndex == HomeTab.home),
-              body,
-            ],
-          ),
+    return ShellBackScope(
+      onHomeTab: _pageIndex == HomeTab.home,
+      goHome: _goHomeTab,
+      child: Scaffold(
+        bottomNavigationBar: BottomNavBar(
+          key: ValueKey(_navBarGeneration),
+          startIndex: _pageIndex,
+          onChanged: _onTabSelected,
+        ),
+        body: Stack(
+          children: [
+            _HomeBackground(visible: _pageIndex == HomeTab.home),
+            body,
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: ThemeMiniPlayerBar(hostAudioWebView: true),
+            ),
+          ],
         ),
       ),
     );
@@ -506,35 +436,19 @@ class _HomeScreenState extends State<HomeScreen> {
     switch (tracker) {
       case AccountType.anilist:
         return switch (index) {
-          HomeTab.forum => AnilistForumPage(),
+          HomeTab.search => const SearchTabPage(tracker: AccountType.anilist),
           HomeTab.userList => AnilistUserPage(),
-          HomeTab.profile => const AnilistUserProfilePage(isSelf: true),
           HomeTab.explore => AnilistExplorePage(),
+          HomeTab.profile => const AnilistUserProfilePage(isSelf: true),
           _ => AnilistHomePage(),
-        };
-      case AccountType.kitsu:
-        return switch (index) {
-          HomeTab.forum => KitsuForumPage(),
-          HomeTab.userList => KitsuUserPage(),
-          HomeTab.profile => const KitsuUserProfilePage(isSelf: true),
-          HomeTab.explore => KitsuExplorePage(),
-          _ => KitsuHomePage(),
-        };
-      case AccountType.simkl:
-        return switch (index) {
-          HomeTab.forum => SimklForumPage(),
-          HomeTab.userList => SimklUserPage(),
-          HomeTab.profile => const SimklUserProfilePage(isSelf: true),
-          HomeTab.explore => SimklExplorePage(),
-          _ => SimklHomePage(),
         };
       case AccountType.myanimelist:
       case AccountType.none:
         return switch (index) {
-          HomeTab.forum => MalForumPage(),
+          HomeTab.search => const SearchTabPage(tracker: AccountType.myanimelist),
           HomeTab.userList => MalUserPage(),
-          HomeTab.profile => const MalUserProfilePage(isSelf: true),
           HomeTab.explore => MalExplorePage(),
+          HomeTab.profile => const MalUserProfilePage(isSelf: true),
           _ => const MalHomePage(),
         };
     }
@@ -556,7 +470,6 @@ class _HomeBackground extends StatelessWidget {
         final show = visible && themeState.showBackground;
         final path = themeState.backgroundImagePath;
         final dark = Theme.of(context).brightness == Brightness.dark;
-        // Fades only the picture (never the tab) and stops painting it once hidden.
         return AnimatedOpacity(
           opacity: show ? 1 : 0,
           duration: const Duration(milliseconds: 200),

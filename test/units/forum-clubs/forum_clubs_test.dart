@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/MAL/models/club/club_data.dart';
-import 'package:mywatchlist/widgets/forum/bbcode_widget.dart';
 import 'package:mywatchlist/widgets/forum/club_tiles.dart';
 import 'package:mywatchlist/widgets/forum/forum_common.dart';
 import 'package:mywatchlist/widgets/forum/forum_paged_list.dart';
@@ -32,27 +31,12 @@ void main() {
 
   group('ForumUrls', () {
     test('builds the MAL pages the screens open', () {
-      expect(ForumUrls.reply(7), 'https://myanimelist.net/forum/?action=message&topic_id=7');
       expect(ForumUrls.joinClub(3), 'https://myanimelist.net/clubs.php?action=join&id=3');
-      expect(ForumUrls.board(boardId: 1), 'https://myanimelist.net/forum/?board=1');
-      expect(ForumUrls.board(), 'https://myanimelist.net/forum/');
       expect(
         ForumUrls.report('profile', {'id': '9'}),
         'https://myanimelist.net/modules.php?go=report&type=profile&id=9',
       );
     });
-  });
-
-  test('a club topic holds one more post than MAL counts replies', () {
-    expect(clubTopicPostCount('41'), 42);
-    expect(clubTopicPostCount(null), 0);
-    expect(clubTopicPostCount('none'), 0);
-  });
-
-  test('BBCode transform is deterministic, so the cache can serve it', () {
-    const body = "<div> <spoiler name='x'>hi</spoiler> </div>";
-    const widget = BbcodeWidget(body: body);
-    expect(widget.applyTransform(body), widget.applyTransform(body));
   });
 
   group('ForumPagedList', () {

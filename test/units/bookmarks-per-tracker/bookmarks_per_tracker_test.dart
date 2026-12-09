@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
@@ -13,19 +12,10 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_character_page.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_media_page.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_staff_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_media_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_media_page.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/bookmarks_screen.dart';
-import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media_detail.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_media_detail.dart';
-import 'package:mywatchlist/services/api/SimKl/scrapper/simkl_web_client.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
@@ -105,95 +95,6 @@ AnilistMediaDetailService _fakeAnilistService(Map<String, dynamic> media) {
     ),
   );
   return AnilistMediaDetailService(client: client, signedIn: false);
-}
-
-KitsuMediaDetailService _fakeKitsuService({
-  String id = '46474',
-  String slug = 'sousou-no-frieren',
-  String title = 'Sousou no Frieren',
-  KitsuMediaKind kind = KitsuMediaKind.anime,
-}) {
-  final typename = kind == KitsuMediaKind.manga ? 'Manga' : 'Anime';
-  final root = kind == KitsuMediaKind.manga ? 'findMangaBySlug' : 'findAnimeBySlug';
-  final rootById = kind == KitsuMediaKind.manga ? 'findMangaById' : 'findAnimeById';
-  final media = <String, dynamic>{
-    '__typename': typename,
-    'id': id,
-    'slug': slug,
-    'titles': {'canonical': title},
-    'status': 'FINISHED',
-    'subtype': kind == KitsuMediaKind.manga ? 'MANGA' : 'TV',
-    'startDate': '2023-09-29',
-    'mappings': {
-      'nodes': [
-        {
-          'externalSite': kind == KitsuMediaKind.manga
-              ? 'MYANIMELIST_MANGA'
-              : 'MYANIMELIST_ANIME',
-          'externalId': '52991',
-        },
-      ],
-    },
-  };
-  final client = MockClient((req) async {
-    if (req.method == 'POST') {
-      final key = req.body.contains('ById') ? rootById : root;
-      return http.Response.bytes(
-        utf8.encode(jsonEncode({'data': {key: media}})),
-        200,
-        headers: {'content-type': 'application/json; charset=utf-8'},
-      );
-    }
-    return http.Response('{}', 404);
-  });
-  return KitsuMediaDetailService(
-    graphql: KitsuGraphql(
-      client: client,
-      rest: KitsuHttp(publicClient: client),
-    ),
-  );
-}
-
-SimklDetailService _fakeSimklService({
-  int simklId = 831411,
-  int? malId = 38000,
-  String title = 'Kimetsu no Yaiba',
-}) {
-  final client = SimklClient(
-    auth: (send, {idempotent}) async => null,
-    publicGet: (uri, headers) async {
-      if (uri.path == '/anime/$simklId') {
-        return http.Response.bytes(
-          utf8.encode(jsonEncode({
-            'title': title,
-            'year': 2019,
-            'anime_type': 'tv',
-            'ids': {
-              'simkl': simklId,
-              'slug': 'kimetsu-no-yaiba',
-              if (malId != null) 'mal': '$malId',
-            },
-          })),
-          200,
-          headers: {'content-type': 'application/json; charset=utf-8'},
-        );
-      }
-      if (uri.path == '/anime/episodes/$simklId') {
-        return http.Response('[]', 200);
-      }
-      return http.Response('[]', 404);
-    },
-    clientId: () => 'cid',
-    appVersion: () async => '1.0.0',
-  );
-  final web = SimklWebClient(
-    get: (_, __) async => http.Response('', 403),
-  );
-  return SimklDetailService(
-    client: client,
-    web: web,
-    runner: <Q, R>(R Function(Q) fn, Q input) async => fn(input),
-  );
 }
 
 Future<void> _pumpApp(
@@ -290,50 +191,38 @@ void main() {
     });
 
     test('visibleBookmarkKinds hides inapplicable kinds unless items exist', () {
-      final simklAnime = [
+      final aniMedia = [
         Bookmark(
-          tracker: 'simkl',
-          kind: BookmarkKind.anime,
-          id: '1',
-          title: 'A',
-          addedAt: DateTime(2026),
-        ),
-      ];
-      expect(visibleBookmarkKinds(AccountType.simkl, simklAnime),
-          [BookmarkKind.anime]);
-
-      final kitsuMedia = [
-        Bookmark(
-          tracker: 'kitsu',
+          tracker: 'anilist',
           kind: BookmarkKind.anime,
           id: '1',
           title: 'A',
           addedAt: DateTime(2026),
         ),
         Bookmark(
-          tracker: 'kitsu',
+          tracker: 'anilist',
           kind: BookmarkKind.manga,
           id: '2',
           title: 'M',
           addedAt: DateTime(2026),
         ),
       ];
-      expect(visibleBookmarkKinds(AccountType.kitsu, kitsuMedia),
+      expect(visibleBookmarkKinds(AccountType.anilist, aniMedia),
           [BookmarkKind.anime, BookmarkKind.manga]);
 
       // Legacy item of an inapplicable kind still appears when present.
       final withLegacy = [
-        ...simklAnime,
+        ...aniMedia,
         Bookmark(
-          tracker: 'simkl',
+          tracker: 'anilist',
           kind: BookmarkKind.club,
           id: '9',
           title: 'Legacy',
           addedAt: DateTime(2026),
         ),
       ];
-      expect(visibleBookmarkKinds(AccountType.simkl, withLegacy),
-          [BookmarkKind.anime, BookmarkKind.club]);
+      expect(visibleBookmarkKinds(AccountType.anilist, withLegacy),
+          [BookmarkKind.anime, BookmarkKind.manga, BookmarkKind.club]);
     });
   });
 
@@ -398,44 +287,22 @@ void main() {
       expect(find.byType(ChoiceChip), findsNWidgets(3));
     });
 
-    testWidgets('shows only Kitsu bookmarks on Kitsu', (tester) async {
-      await seedAllTrackers(tester);
-      await _pumpApp(tester, const BookmarksScreen(tracker: AccountType.kitsu));
-
-      expect(find.text('Kitsu Frieren'), findsOneWidget);
-      expect(find.text('MAL FMA'), findsNothing);
-      expect(find.text('AniList Frieren'), findsNothing);
-      expect(find.text('Simkl Kimetsu'), findsNothing);
-      expect(find.byType(FilterChip), findsNothing);
-    });
-
-    testWidgets('shows only Simkl bookmarks on Simkl', (tester) async {
-      await seedAllTrackers(tester);
-      await _pumpApp(tester, const BookmarksScreen(tracker: AccountType.simkl));
-
-      expect(find.text('Simkl Kimetsu'), findsOneWidget);
-      expect(find.text('MAL FMA'), findsNothing);
-      expect(find.text('AniList Frieren'), findsNothing);
-      expect(find.text('Kitsu Frieren'), findsNothing);
-      expect(find.byType(FilterChip), findsNothing);
-    });
-
     testWidgets('follows UserManager.currentTracker when no override is given',
         (tester) async {
       await seedAllTrackers(tester);
       await tester.runAsync(
-          () => UserManager.instance.setCurrentTracker(AccountType.kitsu));
+          () => UserManager.instance.setCurrentTracker(AccountType.myanimelist));
       await _pumpApp(tester, const BookmarksScreen());
 
-      expect(find.text('Kitsu Frieren'), findsOneWidget);
-      expect(find.text('MAL FMA'), findsNothing);
+      expect(find.text('MAL FMA'), findsOneWidget);
+      expect(find.text('AniList Frieren'), findsNothing);
 
       await tester.runAsync(
-          () => UserManager.instance.setCurrentTracker(AccountType.simkl));
+          () => UserManager.instance.setCurrentTracker(AccountType.anilist));
       await tester.pumpAndSettle();
 
-      expect(find.text('Simkl Kimetsu'), findsOneWidget);
-      expect(find.text('Kitsu Frieren'), findsNothing);
+      expect(find.text('AniList Frieren'), findsOneWidget);
+      expect(find.text('MAL FMA'), findsNothing);
     });
 
     testWidgets('follows AccountBloc selectedAccountType when provided',
@@ -478,15 +345,10 @@ void main() {
         (tester) async {
       await _pumpApp(
         tester,
-        const BookmarksScreen(tracker: AccountType.simkl),
+        const BookmarksScreen(tracker: AccountType.anilist),
         locale: const Locale('fr', 'FR'),
       );
       expect(find.text('Aucun signet pour l’instant'), findsOneWidget);
-      expect(
-        find.text(
-            'Touchez l’icône de signet d’un anime pour le retrouver ici.'),
-        findsOneWidget,
-      );
     });
   });
 
@@ -533,97 +395,6 @@ void main() {
       expect(
         Bookmarks.isBookmarked(
             tracker: 'anilist', kind: BookmarkKind.anime, id: 154587),
-        isFalse,
-      );
-    });
-
-    testWidgets('KitsuMediaPage toggles and persists bookmark with Kitsu ID',
-        (tester) async {
-      tester.view.physicalSize = const Size(900, 1600);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-
-      final prefs =
-          PreferencesBloc(store: PreferencesStore(await SharedPreferences.getInstance()));
-      addTearDown(prefs.close);
-
-      await _pumpApp(
-        tester,
-        KitsuMediaPage(
-          kind: KitsuMediaKind.anime,
-          slug: 'sousou-no-frieren',
-          title: 'Sousou no Frieren',
-          service: _fakeKitsuService(),
-          signedIn: false,
-        ),
-        prefsBloc: prefs,
-      );
-
-      final button = find.byType(BookmarkButton);
-      expect(button, findsOneWidget);
-
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-
-      // Keyed by Kitsu's canonical numeric ID (46474), not MAL ID.
-      expect(
-        Bookmarks.isBookmarked(
-            tracker: 'kitsu', kind: BookmarkKind.anime, id: '46474'),
-        isTrue,
-      );
-      final saved = Bookmarks.listenable.get('kitsu:anime:46474');
-      expect(saved?.title, 'Sousou no Frieren');
-      expect(saved?.malId, 52991);
-
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-      expect(
-        Bookmarks.isBookmarked(
-            tracker: 'kitsu', kind: BookmarkKind.anime, id: '46474'),
-        isFalse,
-      );
-    });
-
-    testWidgets('SimklMediaPage toggles and persists bookmark with Simkl ID',
-        (tester) async {
-      tester.view.physicalSize = const Size(900, 1600);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-
-      final prefs =
-          PreferencesBloc(store: PreferencesStore(await SharedPreferences.getInstance()));
-      addTearDown(prefs.close);
-
-      await _pumpApp(
-        tester,
-        SimklMediaPage(
-          simklId: 831411,
-          title: 'Kimetsu no Yaiba',
-          service: _fakeSimklService(),
-        ),
-        prefsBloc: prefs,
-      );
-
-      final button = find.byType(BookmarkButton);
-      expect(button, findsOneWidget);
-
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-
-      expect(
-        Bookmarks.isBookmarked(
-            tracker: 'simkl', kind: BookmarkKind.anime, id: 831411),
-        isTrue,
-      );
-      final saved = Bookmarks.listenable.get('simkl:anime:831411');
-      expect(saved?.title, 'Kimetsu no Yaiba');
-      expect(saved?.malId, 38000);
-
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-      expect(
-        Bookmarks.isBookmarked(
-            tracker: 'simkl', kind: BookmarkKind.anime, id: 831411),
         isFalse,
       );
     });
@@ -722,59 +493,7 @@ void main() {
       expect(staffPage, isA<AnilistStaffPage>());
     });
 
-    testWidgets('opens KitsuMediaPage for Kitsu numeric ID and slug bookmarks',
-        (tester) async {
-      final byId = await captureOpenedWidget(
-        tester,
-        Bookmark(
-          tracker: 'kitsu',
-          kind: BookmarkKind.anime,
-          id: '46474',
-          title: 'Frieren',
-          malId: 52991,
-          addedAt: DateTime(2026),
-        ),
-      );
-      expect(byId, isA<KitsuMediaPage>());
-      final kitsuIdPage = byId! as KitsuMediaPage;
-      expect(kitsuIdPage.kind, KitsuMediaKind.anime);
-      expect(kitsuIdPage.id, '46474');
-      expect(kitsuIdPage.slug, isNull);
-
-      final bySlug = await captureOpenedWidget(
-        tester,
-        Bookmark(
-          tracker: 'kitsu',
-          kind: BookmarkKind.manga,
-          id: 'berserk',
-          title: 'Berserk',
-          addedAt: DateTime(2026),
-        ),
-      );
-      expect(bySlug, isA<KitsuMediaPage>());
-      final kitsuSlugPage = bySlug! as KitsuMediaPage;
-      expect(kitsuSlugPage.kind, KitsuMediaKind.manga);
-      expect(kitsuSlugPage.id, isNull);
-      expect(kitsuSlugPage.slug, 'berserk');
-    });
-
-    testWidgets('opens SimklMediaPage for Simkl anime bookmark', (tester) async {
-      final page = await captureOpenedWidget(
-        tester,
-        Bookmark(
-          tracker: 'simkl',
-          kind: BookmarkKind.anime,
-          id: '831411',
-          title: 'Kimetsu no Yaiba',
-          malId: 38000,
-          addedAt: DateTime(2026),
-        ),
-      );
-      expect(page, isA<SimklMediaPage>());
-      expect((page! as SimklMediaPage).simklId, 831411);
-    });
-
-    testWidgets('opens MAL ContentDetailedScreen & ForumPostsScreen for MAL',
+    testWidgets('opens MAL ContentDetailedScreen for MAL',
         (tester) async {
       final contentPage = await captureOpenedWidget(
         tester,
@@ -790,19 +509,6 @@ void main() {
       final malPage = contentPage! as ContentDetailedScreen;
       expect(malPage.id, 5114);
       expect(malPage.category, 'anime');
-
-      final forumPage = await captureOpenedWidget(
-        tester,
-        Bookmark(
-          tracker: 'myanimelist',
-          kind: BookmarkKind.forumTopic,
-          id: '12345',
-          title: 'MAL Topic',
-          addedAt: DateTime(2026),
-        ),
-      );
-      expect(forumPage, isA<ForumPostsScreen>());
-      expect((forumPage! as ForumPostsScreen).topic?.id, 12345);
     });
 
     testWidgets(

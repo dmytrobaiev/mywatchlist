@@ -4,8 +4,6 @@ import 'package:mywatchlist/screens/MAL/character_screen.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/MAL/featured_screen.dart';
 import 'package:mywatchlist/screens/forum/club_screen.dart';
-import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
-import 'package:mywatchlist/screens/forum/forum_topics_screen.dart';
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
 import 'package:mywatchlist/screens/user_profile/user_profile_screen.dart';
 import 'package:mywatchlist/utils/deep_links.dart';
@@ -27,13 +25,13 @@ void main() {
     expect(screen('https://myanimelist.net/anime/5114/Fullmetal/reviews'), isA<ContentDetailedScreen>());
   });
 
-  test('character, people, profile, forum, club and article links', () {
+  test('character, people, profile, club and article links', () {
     expect((screen('https://myanimelist.net/character/7/Spike') as CharacterScreen).category, 'character');
     expect((screen('https://myanimelist.net/people/9') as CharacterScreen).category, 'people');
     expect((screen('https://myanimelist.net/profile/Xinil') as UserProfileScreen).username, 'Xinil');
-    expect(screen('https://myanimelist.net/forum/?topicid=12'), isA<ForumPostsScreen>());
-    expect((screen('https://myanimelist.net/forum/?board=4') as ForumTopicsScreen).boardId, 4);
-    expect((screen('https://myanimelist.net/forum/?subboard=3') as ForumTopicsScreen).subBoardId, 3);
+    expect(screen('https://myanimelist.net/forum/?topicid=12'), isNull);
+    expect(screen('https://myanimelist.net/forum/?board=4'), isNull);
+    expect(screen('https://myanimelist.net/forum/?subboard=3'), isNull);
     expect(screen('https://myanimelist.net/clubs.php?cid=5'), isA<ClubScreen>());
     expect((screen('https://myanimelist.net/featured/55/x') as FeaturedScreen).id, 55);
   });

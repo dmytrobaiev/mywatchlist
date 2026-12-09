@@ -1,14 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_thread_page.dart';
 import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_profile_service.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_profile_view.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_user_list_adapter.dart';
@@ -23,58 +19,6 @@ import '../../helpers/no_network.dart';
 // AniList renders `img220(url)` and `img(url)` (width only, no height), cut down.
 const _imageBody = "<p>Episode 3</p><p><img width='220' src='https://i.imgur.com/a.png'></p>"
     "<p><img src='https://i.imgur.com/b.png'></p><p>Discuss!</p>";
-
-Map<String, dynamic> _comment(int id) => {
-      'id': id,
-      'comment': '<p>Comment $id</p>',
-      'likeCount': 0,
-      'isLiked': false,
-      'isLocked': false,
-      'createdAt': 1793247396,
-      'user': {'id': 1, 'name': 'Someone'},
-      'childComments': null,
-    };
-
-final _thread = AnilistThreadDetail.fromJson({
-  'id': 90001,
-  'title': 'Episode 3 Discussion',
-  'body': '<p>Hello</p>',
-  'createdAt': 1793247396,
-  'replyCount': 40,
-  'viewCount': 1000,
-  'likeCount': 3,
-  'user': {'id': 1, 'name': 'Someone'},
-});
-
-/// A social service whose comment pages answer when the test says so.
-class _ThreadService extends AnilistSocialService {
-  _ThreadService() : super(signedIn: false);
-
-  final List<Completer<AnilistSocialPage<AnilistComment>>> commentCalls = [];
-  void Function()? onThread;
-
-  @override
-  Future<int?> viewerId() async => null;
-
-  @override
-  Future<(AnilistThreadDetail, AnilistSocialPage<AnilistComment>)> thread(int id,
-          {int perPage = 25}) async {
-    onThread?.call();
-    return (
-        _thread,
-        AnilistSocialPage([for (var i = 1; i <= 25; i++) AnilistComment.fromJson(_comment(i))],
-            hasNext: true),
-    );
-  }
-
-  @override
-  Future<AnilistSocialPage<AnilistComment>> comments(int threadId,
-      {int page = 1, int perPage = 25}) {
-    final call = Completer<AnilistSocialPage<AnilistComment>>();
-    commentCalls.add(call);
-    return call.future;
-  }
-}
 
 class _ProfileService extends AnilistProfileService {
   @override
@@ -154,41 +98,6 @@ void main() {
         const ListEntryView(id: 170019, malId: 59130, category: 'manga', title: 'Fujimoto'),
       );
       expect(opened, [('manga', 170019)]);
-    });
-  });
-
-  group('AnilistThreadPage', () {
-    testWidgets('a refresh during a page load does not stop the paging', (tester) async {
-      final service = _ThreadService();
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: const [S.delegate],
-        supportedLocales: S.delegate.supportedLocales,
-        home: AnilistThreadPage(threadId: _thread.id, service: service),
-      ));
-      await tester.pump();
-      expect(find.textContaining('Comment 1', findRichText: true), findsWidgets);
-
-      // Scroll near the end: the next page is asked and stays pending.
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
-      await tester.pump();
-      expect(service.commentCalls, hasLength(1));
-
-      // Pull to refresh while it is pending, then the old page answers (dropped).
-      final refreshes = <int>[];
-      service.onThread = () => refreshes.add(1);
-      unawaited(tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator)).show());
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pump(const Duration(seconds: 1));
-      service.commentCalls.first.complete(
-          AnilistSocialPage([AnilistComment.fromJson(_comment(26))], hasNext: true));
-      await tester.pump(const Duration(seconds: 1));
-      expect(refreshes, hasLength(1));
-
-      // Scrolling to the end again asks for the next page.
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
-      await tester.pump();
-      expect(service.commentCalls, hasLength(2));
     });
   });
 

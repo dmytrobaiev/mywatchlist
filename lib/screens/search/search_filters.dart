@@ -12,18 +12,16 @@ abstract final class SearchCategory {
   static const character = 'character';
   static const person = 'person';
   static const user = 'user';
-  static const forum = 'forum';
   static const featured = 'featured';
   static const news = 'news';
   static const club = 'club';
   static const interestStack = 'interest_stack';
 
-  /// In the order of the category picker (DailyAL's order).
+  /// In the order of the category picker.
   static const values = [
     all,
     anime,
     manga,
-    forum,
     character,
     person,
     user,
@@ -335,8 +333,6 @@ class SearchFilters {
           FilterKey.genresIn,
           FilterKey.genresOut,
         };
-      case SearchCategory.forum:
-        return {FilterKey.boardId, FilterKey.subboardId, FilterKey.topicUser, FilterKey.user};
       case SearchCategory.user:
         return {FilterKey.location, FilterKey.ageLow, FilterKey.ageHigh, FilterKey.gender};
       case SearchCategory.featured:

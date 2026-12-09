@@ -58,6 +58,7 @@ class MalLink {
 }
 
 const _malHosts = {'myanimelist.net', 'www.myanimelist.net', 'm.myanimelist.net'};
+const _blockedSchemes = {'javascript', 'file', 'data'};
 
 /// Parses [uri] when it is a MyAnimeList page: a `myanimelist.net` host, or no
 /// host at all (relative links found in scraped MAL HTML). Returns null for
@@ -139,84 +140,30 @@ Future<bool> openInBrowser(BuildContext context, String url) async {
 
 /// What a tap on a link does. A MyAnimeList link handled by
 /// [WebLauncher.internalLinkHandler] opens its in-app screen directly; any
-/// other link asks first ([showOpenLinkDialog], skipped when [confirm] is
-/// false for `http`/`https` links — non-web schemes always confirm) and opens
-/// with [launchWebView]. A relative MAL path nobody handles is resolved against
+/// other allowed link opens directly with [launchWebView] (no confirmation
+/// dialog). Unsafe schemes (`javascript:`, `file:`, `data:`) are silently
+/// rejected. A relative MAL path nobody handles is resolved against
 /// `https://myanimelist.net`.
 ///
 /// ```dart
 /// onTap: () => openLink(context, 'https://myanimelist.net/anime/5114'),
 /// ```
-Future<void> openLink(BuildContext context, String url, {bool confirm = true}) async {
-  final uri = Uri.tryParse(url.trim());
+Future<void> openLink(BuildContext context, String url, {bool confirm = false}) async {
+  final trimmed = url.trim();
+  if (trimmed.isEmpty) return;
+  final uri = Uri.tryParse(trimmed);
   if (uri == null) {
     unawaited(showToast('${S.current.Couldn_Launch} $url'));
+    return;
+  }
+  if (uri.hasScheme && _blockedSchemes.contains(uri.scheme.toLowerCase())) {
     return;
   }
   final malLink = parseMalLink(uri);
   final handler = WebLauncher.internalLinkHandler;
   if (malLink != null && handler != null && await handler(context, malLink)) return;
   final target = uri.hasScheme ? uri : Uri.https('myanimelist.net', uri.path, uri.hasQuery ? uri.queryParameters : null);
-  if (!context.mounted) return;
-  final isWebScheme = target.scheme == 'http' || target.scheme == 'https';
-  final requiresConfirmation = confirm || !isWebScheme;
-  if (requiresConfirmation && await showOpenLinkDialog(context, target.toString()) != true) return;
+  if (_blockedSchemes.contains(target.scheme.toLowerCase())) return;
   if (!context.mounted) return;
   await launchWebView(target.toString(), context: context);
-}
-
-/// Asks before leaving the app: shows the full [url] (selectable) with Copy,
-/// Cancel and Open. Completes with true when the user chose Open.
-Future<bool?> showOpenLinkDialog(BuildContext context, String url) {
-  return showDialog<bool>(
-    context: context,
-    useRootNavigator: true,
-    builder: (dialogContext) {
-      final theme = Theme.of(dialogContext);
-      final scheme = theme.colorScheme;
-      return AlertDialog(
-        icon: const Icon(Icons.open_in_new),
-        title: Text(S.current.Just_a_sec),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(S.current.Url_open_conf),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: SelectableText(
-                url,
-                maxLines: 4,
-                style: theme.textTheme.bodySmall?.copyWith(color: scheme.primary),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: url));
-              Navigator.of(dialogContext).pop(false);
-              ScaffoldMessenger.maybeOf(context)
-                  ?.showSnackBar(SnackBar(content: Text(S.current.Copied_to_Clipboard)));
-            },
-            child: Text(S.current.Copy),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(S.current.Cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(S.current.Kit_Open_Link),
-          ),
-        ],
-      );
-    },
-  );
 }

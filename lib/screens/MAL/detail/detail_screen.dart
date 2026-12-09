@@ -82,6 +82,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
   late TitleLang _titleLang;
   bool _showContentEdit = false;
+  bool _fabExtended = true;
   bool _crossTrackerEnabled = true;
   LiveListStatus? _liveStatus;
 
@@ -304,6 +305,12 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
   void _onScroll() {
     final position = _scroll.position;
+    final offset = position.pixels;
+    if (_fabExtended && offset > 56) {
+      setState(() => _fabExtended = false);
+    } else if (!_fabExtended && offset <= 24) {
+      setState(() => _fabExtended = true);
+    }
 
     // Tab sync: at most once per frame, after a real move, never while a tab
     // tap is scrolling to its section.
@@ -376,6 +383,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       floatingActionButton: buildDetailFab(
         data: _data,
         editOpen: _showContentEdit,
+        extended: _fabExtended,
         onPressed: _toggleEdit,
       ),
       floatingActionButtonAnimator: NoScalingAnimation(),
