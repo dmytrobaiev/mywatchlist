@@ -99,7 +99,7 @@ class _ThemesSectionState extends State<ThemesSection> {
           type: type,
           sequence: i + 1,
           slug: '$type${i + 1}',
-          songTitle: raw[i].text,
+          songTitle: raw[i].name ?? '',
         ),
     ];
   }

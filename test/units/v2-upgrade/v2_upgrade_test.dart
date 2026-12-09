@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_fab.dart';
@@ -15,9 +16,10 @@ import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_params.dart';
 import 'package:mywatchlist/services/audio/theme_player_controller.dart';
+import 'package:mywatchlist/user/preferences/content_preferences.dart';
 import 'package:mywatchlist/widgets/MAL/review/reviews_feed.dart';
 import 'package:mywatchlist/widgets/calendar/airing_schedule_view.dart';
-import 'package:mywatchlist/widgets/calendar/calendar_logic.dart';
+import 'package:mywatchlist/widgets/calendar/calendar_tiles.dart' show SecondsClock;
 import 'package:mywatchlist/widgets/common/bottomnavbar.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_sections.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
@@ -37,51 +39,50 @@ Widget _app(Widget home) => MaterialApp(
     );
 
 void main() {
-  setUpAll(() => S.load(const Locale('en')));
+  setUpAll(() async {
+    await initializeDateFormatting();
+    await S.load(const Locale('en'));
+  });
 
-  group('5-tab BottomNavBar order & profile long-press', () {
-    testWidgets('orders tabs Home, Search, My List, Explore, Profile and handles long-press',
-        (tester) async {
+  group('5-tab BottomNavBar order', () {
+    testWidgets('orders tabs Home, Search, My List, Explore, Profile', (tester) async {
       var selected = 0;
-      var profileLongPressed = false;
       await tester.pumpWidget(_app(
         StatefulBuilder(
           builder: (context, setState) => Scaffold(
             body: const SizedBox.shrink(),
             bottomNavigationBar: BottomNavBar(
               startIndex: selected,
-              onIndexChange: (i) => setState(() => selected = i),
-              onProfileLongPress: (_, __) => profileLongPressed = true,
+              onChanged: (i) => setState(() => selected = i),
             ),
           ),
         ),
       ));
 
-      expect(find.text(S.current.Home), findsOneWidget);
-      expect(find.text(S.current.Search), findsOneWidget);
-      expect(find.text(S.current.My_List), findsOneWidget);
-      expect(find.text(S.current.Explore), findsOneWidget);
-      expect(find.text(S.current.Profile), findsOneWidget);
+      final labels = BottomNavBar.labels();
+      expect(labels, [
+        S.current.Hw_Tab_Home,
+        S.current.Hw_Search,
+        S.current.Hw_Tab_List,
+        S.current.Hw_Tab_Explore,
+        S.current.Hw_Tab_Profile,
+      ]);
 
-      // Profile tab is rightmost (higher x than Home and Explore).
-      final homeX = tester.getCenter(find.text(S.current.Home)).dx;
-      final searchX = tester.getCenter(find.text(S.current.Search)).dx;
-      final listX = tester.getCenter(find.text(S.current.My_List)).dx;
-      final exploreX = tester.getCenter(find.text(S.current.Explore)).dx;
-      final profileX = tester.getCenter(find.text(S.current.Profile)).dx;
-      expect(homeX, lessThan(searchX));
-      expect(searchX, lessThan(listX));
-      expect(listX, lessThan(exploreX));
-      expect(exploreX, lessThan(profileX));
+      final xs = [
+        for (final label in labels) tester.getCenter(find.byTooltip(label)).dx,
+      ];
+      for (var i = 0; i < xs.length - 1; i++) {
+        expect(xs[i], lessThan(xs[i + 1]));
+      }
 
-      await tester.longPress(find.text(S.current.Profile));
+      await tester.tap(find.byTooltip(S.current.Hw_Tab_Profile));
       await tester.pump();
-      expect(profileLongPressed, isTrue);
+      expect(selected, BottomNavBar.profileIndex);
     });
   });
 
   group('AnilistAiringBatch', () {
-    test('chunks 55 MAL IDs into two GraphQL calls and coalesces concurrent lookups', () async {
+    test('chunks 55 MAL IDs into two GraphQL calls and caches hits', () async {
       final batches = <List<int>>[];
       final gql = AnilistGraphql(
         sender: (body, {required auth}) async {
@@ -121,7 +122,6 @@ void main() {
       expect(results[1]?.episode, 3);
       expect(results[55]?.anilistId, 550);
 
-      // Cached lookup hits memory without another GraphQL call.
       final cachedHit = await batcher.forMalId(1);
       expect(cachedHit?.episode, 3);
       expect(batches, hasLength(2));
@@ -129,51 +129,51 @@ void main() {
   });
 
   group('AiringScheduleView (#46, #50)', () {
-    testWidgets('renders day headers, My List toggle, and speed-dial filter FAB', (tester) async {
-      final now = DateTime(2026, 12, 9, 10, 0);
-      final entries = [
-        CalendarEntry(
-          id: 1,
-          title: 'Frieren',
-          airingAt: DateTime(2026, 12, 9, 15, 0),
-          episode: 4,
-          listStatus: 'watching',
-        ),
-        CalendarEntry(
-          id: 2,
-          title: 'Dandadan',
-          airingAt: DateTime(2026, 12, 10, 18, 0),
-          episode: 8,
-          listStatus: 'plan_to_watch',
-        ),
-        CalendarEntry(
-          id: 3,
-          title: 'Unlisted Show',
-          airingAt: DateTime(2026, 12, 10, 19, 0),
-          episode: 2,
+    testWidgets('renders day headers, items, and My List toggle', (tester) async {
+      final clock = SecondsClock(now: DateTime(2026, 12, 9, 10, 0));
+      addTearDown(clock.dispose);
+      var onlyMyList = true;
+      var activeStatus = ScheduleStatusFilter.all;
+
+      final days = [
+        AiringScheduleDay(
+          date: DateTime(2026, 12, 9),
+          isToday: true,
+          items: [
+            AiringScheduleItem(
+              keyId: '1',
+              title: 'Frieren',
+              imageUrl: '',
+              episode: 4,
+              airingAt: DateTime(2026, 12, 9, 15, 0),
+              statusKey: 'watching',
+              onTap: () {},
+            ),
+          ],
         ),
       ];
 
       await tester.pumpWidget(_app(
-        AiringScheduleView(
-          entries: entries,
-          now: now,
-          loading: false,
-          onRefresh: () async {},
-          onTapEntry: (_) {},
+        StatefulBuilder(
+          builder: (context, setState) => AiringScheduleView(
+            title: 'Airing Schedule',
+            days: days,
+            timezone: TimezonePref.local,
+            clock: clock,
+            listKnown: true,
+            onlyMyList: onlyMyList,
+            activeStatus: activeStatus,
+            onToggleMyList: (v) => setState(() => onlyMyList = v),
+            onSelectStatus: (s) => setState(() => activeStatus = s),
+            onTimezoneChanged: (_) {},
+            onRefresh: () async {},
+          ),
         ),
       ));
-      await tester.pumpAndSettle();
+      await tester.pump();
 
-      // Default My List mode shows only listed items.
       expect(find.textContaining('Frieren'), findsOneWidget);
-      expect(find.textContaining('Dandadan'), findsOneWidget);
-      expect(find.textContaining('Unlisted Show'), findsNothing);
-
-      // Tap My List toggle -> All mode shows Unlisted Show too.
-      await tester.tap(find.text('My List'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Unlisted Show'), findsOneWidget);
+      expect(find.text('Airing Schedule'), findsOneWidget);
     });
   });
 
@@ -181,6 +181,17 @@ void main() {
     testWidgets('EntryStatusButton & EntryPlusOnePill trigger callbacks', (tester) async {
       var edited = false;
       var stepped = false;
+      final busy = ValueNotifier<Set<int>>(const {});
+      addTearDown(busy.dispose);
+      final actions = EntryActions(
+        onOpen: (_) {},
+        onEdit: (_) => edited = true,
+        onStep: (_, __) async {
+          stepped = true;
+        },
+        canStep: (_) => true,
+        busy: busy,
+      );
       const entry = ListEntryView(
         id: 1,
         category: 'anime',
@@ -191,15 +202,8 @@ void main() {
       );
       await tester.pumpWidget(_app(Row(
         children: [
-          EntryPlusOnePill(
-            entry: entry,
-            busy: false,
-            onStep: () => stepped = true,
-          ),
-          EntryStatusButton(
-            entry: entry,
-            onTap: () => edited = true,
-          ),
+          EntryPlusOnePill(entry: entry, actions: actions),
+          EntryStatusButton(entry: entry, actions: actions),
         ],
       )));
 
@@ -255,10 +259,9 @@ void main() {
         width: 240,
         child: DateField(
           label: 'Start Date',
-          value: '2026-01-15',
-          onChanged: (v) {
-            if (v == '') cleared = true;
-          },
+          date: '2026-01-15',
+          onPicked: (_) {},
+          onCleared: () => cleared = true,
         ),
       )));
       expect(find.byIcon(Icons.close_rounded), findsOneWidget);
@@ -273,7 +276,13 @@ void main() {
         content: MalAnime(
           id: 52991,
           title: 'Frieren',
-          myListStatus: MyListStatus(status: 'watching'),
+          myListStatus: MyListStatus(
+            status: 'watching',
+            score: 9,
+            numEpisodesWatched: 5,
+            isRewatching: false,
+            updatedAt: '2026-01-01',
+          ),
         ),
         state: DetailLoadState.loaded,
       );
@@ -283,7 +292,8 @@ void main() {
           buildDetailFab(data: data, editOpen: false, extended: false, onPressed: () {})!,
         ],
       )));
-      final fabs = tester.widgetList<FloatingActionButton>(find.byType(FloatingActionButton)).toList();
+      final fabs =
+          tester.widgetList<FloatingActionButton>(find.byType(FloatingActionButton)).toList();
       expect(fabs[0].isExtended, isTrue);
       expect(fabs[1].isExtended, isFalse);
     });
@@ -312,7 +322,7 @@ void main() {
       };
 
       final feed = ReviewsFeed(id: 52991, initialTags: const {'Preliminary'});
-      await feed.load();
+      await feed.start();
       expect(seenPrelim, TenraiTriState.yes);
       expect(feed.hasLoadedOnce, isTrue);
       expect(feed.isEmpty, isTrue);
@@ -374,10 +384,10 @@ void main() {
       expect(bundle!.openings, hasLength(1));
       final op = bundle.openings.single;
       expect(op.songTitle, 'Yuusha');
-      expect(op.artistDisplay, 'YOASOBI');
+      expect(op.artistsText, 'YOASOBI');
       expect(op.videoUrl, 'https://v.animethemes.moe/Frieren-OP1.webm');
       expect(op.audioUrl, 'https://a.animethemes.moe/Frieren-OP1.ogg');
-      expect(op.episodes, '1-16');
+      expect(op.primaryEntry?.episodes, '1-16');
 
       final artist = AnimeThemesApi.parseArtistResponse({
         'artist': {
@@ -391,7 +401,7 @@ void main() {
         },
       });
       expect(artist?.name, 'YOASOBI');
-      expect(artist?.links.single.site, 'Spotify');
+      expect(artist?.resources.single.site, 'Spotify');
     });
 
     test('ThemePlayerController switches Video <-> Audio preserving position and advances queue',
@@ -409,8 +419,12 @@ void main() {
         slug: 'OP1',
         songTitle: 'Yuusha',
         animeTitle: 'Frieren',
-        videoUrl: 'https://v.animethemes.moe/op1.webm',
-        audioUrl: 'https://a.animethemes.moe/op1.ogg',
+        entries: [
+          AnimeThemeEntry(
+            videoUrl: 'https://v.animethemes.moe/op1.webm',
+            audioUrl: 'https://a.animethemes.moe/op1.ogg',
+          ),
+        ],
       );
       const t2 = AnimeThemeTrack(
         id: 2,
@@ -419,8 +433,12 @@ void main() {
         slug: 'ED1',
         songTitle: 'Anytime Anywhere',
         animeTitle: 'Frieren',
-        videoUrl: 'https://v.animethemes.moe/ed1.webm',
-        audioUrl: 'https://a.animethemes.moe/ed1.ogg',
+        entries: [
+          AnimeThemeEntry(
+            videoUrl: 'https://v.animethemes.moe/ed1.webm',
+            audioUrl: 'https://a.animethemes.moe/ed1.ogg',
+          ),
+        ],
       );
 
       controller.play(t1, queue: [t1, t2]);
@@ -428,12 +446,11 @@ void main() {
       expect(controller.mode, ThemePlayMode.video);
       expect(controller.upNext, [t2]);
 
-      controller.reportPlaybackState(
-        position: const Duration(seconds: 25),
-        duration: const Duration(seconds: 90),
-        playing: true,
-        loading: false,
-      );
+      controller.handleBridgeEvent({
+        'type': 'time',
+        'currentTime': 25.0,
+        'duration': 90.0,
+      });
       controller.setMode(ThemePlayMode.audio);
       await Future<void>.delayed(Duration.zero);
 

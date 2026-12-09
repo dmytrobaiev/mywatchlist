@@ -44,7 +44,6 @@ void main() {
       SearchCategory.all,
       SearchCategory.anime,
       SearchCategory.manga,
-      SearchCategory.forum,
       SearchCategory.character,
       SearchCategory.person,
       SearchCategory.user,

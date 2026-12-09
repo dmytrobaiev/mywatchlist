@@ -20,7 +20,6 @@ import 'package:mywatchlist/user/base_user.dart' show AuthStatus;
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/user/user_manager.dart';
-import 'package:mywatchlist/widgets/mal_web/message_tiles.dart';
 import 'package:mywatchlist/widgets/mal_web/notification_tiles.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';

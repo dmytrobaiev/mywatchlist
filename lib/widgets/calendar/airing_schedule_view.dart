@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
@@ -132,8 +131,6 @@ class _AiringScheduleViewState extends State<AiringScheduleView> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final s = S.of(context);
     final empty = widget.days.every((d) => d.isEmpty);
     final now = DateTime.now();
@@ -367,8 +364,6 @@ class _ScheduleTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final s = S.of(context);
     final canPop = Navigator.of(context).canPop();
 
@@ -524,7 +519,7 @@ class _TimelineDayHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final weekday = toBeginningOfSentenceCase(DateFormat.EEEE(locale).format(date), locale) ?? '';
+    final weekday = toBeginningOfSentenceCase(DateFormat.EEEE(locale).format(date), locale);
     final label = isToday ? '${S.of(context).Cal_Today} · $weekday' : weekday;
 
     return InkWell(

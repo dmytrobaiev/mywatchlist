@@ -120,25 +120,40 @@ class VideoTile {
 
   /// Orders video tiles from newest to oldest (for Promos):
   /// - Uses [publishedAt] descending when available.
+  /// - Falls back to [sortOrder] descending when present.
   /// - Preserves the API's newest-first order when undated.
   @visibleForTesting
   static List<VideoTile> orderNewestFirst(List<VideoTile> tiles) {
     if (tiles.length <= 1) return tiles;
     final hasDates = tiles.any((t) => t.publishedAt != null);
-    if (!hasDates) return List<VideoTile>.of(tiles);
+    final hasSort = tiles.any((t) => t.sortOrder != null);
+    if (!hasDates && !hasSort) return List<VideoTile>.of(tiles);
     final indexed = [
       for (var i = 0; i < tiles.length; i++) (tile: tiles[i], index: i),
     ];
     indexed.sort((a, b) {
-      final da = a.tile.publishedAt;
-      final db = b.tile.publishedAt;
-      if (da != null && db != null) {
-        final cmp = db.compareTo(da);
-        if (cmp != 0) return cmp;
-        return a.index.compareTo(b.index);
+      if (hasDates) {
+        final da = a.tile.publishedAt;
+        final db = b.tile.publishedAt;
+        if (da != null && db != null) {
+          final cmp = db.compareTo(da);
+          if (cmp != 0) return cmp;
+          return a.index.compareTo(b.index);
+        }
+        if (da != null) return -1;
+        if (db != null) return 1;
       }
-      if (da != null) return -1;
-      if (db != null) return 1;
+      if (hasSort) {
+        final sa = a.tile.sortOrder;
+        final sb = b.tile.sortOrder;
+        if (sa != null && sb != null) {
+          final cmp = sb.compareTo(sa);
+          if (cmp != 0) return cmp;
+          return a.index.compareTo(b.index);
+        }
+        if (sa != null) return -1;
+        if (sb != null) return 1;
+      }
       return a.index.compareTo(b.index);
     });
     return [for (final e in indexed) e.tile];
@@ -153,6 +168,8 @@ class VideoTile {
 }
 
 class VideosWidget extends StatefulWidget {
+  static const double promoThumbHeight = 140.0;
+
   final AnimeVideos? videos;
   final double horizPadding;
   final List<ThemeSong>? openingSongs;
@@ -446,7 +463,7 @@ class _VideosWidgetState extends State<VideosWidget> {
             mainAxisAlignment: MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              _videoIconWidget(),
+              const Icon(Icons.play_arrow_rounded, size: 18),
               const SizedBox(width: 10),
               Expanded(
                 child: title(

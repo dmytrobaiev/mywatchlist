@@ -10,7 +10,6 @@ import 'package:mywatchlist/pages/settings/settings_section.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/bookmarks_screen.dart';
 import 'package:mywatchlist/screens/calendar/calendar_screen.dart';
-import 'package:mywatchlist/screens/home_screen.dart';
 import 'package:mywatchlist/screens/mal_web/mal_chat_screen.dart';
 import 'package:mywatchlist/screens/mal_web/messages_screen.dart';
 import 'package:mywatchlist/screens/mal_web/notifications_screen.dart' show MalNotificationsScreen;

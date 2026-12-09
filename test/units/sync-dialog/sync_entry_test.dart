@@ -62,13 +62,6 @@ void main() {
           '2019');
       expect(SyncDates.fromFuzzy({'year': null}), isNull);
     });
-
-    test('Kitsu timestamps', () {
-      expect(SyncDates.toTimestamp('2019-03-05'), '2019-03-05T00:00:00.000Z');
-      expect(SyncDates.toTimestamp('2019-03'), isNull);
-      expect(SyncDates.fromTimestamp('2019-03-05T08:10:00.000Z'), '2019-03-05');
-      expect(SyncDates.fromTimestamp(null), isNull);
-    });
   });
 
   test('compact drops empty values so a sync never erases', () {

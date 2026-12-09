@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/services/api/AnimeThemes/animethemes_models.dart';
 import 'package:mywatchlist/services/audio/theme_player_controller.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart' show openLink;

@@ -83,8 +83,8 @@ class AnimeThemesApi {
     bool forceRefresh = false,
   }) async {
     if (!forceRefresh) {
-      final hit = await _store.get(key, freshTtl: _freshTtl, staleTtl: _staleTtl);
-      if (hit != null && hit.isFresh) {
+      final hit = await _store.get(key);
+      if (hit != null && hit.isFresh(DateTime.now())) {
         return _decodeMap(hit.body);
       }
     }
@@ -95,7 +95,13 @@ class AnimeThemesApi {
         if (resp.statusCode == 200) {
           final map = _decodeMap(resp.body);
           if (map != null) {
-            await _store.put(key, resp.body);
+            await _store.put(CachedHttpResponse.fromHttpResponse(
+              key: key,
+              response: resp,
+              storedAt: DateTime.now(),
+              freshTtl: _freshTtl,
+              staleTtl: _staleTtl,
+            ));
             return map;
           }
         }
@@ -106,7 +112,7 @@ class AnimeThemesApi {
       if (kDebugMode) debugPrint('AnimeThemesApi($uri): $e');
     }
     // Serve stale cache on error / 503.
-    final stale = await _store.get(key, freshTtl: _freshTtl, staleTtl: _staleTtl);
+    final stale = await _store.get(key, includeStale: true);
     return stale == null ? null : _decodeMap(stale.body);
   }
 

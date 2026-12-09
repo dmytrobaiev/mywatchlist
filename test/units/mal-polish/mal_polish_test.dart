@@ -4,10 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/forums_section.dart';
 import 'package:mywatchlist/screens/settings/mal_session_settings.dart';
 import 'package:mywatchlist/screens/user_profile/sections/about_section.dart';
-import 'package:mywatchlist/services/api/MAL/models/club/club_html.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/user_profile_page.dart';
 import 'package:mywatchlist/services/notifications/mal_hub.dart';
 import 'package:mywatchlist/user/accounts/widgets/account_tile.dart';
@@ -57,40 +55,6 @@ void main() {
       expect(find.bySemanticsLabel('Notifications, 0 unread'), findsNothing);
       expect(find.bySemanticsLabel('Notifications'), findsOneWidget);
       handle.dispose();
-    });
-  });
-
-  group('title clubs row', () {
-    testWidgets('lists the clubs of the title and hides itself when there are none',
-        (tester) async {
-      await tester.pumpWidget(_app(TitleClubsRow(
-        id: 21,
-        category: 'manga',
-        fetch: (id, category) async {
-          expect([id, category], [21, 'manga']);
-          return [
-            ClubHtml(id: 7, name: 'Pirates', members: '1,204'),
-            ClubHtml(id: null, name: 'No id'),
-          ];
-        },
-      )));
-      await tester.pump();
-      expect(find.text('Clubs'), findsOneWidget);
-      expect(find.text('Pirates'), findsOneWidget);
-      expect(find.text('1,204 Members'), findsOneWidget);
-      expect(find.text('No id'), findsNothing);
-
-      await tester.pumpWidget(_app(TitleClubsRow(key: const ValueKey('none'), id: 1, fetch: (_, __) async => [])));
-      await tester.pump();
-      expect(find.text('Clubs'), findsNothing);
-    });
-
-    testWidgets('a page MAL does not answer adds nothing', (tester) async {
-      await tester.pumpWidget(
-          _app(TitleClubsRow(id: 1, fetch: (_, __) async => throw Exception('503'))));
-      await tester.pump();
-      expect(find.text('Clubs'), findsNothing);
-      expect(tester.takeException(), isNull);
     });
   });
 

@@ -19,7 +19,6 @@ import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_tile.dart'
     show describeAnilistNotification;
 import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

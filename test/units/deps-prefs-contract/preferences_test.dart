@@ -26,7 +26,6 @@ AppPreferences _customized() {
       keepPagesInMemory: true,
       showPriority: true,
       autoTranslateSynopsis: true,
-      showOnlyLastQuote: false,
       autoAddStartEndDate: false,
       showAiringInfo: true,
       statsChartColors: [0xFF00FF00, -1, 0xFF0000FF, -1, 0xFFFF0000],
@@ -75,7 +74,6 @@ void main() {
       final prefs = PreferencesStore(await _prefs()).read();
       expect(prefs, const AppPreferences());
       expect(prefs.general.preferredTitle, TitleLang.ro);
-      expect(prefs.general.showOnlyLastQuote, isTrue);
       expect(prefs.general.autoAddStartEndDate, isTrue);
       expect(prefs.general.preferredLinkType, LinkType.streaming);
       expect(prefs.general.statsChartColors, List.filled(5, themeChartColor));

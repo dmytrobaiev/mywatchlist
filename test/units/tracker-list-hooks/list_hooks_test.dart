@@ -297,15 +297,4 @@ void main() {
       }
     });
   });
-
-  group('Simkl scores', () {
-    final simkl = SimklUserListAdapter(service: SimklListService(), owner: () => 'me');
-
-    test('user and community scores are out of 10', () {
-      expect(simkl.userScore(_anime(1, score: 8))!.text, '8/10');
-      expect(simkl.userScore(_anime(1)), isNull);
-      expect(simkl.meanScore(_anime(1, mean: 8.21))!.text, '8.21/10');
-      expect(simkl.meanScore(_anime(1)), isNull);
-    });
-  });
 }

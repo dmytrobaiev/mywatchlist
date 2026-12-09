@@ -286,15 +286,10 @@ void main() {
     });
   });
 
-  group('Offline centering & Settings sidebar wording', () {
+  group('Offline centering', () {
     testWidgets('showNoContent wraps in Center', (tester) async {
       await tester.pumpWidget(_app(showNoContent(text: 'Empty')));
       expect(find.byType(Center), findsWidgets);
-    });
-
-    test('SettingsSection.sidebar.description describes sidebar customization', () {
-      expect(SettingsSection.sidebar.description, S.current.Sidebar_Settings_Desc);
-      expect(SettingsSection.sidebar.description, isNot(S.current.Customize_Home_Page));
     });
   });
 

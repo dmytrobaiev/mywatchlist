@@ -401,11 +401,6 @@ class MediaTile extends StatelessWidget {
   }
 
   static String? _seasonOrYear(Anime item) {
-    final s = item.startSeason;
-    if (s != null && s.season.isNotEmpty && s.year > 0) {
-      final cap = s.season[0].toUpperCase() + s.season.substring(1).toLowerCase();
-      return '$cap ${s.year}';
-    }
     final raw = item.startDate?.trim();
     if (raw != null && raw.length >= 4) return raw.substring(0, 4);
     return null;

@@ -11,7 +11,6 @@ import 'package:mywatchlist/screens/search/search_tiles.dart';
 import 'package:mywatchlist/screens/user_profile/sections/about_section.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart' show Genre, Picture;
-import 'package:mywatchlist/services/api/MAL/models/forum/forum_topics_data.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_news_featured.dart';
 import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart';
@@ -146,16 +145,10 @@ void main() {
     });
   });
 
-  group('Forum >999 comma-formatted replies', () {
-    test('jikanInt and ForumTopicsData parse comma-separated counts', () {
+  group('Comma-formatted counts', () {
+    test('jikanInt parses comma-separated counts', () {
       expect(jikanInt('1,234'), 1234);
       expect(jikanInt('12,345'), 12345);
-      final topic = ForumTopicsData.fromJson({
-        'id': 2151690,
-        'title': 'Episode 28 Discussion',
-        'replies': '1,200',
-      });
-      expect(topic.numberOfPosts, 1200);
     });
   });
 

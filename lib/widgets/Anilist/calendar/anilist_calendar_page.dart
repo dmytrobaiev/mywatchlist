@@ -7,7 +7,6 @@ import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Anilist/calendar/anilist_calendar_logic.dart';
-import 'package:mywatchlist/widgets/Anilist/calendar/anilist_calendar_tile.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart' show openAnilistTitle;
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart' show anilistErrorText;
 import 'package:mywatchlist/widgets/calendar/airing_schedule_view.dart';
@@ -289,7 +288,7 @@ class _AnilistCalendarPageState extends State<AnilistCalendarPage> {
                   keyId:
                       'al-cal-${item.media.id}-${item.episode}-${item.at.millisecondsSinceEpoch}',
                   title: item.media.title,
-                  imageUrl: item.media.coverUrl,
+                  imageUrl: item.media.coverUrl ?? '',
                   episode: item.episode,
                   numEpisodes: item.media.episodes,
                   airingAt: item.at,
