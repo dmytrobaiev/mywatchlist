@@ -2,19 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/constants/constants.dart' show gotoPage;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/MAL/detail/sections/episode_cards.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart';
+import 'package:mywatchlist/services/api/meta/meta_api.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
+import 'package:mywatchlist/widgets/common/media_cards.dart';
 
 /// Full episode list of an anime, 100 episodes per page (chips switch pages).
 class EpisodesScreen extends StatefulWidget {
   final int animeId;
   final String title;
 
-  const EpisodesScreen({super.key, required this.animeId, required this.title});
+  /// Jikan's videos of the anime: their episode stills stand in for missing pictures.
+  final AnimeVideos? videos;
+
+  /// The anime's cover, shown for episodes without a picture.
+  final String? coverUrl;
+
+  const EpisodesScreen(
+      {super.key, required this.animeId, required this.title, this.videos, this.coverUrl});
 
   @override
   State<EpisodesScreen> createState() => _EpisodesScreenState();
@@ -23,6 +34,7 @@ class EpisodesScreen extends StatefulWidget {
 class _EpisodesScreenState extends State<EpisodesScreen> {
   int _offset = 0;
   late Future<EpisodesPage> _future = _load();
+  late final Future<Map<int, MetaEpisode>> _meta = MetaApi.malEpisodes(widget.animeId);
 
   Future<EpisodesPage> _load() =>
       MalEpisodesPage.load(widget.animeId, offset: _offset);
@@ -74,12 +86,20 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
                   ),
                 ),
               Expanded(
-                child: ListView.builder(
-                  itemCount: page.episodes.length,
-                  itemBuilder: (_, i) => EpisodeTile(
-                    animeId: widget.animeId,
-                    episode: page.episodes[i],
-                  ),
+                child: FutureBuilder<Map<int, MetaEpisode>>(
+                  future: _meta,
+                  builder: (context, meta) {
+                    final extras =
+                        EpisodeExtras.of(meta.data ?? const {}, widget.videos, cover: widget.coverUrl);
+                    return ListView.builder(
+                      itemCount: page.episodes.length,
+                      itemBuilder: (_, i) => EpisodeTile(
+                        animeId: widget.animeId,
+                        episode: page.episodes[i],
+                        extras: extras,
+                      ),
+                    );
+                  },
                 ),
               ),
             ],
@@ -90,12 +110,19 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
   }
 }
 
-/// One row of the episode list; tap opens [showEpisodeSheet].
+/// One row of the episode list; tap opens [showEpisodeSheet]. With [extras] that have
+/// pictures, the row starts with the episode's picture instead of its number.
 class EpisodeTile extends StatelessWidget {
   final int animeId;
   final EpisodeEntry episode;
+  final EpisodeExtras extras;
 
-  const EpisodeTile({super.key, required this.animeId, required this.episode});
+  const EpisodeTile({
+    super.key,
+    required this.animeId,
+    required this.episode,
+    this.extras = EpisodeExtras.empty,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -105,15 +132,21 @@ class EpisodeTile extends StatelessWidget {
     final e = episode;
     final date = episodeDate(context, e);
     final metaStyle = theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
+    final number = Text('${e.number}',
+        textAlign: TextAlign.center,
+        style: theme.textTheme.titleMedium?.copyWith(color: scheme.primary));
     return ListTile(
-      onTap: () => showEpisodeSheet(context, animeId, e),
-      leading: SizedBox(
-        width: 36,
-        child: Text('${e.number}',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium?.copyWith(color: scheme.primary)),
-      ),
-      title: Text(e.title.isEmpty ? S.of(context).Ep_Number(e.number) : e.title,
+      onTap: () => showEpisodeSheet(context, animeId, e,
+          meta: extras.meta[e.number], thumbnail: extras.thumbnail(e.number)),
+      leading: extras.hasPictures
+          ? EpisodePicture(
+              url: extras.thumbnail(e.number),
+              fallbackUrl: extras.cover,
+              number: e.number,
+              width: 96,
+              height: 54)
+          : SizedBox(width: 36, child: number),
+      title: Text(extras.hasPictures ? '${e.number}. ${extras.title(e)}' : extras.title(e),
           maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Wrap(
         spacing: 8,
@@ -173,35 +206,47 @@ String episodeDate(BuildContext context, EpisodeEntry e) {
 
 /// Detail sheet of one episode: titles, date, score, synopsis (read from the
 /// MAL episode page), the discussion topic and the MAL link.
-Future<void> showEpisodeSheet(BuildContext context, int animeId, EpisodeEntry e) {
+/// [meta] adds the localized title and summary, [thumbnail] a picture on top.
+Future<void> showEpisodeSheet(BuildContext context, int animeId, EpisodeEntry e,
+    {MetaEpisode? meta, String? thumbnail}) {
   return showModalBottomSheet<void>(
     context: context,
     useSafeArea: true,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _EpisodeSheet(animeId: animeId, episode: e),
+    builder: (_) => _EpisodeSheet(animeId: animeId, episode: e, meta: meta, thumbnail: thumbnail),
   );
 }
 
 class _EpisodeSheet extends StatefulWidget {
   final int animeId;
   final EpisodeEntry episode;
-  const _EpisodeSheet({required this.animeId, required this.episode});
+  final MetaEpisode? meta;
+  final String? thumbnail;
+  const _EpisodeSheet({required this.animeId, required this.episode, this.meta, this.thumbnail});
 
   @override
   State<_EpisodeSheet> createState() => _EpisodeSheetState();
 }
 
 class _EpisodeSheetState extends State<_EpisodeSheet> {
-  late final Future<String?> _synopsis =
-      MalEpisodesPage.loadSynopsis(widget.animeId, widget.episode.number);
+  /// The API's summary is in the app's language: it wins over MAL's English one, which
+  /// stays the fallback (and the choice in English).
+  late final Future<String?> _synopsis = () async {
+    final local = widget.meta?.overview;
+    if (local != null && !MetaApi.language.startsWith('en')) return local;
+    return await MalEpisodesPage.loadSynopsis(widget.animeId, widget.episode.number) ?? local;
+  }();
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     final theme = Theme.of(context);
     final e = widget.episode;
+    final extras = EpisodeExtras(meta: {if (widget.meta != null) e.number: widget.meta!});
+    final title = extras.title(e);
     final titles = [
+      if (e.title.isNotEmpty && e.title != title) e.title,
       if (e.romaji.isNotEmpty) e.romaji,
       if (e.japanese.isNotEmpty) e.japanese,
     ];
@@ -211,10 +256,20 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (widget.thumbnail != null) ...[
+            LayoutBuilder(
+              builder: (context, box) => EpisodePicture(
+                url: widget.thumbnail,
+                number: e.number,
+                width: box.maxWidth,
+                height: box.maxWidth * 9 / 16,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           Text(s.Ep_Number(e.number),
               style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary)),
-          Text(e.title.isEmpty ? s.Ep_Number(e.number) : e.title,
-              style: theme.textTheme.titleLarge),
+          Text(title, style: theme.textTheme.titleLarge),
           if (titles.isNotEmpty)
             Text(titles.join('  ·  '),
                 style: theme.textTheme.bodyMedium

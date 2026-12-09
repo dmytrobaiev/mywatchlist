@@ -3,10 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/widgets/common/custombutton.dart';
+import 'package:mywatchlist/widgets/common/media_cards.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
 class VideoTile {
@@ -81,8 +81,6 @@ class _VideosWidgetState extends State<VideosWidget> {
         (S.current.Promotional, () => promoWidget),
       if (!nullOrEmpty(widget.videos?.musicVideos))
         (S.current.Music_Videos, () => musicVidoeWidget),
-      if (!nullOrEmpty(widget.videos?.episodes))
-        (S.current.Episodes, () => episodesWidget),
       if (!nullOrEmpty(widget.openingSongs))
         (S.current.Opening_Songs, () => themesWidget(widget.openingSongs!)),
       if (!nullOrEmpty(widget.endingSongs))
@@ -131,109 +129,13 @@ class _VideosWidgetState extends State<VideosWidget> {
         []);
   }
 
-  Widget get episodesWidget {
-    return videoTiles(
-        widget.videos!.episodes
-                ?.map((e) => VideoTile(
-                    '${e.episode}: ${e.title}', e.url, e.images?.jpg?.imageUrl))
-                .toList() ??
-            [],
-        false);
-  }
-
-  Widget videoTiles(List<VideoTile> tiles, [bool useYTIcon = true]) {
-    final borderRadius = BorderRadius.circular(6);
-    final surface = Theme.of(context).colorScheme.surfaceContainerHighest;
-    return SizedBox(
-      height: 170,
-      child: ListView.builder(
-        itemCount: tiles.length,
-        padding: EdgeInsets.symmetric(horizontal: widget.horizPadding + 10),
-        scrollDirection: Axis.horizontal,
-        itemBuilder: (_, i) {
-          final tile = tiles[i];
-          final imageUrl = !nullOrEmpty(tile.imageUrl)
-              ? tile.imageUrl
-              : widget.fallbackImageUrl;
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 7),
-            child: SizedBox(
-              width: 200,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    height: 140,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: AppImage(
-                            url: imageUrl,
-                            width: 200,
-                            height: 140,
-                            borderRadius: borderRadius,
-                            placeholderColor: surface,
-                            errorWidget: (_) => DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: surface,
-                                borderRadius: borderRadius,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned.fill(
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child: _videoInkWell(tile, borderRadius, useYTIcon),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  title(tile.title, textOverflow: TextOverflow.ellipsis),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _videoInkWell(VideoTile tile, BorderRadius borderRadius, bool useYTIcon) {
-    final url = tile.url;
-    return InkWell(
-      borderRadius: borderRadius,
-      onTap: url == null ? null : () => showYouTubeVideo(url: url, context: context),
-      child: Stack(
-        children: [
-          Align(
-            alignment: Alignment.bottomLeft,
-            child: _videoIconWidget(borderRadius, useYTIcon),
-          ),
-          if (url != null) _copyButton(url),
-        ],
-      ),
-    );
-  }
-
-  Positioned _copyButton(String url) {
-    return Positioned(
-      top: 5.0,
-      left: 5.0,
-      child: SizedBox(
-        height: 30.0,
-        width: 30.0,
-        child: IconButton.filledTonal(
-          tooltip: S.current.Copy,
-          onPressed: () => Clipboard.setData(ClipboardData(text: url)),
-          icon: const Icon(Icons.copy),
-          iconSize: 14.0,
-        ),
-      ),
-    );
-  }
+  /// Pictures with a play button over them (#498); a long press copies the link.
+  Widget videoTiles(List<VideoTile> tiles) => CardRow(
+        count: tiles.length,
+        horizPadding: widget.horizPadding,
+        itemBuilder: (_, i) =>
+            VideoCard(video: tiles[i], fallbackImageUrl: widget.fallbackImageUrl),
+      );
 
   Container _videoIconWidget([
     BorderRadius? borderRadius,

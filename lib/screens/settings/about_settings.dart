@@ -29,6 +29,8 @@ void _registerCredits() {
   if (_creditsRegistered) return;
   _creditsRegistered = true;
   LicenseRegistry.addLicense(() async* {
+    yield const LicenseEntryWithLineBreaks(['TMDB'],
+        'Episode pictures, titles and summaries provided by TMDB.\nhttps://www.themoviedb.org\n\nThis product uses the TMDB API but is not endorsed or certified by TMDB.');
     yield const LicenseEntryWithLineBreaks(['TheTVDB'],
         'Logos and artwork provided by TheTVDB.\nhttps://thetvdb.com\n\nPlease consider adding missing information or subscribing.');
     yield const LicenseEntryWithLineBreaks(['Cinemeta'],

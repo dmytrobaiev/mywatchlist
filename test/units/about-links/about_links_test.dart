@@ -61,7 +61,7 @@ void main() {
     ]);
   });
 
-  testWidgets('Licenses credits TheTVDB and Cinemeta', (tester) async {
+  testWidgets('Licenses credits TMDB, TheTVDB and Cinemeta', (tester) async {
     await pump(tester);
     await tester.tap(find.text(S.current.Licenses));
     await tester.pumpAndSettle();
@@ -69,6 +69,6 @@ void main() {
     await for (final entry in LicenseRegistry.licenses) {
       packages.addAll(entry.packages);
     }
-    expect(packages, containsAll(['TheTVDB', 'Cinemeta']));
+    expect(packages, containsAll(['TMDB', 'TheTVDB', 'Cinemeta']));
   });
 }
