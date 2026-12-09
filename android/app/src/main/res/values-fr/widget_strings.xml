@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_calendar_label">Prochains épisodes</string>
+    <string name="widget_calendar_description">Les prochains épisodes des titres de votre liste</string>
+    <string name="widget_anime_label">Anime</string>
+    <string name="widget_anime_description">Un anime sur l\'écran d\'accueil (carte, affiche ou icône ronde), avec une pastille pour ses nouveaux épisodes. Ajoutez-le depuis la fiche de l\'anime.</string>
+</resources>

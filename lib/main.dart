@@ -24,6 +24,7 @@ import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
 import 'package:mywatchlist/services/auth/anilist_auth_v2.dart';
 import 'package:mywatchlist/services/auth/simkl_auth_v2.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/services/home_widgets/home_widgets.dart';
 import 'package:mywatchlist/services/notifications/mal_hub_poller.dart';
 import 'package:mywatchlist/services/notifications/notification_backend.dart' show PluginNotificationBackend;
 import 'package:mywatchlist/services/notifications/notification_service.dart';
@@ -94,6 +95,8 @@ void main() async {
   // Registration only: the poller (mal_hub_poller.dart) also reads the MAL inbox each round.
   MalHubPoller.instance = MalHubMessagesPoller();
   await NotificationService.instance.init();
+  // A home screen widget that started the app: opened by the home shell like a notification.
+  await HomeWidgets.instance.loadLaunch();
   NotificationService.instance.bindPreferences(preferencesBloc.stream);
 
   // Saved list statuses in memory before the first frame, so cards show their badges at once.
@@ -117,6 +120,7 @@ void main() async {
   // MAL notifications and messages, and AniList notifications, while the app is closed
   // (Android WorkManager, every 30 min).
   unawaited(MalBackgroundPolling.instance.start(preferencesBloc.stream, userManager));
+  HomeWidgets.instance.onActiveChanged = () => unawaited(MalBackgroundPolling.instance.sync());
 
   // Initialize API clients
   final jikanApi = JikanApi(); // Jikan REST client
@@ -223,11 +227,15 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
   @override
   void initState() {
     super.initState();
-    _launchPayload = NotificationService.instance.takeLaunchPayload();
+    _launchPayload =
+        NotificationService.instance.takeLaunchPayload() ?? HomeWidgets.instance.takeLaunch();
     // A notification tapped while the app runs opens its screen on the app navigator.
     NotificationService.instance.onOpen = _openNotification;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       NotificationService.instance.flushPendingTap();
+      // Home screen widgets: the tap that started the app, then fresh data for them.
+      HomeWidgets.instance.onOpen = _openNotification;
+      unawaited(HomeWidgets.instance.start());
       // Refresh the airing reminders (at most once a day) once the first frame is out of the way.
       Future<void>.delayed(const Duration(seconds: 5), NotificationService.instance.refreshIfDue);
     });
@@ -398,6 +406,7 @@ void malHubCallbackDispatcher() {
     await runMalHubWorker();
     await runAnilistWorker();
     await runAiringWorker();
+    await runWidgetsWorker();
     // Never "retry": the next period comes in 30 minutes anyway.
     return true;
   });
@@ -459,6 +468,30 @@ Future<void> runAiringWorker({Future<SharedPreferences> Function()? storage}) as
         .scheduleAll();
   } catch (e) {
     debugPrint('Airing worker: $e');
+  }
+}
+
+/// The home screen widgets' part of a background round (#501): a new snapshot of the active
+/// account's list and its episodes, so the calendar keeps going without the app. Skipped when
+/// no widget is on the home screen. Never throws.
+Future<void> runWidgetsWorker({Future<SharedPreferences> Function()? storage}) async {
+  try {
+    WidgetsFlutterBinding.ensureInitialized();
+    final prefs = await (storage ?? SharedPreferences.getInstance)();
+    await prefs.reload();
+    if (prefs.getBool(HomeWidgets.activeKey) != true) return;
+    await dotenv.load(fileName: 'assets/.env');
+    await UserManager.instance.initializeAllUsers();
+    await UserManager.instance.loadCurrentTracker();
+    AccountManagerSingleton().updateAccountType(
+        NotificationService.candidateTracker(
+            UserManager.instance.currentTracker, UserManager.instance.isAuthenticated));
+    final language = LanguageBloc(prefs: prefs);
+    await language.applyCurrent();
+    await language.close();
+    await HomeWidgets.instance.refresh(background: true);
+  } catch (e) {
+    debugPrint('Widgets worker: $e');
   }
 }
 
@@ -557,7 +590,10 @@ class MalBackgroundPolling {
     // Airing alarms: refreshed in the background so they follow the lists (any tracker).
     final airing = Preferences.current.notifications.enabled &&
         AccountType.values.any((t) => t != AccountType.none && UserManager.instance.isAuthenticated(t));
-    return mal || airing || AnilistBackgroundNotifier.instance.wanted;
+    // Home screen widgets: their calendar is refreshed from the lists in the background.
+    final widgets = HomeWidgets.instance.active &&
+        AccountType.values.any((t) => t != AccountType.none && UserManager.instance.isAuthenticated(t));
+    return mal || airing || widgets || AnilistBackgroundNotifier.instance.wanted;
   }
 
   /// Registers the job at start and follows what decides it.

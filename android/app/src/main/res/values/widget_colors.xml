@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home screen widgets (#501): a dark glass card, like the app's dark theme. -->
+    <color name="widget_surface">#E6161A20</color>
+    <color name="widget_text">#FFFFFFFF</color>
+    <color name="widget_text_secondary">#B3FFFFFF</color>
+    <color name="widget_accent">#8FD0FF</color>
+</resources>

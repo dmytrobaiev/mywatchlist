@@ -701,17 +701,21 @@ class NotificationService {
   /// (owner rule: notifications come from every connected tracker, each with its own switch).
   /// AniList, Kitsu and Simkl map their entries to MAL ids (the schedule is keyed by them). A
   /// tracker that fails is skipped; with none connected (or all off) the alarms are cleared.
+  /// The watching and plan-to-watch titles of [tracker]'s lists, keyed by MAL id (also the
+  /// home screen widgets' source, #501).
+  static Future<List<AiringCandidate>> listCandidates(AccountType tracker) => switch (tracker) {
+        AccountType.anilist => AnilistListService.instance.airingCandidates(),
+        AccountType.kitsu => KitsuLibrary.instance.airingCandidates(),
+        AccountType.simkl => SimklListService.instance.airingCandidates(),
+        _ => _malCandidates(),
+      };
+
   static Future<List<AiringCandidate>> _loadMalCandidates() async {
     final trackers = feedingTrackers(UserManager.instance.isAuthenticated, Preferences.notifications);
     if (trackers.isEmpty) throw const _NeedsMal();
     Future<List<AiringCandidate>> of(AccountType t) async {
       try {
-        return await switch (t) {
-          AccountType.anilist => AnilistListService.instance.airingCandidates(),
-          AccountType.kitsu => KitsuLibrary.instance.airingCandidates(),
-          AccountType.simkl => SimklListService.instance.airingCandidates(),
-          _ => _malCandidates(),
-        };
+        return await listCandidates(t);
       } catch (e) {
         debugPrint('Notifications: $t lists unavailable ($e)');
         if (trackers.length == 1) rethrow;

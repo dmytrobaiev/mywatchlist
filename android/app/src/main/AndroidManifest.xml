@@ -177,6 +177,39 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Home screen widgets (#501): release calendar and anime widgets. -->
+        <receiver
+            android:name=".widgets.CalendarWidget"
+            android:exported="false"
+            android:label="@string/widget_calendar_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_calendar_info" />
+        </receiver>
+        <receiver
+            android:name=".widgets.AnimeWidget"
+            android:exported="false"
+            android:label="@string/widget_anime_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_anime_info" />
+        </receiver>
+        <receiver
+            android:name=".widgets.WidgetPinReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".widgets.WidgetTickReceiver"
+            android:exported="false" />
+        <service
+            android:name=".widgets.CalendarWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

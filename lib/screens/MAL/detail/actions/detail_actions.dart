@@ -1,6 +1,6 @@
 /// App bar actions of the detail page, in order: search, bookmark toggle,
 /// then the overflow menu (share, open in browser, More Info, search by
-/// genre, customize sections).
+/// genre, add to home screen, customize sections).
 ///
 /// Each action appears only when it can work: the bookmark needs a title,
 /// the menu entries need their data, and the menu itself disappears when it
@@ -16,6 +16,8 @@ import 'package:mywatchlist/screens/MAL/detail/actions/more_info_modal.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/screens/MAL/detail/tabs_customizer.dart';
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
+import 'package:mywatchlist/widgets/home_widgets/anime_widget_sheet.dart';
+import 'package:mywatchlist/services/home_widgets/home_widgets.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/url_formatter.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
@@ -96,6 +98,19 @@ Widget? overflowMenuAction(BuildContext context, DetailData data) {
           label: s.Dh_Search_Genre,
           icon: Icons.manage_search,
           onTap: () => searchByGenre(context, data),
+        ),
+      // Home screen (#501): an anime widget in the style picked (card, cover, round; a badge
+      // for new episodes), else a shortcut.
+      if (data.isAnime && data.title.isNotEmpty && HomeWidgets.instance.platform.isSupported)
+        AppBarMenuItem(
+          label: s.Hsw_Add_Anime,
+          icon: Icons.add_to_home_screen_rounded,
+          onTap: () => addAnimeToHomeScreen(
+            context,
+            malId: data.id,
+            title: data.title,
+            coverUrl: data.coverUrl.isEmpty ? null : data.coverUrl,
+          ),
         ),
       AppBarMenuItem(
         label: s.Dh_Customize,

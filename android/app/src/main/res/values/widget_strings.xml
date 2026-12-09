@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget list of the launcher (the widgets' own texts come from the app). -->
+    <string name="widget_calendar_label">Upcoming episodes</string>
+    <string name="widget_calendar_description">The next episodes of the titles in your list</string>
+    <string name="widget_anime_label">Anime</string>
+    <string name="widget_anime_description">An anime on your home screen (card, cover or round icon), with a badge for its new episodes. Add it from the anime\'s page.</string>
+</resources>

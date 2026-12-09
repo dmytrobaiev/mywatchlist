@@ -1,0 +1,40 @@
+{
+  "@@locale": "en",
+  "Hsw_Upcoming": "Upcoming episodes",
+  "Hsw_Empty": "No upcoming episode in your list",
+  "Hsw_Episode": "Ep {episode}",
+  "@Hsw_Episode": {
+    "placeholders": {
+      "episode": {
+        "type": "int"
+      }
+    }
+  },
+  "Hsw_Pick_Anime": "Add it from an anime's page",
+  "Hsw_Add_Anime": "Add to home screen",
+  "Hsw_Calendar_Widget": "Calendar widget",
+  "Hsw_Calendar_Widget_Desc": "Choose how it looks, then add it to your home screen",
+  "Hsw_Unsupported": "Your home screen cannot add it from the app: long-press the home screen, then Widgets.",
+  "Hsw_Section": "Home screen",
+  "Hsw_Empty_All": "No upcoming episode",
+  "Hsw_Empty_Day": "No episode that day",
+  "Hsw_Day_After": "Day after tomorrow",
+  "Hsw_Previous_Day": "Previous day",
+  "Hsw_Next_Day": "Next day",
+  "Hsw_View": "Display",
+  "Hsw_View_List": "List",
+  "Hsw_View_List_Desc": "The next episodes, one after the other",
+  "Hsw_View_Day": "Day by day",
+  "Hsw_View_Day_Desc": "One day at a time, with arrows to go to the next days",
+  "Hsw_Shown": "Episodes shown",
+  "Hsw_Shown_All_Desc": "All: every anime airing this season, in your list or not.",
+  "Hsw_Applies_Note": "The calendar widgets already on your home screen follow these settings.",
+  "Hsw_Anime_Style": "Choose the widget's style",
+  "Hsw_Style_Card": "Card",
+  "Hsw_Style_Card_Desc": "The cover with the name under it",
+  "Hsw_Style_Cover": "Cover",
+  "Hsw_Style_Cover_Desc": "The cover alone",
+  "Hsw_Style_Round": "Round",
+  "Hsw_Style_Round_Desc": "A round icon and the name, like an app",
+  "Hsw_Badge_Note": "While it is in your list, a badge shows each new episode."
+}
