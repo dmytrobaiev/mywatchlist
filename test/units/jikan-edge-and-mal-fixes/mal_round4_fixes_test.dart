@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/constants/constants.dart'
     show DisplaySubType, DisplayType, genresWidget, showNoContent;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/settings/settings_section.dart';
 import 'package:mywatchlist/screens/MAL/character_screen.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_screen.dart'
     show DetailCollapsedTitle;

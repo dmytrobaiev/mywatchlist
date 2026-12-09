@@ -95,13 +95,16 @@ class AnimeThemesApi {
         if (resp.statusCode == 200) {
           final map = _decodeMap(resp.body);
           if (map != null) {
-            await _store.put(CachedHttpResponse.fromHttpResponse(
-              key: key,
-              response: resp,
-              storedAt: DateTime.now(),
-              freshTtl: _freshTtl,
-              staleTtl: _staleTtl,
-            ));
+            await _store.put(
+              key,
+              CachedHttpResponse.fromHttpResponse(
+                key: key,
+                response: resp,
+                storedAt: DateTime.now(),
+                freshTtl: _freshTtl,
+                staleTtl: _staleTtl,
+              ),
+            );
             return map;
           }
         }

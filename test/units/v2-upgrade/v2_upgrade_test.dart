@@ -19,7 +19,6 @@ import 'package:mywatchlist/services/audio/theme_player_controller.dart';
 import 'package:mywatchlist/user/preferences/content_preferences.dart';
 import 'package:mywatchlist/widgets/MAL/review/reviews_feed.dart';
 import 'package:mywatchlist/widgets/calendar/airing_schedule_view.dart';
-import 'package:mywatchlist/widgets/calendar/calendar_tiles.dart' show SecondsClock;
 import 'package:mywatchlist/widgets/common/bottomnavbar.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_sections.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
@@ -130,7 +129,7 @@ void main() {
 
   group('AiringScheduleView (#46, #50)', () {
     testWidgets('renders day headers, items, and My List toggle', (tester) async {
-      final clock = SecondsClock(now: DateTime(2026, 12, 9, 10, 0));
+      final clock = ValueNotifier<int>(0);
       addTearDown(clock.dispose);
       var onlyMyList = true;
       var activeStatus = ScheduleStatusFilter.all;
