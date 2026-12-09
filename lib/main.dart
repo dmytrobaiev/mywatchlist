@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:just_audio_background/just_audio_background.dart';
+import 'package:mywatchlist/widgets/common/app_messenger.dart';
 import 'package:mywatchlist/services/theme_music/theme_player.dart';
 import 'package:mywatchlist/widgets/common/theme_music/floating_theme_player.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -350,12 +351,15 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
           darkTheme: themeState.darkThemeData, // Dark theme
           themeMode: themeState.themeMode, // Theme mode (light/dark/system)
           home: OpenScreen(notificationPayload: _launchPayload),
-          // The music player floats over every page (#500).
-          builder: (context, child) => Stack(
-            children: [
-              child ?? const SizedBox.shrink(),
-              FloatingThemePlayer(navigator: () => appNavigatorKey.currentState),
-            ],
+          // The music player floats over every page (#500); every message is the app's pill
+          // (#518): AppMessenger sits under MaterialApp's messenger, so pages find it first.
+          builder: (context, child) => AppMessenger(
+            child: Stack(
+              children: [
+                child ?? const SizedBox.shrink(),
+                FloatingThemePlayer(navigator: () => appNavigatorKey.currentState),
+              ],
+            ),
           ),
           routes: {
             '/login': (context) => const LoginPage(),
