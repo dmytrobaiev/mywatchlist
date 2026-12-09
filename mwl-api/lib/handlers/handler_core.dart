@@ -676,11 +676,6 @@ class HandlerCore {
     }
     final rawType = queryParams<String>(uri, 'type');
 
-    if (source == 'animeschedule') {
-      final result = await AnimeScheduleClient.fetchWeeklySchedule();
-      return {'url': uri.path, 'data': result, 'fromCache': false};
-    }
-
     if (source == 'jikan') {
       var jikanPath = 'schedules';
       if (rawType != null && rawType.isNotEmpty) {
@@ -708,6 +703,12 @@ class HandlerCore {
     if (!_allowedLiveChartTypes.contains(normalizedType)) {
       throw _missing('type');
     }
+
+    if (source == 'animeschedule') {
+      final result = await AnimeScheduleClient.fetchWeeklySchedule();
+      return {'url': uri.path, 'data': result, 'fromCache': false};
+    }
+
     final result = await HttpConnect.htmlPage(
       'https://www.livechart.me/$season-$year/$normalizedType',
       PageParsers.parseLiveChartSchedule,
