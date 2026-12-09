@@ -486,11 +486,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('First show'), findsOneWidget);
-      expect(find.text('#2'), findsOneWidget);
+      expect(find.text('Second show'), findsOneWidget);
       expect(find.text('72%'), findsNWidgets(2));
-      expect(find.text('TV · 12 eps'), findsNWidgets(2));
-      // Signed out: no pencil.
-      expect(find.byIcon(Icons.edit_rounded), findsNothing);
+      expect(find.text('TV'), findsNWidgets(2));
+      expect(find.text('12 eps'), findsNWidgets(2));
+      // Signed out: no quick-add / status circle button.
+      expect(find.byIcon(Icons.add_rounded), findsNothing);
       // Filter bar: filters, sort (popularity: no text yet), the genre chip.
       expect(find.text('Filters'), findsOneWidget);
       expect(find.text('Popularity'), findsOneWidget);

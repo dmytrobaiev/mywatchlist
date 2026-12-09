@@ -190,7 +190,7 @@ void main() {
   });
 
   group('Pictures index & BoxFit.fitHeight', () {
-    testWidgets('tapping second picture opens gallery at 2 / 3 with BoxFit.fitHeight strip',
+    testWidgets('tapping second picture opens gallery at 2 of 3 with BoxFit.fitHeight strip',
         (tester) async {
       final pics = [
         Picture(large: 'https://cdn.myanimelist.net/images/anime/1/1.jpg'),
@@ -208,7 +208,7 @@ void main() {
 
       await tester.tap(find.byType(InkWell).at(1));
       await tester.pump();
-      expect(find.text('2 / 3'), findsOneWidget);
+      expect(find.text('2 of 3'), findsOneWidget);
     });
   });
 

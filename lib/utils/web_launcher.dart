@@ -58,7 +58,7 @@ class MalLink {
 }
 
 const _malHosts = {'myanimelist.net', 'www.myanimelist.net', 'm.myanimelist.net'};
-const _blockedSchemes = {'javascript', 'file', 'data'};
+const _allowedWebSchemes = {'http', 'https'};
 
 /// Parses [uri] when it is a MyAnimeList page: a `myanimelist.net` host, or no
 /// host at all (relative links found in scraped MAL HTML). Returns null for
@@ -156,14 +156,14 @@ Future<void> openLink(BuildContext context, String url, {bool confirm = false}) 
     unawaited(showToast('${S.current.Couldn_Launch} $url'));
     return;
   }
-  if (uri.hasScheme && _blockedSchemes.contains(uri.scheme.toLowerCase())) {
+  if (uri.hasScheme && !_allowedWebSchemes.contains(uri.scheme.toLowerCase())) {
     return;
   }
   final malLink = parseMalLink(uri);
   final handler = WebLauncher.internalLinkHandler;
   if (malLink != null && handler != null && await handler(context, malLink)) return;
   final target = uri.hasScheme ? uri : Uri.https('myanimelist.net', uri.path, uri.hasQuery ? uri.queryParameters : null);
-  if (_blockedSchemes.contains(target.scheme.toLowerCase())) return;
+  if (!_allowedWebSchemes.contains(target.scheme.toLowerCase())) return;
   if (!context.mounted) return;
   await launchWebView(target.toString(), context: context);
 }

@@ -126,8 +126,8 @@ void main() {
           category: 'anime',
         ),
       );
-      expect(find.byType(ListStatusPill), findsOneWidget);
-      expect(find.text('OH'), findsOneWidget);
+      expect(find.byType(SearchStatusCircleButton), findsOneWidget);
+      expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
       await tester.pump(const Duration(seconds: 1)); // the cache's delayed save
     });
   });

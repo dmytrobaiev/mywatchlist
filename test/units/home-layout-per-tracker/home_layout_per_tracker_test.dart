@@ -76,7 +76,7 @@ void main() {
       );
       expect(
         supportedHomeSectionsFor(AccountType.myanimelist).toSet(),
-        SectionType.values.toSet(),
+        SectionType.values.where((t) => t != SectionType.forum).toSet(),
       );
     });
 

@@ -286,7 +286,7 @@ void main() {
         ),
       )));
 
-      expect(find.byIcon(Icons.people_outline), findsOneWidget);
+      expect(find.textContaining('42,000'), findsOneWidget);
       expect(find.byIcon(Icons.star_rounded), findsNothing);
       expect(find.textContaining('('), findsNothing);
       expect(tester.takeException(), isNull);

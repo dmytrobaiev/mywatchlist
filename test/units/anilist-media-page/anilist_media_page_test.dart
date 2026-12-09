@@ -463,7 +463,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Friend'), findsOneWidget);
       expect(find.byIcon(Icons.star_rounded), findsWidgets);
-      expect(find.text('Episode 7 Discussion'), findsOneWidget);
     });
 
     testWidgets('favourite and recommendation vote are written only on tap', (tester) async {

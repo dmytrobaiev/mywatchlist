@@ -220,7 +220,7 @@ void main() {
         titleBuilder: (context, categorySwitch) => categorySwitch,
       )));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('+1').first);
+      await tester.tap(find.byType(EntryPlusOnePill).first);
       await tester.pumpAndSettle();
       expect(adapter.steps, [(5, 1)]);
       expect(adapter.followUps, hasLength(1));

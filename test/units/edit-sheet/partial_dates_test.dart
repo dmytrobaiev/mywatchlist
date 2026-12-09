@@ -46,7 +46,7 @@ class _FakeMal {
   };
 
   MockClient get client => MockClient((req) async {
-        if (req.method == 'PUT') {
+        if (req.method == 'PUT' || req.method == 'PATCH') {
           final form = Uri.splitQueryString(req.body);
           puts.add(form);
           for (final e in form.entries) {

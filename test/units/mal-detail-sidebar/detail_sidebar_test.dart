@@ -242,10 +242,18 @@ void main() {
       expect(mediaSection(data), isNotNull);
     });
 
-    test('no PV and no Jikan: no Media section', () {
-      final data = _data(_anime(), html: {'trailer': {'title': '', 'url': ''}});
-      expect(mediaVideos(data), isNull);
-      expect(mediaSection(data), isNull);
+    test('anime with no PV still shows Media section for AnimeThemes; manga without media returns null', () {
+      final animeData = _data(_anime(), html: {'trailer': {'title': '', 'url': ''}});
+      expect(mediaVideos(animeData), isNull);
+      expect(mediaSection(animeData), isNotNull);
+
+      final mangaData = DetailData(
+        id: 2,
+        category: 'manga',
+        content: _anime(),
+        state: DetailLoadState.loaded,
+      );
+      expect(mediaSection(mangaData), isNull);
     });
   });
 

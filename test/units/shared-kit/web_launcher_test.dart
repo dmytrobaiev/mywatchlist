@@ -51,20 +51,11 @@ void main() {
           ),
         );
 
-    testWidgets('asks before opening an external link', (tester) async {
+    testWidgets('opens an external link directly without confirmation', (tester) async {
       await pumpLink(tester, 'https://example.com/page');
       await tester.tap(find.text('link'));
       await tester.pumpAndSettle();
-      expect(find.text('https://example.com/page'), findsOneWidget);
-
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(opened, isEmpty);
-
-      await tester.tap(find.text('link'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Open link'));
-      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
       expect(opened, [Uri.parse('https://example.com/page')]);
     });
 
@@ -86,8 +77,6 @@ void main() {
     testWidgets('an unhandled relative MAL path opens on myanimelist.net', (tester) async {
       await pumpLink(tester, '/anime/1/Cowboy_Bebop');
       await tester.tap(find.text('link'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Open link'));
       await tester.pumpAndSettle();
       expect(opened.single.toString(), 'https://myanimelist.net/anime/1/Cowboy_Bebop');
     });

@@ -50,8 +50,8 @@ Widget? buildDetailFab({
       shape: const StadiumBorder(),
       icon: statusIcon,
       label: Text(statusLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
-      backgroundColor: role?.color,
-      foregroundColor: role?.onColor,
+      backgroundColor: role?.container,
+      foregroundColor: role?.onContainer,
     );
   });
 }

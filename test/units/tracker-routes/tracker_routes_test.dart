@@ -518,7 +518,7 @@ void main() {
       final store = PreferencesStore(sp);
       await store.writeFor(
         AccountType.myanimelist,
-        const AppPreferences(general: GeneralPreferences(startupPage: StartupPage.explore)),
+        const AppPreferences(general: GeneralPreferences(startupPage: StartupPage.home)),
       );
       await store.writeFor(
         AccountType.anilist,
@@ -542,8 +542,8 @@ void main() {
       );
       await tester.pump();
 
-      // Starts on MAL's startupPage = explore.
-      expect(tester.widget<BottomNavBar>(find.byType(BottomNavBar)).startIndex, HomeTab.explore);
+      // Starts on MAL's startupPage = home.
+      expect(tester.widget<BottomNavBar>(find.byType(BottomNavBar)).startIndex, HomeTab.home);
 
       // Switching to AniList applies AniList's startupPage = userList.
       bloc.add(ChangeAccountEvent(AccountType.anilist));
@@ -566,7 +566,7 @@ void main() {
       final store = PreferencesStore(sp);
       await store.writeFor(
         AccountType.myanimelist,
-        const AppPreferences(general: GeneralPreferences(startupPage: StartupPage.explore)),
+        const AppPreferences(general: GeneralPreferences(startupPage: StartupPage.home)),
       );
       await store.writeFor(
         AccountType.anilist,

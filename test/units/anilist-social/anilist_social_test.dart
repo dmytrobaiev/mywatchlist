@@ -163,10 +163,8 @@ void main() {
       expect(parseAnilistLink('/manga/30013'), const AnilistLink(AnilistLinkKind.manga, id: 30013));
       expect(parseAnilistLink('https://anilist.co/user/Josh'),
           const AnilistLink(AnilistLinkKind.user, name: 'Josh'));
-      expect(parseAnilistLink('https://anilist.co/forum/thread/4446'),
-          const AnilistLink(AnilistLinkKind.thread, id: 4446));
-      expect(parseAnilistLink('https://anilist.co/forum/thread/23941/comment/627142'),
-          const AnilistLink(AnilistLinkKind.comment, id: 627142, threadId: 23941));
+      expect(parseAnilistLink('https://anilist.co/forum/thread/4446'), isNull);
+      expect(parseAnilistLink('https://anilist.co/forum/thread/23941/comment/627142'), isNull);
       expect(parseAnilistLink('https://www.anilist.co/activity/9'),
           const AnilistLink(AnilistLinkKind.activity, id: 9));
       expect(parseAnilistLink('https://anilist.co/review/33465'),

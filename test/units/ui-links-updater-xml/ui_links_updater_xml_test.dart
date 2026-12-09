@@ -111,17 +111,13 @@ void main() {
       'file:///etc/passwd',
       'mailto:user@example.com',
     ]) {
-      testWidgets('never bypasses confirmation for non-http scheme: $url', (tester) async {
+      testWidgets('blocks non-http scheme without launching: $url', (tester) async {
         await pumpOpenLink(tester, url, confirm: false);
         await tester.tap(find.text('go'));
         await tester.pumpAndSettle();
 
         expect(opened, isEmpty);
-        expect(find.byType(AlertDialog), findsOneWidget);
-
-        await tester.tap(find.text('Cancel'));
-        await tester.pumpAndSettle();
-        expect(opened, isEmpty);
+        expect(find.byType(AlertDialog), findsNothing);
       });
     }
 

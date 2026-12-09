@@ -18,11 +18,11 @@ void main() {
     studios: [Studio(id: 14, name: 'Sunrise')],
   );
 
-  testWidgets('studios, genres and media type are tappable chips', (tester) async {
+  testWidgets('studios, genres and media type are tappable pills', (tester) async {
     await pumpInApp(tester, MoreInfoWidget(anime: anime, horizPadding: 8));
-    expect(find.widgetWithText(ActionChip, 'Sunrise'), findsOneWidget);
-    expect(find.widgetWithText(ActionChip, 'Action'), findsOneWidget);
-    expect(find.widgetWithText(ActionChip, 'TV'), findsOneWidget);
+    expect(find.widgetWithText(InkWell, 'Sunrise'), findsOneWidget);
+    expect(find.widgetWithText(InkWell, 'Action'), findsOneWidget);
+    expect(find.text('TV'), findsOneWidget);
     expect(find.text('Finished airing'), findsOneWidget);
   });
 

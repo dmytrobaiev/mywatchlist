@@ -197,40 +197,21 @@ class EntryListTile extends StatelessWidget {
                 Row(
                   children: [
                     MyScore(entry: entry),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  progressText(entry),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              EntryPlusOnePill(entry: entry, actions: actions),
-                            ],
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: _EntryProgressPill(entry: entry, actions: actions),
                           ),
-                        ),
+                          if (mark != null) ...[
+                            const SizedBox(width: 6),
+                            mark!,
+                          ],
+                        ],
                       ),
                     ),
-                    if (mark != null) ...[
-                      const SizedBox(width: 8),
-                      mark!,
-                    ],
-                    const Spacer(),
+                    const SizedBox(width: 6),
                     EntryStatusButton(entry: entry, actions: actions, size: 38),
                   ],
                 ),
@@ -242,6 +223,51 @@ class EntryListTile extends StatelessWidget {
           ),
           const SizedBox(width: 4),
         ],
+      ),
+    );
+  }
+}
+
+class _EntryProgressPill extends StatelessWidget {
+  final ListEntryView entry;
+  final EntryActions actions;
+
+  const _EntryProgressPill({required this.entry, required this.actions});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final showPlusOne = actions.onStep != null &&
+        actions.canStep(entry) &&
+        !(entry.total > 0 && entry.progress >= entry.total);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: showPlusOne
+            ? const EdgeInsets.fromLTRB(10, 3, 3, 3)
+            : const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                progressText(entry),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (showPlusOne) ...[
+              const SizedBox(width: 6),
+              EntryPlusOnePill(entry: entry, actions: actions),
+            ],
+          ],
+        ),
       ),
     );
   }

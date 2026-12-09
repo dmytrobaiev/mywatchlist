@@ -46,13 +46,13 @@ void main() {
 
     await tester.tap(find.byTooltip('Explore'));
     await tester.pump();
-    expect(taps, [4]);
-    expect(_selectedTab(tester), 4);
+    expect(taps, [3]);
+    expect(_selectedTab(tester), 3);
   });
 
   testWidgets('tab names are translated', (tester) async {
     await LanguageBloc.apply('fr_FR');
-    expect(BottomNavBar.labels(), ['Accueil', 'Forum', 'Ma liste', 'Profil', 'Explorer']);
+    expect(BottomNavBar.labels(), ['Accueil', 'Recherche', 'Ma liste', 'Explorer', 'Profil']);
     await LanguageBloc.apply('en');
   });
 }

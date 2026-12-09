@@ -57,6 +57,7 @@ void main() {
         TabType.Synopsis,
         TabType.Episodes,
         TabType.Reviews,
+        TabType.Media,
         TabType.Pictures,
         TabType.News,
         TabType.Featured_Articles,

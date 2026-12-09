@@ -28,7 +28,7 @@ void main() {
     for (final host in ['myanimelist.net', 'www.myanimelist.net', 'm.myanimelist.net']) {
       expect(filter, contains('android:host="$host"'));
     }
-    for (final path in ['/anime', '/manga', '/character', '/people', '/profile', '/forum', '/clubs.php', '/featured', '/news']) {
+    for (final path in ['/anime', '/manga', '/character', '/people', '/profile', '/clubs.php', '/featured', '/news']) {
       expect(filter, contains('android:pathPrefix="$path"'));
     }
     for (final host in ['myanimelist-callback', 'anilist-callback']) {

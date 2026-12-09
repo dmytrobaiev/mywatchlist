@@ -411,7 +411,7 @@ void main() {
   });
 
   group('AnilistCalendarPage widget tests', () {
-    testWidgets('opens on first non-empty day when today is empty and switches days smoothly',
+    testWidgets('shows day-grouped vertical timeline and folds/unfolds days smoothly',
         (tester) async {
       final now = DateTime.utc(2026, 10, 29, 10, 0);
       final day2At = DateTime.utc(2026, 10, 31, 15, 30);
@@ -459,26 +459,25 @@ void main() {
         ),
       );
 
-      // Day 0 (Today) has 0 episodes, so the page automatically opens on Day 2!
-      expect(find.text('Saturday Premiere'), findsOneWidget);
-      expect(find.text('Premiere'), findsOneWidget);
+      // Vertical timeline displays all non-empty days with Ep X : Title rows.
+      expect(find.text('Ep 1 : Saturday Premiere'), findsOneWidget);
       expect(find.text('15:30'), findsOneWidget);
-      expect(find.text('Monday Finale'), findsNothing);
+      expect(find.text('Ep 12 : Monday Finale'), findsOneWidget);
+      expect(find.text('18:00'), findsOneWidget);
 
-      // Signed out: My list / All filter is hidden.
-      expect(find.text('My list'), findsNothing);
+      // Signed out: My list toggle & status filter FAB are hidden.
+      expect(find.byIcon(Icons.format_list_bulleted_rounded), findsNothing);
+      expect(find.byIcon(Icons.filter_list_rounded), findsNothing);
 
-      // Tap Day 4 in the 7-day strip.
-      await tester.tap(find.byKey(const ValueKey('anilist-calendar-day-4')));
+      // Tapping a day header folds that day's rows; tapping again expands them.
+      await tester.tap(find.text('Saturday'));
       await tester.pumpAndSettle();
-      expect(find.text('Monday Finale'), findsOneWidget);
-      expect(find.text('Finale'), findsOneWidget);
-      expect(find.text('Saturday Premiere'), findsNothing);
+      expect(find.text('Ep 1 : Saturday Premiere'), findsNothing);
+      expect(find.text('Ep 12 : Monday Finale'), findsOneWidget);
 
-      // Tap empty Day 0 (Today) -> shows empty-day message.
-      await tester.tap(find.byKey(const ValueKey('anilist-calendar-day-0')));
+      await tester.tap(find.text('Saturday'));
       await tester.pumpAndSettle();
-      expect(find.text('Nothing airs on this day'), findsOneWidget);
+      expect(find.text('Ep 1 : Saturday Premiere'), findsOneWidget);
     });
 
     testWidgets('My list vs All toggle filters Watching/Planning and shows status badges',
@@ -542,24 +541,26 @@ void main() {
       );
 
       // Defaults to "My list" because signed-in user has Watching/Planning matches.
-      expect(find.text('My Watching Show'), findsOneWidget);
-      expect(find.text('My Planning Show'), findsOneWidget);
-      expect(find.text('Watching'), findsOneWidget);
-      expect(find.text('Planning'), findsOneWidget);
-      expect(find.text('Other Airing Show'), findsNothing);
+      expect(find.text('My list'), findsOneWidget);
+      expect(find.text('Ep 5 : My Watching Show'), findsOneWidget);
+      expect(find.text('Ep 1 : My Planning Show'), findsOneWidget);
+      expect(find.text('WATCHING'), findsOneWidget);
+      expect(find.text('PLAN TO WATCH'), findsOneWidget);
+      expect(find.text('Ep 8 : Other Airing Show'), findsNothing);
 
-      // Toggle to "All" -> shows all 3 entries (and keeps status badges).
-      await tester.tap(find.text('All'));
+      // Toggle to "All" via top-bar button -> shows all 3 entries (and keeps status badges).
+      await tester.tap(find.byIcon(Icons.format_list_bulleted_rounded));
       await tester.pumpAndSettle();
-      expect(find.text('My Watching Show'), findsOneWidget);
-      expect(find.text('My Planning Show'), findsOneWidget);
-      expect(find.text('Other Airing Show'), findsOneWidget);
-      expect(find.text('Watching'), findsOneWidget);
+      expect(find.text('All'), findsOneWidget);
+      expect(find.text('Ep 5 : My Watching Show'), findsOneWidget);
+      expect(find.text('Ep 1 : My Planning Show'), findsOneWidget);
+      expect(find.text('Ep 8 : Other Airing Show'), findsOneWidget);
+      expect(find.text('WATCHING'), findsOneWidget);
 
       // Toggle back to "My list".
-      await tester.tap(find.text('My list'));
+      await tester.tap(find.byIcon(Icons.format_list_bulleted_rounded));
       await tester.pumpAndSettle();
-      expect(find.text('Other Airing Show'), findsNothing);
+      expect(find.text('Ep 8 : Other Airing Show'), findsNothing);
     });
 
     testWidgets('gracefully defaults to All when signed-in user has no Watching/Planning matches',
@@ -608,17 +609,17 @@ void main() {
       );
 
       // Automatically shows All rather than an empty screen.
-      expect(find.text('Public Seasonal Anime'), findsOneWidget);
+      expect(find.text('Ep 3 : Public Seasonal Anime'), findsOneWidget);
 
-      // Explicitly tapping "My list" shows the filtered-empty state with a "Show all" button.
-      await tester.tap(find.text('My list'));
+      // Explicitly toggling "My list" shows the filtered-empty state with a "Show all" button.
+      await tester.tap(find.byIcon(Icons.format_list_bulleted_rounded));
       await tester.pumpAndSettle();
-      expect(find.text('None of your Watching or Planning anime air this week.'), findsOneWidget);
+      expect(find.text('No episode matches this filter'), findsOneWidget);
       expect(find.text('Show all'), findsOneWidget);
 
       await tester.tap(find.text('Show all'));
       await tester.pumpAndSettle();
-      expect(find.text('Public Seasonal Anime'), findsOneWidget);
+      expect(find.text('Ep 3 : Public Seasonal Anime'), findsOneWidget);
     });
 
     testWidgets('tapping a row opens AniList media page via opener callback and default route',
@@ -660,7 +661,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Clickable Show'));
+      await tester.tap(find.text('Ep 4 : Clickable Show'));
       await tester.pumpAndSettle();
       expect(opened, (category: 'anime', id: 4242, title: 'Clickable Show'));
 
@@ -674,7 +675,7 @@ void main() {
           clock: () => now,
         ),
       );
-      await tester.tap(find.text('Clickable Show'));
+      await tester.tap(find.text('Ep 4 : Clickable Show'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(AnilistMediaPage), findsOneWidget);
@@ -729,12 +730,14 @@ void main() {
       // Attempt 2 returns empty schedule -> empty schedule state shown.
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
-      expect(find.text('No episodes scheduled this week'), findsOneWidget);
+      expect(find.text('No airing schedule available'), findsOneWidget);
 
-      // Attempt 3 via refresh button -> schedule recovers and displays episode.
-      await tester.tap(find.byIcon(Icons.refresh));
+      // Attempt 3 via refresh action in top-bar menu -> schedule recovers and displays episode.
+      await tester.tap(find.byIcon(Icons.public_rounded));
       await tester.pumpAndSettle();
-      expect(find.text('Recovered Anime'), findsOneWidget);
+      await tester.tap(find.text('Refresh'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ep 2 : Recovered Anime'), findsOneWidget);
     });
 
     testWidgets('timezone menu shifts displayed times and day bucket from UTC to JST', (tester) async {
@@ -769,15 +772,15 @@ void main() {
 
       expect(find.text('16:00'), findsOneWidget);
 
-      // Switch timezone to JST via AppBar menu.
-      await tester.tap(find.byIcon(Icons.public));
+      // Switch timezone to JST via top-bar menu.
+      await tester.tap(find.byIcon(Icons.public_rounded));
       await tester.pumpAndSettle();
       await tester.tap(find.text('JST (Japan)'));
       await tester.pumpAndSettle();
 
-      // Now shows 01:00 (and automatically opens on day 1 since JST day 0 is empty!).
+      // Now shows 01:00 on the next day bucket in the timeline.
       expect(find.text('01:00'), findsOneWidget);
-      expect(find.text('Timezone Test Show'), findsOneWidget);
+      expect(find.text('Ep 7 : Timezone Test Show'), findsOneWidget);
     });
 
     testWidgets('renders French translations completely without English leftovers', (tester) async {
@@ -829,10 +832,12 @@ void main() {
 
       expect(find.text('Calendrier de diffusion'), findsOneWidget);
       expect(find.text('Ma liste'), findsOneWidget);
+      expect(find.textContaining('Aujourd’hui'), findsOneWidget);
+      expect(find.text('EN COURS'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.format_list_bulleted_rounded));
+      await tester.pumpAndSettle();
       expect(find.text('Tous'), findsOneWidget);
-      expect(find.text('Aujourd’hui'), findsOneWidget);
-      expect(find.text('Première'), findsOneWidget);
-      expect(find.text('En cours'), findsOneWidget);
     });
   });
 }

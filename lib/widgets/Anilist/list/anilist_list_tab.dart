@@ -251,46 +251,29 @@ class AnilistEntryRow extends StatelessWidget {
         ],
         Row(
           children: [
-            Flexible(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          progressText(entry),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: scheme.onSurface,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      EntryPlusOnePill(entry: entry, actions: actions),
-                    ],
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: _ProgressAndPlusOne(entry: entry, actions: actions),
                   ),
-                ),
+                  if (!compact && anilistPercentOf(entry) != null) ...[
+                    const SizedBox(width: 6),
+                    _Percent(percent: anilistPercentOf(entry)!),
+                  ],
+                  if (entry.timesRewatched > 0) ...[
+                    const SizedBox(width: 6),
+                    RewatchPill(entry: entry, short: true),
+                  ],
+                  const SizedBox(width: 4),
+                  Flexible(
+                    flex: 0,
+                    child: EntryCardBadges(entry: entry, short: true),
+                  ),
+                ],
               ),
             ),
-            if (!compact && anilistPercentOf(entry) != null) ...[
-              const SizedBox(width: 8),
-              _Percent(percent: anilistPercentOf(entry)!),
-            ],
-            if (entry.timesRewatched > 0) ...[
-              const SizedBox(width: 6),
-              RewatchPill(entry: entry, short: true),
-            ],
             const SizedBox(width: 6),
-            EntryCardBadges(entry: entry, short: true),
-            const Spacer(),
             EntryStatusButton(entry: entry, actions: actions, size: compact ? 34 : 38),
           ],
         ),
@@ -337,6 +320,53 @@ class AnilistEntryRow extends StatelessWidget {
 }
 
 /// The label rail on one line: small tonal labels, cut at the row's end.
+class _ProgressAndPlusOne extends StatelessWidget {
+  final ListEntryView entry;
+  final EntryActions actions;
+
+  const _ProgressAndPlusOne({required this.entry, required this.actions});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final showPlusOne = actions.onStep != null &&
+        actions.canStep(entry) &&
+        !(entry.total > 0 && entry.progress >= entry.total);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: showPlusOne
+            ? const EdgeInsets.fromLTRB(10, 3, 3, 3)
+            : const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                progressText(entry),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (showPlusOne) ...[
+              const SizedBox(width: 6),
+              EntryPlusOnePill(entry: entry, actions: actions),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Rail extends StatelessWidget {
   final List<AnilistRailLabel> labels;
   const _Rail({required this.labels});

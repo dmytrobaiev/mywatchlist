@@ -97,7 +97,7 @@ void main() {
     expect(values, contains(30));
   });
 
-  testWidgets('a result row shows #rank, score with members, type and length, and a pencil',
+  testWidgets('a result row shows score, type pill, members, and status circle button',
       (tester) async {
     final item = Anime(
       id: 52991,
@@ -112,10 +112,11 @@ void main() {
       tester,
       SizedBox(width: 400, child: MediaTile(item: item, category: SearchCategory.manga, index: 2)),
     );
-    expect(find.text('#3'), findsOneWidget);
     expect(find.textContaining('9.3'), findsOneWidget);
-    expect(find.byIcon(Icons.edit_rounded), findsOneWidget);
+    expect(find.text('MANGA'), findsOneWidget);
+    expect(find.textContaining('1,540,000'), findsOneWidget);
+    expect(find.byType(SearchStatusCircleButton), findsOneWidget);
     final title = tester.widget<Text>(find.text('Sousou no Frieren'));
-    expect(title.style?.fontWeight, isNot(FontWeight.w600));
+    expect(title.style?.fontWeight, FontWeight.w700);
   });
 }
