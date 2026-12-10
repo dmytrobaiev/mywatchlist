@@ -20,6 +20,7 @@ import 'package:mywatchlist/screens/MAL/detail/section_frame.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/featured_section.dart' show FeaturedArticles;
 import 'package:mywatchlist/screens/search/search_history.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
+import 'package:mywatchlist/screens/MAL/detail/detail_memory.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
@@ -132,7 +133,11 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   // ---- Loading -----------------------------------------------------------
 
   void _load() {
-    _loadMal();
+    // A page opened again this session shows its details at once; MAL is asked again only
+    // when they are old or the list entry changed since.
+    final kept = DetailMemory.instance.read(widget.category, _id);
+    if (kept != null) _showContent(kept);
+    if (kept == null || !DetailMemory.instance.isFresh(widget.category, _id)) _loadMal();
     _loadHtml();
     if (_data.isAnime) {
       _loadVideos();
@@ -166,16 +171,10 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
           ? await MalApi().getMangaDetails(_id)
           : await MalApi().getAnimeDetails(_id);
       if (!mounted) return;
+      DetailMemory.instance.write(widget.category, _id, content);
+      final first = !_data.hasContent;
       _data = _data.copyWith(content: content, state: DetailLoadState.loaded);
-      _recordVisit(Anime(
-        id: _id,
-        title: content.title,
-        imageUrl: content.mainPicture?.large ?? content.mainPicture?.medium ?? '',
-        score: content.mean ?? 0.0,
-        members: content.numListUsers ?? 0,
-      ));
-      _loadNextEpisode(content.status);
-      _loadFeatured(content.title);
+      if (first) _afterContent(content);
     } catch (e) {
       debugPrint('Error loading MAL details for $_id: $e');
       if (!mounted) return;
@@ -185,6 +184,27 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       }
     }
     _refreshSections();
+  }
+
+  /// Shows kept details (from [DetailMemory]) before MAL answers.
+  void _showContent(MalAnime content) {
+    _data = _data.copyWith(content: content, state: DetailLoadState.loaded);
+    _afterContent(content);
+    _refreshSections();
+  }
+
+  /// What follows the first details shown: the visit, the next episode and the featured
+  /// articles.
+  void _afterContent(MalAnime content) {
+    _recordVisit(Anime(
+      id: _id,
+      title: content.title,
+      imageUrl: content.mainPicture?.large ?? content.mainPicture?.medium ?? '',
+      score: content.mean ?? 0.0,
+      members: content.numListUsers ?? 0,
+    ));
+    _loadNextEpisode(content.status);
+    _loadFeatured(content.title);
   }
 
   Future<void> _loadHtml() async {
