@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/forum/forum_topics_screen.dart';
@@ -54,15 +55,30 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
   late final List<_Slot> _slots;
   int _generation = 0;
 
+  /// What the tab read this session: coming back to it shows the boards and the topics
+  /// without asking MAL. The boards hardly change; topics are asked again after a few
+  /// minutes. A pull to refresh asks at once. Failures are not kept.
+  static final SessionMemo<Categories> _boardsMemo = SessionMemo(
+      keepFor: const Duration(hours: 6), maxEntries: 1, isComplete: (c) => c.forums != null);
+  static final SessionMemo<ForumTopics> _topicsMemo =
+      SessionMemo(keepFor: const Duration(minutes: 5), maxEntries: 8);
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _boardsController = PageController(viewportFraction: 0.89);
     _slots = List.generate(_discussions.length, (_) => _Slot());
-    _loadCategories();
-    _loadDiscussion(_discussionIndex);
+    // What is kept shows on the first frame, without a loading state.
+    _categories = _boardsMemo.peek(_boardsKey);
+    for (var i = 0; i < _discussions.length; i++) {
+      _slots[i].topics = _topicsMemo.peek('${_discussions[i].boardId}')?.data;
+    }
+    if (_categories == null) _loadCategories();
+    if (_slots[_discussionIndex].topics == null) _loadDiscussion(_discussionIndex);
   }
+
+  static const String _boardsKey = 'boards';
 
   @override
   void dispose() {
@@ -83,14 +99,18 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
           ..failed = false;
       }
     });
-    await Future.wait([_loadCategories(), _loadDiscussion(_discussionIndex)]);
+    await Future.wait([_loadCategories(force: true), _loadDiscussion(_discussionIndex, force: true)]);
   }
 
-  Future<void> _loadCategories() async {
+  Future<void> _loadCategories({bool force = false}) async {
     final generation = _generation;
     Categories? result;
     try {
-      result = await _forumApi.getForumBoards();
+      result = await _boardsMemo.get(_boardsKey, () async {
+        final boards = await _forumApi.getForumBoards();
+        if (boards == null) throw StateError('MAL forum boards unavailable');
+        return boards;
+      }, force: force);
     } catch (_) {}
     if (!mounted || generation != _generation) return;
     setState(() {
@@ -99,7 +119,7 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
     });
   }
 
-  Future<void> _loadDiscussion(int index) async {
+  Future<void> _loadDiscussion(int index, {bool force = false}) async {
     final generation = _generation;
     final slot = _slots[index];
     setState(() {
@@ -109,10 +129,13 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
     });
     ForumTopics? result;
     try {
-      result = await _forumApi.getForumTopics(
-        boardId: _discussions[index].boardId,
-        fromHtml: true,
-      );
+      final boardId = _discussions[index].boardId;
+      result = await _topicsMemo.get('$boardId', () async {
+        final topics = await _forumApi.getForumTopics(boardId: boardId, fromHtml: true);
+        // A board always has topics: none means another page came back.
+        if (topics?.data?.isNotEmpty != true) throw StateError('MAL board $boardId unavailable');
+        return topics!;
+      }, force: force);
     } catch (_) {}
     if (!mounted || generation != _generation) return;
     setState(() {
