@@ -217,20 +217,78 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
         query: _search.text,
         cache: _cache,
         session: widget.session,
+        // Only a tracker that lists its changes: the others read the tab again.
+        catchUp: widget.session == null || _adapter.changesSort(category) == null
+            ? null
+            : () => _catchUp(category),
       ),
     );
   }
 
-  String _countsKey(String category) => '${_adapter.tracker.name}|${_adapter.owner ?? ''}|$category';
+  final Map<String, Future<bool>> _catchUps = {};
+
+  /// Brings the kept tabs and counts of [category] up to date from what changed on the
+  /// tracker since the last check (an entry dropped from a TV app moves to Dropped): one
+  /// small request, shared by the tabs restored at once. False when the tracker could not
+  /// tell; the tabs then read the list again.
+  Future<bool> _catchUp(String category) {
+    final running = _catchUps[category];
+    if (running != null) return running;
+    final future = _runCatchUp(category);
+    _catchUps[category] = future;
+    future.whenComplete(() {
+      if (identical(_catchUps[category], future)) _catchUps.remove(category);
+    });
+    return future;
+  }
+
+  Future<bool> _runCatchUp(String category) async {
+    final session = widget.session;
+    if (session == null) return false;
+    final listKey = _countsKey(category);
+    final since = session.mark(listKey);
+    if (since == null) return false;
+    final changes = await _adapter.changedSince(category, since);
+    if (changes == null || !mounted) return false;
+    DateTime? newest;
+    var moved = false;
+    // Oldest first: the newest change ends on top of the tabs.
+    for (final entry in changes.reversed) {
+      final at = entry.updatedAt;
+      if (at != null && (newest == null || at.isAfter(newest))) newest = at;
+      // Read before the tabs were (between the mark and the load): nothing to change.
+      if (session.knows(listKey, entry)) continue;
+      moved = true;
+      // The counts are read again below: the status an entry had is not always known (an
+      // edit made on its detail page already changed the status cache).
+      _applyChange(entry, moveCount: false);
+      session.patch(listKey, entry);
+    }
+    session.checked(listKey, DateTime.now(), newest: newest);
+    if (moved) await _reloadCounts(category);
+    return true;
+  }
+
+  Future<void> _reloadCounts(String category) async {
+    final counts = await _adapter.statusCounts(category);
+    if (!mounted || counts == null) return;
+    widget.session?.writeCounts(_countsKey(category), counts, DateTime.now(), loaded: true);
+    setState(() => _counts[category] = counts);
+  }
+
+  String _countsKey(String category) => ListSession.listKeyOf(_adapter.tracker, _adapter.owner, category);
 
   Future<void> _loadCounts(String category) async {
     if (!_countsAsked.add(category)) return;
     final session = widget.session;
     session?.follow(_cache);
-    final kept = session?.counts(_countsKey(category), DateTime.now());
+    final kept = session?.countsOf(_countsKey(category), DateTime.now(),
+        follows: _adapter.changesSort(category) != null);
     if (kept != null) {
-      setState(() => _counts[category] = kept);
-      return;
+      setState(() => _counts[category] = kept.counts);
+      // Counts kept before a change made elsewhere: the tracker's changes correct them.
+      if (!kept.stale || await _catchUp(category)) return;
+      if (!mounted) return;
     }
     final counts = await _adapter.statusCounts(category);
     if (!mounted) return;
@@ -367,7 +425,8 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     if (followed != null && mounted) _applyChange(followed, old: saved);
   }
 
-  void _applyChange(ListEntryView entry, {ListEntryView? old}) {
+  /// [moveCount] false: the caller reads the counts again.
+  void _applyChange(ListEntryView entry, {ListEntryView? old, bool moveCount = true}) {
     final category = entry.category;
     final status = entry.status;
     if (status != null) {
@@ -385,7 +444,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     for (final c in (_controllers[category] ?? const {}).values) {
       c.applyChange(entry);
     }
-    _moveCount(category, old?.status, status);
+    if (moveCount) _moveCount(category, old?.status, status);
   }
 
   void _removeEverywhere(ListEntryView entry) {

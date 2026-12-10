@@ -28,6 +28,7 @@ class UserListTabController extends ChangeNotifier {
     this.pageSize = 300,
     ListStatusCache? cache,
     this.session,
+    this.catchUp,
     DateTime Function()? clock,
   })  : _settings = settings,
         _query = query,
@@ -46,6 +47,10 @@ class UserListTabController extends ChangeNotifier {
 
   /// Keeps what the tab loaded for the session (null: every opening reads the tracker).
   final ListSession? session;
+
+  /// Brings the kept tabs of the list up to date from the tracker's changes (shared by the
+  /// tabs, see `UserListView`); false when it could not, the tab then reads the tracker.
+  final Future<bool> Function()? catchUp;
   final ListStatusCache _cache;
   final DateTime Function() _clock;
 
@@ -118,18 +123,35 @@ class UserListTabController extends ChangeNotifier {
 
   DateTime? _loadedAt;
 
-  /// Shows what the session kept for the tab, then checks the tracker in the background when
-  /// it is older than [ListSession.freshFor]. False when there is nothing to show.
+  String get _listKey => ListSession.listKeyOf(adapter.tracker, adapter.owner, category);
+
+  /// Shows what the session kept for the tab, then brings it up to date in the background:
+  /// from the tracker's changes ([catchUp]) when the last check is old or the status cache
+  /// changed, by reading the tab again when it is older than [ListSession.reloadAfter]. False
+  /// when there is nothing to show.
   bool _restore() {
-    final kept = session?.read(_sessionKey);
-    if (kept == null) return false;
+    final s = session;
+    final kept = s?.read(_sessionKey);
+    if (s == null || kept == null) return false;
     _raw = kept.entries;
     _hasMore = kept.hasMore;
     _loadedAt = kept.loadedAt;
     _error = null;
     _recompute();
     _notify();
-    if (!session!.isFresh(kept, _clock())) refresh(quiet: true);
+    final now = _clock();
+    if (s.needsReload(kept, now)) {
+      refresh(quiet: true);
+    } else if (s.needsCheck(_listKey, kept, now, follows: catchUp != null)) {
+      final check = catchUp;
+      if (check == null) {
+        refresh(quiet: true);
+      } else {
+        check().then((ok) {
+          if (!ok && !_disposed) refresh(quiet: true);
+        });
+      }
+    }
     return true;
   }
 
@@ -174,6 +196,12 @@ class UserListTabController extends ChangeNotifier {
       }
       _error = null;
       _loadedAt = _clock();
+      DateTime? newest;
+      for (final e in _raw) {
+        final at = e.updatedAt;
+        if (at != null && (newest == null || at.isAfter(newest))) newest = at;
+      }
+      session?.loaded(_listKey, _loadedAt!, newest: newest);
       _writeCache();
     } catch (e) {
       if (gen != _generation) return;
