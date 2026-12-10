@@ -23,6 +23,7 @@ import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_memory.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/user/accounts/provider/account_manager_singleton.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
@@ -137,7 +138,11 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     // when they are old or the list entry changed since.
     final kept = DetailMemory.instance.read(widget.category, _id);
     if (kept != null) _showContent(kept);
-    if (kept == null || !DetailMemory.instance.isFresh(widget.category, _id)) _loadMal();
+    if (kept == null || !DetailMemory.instance.isFresh(widget.category, _id)) {
+      _loadMal();
+    } else {
+      _checkListEntry(kept);
+    }
     _loadHtml();
     if (_data.isAnime) {
       _loadVideos();
@@ -184,6 +189,19 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       }
     }
     _refreshSections();
+  }
+
+  /// Kept details shown: asks MAL for the list entry alone, which may have changed on another
+  /// device (completed from a TV app); the details are read again only when it did.
+  Future<void> _checkListEntry(MalAnime kept) async {
+    if (AccountManagerSingleton().selectedAcc != AccountType.myanimelist) return;
+    try {
+      final entry = await MalApi().getListEntry(_data.isManga ? 'manga' : 'anime', _id);
+      if (!mounted) return;
+      if (DetailMemory.entryChanged(kept.myListStatus, entry)) _loadMal();
+    } catch (_) {
+      // Offline or MAL down: the kept details stay.
+    }
   }
 
   /// Shows kept details (from [DetailMemory]) before MAL answers.

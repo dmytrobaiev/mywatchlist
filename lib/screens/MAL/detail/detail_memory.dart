@@ -48,6 +48,13 @@ class DetailMemory {
         kept.entry == _entryOf(category, id);
   }
 
+  /// Whether the list entry read now ([after]) differs from the one the kept details hold
+  /// ([before]): added, removed, or changed (MAL moves `updated_at` on every change).
+  static bool entryChanged(MyListStatus? before, MyListStatus? after) {
+    if (before == null || after == null) return before != after;
+    return before.updatedAt != after.updatedAt || before.status != after.status;
+  }
+
   void write(String category, int id, MalAnime content) {
     final key = _key(category, id);
     _items.remove(key);
