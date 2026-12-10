@@ -11,11 +11,14 @@ import 'package:mywatchlist/services/api/meta/meta_api.dart';
 import 'package:mywatchlist/widgets/common/media_cards.dart';
 
 /// The episodes of an anime as a row of pictures (#498); the arrow opens the full list.
-/// Anime only, and never for a movie (#494).
+/// Anime only, from 2 episodes: one episode (a music video, an OVA, a movie…) has no list
+/// to show (#532). A movie whose count is still unknown has none either (#494).
 DetailSection? episodesSection(DetailData data) {
   if (!data.isAnime || !data.hasContent) return null;
   final type = (data.content?.mediaType ?? data.node?.mediaType)?.toLowerCase();
-  if (type == 'movie') return null;
+  final count = data.content?.numEpisodes ?? 0;
+  if (count == 1) return null;
+  if (type == 'movie' && count == 0) return null;
   return DetailSection(
     TabType.Episodes,
     _EpisodesRow(data: data),
