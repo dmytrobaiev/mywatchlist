@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/user/theme/app_themes.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/charts/chart_palette.dart';
-import 'package:mywatchlist/widgets/common/bottomnavbar.dart';
 
 /// WCAG AA over every accent preset × light / dark / black: 4.5:1 for text pairs,
 /// 3:1 for icons, large text and accent marks.
@@ -71,8 +70,8 @@ void main() {
           check('outline/${s.key}', cs.outline, s.value, icon);
         }
 
-        // Bottom bar: accent icon in its pill, inactive icons on the bar.
-        check('primary/nav pill', cs.primary, BottomNavBar.pillColor(cs), icon);
+        // Bottom bar: active accent icon and inactive icons on the bar.
+        check('primary/surfaceContainer (nav)', cs.primary, cs.surfaceContainer, icon);
         check('onSurfaceVariant/surfaceContainer (nav)', cs.onSurfaceVariant,
             cs.surfaceContainer, icon);
 
