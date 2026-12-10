@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart' show Intl;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/widgets/calendar/current_season.dart';
 import 'package:mywatchlist/services/notifications/notification_service.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/user_manager.dart';
@@ -309,6 +309,11 @@ class HomeWidgets {
   Timer? _debounce;
   Future<void>? _running;
 
+  /// How long an identical snapshot is not written again.
+  static const Duration unchangedFor = Duration(minutes: 10);
+  String? _written;
+  DateTime _writtenAt = DateTime.fromMillisecondsSinceEpoch(0);
+
   /// Opens what a widget tap asks (`anime:<id>`, `calendar`), set by the app.
   void Function(String payload)? onOpen;
 
@@ -343,7 +348,13 @@ class HomeWidgets {
   Future<void> start({Listenable? lists, Listenable? accounts}) async {
     if (!platform.isSupported) return;
     try {
-      platform.listen(onOpen: (payload) => onOpen?.call(payload), onStale: _later);
+      platform.listen(
+          onOpen: (payload) => onOpen?.call(payload),
+          // A widget Android just added has nothing drawn yet: always write and redraw.
+          onStale: () {
+            _written = null;
+            _later();
+          });
     } catch (e) {
       debugPrint('Home widgets: $e');
     }
@@ -432,7 +443,12 @@ class HomeWidgets {
         settings: settings,
         titles: {for (final e in season.entries) e.key: e.value.title},
       );
+      // A list or account change that changed nothing on the widgets: no new write, no redraw.
+      final content = jsonEncode({...snapshot, 'updatedAt': null});
+      if (content == _written && now.difference(_writtenAt) < unchangedFor) return;
       await prefs.setString(snapshotKey, jsonEncode(snapshot));
+      _written = content;
+      _writtenAt = now;
       if (!background) await platform.refresh();
     } catch (e) {
       debugPrint('Home widgets: not refreshed ($e)');
@@ -486,14 +502,9 @@ class HomeWidgets {
   }
 
   static Future<SeasonPictures> _season() async {
-    final result = await MalApi.getAnimeSeasonalResult(
-      MalApi.getSeasonType(),
-      MalApi.getCurrentSeasonYear(),
-      limit: 500,
-      fields: const ['main_picture'],
-    );
+    final season = await CurrentSeason.load();
     return {
-      for (final a in result.data)
+      for (final a in season.values)
         a.id: (title: a.title, image: a.imageUrl.isEmpty ? null : a.imageUrl),
     };
   }

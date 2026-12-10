@@ -246,6 +246,17 @@ void main() {
   });
 
   group('app', () {
+    test('an unchanged snapshot is not written nor redrawn again (#527)', () async {
+      final platform = FakePlatform()..widgets = 1;
+      final widgets = service(platform);
+      await widgets.refresh();
+      await widgets.refresh();
+      expect(platform.refreshed, 1);
+      final other = service(platform, candidates: [candidate(1)]);
+      await other.refresh();
+      expect(platform.refreshed, 2, reason: 'another service has written nothing yet');
+    });
+
     test('a widget tap opens its payload, at start (once) and while the app runs; a new widget refreshes',
         () async {
       final platform = FakePlatform()

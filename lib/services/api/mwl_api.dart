@@ -100,6 +100,10 @@ class MwlApi {
     return fallback;
   }
 
+  /// Whether the backend runs inside the app: it then reads MAL from this phone, like the
+  /// app's own scrapers, so asking both at once fetches the same page twice.
+  Future<bool> get runsOnDevice async => MalConnect.isLocalBackend(await _preferredServer);
+
   // ---------------------------------------------------------------------------
   // HTTP helpers
   // ---------------------------------------------------------------------------

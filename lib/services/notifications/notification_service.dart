@@ -17,9 +17,11 @@ import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_cdn.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
+import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
+import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_tile.dart'
     show describeAnilistNotification;
 import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
@@ -726,28 +728,64 @@ class NotificationService {
     return mergeCandidates(await Future.wait(trackers.map(of)));
   }
 
+  /// MAL's Watching and Plan to Watch lists, kept for the session: the notifications and the
+  /// home widgets share one read, and a list change only asks MAL again when a title is new.
+  static final SessionMemo<MalAiringLists> _malMemo =
+      SessionMemo(keepFor: const Duration(minutes: 30), maxEntries: 2);
+
   static Future<List<AiringCandidate>> _malCandidates() async {
+    final cache = ListStatusCache.instance;
+    await cache.ensureLoaded();
+    final key = UserMalV2.instance.username ?? '';
+    final kept = await _malMemo.get(key, _fetchMalLists);
+    if (followListCache(kept, cache.statusesOf()) case final known?) return known;
+    final fresh = await _malMemo.get(key, _fetchMalLists, force: true);
+    return followListCache(fresh, cache.statusesOf()) ?? fresh.candidates;
+  }
+
+  /// [kept] with the statuses the app knows now ([statuses], id to MAL status): a title moved
+  /// out of Watching / Plan to Watch is left out, a move between the two is followed. Null when
+  /// a Watching or Plan to Watch title is missing from [kept]'s lists: MAL must be asked again.
+  @visibleForTesting
+  static List<AiringCandidate>? followListCache(MalAiringLists kept, Map<int, String> statuses) {
+    const followed = {'watching', 'plan_to_watch'};
+    for (final e in statuses.entries) {
+      if (followed.contains(e.value) && !kept.listed.contains(e.key)) return null;
+    }
+    return [
+      for (final c in kept.candidates)
+        if (statuses[c.malId] case final s?)
+          if (followed.contains(s)) c.withStatus(s) else ...const <AiringCandidate>[]
+        else
+          c,
+    ];
+  }
+
+  static Future<MalAiringLists> _fetchMalLists() async {
     const fields = ['status', 'num_episodes', 'broadcast', 'main_picture'];
     final api = MalApi();
     final lists = await Future.wait([
       api.getUserAnimeList(status: AnimeListStatus.watching, fields: fields),
       api.getUserAnimeList(status: AnimeListStatus.planToWatch, fields: fields),
     ]);
-    return [
-      for (var i = 0; i < lists.length; i++)
-        for (final a in lists[i])
-          if (a.status != 'finished_airing')
-            AiringCandidate(
-              malId: a.id,
-              title: a.title,
-              status: i == 0 ? 'watching' : 'plan_to_watch',
-              imageUrl: a.imageUrl.isEmpty ? null : a.imageUrl,
-              numEpisodes: a.numEpisodes,
-              airingStatus: a.status,
-              broadcastDay: a.broadcast?.dayOfTheWeek,
-              broadcastTime: a.broadcast?.startTime,
-            ),
-    ];
+    return (
+      listed: {for (final list in lists) for (final a in list) a.id},
+      candidates: [
+        for (var i = 0; i < lists.length; i++)
+          for (final a in lists[i])
+            if (a.status != 'finished_airing')
+              AiringCandidate(
+                malId: a.id,
+                title: a.title,
+                status: i == 0 ? 'watching' : 'plan_to_watch',
+                imageUrl: a.imageUrl.isEmpty ? null : a.imageUrl,
+                numEpisodes: a.numEpisodes,
+                airingStatus: a.status,
+                broadcastDay: a.broadcast?.dayOfTheWeek,
+                broadcastTime: a.broadcast?.startTime,
+              ),
+      ],
+    );
   }
 
   /// Simkl's Watching and Plan to watch shows on Simkl's TV calendar, and its Plan to watch

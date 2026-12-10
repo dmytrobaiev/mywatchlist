@@ -110,7 +110,24 @@ class AiringCandidate {
   /// MAL broadcast slot in JST (`sunday`, `23:30`).
   final String? broadcastDay;
   final String? broadcastTime;
+
+  AiringCandidate withStatus(String status) => status == this.status
+      ? this
+      : AiringCandidate(
+          malId: malId,
+          title: title,
+          status: status,
+          imageUrl: imageUrl,
+          numEpisodes: numEpisodes,
+          airingStatus: airingStatus,
+          broadcastDay: broadcastDay,
+          broadcastTime: broadcastTime,
+        );
 }
+
+/// MAL's Watching and Plan to Watch lists as read: the airing [candidates], and the ids of
+/// every title [listed] (finished shows included, they are not candidates).
+typedef MalAiringLists = ({List<AiringCandidate> candidates, Set<int> listed});
 
 /// The translated strings of the notifications (the service reads `S`, tests pass fakes).
 abstract class NotificationTexts {

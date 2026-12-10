@@ -322,10 +322,13 @@ class ExploreData {
   ///
   /// MyAnimeList's own feed, read on the device and through mwl-api at once (neither needs
   /// Jikan, which is unreachable on some networks); Jikan joins after 4 s or as soon as both
-  /// failed. The full list is cached once per category, the strip and "View all" share it.
+  /// failed. When mwl-api runs in the app it would read the same page from this phone: it
+  /// then only steps in if the device read fails ([backendDelay]). The full list is cached
+  /// once per category, the strip and "View all" share it.
   static Future<List<CommunityRecommendation>> recommendations(String category,
       {int limit = 25}) async {
-    final all = await ExploreCache.instance.load('reco:$category', () {
+    final all = await ExploreCache.instance.load('reco:$category', () async {
+      final delay = await backendDelay();
       List<CommunityRecommendation> fromRows(List<GlobalRecommendationHtml> rows) => [
             for (final row in rows)
               if (CommunityRecommendation.fromHtml(row) case final r?) r,
@@ -335,7 +338,7 @@ class ExploreData {
         ExploreSource(() async {
           final rows = await MwlApi.i.getGlobalRecommendations(category: category);
           return rows == null ? null : fromRows(rows);
-        }),
+        }, delay: delay),
         ExploreSource(() => _jikanRecommendations(category), delay: const Duration(seconds: 4)),
       ]);
     });
@@ -367,16 +370,23 @@ class ExploreData {
   }
 
   /// Newest interest stacks of [category], page [page]: MAL's listing read on the device and
-  /// through mwl-api at once, the first with rows wins.
+  /// through mwl-api at once (mwl-api waits [backendDelay]), the first with rows wins.
   static Future<List<InterestStack>> interestStacks(String category, {int page = 1}) {
     return ExploreCache.instance.load(
       'stacks:$category:$page',
-      () => ExploreSources.firstNonEmpty<InterestStack>([
+      () async => ExploreSources.firstNonEmpty<InterestStack>([
         ExploreSource(() => ExploreMalPages.interestStacks(category, page)),
-        ExploreSource(() => MwlApi.i.getInterestStackList(stackType: category, page: page)),
+        ExploreSource(() => MwlApi.i.getInterestStackList(stackType: category, page: page),
+            delay: await backendDelay()),
       ]),
     );
   }
+
+  /// When mwl-api waits before joining a section: a remote server races the device at once
+  /// (another network path), the in-app one only runs when the device read failed (a source
+  /// still waiting starts as soon as every running one failed).
+  static Future<Duration> Function() backendDelay = () async =>
+      await MwlApi.i.runsOnDevice ? const Duration(minutes: 1) : Duration.zero;
 
   static Future<List<RankedPersonHtml>> topCharacters({int page = 1}) =>
       ExploreCache.instance.load('chars:$page', () => MwlApi.i.getTopCharacters(page: page));
