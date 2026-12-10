@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:html/dom.dart';
 import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
 import 'package:mywatchlist/services/api/MAL/models/club/club_html.dart';
+import 'package:mywatchlist/services/cache/session_memo.dart';
 
 /// The clubs related to a title: MAL's `/anime/<id>/_/clubs` and `/manga/<id>/_/clubs`
 /// pages, which the official API and Jikan do not expose.
@@ -12,7 +13,15 @@ class TitleClubs {
   static Uri url(int id, {String category = 'anime'}) =>
       Uri.parse('$_base/${category == 'manga' ? 'manga' : 'anime'}/$id/_/clubs');
 
-  /// Fetches and parses the clubs of a title. Throws when MAL does not answer 200.
+  /// The clubs read this session, by title.
+  static final SessionMemo<List<ClubHtml>> memo = SessionMemo(keepFor: const Duration(minutes: 10));
+
+  /// [fetch] through [memo]: a title opened again shows its clubs without asking MAL.
+  static Future<List<ClubHtml>> cached(int id, {String category = 'anime'}) =>
+      memo.get('$category:$id', () => fetch(id, category: category));
+
+  /// Fetches and parses the clubs of a title. Throws when MAL does not answer 200 or answers
+  /// another page (no clubs could then be told from a page that did not load).
   static Future<List<ClubHtml>> fetch(
     int id, {
     String category = 'anime',
@@ -26,6 +35,9 @@ class TitleClubs {
     if (response.status != 200) {
       debugPrint('TitleClubs error: ${response.status} for $target');
       throw Exception('Failed to load clubs (${response.status})');
+    }
+    if (!response.body.contains('id="contentWrapper"')) {
+      throw Exception('Not the clubs page of $target');
     }
     return parse(response.body);
   }

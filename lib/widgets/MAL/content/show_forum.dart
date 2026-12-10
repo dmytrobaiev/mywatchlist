@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
@@ -59,9 +60,13 @@ class _ShowAnimeForumState extends State<ShowAnimeForum>
     }
   }
 
+  /// The topics read this session, by title: a page opened again shows them at once.
+  static final SessionMemo<List<AnimeForum>> _memo =
+      SessionMemo(keepFor: const Duration(minutes: 10));
+
   Future<void> _fetchForumTopics() async {
     try {
-      final topics = await _load();
+      final topics = await _memo.get('${widget.category}:${widget.animeId}', _load);
       if (!mounted) return;
       setState(() {
         forumTopicsList = topics;

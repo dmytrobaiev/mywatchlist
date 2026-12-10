@@ -160,8 +160,25 @@ class MalEpisodesPage {
     final kept = _cache[key];
     if (kept != null && (kept.flags || !flags)) return Future.value(kept.page);
     final running = '$key:$flags';
-    return _pending[running] ??=
-        _load(animeId, offset, flags, kept?.page).whenComplete(() {
+    final same = _pending[running];
+    if (same != null) return same;
+    // A title alone is in the full load running.
+    final full = flags ? null : _pending['$key:true'];
+    if (full != null) return full;
+    // The full list asked while a title-only load runs (the Episodes row and the next
+    // episode's title start together): it waits for that page, then asks Jikan alone.
+    final titles = flags && kept == null ? _pending['$key:false'] : null;
+    final Future<EpisodesPage> work = titles == null
+        ? _load(animeId, offset, flags, kept?.page)
+        : titles.then(
+            (_) {
+              final now = _cache[key];
+              if (now != null && now.flags) return now.page;
+              return _load(animeId, offset, true, now?.page);
+            },
+            onError: (Object _) => _load(animeId, offset, true, null),
+          );
+    return _pending[running] = work.whenComplete(() {
       // A block body: `remove` returns this very future, which `whenComplete` would await.
       _pending.remove(running);
     });

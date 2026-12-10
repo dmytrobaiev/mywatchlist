@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/constants/constants.dart' show displayTimeAgo;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
@@ -41,13 +42,18 @@ class UserUpdatesPage extends StatefulWidget {
 class _UserUpdatesPageState extends State<UserUpdatesPage> with AutomaticKeepAliveClientMixin {
   late Future<AnimeUserUpdatesResponse> _updates = _fetch();
 
-  Future<AnimeUserUpdatesResponse> _fetch() async {
-    final result = await JikanFallbacks.race<AnimeUserUpdatesResponse>(
-      jikan: () => JikanApi.getAnimeUserUpdates(widget.id, category: widget.category),
-      fallback: () => JikanFallbacks.userUpdates(widget.id, widget.category, 1),
-    );
-    return result.value;
-  }
+  /// The updates read this session, by title: the view rebuilt (the Friends chips appear
+  /// above it) or the title opened again shows them without asking again.
+  static final SessionMemo<AnimeUserUpdatesResponse> _memo =
+      SessionMemo(keepFor: const Duration(minutes: 10));
+
+  Future<AnimeUserUpdatesResponse> _fetch() => _memo.get('${widget.category}:${widget.id}', () async {
+        final result = await JikanFallbacks.race<AnimeUserUpdatesResponse>(
+          jikan: () => JikanApi.getAnimeUserUpdates(widget.id, category: widget.category),
+          fallback: () => JikanFallbacks.userUpdates(widget.id, widget.category, 1),
+        );
+        return result.value;
+      });
 
   void _retry() {
     setState(() {

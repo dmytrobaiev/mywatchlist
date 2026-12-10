@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:just_audio_background/just_audio_background.dart';
+import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/widgets/common/app_messenger.dart';
 import 'package:mywatchlist/services/theme_music/theme_player.dart';
 import 'package:mywatchlist/widgets/common/theme_music/floating_theme_player.dart';
@@ -388,6 +389,8 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
 
 /// Restarts the application using Phoenix
 void restartApp(BuildContext context) {
+  // Another account may follow: nothing read for the previous one is shown again.
+  SessionMemo.clearAll();
   Phoenix.rebirth(context);
 }
 
