@@ -13,6 +13,7 @@ import 'package:mywatchlist/screens/mal_web/notifications_screen.dart' show open
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_notifications_service.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
+import 'package:mywatchlist/services/api/MAL/mal_anime.dart' show Anime;
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_cdn.dart';
@@ -738,24 +739,41 @@ class NotificationService {
     await cache.ensureLoaded();
     final key = UserMalV2.instance.username ?? '';
     final kept = await _malMemo.get(key, _fetchMalLists);
-    if (followListCache(kept, cache.statusesOf()) case final known?) return known;
+    if (followListCache(kept, cache.statusesOf(), ignore: _notOnMal) case final known?) {
+      return known;
+    }
     final fresh = await _malMemo.get(key, _fetchMalLists, force: true);
-    return followListCache(fresh, cache.statusesOf()) ?? fresh.candidates;
+    final statuses = cache.statusesOf();
+    // Ids the cache still calls Watching / Plan to Watch after a fresh read are stale there:
+    // they must not make every later refresh ask MAL again.
+    _notOnMal
+      ..clear()
+      ..addAll(missingFrom(fresh, statuses));
+    return followListCache(fresh, statuses, ignore: _notOnMal) ?? fresh.candidates;
   }
+
+  static final Set<int> _notOnMal = {};
+
+  static const _followed = {'watching', 'plan_to_watch'};
+
+  /// Watching / Plan to Watch ids of [statuses] that [kept]'s lists do not hold.
+  @visibleForTesting
+  static Iterable<int> missingFrom(MalAiringLists kept, Map<int, String> statuses) => [
+        for (final e in statuses.entries)
+          if (_followed.contains(e.value) && !kept.listed.contains(e.key)) e.key,
+      ];
 
   /// [kept] with the statuses the app knows now ([statuses], id to MAL status): a title moved
   /// out of Watching / Plan to Watch is left out, a move between the two is followed. Null when
   /// a Watching or Plan to Watch title is missing from [kept]'s lists: MAL must be asked again.
   @visibleForTesting
-  static List<AiringCandidate>? followListCache(MalAiringLists kept, Map<int, String> statuses) {
-    const followed = {'watching', 'plan_to_watch'};
-    for (final e in statuses.entries) {
-      if (followed.contains(e.value) && !kept.listed.contains(e.key)) return null;
-    }
+  static List<AiringCandidate>? followListCache(MalAiringLists kept, Map<int, String> statuses,
+      {Set<int> ignore = const {}}) {
+    if (missingFrom(kept, statuses).any((id) => !ignore.contains(id))) return null;
     return [
       for (final c in kept.candidates)
         if (statuses[c.malId] case final s?)
-          if (followed.contains(s)) c.withStatus(s) else ...const <AiringCandidate>[]
+          if (_followed.contains(s)) c.withStatus(s) else ...const <AiringCandidate>[]
         else
           c,
     ];
@@ -764,10 +782,18 @@ class NotificationService {
   static Future<MalAiringLists> _fetchMalLists() async {
     const fields = ['status', 'num_episodes', 'broadcast', 'main_picture'];
     final api = MalApi();
-    final lists = await Future.wait([
-      api.getUserAnimeList(status: AnimeListStatus.watching, fields: fields),
-      api.getUserAnimeList(status: AnimeListStatus.planToWatch, fields: fields),
-    ]);
+    // Every page: a Plan to Watch list can hold more than MAL's 1000 rows per page.
+    Future<List<Anime>> all(AnimeListStatus status) async {
+      final rows = <Anime>[];
+      for (var offset = 0;; offset += 1000) {
+        final page =
+            await api.getUserAnimeListResult(status: status, limit: 1000, offset: offset, fields: fields);
+        rows.addAll(page.data);
+        if (!page.hasNextPage || page.data.length < 1000) return rows;
+      }
+    }
+
+    final lists = await Future.wait([all(AnimeListStatus.watching), all(AnimeListStatus.planToWatch)]);
     return (
       listed: {for (final list in lists) for (final a in list) a.id},
       candidates: [

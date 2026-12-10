@@ -264,9 +264,11 @@ abstract final class ExploreMalPages {
   static bool parseInline = false;
 
   static Future<String> _fetch(Uri url) async {
+    // A desktop browser: a phone's User-Agent gets MAL's mobile layout, which the parsers
+    // (and the page check) do not read, so every read failed over to mwl-api.
     final response = await http.get(url, headers: const {
-      'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 '
-          '(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
+      'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/120.0 Safari/537.36',
       'Accept-Language': 'en-US,en;q=0.9',
     }).timeout(timeout);
     if (response.statusCode != 200) {

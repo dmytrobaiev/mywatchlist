@@ -60,6 +60,15 @@ void main() {
       expect(result.map((c) => c.malId), [1, 2, 3]);
     });
 
+    test('an id still missing after a fresh read is ignored, a newer one is not', () {
+      final missing = NotificationService.missingFrom(kept, {5: 'plan_to_watch', 1: 'watching'}).toSet();
+      expect(missing, {5});
+      expect(NotificationService.followListCache(kept, {5: 'plan_to_watch'}, ignore: missing), isNotNull);
+      expect(
+          NotificationService.followListCache(kept, {5: 'plan_to_watch', 6: 'watching'}, ignore: missing),
+          isNull);
+    });
+
     test('a new Watching or Plan to Watch title means asking MAL again', () {
       expect(NotificationService.followListCache(kept, {5: 'watching'}), isNull);
       expect(NotificationService.followListCache(kept, {6: 'plan_to_watch'}), isNull);
