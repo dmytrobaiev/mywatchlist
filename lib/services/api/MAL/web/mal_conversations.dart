@@ -527,6 +527,7 @@ class MalConversationsSource {
     int pages = 2,
     bool merge = false,
     MalMessagesPage? firstInbox,
+    bool readSent = true,
   }) async {
     final inbox = <MalMessage>[];
     final sent = <MalMessage>[];
@@ -537,15 +538,18 @@ class MalConversationsSource {
       if (page.messages.length < MalMessagesApi.pageSize) break;
       if (p == pages - 1) more = true;
     }
-    try {
-      for (var p = 0; p < pages; p++) {
-        final page = await api.sent(offset: p * MalMessagesApi.pageSize);
-        sent.addAll(page.messages);
-        if (page.messages.length < MalMessagesApi.pageSize) break;
-        if (p == pages - 1) more = true;
+    // Without [readSent] the sent rows come from the kept conversations ([merge]).
+    if (readSent) {
+      try {
+        for (var p = 0; p < pages; p++) {
+          final page = await api.sent(offset: p * MalMessagesApi.pageSize);
+          sent.addAll(page.messages);
+          if (page.messages.length < MalMessagesApi.pageSize) break;
+          if (p == pages - 1) more = true;
+        }
+      } catch (e) {
+        if (sent.isEmpty) debugPrint('MAL sent box: $e');
       }
-    } catch (e) {
-      if (sent.isEmpty) debugPrint('MAL sent box: $e');
     }
     api.prefetchPictures([...inbox, ...sent]);
     if (merge) {

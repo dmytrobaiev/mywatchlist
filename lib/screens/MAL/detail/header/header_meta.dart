@@ -301,7 +301,8 @@ class _NextEpisodeFactState extends State<_NextEpisodeFact> {
     final number = widget.number;
     final offset = (number - 1) ~/ MalEpisodesPage.pageSize * MalEpisodesPage.pageSize;
     try {
-      final page = await MalEpisodesPage.load(widget.animeId, offset: offset);
+      // The title only: no filler / recap flags from Jikan.
+      final page = await MalEpisodesPage.load(widget.animeId, offset: offset, flags: false);
       if (!mounted || number != widget.number) return;
       final title = episodeTitle(page, number);
       if (title != null) setState(() => _episodeTitle = title);

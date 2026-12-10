@@ -131,7 +131,11 @@ class MalEpisodesPage {
   @visibleForTesting
   static bool parseInline = false;
 
-  static final Map<String, EpisodesPage> _cache = {};
+  /// Pages read this session; [flags] = Jikan's filler / recap flags were asked for them.
+  static final Map<String, ({EpisodesPage page, bool flags})> _cache = {};
+
+  /// Loads running, shared by the callers asking the same page at the same time.
+  static final Map<String, Future<EpisodesPage>> _pending = {};
 
   /// Jikan's last page of each anime, read along with its episodes.
   static final Map<int, int> _jikanLastPage = {};
@@ -143,17 +147,35 @@ class MalEpisodesPage {
     jikanPage = _jikanPage;
     parseInline = false;
     _cache.clear();
+    _pending.clear();
     _jikanLastPage.clear();
   }
 
   /// Page of [animeId] starting at [offset]. Throws only when neither MAL nor
-  /// Jikan answered. Pages are kept in memory for the session.
-  static Future<EpisodesPage> load(int animeId, {int offset = 0}) async {
+  /// Jikan answered. Pages are kept in memory for the session. [flags] false (a title
+  /// only, e.g. the next episode's): Jikan is asked only when MAL's page cannot be read; a
+  /// later call with [flags] then asks Jikan alone and completes the kept page.
+  static Future<EpisodesPage> load(int animeId, {int offset = 0, bool flags = true}) {
     final key = '$animeId:$offset';
-    final cached = _cache[key];
-    if (cached != null) return cached;
+    final kept = _cache[key];
+    if (kept != null && (kept.flags || !flags)) return Future.value(kept.page);
+    final running = '$key:$flags';
+    return _pending[running] ??=
+        _load(animeId, offset, flags, kept?.page).whenComplete(() {
+      // A block body: `remove` returns this very future, which `whenComplete` would await.
+      _pending.remove(running);
+    });
+  }
 
-    final jikan = _flags(animeId, offset ~/ pageSize + 1);
+  static Future<EpisodesPage> _load(
+      int animeId, int offset, bool flags, EpisodesPage? withoutFlags) async {
+    final key = '$animeId:$offset';
+    final jikanPageNumber = offset ~/ pageSize + 1;
+    if (withoutFlags != null) {
+      final extra = await _flags(animeId, jikanPageNumber);
+      return _keep(key, extra == null ? withoutFlags : _merge(withoutFlags, extra), flags: true);
+    }
+    var jikan = flags ? _flags(animeId, jikanPageNumber) : null;
     EpisodesPage? page;
     Object? error;
     try {
@@ -165,7 +187,9 @@ class MalEpisodesPage {
     } catch (e) {
       error = e;
     }
-    final extra = await jikan;
+    // MAL's page is missing: Jikan's gives the episodes.
+    if (page == null) jikan ??= _flags(animeId, jikanPageNumber);
+    final extra = jikan == null ? null : await jikan;
     if (page == null) {
       if (extra != null && extra.isNotEmpty) {
         page = _fromJikan(extra, offset, lastPage: _jikanLastPage[animeId]);
@@ -177,8 +201,14 @@ class MalEpisodesPage {
     } else if (extra != null) {
       page = _merge(page, extra);
     }
+    return _keep(key, page, flags: jikan != null);
+  }
+
+  static EpisodesPage _keep(String key, EpisodesPage page, {required bool flags}) {
+    _cache.remove(key);
     if (_cache.length >= 12) _cache.remove(_cache.keys.first);
-    return _cache[key] = page;
+    _cache[key] = (page: page, flags: flags);
+    return page;
   }
 
   /// Synopsis of one episode read from its MAL page; null when it has none.
