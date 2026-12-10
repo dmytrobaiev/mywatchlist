@@ -90,10 +90,11 @@ class MetaArt {
   }
 
   /// The one logo to show for a title language: the language's best logo (English for
-  /// romaji), else the English one, else none (the title stays text). The API lists TMDB's
-  /// logos first, each language by vote, then TheTVDB's by score.
+  /// romaji), else the English one, else one without a language (TMDB leaves some Latin or
+  /// textless logos untagged), else none (the title stays text). The API lists TMDB's logos
+  /// first, each language by vote, then TheTVDB's by score.
   String? logoFor(String language) {
-    for (final lang in {language, 'en'}) {
+    for (final lang in <String?>{language, 'en', null}) {
       for (final l in logos) {
         if (l.language == lang) return l.url;
       }

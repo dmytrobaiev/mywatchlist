@@ -100,6 +100,12 @@ void main() {
       expect(const MetaArt(logos: [MetaLogo('EN', 'en')]).logoFor('ja'), 'EN');
       expect(const MetaArt(logos: [MetaLogo('JA', 'ja')]).logoFor('en'), isNull);
       expect(MetaArt.empty.logoFor('en'), isNull);
+      // Demons' Crest (MAL 63045): a Japanese logo and an untagged "Devils' Crest" one.
+      const crest = MetaArt(logos: [MetaLogo('JA', 'ja'), MetaLogo('LATIN', null)]);
+      expect(crest.logoFor('en'), 'LATIN', reason: 'untagged rather than no logo');
+      expect(crest.logoFor('ja'), 'JA', reason: 'the language first');
+      expect(const MetaArt(logos: [MetaLogo('NONE', null), MetaLogo('EN', 'en')]).logoFor('en'), 'EN',
+          reason: 'a tagged logo before an untagged one');
     });
 
     test('the client asks /art once per session', () async {
