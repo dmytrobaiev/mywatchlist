@@ -215,9 +215,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   late int _pageIndex;
 
-  /// Tabs already built for [_pagesFor] (only used when pages are kept in memory).
-  final Map<int, Widget> _pages = {};
-  AccountType? _pagesFor;
 
   /// The tracker whose app is on screen; another selected tracker first shows
   /// [TrackerSwitchScreen] for [switchDelay], then its own app on its home.
@@ -442,31 +439,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildShell(BuildContext context, AccountType tracker) {
-    final keepInMemory = context.select<PreferencesBloc, bool>(
-        (bloc) => bloc.state.general.keepPagesInMemory);
-    if (_pagesFor != tracker || !keepInMemory) {
-      _pages.clear();
-      _pagesFor = tracker;
-    }
-
-    final Widget body;
-    if (keepInMemory) {
-      // Tabs are built the first time they are opened, then kept alive.
-      _pages.putIfAbsent(_pageIndex, () => _createTab(tracker, _pageIndex));
-      body = IndexedStack(
-        index: _pageIndex,
-        children: [
-          for (var i = 0; i < HomeTab.count; i++)
-            _pages[i] ?? const SizedBox.shrink(),
-        ],
-      );
-    } else {
-      // Only the current tab exists, so the other tabs fire no request (DAL behaviour).
-      body = KeyedSubtree(
-        key: ValueKey((tracker, _pageIndex)),
-        child: _createTab(tracker, _pageIndex),
-      );
-    }
+    // Only the current tab exists, so the other tabs fire no request. A tab opened again
+    // shows what the session kept (NavigationMemory) instead of reading it again.
+    final body = KeyedSubtree(
+      key: ValueKey((tracker, _pageIndex)),
+      child: _createTab(tracker, _pageIndex),
+    );
 
     return HomeShell(
       openSidebar: () => _scaffoldKey.currentState?.openEndDrawer(),

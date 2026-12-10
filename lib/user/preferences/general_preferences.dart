@@ -36,7 +36,6 @@ class GeneralPreferences extends Equatable {
 
   /// Play trailers in the embedded YouTube player instead of opening YouTube.
   final bool allowYoutubePlayer;
-  final bool keepPagesInMemory;
 
   /// Show the priority of each entry in the user list.
   final bool showPriority;
@@ -89,7 +88,6 @@ class GeneralPreferences extends Equatable {
     this.nsfw = false,
     this.showAnimeMangaCard = false,
     this.allowYoutubePlayer = false,
-    this.keepPagesInMemory = false,
     this.showPriority = false,
     this.autoTranslateSynopsis = false,
     this.showOnlyLastQuote = true,
@@ -128,7 +126,6 @@ class GeneralPreferences extends Equatable {
     bool? nsfw,
     bool? showAnimeMangaCard,
     bool? allowYoutubePlayer,
-    bool? keepPagesInMemory,
     bool? showPriority,
     bool? autoTranslateSynopsis,
     bool? showOnlyLastQuote,
@@ -153,7 +150,6 @@ class GeneralPreferences extends Equatable {
       nsfw: nsfw ?? this.nsfw,
       showAnimeMangaCard: showAnimeMangaCard ?? this.showAnimeMangaCard,
       allowYoutubePlayer: allowYoutubePlayer ?? this.allowYoutubePlayer,
-      keepPagesInMemory: keepPagesInMemory ?? this.keepPagesInMemory,
       showPriority: showPriority ?? this.showPriority,
       autoTranslateSynopsis: autoTranslateSynopsis ?? this.autoTranslateSynopsis,
       showOnlyLastQuote: showOnlyLastQuote ?? this.showOnlyLastQuote,
@@ -190,7 +186,6 @@ class GeneralPreferences extends Equatable {
         'nsfw': nsfw,
         'showAnimeMangaCard': showAnimeMangaCard,
         'allowYoutubePlayer': allowYoutubePlayer,
-        'keepPagesInMemory': keepPagesInMemory,
         'showPriority': showPriority,
         'autoTranslateSynopsis': autoTranslateSynopsis,
         'showOnlyLastQuote': showOnlyLastQuote,
@@ -218,7 +213,6 @@ class GeneralPreferences extends Equatable {
       nsfw: readBool(json, 'nsfw', d.nsfw),
       showAnimeMangaCard: readBool(json, 'showAnimeMangaCard', d.showAnimeMangaCard),
       allowYoutubePlayer: readBool(json, 'allowYoutubePlayer', d.allowYoutubePlayer),
-      keepPagesInMemory: readBool(json, 'keepPagesInMemory', d.keepPagesInMemory),
       showPriority: readBool(json, 'showPriority', d.showPriority),
       autoTranslateSynopsis: readBool(json, 'autoTranslateSynopsis', d.autoTranslateSynopsis),
       showOnlyLastQuote: readBool(json, 'showOnlyLastQuote', d.showOnlyLastQuote),
@@ -255,7 +249,6 @@ class GeneralPreferences extends Equatable {
         nsfw,
         showAnimeMangaCard,
         allowYoutubePlayer,
-        keepPagesInMemory,
         showPriority,
         autoTranslateSynopsis,
         showOnlyLastQuote,

@@ -41,8 +41,6 @@
   "Prefs_Content_Card_Desc": "Draw a card behind each item of the comfortable list view",
   "Prefs_Youtube": "Built-in YouTube player",
   "Prefs_Youtube_Desc": "Play trailers inside the app instead of opening YouTube",
-  "Prefs_Keep_Pages": "Keep pages in memory",
-  "Prefs_Keep_Pages_Desc": "Home, forums and profile stay as you left them when you switch tabs. Uses more memory.",
   "Prefs_Priority": "Show priority",
   "Prefs_Priority_Desc": "Show the priority (low, medium or high) of each entry of your list",
   "Prefs_Auto_Translate": "Translate synopses",

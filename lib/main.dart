@@ -4,9 +4,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:just_audio_background/just_audio_background.dart';
-import 'package:mywatchlist/services/cache/session_memo.dart';
-import 'package:mywatchlist/screens/user_profile/user_insights.dart';
-import 'package:mywatchlist/widgets/user/list/list_session.dart';
+import 'package:mywatchlist/services/cache/navigation_memory.dart';
 import 'package:mywatchlist/widgets/common/app_messenger.dart';
 import 'package:mywatchlist/services/theme_music/theme_player.dart';
 import 'package:mywatchlist/widgets/common/theme_music/floating_theme_player.dart';
@@ -102,6 +100,9 @@ void main() async {
   // A home screen widget that started the app: opened by the home shell like a notification.
   await HomeWidgets.instance.loadLaunch();
   NotificationService.instance.bindPreferences(preferencesBloc.stream);
+
+  // What browsing kept in memory is let go after a long stay in the background.
+  NavigationMemory.instance.watch();
 
   // Saved list statuses in memory before the first frame, so cards show their badges at once.
   await ListStatusCache.instance.ensureLoaded();
@@ -393,9 +394,7 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
 void restartApp(BuildContext context) {
   // Another account may follow, or a backup was restored: nothing the session kept in
   // memory is shown again.
-  SessionMemo.clearAll();
-  ListSession.instance.clear();
-  UserInsightsLoader.forget();
+  NavigationMemory.clearAll();
   Phoenix.rebirth(context);
 }
 

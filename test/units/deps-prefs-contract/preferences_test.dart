@@ -39,7 +39,6 @@ AppPreferences _customized() {
       nsfw: true,
       showAnimeMangaCard: true,
       allowYoutubePlayer: true,
-      keepPagesInMemory: true,
       showPriority: true,
       autoTranslateSynopsis: true,
       showOnlyLastQuote: false,
