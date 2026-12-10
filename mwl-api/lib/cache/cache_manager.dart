@@ -12,13 +12,15 @@ class CacheManager {
   /// Get cached result or compute via [orElse].
   ///
   /// Checks cache first (respecting TTL and mandatory fields),
-  /// then calls [orElse] if cache miss/expired.
+  /// then calls [orElse] if cache miss/expired. [mandatoryFields] replaces the
+  /// route's own fields when the request asks for another shape.
   Future<Map<String, dynamic>?> getCachedResult(
     Uri uri,
     PathMatcher matcher, {
     required Future<Map<String, dynamic>> Function() orElse,
     bool fromCache = true,
     int ttlHours = defaultTtlHours,
+    List<String>? mandatoryFields,
   }) async {
     final key = uri.toString();
 
@@ -26,7 +28,7 @@ class CacheManager {
       final cached = _cache[key];
       if (cached != null && !cached.isExpired(ttlHours)) {
         final data = cached.data;
-        if (_hasAllFields(data, matcher.mandatoryCachedFields)) {
+        if (_hasAllFields(data, mandatoryFields ?? matcher.mandatoryCachedFields)) {
           data['fromCache'] = true;
           return data;
         }

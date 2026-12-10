@@ -62,7 +62,7 @@ class _TitleClubsRowState extends State<TitleClubsRow> {
   Future<void> _load() async {
     try {
       final clubs = await (widget.fetch?.call(widget.id, widget.category) ??
-          TitleClubs.fetch(widget.id, category: widget.category));
+          TitleClubs.cached(widget.id, category: widget.category));
       if (!mounted) return;
       setState(() => _clubs = [
             for (final c in clubs)

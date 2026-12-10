@@ -21,11 +21,19 @@ class ListPreferences extends Equatable {
   /// Custom card layouts of the list; empty = the built-in display types only.
   final List<ContentCardProps> cardProfiles;
 
+  /// Size of the list rows (compact, comfortable, spacious): row height and cover grow by
+  /// this factor, for small screens or large text. 1 = the built-in size.
+  final double cardScale;
+
+  /// The sizes offered in the list preferences.
+  static const List<double> cardScales = [1.0, 1.15, 1.3, 1.5];
+
   const ListPreferences({
     this.defaultCategory = ListCategory.none,
     this.defaultAnimeTab = noDefaultTab,
     this.defaultMangaTab = noDefaultTab,
     this.cardProfiles = const [],
+    this.cardScale = 1.0,
   });
 
   ListPreferences copyWith({
@@ -33,12 +41,14 @@ class ListPreferences extends Equatable {
     String? defaultAnimeTab,
     String? defaultMangaTab,
     List<ContentCardProps>? cardProfiles,
+    double? cardScale,
   }) =>
       ListPreferences(
         defaultCategory: defaultCategory ?? this.defaultCategory,
         defaultAnimeTab: defaultAnimeTab ?? this.defaultAnimeTab,
         defaultMangaTab: defaultMangaTab ?? this.defaultMangaTab,
         cardProfiles: cardProfiles != null ? List.unmodifiable(cardProfiles) : this.cardProfiles,
+        cardScale: cardScale ?? this.cardScale,
       );
 
   /// The card profile with [id], or null.
@@ -54,6 +64,7 @@ class ListPreferences extends Equatable {
         'defaultAnimeTab': defaultAnimeTab,
         'defaultMangaTab': defaultMangaTab,
         'cardProfiles': cardProfiles.map((e) => e.toJson()).toList(),
+        'cardScale': cardScale,
       };
 
   factory ListPreferences.fromJson(Map<String, dynamic> json) {
@@ -64,9 +75,11 @@ class ListPreferences extends Equatable {
       defaultMangaTab: readString(json, 'defaultMangaTab', d.defaultMangaTab),
       cardProfiles: List.unmodifiable(
           readMapList(json, 'cardProfiles').map(ContentCardProps.fromJson)),
+      cardScale: readDouble(json, 'cardScale', d.cardScale).clamp(1.0, 2.0).toDouble(),
     );
   }
 
   @override
-  List<Object?> get props => [defaultCategory, defaultAnimeTab, defaultMangaTab, cardProfiles];
+  List<Object?> get props =>
+      [defaultCategory, defaultAnimeTab, defaultMangaTab, cardProfiles, cardScale];
 }

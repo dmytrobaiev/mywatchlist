@@ -104,6 +104,24 @@ class MalApi {
   /// whole list entry.
   static const String mangaDetailFields = Constants.malMangaFields;
 
+  /// The `my_list_status{…}` part of [Constants.malAnimeFields] / [Constants.malMangaFields].
+  static String _entryFields(String fields) =>
+      RegExp(r'my_list_status\{[^}]*\}').firstMatch(fields)!.group(0)!;
+
+  /// The signed-in user's list entry of [id] alone (status, score, progress…), null when the
+  /// title is not in the list: a few hundred bytes, where the details weigh tens of KB.
+  Future<MyListStatus?> getListEntry(String category, int id) async {
+    final manga = category == 'manga';
+    final fields = _entryFields(manga ? mangaDetailFields : animeDetailFields);
+    final url = '${manga ? mangaEndPoint : animeEndPoint}/$id?fields=$fields';
+    final response = await _get(url);
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load the list entry (${response.statusCode})');
+    }
+    final entry = (json.decode(response.body) as Map<String, dynamic>)['my_list_status'];
+    return entry is Map<String, dynamic> ? MyListStatus.fromJson(entry) : null;
+  }
+
   // Get manga details - GET /manga/{manga_id}
   Future<MalAnime> getMangaDetails(int mangaId) async {
     final fields = mangaDetailFields;

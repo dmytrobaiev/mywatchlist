@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:html/parser.dart' as html;
 import 'package:mwl_commons/mwl_commons.dart' show ContentUpdateHtml, ContentUpdatesHtml, PageParsers;
 import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
+import 'package:mywatchlist/services/cache/session_memo.dart';
 
 /// Which members of the stats page's "Recently Updated By" table are listed.
 enum FriendsSource {
@@ -72,6 +73,21 @@ class FriendsUpdatesApi {
 
   /// Throws [MalWebNoSession] without a session and [MalWebSessionExpired] when MAL
   /// refuses it; a page without the friends tabs gives [FriendsUpdates.signedIn] false.
+  /// What the stats pages gave this session, by title and view: a title opened again shows
+  /// the rows without asking MAL. Ages ("3 hours ago") are counted when the page is read.
+  static final SessionMemo<FriendsUpdates> friendsMemo =
+      SessionMemo(keepFor: const Duration(minutes: 10), isComplete: (v) => v.signedIn);
+  static final SessionMemo<ContentUpdatesHtml> allMemo =
+      SessionMemo(keepFor: const Duration(minutes: 10));
+
+  /// [fetch] through [friendsMemo]. A page MAL gave to a signed-out viewer is not kept.
+  Future<FriendsUpdates> cached(String category, int id, FriendsSource source) =>
+      friendsMemo.get('$category:$id:${source.name}', () => fetch(category, id, source));
+
+  /// [fetchAll] through [allMemo].
+  Future<ContentUpdatesHtml> cachedAll(String category, int id, {int page = 1}) =>
+      allMemo.get('$category:$id:$page', () => fetchAll(category, id, page: page));
+
   Future<FriendsUpdates> fetch(String category, int id, FriendsSource source, {DateTime? now}) async {
     if (!await hasSession) throw const MalWebNoSession();
     final kind = category == 'manga' ? 'manga' : 'anime';
@@ -94,6 +110,10 @@ class FriendsUpdatesApi {
     final show = page > 1 ? '&show=${(page - 1) * allPageSize}' : '';
     final response = await _web.get('/$kind/$id/_/stats?m=all$show');
     if (response.statusCode != 200) {
+      throw MalWebActionFailed(statusCode: response.statusCode);
+    }
+    // Another page answered 200 (maintenance, a check) would read as "no updates".
+    if (!response.body.contains('id="contentWrapper"')) {
       throw MalWebActionFailed(statusCode: response.statusCode);
     }
     return compute(_parseAllUpdates, (response.body, now));

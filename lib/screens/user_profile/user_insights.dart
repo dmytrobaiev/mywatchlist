@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 
 /// What the insights need from one list entry, read off MAL's JSON.
 class InsightRow {
@@ -197,6 +198,36 @@ class UserInsightsLoader {
   static String _fields(String category) => category == 'manga'
       ? 'list_status,mean,genres,media_type,authors{first_name,last_name}'
       : 'list_status,mean,genres,media_type,studios,source';
+
+  /// Insights already loaded this session, by user and category. A list change on the
+  /// device (edit, list reload that found changes) drops them all.
+  static final Map<String, ({DateTime at, Future<UserInsights> value})> _kept = {};
+  static bool _watching = false;
+
+  /// How long kept insights are shown without downloading the list again.
+  static const Duration keepFor = Duration(minutes: 30);
+
+  /// Forgets the kept insights (the app restarts in place).
+  static void forget() => _kept.clear();
+
+  /// The insights of [username]'s [category] list, from the session when they are kept
+  /// ([force] downloads them again). Throws like [load].
+  static Future<UserInsights> cached(String username, String category, {bool force = false}) {
+    if (!_watching) {
+      _watching = true;
+      ListStatusCache.instance.addListener(_kept.clear);
+    }
+    final key = '${username.toLowerCase()}|$category';
+    final kept = _kept[key];
+    if (!force && kept != null && DateTime.now().difference(kept.at) < keepFor) return kept.value;
+    final value = load(username, category);
+    _kept[key] = (at: DateTime.now(), value: value);
+    // A failure is not kept: the next visit tries again.
+    value.then<void>((_) {}, onError: (Object _) {
+      if (identical(_kept[key]?.value, value)) _kept.remove(key);
+    });
+    return value;
+  }
 
   /// Throws when the first page cannot be read (private list, network).
   static Future<UserInsights> load(String username, String category) async {

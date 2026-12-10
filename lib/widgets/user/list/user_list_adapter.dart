@@ -83,6 +83,40 @@ abstract class UserListAdapter extends ListEntryLook {
     String? apiSort,
   });
 
+  /// The tracker's own "last updated first" sort of the whole [category] list, or null when
+  /// it has none ([changedSince] then cannot tell what changed).
+  String? changesSort(String category) => null;
+
+  /// The entries of the [category] list changed after [since] (the tracker's time), newest
+  /// first: a few entries read with [changesSort] instead of the whole list. Null when the
+  /// tracker cannot tell, a page failed or more than [maxChanges] changed: the tabs then read
+  /// the list again. Entries removed from the list do not show here.
+  Future<List<ListEntryView>?> changedSince(String category, DateTime since, {int maxChanges = 210}) async {
+    final sort = changesSort(category);
+    if (sort == null) return null;
+    final changed = <ListEntryView>[];
+    var offset = 0;
+    // Most checks find nothing or one entry: a small first page.
+    var limit = 10;
+    try {
+      while (true) {
+        final page = await fetch(category: category, status: null, offset: offset, limit: limit, apiSort: sort);
+        for (final e in page.entries) {
+          final at = e.updatedAt;
+          if (at == null) return null;
+          if (!at.isAfter(since)) return changed;
+          changed.add(e);
+        }
+        if (!page.hasMore || page.entries.isEmpty) return changed;
+        if (changed.length >= maxChanges) return null;
+        offset += page.entries.length;
+        limit = 100;
+      }
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// The status tabs of [category] in display order, null = "All". Every status by default.
   List<ListEntryStatus?> statusTabs(String category) => userListTabs;
 

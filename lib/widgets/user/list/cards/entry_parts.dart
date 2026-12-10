@@ -45,15 +45,28 @@ class EntryCardStyle {
   /// Cards drawn on a surface card (DAL `showAnimeMangaCard`).
   final bool cardBackground;
 
+  final double? _scale;
+
+  /// Size factor of the list rows: the given one, else the list preferences' card size
+  /// (the same value [listRowExtent] reads, so a row always fits its slot).
+  double get scale => _scale ?? Preferences.list.cardScale;
+
+  /// Width factor of a list cover: half of [scale]'s growth, so a larger card gives its text
+  /// room too (the cover grows mostly in height and is cropped to fit).
+  double get coverWidthScale => 1 + (scale - 1) / 2;
+
   const EntryCardStyle({
     this.showStatus = true,
     this.showPriority = false,
     this.showAiringInfo = false,
     this.cardBackground = false,
-  });
+    double? scale,
+  }) : _scale = scale;
 
-  factory EntryCardStyle.fromPreferences(GeneralPreferences general, {required bool showStatus}) =>
+  factory EntryCardStyle.fromPreferences(GeneralPreferences general,
+          {required bool showStatus, double? scale}) =>
       EntryCardStyle(
+        scale: scale,
         showStatus: showStatus,
         showPriority: general.showPriority,
         showAiringInfo: general.showAiringInfo,
@@ -224,7 +237,7 @@ class RewatchPill extends StatelessWidget {
 /// Cards that already print the progress ("4 / 12 ep.") pass
 /// `showReleased: false`; the others (grid cards, layouts without the progress
 /// field) show both. The released count comes from [ListEntryView.releasedCount]
-/// (calendar schedule first, then the weekly estimate, then the total); for an
+/// (the real schedule, LiveChart then AniList, or the total once finished); for an
 /// airing anime the badge rebuilds when the schedule loads.
 class EntryEpisodeBadges extends StatefulWidget {
   final ListEntryView entry;
@@ -251,7 +264,7 @@ class _EntryEpisodeBadgesState extends State<EntryEpisodeBadges> {
   @override
   void initState() {
     super.initState();
-    if (_usesSchedule) requestAiringSchedule();
+    if (_usesSchedule) requestAiringSchedule(widget.entry.malId);
   }
 
   @override
@@ -351,7 +364,7 @@ class _AiringScheduleListenerState extends State<AiringScheduleListener> {
   @override
   void initState() {
     super.initState();
-    if (_airing) requestAiringSchedule();
+    if (_airing) requestAiringSchedule(widget.entry.malId);
   }
 
   @override
@@ -367,9 +380,10 @@ class _AiringScheduleListenerState extends State<AiringScheduleListener> {
 DateTime? _lastScheduleRequest;
 
 /// Asks the calendar's [AiringSchedule] to load (shared request, no-op while
-/// fresh); after a failure it is asked again at most every 5 minutes, so a
+/// fresh), and its fallback source for [malId] when the season does not list it
+/// (batched); after a failure it is asked again at most every 5 minutes, so a
 /// scrolling list never hammers the backend.
-void requestAiringSchedule() {
+void requestAiringSchedule([int? malId]) {
   final schedule = AiringSchedule.instance;
   final now = DateTime.now();
   final last = _lastScheduleRequest;
@@ -377,7 +391,8 @@ void requestAiringSchedule() {
     return;
   }
   _lastScheduleRequest = now;
-  schedule.ensureLoaded();
+  final loading = schedule.ensureLoaded();
+  if (malId != null) loading.then((_) => schedule.request(malId));
 }
 
 /// Star + mean score of every user (hidden behind [ScoreReveal] when the

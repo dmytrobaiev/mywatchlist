@@ -90,59 +90,20 @@ CardListEntry? resolveCardEntry({
   );
 }
 
-/// Episodes of [node] aired at [now]: the real schedule first (LiveChart's next episode − 1,
-/// from [schedule], by default the shared [AiringSchedule]), then [estimateAiredEpisodes]
-/// when the schedule is not loaded or does not list the anime.
+/// Episodes of [node] aired at [now], from the real schedule only (the shared
+/// [AiringSchedule] by default: LiveChart, then AniList; next episode − 1), or null when
+/// it has none. Never a weekly estimate from the premiere: a break in the season would
+/// make it count episodes that did not air.
 int? airedEpisodes(Anime node, DateTime now, {AiringSchedule? schedule}) {
   if (node.status?.toLowerCase().replaceAll(' ', '_') != 'currently_airing') return null;
   final next = (schedule ?? AiringSchedule.instance).nextEpisode(node.id, now: now);
-  if (next != null) {
-    final aired = math.max(0, next.episode - 1);
-    final total = node.numEpisodes ?? 0;
-    return total > 0 ? math.min(aired, total) : aired;
-  }
-  return estimateAiredEpisodes(node, now);
-}
-
-/// Episodes of [node] that should have aired at [now], from its start date and
-/// weekly broadcast slot (JST), or null when it cannot be told: not airing,
-/// not a weekly series, unknown total or partial start date.
-///
-/// MAL and Jikan give no per-episode schedule, so this counts one episode per
-/// week from the premiere; a break in the season makes it an over-estimate,
-/// which is why a count above the total hides the marker instead of guessing.
-int? estimateAiredEpisodes(Anime node, DateTime now) {
-  final status = node.status?.toLowerCase().replaceAll(' ', '_');
-  if (status != 'currently_airing') return null;
-  final type = node.mediaType?.toLowerCase();
-  if (type != null && type != 'tv' && type != 'ona') return null;
-  final total = node.numEpisodes;
-  if (total == null || total <= 0) return null;
-  final first = _premiere(node);
-  if (first == null || now.isBefore(first)) return null;
-  final weeks = now.difference(first).inSeconds ~/ Duration.secondsPerDay ~/ 7;
-  final aired = weeks + 1;
-  return aired > total ? null : aired;
+  if (next == null) return null;
+  final aired = math.max(0, next.episode - 1);
+  final total = node.numEpisodes ?? 0;
+  return total > 0 ? math.min(aired, total) : aired;
 }
 
 final RegExp _fullDate = RegExp(r'^(\d{4})-(\d{2})-(\d{2})');
-
-DateTime? _premiere(Anime node) {
-  final match = _fullDate.firstMatch(node.startDate ?? '');
-  if (match == null) return null;
-  final year = int.parse(match.group(1)!);
-  final month = int.parse(match.group(2)!);
-  final day = int.parse(match.group(3)!);
-  var hour = 0;
-  var minute = 0;
-  final parts = node.broadcast?.startTime.split(':');
-  if (parts != null && parts.length >= 2) {
-    hour = int.tryParse(parts[0]) ?? 0;
-    minute = int.tryParse(parts[1]) ?? 0;
-  }
-  // Broadcast times are Japan Standard Time (UTC+9).
-  return DateTime.utc(year, month, day, hour - 9, minute);
-}
 
 /// Fraction of the bar (0..1) for [count] of [total]; null when unknown.
 double? progressFraction(int? count, int? total) {
@@ -1003,7 +964,7 @@ class _AiringProgressState extends State<_AiringProgress> {
   @override
   void initState() {
     super.initState();
-    if (_airing) requestAiringSchedule();
+    if (_airing) requestAiringSchedule(widget.node.id);
   }
 
   Widget _paint(BuildContext context) {

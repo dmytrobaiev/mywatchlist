@@ -31,7 +31,7 @@ Future<({PreferencesBloc bloc, FakeBackend backend, NotificationService service}
     texts: const FakeTexts(),
     readPrefs: () => bloc.state.notifications,
     loadCandidates: () async => const [],
-    loadEpisodes: () async => const [],
+    loadEpisodes: (_) async => const [],
     fetchCover: (_, __) async => null,
   );
   await tester.pumpWidget(

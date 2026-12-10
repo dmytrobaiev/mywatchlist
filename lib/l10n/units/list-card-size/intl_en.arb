@@ -1,0 +1,10 @@
+{
+  "@@locale": "en",
+  "Prefs_Sec_List_Cards": "List cards",
+  "Prefs_Card_Size": "Card size",
+  "Prefs_Card_Size_Desc": "Taller list rows and covers, for a small screen or large text",
+  "Prefs_Card_Size_Normal": "Normal",
+  "Prefs_Card_Size_Large": "Large",
+  "Prefs_Card_Size_Larger": "Larger",
+  "Prefs_Card_Size_Largest": "Largest"
+}

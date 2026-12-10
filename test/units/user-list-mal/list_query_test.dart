@@ -118,7 +118,7 @@ void main() {
       expect(early.nextAiring(DateTime.utc(2026, 10, 27, 12)), DateTime.utc(2026, 11, 1, 16));
     });
 
-    test('unseen episodes of an airing anime are estimated weekly', () {
+    test('unseen episodes of an airing anime are never estimated weekly', () {
       final airing = ListEntryView(
         id: 1,
         category: 'anime',
@@ -129,9 +129,9 @@ void main() {
         status: ListEntryStatus.current,
         progress: 2,
       );
-      // 4 weeks after the first episode: 4 aired, 2 seen.
-      expect(airing.releasedCount(DateTime(2026, 10, 27)), 4);
-      expect(airing.unseenCount(DateTime(2026, 10, 27)), 2);
+      // Not in the schedule: unknown, a break in the season would make a guess wrong.
+      expect(airing.releasedCount(DateTime(2026, 10, 27)), isNull);
+      expect(airing.unseenCount(DateTime(2026, 10, 27)), 0);
     });
   });
 }

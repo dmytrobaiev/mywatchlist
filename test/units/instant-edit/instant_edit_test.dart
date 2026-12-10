@@ -1,0 +1,141 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
+import 'package:mywatchlist/screens/MAL/detail/detail_fab.dart';
+import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/widgets/user/contenteditwidget.dart';
+import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
+import 'package:mywatchlist/widgets/user/edit/edit_sections.dart';
+import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
+import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
+import 'package:mywatchlist/widgets/user/edit/number_bar.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Map<String, dynamic> _json({String status = 'watching', int score = 0, int watched = 3}) => {
+      'id': 1,
+      'title': 'Cowboy Bebop',
+      'num_episodes': 26,
+      'status': 'finished_airing',
+      'my_list_status': {
+        'status': status,
+        'score': score,
+        'num_episodes_watched': watched,
+        'is_rewatching': false,
+        'updated_at': '2026-10-01T00:00:00+00:00',
+      },
+    };
+
+/// The tracker: its load answers when the test says so.
+class _Service implements ListEntryService {
+  _Service(this.answer);
+
+  Map<String, dynamic> answer;
+  Completer<void> gate = Completer<void>();
+  int loads = 0;
+  final patches = <EntryPatch>[];
+
+  @override
+  bool get canEdit => true;
+
+  @override
+  Future<EditableContent> load(int id, {required bool isAnime}) async {
+    loads++;
+    await gate.future;
+    return EditableContent.fromMalJson(answer, isAnime: isAnime);
+  }
+
+  @override
+  Future<EntryUpdate> update(int id,
+      {required bool isAnime, required EntryPatch patch, ListEntry? previous}) async {
+    patches.add(patch);
+    final p = previous ?? const ListEntry(status: 'watching');
+    final entry = ListEntry(
+      status: patch.status ?? p.status,
+      score: patch.score ?? p.score,
+      progress: patch.progress ?? p.progress,
+    );
+    return EntryUpdate(entry, entry);
+  }
+
+  @override
+  Future<void> delete(int id, {required bool isAnime}) async {}
+}
+
+Future<void> _pump(WidgetTester tester, _Service service, {EditableContent? initial}) async {
+  await tester.pumpWidget(MaterialApp(
+    home: Scaffold(
+      body: SingleChildScrollView(
+        child: ContentEditWidget(id: 1, category: 'anime', service: service, initial: initial),
+      ),
+    ),
+  ));
+}
+
+void main() {
+  setUpAll(() => S.load(const Locale('en')));
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('with the page\'s entry the editor opens at once, without the skeleton',
+      (tester) async {
+    final service = _Service(_json());
+    await _pump(tester, service,
+        initial: EditableContent.fromMalJson(MalAnime.fromJson(_json()).toJson(), isAnime: true));
+    await tester.pump();
+    expect(find.byType(EditSkeleton), findsNothing);
+    expect(find.text('3'), findsWidgets, reason: 'the episodes of the page');
+    expect(service.loads, 1, reason: 'checked quietly behind');
+    service.gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(EditSkeleton), findsNothing);
+  });
+
+  testWidgets('the quiet check corrects an entry changed elsewhere', (tester) async {
+    final service = _Service(_json(watched: 21));
+    await _pump(tester, service,
+        initial: EditableContent.fromMalJson(_json(watched: 13), isAnime: true));
+    await tester.pump();
+    Iterable<int?> selected() => tester.widgetList<NumberBar>(find.byType(NumberBar)).map((b) => b.selected);
+    expect(selected(), contains(13));
+    service.gate.complete();
+    await tester.pumpAndSettle();
+    expect(selected(), contains(21));
+    expect(selected(), isNot(contains(13)));
+  });
+
+  testWidgets('without the page\'s entry the skeleton shows until the tracker answers',
+      (tester) async {
+    final service = _Service(_json());
+    await _pump(tester, service);
+    await tester.pump();
+    expect(find.byType(EditSkeleton), findsOneWidget);
+    service.gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(EditSkeleton), findsNothing);
+  });
+
+  group('edit button', () {
+    Future<void> fab(WidgetTester tester, Map<String, dynamic> json) async {
+      final data = DetailData(
+          id: 1, category: 'anime', content: MalAnime.fromJson(json), state: DetailLoadState.loaded);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(floatingActionButton: buildDetailFab(data: data, editOpen: false, onPressed: () {})),
+      ));
+    }
+
+    testWidgets('a scored title shows its status and the score with a star', (tester) async {
+      await fab(tester, _json(status: 'completed', score: 8));
+      expect(find.text('8'), findsOneWidget);
+      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.edit), findsNothing);
+    });
+
+    testWidgets('an unscored title keeps the pencil', (tester) async {
+      await fab(tester, _json());
+      expect(find.byIcon(Icons.edit), findsOneWidget);
+      expect(find.byIcon(Icons.star_rounded), findsNothing);
+    });
+  });
+}

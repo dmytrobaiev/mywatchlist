@@ -4,17 +4,23 @@ import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 
 bool _shownThisSession = false;
 bool _checking = false;
+DateTime? _probedAt;
+
+/// Least time between two probes: Home is shown again and again, MAL rarely goes down.
+const Duration malMaintenanceProbeEvery = Duration(minutes: 30);
 
 /// Forgets that the dialog was shown. Tests only.
 void resetMalMaintenanceNoticeForTest() {
   _shownThisSession = false;
   _checking = false;
+  _probedAt = null;
 }
 
 /// Tells the user, once per app session, that MyAnimeList is under maintenance (its API answers
 /// 503). The probe is bounded and cached by [MalApi.isUnderMaintenance]; offline or any other
 /// failure is not a maintenance, so nothing is shown.
 ///
+/// A probe runs at most every [malMaintenanceProbeEvery].
 /// [probe] defaults to [MalApi.isUnderMaintenance] (a parameter for tests). The check is claimed
 /// before the first await, so two calls racing can never open two dialogs.
 Future<void> checkMalMaintenance(
@@ -22,6 +28,8 @@ Future<void> checkMalMaintenance(
   Future<bool> Function()? probe,
 }) async {
   if (_shownThisSession || _checking) return;
+  final last = _probedAt;
+  if (last != null && DateTime.now().difference(last) < malMaintenanceProbeEvery) return;
   _checking = true;
   final bool underMaintenance;
   try {
@@ -31,6 +39,7 @@ Future<void> checkMalMaintenance(
     return;
   }
   _checking = false;
+  _probedAt = DateTime.now();
   if (!underMaintenance || !context.mounted || _shownThisSession) return;
   _shownThisSession = true;
   await showDialog<void>(

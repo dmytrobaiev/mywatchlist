@@ -91,11 +91,13 @@ class _FriendsUpdatesSectionState extends State<FriendsUpdatesSection> with Auto
 
   Future<FriendsUpdates> _load(FriendsTab tab) => _loads.putIfAbsent(
         tab,
-        () => _api.fetch(
-          widget.category,
-          widget.id,
-          tab == FriendsTab.top ? FriendsSource.top : FriendsSource.friends,
-        ),
+        () {
+          final source = tab == FriendsTab.top ? FriendsSource.top : FriendsSource.friends;
+          // The app's own source keeps what it read for the session; a test source does not.
+          return widget.api == null
+              ? _api.cached(widget.category, widget.id, source)
+              : _api.fetch(widget.category, widget.id, source);
+        },
       );
 
   void _select(FriendsTab tab) {

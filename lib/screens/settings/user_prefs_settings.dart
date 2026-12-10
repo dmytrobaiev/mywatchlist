@@ -60,7 +60,6 @@ class UserPrefSettingsPage extends StatelessWidget {
           nsfw: d.nsfw,
           showAnimeMangaCard: d.showAnimeMangaCard,
           allowYoutubePlayer: d.allowYoutubePlayer,
-          keepPagesInMemory: d.keepPagesInMemory,
           showPriority: d.showPriority,
           autoTranslateSynopsis: d.autoTranslateSynopsis,
           showOnlyLastQuote: d.showOnlyLastQuote,
@@ -197,14 +196,6 @@ class UserPrefSettingsPage extends StatelessWidget {
         PrefGroup(
           title: s.Prefs_Sec_App,
           children: [
-            PrefSwitchTile(
-              icon: Icons.memory,
-              title: s.Prefs_Keep_Pages,
-              subtitle: s.Prefs_Keep_Pages_Desc,
-              read: (p) => p.general.keepPagesInMemory,
-              toEvent: (v) =>
-                  GeneralPreferencesChanged((p) => p.copyWith(keepPagesInMemory: v)),
-            ),
             PrefSwitchTile(
               icon: Icons.format_quote,
               title: s.Prefs_Last_Quote,

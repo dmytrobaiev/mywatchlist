@@ -12,10 +12,10 @@ Future<PreferencesStore> _store([Map<String, Object> values = const {}]) async {
 }
 
 AppPreferences _with(AppPreferences p,
-        {TitleLang? title, bool? nsfw, bool? keep, TimezonePref? tz, String? animeTab,
+        {TitleLang? title, bool? nsfw, bool? breakdown, TimezonePref? tz, String? animeTab,
         bool? hideScore, bool? watching}) =>
     p.copyWith(
-      general: p.general.copyWith(preferredTitle: title, nsfw: nsfw, keepPagesInMemory: keep),
+      general: p.general.copyWith(preferredTitle: title, nsfw: nsfw, statsBreakdownChart: breakdown),
       content: p.content.copyWith(timezone: tz, hideScore: hideScore),
       list: p.list.copyWith(defaultAnimeTab: animeTab),
       notifications: p.notifications.copyWith(watchingList: watching),
@@ -33,7 +33,7 @@ void main() {
     test('field scope', () {
       expect(TrackerScope.isTrackerField(PreferencesStore.keyGeneral, 'nsfw'), isTrue);
       expect(TrackerScope.isTrackerField(PreferencesStore.keyGeneral, 'preferredTitle'), isTrue);
-      expect(TrackerScope.isTrackerField(PreferencesStore.keyGeneral, 'keepPagesInMemory'), isFalse);
+      expect(TrackerScope.isTrackerField(PreferencesStore.keyGeneral, 'statsBreakdownChart'), isFalse);
       expect(TrackerScope.isTrackerField(PreferencesStore.keyContent, 'timezone'), isFalse);
       expect(TrackerScope.isTrackerField(PreferencesStore.keyList, 'cardProfiles'), isTrue);
       expect(TrackerScope.isTrackerField(PreferencesStore.keyNotifications, 'watchingList'),
@@ -100,10 +100,10 @@ void main() {
       final store = await _store();
       const base = AppPreferences();
       await store.writeFor(
-          AccountType.simkl, _with(base, keep: false, tz: TimezonePref.utc, watching: false));
+          AccountType.simkl, _with(base, breakdown: true, tz: TimezonePref.utc, watching: false));
       for (final t in [...TrackerScope.trackers, AccountType.none]) {
         final p = store.readFor(t);
-        expect(p.general.keepPagesInMemory, isFalse, reason: t.name);
+        expect(p.general.statsBreakdownChart, isTrue, reason: t.name);
         expect(p.content.timezone, TimezonePref.utc, reason: t.name);
         expect(p.notifications.watchingList, isFalse, reason: t.name);
       }
@@ -114,7 +114,7 @@ void main() {
       await store.writeFor(AccountType.kitsu, const AppPreferences());
       final own = jsonDecode(store.prefs.getString('prefs_general_v1:kitsu')!) as Map;
       expect(own.containsKey('nsfw'), isTrue);
-      expect(own.containsKey('keepPagesInMemory'), isFalse);
+      expect(own.containsKey('statsBreakdownChart'), isFalse);
       expect(store.prefs.containsKey('prefs_notifications_v1:kitsu'), isFalse);
     });
 

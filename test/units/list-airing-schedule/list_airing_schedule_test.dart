@@ -55,9 +55,9 @@ void main() {
     expect(_ona(broadcast: slot).upcomingAiring(now), airsAt);
   });
 
-  test('without the schedule the broadcast slot is still used', () {
+  test('without the schedule the broadcast slot is never used (series on hiatus)', () {
     final slot = BroadcastSlot(DateTime.monday, 0);
-    expect(_ona(broadcast: slot).upcomingAiring(now), slot.nextAiring(now));
+    expect(_ona(broadcast: slot).upcomingAiring(now), isNull);
   });
 
   test('a finished title has no countdown', () {

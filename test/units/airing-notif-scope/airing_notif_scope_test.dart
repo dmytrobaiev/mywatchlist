@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/notifications/notification_service.dart';
+import 'package:mywatchlist/widgets/calendar/airing_schedule.dart' show AiringEpisode;
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,7 +40,7 @@ void main() {
         clock: () => DateTime.utc(2026, 10, 27, 12),
         debounce: const Duration(milliseconds: 10),
         loadCandidates: loadCandidates ?? () async => const [],
-        loadEpisodes: () async => const [],
+        loadEpisodes: (_) async => const [],
         fetchCover: (_, __) async => null,
         trackerChanges: accounts,
         readFeedTracker: () => AccountType.myanimelist,
@@ -56,7 +57,7 @@ void main() {
       backend: backend,
       texts: const FakeTexts(),
       readPrefs: () => prefs,
-      loadEpisodes: () async => const [],
+      loadEpisodes: (_) async => const [],
       fetchCover: (_, __) async => null,
     );
     await service.scheduleAll(force: true);
@@ -146,7 +147,9 @@ void main() {
           broadcastTime: '23:00',
         ),
       ],
-      loadEpisodes: () async => const [],
+      loadEpisodes: (_) async => [
+        AiringEpisode(malId: 7, episode: 4, airingAt: DateTime.utc(2026, 10, 28, 14)),
+      ],
       fetchCover: (_, __) async => null,
       pruneCovers: (keep) async => kept.add(keep),
     );

@@ -5,6 +5,9 @@ import 'package:mywatchlist/user/preferences/json_read.dart';
 /// Time zone used to display airing times (DAL `TimezonePref`).
 enum TimezonePref { utc, jst, local }
 
+/// Screen corner of the floating music player (openings and endings, #500).
+enum ThemePlayerCorner { topLeft, topRight, bottomLeft, bottomRight }
+
 /// One section of the anime/manga detail page: its place is its index in the list.
 class DetailTabPreference extends Equatable {
   final TabType tabType;
@@ -67,6 +70,9 @@ class ContentPreferences extends Equatable {
   final List<DetailTabPreference> animeTabs;
   final List<DetailTabPreference> mangaTabs;
 
+  /// Where the floating music player sits; dragging it to another corner saves that corner.
+  final ThemePlayerCorner themePlayerCorner;
+
   const ContentPreferences({
     this.showCountdownOnDetail = true,
     this.showDetailBackground = true,
@@ -78,6 +84,7 @@ class ContentPreferences extends Equatable {
     this.defaultMangaAddStatus = 'reading',
     this.animeTabs = defaultAnimeTabs,
     this.mangaTabs = defaultMangaTabs,
+    this.themePlayerCorner = ThemePlayerCorner.bottomLeft,
   });
 
   static const List<DetailTabPreference> defaultAnimeTabs = [
@@ -136,6 +143,7 @@ class ContentPreferences extends Equatable {
     String? defaultMangaAddStatus,
     List<DetailTabPreference>? animeTabs,
     List<DetailTabPreference>? mangaTabs,
+    ThemePlayerCorner? themePlayerCorner,
   }) {
     return ContentPreferences(
       showCountdownOnDetail: showCountdownOnDetail ?? this.showCountdownOnDetail,
@@ -152,6 +160,7 @@ class ContentPreferences extends Equatable {
       mangaTabs: mangaTabs != null
           ? List.unmodifiable(completeTabs(mangaTabs, defaultMangaTabOrder))
           : this.mangaTabs,
+      themePlayerCorner: themePlayerCorner ?? this.themePlayerCorner,
     );
   }
 
@@ -166,6 +175,7 @@ class ContentPreferences extends Equatable {
         'defaultMangaAddStatus': defaultMangaAddStatus,
         'animeTabs': animeTabs.map((e) => e.toJson()).toList(),
         'mangaTabs': mangaTabs.map((e) => e.toJson()).toList(),
+        'themePlayerCorner': themePlayerCorner.name,
       };
 
   factory ContentPreferences.fromJson(Map<String, dynamic> json) {
@@ -192,6 +202,8 @@ class ContentPreferences extends Equatable {
       defaultMangaAddStatus: readString(json, 'defaultMangaAddStatus', d.defaultMangaAddStatus),
       animeTabs: tabs('animeTabs', defaultAnimeTabOrder),
       mangaTabs: tabs('mangaTabs', defaultMangaTabOrder),
+      themePlayerCorner:
+          readEnum(json, 'themePlayerCorner', ThemePlayerCorner.values, d.themePlayerCorner),
     );
   }
 
@@ -238,5 +250,6 @@ class ContentPreferences extends Equatable {
         defaultMangaAddStatus,
         animeTabs,
         mangaTabs,
+        themePlayerCorner,
       ];
 }

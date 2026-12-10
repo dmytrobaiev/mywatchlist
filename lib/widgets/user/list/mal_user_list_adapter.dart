@@ -151,6 +151,10 @@ class MalUserListAdapter extends UserListAdapter {
   }
 
   @override
+  String? changesSort(String category) =>
+      apiSort(category, ListSortKeys.updated, SortDirection.descending);
+
+  @override
   Future<ListPage> fetch({
     required String category,
     required ListEntryStatus? status,

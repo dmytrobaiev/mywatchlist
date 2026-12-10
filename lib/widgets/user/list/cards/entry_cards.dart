@@ -2,18 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/score_reveal.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_look.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
-/// Fixed height of a list row per sub type (lets the list skip layout work).
-double listRowExtent(DisplaySubType subType) => switch (subType) {
-      DisplaySubType.compact => 64,
-      DisplaySubType.spacious => 176,
-      _ => 128,
-    };
+/// Fixed height of a list row per sub type (lets the list skip layout work), grown by
+/// [scale] (by default the card size of the list preferences, 1 = built-in size).
+double listRowExtent(DisplaySubType subType, {double? scale}) =>
+    switch (subType) {
+      DisplaySubType.compact => 64.0,
+      DisplaySubType.spacious => 176.0,
+      _ => 128.0,
+    } *
+    (scale ?? Preferences.list.cardScale);
 
 /// One row of the list layout ([DisplaySubType.comfortable], compact or spacious).
 class EntryListTile extends StatelessWidget {
@@ -72,7 +76,11 @@ class EntryListTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       child: Row(
         children: [
-          EntryCover(entry: entry, width: 36, height: 48, borderRadius: BorderRadius.circular(6)),
+          EntryCover(
+              entry: entry,
+              width: 36 * style.coverWidthScale,
+              height: 48 * style.scale,
+              borderRadius: BorderRadius.circular(6)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -128,8 +136,8 @@ class EntryListTile extends StatelessWidget {
 
   Widget _rich(BuildContext context, {required bool spacious}) {
     final theme = Theme.of(context);
-    final coverW = spacious ? 112.0 : 84.0;
-    final coverH = spacious ? 160.0 : 120.0;
+    final coverW = (spacious ? 112.0 : 84.0) * style.coverWidthScale;
+    final coverH = (spacious ? 160.0 : 120.0) * style.scale;
     final airing = style.showAiringInfo || spacious ? airingText(entry, now, locale) : null;
     final badges = <Widget>[
       if (style.showStatus) StatusPill(entry: entry),

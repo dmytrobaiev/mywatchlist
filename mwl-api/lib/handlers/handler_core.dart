@@ -6,6 +6,7 @@ import 'package:shelf/shelf.dart';
 
 import '../cache/cache_manager.dart';
 import '../client/http_connect.dart';
+import '../services/anilist_airing.dart';
 import '../services/helpers.dart';
 import 'environment.dart';
 
@@ -116,11 +117,14 @@ class HandlerCore {
     final fromCache = queryParams<bool>(uri, 'fromCache', true)!;
     final ttlHours = queryParams<int>(uri, 'ttlHours', 1)!;
 
+    // A page-only anime / manga answer has no `api` field: it is kept on its `html`.
+    final htmlOnly = queryParams<bool>(uri, 'htmlOnly', false)!;
     return CacheManager.instance.getCachedResult(
       uri,
       matcher,
       fromCache: fromCache,
       ttlHours: ttlHours,
+      mandatoryFields: htmlOnly ? const ['html'] : null,
       orElse: () => matcher.handler(matcher, uri, uri.queryParameters),
     );
   }
@@ -594,10 +598,25 @@ class HandlerCore {
   /// (`winter|spring|summer|fall`, current one by default), `year` and
   /// `type` (`all`, `tv`, …) give a list of `LiveChartEpisode`.
   /// `source=jikan` keeps the former Jikan `/schedules` proxy.
+  /// `source=anilist&ids=21,235` gives the next real episode of those MAL ids from
+  /// AniList (same `LiveChartEpisode` shape), the fallback for titles LiveChart does not
+  /// list; a title with no upcoming episode (finished, on hiatus) is left out.
   Future<Map<String, dynamic>> _handleSchedules(
       PathMatcher path, Uri uri, Map<String, String> params) async {
     final source = queryParams<String>(uri, 'source', 'livechart')!;
     final type = queryParams<String>(uri, 'type');
+
+    if (source == 'anilist') {
+      final ids = (uri.queryParameters['ids'] ?? '')
+          .split(',')
+          .map((s) => int.tryParse(s.trim()))
+          .whereType<int>()
+          .where((id) => id > 0)
+          .toList();
+      if (ids.isEmpty) throw _missing('ids');
+      final result = await AniListAiring.nextEpisodes(ids);
+      return {'url': uri.path, 'data': result.map((e) => e.toJson()).toList(), 'fromCache': false};
+    }
 
     if (source == 'jikan') {
       var path = 'schedules';
@@ -744,10 +763,10 @@ class HandlerCore {
   Future<Map<String, dynamic>?> _getHtmlContent(String category, int id) async {
     try {
       final type = category == 'manga' ? ContentType.manga : ContentType.anime;
-      return await HttpConnect.htmlPage(
+      return detailPageOrNull(await HttpConnect.htmlPage<Map<String, dynamic>>(
         '${Constants.malBaseUrl}/$category/$id',
         (doc) => HtmlParsers.parseAnimeDetailedHtml(doc, type: type),
-      );
+      ));
     } catch (e) {
       logMwl('_getHtmlContent error for $category/$id: $e');
       return null;
@@ -768,4 +787,12 @@ const seasons = ['winter', 'spring', 'summer', 'fall'];
   final shifted = day >= 28 && month % 3 == 0 ? month + 1 : month;
   final index = ((shifted - 1) ~/ 3) % 4;
   return (season: seasons[index], year: date.year);
+}
+
+/// [page] when it is a title's page: MAL can answer 200 with another page (maintenance,
+/// a check, the mobile layout), which parses to an empty result. That one is a failure,
+/// so it is never cached and the next visit asks again.
+Map<String, dynamic>? detailPageOrNull(Map<String, dynamic>? page) {
+  final title = page?['title'];
+  return title is String && title.trim().isNotEmpty ? page : null;
 }

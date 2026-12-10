@@ -276,13 +276,13 @@ void main() {
   group('released count', () {
     tearDown(() => AiringSchedule.instance.reset());
 
-    test('weekly estimate for an airing tv series with a known total', () {
+    test('no weekly estimate for an airing series the schedule does not list', () {
       final e = _entry(99, progress: 1, release: ReleaseState.releasing, releaseStart: '2026-10-04');
-      expect(e.releasedCount(DateTime(2026, 10, 27)), 4);
-      expect(e.unseenCount(DateTime(2026, 10, 27)), 3);
+      expect(e.releasedCount(DateTime(2026, 10, 27)), isNull);
+      expect(e.unseenCount(DateTime(2026, 10, 27)), 0);
     });
 
-    test('unknown when the estimate passes the total or the total is unknown', () {
+    test('unknown without the schedule, whatever the total', () {
       final late = _entry(99, total: 2, release: ReleaseState.releasing, releaseStart: '2026-09-01');
       expect(late.releasedCount(DateTime(2026, 10, 27)), isNull);
       final open = _entry(99, total: 0, release: ReleaseState.releasing, releaseStart: '2026-09-01');

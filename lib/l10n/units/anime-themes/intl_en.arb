@@ -1,0 +1,30 @@
+{
+  "@@locale": "en",
+  "Ath_Play": "Play",
+  "Ath_Pause": "Pause",
+  "Ath_Watch_Video": "Watch the video",
+  "Ath_Stop": "Stop",
+  "Ath_Episodes": "Ep {episodes}",
+  "@Ath_Episodes": {
+    "placeholders": {
+      "episodes": {
+        "type": "String"
+      }
+    }
+  },
+  "Ath_Spoiler_Tap": "Spoiler, tap to show",
+  "Ath_Play_Failed": "Couldn't play this song",
+  "Ath_Corner": "Music player position",
+  "Ath_Corner_Desc": "Corner of the floating player of the openings and endings; you can also drag it",
+  "Ath_Corner_Bottom_Left": "Bottom left",
+  "Ath_Corner_Bottom_Right": "Bottom right",
+  "Ath_Corner_Top_Left": "Top left",
+  "Ath_Corner_Top_Right": "Top right",
+  "Ath_Repeat_Off": "Repeat off",
+  "Ath_Repeat_All": "Repeat the playlist",
+  "Ath_Repeat_One": "Repeat this song",
+  "Ath_Shuffle": "Shuffle",
+  "Ath_More": "More controls",
+  "Ath_Less": "Fewer controls",
+  "Ath_Notification_Channel": "Music player"
+}

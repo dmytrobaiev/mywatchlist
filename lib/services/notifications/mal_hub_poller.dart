@@ -653,6 +653,11 @@ class MalMessagesWatcher {
 
   Future<int>? _checking;
 
+  /// Longest time between two reads of the sent box by [check].
+  static const Duration sentEvery = Duration(minutes: 15);
+  String? _inboxShape;
+  DateTime? _sentAt;
+
   MalMessagesApi get api => _api ?? MalMessagesApi.instance;
   MalHubNotifier get notifier => _notifier ?? MalHubPoller.instance.notifier;
 
@@ -678,9 +683,22 @@ class MalMessagesWatcher {
       if (!_canRead()) return 0;
       final page = await api.inbox(); // also refreshes MalMessagesApi.unread
       // The conversations too, so the messages screen opens on them (one page of each box,
-      // added to what the list kept). Reading a box does not mark anything read.
+      // added to what the list kept). Reading a box does not mark anything read. The sent box
+      // changes when the user writes: it is read when the inbox moved (a reply is likely) or
+      // after [sentEvery]; otherwise the kept conversations give the sent rows. With nothing
+      // kept (caches cleared, another user), it is read.
+      final shape = [for (final m in page.messages) '${m.id}:${m.isRead}'].join(',');
+      final now = DateTime.now();
+      final lastSent = _sentAt;
+      final readSent = shape != _inboxShape ||
+          lastSent == null ||
+          now.difference(lastSent) >= sentEvery ||
+          MalConversationsCache.list == null;
+      _inboxShape = shape;
+      if (readSent) _sentAt = now;
       try {
-        await MalConversationsSource(api: api).load(pages: 1, merge: true, firstInbox: page);
+        await MalConversationsSource(api: api)
+            .load(pages: 1, merge: true, firstInbox: page, readSent: readSent);
       } catch (e) {
         debugPrint('MAL conversations in the background: $e');
       }

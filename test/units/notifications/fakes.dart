@@ -65,7 +65,6 @@ class FakeTexts implements NotificationTexts {
   String episodeTitle(String anime, int episode) => 'Ep $episode of $anime';
 
   @override
-  String newEpisodeTitle(String anime) => 'New: $anime';
 
   @override
   String get watchingBody => 'watching-body';

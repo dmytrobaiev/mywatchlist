@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
@@ -10,7 +11,8 @@ import 'package:mywatchlist/widgets/user/list/list_query.dart';
 /// `CustomizableFieldWidget`): each visible field at its saved position.
 ///
 /// In the editor ([onFieldTap] / [onFieldDrag] set) fields can be selected and
-/// dragged; [selected] gets an outline.
+/// dragged; [selected] gets an outline. A hidden field is drawn only while selected, so the
+/// hidden ones do not pile up over the visible ones.
 class CustomEntryCard extends StatelessWidget {
   final ContentCardProps props;
   final ListEntryView entry;
@@ -68,7 +70,8 @@ class CustomEntryCard extends StatelessWidget {
                 clipBehavior: Clip.hardEdge,
                 children: [
                   for (final field in fields ?? props.fields)
-                    if (!field.hidden || _editing) _positioned(context, field, constraints.maxWidth),
+                    if (!field.hidden || (_editing && selected == field.type))
+                      _positioned(context, field, constraints.maxWidth),
                 ],
               ),
             ),
@@ -87,11 +90,7 @@ class CustomEntryCard extends StatelessWidget {
     );
     if (_editing) {
       final isSelected = selected == field.type;
-      child = GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onFieldTap!(field.type),
-        onPanUpdate: isSelected ? (d) => onFieldDrag?.call(field.type, d.delta) : null,
-        child: DecoratedBox(
+      final outlined = DecoratedBox(
           position: DecorationPosition.foreground,
           decoration: BoxDecoration(
             border: Border.all(
@@ -108,8 +107,32 @@ class CustomEntryCard extends StatelessWidget {
                   child: child,
                 )
               : child,
-        ),
       );
+      child = isSelected
+          // The selected field takes the gesture as soon as the finger lands, so a vertical
+          // drag moves it instead of scrolling the editor; a touch without moving deselects.
+          ? RawGestureDetector(
+              behavior: HitTestBehavior.opaque,
+              gestures: {
+                _EagerPanRecognizer: GestureRecognizerFactoryWithHandlers<_EagerPanRecognizer>(
+                  _EagerPanRecognizer.new,
+                  (r) => r
+                    ..onUpdate = (d) {
+                      r.moved += d.delta.distance;
+                      onFieldDrag?.call(field.type, d.delta);
+                    }
+                    ..onEnd = (_) {
+                      if (r.moved < 4) onFieldTap!(field.type);
+                    },
+                ),
+              },
+              child: outlined,
+            )
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onFieldTap!(field.type),
+              child: outlined,
+            );
     }
     return Positioned(top: p.top, left: p.left, right: p.right, bottom: p.bottom, child: child);
   }
@@ -202,4 +225,22 @@ class CustomEntryCard extends StatelessWidget {
   static String _shortCountdown(Duration d) => d.inDays > 0
       ? S.current.UserList_Short_Days_Hours(d.inDays, d.inHours % 24)
       : S.current.UserList_Short_Hours_Minutes(d.inHours, d.inMinutes % 60);
+}
+
+/// A pan that wins the gesture arena on touch down (the selected field in the editor).
+class _EagerPanRecognizer extends PanGestureRecognizer {
+  _EagerPanRecognizer() : super(supportedDevices: null) {
+    dragStartBehavior = DragStartBehavior.down;
+  }
+
+  /// Distance moved by the current gesture. Kept here and not in the callbacks: they are
+  /// replaced on every rebuild, and each move rebuilds the card.
+  double moved = 0;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    moved = 0;
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
+  }
 }

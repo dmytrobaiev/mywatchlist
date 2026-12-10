@@ -179,6 +179,7 @@ class ListStatusCache extends ChangeNotifier {
   /// previous one's badges. A null [owner] (not known yet) changes nothing.
   void bindOwner(AccountType tracker, String? owner) {
     if (owner == null || owner.isEmpty) return;
+    var changed = false;
     for (final category in const ['anime', 'manga']) {
       final bucket = _bucket(tracker, category);
       final current = _owners[bucket];
@@ -189,8 +190,10 @@ class ListStatusCache extends ChangeNotifier {
       }
       _owners[bucket] = owner;
       _markDirty(bucket);
+      changed = true;
     }
-    notifyListeners();
+    // The list page binds on every opening: the same owner again is no change.
+    if (changed) notifyListeners();
   }
 
   /// Records the status of [id] (list page load or edit).

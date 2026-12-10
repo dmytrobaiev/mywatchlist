@@ -59,7 +59,7 @@ class _ThemeSettingsState extends State<ThemeSettings> {
     return PopScope(
       canPop: !widget.isIntroPage,
       child: Scaffold(
-        appBar: widget.isIntroPage ? null : AppBar(title: Text(S.current.Theme_Settings)),
+        appBar: widget.isIntroPage ? null : AppBar(title: Text(S.current.Theme_Settings), centerTitle: true),
         floatingActionButton: widget.isIntroPage
             ? FloatingActionButton.extended(
                 onPressed: () async {
@@ -739,20 +739,12 @@ class _FontTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: cs.primaryContainer,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            'Aa',
-            style: TextStyle(
-              fontFamily: state.fontFamily,
-              fontWeight: FontWeight.bold,
-              fontSize: 18,
-              color: cs.onPrimaryContainer,
-            ),
+        leading: Text(
+          'Aa',
+          style: TextStyle(
+            fontFamily: state.fontFamily,
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
           ),
         ),
         title: Text(S.current.Font_Family),

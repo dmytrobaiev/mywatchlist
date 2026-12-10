@@ -1,6 +1,7 @@
 package com.teen.mywatchlist
 
 import android.content.ContentValues
+import android.content.Intent
 import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
@@ -9,13 +10,32 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.webkit.CookieManager
 import java.io.File
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import com.teen.mywatchlist.widgets.HomeWidgetsChannel
 
-class MainActivity : FlutterActivity() {
+/** AudioServiceActivity (a FlutterActivity) lets the music of the openings and endings play in
+ * the background with a media notification (just_audio_background). */
+class MainActivity : AudioServiceActivity() {
+    /** Home screen widgets (#501): their taps open the app on an anime or the calendar. */
+    private var homeWidgets: HomeWidgetsChannel? = null
+
+    override fun onDestroy() {
+        homeWidgets?.detach()
+        super.onDestroy()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        homeWidgets?.handle(intent, running = true)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        homeWidgets = HomeWidgetsChannel(this, flutterEngine.dartExecutor.binaryMessenger).also {
+            it.handle(intent, running = false)
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, COOKIE_CHANNEL)
             .setMethodCallHandler { call, result ->
                 val url = call.argument<String>("url")

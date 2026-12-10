@@ -60,6 +60,7 @@ import 'package:mywatchlist/pages/Anilist/anilist_notifications_page.dart' show 
 import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart' show openAnilistTitle;
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/services/notifications/notification_payload.dart';
+import 'package:mywatchlist/services/app_shortcuts/app_shortcuts.dart' show ShortcutPayload;
 
 export 'package:mywatchlist/pages/settings/settings_section.dart';
 
@@ -122,6 +123,12 @@ abstract final class AppRoutes {
       openSettingsPage(context, SettingsSection.about);
 
   /// Opens the bookmarks screen (`lib/screens/bookmarks_screen.dart`).
+  /// Closes the pages over the home shell and shows its tab [index] ([HomeTab]).
+  static void openHomeTab(BuildContext context, int index) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    HomeShell.selectActive?.call(index);
+  }
+
   static Future<void> openBookmarks(BuildContext context) =>
       push<void>(context, BookmarksScreen(tracker: _activeTracker(context)));
 
@@ -333,6 +340,10 @@ abstract final class AppRoutes {
         await openMalMessage(context, id: route.id!, sent: route.sent, threadId: route.threadId);
       case NotificationRouteKind.malMessages:
         await openMalMessages(context, sent: route.sent);
+      case NotificationRouteKind.myList:
+        openHomeTab(context, HomeTab.userList);
+      case NotificationRouteKind.search:
+        await openTrackerSearch(context);
     }
   }
 
@@ -414,12 +425,13 @@ abstract final class AppRoutes {
   }
 }
 
-enum NotificationRouteKind { content, calendar, bookmarks, malMessage, malMessages }
+enum NotificationRouteKind { content, calendar, bookmarks, malMessage, malMessages, myList, search }
 
 /// Destination encoded in a local notification payload.
 ///
 /// Format (plain string, what `flutter_local_notifications` carries): `anime:<malId>`,
-/// `manga:<malId>`, `calendar` or `bookmarks`. The notifications unit writes these. A MAL hub
+/// `manga:<malId>`, `calendar` or `bookmarks`; the app icon shortcuts add `mylist`, `search`
+/// and `messages`. The notifications unit writes these. A MAL hub
 /// payload pointing to `mymessages.php` (see [MalHubPayload.messageLink]) is a private
 /// message thread (`go=read&id=`) or a message box (inbox, `go=sent`).
 class NotificationRoute {
@@ -449,6 +461,16 @@ class NotificationRoute {
     }
     if (value == 'bookmarks') {
       return const NotificationRoute._(NotificationRouteKind.bookmarks);
+    }
+    // App icon shortcuts (#421, `lib/services/app_shortcuts/app_shortcuts.dart`).
+    if (value == ShortcutPayload.myList) {
+      return const NotificationRoute._(NotificationRouteKind.myList);
+    }
+    if (value == ShortcutPayload.search) {
+      return const NotificationRoute._(NotificationRouteKind.search);
+    }
+    if (value == ShortcutPayload.messages) {
+      return const NotificationRoute._(NotificationRouteKind.malMessages);
     }
     if (MalHubPayload.isHub(value)) {
       final link = MalHubPayload.messageLink(value);

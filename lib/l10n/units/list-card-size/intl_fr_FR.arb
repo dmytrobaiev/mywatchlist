@@ -1,0 +1,10 @@
+{
+  "@@locale": "fr_FR",
+  "Prefs_Sec_List_Cards": "Cartes de la liste",
+  "Prefs_Card_Size": "Taille des cartes",
+  "Prefs_Card_Size_Desc": "Lignes et couvertures plus grandes, pour un petit écran ou un grand texte",
+  "Prefs_Card_Size_Normal": "Normale",
+  "Prefs_Card_Size_Large": "Grande",
+  "Prefs_Card_Size_Larger": "Très grande",
+  "Prefs_Card_Size_Largest": "Maximale"
+}

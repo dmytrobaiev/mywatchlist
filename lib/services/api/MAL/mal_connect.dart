@@ -19,6 +19,8 @@ class MalConnect {
   static HandlerCore? _handlerCore;
 
   /// Whether the URL targets the local in-process backend.
+  static bool isLocalBackend(String url) => _isLocalBackend(url);
+
   static bool _isLocalBackend(String url) {
     return url.startsWith('http://0.0.0.0:8080') ||
         url.startsWith('http://localhost:8080') ||

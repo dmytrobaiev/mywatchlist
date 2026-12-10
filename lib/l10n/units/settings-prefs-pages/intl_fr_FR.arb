@@ -41,8 +41,6 @@
   "Prefs_Content_Card_Desc": "Affiche une carte derrière chaque élément de la liste confortable",
   "Prefs_Youtube": "Lecteur YouTube intégré",
   "Prefs_Youtube_Desc": "Lit les bandes-annonces dans l’application au lieu d’ouvrir YouTube",
-  "Prefs_Keep_Pages": "Garder les pages en mémoire",
-  "Prefs_Keep_Pages_Desc": "L’accueil, les forums et le profil restent tels que vous les avez laissés quand vous changez d’onglet. Utilise plus de mémoire.",
   "Prefs_Priority": "Afficher la priorité",
   "Prefs_Priority_Desc": "Affiche la priorité (basse, moyenne ou haute) de chaque entrée de votre liste",
   "Prefs_Auto_Translate": "Traduire les synopsis",

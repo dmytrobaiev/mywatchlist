@@ -118,8 +118,8 @@ typedef AnilistRailLabel = ({String text, AppColorRole? role});
 
 /// The next episode of an airing anime row: its number when known and when it airs (UTC).
 /// AniList's own `nextAiringEpisode` (episode and exact moment, carried by the row) wins while
-/// it is still ahead, so a broadcast break shows the real date. Else the number is the first
-/// episode not released yet (calendar, then the weekly estimate) at AniList's weekly slot.
+/// it is still ahead, so a broadcast break shows the real date. Nothing otherwise: a weekly
+/// slot would show an episode every week for a series on hiatus.
 ({int? episode, DateTime at})? anilistNextAiring(ListEntryView e, DateTime now) {
   if (!e.isAnime || e.releaseState != ReleaseState.releasing) return null;
   final exact = e.nextAiringAt;
@@ -127,14 +127,7 @@ typedef AnilistRailLabel = ({String text, AppColorRole? role});
     final n = e.nextEpisode;
     return (episode: n != null && n > 0 && (e.total <= 0 || n <= e.total) ? n : null, at: exact);
   }
-  final slot = e.broadcast;
-  if (slot == null) return null;
-  final released = e.releasedCount(now);
-  final episode = released == null ? null : released + 1;
-  return (
-    episode: episode != null && (e.total <= 0 || episode <= e.total) ? episode : null,
-    at: slot.nextAiring(now),
-  );
+  return null;
 }
 
 /// The label rail of a list row (Otraku's vocabulary): format · `Ep 8 in 1d 3h` · `2 behind`

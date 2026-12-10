@@ -25,7 +25,7 @@ void main() {
         if (failLists) throw Exception('offline');
         return candidates;
       },
-      loadEpisodes: () async => [
+      loadEpisodes: (_) async => [
         AiringEpisode(malId: 1, episode: 3, airingAt: DateTime.utc(2026, 10, 28, 15)),
       ],
       fetchCover: (url, id) async {

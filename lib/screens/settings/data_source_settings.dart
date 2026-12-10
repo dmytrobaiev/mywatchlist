@@ -28,7 +28,7 @@ class DataSourceSettingsPage extends StatelessWidget {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          SliverAppBar.large(title: Text(SettingsSection.dataSources.title)),
+          SettingsSliverHeader(title: SettingsSection.dataSources.title),
           SliverToBoxAdapter(
             child: ListenableBuilder(
               listenable: selector,

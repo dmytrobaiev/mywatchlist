@@ -11,6 +11,10 @@ import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
 /// the app when no remote server is set). Neither Jikan nor Tenrai is asked
 /// (owner, 2026-11-20): Tenrai has no reviews, Jikan is often unreachable. A
 /// failed next page keeps what is loaded and stops asking.
+///
+/// MAL answers a page past the last one with the first page again, so a review
+/// already loaded is never added twice and a page that brings nothing new ends
+/// the feed (#493).
 class ReviewsFeed extends ChangeNotifier {
   final int id;
   final String category;
@@ -18,6 +22,7 @@ class ReviewsFeed extends ChangeNotifier {
   ReviewsFeed({required this.id, this.category = 'anime'});
 
   final List<AnimeReview> _reviews = [];
+  final Set<String> _seen = {};
   bool _loading = false;
   bool _failed = false;
   bool _hasMore = true;
@@ -45,6 +50,7 @@ class ReviewsFeed extends ChangeNotifier {
   Future<void> start({bool reset = false}) {
     if (reset) {
       _reviews.clear();
+      _seen.clear();
       _page = 1;
       _hasMore = true;
       _distribution = const {};
@@ -62,8 +68,12 @@ class ReviewsFeed extends ChangeNotifier {
     try {
       final (page, hasMore) = await _fetchPage();
       if (_disposed) return;
-      _reviews.addAll(page);
-      _hasMore = hasMore && page.isNotEmpty;
+      final fresh = [
+        for (final r in page)
+          if (_seen.add(_keyOf(r))) r,
+      ];
+      _reviews.addAll(fresh);
+      _hasMore = hasMore && fresh.isNotEmpty;
       _page++;
       _distribution = reviewScoreDistribution(_reviews);
       _tags = reviewTags(_reviews);
@@ -79,6 +89,10 @@ class ReviewsFeed extends ChangeNotifier {
     _loading = false;
     _notify();
   }
+
+  /// One review: its MAL id, else its link, else its author and date.
+  static String _keyOf(AnimeReview r) =>
+      r.malId?.toString() ?? r.url ?? '${r.user?.username}|${r.date}|${r.review?.hashCode}';
 
   Future<(List<AnimeReview>, bool)> _fetchPage() => _mwlPage();
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/user/list/list_session.dart';
 import 'package:mywatchlist/apps/kitsu/kitsu_top_bar.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -48,6 +49,7 @@ class _KitsuUserPageState extends State<KitsuUserPage> {
         builder: (context, _) => _signedIn
             // Rebuilt from scratch when another Kitsu account signs in.
             ? UserListView(
+                session: ListSession.instance,
                 key: ValueKey(UserKitsuV2.instance.username),
                 adapter: _adapter,
                 titleBuilder: _title,

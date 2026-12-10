@@ -15,6 +15,10 @@
 [![Simkl](https://img.shields.io/badge/Simkl-0B0F10?style=flat)](https://simkl.docs.apiary.io)
 [![Jikan](https://img.shields.io/badge/Jikan-2E51A2?style=flat)](https://jikan.moe)
 
+[![Discord](https://img.shields.io/discord/1575766269708337193?logo=discord&logoColor=fff&label=Discord&labelColor=333&color=5865F2&style=flat)](https://discord.gg/5fzwYWYdS5)
+[![Downloads](https://img.shields.io/github/downloads/goddivor/mywatchlist/total?logo=github&logoColor=fff&label=Downloads&labelColor=333&color=3FB950&style=flat)](https://github.com/goddivor/mywatchlist/releases)
+[![Stars](https://img.shields.io/github/stars/goddivor/mywatchlist?logo=github&logoColor=fff&label=Stars&labelColor=333&color=E3B341&style=flat)](https://github.com/goddivor/mywatchlist/stargazers)
+
 A **Flutter** client for **MyAnimeList**, **AniList**, **Kitsu**, and **Simkl** in one app, inspired by [DailyAL](https://github.com/JICA98/DailyAL).
 Browse anime, manga, movies, and series, keep your lists up to date, follow your friends, and talk with
 the community through forums, clubs, and private messages.
@@ -36,25 +40,49 @@ the community through forums, clubs, and private messages.
 
 ## 📸 Screenshots
 
-These screens come from a **MyAnimeList** account. AniList, Kitsu, and Simkl have their own screens, built from their own data.
+One app, four trackers: each connected account works as its own app, with its own screens and data.
 
 <div align="center">
 
-| Home | Anime details | My list |
+**Every tracker in one app**
+
+| Switch account | MyAnimeList home | MyAnimeList profile |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/home.jpg" alt="Home page" width="250"/> | <img src="docs/screenshots/anime-detail.jpg" alt="Anime details page" width="250"/> | <img src="docs/screenshots/my-list.jpg" alt="My list" width="250"/> |
+| <img src="docs/screenshots/switcher.jpg" alt="The account switcher with MyAnimeList, AniList, Kitsu and Simkl" width="250"/> | <img src="docs/screenshots/mal-home.jpg" alt="MyAnimeList home page" width="250"/> | <img src="docs/screenshots/mal-profile.jpg" alt="A MyAnimeList profile with an animated avatar frame and a banner" width="250"/> |
 
-| Airing schedule | Messages | Clubs |
+**MyAnimeList**
+
+| Anime details | My list |
+| :---: | :---: |
+| <img src="docs/screenshots/anime-detail.jpg" alt="Anime details page" width="250"/> | <img src="docs/screenshots/my-list.jpg" alt="My list as a grid" width="250"/> |
+
+**AniList**
+
+| Profile | Anime list |
+| :---: | :---: |
+| <img src="docs/screenshots/anilist-profile.jpg" alt="An AniList profile with its stats" width="250"/> | <img src="docs/screenshots/anilist-list.jpg" alt="The AniList anime list with progress bars" width="250"/> |
+
+**Kitsu**
+
+| Library | Profile |
+| :---: | :---: |
+| <img src="docs/screenshots/kitsu-library.jpg" alt="The Kitsu library" width="250"/> | <img src="docs/screenshots/kitsu-profile.jpg" alt="A Kitsu profile with its stats" width="250"/> |
+
+**Simkl**: TV shows and movies too
+
+| TV shows | Show page |
+| :---: | :---: |
+| <img src="docs/screenshots/simkl-home.jpg" alt="Simkl TV shows: up next and trending" width="250"/> | <img src="docs/screenshots/simkl-title.jpg" alt="The Simkl page of Hannibal" width="250"/> |
+
+**Messages and more**
+
+| Conversations | A conversation | Voice actor collage |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/schedule.jpg" alt="Airing schedule" width="250"/> | <img src="docs/screenshots/messages.jpg" alt="A conversation in the messages" width="250"/> | <img src="docs/screenshots/clubs.jpg" alt="Clubs list" width="250"/> |
+| <img src="docs/screenshots/messages-list.jpg" alt="MyAnimeList conversations, names blurred" width="250"/> | <img src="docs/screenshots/messages-chat.jpg" alt="A MyAnimeList conversation shown as a chat" width="250"/> | <img src="docs/screenshots/voice-actor-collage.jpg" alt="Every character of a voice actor around her picture" width="250"/> |
 
-| Club details | Studios | Studio details |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/club-detail.jpg" alt="Club details page" width="250"/> | <img src="docs/screenshots/studios.jpg" alt="Studios list" width="250"/> | <img src="docs/screenshots/studio-detail.jpg" alt="Studio details page of MAPPA" width="250"/> |
-
-**Relation graph**, as the app saves it to the gallery
-
-<img src="docs/screenshots/relation-graph.jpg" alt="Relation graph of the Monogatari franchise" width="760"/>
+| Relation graph |
+| :---: |
+| <img src="docs/screenshots/relation-graph.jpg" alt="The relation graph of the Monogatari franchise" width="250"/> |
 
 </div>
 

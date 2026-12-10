@@ -103,6 +103,28 @@ class AppImage extends StatelessWidget {
     );
   }
 
+  /// Errors already handled by [dropFailed] (an error is built again on each rebuild).
+  static final Expando<bool> _handled = Expando('AppImage failures');
+
+  /// Removes the disk copy of [url] (and its copy resized to [maxDiskWidth]): a picture that
+  /// could not be shown (a cut or damaged file) is read again the next time it is shown,
+  /// never served broken from the cache. A failed download stored nothing: nothing to remove.
+  static void dropFailed(String url, Object error, {int? maxDiskWidth}) {
+    try {
+      if (_handled[error] == true) return;
+      _handled[error] = true;
+    } on ArgumentError {
+      // A string or a number thrown: cannot be marked, removed each time it is built.
+    }
+    evictFile(url, null);
+    if (maxDiskWidth != null) evictFile(url, 'resized_w${maxDiskWidth}_$url');
+  }
+
+  /// Removes one file of the image disk cache (by [cacheKey], else by [url]).
+  @visibleForTesting
+  static Future<void> Function(String url, String? cacheKey) evictFile =
+      (url, cacheKey) => CachedNetworkImage.evictFromCache(url, cacheKey: cacheKey).then((_) {});
+
   static int? _physical(double? logical, double dpr) {
     if (logical == null || !logical.isFinite || logical <= 0) return null;
     final px = (logical * dpr).ceil();
@@ -165,8 +187,10 @@ class AppImage extends StatelessWidget {
         if (wasSynchronouslyLoaded || fadeInDuration == Duration.zero) return loaded;
         return _FadeIn(duration: fadeInDuration, child: loaded);
       },
-      errorBuilder: (context, error, stackTrace) =>
-          _sized(_buildError(context, slotWidth, slotHeight)),
+      errorBuilder: (context, error, stackTrace) {
+        dropFailed(url, error, maxDiskWidth: maxDiskWidth);
+        return _sized(_buildError(context, slotWidth, slotHeight));
+      },
     );
   }
 

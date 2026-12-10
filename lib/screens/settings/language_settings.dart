@@ -62,7 +62,7 @@ class _LanguageSettingsState extends State<LanguageSettings> {
       child: Scaffold(
         appBar: widget.isIntroPage
             ? null
-            : AppBar(title: Text(S.current.Language_settings), elevation: 0),
+            : AppBar(title: Text(S.current.Language_settings), centerTitle: true, elevation: 0),
         body: BlocConsumer<LanguageBloc, LanguageState>(
           listener: (context, state) => _showConfirmation(state),
           builder: (context, state) {

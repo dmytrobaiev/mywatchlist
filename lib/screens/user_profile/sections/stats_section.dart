@@ -45,12 +45,19 @@ class _StatsSectionState extends State<StatsSection> with AutomaticKeepAliveClie
   @override
   bool get wantKeepAlive => true;
 
-  Future<UserInsights> _insightsFor(String category) => _insights.putIfAbsent(
-        category,
-        () => UserInsightsLoader.load(widget.data.username, category),
-      );
+  Future<UserInsights> _insightsFor(String category) => _insights.putIfAbsent(category, () {
+        final force = _retry;
+        _retry = false;
+        return UserInsightsLoader.cached(widget.data.username, category, force: force);
+      });
 
-  void _retryInsights() => setState(() => _insights.remove(_category));
+  /// The next load downloads the list again (after a failure).
+  bool _retry = false;
+
+  void _retryInsights() => setState(() {
+        _retry = true;
+        _insights.remove(_category);
+      });
 
   @override
   Widget build(BuildContext context) {

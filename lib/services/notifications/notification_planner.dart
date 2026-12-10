@@ -5,18 +5,15 @@ import 'notification_models.dart';
 
 /// Pure rules that turn the user's lists and the airing schedule into notifications.
 ///
-/// Source of airing times, in order: the real schedule ([AiringEpisode], LiveChart through
-/// the calendar unit's `AiringSchedule`), then the weekly MAL broadcast slot when the anime
-/// is not in the schedule.
+/// Source of airing times: real schedules only ([AiringEpisode] from `AiringSchedule`:
+/// LiveChart's season, then AniList's next episode for titles LiveChart does not list).
+/// A title with no known next episode gets no notification: MAL's weekly broadcast slot
+/// is never used, a series on hiatus stays "currently airing" there with its slot.
 abstract final class NotificationPlanner {
   /// Weeks projected after the last scheduled episode (one episode per week). Kept short:
   /// an alarm stays in place even if the anime leaves the list, and the daily background
   /// refresh replaces the alarms long before then.
   static const int projectedWeeks = 1;
-
-  /// Broadcast slots planned for an anime missing from the schedule (this week and the
-  /// next). Never a repeating alarm: it would fire forever after the anime left the list.
-  static const int broadcastWeeks = 2;
 
   /// Android keeps all pending alarms; stay far below any vendor limit.
   static const int maxNotifications = 200;
@@ -67,26 +64,9 @@ abstract final class NotificationPlanner {
             imageUrl: c.imageUrl,
           ));
         }
-        continue;
       }
-
-      // Not in the schedule: repeat the weekly MAL broadcast slot, only for a series that is
-      // on air (before the premiere the slot would fire weeks too early).
-      if (c.airingStatus != 'currently_airing') continue;
-      final next = nextBroadcast(c.broadcastDay, c.broadcastTime, at);
-      if (next == null) continue;
-      for (var week = 0; week < broadcastWeeks; week++) {
-        out.add(PlannedNotification(
-          id: c.malId * slotsPerAnime + week,
-          kind: kind,
-          at: next.add(Duration(days: 7 * week)),
-          title: texts.newEpisodeTitle(c.title),
-          body: body,
-          payload: payload,
-          malId: c.malId,
-          imageUrl: c.imageUrl,
-        ));
-      }
+      // No real next episode (finished, on hiatus, unknown to both sources): nothing is
+      // guessed from MAL's weekly slot, which kept announcing paused series every week.
     }
     out.sort((a, b) => a.at.compareTo(b.at));
     return out.length > maxNotifications ? out.sublist(0, maxNotifications) : out;
@@ -109,36 +89,5 @@ abstract final class NotificationPlanner {
       last = next;
     }
     return list;
-  }
-
-  static const _days = {
-    'monday': DateTime.monday,
-    'tuesday': DateTime.tuesday,
-    'wednesday': DateTime.wednesday,
-    'thursday': DateTime.thursday,
-    'friday': DateTime.friday,
-    'saturday': DateTime.saturday,
-    'sunday': DateTime.sunday,
-  };
-
-  /// The next UTC instant of a MAL broadcast slot (day name + `HH:mm`, Japan time, UTC+9),
-  /// strictly after [now]; null when the slot is missing or malformed.
-  static DateTime? nextBroadcast(String? day, String? time, DateTime now) {
-    final weekday = _days[day?.trim().toLowerCase()];
-    final parts = time?.split(':');
-    if (weekday == null || parts == null || parts.length < 2) return null;
-    final hour = int.tryParse(parts[0]);
-    final minute = int.tryParse(parts[1]);
-    if (hour == null || minute == null || hour > 23 || minute > 59) return null;
-
-    const jst = Duration(hours: 9);
-    final nowJst = now.toUtc().add(jst);
-    var slot = DateTime.utc(nowJst.year, nowJst.month, nowJst.day, hour, minute);
-    slot = slot.add(Duration(days: (weekday - slot.weekday) % 7));
-    var result = slot.subtract(jst);
-    while (!result.isAfter(now.toUtc())) {
-      result = result.add(const Duration(days: 7));
-    }
-    return result;
   }
 }

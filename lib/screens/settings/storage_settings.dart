@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -28,7 +29,7 @@ class SettingsScaffold extends StatelessWidget {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          SliverAppBar.large(title: Text(title)),
+          SettingsSliverHeader(title: title),
           SliverList.list(children: children),
           SliverToBoxAdapter(
             child: SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom),
@@ -39,8 +40,8 @@ class SettingsScaffold extends StatelessWidget {
   }
 }
 
-/// One row of a [PrefGroup]: icon badge, title, optional subtitle and trailing widget.
-/// A null [onTap] shows the row disabled. [danger] tints the badge with the danger role.
+/// One row of a [PrefGroup]: icon, title, optional subtitle and trailing widget.
+/// A null [onTap] shows the row disabled. [danger] tints the icon with the danger role.
 class SettingsActionTile extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -66,17 +67,7 @@ class SettingsActionTile extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
       enabled: onTap != null,
-      leading: danger
-          ? Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: role.container,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, size: 22, color: role.onContainer),
-            )
-          : PrefIcon(icon),
+      leading: danger ? Icon(icon, color: role.color) : PrefIcon(icon),
       title: Text(title, style: danger ? TextStyle(color: role.color) : null),
       subtitle: subtitle == null ? null : Text(subtitle!),
       trailing: trailing ??
@@ -351,6 +342,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
   Widget build(BuildContext context) {
     final usage = _usage;
     final idle = _busy.isEmpty;
+    final palette = _cacheColors(context);
     return SettingsScaffold(
       title: S.current.Settings_Storage,
       children: [
@@ -359,6 +351,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
           title: S.current.Sto_Section_Caches,
           children: [
             _CacheTile(
+              color: palette.images,
               icon: Icons.image_outlined,
               title: S.current.Sto_Images,
               subtitle: S.current.Sto_Images_Desc,
@@ -369,6 +362,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
                   : null,
             ),
             _CacheTile(
+              color: palette.temp,
               icon: Icons.folder_zip_outlined,
               title: S.current.Sto_Temp,
               subtitle: S.current.Sto_Temp_Desc,
@@ -379,6 +373,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
                   : null,
             ),
             _CacheTile(
+              color: palette.data,
               icon: Icons.dataset_outlined,
               title: S.current.Sto_Data,
               subtitle: usage == null
@@ -427,6 +422,20 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
 
 enum _EraseChoice { backup, erase }
 
+/// The colours of the three caches, shared by the gauge and the rows' dots.
+/// Three app roles that stay apart in every theme (the scheme's secondary and tertiary can
+/// be near grey).
+({Color images, Color temp, Color data}) _cacheColors(BuildContext context) {
+  final roles = AppColors.of(context);
+  return (
+    images: Theme.of(context).colorScheme.primary,
+    temp: roles.warning.color,
+    data: roles.success.color,
+  );
+}
+
+/// The top of the page: a half ring split by cache (each segment as long as its share), the
+/// total in its middle and "Clear all caches" as a text link under it.
 class _Summary extends StatelessWidget {
   final StorageUsage? usage;
   final bool busy;
@@ -438,50 +447,132 @@ class _Summary extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final palette = _cacheColors(context);
+    final usage = this.usage;
     final total = usage?.cachesTotal;
+    final shares = usage == null || total == 0
+        ? const [0.0, 0.0, 0.0]
+        : [usage.images / total!, usage.temp / total, usage.dataBytes / total];
+    final canClear = total != null && total > 0 && onClear != null && !busy;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Material(
-        color: colors.primaryContainer,
-        borderRadius: BorderRadius.circular(24),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                S.current.Sto_Summary_Label,
-                style: theme.textTheme.labelLarge?.copyWith(color: colors.onPrimaryContainer),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                total == null
-                    ? S.current.Sto_Calculating
-                    : (total == 0 ? S.current.Sto_Summary_Empty : formatBytes(total)),
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  color: colors.onPrimaryContainer,
-                  fontWeight: FontWeight.w700,
+      padding: const EdgeInsets.fromLTRB(32, 16, 32, 8),
+      child: AspectRatio(
+        aspectRatio: 2 / 1.08,
+        child: TweenAnimationBuilder<List<double>>(
+          tween: _SharesTween(begin: shares, end: shares),
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+          builder: (context, value, child) => CustomPaint(
+            painter: _GaugePainter(
+              shares: value,
+              colors: [palette.images, palette.temp, palette.data],
+              track: colors.surfaceContainerHighest,
+            ),
+            child: child,
+          ),
+          child: Align(
+            alignment: const Alignment(0, 0.55),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  S.current.Sto_Summary_Label,
+                  style: theme.textTheme.labelLarge?.copyWith(color: colors.onSurfaceVariant),
                 ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: total == null || total == 0 ? null : onClear,
-                icon: busy
-                    ? SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colors.onPrimary,
+                const SizedBox(height: 2),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Text(
+                    total == null
+                        ? S.current.Sto_Calculating
+                        : (total == 0 ? S.current.Sto_Summary_Empty : formatBytes(total)),
+                    key: ValueKey(total),
+                    style: theme.textTheme.displaySmall?.copyWith(
+                      color: colors.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                SizedBox(
+                  height: 40,
+                  child: busy
+                      ? const Center(
+                          child: SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : TextButton(
+                          onPressed: canClear ? onClear : null,
+                          child: Text(S.current.Sto_Clear_All,
+                              style: const TextStyle(fontWeight: FontWeight.w600)),
                         ),
-                      )
-                    : const Icon(Icons.cleaning_services_outlined),
-                label: Text(S.current.Sto_Clear_All),
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+}
+
+class _SharesTween extends Tween<List<double>> {
+  _SharesTween({required super.begin, required super.end});
+
+  @override
+  List<double> lerp(double t) => [
+        for (var i = 0; i < end!.length; i++) begin![i] + (end![i] - begin![i]) * t,
+      ];
+}
+
+/// A half ring opening downwards: the track, then one rounded segment per share, in order,
+/// with a small gap between segments.
+class _GaugePainter extends CustomPainter {
+  final List<double> shares;
+  final List<Color> colors;
+  final Color track;
+
+  _GaugePainter({required this.shares, required this.colors, required this.track});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 14.0;
+    final radius = math.min(size.width / 2, size.height) - stroke / 2;
+    final center = Offset(size.width / 2, stroke / 2 + radius);
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    Paint pen(Color c) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, math.pi, math.pi, false, pen(track));
+    final shown = [
+      for (var i = 0; i < shares.length; i++)
+        if (shares[i] > 0.001) i,
+    ];
+    // The round caps reach past each end: the gap keeps the segments apart.
+    final gap = shown.length > 1 ? (stroke + 6) / radius : 0.0;
+    final room = math.pi - gap * (shown.length - 1);
+    var start = math.pi;
+    for (final i in shown) {
+      final sweep = room * shares[i];
+      final inset = math.min(stroke / 2 / radius, sweep / 2);
+      if (sweep > 0) canvas.drawArc(rect, start + inset, math.max(sweep - inset * 2, 0.0001), false, pen(colors[i]));
+      start += sweep + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GaugePainter old) =>
+      old.track != track || old.colors != colors || !_same(old.shares, shares);
+
+  static bool _same(List<double> a, List<double> b) {
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 }
 
@@ -493,7 +584,11 @@ class _CacheTile extends StatelessWidget {
   final bool busy;
   final VoidCallback? onClear;
 
+  /// Its segment of the gauge.
+  final Color color;
+
   const _CacheTile({
+    required this.color,
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -521,9 +616,20 @@ class _CacheTile extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  size ?? '',
-                  style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      size ?? '',
+                      style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ],
                 ),
                 InkWell(
                   onTap: onClear,

@@ -13,13 +13,16 @@ import 'package:mywatchlist/screens/mal_web/notifications_screen.dart' show open
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_notifications_service.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
+import 'package:mywatchlist/services/api/MAL/mal_anime.dart' show Anime;
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_cdn.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
+import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
+import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_tile.dart'
     show describeAnilistNotification;
 import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
@@ -45,7 +48,9 @@ typedef CoverFetcher = Future<String?> Function(String url, int malId);
 /// Deletes the stored covers of every anime not in [keep] (MAL ids).
 typedef CoverPruner = Future<void> Function(Set<int> keep);
 
-typedef EpisodeSource = Future<List<AiringEpisode>> Function();
+/// Airing times of the season plus the next real episode of [malIds] (the user's
+/// candidates) that the season does not list.
+typedef EpisodeSource = Future<List<AiringEpisode>> Function(List<int> malIds);
 
 /// The Simkl show episodes and movie releases to notify when [feed] is Simkl (empty
 /// otherwise, or when Simkl does not answer).
@@ -455,7 +460,12 @@ class NotificationService {
       final feed = _readFeedTracker();
       try {
         candidates = await _loadCandidates();
-        episodes = await _loadEpisodes();
+        episodes = await _loadEpisodes([
+          for (final c in candidates)
+            if ((c.status == 'watching' || c.status == 'plan_to_watch') &&
+                c.airingStatus != 'finished_airing')
+              c.malId,
+        ]);
       } on _NeedsMal {
         // No account to read the lists from (signed out): the alarms planned from the old
         // lists must not keep firing.
@@ -644,9 +654,9 @@ class NotificationService {
 
   // ---- defaults ----
 
-  static Future<List<AiringEpisode>> _loadScheduleEpisodes() async {
-    await AiringSchedule.instance.ensureLoaded();
-    return AiringSchedule.instance.episodes;
+  static Future<List<AiringEpisode>> _loadScheduleEpisodes(List<int> malIds) async {
+    await AiringSchedule.instance.cover(malIds);
+    return AiringSchedule.instance.allEpisodes;
   }
 
   /// Whose lists feed the notifications: the active tracker when it is AniList, Kitsu or
@@ -694,17 +704,21 @@ class NotificationService {
   /// (owner rule: notifications come from every connected tracker, each with its own switch).
   /// AniList, Kitsu and Simkl map their entries to MAL ids (the schedule is keyed by them). A
   /// tracker that fails is skipped; with none connected (or all off) the alarms are cleared.
+  /// The watching and plan-to-watch titles of [tracker]'s lists, keyed by MAL id (also the
+  /// home screen widgets' source, #501).
+  static Future<List<AiringCandidate>> listCandidates(AccountType tracker) => switch (tracker) {
+        AccountType.anilist => AnilistListService.instance.airingCandidates(),
+        AccountType.kitsu => KitsuLibrary.instance.airingCandidates(),
+        AccountType.simkl => SimklListService.instance.airingCandidates(),
+        _ => _malCandidates(),
+      };
+
   static Future<List<AiringCandidate>> _loadMalCandidates() async {
     final trackers = feedingTrackers(UserManager.instance.isAuthenticated, Preferences.notifications);
     if (trackers.isEmpty) throw const _NeedsMal();
     Future<List<AiringCandidate>> of(AccountType t) async {
       try {
-        return await switch (t) {
-          AccountType.anilist => AnilistListService.instance.airingCandidates(),
-          AccountType.kitsu => KitsuLibrary.instance.airingCandidates(),
-          AccountType.simkl => SimklListService.instance.airingCandidates(),
-          _ => _malCandidates(),
-        };
+        return await listCandidates(t);
       } catch (e) {
         debugPrint('Notifications: $t lists unavailable ($e)');
         if (trackers.length == 1) rethrow;
@@ -715,28 +729,89 @@ class NotificationService {
     return mergeCandidates(await Future.wait(trackers.map(of)));
   }
 
+  /// MAL's Watching and Plan to Watch lists, kept for the session: the notifications and the
+  /// home widgets share one read, and a list change only asks MAL again when a title is new.
+  static final SessionMemo<MalAiringLists> _malMemo =
+      SessionMemo(keepFor: const Duration(minutes: 30), maxEntries: 2);
+
   static Future<List<AiringCandidate>> _malCandidates() async {
+    final cache = ListStatusCache.instance;
+    await cache.ensureLoaded();
+    final key = UserMalV2.instance.username ?? '';
+    final kept = await _malMemo.get(key, _fetchMalLists);
+    if (followListCache(kept, cache.statusesOf(), ignore: _notOnMal) case final known?) {
+      return known;
+    }
+    final fresh = await _malMemo.get(key, _fetchMalLists, force: true);
+    final statuses = cache.statusesOf();
+    // Ids the cache still calls Watching / Plan to Watch after a fresh read are stale there:
+    // they must not make every later refresh ask MAL again.
+    _notOnMal
+      ..clear()
+      ..addAll(missingFrom(fresh, statuses));
+    return followListCache(fresh, statuses, ignore: _notOnMal) ?? fresh.candidates;
+  }
+
+  static final Set<int> _notOnMal = {};
+
+  static const _followed = {'watching', 'plan_to_watch'};
+
+  /// Watching / Plan to Watch ids of [statuses] that [kept]'s lists do not hold.
+  @visibleForTesting
+  static Iterable<int> missingFrom(MalAiringLists kept, Map<int, String> statuses) => [
+        for (final e in statuses.entries)
+          if (_followed.contains(e.value) && !kept.listed.contains(e.key)) e.key,
+      ];
+
+  /// [kept] with the statuses the app knows now ([statuses], id to MAL status): a title moved
+  /// out of Watching / Plan to Watch is left out, a move between the two is followed. Null when
+  /// a Watching or Plan to Watch title is missing from [kept]'s lists: MAL must be asked again.
+  @visibleForTesting
+  static List<AiringCandidate>? followListCache(MalAiringLists kept, Map<int, String> statuses,
+      {Set<int> ignore = const {}}) {
+    if (missingFrom(kept, statuses).any((id) => !ignore.contains(id))) return null;
+    return [
+      for (final c in kept.candidates)
+        if (statuses[c.malId] case final s?)
+          if (_followed.contains(s)) c.withStatus(s) else ...const <AiringCandidate>[]
+        else
+          c,
+    ];
+  }
+
+  static Future<MalAiringLists> _fetchMalLists() async {
     const fields = ['status', 'num_episodes', 'broadcast', 'main_picture'];
     final api = MalApi();
-    final lists = await Future.wait([
-      api.getUserAnimeList(status: AnimeListStatus.watching, fields: fields),
-      api.getUserAnimeList(status: AnimeListStatus.planToWatch, fields: fields),
-    ]);
-    return [
-      for (var i = 0; i < lists.length; i++)
-        for (final a in lists[i])
-          if (a.status != 'finished_airing')
-            AiringCandidate(
-              malId: a.id,
-              title: a.title,
-              status: i == 0 ? 'watching' : 'plan_to_watch',
-              imageUrl: a.imageUrl.isEmpty ? null : a.imageUrl,
-              numEpisodes: a.numEpisodes,
-              airingStatus: a.status,
-              broadcastDay: a.broadcast?.dayOfTheWeek,
-              broadcastTime: a.broadcast?.startTime,
-            ),
-    ];
+    // Every page: a Plan to Watch list can hold more than MAL's 1000 rows per page.
+    Future<List<Anime>> all(AnimeListStatus status) async {
+      final rows = <Anime>[];
+      for (var offset = 0;; offset += 1000) {
+        final page =
+            await api.getUserAnimeListResult(status: status, limit: 1000, offset: offset, fields: fields);
+        rows.addAll(page.data);
+        if (!page.hasNextPage || page.data.length < 1000) return rows;
+      }
+    }
+
+    final lists = await Future.wait([all(AnimeListStatus.watching), all(AnimeListStatus.planToWatch)]);
+    return (
+      listed: {for (final list in lists) for (final a in list) a.id},
+      candidates: [
+        for (var i = 0; i < lists.length; i++)
+          for (final a in lists[i])
+            if (a.status != 'finished_airing')
+              AiringCandidate(
+                malId: a.id,
+                title: a.title,
+                status: i == 0 ? 'watching' : 'plan_to_watch',
+                imageUrl: a.imageUrl.isEmpty ? null : a.imageUrl,
+                numEpisodes: a.numEpisodes,
+                airingStatus: a.status,
+                broadcastDay: a.broadcast?.dayOfTheWeek,
+                broadcastTime: a.broadcast?.startTime,
+              ),
+      ],
+    );
   }
 
   /// Simkl's Watching and Plan to watch shows on Simkl's TV calendar, and its Plan to watch
@@ -826,7 +901,6 @@ class _SNotificationTexts implements NotificationTexts {
   String episodeTitle(String anime, int episode) => S.current.Notif_Episode_Title(episode, anime);
 
   @override
-  String newEpisodeTitle(String anime) => S.current.Notif_New_Episode_Title(anime);
 
   @override
   String get watchingBody => S.current.Notif_Body_Watching;

@@ -8,6 +8,7 @@ import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/screens/MAL/detail/actions/detail_actions.dart';
 import 'package:mywatchlist/screens/MAL/detail/actions/more_info_modal.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
+import 'package:mywatchlist/services/api/meta/meta_api.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_edit_panel.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_error.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_fab.dart';
@@ -19,8 +20,10 @@ import 'package:mywatchlist/screens/MAL/detail/section_frame.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/featured_section.dart' show FeaturedArticles;
 import 'package:mywatchlist/screens/search/search_history.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
+import 'package:mywatchlist/screens/MAL/detail/detail_memory.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/user/accounts/provider/account_manager_singleton.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
@@ -29,6 +32,7 @@ import 'package:mywatchlist/widgets/MAL/content/media_platforms.dart' show Sched
 import 'package:mywatchlist/widgets/MAL/content/synopsis_widget.dart';
 import 'package:mywatchlist/widgets/common/slivers.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
+import 'package:mywatchlist/widgets/user/edit/number_bar.dart' show editEaseOut;
 import 'package:scroll_to_index/scroll_to_index.dart';
 
 /// Anime / manga detail page (MyAnimeList data): collapsing header, tab bar
@@ -130,12 +134,35 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   // ---- Loading -----------------------------------------------------------
 
   void _load() {
-    _loadMal();
+    // A page opened again this session shows its details at once; MAL is asked again only
+    // when they are old or the list entry changed since.
+    final kept = DetailMemory.instance.read(widget.category, _id);
+    if (kept != null) _showContent(kept);
+    if (kept == null || !DetailMemory.instance.isFresh(widget.category, _id)) {
+      _loadMal();
+    } else {
+      _checkListEntry(kept);
+    }
     _loadHtml();
     if (_data.isAnime) {
       _loadVideos();
       _loadScheduleLinks();
+      _loadArt();
+      _loadThemes();
     }
+  }
+
+  Future<void> _loadThemes() async {
+    final themes = await MetaApi.malThemes(_id);
+    if (!mounted || themes == null || themes.isEmpty) return;
+    _data = _data.copyWith(themes: themes);
+    _refreshSections();
+  }
+
+  Future<void> _loadArt() async {
+    final art = await MetaApi.malArt(_id);
+    if (!mounted || (art.logos.isEmpty && art.background == null)) return;
+    setState(() => _data = _data.copyWith(art: art));
   }
 
   void _retry() {
@@ -149,16 +176,10 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
           ? await MalApi().getMangaDetails(_id)
           : await MalApi().getAnimeDetails(_id);
       if (!mounted) return;
+      DetailMemory.instance.write(widget.category, _id, content);
+      final first = !_data.hasContent;
       _data = _data.copyWith(content: content, state: DetailLoadState.loaded);
-      _recordVisit(Anime(
-        id: _id,
-        title: content.title,
-        imageUrl: content.mainPicture?.large ?? content.mainPicture?.medium ?? '',
-        score: content.mean ?? 0.0,
-        members: content.numListUsers ?? 0,
-      ));
-      _loadNextEpisode(content.status);
-      _loadFeatured(content.title);
+      if (first) _afterContent(content);
     } catch (e) {
       debugPrint('Error loading MAL details for $_id: $e');
       if (!mounted) return;
@@ -168,6 +189,40 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       }
     }
     _refreshSections();
+  }
+
+  /// Kept details shown: asks MAL for the list entry alone, which may have changed on another
+  /// device (completed from a TV app); the details are read again only when it did.
+  Future<void> _checkListEntry(MalAnime kept) async {
+    if (AccountManagerSingleton().selectedAcc != AccountType.myanimelist) return;
+    try {
+      final entry = await MalApi().getListEntry(_data.isManga ? 'manga' : 'anime', _id);
+      if (!mounted) return;
+      if (DetailMemory.entryChanged(kept.myListStatus, entry)) _loadMal();
+    } catch (_) {
+      // Offline or MAL down: the kept details stay.
+    }
+  }
+
+  /// Shows kept details (from [DetailMemory]) before MAL answers.
+  void _showContent(MalAnime content) {
+    _data = _data.copyWith(content: content, state: DetailLoadState.loaded);
+    _afterContent(content);
+    _refreshSections();
+  }
+
+  /// What follows the first details shown: the visit, the next episode and the featured
+  /// articles.
+  void _afterContent(MalAnime content) {
+    _recordVisit(Anime(
+      id: _id,
+      title: content.title,
+      imageUrl: content.mainPicture?.large ?? content.mainPicture?.medium ?? '',
+      score: content.mean ?? 0.0,
+      members: content.numListUsers ?? 0,
+    ));
+    _loadNextEpisode(content.status);
+    _loadFeatured(content.title);
   }
 
   Future<void> _loadHtml() async {
@@ -351,12 +406,33 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
                 const SliverWrapper(SizedBox(height: 80)),
               ],
             ),
-            if (_showContentEdit && _data.hasContent)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 70,
-                child: DetailEditPanel(
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 70,
+              // Grows out of the edit button and goes back into it; no wait, the panel
+              // opens on the list entry the page already holds.
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 240),
+                reverseDuration: const Duration(milliseconds: 180),
+                switchInCurve: editEaseOut,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(
+                    alignment: AlignmentDirectional.bottomEnd.resolve(Directionality.of(context)),
+                    scale: Tween<double>(begin: 0.85, end: 1).animate(animation),
+                    child: child,
+                  ),
+                ),
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.bottomCenter,
+                  children: [...previous, if (current != null) current],
+                ),
+                child: !(_showContentEdit && _data.hasContent)
+                    ? const SizedBox.shrink(key: ValueKey('edit-closed'))
+                    : DetailEditPanel(
+                  key: const ValueKey('edit-open'),
                   data: _data,
                   showCrossTracker: _crossTrackerEnabled && _hasOtherTrackers,
                   live: _liveStatus,
@@ -371,6 +447,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
                   onClose: () => setState(() => _showContentEdit = false),
                 ),
               ),
+            ),
           ],
         ),
       ),

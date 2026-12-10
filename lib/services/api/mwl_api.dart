@@ -100,6 +100,10 @@ class MwlApi {
     return fallback;
   }
 
+  /// Whether the backend runs inside the app: it then reads MAL from this phone, like the
+  /// app's own scrapers, so asking both at once fetches the same page twice.
+  Future<bool> get runsOnDevice async => MalConnect.isLocalBackend(await _preferredServer);
+
   // ---------------------------------------------------------------------------
   // HTTP helpers
   // ---------------------------------------------------------------------------
@@ -943,6 +947,20 @@ class MwlApi {
   }) async {
     final qs = _buildQuery({'season': season, 'year': year, 'type': type});
     return _listOf(await _getData('schedules?$qs', fromCache: fromCache),
+        LiveChartEpisode.fromJson);
+  }
+
+  /// Next real episode of each anime of [malIds] that has one, from the backend's
+  /// AniList source (`schedules?source=anilist`): the fallback for titles the LiveChart
+  /// season does not list. A finished or paused title has no entry.
+  Future<List<LiveChartEpisode>> getNextEpisodes(
+    Iterable<int> malIds, {
+    bool fromCache = true,
+  }) async {
+    final ids = malIds.toSet().toList()..sort();
+    if (ids.isEmpty) return const [];
+    return _listOf(
+        await _getData('schedules?source=anilist&ids=${ids.join(',')}', fromCache: fromCache),
         LiveChartEpisode.fromJson);
   }
 

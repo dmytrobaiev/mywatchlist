@@ -2,25 +2,16 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/content_preferences.dart';
 import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_logic.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
+import 'package:mywatchlist/widgets/calendar/current_season.dart';
 
 /// Loads the anime of the current MAL season by id (cover, episodes, list status).
 typedef SeasonLoader = Future<Map<int, Anime>> Function();
 
-Future<Map<int, Anime>> _defaultSeasonLoader() async {
-  final result = await MalApi.getAnimeSeasonalResult(
-    MalApi.getSeasonType(),
-    MalApi.getCurrentSeasonYear(),
-    limit: 500,
-    fields: const ['my_list_status', 'num_episodes'],
-  );
-  return {for (final a in result.data) a.id: a};
-}
 
 enum CalendarStatus { loading, ready, failure }
 
@@ -90,13 +81,14 @@ class CalendarCubit extends Cubit<CalendarState> {
     ListStatusCache? cache,
     DateTime Function()? clock,
   })  : _schedule = schedule ?? AiringSchedule.instance,
-        _season = seasonLoader ?? _defaultSeasonLoader,
+        _season = seasonLoader,
         _cache = cache ?? ListStatusCache.instance,
         _clock = clock ?? DateTime.now,
         super(CalendarState(timezone: timezone, listKnown: listKnown, filter: listKnown ? initialFilter : null));
 
   final AiringSchedule _schedule;
-  final SeasonLoader _season;
+  /// Null: the season shared with the home widgets ([CurrentSeason]).
+  final SeasonLoader? _season;
   final ListStatusCache _cache;
   final DateTime Function() _clock;
   int _generation = 0;
@@ -108,7 +100,9 @@ class CalendarCubit extends Cubit<CalendarState> {
     if (state.entries.isEmpty) emit(state.copyWith(status: CalendarStatus.loading));
     final results = await Future.wait<Object?>([
       _schedule.ensureLoaded(refresh: refresh),
-      _season().then<Map<int, Anime>?>((m) => m).catchError((Object e) {
+      (_season?.call() ?? CurrentSeason.load(force: refresh))
+          .then<Map<int, Anime>?>((m) => m)
+          .catchError((Object e) {
         debugPrint('Calendar: season list unavailable ($e)');
         return null;
       }),
@@ -145,7 +139,8 @@ class CalendarCubit extends Cubit<CalendarState> {
           episode: e.episode,
           airingAt: e.airingAt,
           numEpisodes: _positive(season[e.malId]?.numEpisodes),
-          listStatus: season[e.malId]?.myListStatus?.status ?? statusOf(e.malId),
+          // The list cache follows the edits; the season's copy can be half an hour old.
+          listStatus: statusOf(e.malId) ?? season[e.malId]?.myListStatus?.status,
           relatedLinks: e.relatedLinks,
         ),
     ];

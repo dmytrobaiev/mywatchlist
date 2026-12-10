@@ -49,6 +49,7 @@ class _DownloadSettingsState extends State<DownloadSettings> {
     return Scaffold(
       appBar: AppBar(
         title: Text(S.current.Dls_Title),
+        centerTitle: true,
         elevation: 0,
       ),
       body: _loading
@@ -93,18 +94,7 @@ class _DownloadSettingsState extends State<DownloadSettings> {
                         children: [
                           Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.primaryContainer,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(
-                                  Icons.save_alt,
-                                  color: colorScheme.onPrimaryContainer,
-                                  size: 20,
-                                ),
-                              ),
+                              const Icon(Icons.save_alt),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
@@ -220,27 +210,12 @@ class _DownloadSettingsState extends State<DownloadSettings> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Card(
-      elevation: 0,
-      color: colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: colorScheme.outlineVariant,
-          width: 0.5,
-        ),
-      ),
+    return Material(
+      type: MaterialType.transparency,
       child: ListTile(
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: colorScheme.onPrimaryContainer, size: 20),
-        ),
+            const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        leading: Icon(icon),
         title: Text(title),
         subtitle: Text(
           subtitle,

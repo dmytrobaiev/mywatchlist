@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show ValueListenable, debugPrint, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mywatchlist/services/app_shortcuts/app_shortcuts.dart';
 import 'package:mywatchlist/services/startup/launch_sync.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType, Constants;
 import 'package:mywatchlist/apps/anilist/anilist_app.dart';
@@ -70,6 +71,10 @@ class HomeShell extends InheritedWidget {
   final ValueChanged<int> selectTab;
 
   const HomeShell({super.key, required this.openSidebar, required this.selectTab, required super.child});
+
+  /// The tab switch of the home shell on screen, for routes opened from outside it (an app
+  /// icon shortcut, #421); null when no shell is up.
+  static ValueChanged<int>? selectActive;
 
   static HomeShell? maybeOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<HomeShell>();
@@ -210,9 +215,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   late int _pageIndex;
 
-  /// Tabs already built for [_pagesFor] (only used when pages are kept in memory).
-  final Map<int, Widget> _pages = {};
-  AccountType? _pagesFor;
 
   /// The tracker whose app is on screen; another selected tracker first shows
   /// [TrackerSwitchScreen] for [switchDelay], then its own app on its home.
@@ -232,6 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
         .clamp(0, HomeTab.count - 1);
     UserManager.instance.addListener(_onUsersChanged);
     MalApi.sessionExpired.addListener(_onUsersChanged);
+    HomeShell.selectActive = _selectTab;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -284,6 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    if (HomeShell.selectActive == _selectTab) HomeShell.selectActive = null;
     UserManager.instance.removeListener(_onUsersChanged);
     MalApi.sessionExpired.removeListener(_onUsersChanged);
     _switching?.cancel();
@@ -379,6 +383,10 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _pageIndex = HomeTab.home);
   }
 
+  void _selectTab(int index) {
+    if (mounted && index >= 0 && index < HomeTab.count) _onTabSelected(index);
+  }
+
   void _onTabSelected(int index) {
     if (index == _pageIndex) return;
     setState(() => _pageIndex = index);
@@ -398,6 +406,9 @@ class _HomeScreenState extends State<HomeScreen> {
           return const AppStartupLoader();
         }
         _redirectingToLogin = false;
+        // The app icon shortcuts follow the tracker's app (and the language: a language
+        // change rebuilds the whole tree).
+        unawaited(AppShortcuts.instance.sync(tracker));
         // Another account is another app: a short loading screen, then that tracker's app on
         // its home (never the tab the previous one was on).
         if (_shownTracker != null && _shownTracker != tracker) {
@@ -428,31 +439,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildShell(BuildContext context, AccountType tracker) {
-    final keepInMemory = context.select<PreferencesBloc, bool>(
-        (bloc) => bloc.state.general.keepPagesInMemory);
-    if (_pagesFor != tracker || !keepInMemory) {
-      _pages.clear();
-      _pagesFor = tracker;
-    }
-
-    final Widget body;
-    if (keepInMemory) {
-      // Tabs are built the first time they are opened, then kept alive.
-      _pages.putIfAbsent(_pageIndex, () => _createTab(tracker, _pageIndex));
-      body = IndexedStack(
-        index: _pageIndex,
-        children: [
-          for (var i = 0; i < HomeTab.count; i++)
-            _pages[i] ?? const SizedBox.shrink(),
-        ],
-      );
-    } else {
-      // Only the current tab exists, so the other tabs fire no request (DAL behaviour).
-      body = KeyedSubtree(
-        key: ValueKey((tracker, _pageIndex)),
-        child: _createTab(tracker, _pageIndex),
-      );
-    }
+    // Only the current tab exists, so the other tabs fire no request. A tab opened again
+    // shows what the session kept (NavigationMemory) instead of reading it again.
+    final body = KeyedSubtree(
+      key: ValueKey((tracker, _pageIndex)),
+      child: _createTab(tracker, _pageIndex),
+    );
 
     return HomeShell(
       openSidebar: () => _scaffoldKey.currentState?.openEndDrawer(),
