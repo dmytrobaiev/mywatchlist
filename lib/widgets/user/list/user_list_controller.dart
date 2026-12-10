@@ -4,6 +4,7 @@ import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
+import 'package:mywatchlist/widgets/user/list/list_session.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 
 /// Entries of one status tab of one list (anime or manga), with paging.
@@ -26,12 +27,14 @@ class UserListTabController extends ChangeNotifier {
     String query = '',
     this.pageSize = 300,
     ListStatusCache? cache,
+    this.session,
     DateTime Function()? clock,
   })  : _settings = settings,
         _query = query,
         _cache = cache ?? ListStatusCache.instance,
         _clock = clock ?? DateTime.now {
     DubInfo.instance.addListener(_onDubChanged);
+    session?.follow(_cache);
   }
 
   final UserListAdapter adapter;
@@ -40,6 +43,9 @@ class UserListTabController extends ChangeNotifier {
   /// Null = every status ("All" tab).
   final ListEntryStatus? status;
   final int pageSize;
+
+  /// Keeps what the tab loaded for the session (null: every opening reads the tracker).
+  final ListSession? session;
   final ListStatusCache _cache;
   final DateTime Function() _clock;
 
@@ -96,36 +102,86 @@ class UserListTabController extends ChangeNotifier {
     if (!_started || _pendingReload) {
       _started = true;
       _pendingReload = false;
-      refresh();
+      if (!_restore()) refresh();
     }
   }
 
-  /// Reloads from the first page.
-  Future<void> refresh() async {
+  /// Key of this tab in the [session]: a paged tab depends on the tracker's sort, a whole
+  /// list does not (it is sorted and filtered here).
+  String get _sessionKey => [
+        adapter.tracker.name,
+        adapter.owner ?? '',
+        category,
+        status?.name ?? 'all',
+        isPaged ? 'paged:$_apiSort' : 'whole',
+      ].join('|');
+
+  DateTime? _loadedAt;
+
+  /// Shows what the session kept for the tab, then checks the tracker in the background when
+  /// it is older than [ListSession.freshFor]. False when there is nothing to show.
+  bool _restore() {
+    final kept = session?.read(_sessionKey);
+    if (kept == null) return false;
+    _raw = kept.entries;
+    _hasMore = kept.hasMore;
+    _loadedAt = kept.loadedAt;
+    _error = null;
+    _recompute();
+    _notify();
+    if (!session!.isFresh(kept, _clock())) refresh(quiet: true);
+    return true;
+  }
+
+  void _keep() {
+    final s = session;
+    // A whole list half loaded is not kept: it would come back without its end.
+    if (s == null || _error != null || _loadedAt == null || (!isPaged && _hasMore)) return;
+    s.write(_sessionKey, entries: _raw, hasMore: _hasMore, loadedAt: _loadedAt!);
+  }
+
+  /// Reloads from the first page. [quiet]: the entries stay on screen while it loads, a
+  /// failure keeps them, and a paged tab keeps the pages already loaded after the new first one.
+  Future<void> refresh({bool quiet = false}) async {
     _started = true;
     _pendingReload = false;
     final gen = ++_generation;
-    _loading = true;
-    _error = null;
-    _moreError = null;
-    _notify();
+    final before = _raw;
+    final hadMore = _hasMore;
+    _loading = !quiet;
+    if (!quiet) {
+      _error = null;
+      _moreError = null;
+      _notify();
+    }
     try {
       if (isPaged) {
         final page = await adapter.fetch(
             category: category, status: status, offset: 0, limit: pageSize, apiSort: _apiSort);
         if (gen != _generation) return;
-        _raw = List.unmodifiable(page.entries);
-        _hasMore = page.hasMore && page.entries.isNotEmpty;
+        final more = page.hasMore && page.entries.isNotEmpty;
+        if (quiet && before.length > page.entries.length && more) {
+          final fresh = {for (final e in page.entries) e.id};
+          _raw = List.unmodifiable([...page.entries, ...before.where((e) => !fresh.contains(e.id))]);
+          _hasMore = hadMore;
+        } else {
+          _raw = List.unmodifiable(page.entries);
+          _hasMore = more;
+        }
       } else {
-        await _loadAll(gen);
+        await _loadAll(gen, quiet: quiet);
         if (gen != _generation) return;
       }
+      _error = null;
+      _loadedAt = _clock();
       _writeCache();
     } catch (e) {
       if (gen != _generation) return;
-      _error = e;
-      _raw = const [];
-      _hasMore = true;
+      if (!quiet) {
+        _error = e;
+        _raw = const [];
+        _hasMore = true;
+      }
     } finally {
       if (gen == _generation) {
         _loading = false;
@@ -135,7 +191,7 @@ class UserListTabController extends ChangeNotifier {
     }
   }
 
-  Future<void> _loadAll(int gen) async {
+  Future<void> _loadAll(int gen, {bool quiet = false}) async {
     final all = <ListEntryView>[];
     var offset = 0;
     while (true) {
@@ -150,6 +206,8 @@ class UserListTabController extends ChangeNotifier {
       all.addAll(page.entries);
       offset += page.entries.length;
       if (!page.hasMore || page.entries.isEmpty) break;
+      // A quiet reload keeps the whole list on screen until the new one is complete.
+      if (quiet) continue;
       // Show what is there while the next pages come.
       _raw = List.unmodifiable(all);
       _hasMore = true;
@@ -265,6 +323,7 @@ class UserListTabController extends ChangeNotifier {
         ? List.unmodifiable(filtered)
         : List.unmodifiable(
             sortEntries(filtered, _settings.sortKey, _settings.direction, now: _clock()));
+    if (!_loading) _keep();
   }
 
   void _writeCache({List<ListEntryView>? page}) {

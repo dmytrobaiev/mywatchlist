@@ -18,6 +18,7 @@ import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
 import 'package:mywatchlist/widgets/user/list/list_view_store.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
+import 'package:mywatchlist/widgets/user/list/list_session.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_controller.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart';
 
@@ -37,6 +38,10 @@ class UserListView extends StatefulWidget {
   final ListViewStore store;
   final ListStatusCache? cache;
 
+  /// Keeps the loaded tabs for the session ([ListSession.instance] on the user's own list
+  /// pages); null loads them on every opening.
+  final ListSession? session;
+
   /// The categories the tracker has, in switch order. With a single one (Simkl has no manga)
   /// the Anime/Manga switch is not built: [titleBuilder] receives an empty widget and the list
   /// always opens on that category, whatever the "default category" preference says.
@@ -55,6 +60,7 @@ class UserListView extends StatefulWidget {
     required this.titleBuilder,
     this.store = const ListViewStore(),
     this.cache,
+    this.session,
     this.categories = const ['anime', 'manga'],
     this.categoryLabel,
     this.showToolbar = true,
@@ -210,14 +216,25 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
         settings: _settings[category] ?? ListViewStore.defaults(category),
         query: _search.text,
         cache: _cache,
+        session: widget.session,
       ),
     );
   }
 
+  String _countsKey(String category) => '${_adapter.tracker.name}|${_adapter.owner ?? ''}|$category';
+
   Future<void> _loadCounts(String category) async {
     if (!_countsAsked.add(category)) return;
+    final session = widget.session;
+    session?.follow(_cache);
+    final kept = session?.counts(_countsKey(category), DateTime.now());
+    if (kept != null) {
+      setState(() => _counts[category] = kept);
+      return;
+    }
     final counts = await _adapter.statusCounts(category);
     if (!mounted) return;
+    if (counts != null) session?.writeCounts(_countsKey(category), counts, DateTime.now(), loaded: true);
     setState(() => _counts[category] = counts);
   }
 
@@ -352,9 +369,6 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   void _applyChange(ListEntryView entry, {ListEntryView? old}) {
     final category = entry.category;
-    for (final c in (_controllers[category] ?? const {}).values) {
-      c.applyChange(entry);
-    }
     final status = entry.status;
     if (status != null) {
       _cache.put(
@@ -367,14 +381,18 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
         tracker: _adapter.tracker,
       );
     }
+    // After the cache: the snapshots the tabs keep then already count this edit.
+    for (final c in (_controllers[category] ?? const {}).values) {
+      c.applyChange(entry);
+    }
     _moveCount(category, old?.status, status);
   }
 
   void _removeEverywhere(ListEntryView entry) {
+    _cache.remove(entry.id, category: entry.category, tracker: _adapter.tracker);
     for (final c in (_controllers[entry.category] ?? const {}).values) {
       c.removeEntry(entry.id);
     }
-    _cache.remove(entry.id, category: entry.category, tracker: _adapter.tracker);
     _moveCount(entry.category, entry.status, null);
   }
 
@@ -384,6 +402,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     final next = {...counts};
     if (from != null && (next[from] ?? 0) > 0) next[from] = next[from]! - 1;
     if (to != null) next[to] = (next[to] ?? 0) + 1;
+    widget.session?.writeCounts(_countsKey(category), next, DateTime.now(), loaded: false);
     setState(() => _counts[category] = next);
   }
 

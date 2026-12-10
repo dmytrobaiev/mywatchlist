@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/user/list/list_session.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/accounts/provider/account_manager_singleton.dart';
@@ -46,7 +47,11 @@ class _MalUserPageState extends State<MalUserPage> {
       body: ListenableBuilder(
         listenable: UserMalV2.instance,
         builder: (context, _) => _signedIn
-            ? UserListView(adapter: _adapter, titleBuilder: _title)
+            ? UserListView(
+                session: ListSession.instance,
+                adapter: _adapter,
+                titleBuilder: _title,
+              )
             : _SignInPrompt(title: _title(context, const SizedBox.shrink())),
       ),
     );

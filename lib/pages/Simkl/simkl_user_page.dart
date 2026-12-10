@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/user/list/list_session.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
@@ -54,6 +55,7 @@ class _SimklUserPageState extends State<SimklUserPage> {
         listenable: UserSimklV2.instance,
         builder: (context, _) => simklSignedIn
             ? UserListView(
+                session: ListSession.instance,
                 adapter: _adapter,
                 titleBuilder: _title,
                 categories: widget.kind == null ? categories : [widget.kind!.category],

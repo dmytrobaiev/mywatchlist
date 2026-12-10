@@ -32,6 +32,9 @@ EdgeInsets listGridPadding(DisplaySubType subType, {double top = 0}) {
   return EdgeInsets.fromLTRB(edge, top, edge, 0);
 }
 
+/// Cards from the end at which the next page of a paged tab is asked.
+const int _nextPageAhead = 30;
+
 /// Fixed-extent grid delegate: every cell is [ListDisplay.gridHeight] tall,
 /// with DailyAL's gaps between columns and rows.
 SliverGridDelegateWithFixedCrossAxisCount listGridDelegate(ListDisplay display) {
@@ -148,6 +151,18 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
     final selection = widget.selection;
     Widget pickable(ListEntryView e, Widget card) =>
         selection == null ? card : SelectableEntry(selection: selection, id: e.id, child: card);
+    // The next page is asked when the cards near the end are built. The footer cannot ask
+    // it: a box sliver is built even far below the screen, which loaded every page at once.
+    final askFrom = entries.length - _nextPageAhead;
+    var asked = false;
+    Widget near(int i, Widget card) {
+      if (!asked && i >= askFrom && c.isPaged && c.hasMore && !c.isLoadingMore) {
+        asked = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) => c.loadMore());
+      }
+      return card;
+    }
+
     final Widget list;
     if (display.isGrid) {
       list = SliverPadding(
@@ -155,7 +170,7 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
         sliver: SliverGrid.builder(
           gridDelegate: listGridDelegate(display),
           itemCount: entries.length,
-          itemBuilder: (context, i) => pickable(
+          itemBuilder: (context, i) => near(i, pickable(
             entries[i],
             EntryGridCard(
               key: ValueKey(entries[i].id),
@@ -165,7 +180,7 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
               style: widget.style,
               now: now,
             ),
-          ),
+          )),
         ),
       );
     } else {
@@ -177,7 +192,7 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
         itemExtent:
             profile != null ? profile.height + 8 : listRowExtent(subType, scale: widget.style.scale),
         itemCount: entries.length,
-        itemBuilder: (context, i) => pickable(entries[i], profile != null
+        itemBuilder: (context, i) => near(i, pickable(entries[i], profile != null
             ? CustomEntryCard(
                 key: ValueKey(entries[i].id),
                 props: profile,
@@ -194,7 +209,7 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
                 style: widget.style,
                 now: now,
                 locale: locale,
-              )),
+              ))),
       );
     }
     return RefreshIndicator(
@@ -236,9 +251,6 @@ class _Footer extends StatelessWidget {
       );
     }
     if (c.hasMore) {
-      if (c.isPaged && !c.isLoadingMore) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => c.loadMore());
-      }
       return const Padding(
         padding: EdgeInsets.all(20),
         child: Center(
