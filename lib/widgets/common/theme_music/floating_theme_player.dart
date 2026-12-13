@@ -67,9 +67,30 @@ class _FloatingThemePlayerState extends State<FloatingThemePlayer> {
     return Offset(x, y);
   }
 
+  /// Whether dragging the bar to [at] moves its center outside the top or bottom
+  /// edge of the screen.
+  static bool _inDismissZone(Offset at, Size size, EdgeInsets padding) {
+    final centerY = at.dy + FloatingThemePlayer.barHeight / 2;
+    return centerY < 0 || centerY > size.height;
+  }
+
+  /// Whether releasing the bar at [at] should close/stop the player.
+  static bool _shouldDismiss(
+      Offset at, Size size, EdgeInsets padding, DragEndDetails details) {
+    return _inDismissZone(at, size, padding);
+  }
+
   void _dragEnd(Size size, EdgeInsets padding, DragEndDetails details) {
     final at = _drag;
     if (at == null) return;
+    if (_shouldDismiss(at, size, padding, details)) {
+      setState(() {
+        _drag = null;
+        _expanded = false;
+      });
+      ThemePlayer.instance.stop();
+      return;
+    }
     // Where the bar is heading: its centre plus a little of the fling.
     final centre = at +
         const Offset(FloatingThemePlayer.barWidth / 2, FloatingThemePlayer.barHeight / 2) +
@@ -105,6 +126,7 @@ class _FloatingThemePlayerState extends State<FloatingThemePlayer> {
         final padding = media.padding;
         final visible = track != null && !player.videoOpen.value;
         final origin = _drag ?? _origin(corner, size, padding);
+        final dismissing = _drag != null && _inDismissZone(origin, size, padding);
         final left = _drag == null
             ? _left(corner)
             : origin.dx + FloatingThemePlayer.barWidth / 2 < size.width / 2;
@@ -156,12 +178,12 @@ class _FloatingThemePlayerState extends State<FloatingThemePlayer> {
               child: IgnorePointer(
                 ignoring: !visible,
                 child: AnimatedScale(
-                  scale: visible ? 1 : .85,
+                  scale: !visible ? .85 : (dismissing ? .9 : 1),
                   duration: _duration,
                   curve: _ease,
                   alignment: left ? Alignment.centerLeft : Alignment.centerRight,
                   child: AnimatedOpacity(
-                    opacity: visible ? 1 : 0,
+                    opacity: !visible ? 0 : (dismissing ? .45 : 1),
                     duration: const Duration(milliseconds: 180),
                     child: GestureDetector(
                       onPanStart: (_) => setState(() {

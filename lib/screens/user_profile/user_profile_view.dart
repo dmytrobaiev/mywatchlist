@@ -312,7 +312,7 @@ class _ProfileBodyState extends State<_ProfileBody> with SingleTickerProviderSta
                 ),
               AppBarMenu(
                 onShare: _share,
-                onOpenInBrowser: () => openLink(context, data.profileUrl),
+                onOpenInBrowser: () => openInBrowser(context, data.profileUrl),
                 items: [
                   if (widget.isSelf)
                     AppBarMenuItem(

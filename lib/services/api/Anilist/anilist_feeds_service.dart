@@ -2,12 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_people_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
+import 'package:mywatchlist/user/user_anilist_v2.dart';
 
 /// A title AniList's daily trends put up: how many users moved it [trending] on the last
 /// day, and the episode that drove it (null when the day had no episode).
@@ -266,21 +269,36 @@ class AnilistFeedsService {
     AnilistGraphql? client,
     AnilistDiscoverService? discover,
     bool Function()? signedIn,
+    String Function()? userScope,
     String Function()? titleLang,
+    int maxCacheEntries = defaultMaxCacheEntries,
     DateTime Function()? clock,
   })  : _client = client,
         _discover = discover,
         _signedIn = signedIn,
+        _userScope = userScope,
         _titleLang = titleLang ?? (() => Preferences.general.preferredTitle.name),
-        _clock = clock ?? DateTime.now;
+        _maxCacheEntries = maxCacheEntries,
+        _clock = clock ?? DateTime.now {
+    _ensureRegistered();
+  }
+
+  static const int defaultMaxCacheEntries = 24;
 
   /// The service the AniList home and Explore use; tests replace it.
   static AnilistFeedsService instance = AnilistFeedsService();
 
+  static void _clearSingleton() => instance.clear();
+
+  static void _ensureRegistered() =>
+      SessionScopedCaches.register(AccountType.anilist, _clearSingleton);
+
   final AnilistGraphql? _client;
   final AnilistDiscoverService? _discover;
   final bool Function()? _signedIn;
+  final String Function()? _userScope;
   final String Function() _titleLang;
+  final int _maxCacheEntries;
   final DateTime Function() _clock;
 
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
@@ -289,11 +307,22 @@ class AnilistFeedsService {
   /// An AniList session can send `auth: true` reads now.
   bool get signedIn => _signedIn?.call() ?? discover.signedIn;
 
+  String _resolveUserScope() {
+    final custom = _userScope;
+    if (custom != null) return custom();
+    if (!signedIn) return 'anon';
+    return 'u:${(UserAnilistV2.instance.username ?? '').toLowerCase()}';
+  }
+
   final Map<String, ({AnilistFeed feed, DateTime at})> _kept = {};
   final Map<String, Future<AnilistFeed>> _loading = {};
+  int _epoch = 0;
 
   /// Forgets every kept feed (pull to refresh, account change).
-  void clear() => _kept.clear();
+  void clear() {
+    _epoch++;
+    _kept.clear();
+  }
 
   // ------------------------------------------------------------------ parts
 
@@ -463,11 +492,23 @@ class AnilistFeedsService {
     bool force = false,
   }) {
     final kept = _kept[key];
-    if (!force && kept != null && _clock().difference(kept.at) < maxAge) return Future.value(kept.feed);
+    if (!force && kept != null && _clock().difference(kept.at) < maxAge) {
+      _kept.remove(key);
+      _kept[key] = kept;
+      return Future.value(kept.feed);
+    }
     final running = _loading[key];
     if (running != null) return running;
+    final epoch = _epoch;
     final future = _fetch(parts, authParts).then((feed) {
-      _kept[key] = (feed: feed, at: _clock());
+      if (epoch == _epoch) {
+        _ensureRegistered();
+        _kept.remove(key);
+        _kept[key] = (feed: feed, at: _clock());
+        while (_kept.length > _maxCacheEntries) {
+          _kept.remove(_kept.keys.first);
+        }
+      }
       return feed;
     }).whenComplete(() {
       // A block body: `remove` returns this very future, which whenComplete would await.
@@ -503,6 +544,8 @@ class AnilistFeedsService {
     bool force = false,
   }) async {
     final adult = await discover.adultAllowed();
+    final user = _resolveUserScope();
+    final lang = _titleLang();
     final parts = <String, String>{
       for (var i = 0; i < rows.length; i++)
         AnilistHomeParts.row(i): mediaPart(rows[i].query, rows[i].count, adult: adult),
@@ -517,7 +560,7 @@ class AnilistFeedsService {
       if (following) AnilistHomeParts.following: followingPart(),
     };
     final key = [
-      'home', adult, signedIn, recommended, following, forum, birthdays,
+      'home', user, adult, lang, signedIn, recommended, following, forum, birthdays,
       for (final r in rows) r.key,
     ].join('|');
     return load(key, parts, authParts: authParts, maxAge: maxAge, force: force);
@@ -529,6 +572,8 @@ class AnilistFeedsService {
   /// request, kept ten minutes.
   Future<AnilistFeed> explore(String category, {bool force = false, int count = 15}) async {
     final adult = await discover.adultAllowed();
+    final user = _resolveUserScope();
+    final lang = _titleLang();
     final now = _clock();
     final manga = category == 'manga';
     final (season, year) = AnilistDiscoverService.seasonOf(now);
@@ -558,14 +603,16 @@ class AnilistFeedsService {
       AnilistExploreRows.topCharacters: peoplePart(staff: false),
       AnilistExploreRows.topStaff: peoplePart(staff: true),
     };
-    return load('explore|$category|$adult|$count|$year$season', parts, force: force);
+    return load('explore|$category|$user|$adult|$lang|$count|$year$season', parts, force: force);
   }
 
   /// The first page of every tab of [season] [year] in one request (aliases = tab names).
   Future<AnilistFeed> season(String season, int year, {bool force = false}) async {
     final adult = await discover.adultAllowed();
+    final user = _resolveUserScope();
+    final lang = _titleLang();
     return load(
-      'season|$season|$year|$adult',
+      'season|$season|$year|$user|$adult|$lang',
       {
         for (final tab in AnilistSeasonTab.values)
           tab.name: seasonPart(tab, season, year, adult: adult),

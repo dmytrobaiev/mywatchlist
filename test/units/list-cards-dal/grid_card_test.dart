@@ -107,7 +107,7 @@ void main() {
 
     expect(find.text('8.10'), findsOneWidget);
     expect(find.text('CW'), findsOneWidget);
-    expect(find.byIcon(Icons.edit), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
     final title = tester.widget<Text>(find.text('Frieren'));
     expect(title.maxLines, 1);
     // DailyAL shows the first three genres.

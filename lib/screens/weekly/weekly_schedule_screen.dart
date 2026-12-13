@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/explore/explore_widgets.dart' show SectionMessage;
 import 'package:mywatchlist/screens/seasonal/season_utils.dart';
@@ -227,7 +228,7 @@ class _DayList extends StatelessWidget {
     final locale = Localizations.localeOf(context).toString();
     final subType =
         display.subType == DisplaySubType.custom ? DisplaySubType.comfortable : display.subType;
-    return RefreshIndicator(
+    return LockedRefreshIndicator(
       onRefresh: onRefresh,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),

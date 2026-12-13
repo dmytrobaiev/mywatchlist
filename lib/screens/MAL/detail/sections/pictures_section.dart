@@ -5,10 +5,10 @@ import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
 
 /// Official pictures.
 DetailSection? picturesSection(DetailData data) {
-  final content = data.content;
-  if (content == null) return null;
+  final pictures = data.content?.pictures;
+  if (pictures == null || pictures.isEmpty) return null;
   return DetailSection(
     TabType.Pictures,
-    AnimePictures(pictures: content.pictures ?? const []),
+    AnimePictures(pictures: pictures),
   );
 }

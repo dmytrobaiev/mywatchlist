@@ -39,11 +39,16 @@ void main() {
   });
 
   group('constants helpers', () {
-    test('nullOrEmpty only accepts non-empty lists', () {
+    test('nullOrEmpty handles null, Strings, Iterables, and Maps', () {
       expect(nullOrEmpty(null), isTrue);
+      expect(nullOrEmpty(''), isTrue);
+      expect(nullOrEmpty('   '), isTrue);
+      expect(nullOrEmpty('text'), isFalse);
       expect(nullOrEmpty(<int>[]), isTrue);
-      expect(nullOrEmpty('text'), isTrue);
       expect(nullOrEmpty([1]), isFalse);
+      expect(nullOrEmpty(<String, int>{}), isTrue);
+      expect(nullOrEmpty({'a': 1}), isFalse);
+      expect(nullOrEmpty(42), isTrue);
     });
 
     test('formatText flattens every kind of line break', () {

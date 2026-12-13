@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType, getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_feeds_service.dart';
@@ -73,7 +74,7 @@ class _AnilistHomePageState extends State<AnilistHomePage> {
     final theme = Theme.of(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: RefreshIndicator(
+      body: LockedRefreshIndicator(
         onRefresh: _onRefresh,
         edgeOffset: widget.embedded ? 0 : kToolbarHeight + 60,
         child: CustomScrollView(

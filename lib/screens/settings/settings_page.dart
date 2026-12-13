@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType, showToast;
 import 'package:mywatchlist/services/frames/avatar_frames.dart';
 import 'package:mywatchlist/user/user_manager.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:mywatchlist/utils/web_launcher.dart' show launchWebView;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/user/user_preference.dart';
@@ -143,7 +143,7 @@ Future<void> openFrameStore({AvatarFrames? frames}) async {
     return;
   }
   final link = await (frames ?? AvatarFrames.instance).storeLink();
-  final opened = link != null && await launchUrl(link, mode: LaunchMode.externalApplication);
+  final opened = link != null && await launchWebView(link.toString(), external: true);
   if (!opened) showToast(S.current.Afr_Store_Error);
 }
 

@@ -100,7 +100,9 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
   /// Whether the signed-in user's list shows here: the setting is on and the profile is not
   /// theirs.
   bool _comparing(BuildContext context) {
-    final on = context.select<PreferencesBloc, bool>((b) => b.state.general.showMyListOnProfiles);
+    final on = context.select<PreferencesBloc?, bool>(
+      (b) => b?.state.general.showMyListOnProfiles ?? Preferences.general.showMyListOnProfiles,
+    );
     final me = UserMalV2.instance.username;
     return on && (me == null || me.toLowerCase() != widget.username.toLowerCase());
   }

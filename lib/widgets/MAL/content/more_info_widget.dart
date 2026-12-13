@@ -7,6 +7,8 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/character_screen.dart';
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart';
+import 'package:mywatchlist/screens/seasonal/season_utils.dart' show SeasonKey;
+import 'package:mywatchlist/screens/seasonal/seasonal_screen.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 
@@ -32,14 +34,14 @@ class MoreInfoWidget extends StatelessWidget {
   final bool isModal;
 
   const MoreInfoWidget({
-    Key? key,
+    super.key,
     this.anime,
     this.additionalTitles,
     this.html,
     required this.horizPadding,
     this.category = "anime",
     this.isModal = false,
-  }) : super(key: key);
+  });
 
   bool get _isManga => category == "manga";
 
@@ -86,7 +88,10 @@ class MoreInfoWidget extends StatelessWidget {
               : _LinkWrap([
                   _Link(
                     _seasonLabel(season.season, season.year),
-                    () => _open(context, GeneralSearchScreen.bySeason(seasonType, season.year)),
+                    () => _open(
+                      context,
+                      SeasonalScreen(initial: SeasonKey(seasonType, season.year)),
+                    ),
                   ),
                 ]),
         ),

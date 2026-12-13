@@ -14,8 +14,6 @@ enum BuildVariant {
 enum PlatformType {
   myanimelist,
   anilist,
-  kitsu,
-  simkl,
 }
 
 /// Feature flags that can be toggled remotely.
@@ -116,10 +114,13 @@ class PlatformMaintenances {
 
   PlatformMaintenances.fromJson(Map<String, dynamic>? json) {
     if (json == null) return;
-    platform = PlatformType.values.firstWhere(
-      (e) => e.name == json['platform'],
-      orElse: () => PlatformType.myanimelist,
-    );
+    final raw = json['platform']?.toString();
+    for (final value in PlatformType.values) {
+      if (value.name == raw) {
+        platform = value;
+        break;
+      }
+    }
     maintenance = json['maintenance'];
   }
 

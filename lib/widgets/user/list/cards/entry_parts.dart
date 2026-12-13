@@ -165,22 +165,84 @@ class EntryPill extends StatelessWidget {
   }
 }
 
-/// The entry's list status as a coloured pill.
+/// Standard status icon used across My List Quick Edit buttons, compact grid,
+/// and other-user list marks.
+IconData listStatusIcon(ListEntryStatus? status) => switch (status) {
+      ListEntryStatus.current => Icons.play_arrow_rounded,
+      ListEntryStatus.completed => Icons.check_rounded,
+      ListEntryStatus.planned => Icons.bookmark_rounded,
+      ListEntryStatus.onHold => Icons.pause_rounded,
+      ListEntryStatus.dropped => Icons.close_rounded,
+      null => Icons.add_rounded,
+    };
+
+/// The entry's list status as a coloured pill. When [includeRewatch] is true
+/// and the entry is completed with `timesRewatched > 0`, merges the replay
+/// counter (`Completed ↻ ×N`) into the same pill.
 class StatusPill extends StatelessWidget {
   final ListEntryView entry;
-  const StatusPill({super.key, required this.entry});
+  final bool includeRewatch;
+  const StatusPill({super.key, required this.entry, this.includeRewatch = false});
 
   @override
   Widget build(BuildContext context) {
     final status = entry.status;
     if (status == null) return const SizedBox.shrink();
-    return EntryPill(
-      label: entry.repeating
-          ? (entry.isAnime ? S.current.Edit_Rewatching : S.current.Edit_Rereading)
-          : ListEntryLookScope.of(context).statusLabel(status, isAnime: entry.isAnime),
-      icon: entry.repeating ? Icons.replay_rounded : null,
-      background: status.colors(context).container,
-      foreground: status.colors(context).onContainer,
+    final role = status.colors(context);
+    final label = entry.repeating
+        ? (entry.isAnime ? S.current.Edit_Rewatching : S.current.Edit_Rereading)
+        : ListEntryLookScope.of(context).statusLabel(status, isAnime: entry.isAnime);
+    final mergeRewatch = includeRewatch &&
+        !entry.repeating &&
+        status == ListEntryStatus.completed &&
+        entry.timesRewatched > 0;
+    if (!mergeRewatch) {
+      return EntryPill(
+        label: label,
+        icon: entry.repeating ? Icons.replay_rounded : null,
+        background: role.container,
+        foreground: role.onContainer,
+      );
+    }
+    final count = entry.timesRewatched;
+    final rewatchText = entry.isAnime
+        ? S.current.Ltf_Rewatched(count)
+        : S.current.Ltf_Reread(count);
+    final textStyle = TextStyle(
+      fontSize: 10.5,
+      height: 1.2,
+      fontWeight: FontWeight.w600,
+      color: role.onContainer,
+    );
+    return Semantics(
+      label: '$label, $rewatchText',
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: role.container,
+          borderRadius: const BorderRadius.all(Radius.circular(6)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textStyle,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.replay_rounded, size: 11, color: role.onContainer),
+              const SizedBox(width: 2),
+              Text('×$count', style: textStyle),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -572,8 +634,14 @@ double? progressRatio(ListEntryView e) {
   return (e.progress / e.total).clamp(0.0, 1.0);
 }
 
-/// Next episode of an airing anime: "Ep. 8 · Sat 23:30 · in 2 d 4 h".
-String? airingText(ListEntryView e, DateTime now, String locale) {
+/// Next episode of an airing anime: "Ep. 8 · Sat 23:30 · in 2 d 4 h",
+/// or "Sat 23:30 · in 2 d 4 h" when [includeEpisode] is false.
+String? airingText(
+  ListEntryView e,
+  DateTime now,
+  String locale, {
+  bool includeEpisode = true,
+}) {
   final next = e.upcomingAiring(now);
   if (next == null) return null;
   final shown = _inTimezone(next, now);
@@ -586,7 +654,7 @@ String? airingText(ListEntryView e, DateTime now, String locale) {
           ? S.current.UserList_In_Hours_Minutes(wait.inHours, wait.inMinutes % 60)
           : S.current.UserList_In_Minutes(wait.inMinutes < 1 ? 1 : wait.inMinutes);
   final episode = released == null ? null : released + 1;
-  final head = episode != null && (e.total <= 0 || episode <= e.total)
+  final head = includeEpisode && episode != null && (e.total <= 0 || episode <= e.total)
       ? '${S.current.UserList_Episode_Short(episode)} · '
       : '';
   return '$head$when · $countdown';
@@ -634,6 +702,9 @@ class EntryStepper extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final onStep = actions.onStep;
     final canStep = onStep != null && actions.canStep(entry);
+    final hidePlusForNotAiring =
+        entry.releaseState == ReleaseState.notYetReleased && entry.total == 0;
+    final showPlus = canStep && !hidePlusForNotAiring;
     final atEnd = entry.total > 0 && entry.progress >= entry.total;
     return ValueListenableBuilder<Set<int>>(
       valueListenable: actions.busy,
@@ -652,7 +723,7 @@ class EntryStepper extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (canStep && !compact)
+                if (showPlus && !compact)
                   _StepButton(
                     icon: Icons.remove_rounded,
                     tooltip: S.current.UserList_Minus_One,
@@ -671,11 +742,11 @@ class EntryStepper extends StatelessWidget {
                                       strokeWidth: 2, color: foreground))),
                         )
                       : _StepButton(
-                          icon: Icons.edit_rounded,
+                          icon: listStatusIcon(entry.status),
                           tooltip: S.current.UserList_Edit_Entry,
                           onPressed: () => actions.onEdit!(entry),
                         ),
-                if (canStep)
+                if (showPlus)
                   _StepButton(
                     icon: Icons.add_rounded,
                     tooltip: S.current.UserList_Plus_One,

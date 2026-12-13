@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/widgets/user/list/bulk/list_bulk.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
-import 'package:mywatchlist/widgets/user/list/cards/custom_entry_card.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
+import 'package:mywatchlist/widgets/user/list/plan_to_watch_picker.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_controller.dart';
 
@@ -53,9 +53,6 @@ class UserListTab extends StatefulWidget {
   final UserListTabController controller;
   final UserListAdapter adapter;
   final ListDisplay display;
-
-  /// Layout of [DisplaySubType.custom], null falls back to comfortable rows.
-  final ContentCardProps? cardProfile;
   final EntryActions actions;
   final EntryCardStyle style;
 
@@ -70,7 +67,6 @@ class UserListTab extends StatefulWidget {
     required this.controller,
     required this.adapter,
     required this.display,
-    required this.cardProfile,
     required this.actions,
     required this.style,
     this.onClearFilters,
@@ -184,41 +180,52 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
         ),
       );
     } else {
-      final profile = display.subType == DisplaySubType.custom ? widget.cardProfile : null;
-      final subType = display.subType == DisplaySubType.custom && profile == null
+      final subType = display.subType == DisplaySubType.custom
           ? DisplaySubType.comfortable
           : display.subType;
       list = SliverFixedExtentList.builder(
-        itemExtent:
-            profile != null ? profile.height + 8 : listRowExtent(subType, scale: widget.style.scale),
+        itemExtent: listRowExtent(subType, scale: widget.style.scale),
         itemCount: entries.length,
-        itemBuilder: (context, i) => near(i, pickable(entries[i], profile != null
-            ? CustomEntryCard(
-                key: ValueKey(entries[i].id),
-                props: profile,
-                entry: entries[i],
-                actions: widget.actions,
-                now: now,
-                locale: locale,
-              )
-            : EntryListTile(
-                key: ValueKey(entries[i].id),
-                entry: entries[i],
-                subType: subType,
-                actions: widget.actions,
-                style: widget.style,
-                now: now,
-                locale: locale,
-              ))),
+        itemBuilder: (context, i) => near(
+          i,
+          pickable(
+            entries[i],
+            EntryListTile(
+              key: ValueKey(entries[i].id),
+              entry: entries[i],
+              subType: subType,
+              actions: widget.actions,
+              style: widget.style,
+              now: now,
+              locale: locale,
+            ),
+          ),
+        ),
       );
     }
-    return RefreshIndicator(
+    final showPicker = c.status == ListEntryStatus.planned &&
+        entries.isNotEmpty &&
+        !(selection?.active ?? false);
+    return LockedRefreshIndicator(
       onRefresh: c.refresh,
       child: CustomScrollView(
         key: PageStorageKey('user-list-${c.category}-${c.status?.name ?? 'all'}'),
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           const SliverToBoxAdapter(child: SizedBox(height: 4)),
+          if (showPicker)
+            SliverToBoxAdapter(
+              child: PlanToWatchBanner(
+                entries: entries,
+                isAnime: c.category == 'anime',
+                onTap: () => showPickForMeSheet(
+                  context,
+                  entries: entries,
+                  isAnime: c.category == 'anime',
+                  onOpen: widget.actions.onOpen,
+                ),
+              ),
+            ),
           list,
           SliverToBoxAdapter(child: _Footer(controller: c)),
           // Room for the selection bar over the end of the list.
@@ -280,7 +287,7 @@ class _MessageView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return RefreshIndicator(
+    return LockedRefreshIndicator(
       onRefresh: onRefresh,
       child: LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(

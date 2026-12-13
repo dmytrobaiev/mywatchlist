@@ -20,12 +20,12 @@ Widget _app(Widget child, {Locale locale = const Locale('en')}) => MaterialApp(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('the chip row has the seven shortcuts and none is a no-op', (tester) async {
+  testWidgets('the chip row has the nine shortcuts and none is a no-op', (tester) async {
     await LanguageBloc.apply('en');
-    expect(homeChips(), hasLength(7));
+    expect(homeChips(), hasLength(9));
     await tester.pumpWidget(_app(const HomeChipsBar()));
     await tester.pumpAndSettle();
-    for (final label in ['Categories', 'Genres', 'Top Anime', 'Top Manga', 'Top Airing']) {
+    for (final label in ['Categories', 'Genres', 'Forums', 'Clubs', 'Top Anime']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
   });

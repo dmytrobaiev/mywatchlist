@@ -287,13 +287,10 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
 
   Widget _buildCharacterTile(AnimeCharacter char) {
     final voiceActors = char.voiceActors ?? [];
-    final hasMultipleVAs = voiceActors.length > 1;
-    final hasSingleVA = voiceActors.length == 1;
-
-    if (hasMultipleVAs) {
+    if (voiceActors.isNotEmpty) {
       return _buildCharacterAccordionTile(char);
     }
-    return _buildCharacterSimpleTile(char, hasSingleVA);
+    return _buildCharacterSimpleTile(char, false);
   }
 
   Widget _buildCharacterSimpleTile(AnimeCharacter char, bool hasSingleVA) {

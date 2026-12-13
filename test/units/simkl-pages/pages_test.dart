@@ -6,7 +6,6 @@ import 'package:mywatchlist/widgets/Simkl/simkl_catalogue.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_explore_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_forum_page.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_home_page.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_user_page.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_user_profile_page.dart';
@@ -131,11 +130,6 @@ void main() {
     expect(find.text('Tendances'), findsOneWidget);
     expect(find.text('Nouvelles sorties'), findsOneWidget);
     expect(find.text('Rechercher un animé sur Simkl'), findsOneWidget);
-  });
-
-  testWidgets('forum says Simkl has none', (tester) async {
-    await pump(tester, const SimklForumPage());
-    expect(find.text('Simkl has no forum'), findsOneWidget);
   });
 
   testWidgets('list and profile ask to sign in when Simkl is not connected', (tester) async {

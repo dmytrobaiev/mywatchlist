@@ -154,7 +154,7 @@ void main() {
     );
     expect(find.text('Promotional'), findsOneWidget);
     expect(find.text('Episodes'), findsNothing, reason: 'episode stills now live in Episodes');
-    expect(find.byType(VideoCard), findsOneWidget);
+    expect(find.text('PV 1'), findsOneWidget);
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
     expect(
         find.byWidgetPredicate(

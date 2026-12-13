@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/screens/studios/studio_screen.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:intl/intl.dart';
 import 'package:mwl_commons/mwl_commons.dart' show CompanyHtml;
 import 'package:mywatchlist/constants/constants.dart' show gotoPage;
@@ -149,7 +150,7 @@ class _StudiosScreenState extends State<StudiosScreen> {
           ),
         ),
       ),
-      body: RefreshIndicator(
+      body: LockedRefreshIndicator(
         onRefresh: () => _pager.start(_search.text),
         child: _buildBody(context),
       ),

@@ -94,7 +94,8 @@ void main() {
         ]),
       ),
     ));
-    expect(find.byIcon(Icons.person_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
     expect(find.text('8'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('8')), findsOneWidget);
     await tester.pump(const Duration(days: 2));

@@ -4,7 +4,40 @@ part of 'general_search_screen.dart';
 extension _SearchLogic on _GeneralSearchScreenState {
   void _onTextChanged() {
     final text = _searchController.text;
-    final special = text.startsWith('#');
+    final prev = _lastQueryText;
+    // Two-step backspace on an active `#...` special tag: `#favorite@manga`
+    // strips `@manga` first, and a second backspace clears `#favorite`.
+    final stepped = SpecialQuery.stepBackspace(
+      prev,
+      text,
+      wasSpecialTag: _specialQuery || _specialTagBackspace,
+    );
+    if (stepped != null) {
+      _lastQueryText = stepped;
+      _searchController.value = stepped.isEmpty
+          ? const TextEditingValue()
+          : TextEditingValue(
+              text: stepped,
+              selection: TextSelection.collapsed(offset: stepped.length),
+            );
+      final stillSpecial =
+          stepped.startsWith('#') && SpecialQuery.parse(stepped.substring(1)) != null;
+      _set(() {
+        _specialQuery = stillSpecial;
+        _specialTagBackspace = stepped.startsWith('#');
+        _filters = SearchFilters.empty;
+      });
+      if (_stage != SearchStage.notStarted) _resetResults();
+      _scheduleSuggestions(stepped);
+      return;
+    }
+    _lastQueryText = text;
+    final special = text.startsWith('#') && SpecialQuery.parse(text.substring(1)) != null;
+    if (special) {
+      _specialTagBackspace = true;
+    } else if (!text.startsWith('#')) {
+      _specialTagBackspace = false;
+    }
     if (special != _specialQuery) _set(() => _specialQuery = special);
     if (text.isEmpty && _stage != SearchStage.notStarted) {
       _resetResults();
@@ -23,10 +56,26 @@ extension _SearchLogic on _GeneralSearchScreenState {
   }
 
   /// Autocomplete: anime and manga titles for three letters or more, after a pause in typing,
-  /// only while no search is showing. An older answer never replaces a newer one.
+  /// only while no search is showing. When `showTagSuggestions` is enabled in Settings, also
+  /// suggests matching `#...` special tags while typing `#...`.
   void _scheduleSuggestions(String text) {
     _suggestTimer?.cancel();
     final query = text.trim();
+    if (_stage == SearchStage.notStarted &&
+        query.startsWith('#') &&
+        Preferences.general.showTagSuggestions) {
+      final specials = SpecialQuery.suggestions(query);
+      if (specials.isEmpty) {
+        if (_suggestions.value.isActive) _suggestions.value = SuggestionState.idle;
+      } else {
+        _suggestions.value = SuggestionState(
+          query: query,
+          category: _category,
+          specials: specials,
+        );
+      }
+      return;
+    }
     final category = _category == SearchCategory.manga ? SearchCategory.manga : SearchCategory.anime;
     final eligible = _stage == SearchStage.notStarted &&
         query.length >= 3 &&
@@ -50,16 +99,68 @@ extension _SearchLogic on _GeneralSearchScreenState {
     });
   }
 
-  Future<void> _runSearch(String raw) async {
-    final query = raw.trim();
-    if (query.isEmpty && _filters.isEmpty && !SearchCategory.isBrowsable(_category)) return;
+  ({String category, SearchFilters filters})? _presetForQuery(String query) {
+    if (!query.startsWith('#')) return null;
+    final special = SpecialQuery.parse(query.substring(1));
+    if (special is RankingQuery) {
+      return (category: special.category, filters: SearchFilters.forAnimeRanking(special.type));
+    }
+    if (special is MangaRankingQuery) {
+      return (category: SearchCategory.manga, filters: SearchFilters.forMangaRanking(special.type));
+    }
+    if (special is SeasonQuery) {
+      return (category: SearchCategory.anime, filters: SearchFilters.forSeason(special.season, special.year));
+    }
+    return null;
+  }
+
+  Future<void> _runSearch(String raw, {bool replace = false}) async {
+    var query = raw.trim();
+    if (query.startsWith('#')) {
+      final special = SpecialQuery.parse(query.substring(1));
+      if (special is SeasonQuery) {
+        _suggestTimer?.cancel();
+        _suggestToken++;
+        _suggestions.value = SuggestionState.idle;
+        _focusNode.unfocus();
+        _set(() => _showPanel = false);
+        final target = SeasonalScreen(
+          initial: SeasonKey(special.season, special.year),
+        );
+        if (replace) {
+          Navigator.of(context)
+              .pushReplacement(MaterialPageRoute(builder: (_) => target));
+        } else {
+          unawaited(AppRoutes.push(context, target));
+        }
+        return;
+      }
+    }
+    final preset = _presetForQuery(query);
+    var effectiveCategory = _category;
+    var effectiveFilters = _filters;
+    var requestQuery = query;
+    if (preset != null) {
+      // Keep `#...` in the bar as a named preset backed by native SearchFilters.
+      effectiveCategory = preset.category;
+      effectiveFilters = preset.filters;
+      requestQuery = '';
+      _set(() {
+        _specialQuery = true;
+        _category = preset.category;
+        _filters = preset.filters;
+      });
+    }
+    if (requestQuery.isEmpty && effectiveFilters.isEmpty && !SearchCategory.isBrowsable(effectiveCategory)) return;
     _suggestTimer?.cancel();
     _suggestToken++;
     _suggestions.value = SuggestionState.idle;
     _focusNode.unfocus();
-    if (query.isNotEmpty) _history.addQuery(query);
+    if (query.isNotEmpty && preset == null) {
+      unawaited(_history.addQuery(query).catchError((Object _) {}));
+    }
 
-    final request = SearchRequest(category: _category, query: query, filters: _filters);
+    final request = SearchRequest(category: effectiveCategory, query: requestQuery, filters: effectiveFilters);
     final token = ++_searchToken;
     _set(() {
       _showPanel = false;
@@ -92,18 +193,26 @@ extension _SearchLogic on _GeneralSearchScreenState {
   }
 
   void _setupTabs(SearchPage page) {
-    _tabController?.dispose();
+    final old = _tabController;
     _tabController = null;
     _allTabs = const [];
     final all = page.all;
-    if (page.category != SearchCategory.all || all == null) return;
-    final tabs = [
-      for (final entry in all.categories.entries)
-        if (entry.value.isNotEmpty) entry.key,
-    ];
-    if (tabs.isEmpty) return;
-    _allTabs = tabs;
-    _tabController = TabController(length: tabs.length, vsync: this);
+    if (page.category == SearchCategory.all && all != null) {
+      final tabs = [
+        for (final entry in all.categories.entries)
+          if (entry.value.isNotEmpty) entry.key,
+      ];
+      if (tabs.isNotEmpty) {
+        _allTabs = tabs;
+        _tabController = TabController(length: tabs.length, vsync: this);
+      }
+    }
+    if (old != null) {
+      if (old.indexIsChanging) {
+        old.animateTo(old.index, duration: Duration.zero);
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
   }
 
   bool get _canLoadMore {
@@ -141,8 +250,37 @@ extension _SearchLogic on _GeneralSearchScreenState {
       ..displaySubType = result.display.subType
       ..gridAxisCount = result.display.gridColumns
       ..gridHeight = result.display.gridHeight
+      ..saveHeightPerLayout = result.display.saveHeightPerLayout
+      ..gridHeights = Map.of(result.display.gridHeights)
       ..saveDisplaySettings();
+    final queryUnchanged =
+        result.category == _category && result.filters == _filters;
+    if (queryUnchanged && _stage == SearchStage.loaded) {
+      _set(() {
+        _display = result.display;
+        _showPanel = false;
+      });
+      return;
+    }
+    final currentText = _searchController.text.trim();
+    final currentPreset = _presetForQuery(currentText);
+    final special = currentText.startsWith('#')
+        ? SpecialQuery.parse(currentText.substring(1))
+        : null;
+    final keepSpecialPreset = (currentPreset != null &&
+            currentPreset.category == result.category &&
+            currentPreset.filters == result.filters) ||
+        (special is SuggestedQuery &&
+            special.category == result.category &&
+            result.filters.isEmpty);
+    final clearSpecial = currentText.startsWith('#') && !keepSpecialPreset;
+    if (clearSpecial) {
+      _lastQueryText = '';
+      _specialTagBackspace = false;
+      _searchController.clear();
+    }
     _set(() {
+      if (clearSpecial) _specialQuery = false;
       _category = result.category;
       _filters = result.filters;
       _display = result.display;
@@ -156,7 +294,33 @@ extension _SearchLogic on _GeneralSearchScreenState {
     }
   }
 
+  void _toggleDisplayLayout() {
+    final nextType = _display.isGrid ? DisplayType.list_vert : DisplayType.grid;
+    final next = _display.copyWith(type: nextType);
+    _history
+      ..displayType = next.type
+      ..saveDisplaySettings();
+    _set(() => _display = next);
+  }
+
+  void _selectCategoryQuick(String category) {
+    if (category == _category) return;
+    _set(() {
+      _category = category;
+      _filters = _filters.forCategory(category);
+      _specialQuery = false;
+    });
+    final text = _searchController.text;
+    if (text.trim().isNotEmpty || _filters.isNotEmpty || SearchCategory.isBrowsable(_category)) {
+      _runSearch(text);
+    } else {
+      _resetResults();
+    }
+  }
+
   void _clearAll() {
+    _lastQueryText = '';
+    _specialTagBackspace = false;
     _searchController.clear();
     _set(() {
       _filters = SearchFilters.empty;
@@ -197,5 +361,40 @@ extension _SearchLogic on _GeneralSearchScreenState {
     _searchController.text = query;
     _searchController.selection = TextSelection.collapsed(offset: query.length);
     _runSearch(query);
+  }
+
+  /// Inserts [query] into the search field without submitting so the user can
+  /// edit it first (e.g. long-pressing a tag suggestion).
+  void _fillFrom(String query) {
+    _lastQueryText = query;
+    _searchController.value = TextEditingValue(
+      text: query,
+      selection: TextSelection.collapsed(offset: query.length),
+    );
+    final isSpecial = query.startsWith('#') && SpecialQuery.parse(query.substring(1)) != null;
+    _set(() {
+      _specialQuery = isSpecial;
+      _specialTagBackspace = query.startsWith('#');
+    });
+    _focusNode.requestFocus();
+    _scheduleSuggestions(query);
+  }
+
+  /// Filters News / Featured results by tapping a tag chip on an [ArticleTile].
+  void _applyArticleTag(String rawTag, {required bool isNews}) {
+    final clean = rawTag.trim();
+    if (clean.isEmpty) return;
+    final lower = clean.toLowerCase();
+    if (lower == 'all' || lower == 'spoiler') return;
+    final options = isNews ? SearchOptions.newsTags() : SearchOptions.featuredTags();
+    var resolved = clean;
+    for (final opt in options) {
+      if (opt.value.toLowerCase() == lower || opt.label.toLowerCase() == lower) {
+        resolved = opt.value;
+        break;
+      }
+    }
+    _set(() => _filters = _filters.set(FilterKey.tag, resolved));
+    _runSearch(_searchController.text);
   }
 }

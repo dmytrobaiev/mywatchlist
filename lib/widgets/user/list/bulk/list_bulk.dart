@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
@@ -209,11 +211,15 @@ class _ActionButton extends StatelessWidget {
         ? FilledButton.styleFrom(backgroundColor: scheme.errorContainer, foregroundColor: scheme.onErrorContainer)
         : null;
     return FilledButton.tonalIcon(
-      style: style?.copyWith(padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10))) ??
-          const ButtonStyle(padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10))),
+      style: style?.copyWith(padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8))) ??
+          const ButtonStyle(padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8))),
       onPressed: action.onPressed,
       icon: Icon(action.icon, size: 18),
-      label: Text(action.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      label: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(action.label, maxLines: 1),
+      ),
     );
   }
 }
@@ -360,7 +366,9 @@ Future<BulkResult> runBulkWithProgress(
   final progress = ValueNotifier<int>(0);
   final navigator = Navigator.of(context, rootNavigator: true);
   final messenger = ScaffoldMessenger.maybeOf(context);
-  showDialog<void>(
+  var dialogOpen = true;
+  var disposed = false;
+  final dialogFuture = showDialog<void>(
     context: context,
     barrierDismissible: false,
     useRootNavigator: true,
@@ -382,14 +390,30 @@ Future<BulkResult> runBulkWithProgress(
       ),
     ),
   );
-  final result = await work((done) => progress.value = done);
-  navigator.pop();
-  progress.dispose();
+  unawaited(dialogFuture.whenComplete(() {
+    dialogOpen = false;
+    disposed = true;
+    progress.dispose();
+  }));
+  final BulkResult result;
+  try {
+    result = await work((done) {
+      if (!disposed) progress.value = done;
+    });
+  } finally {
+    if (dialogOpen && navigator.mounted) {
+      navigator.pop();
+    }
+  }
   final s = S.current;
-  messenger
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
-      content: Text(result.failed == 0 ? s.Bulk_Done(result.done) : s.Bulk_Partial(result.done, result.failed)),
-    ));
+  if (messenger != null && messenger.mounted) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(result.failed == 0
+            ? s.Bulk_Done(result.done)
+            : s.Bulk_Partial(result.done, result.failed)),
+      ));
+  }
   return result;
 }

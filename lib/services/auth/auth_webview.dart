@@ -66,6 +66,27 @@ class AuthWebView extends StatefulWidget {
     return result ?? const AuthWebViewResult.closed();
   }
 
+  /// Returns true only when [url] matches [redirectUri] on scheme, host, port,
+  /// empty userInfo, and normalized path (never prefix matching).
+  @visibleForTesting
+  static bool isRedirectMatch(String? url, String redirectUri) {
+    if (url == null || url.isEmpty) return false;
+    final candidate = Uri.tryParse(url);
+    final expected = Uri.tryParse(redirectUri);
+    if (candidate == null || expected == null) return false;
+    if (candidate.scheme.isEmpty || expected.scheme.isEmpty) return false;
+    if (candidate.userInfo.isNotEmpty) return false;
+    return candidate.scheme == expected.scheme &&
+        candidate.host == expected.host &&
+        candidate.port == expected.port &&
+        _normalizePath(candidate.path) == _normalizePath(expected.path);
+  }
+
+  static String _normalizePath(String path) {
+    if (path.isEmpty || path == '/') return '';
+    return path.endsWith('/') ? path.substring(0, path.length - 1) : path;
+  }
+
   @override
   State<AuthWebView> createState() => _AuthWebViewState();
 }
@@ -83,8 +104,17 @@ class _AuthWebViewState extends State<AuthWebView> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
-          onNavigationRequest: (request) =>
-              _maybeFinish(request.url) ? NavigationDecision.prevent : NavigationDecision.navigate,
+          onNavigationRequest: (request) {
+            if (!request.isMainFrame) {
+              return AuthWebView.isRedirectMatch(
+                      request.url, widget.redirectPrefix)
+                  ? NavigationDecision.prevent
+                  : NavigationDecision.navigate;
+            }
+            return _maybeFinish(request.url)
+                ? NavigationDecision.prevent
+                : NavigationDecision.navigate;
+          },
           onUrlChange: (change) => _maybeFinish(change.url),
           onPageStarted: (url) {
             if (_maybeFinish(url)) return;
@@ -93,8 +123,8 @@ class _AuthWebViewState extends State<AuthWebView> {
           onPageFinished: _maybeFinish,
           onProgress: (p) => _progress.value = p,
           onWebResourceError: (error) {
-            if (_maybeFinish(error.url)) return;
-            final mainFrame = error.isForMainFrame ?? true;
+            final mainFrame = error.isForMainFrame ?? false;
+            if (mainFrame && _maybeFinish(error.url)) return;
             if (mainFrame && mounted && !_done) setState(() => _failed = true);
           },
         ),
@@ -110,10 +140,10 @@ class _AuthWebViewState extends State<AuthWebView> {
 
   /// Ends the flow on the redirect; true when [url] was the redirect.
   bool _maybeFinish(String? url) {
-    if (url == null || !url.startsWith(widget.redirectPrefix)) return false;
+    if (!AuthWebView.isRedirectMatch(url, widget.redirectPrefix)) return false;
     if (_done) return true;
     _done = true;
-    final uri = Uri.parse(url);
+    final uri = Uri.parse(url!);
     final legacy = widget.onAuthCodeReceived;
     final code = uri.queryParameters['code'];
     if (legacy != null && code != null) legacy(code);

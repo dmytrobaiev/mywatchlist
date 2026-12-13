@@ -8,10 +8,10 @@ String resolveDetailTitle(DetailData data, TitleLang lang) {
   final main = content?.title ?? data.node?.title;
   if (lang == TitleLang.ro) return main ?? '?';
   final alt = content?.alternativeTitles;
-  if (alt == null) return '?';
+  if (alt == null) return main ?? '?';
   final localized = lang == TitleLang.en ? alt.en : alt.ja;
   if (localized == null || localized.isEmpty) {
-    return data.node?.title ?? content?.title ?? '?';
+    return main ?? '?';
   }
   return localized;
 }

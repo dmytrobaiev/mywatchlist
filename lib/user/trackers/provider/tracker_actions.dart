@@ -8,6 +8,7 @@ import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
 import 'package:mywatchlist/services/auth/simkl_auth_v2.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/base_user.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_login_dialog.dart';
@@ -91,6 +92,7 @@ abstract final class TrackerActions {
       case AccountType.none:
         return false;
     }
+    SessionScopedCaches.clearFor(tracker);
     bloc.add(RemoveAccountEvent(tracker));
     messenger
       ?..hideCurrentSnackBar()

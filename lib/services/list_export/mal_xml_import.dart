@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -27,51 +28,190 @@ class MalXmlDocument {
   bool get isEmpty => length == 0;
 }
 
-/// Reads MyAnimeList export XML. The format is flat, so it is read with patterns instead of
-/// an XML package.
+/// Reads MyAnimeList export XML with a CDATA-safe single-pass scanner.
 class MalXmlReader {
   const MalXmlReader._();
 
-  /// Text of an export file; gzip (`.xml.gz`, what MAL's own export gives) is unpacked.
+  /// Maximum uncompressed XML payload size accepted by [decodeBytes] (50 MB).
+  static const int maxDecodedBytes = 50 * 1024 * 1024;
+
+  /// Text of an export file; gzip (`.xml.gz`, what MAL's own export gives) is unpacked
+  /// with a strict 50 MB streaming cap to prevent gzip-bomb OOMs.
   static String decodeBytes(Uint8List bytes) {
-    final raw = bytes.length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b
-        ? gzip.decode(bytes)
-        : bytes;
+    final List<int> raw;
+    if (bytes.length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b) {
+      final out = _BoundedBytesSink(maxDecodedBytes);
+      final input = gzip.decoder.startChunkedConversion(out);
+      const chunkSize = 64 * 1024;
+      var failed = false;
+      try {
+        for (var offset = 0; offset < bytes.length; offset += chunkSize) {
+          final end = offset + chunkSize < bytes.length ? offset + chunkSize : bytes.length;
+          input.add(Uint8List.sublistView(bytes, offset, end));
+        }
+        input.close();
+      } catch (_) {
+        failed = true;
+        rethrow;
+      } finally {
+        if (failed) {
+          out.ignoreFurtherData = true;
+          try {
+            input.close();
+          } catch (_) {}
+        }
+      }
+      raw = out.takeBytes();
+    } else {
+      if (bytes.length > maxDecodedBytes) {
+        throw const FormatException('Export file exceeds 50 MB limit');
+      }
+      raw = bytes;
+    }
     return utf8.decode(raw, allowMalformed: true);
   }
 
   /// Parses [xml]; throws [FormatException] when it is not a MyAnimeList export.
   static MalXmlDocument parse(String xml) {
-    final text = xml.replaceAll(RegExp(r'<!--.*?-->', dotAll: true), '');
-    if (!text.contains('<myanimelist')) {
-      throw const FormatException('not a MyAnimeList export');
-    }
+    final anime = <MalXmlEntry>[];
+    final manga = <MalXmlEntry>[];
     var invalid = 0;
-    List<MalXmlEntry> blocks(String tag, bool isAnime) {
-      final result = <MalXmlEntry>[];
-      for (final m in RegExp('<$tag>(.*?)</$tag>', dotAll: true).allMatches(text)) {
-        final entry = _entry(m.group(1)!, isAnime);
-        entry == null ? invalid++ : result.add(entry);
+    var hasRoot = false;
+
+    String? entryKind;
+    Map<String, StringBuffer>? fields;
+    String? currentField;
+    StringBuffer? activeBuffer;
+
+    final len = xml.length;
+    var pos = 0;
+    while (pos < len) {
+      final lt = xml.indexOf('<', pos);
+      if (lt == -1) {
+        if (activeBuffer != null) {
+          activeBuffer.write(_entities(xml.substring(pos)));
+        }
+        break;
       }
-      return result;
+      if (lt > pos) {
+        if (activeBuffer != null) {
+          activeBuffer.write(_entities(xml.substring(pos, lt)));
+        }
+        pos = lt;
+      }
+
+      if (xml.startsWith('<![CDATA[', pos)) {
+        final end = xml.indexOf(']]>', pos + 9);
+        if (end == -1) {
+          activeBuffer?.write(xml.substring(pos + 9));
+          break;
+        }
+        activeBuffer?.write(xml.substring(pos + 9, end));
+        pos = end + 3;
+        continue;
+      }
+
+      if (xml.startsWith('<!--', pos)) {
+        final end = xml.indexOf('-->', pos + 4);
+        pos = end == -1 ? len : end + 3;
+        continue;
+      }
+
+      if (xml.startsWith('<?', pos)) {
+        final end = xml.indexOf('?>', pos + 2);
+        pos = end == -1 ? len : end + 2;
+        continue;
+      }
+
+      if (xml.startsWith('<!', pos)) {
+        final end = xml.indexOf('>', pos + 2);
+        pos = end == -1 ? len : end + 1;
+        continue;
+      }
+
+      if (xml.startsWith('</', pos)) {
+        final gt = xml.indexOf('>', pos + 2);
+        if (gt == -1) break;
+        final name = xml.substring(pos + 2, gt).trim();
+        pos = gt + 1;
+
+        if (currentField != null && name == currentField) {
+          currentField = null;
+          activeBuffer = null;
+        } else if (entryKind != null && name == entryKind) {
+          final isAnime = entryKind == 'anime';
+          final entry = _entryFromFields(fields!, isAnime);
+          if (entry == null) {
+            invalid++;
+          } else if (isAnime) {
+            anime.add(entry);
+          } else {
+            manga.add(entry);
+          }
+          entryKind = null;
+          fields = null;
+          currentField = null;
+          activeBuffer = null;
+        }
+        continue;
+      }
+
+      final gt = xml.indexOf('>', pos + 1);
+      if (gt == -1) break;
+      final inside = xml.substring(pos + 1, gt).trim();
+      pos = gt + 1;
+      if (inside.isEmpty) continue;
+
+      final selfClosing = inside.endsWith('/');
+      final header = selfClosing ? inside.substring(0, inside.length - 1).trim() : inside;
+      final name = _tagName(header);
+      if (name.isEmpty) continue;
+
+      if (name == 'myanimelist') {
+        hasRoot = true;
+      } else if (hasRoot && entryKind == null && (name == 'anime' || name == 'manga')) {
+        if (selfClosing) {
+          invalid++;
+        } else {
+          entryKind = name;
+          fields = <String, StringBuffer>{};
+        }
+      } else if (entryKind != null && currentField == null) {
+        if (selfClosing) {
+          fields!.putIfAbsent(name, StringBuffer.new);
+        } else {
+          currentField = name;
+          if (fields!.containsKey(name)) {
+            activeBuffer = null;
+          } else {
+            activeBuffer = fields[name] = StringBuffer();
+          }
+        }
+      }
     }
 
-    return MalXmlDocument(
-      anime: blocks('anime', true),
-      manga: blocks('manga', false),
-      invalid: invalid,
-    );
+    if (!hasRoot) {
+      throw const FormatException('not a MyAnimeList export');
+    }
+    return MalXmlDocument(anime: anime, manga: manga, invalid: invalid);
+  }
+
+  static String _tagName(String header) {
+    for (var i = 0; i < header.length; i++) {
+      final code = header.codeUnitAt(i);
+      if (code == 0x20 || code == 0x09 || code == 0x0A || code == 0x0D) {
+        return header.substring(0, i);
+      }
+    }
+    return header;
   }
 
   /// Same as [parse], off the UI isolate when the file is big.
   static Future<MalXmlDocument> parseAsync(String xml) =>
       xml.length > 200 * 1024 ? compute(parse, xml) : Future.value(parse(xml));
 
-  static MalXmlEntry? _entry(String block, bool isAnime) {
-    String? field(String name) {
-      final m = RegExp('<$name(?:\\s*/>|>(.*?)</$name>)', dotAll: true).firstMatch(block);
-      return m == null ? null : _text(m.group(1) ?? '');
-    }
+  static MalXmlEntry? _entryFromFields(Map<String, StringBuffer> fields, bool isAnime) {
+    String? field(String name) => fields[name]?.toString().trim();
 
     final id = int.tryParse(field(isAnime ? 'series_animedb_id' : 'manga_mangadb_id') ?? '') ?? 0;
     final status = statusOf(field('my_status'), isAnime: isAnime);
@@ -102,19 +242,6 @@ class MalXmlReader {
   }
 
   static bool _flag(String? v) => v == '1' || v?.toLowerCase() == 'true';
-
-  /// A node's text: CDATA taken verbatim, the rest with its entities decoded.
-  static String _text(String raw) {
-    final out = StringBuffer();
-    var last = 0;
-    for (final m in RegExp(r'<!\[CDATA\[(.*?)\]\]>', dotAll: true).allMatches(raw)) {
-      out.write(_entities(raw.substring(last, m.start)));
-      out.write(m.group(1));
-      last = m.end;
-    }
-    out.write(_entities(raw.substring(last)));
-    return out.toString().trim();
-  }
 
   static String _entities(String s) => s.replaceAllMapped(
         RegExp(r'&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);'),
@@ -271,6 +398,9 @@ class MalXmlImporter {
     );
   }
 
+  static MalXmlPage _parsePageInput((String, bool) input) =>
+      MalXmlExporter.parsePage(input.$1, isAnime: input.$2);
+
   /// Ids already in the signed-in user's list.
   Future<Set<int>> existingIds({required bool isAnime}) async {
     final ids = <int>{};
@@ -283,7 +413,10 @@ class MalXmlImporter {
         throw const MalSessionExpired();
       }
       if (response.statusCode != 200) throw MalXmlExportError(response.statusCode);
-      final page = MalXmlExporter.parsePage(response.body, isAnime: isAnime);
+      final input = (response.body, isAnime);
+      final page = response.body.length > 32 * 1024
+          ? await compute(_parsePageInput, input)
+          : _parsePageInput(input);
       ids.addAll(page.entries.map((e) => e.id));
       if (!page.hasNext || page.entries.isEmpty) break;
       offset += MalXmlExporter.pageSize;
@@ -291,13 +424,26 @@ class MalXmlImporter {
     return ids;
   }
 
-  static final RegExp _transient = RegExp(r'\b(429|5\d\d)\b');
+  static final RegExp _httpStatusPattern = RegExp(
+    r'(?:\bstatus(?:\s+code)?\s*[:=]|\bHTTP(?:/\d(?:\.\d)?)?)\s*(\d{3})\b',
+    caseSensitive: false,
+  );
 
-  bool _worthRetrying(Object e) =>
-      e is SocketException ||
-      e is TimeoutException ||
-      e is http.ClientException ||
-      _transient.hasMatch(e.toString());
+  static bool _isRetryableStatus(int code) => code == 429 || (code >= 500 && code < 600);
+
+  static int? _extractHttpStatusCode(Object e) {
+    if (e is MalXmlExportError) return e.statusCode;
+    final m = _httpStatusPattern.firstMatch(e.toString());
+    return m == null ? null : int.tryParse(m.group(1)!);
+  }
+
+  bool _worthRetrying(Object e) {
+    if (e is SocketException || e is TimeoutException || e is http.ClientException) {
+      return true;
+    }
+    final status = _extractHttpStatusCode(e);
+    return status != null && _isRetryableStatus(status);
+  }
 
   /// Imports [doc]. With [overwrite] false, titles already in the list are left alone.
   /// [onProgress] gets (done, total); [isCancelled] is polled between writes.
@@ -358,4 +504,26 @@ class MalXmlImporter {
       }
     }
   }
+}
+
+class _BoundedBytesSink implements Sink<List<int>> {
+  _BoundedBytesSink(this.maxBytes);
+
+  final int maxBytes;
+  final BytesBuilder _builder = BytesBuilder(copy: false);
+  bool ignoreFurtherData = false;
+
+  Uint8List takeBytes() => _builder.takeBytes();
+
+  @override
+  void add(List<int> data) {
+    if (ignoreFurtherData) return;
+    if (_builder.length + data.length > maxBytes) {
+      throw const FormatException('Export file exceeds 50 MB limit');
+    }
+    _builder.add(data);
+  }
+
+  @override
+  void close() {}
 }

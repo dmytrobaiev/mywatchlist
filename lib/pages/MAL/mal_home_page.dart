@@ -15,6 +15,7 @@ import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
 import 'package:mywatchlist/widgets/MAL/home/news_widget.dart';
 import 'package:mywatchlist/widgets/MAL/home/friends_activity_row.dart';
 import 'package:mywatchlist/widgets/MAL/home/section_header.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/widgets/common/slivers.dart';
 import 'package:mywatchlist/widgets/home/home_chips.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart';
@@ -33,6 +34,7 @@ class MalHomePage extends StatefulWidget {
 
 class _MalHomePageState extends State<MalHomePage> {
   late final ScrollController scrollController;
+  final RefreshLockController _refreshLock = RefreshLockController();
 
   /// Bumped by a pull to refresh: the sections that load on their own reload when it changes.
   int _refresh = 0;
@@ -103,11 +105,12 @@ class _MalHomePageState extends State<MalHomePage> {
 
   Future<void> _onRefresh() async {
     if (!mounted) return;
+    final requestsBloc = context.read<RequestsBloc>();
     HomeSectionCache.clear();
     context.read<HomePreferencesBloc>().add(LoadHomePreferencesEvent());
     setState(() => _refresh++);
     _loadData(forceUpdate: true);
-    await Future.delayed(const Duration(milliseconds: 800));
+    await requestsBloc.whenIdle();
   }
 
   @override
@@ -126,12 +129,17 @@ class _MalHomePageState extends State<MalHomePage> {
           backgroundColor: Colors.transparent,
           body: NestedScrollView(
             controller: scrollController,
+            physics: RefreshLockScrollPhysics(
+              controller: _refreshLock,
+              parent: const ClampingScrollPhysics(),
+            ),
             headerSliverBuilder: (_, __) => [
               SliverLayoutBuilder(
                 builder: (context, constraints) => _buildAppBar(constraints, theme),
               )
             ],
-            body: RefreshIndicator(
+            body: LockedRefreshIndicator(
+              controller: _refreshLock,
               onRefresh: _onRefresh,
               child: homePreferencesState.isLoading
                   ? loadingError()
@@ -153,7 +161,7 @@ class _MalHomePageState extends State<MalHomePage> {
       title: AppBarHome(
         transparent: !scrolled,
         backgroundColor: scrolled ? theme.appBarTheme.backgroundColor : Colors.transparent,
-        showAvatar: true,
+        showAvatar: false,
         showSettings: true,
       ),
       // Not empty: an empty list lets Flutter add its endDrawer button (☰) to the app bar.

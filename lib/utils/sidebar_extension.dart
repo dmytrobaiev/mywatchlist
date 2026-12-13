@@ -1,19 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/pages/side_bar.dart';
 
-/// Builds the app sidebar with extra entries, for a screen that needs its own shortcuts
-/// (they are listed after the "My space" group).
-class SidebarBuilder {
-  /// The sidebar with [menuItems] appended to its destinations.
-  static Widget buildWithItems({
-    required BuildContext context,
-    required List<SidebarMenuItem> menuItems,
-  }) {
-    return AppSidebar(extraItems: menuItems);
-  }
-}
-
-/// One extra destination of the sidebar.
+/// One extra destination item (legacy sidebar entry model still referenced by
+/// notification/message tile helpers).
 class SidebarMenuItem {
   final IconData icon;
   final String title;

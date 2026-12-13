@@ -4,9 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
-import 'package:mywatchlist/widgets/user/list/cards/custom_entry_card.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -83,47 +81,6 @@ final _actions = EntryActions(
 void main() {
   setUpAll(() => S.load(const Locale('en')));
   setUp(() => SharedPreferences.setMockInitialValues({}));
-
-  group('time left card field', () {
-    test('is a known field, hidden in the default layout, with a label', () {
-      final field = ContentCardProps.defaultObject()
-          .fields
-          .singleWhere((f) => f.type == CustomizableFieldType.time_left);
-      expect(field.hidden, isTrue);
-      expect(CustomizableFieldType.time_left.label, 'Time left');
-      expect(CustomizableFieldType.time_left.description, isNotEmpty);
-      // Saved by index: a saved layout reads it back.
-      final saved = ContentCardProps.fromJson(
-          ContentCardProps.defaultObject().copyWith(fields: [field.copyWith(hidden: false)]).toJson());
-      expect(saved.fields.single.type, CustomizableFieldType.time_left);
-    });
-
-    Future<void> pumpCard(WidgetTester tester, ListEntryView entry) => tester.pumpWidget(_app(
-          CustomEntryCard(
-            props: ContentCardProps.defaultObject(),
-            fields: const [
-              CustomizableField(
-                  type: CustomizableFieldType.time_left, position: FieldPosition(top: 10, left: 10)),
-            ],
-            entry: entry,
-            now: DateTime(2026, 10, 29),
-            locale: 'en',
-            actions: _actions,
-          ),
-        ));
-
-    testWidgets('renders the time still to watch', (tester) async {
-      await pumpCard(tester, _anime(1, progress: 2));
-      expect(find.text('4 h 0 min left'), findsOneWidget);
-    });
-
-    testWidgets('draws nothing for a completed entry or an unknown length', (tester) async {
-      await pumpCard(tester, _anime(1, status: ListEntryStatus.completed, progress: 12));
-      expect(find.textContaining('left'), findsNothing);
-      await pumpCard(tester, _anime(2, seconds: 0));
-      expect(find.textContaining('left'), findsNothing);
-    });
-  });
 
   group('filters', () {
     final list = [

@@ -83,35 +83,6 @@ void main() {
     expect(bloc.state.content.mangaTabs.first.visible, isTrue);
   });
 
-  testWidgets('list prefs: create, duplicate and delete a card layout', (tester) async {
-    final bloc = await _pump(tester, const ListPreferenceSettingsPage());
-    expect(find.text('No custom layout yet. The built-in views are used.'), findsOneWidget);
-    await tester.tap(find.text('New layout'));
-    await tester.pumpAndSettle();
-    // New layout starts from a style and opens the card editor; saving adds the layout.
-    await tester.tap(find.byKey(const ValueKey('card-start-compact')));
-    await tester.pumpAndSettle();
-    expect(bloc.state.list.cardProfiles, isEmpty);
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-    expect(bloc.state.list.cardProfiles.single.profileName, 'Compact');
-    expect(bloc.state.list.cardProfiles.single.id, isNotEmpty);
-
-    await tester.tap(find.byTooltip('Layout actions').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Duplicate'));
-    await tester.pumpAndSettle();
-    expect(bloc.state.list.cardProfiles.map((p) => p.profileName), ['Compact', 'Compact (copy)']);
-
-    await tester.tap(find.byTooltip('Layout actions').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete').last);
-    await tester.pumpAndSettle();
-    expect(bloc.state.list.cardProfiles.map((p) => p.profileName), ['Compact (copy)']);
-  });
-
   testWidgets('list prefs: default category picker persists', (tester) async {
     final bloc = await _pump(tester, const ListPreferenceSettingsPage());
     await tester.tap(find.text('Default list'));

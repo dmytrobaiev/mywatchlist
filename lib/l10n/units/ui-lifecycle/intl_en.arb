@@ -1,0 +1,7 @@
+{
+  "@@locale": "en",
+  "Edit_Clear_Dates_Web_Desc": "MyAnimeList's official API does not support clearing dates. Connect your MyAnimeList website session to clear dates.",
+  "Edit_Swipe_Hint_Expand": "Swipe up for more options",
+  "Edit_Swipe_Hint_Collapse": "Swipe down to collapse",
+  "Video_Replay": "Replay"
+}

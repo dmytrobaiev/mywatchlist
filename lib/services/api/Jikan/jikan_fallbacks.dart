@@ -21,7 +21,6 @@ import 'package:mywatchlist/services/api/Jikan/mal_news_page.dart';
 import 'package:mywatchlist/services/api/MAL/mal_forum_api.dart';
 import 'package:mywatchlist/services/api/MAL/web/friends_updates_api.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart' show ForumTopicsData;
-import 'package:mywatchlist/services/api/jikan_source.dart' show JikanSource;
 import 'package:mywatchlist/services/api/mwl_api.dart';
 
 /// Which source answered a [JikanFallbacks.race].
@@ -198,6 +197,19 @@ class JikanFallbacks {
   static Future<List<AnimeReview>> Function(int id, String category, int page)
       reviews = _mwlReviews;
 
+  /// Server-side sorted/filtered reviews of one title. Delegates to [reviews]
+  /// for the default unfiltered `mostvoted` query so existing test stubs on
+  /// [reviews] continue working transparently.
+  static Future<List<AnimeReview>> Function(
+    int id,
+    String category,
+    int page, {
+    String? sort,
+    String? filterCheck,
+    String? preliminary,
+    String? spoiler,
+  }) reviewsQuery = _mwlReviewsQuery;
+
   /// Forum topics of one title from MyAnimeList's forum page
   /// (`forum/?animeid=` / `mangaid=`).
   static Future<List<AnimeForum>> Function(int id, String category) forum =
@@ -220,17 +232,66 @@ class JikanFallbacks {
   static Future<updates.AnimeUserUpdatesResponse> Function(
       int id, String category, int page) userUpdates = _malUserUpdates;
 
+  /// Members' latest list updates via the backend `content/updates` route
+  /// (third source in the user-updates race to bypass per-device MAL rate limits).
+  static Future<updates.AnimeUserUpdatesResponse> Function(
+      int id, String category, int page) mwlUserUpdates = _mwlUserUpdates;
+
+  /// Lifetime of in-memory cached user-updates responses per title.
+  static const Duration userUpdatesCacheTtl = Duration(seconds: 60);
+  static final Map<String, _TimedValue<updates.AnimeUserUpdatesResponse>>
+      _userUpdatesCache = {};
+
+  /// Returns a fresh cached user-updates response for [id]/[category]/[page], or null.
+  static updates.AnimeUserUpdatesResponse? cachedUserUpdates(
+      int id, String category, int page) {
+    final key = '$category:$id:$page';
+    final entry = _userUpdatesCache[key];
+    if (entry == null) return null;
+    if (DateTime.now().isAfter(entry.expires)) {
+      _userUpdatesCache.remove(key);
+      return null;
+    }
+    return entry.value;
+  }
+
+  /// Stores a non-empty user-updates response in memory for [userUpdatesCacheTtl].
+  static void cacheUserUpdates(
+    int id,
+    String category,
+    int page,
+    updates.AnimeUserUpdatesResponse response,
+  ) {
+    if (response.data.isEmpty) return;
+    if (_userUpdatesCache.length >= 24) {
+      _userUpdatesCache.remove(_userUpdatesCache.keys.first);
+    }
+    _userUpdatesCache['$category:$id:$page'] = _TimedValue(
+      response,
+      DateTime.now().add(userUpdatesCacheTtl),
+    );
+  }
+
+  /// Clears cached fallback responses (e.g. when switching debug API source).
+  static void clearCache() {
+    _forumMemo.clear();
+    _userUpdatesCache.clear();
+  }
+
   /// Restores the real sources and timings (tests).
   @visibleForTesting
   static void reset() {
     news = MalNewsPage.fetch;
     userUpdates = _malUserUpdates;
+    mwlUserUpdates = _mwlUserUpdates;
     reviews = _mwlReviews;
+    reviewsQuery = _mwlReviewsQuery;
     forum = _malForum;
     characters = _mwlCharacters;
     headStart = const Duration(seconds: 3);
     budget = const Duration(seconds: 12);
     _forumMemo.clear();
+    _userUpdatesCache.clear();
   }
 
   /// Recent forum loads, so the forum section asking again right after a
@@ -247,12 +308,49 @@ class JikanFallbacks {
     return list.map(reviewFromHtml).toList();
   }
 
+  static Future<List<AnimeReview>> _mwlReviewsQuery(
+    int id,
+    String category,
+    int page, {
+    String? sort,
+    String? filterCheck,
+    String? preliminary,
+    String? spoiler,
+  }) async {
+    final isDefault = (sort == null || sort == 'mostvoted') &&
+        (filterCheck == null || filterCheck.isEmpty) &&
+        (preliminary == null || preliminary.isEmpty) &&
+        (spoiler == null || spoiler.isEmpty);
+    if (isDefault) return reviews(id, category, page);
+    final list = await MwlApi.i
+        .requireReviewList(
+          id: id,
+          category: category,
+          page: page,
+          sort: sort,
+          filterCheck: filterCheck,
+          preliminary: preliminary,
+          spoiler: spoiler,
+        )
+        .timeout(timeout);
+    return list.map(reviewFromHtml).toList();
+  }
+
   /// Page [page] of MAL's "Recently Updated By" table (all members), read on
   /// the phone (`?m=all`, no session needed).
   static Future<updates.AnimeUserUpdatesResponse> _malUserUpdates(
       int id, String category, int page) async {
     final html = await FriendsUpdatesApi()
         .fetchAll(category, id, page: page)
+        .timeout(timeout);
+    return userUpdatesFromHtml(html);
+  }
+
+  /// Page [page] of MAL's "Recently Updated By" table via the backend `content/updates` route.
+  static Future<updates.AnimeUserUpdatesResponse> _mwlUserUpdates(
+      int id, String category, int page) async {
+    final html = await MwlApi.i
+        .getContentUpdates(id, category, page: page)
         .timeout(timeout);
     return userUpdatesFromHtml(html);
   }
@@ -303,6 +401,13 @@ class _Memo<T> {
 
   bool isFresh(int currentGeneration) =>
       generation == currentGeneration && DateTime.now().isBefore(expires);
+}
+
+class _TimedValue<T> {
+  final T value;
+  final DateTime expires;
+
+  const _TimedValue(this.value, this.expires);
 }
 
 final DateFormat _malReviewDate = DateFormat('MMM d, yyyy', 'en_US');

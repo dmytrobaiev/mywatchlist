@@ -67,14 +67,17 @@ class AiringSchedule extends ChangeNotifier {
   AiringSchedule({
     AiringScheduleFetcher? fetcher,
     AiringNextFetcher? nextFetcher,
+    AiringScheduleFetcher? backupFetcher,
     this.ttl = const Duration(minutes: 30),
   })  : _fetch = fetcher ?? _defaultFetch,
-        _fetchNext = nextFetcher ?? _defaultFetchNext;
+        _fetchNext = nextFetcher ?? _defaultFetchNext,
+        _fetchBackup = backupFetcher ?? _defaultFetchBackup;
 
   static AiringSchedule instance = AiringSchedule();
 
   final AiringScheduleFetcher _fetch;
   final AiringNextFetcher _fetchNext;
+  final AiringScheduleFetcher _fetchBackup;
 
   /// Fallback answers per MAL id (an empty list: asked, no upcoming episode).
   final Map<int, List<AiringEpisode>> _fallback = {};
@@ -100,6 +103,9 @@ class AiringSchedule extends ChangeNotifier {
 
   static Future<List<LiveChartEpisode>> _defaultFetchNext(List<int> malIds) =>
       MwlApi.i.getNextEpisodes(malIds);
+
+  static Future<List<LiveChartEpisode>> _defaultFetchBackup({required bool fromCache}) =>
+      MwlApi.i.getAnimeSchedule(fromCache: fromCache);
 
   /// True once a schedule has been loaded at least once.
   bool get isLoaded => _loadedAt != null;
@@ -200,10 +206,24 @@ class AiringSchedule extends ChangeNotifier {
 
   Future<void> _load({required bool fromCache}) async {
     try {
-      final raw = await _fetch(fromCache: fromCache);
+      var raw = await _fetch(fromCache: fromCache);
+      if (raw.isEmpty) {
+        try {
+          raw = await _fetchBackup(fromCache: fromCache);
+        } catch (_) {}
+      }
       replace(raw);
       _error = null;
     } catch (e) {
+      try {
+        final backup = await _fetchBackup(fromCache: fromCache);
+        if (backup.isNotEmpty) {
+          replace(backup);
+          _error = null;
+          notifyListeners();
+          return;
+        }
+      } catch (_) {}
       _error = e;
     }
     notifyListeners();
@@ -246,8 +266,7 @@ class AiringSchedule extends ChangeNotifier {
     return null;
   }
 
-  /// Forgets everything (tests, sign-out).
-  @visibleForTesting
+  /// Forgets everything (NavigationMemory idle/sign-out, tests).
   void reset() {
     _byMalId.clear();
     _fallback.clear();

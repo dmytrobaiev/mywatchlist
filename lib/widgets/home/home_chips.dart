@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/pages/MAL/mal_forum_page.dart';
 import 'package:mywatchlist/screens/explore/explore_sections.dart' show RankingsScreen;
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
 import 'package:mywatchlist/screens/search/search_catalog.dart';
@@ -26,6 +27,10 @@ List<HomeChip> homeChips() {
     HomeChip(s.Hw_Chip_Categories,
         (context) => AppRoutes.push<void>(context, const RankingsScreen(isAnime: true))),
     HomeChip(s.Hw_Chip_Genres, showHomeGenres),
+    HomeChip(s.Fc_Tab_Forums,
+        (context) => AppRoutes.push<void>(context, const MalForumPage(initialTab: 0))),
+    HomeChip(s.Fc_Tab_Clubs,
+        (context) => AppRoutes.push<void>(context, const MalForumPage(initialTab: 1))),
     HomeChip(
         s.Hw_Chip_Top_Anime,
         (context) => AppRoutes.push<void>(

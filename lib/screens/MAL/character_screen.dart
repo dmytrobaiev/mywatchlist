@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/widgets/common/spoiler_text.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/cache/top_characters.dart';
@@ -13,7 +13,7 @@ import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/screens/MAL/voice_collage_screen.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/character_page.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -23,6 +23,7 @@ import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
+import 'package:mywatchlist/widgets/common/smooth_collapse.dart';
 import 'package:mywatchlist/widgets/common/translator.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
@@ -65,6 +66,7 @@ class _Profile {
   final String name;
   final String alternateName;
   final String about;
+  final String? websiteUrl;
   final int? favorites;
   final String? image;
   final List<_Section> sections;
@@ -80,6 +82,7 @@ class _Profile {
     required this.name,
     required this.alternateName,
     required this.about,
+    this.websiteUrl,
     required this.favorites,
     required this.image,
     required this.sections,
@@ -98,34 +101,70 @@ class _Profile {
 Map<String, dynamic>? _map(Object? v) =>
     v is Map ? v.cast<String, dynamic>() : null;
 
-String? _jpg(Object? images) {
-  final url = _map(_map(images)?['jpg'])?['image_url'];
-  return url is String && url.isNotEmpty ? url : null;
+String? _jpg(Object? images, {String? fallbackImageUrl}) {
+  final sizes = jikanImageSizes(images, fallbackImageUrl: fallbackImageUrl);
+  final url = sizes.large ?? sizes.medium ?? sizes.small;
+  return url != null && !RoundAvatar.isPlaceholderUrl(url) ? url : null;
 }
 
-/// Entries of a Jikan relation list, one per MAL id (first one wins).
+/// Entries of a Jikan (`jikan-edge` or Jikan v4 / Tenrai / MalCharacterPage) relation list,
+/// one per MAL id (first one wins).
 List<_Entry> _entries(
   Object? list, {
   required String key,
   required String titleKey,
   required String subtitleKey,
   String? animeKey,
+  String? flatIdKey,
+  String? flatTitleKey,
+  String? flatImageKey,
+  String? flatSubtitleKey,
+  String? flatAnimeKey,
 }) {
   if (list is! List) return const [];
   final seen = <int>{};
   final out = <_Entry>[];
   for (final raw in list) {
     final row = _map(raw);
-    final item = _map(row?[key]);
-    final id = item?['mal_id'];
-    if (row == null || item == null || id is! int || !seen.add(id)) continue;
-    final title = item[titleKey];
-    final subtitle = row[subtitleKey];
-    final anime = animeKey == null ? null : _map(row[animeKey])?['title'];
+    if (row == null) continue;
+    final nested = _map(row[key]);
+    final int? id;
+    final Object? title;
+    final String? image;
+    Object? subtitle;
+    Object? anime;
+    if (nested != null) {
+      id = jikanInt(nested['malId'] ?? nested['mal_id']);
+      title = nested[titleKey];
+      image = _jpg(nested['images'], fallbackImageUrl: jikanStr(nested['imageUrl'] ?? nested['image_url']));
+      subtitle = row[subtitleKey];
+      anime = animeKey == null ? null : _map(row[animeKey])?['title'];
+    } else {
+      id = jikanInt(
+        (flatIdKey != null ? row[flatIdKey] : null) ?? row['malId'] ?? row['mal_id'],
+      );
+      title = (flatTitleKey != null ? row[flatTitleKey] : null) ?? row[titleKey];
+      image = _jpg(
+        row['images'],
+        fallbackImageUrl: jikanStr(
+          (flatImageKey != null ? row[flatImageKey] : null) ??
+              row['imageUrl'] ??
+              row['image_url'],
+        ),
+      );
+      subtitle = (flatSubtitleKey != null ? row[flatSubtitleKey] : null) ?? row[subtitleKey];
+      if (subtitle is List) {
+        subtitle = subtitle.map((e) => '$e').where((e) => e.isNotEmpty).join(', ');
+      }
+      final animeMap = animeKey != null ? _map(row[animeKey]) : null;
+      anime = (flatAnimeKey != null ? row[flatAnimeKey] : null) ??
+          animeMap?['title'];
+    }
+    if (id == null || !seen.add(id)) continue;
     out.add(_Entry(
       id,
       title is String && title.isNotEmpty ? title : '?',
-      _jpg(item['images']),
+      image,
       subtitle is String && subtitle.isNotEmpty ? subtitle : null,
       anime is String && anime.isNotEmpty ? anime : null,
     ));
@@ -147,10 +186,10 @@ _Profile _profileFromData(Map<String, dynamic> data, bool isCharacter) {
   final name = (data['name'] as String?) ?? '';
   String alternate;
   if (isCharacter) {
-    alternate = (data['name_kanji'] as String?) ?? '';
+    alternate = ((data['nameKanji'] ?? data['name_kanji']) as String?) ?? '';
   } else {
-    final given = (data['given_name'] as String?) ?? '';
-    final family = (data['family_name'] as String?) ?? '';
+    final given = ((data['givenName'] ?? data['given_name']) as String?) ?? '';
+    final family = ((data['familyName'] ?? data['family_name']) as String?) ?? '';
     alternate = [given, family].where((e) => e.isNotEmpty).join(', ');
   }
   final sections = isCharacter
@@ -178,37 +217,75 @@ _Profile _profileFromData(Map<String, dynamic> data, bool isCharacter) {
           _Section(
             _SectionId.voiceRoles,
             'character',
-            _entries(data['voices'],
-                key: 'character', titleKey: 'name', subtitleKey: 'role', animeKey: 'anime'),
+            _entries(
+              data['voices'],
+              key: 'character',
+              titleKey: 'name',
+              subtitleKey: 'role',
+              animeKey: 'anime',
+              flatIdKey: 'characterId',
+              flatTitleKey: 'characterName',
+              flatImageKey: 'characterImageUrl',
+              flatSubtitleKey: 'characterRole',
+              flatAnimeKey: 'animeTitle',
+            ),
           ),
           _Section(
             _SectionId.animeStaff,
             'anime',
-            _entries(data['anime'],
-                key: 'anime', titleKey: 'title', subtitleKey: 'position'),
+            _entries(
+              data['anime'],
+              key: 'anime',
+              titleKey: 'title',
+              subtitleKey: 'position',
+              flatIdKey: 'animeId',
+              flatTitleKey: 'animeTitle',
+              flatSubtitleKey: 'positions',
+            ),
           ),
           _Section(
             _SectionId.publishedManga,
             'manga',
-            _entries(data['manga'],
-                key: 'manga', titleKey: 'title', subtitleKey: 'position'),
+            _entries(
+              data['manga'],
+              key: 'manga',
+              titleKey: 'title',
+              subtitleKey: 'position',
+              flatIdKey: 'mangaId',
+              flatTitleKey: 'mangaTitle',
+              flatSubtitleKey: 'positions',
+            ),
           ),
         ];
   final roleFavorites = <int, int>{};
   if (!isCharacter && data['voices'] is List) {
     for (final raw in data['voices'] as List) {
       final row = _map(raw);
-      final id = _map(row?['character'])?['mal_id'];
-      final fav = row?['favorites'];
-      if (id is int && fav is int) roleFavorites.putIfAbsent(id, () => fav);
+      final id = jikanInt(
+        _map(row?['character'])?['malId'] ??
+            _map(row?['character'])?['mal_id'] ??
+            row?['characterId'],
+      );
+      final fav = jikanInt(row?['favorites']);
+      if (id != null && fav != null) roleFavorites.putIfAbsent(id, () => fav);
     }
   }
+  final rawWebsite = jikanStr(data['website_url'] ?? data['websiteUrl'] ?? data['website']);
+  final websiteUrl = (rawWebsite != null &&
+          (rawWebsite.startsWith('http://') || rawWebsite.startsWith('https://')) &&
+          rawWebsite != 'http://' &&
+          rawWebsite != 'https://')
+      ? rawWebsite
+      : null;
   return _Profile(
     name: name,
     alternateName: alternate,
-    about: ((data['about'] as String?) ?? '').trim(),
-    favorites: data['favorites'] as int?,
-    image: _jpg(data['images']),
+    about: ((data['about'] as String?) ?? '')
+        .replaceFirst(RegExp(r'\s*<div\s*$'), '')
+        .trim(),
+    websiteUrl: websiteUrl,
+    favorites: jikanInt(data['favorites']),
+    image: _jpg(data['images'], fallbackImageUrl: jikanStr(data['imageUrl'] ?? data['image_url'])),
     sections: sections,
     roleFavorites: roleFavorites,
     birthday: data['birthday'] is String ? DateTime.tryParse(data['birthday'] as String) : null,
@@ -220,7 +297,9 @@ List<String> _parsePictures(String body) {
   if (data is! List) return const [];
   return [
     for (final e in data)
-      if (_jpg(e) case final String url) url,
+      if (_jpg(e, fallbackImageUrl: jikanStr(_map(e)?['imageUrl'] ?? _map(e)?['image_url']))
+          case final String url)
+        url,
   ];
 }
 
@@ -236,9 +315,9 @@ final Map<int, int> _favoritesCache = {};
 ///
 /// Pass [category] = `'character'` (default) for characters, or `'person'`
 /// for voice actors / staff members. The page is a MyAnimeList screen whatever
-/// tracker is active: the data comes from Jikan by MAL id, raced against
-/// MyAnimeList's own page ([MalCharacterPage], see [JikanFallbacks.race]:
-/// Jikan gets a 3 s head start and the load ends within about 12 s).
+/// tracker is active: it prefers MyAnimeList's own page ([MalCharacterPage])
+/// so character spoilers and person external links stay intact, falling back
+/// to Jikan by MAL id.
 class CharacterScreen extends StatefulWidget {
   final int id;
   final String category;
@@ -261,6 +340,9 @@ class _CharacterScreenState extends State<CharacterScreen> {
   List<_Entry> _voices = const [];
   final ValueNotifier<List<String>> _pictures = ValueNotifier(const []);
   final ValueNotifier<(int, int)?> _sortProgress = ValueNotifier(null);
+  final ScrollController _scroll = ScrollController();
+  final ValueNotifier<bool> _showBarTitle = ValueNotifier(false);
+  final GlobalKey _headerNameKey = GlobalKey();
 
   /// Incremented to cancel a running favorites lookup.
   int _run = 0;
@@ -273,15 +355,35 @@ class _CharacterScreenState extends State<CharacterScreen> {
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_onScroll);
     _load();
   }
 
   @override
   void dispose() {
     _run++;
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    _showBarTitle.dispose();
     _pictures.dispose();
     _sortProgress.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    final ctx = _headerNameKey.currentContext;
+    if (ctx == null) {
+      if (_showBarTitle.value) _showBarTitle.value = false;
+      return;
+    }
+    final box = ctx.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize) return;
+    final bottomY = box.localToGlobal(Offset(0, box.size.height)).dy;
+    final barBottom = MediaQuery.paddingOf(context).top + kToolbarHeight;
+    final shouldShow = bottomY <= barBottom;
+    if (_showBarTitle.value != shouldShow) {
+      _showBarTitle.value = shouldShow;
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -296,11 +398,13 @@ class _CharacterScreenState extends State<CharacterScreen> {
       });
     }
     try {
-      final result = await JikanFallbacks.race<_Profile>(
-        jikan: _fromJikan,
-        fallback: _fromMal,
-      );
-      final profile = result.value;
+      // Prefer MAL's own page so character spoiler wrappers AND person
+      // external `<a href>` / `Website:` links remain intact, falling back to Jikan/Tenrai.
+      _Profile? malProfile;
+      try {
+        malProfile = await _fromMal();
+      } catch (_) {}
+      final profile = malProfile ?? await _fromJikan();
       _favoritesCache.addAll(profile.roleFavorites);
       if (!mounted) return;
       setState(() {
@@ -308,7 +412,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
         _voices = List.of(profile.section(_SectionId.voiceRoles)?.entries ??
             const <_Entry>[]);
       });
-      _loadPictures(profile.image);
+      unawaited(_loadPictures(profile.image));
     } catch (e) {
       debugPrint('Character page failed: $e');
       if (mounted) setState(() => _failed = true);
@@ -436,11 +540,11 @@ class _CharacterScreenState extends State<CharacterScreen> {
     _sortProgress.value = null;
     _applySort();
     if (problem != null) {
-      showToast(problem);
+      unawaited(showToast(problem));
     } else if (complete) {
-      showToast(S.current.Fch_Sorting_Done);
+      unawaited(showToast(S.current.Fch_Sorting_Done));
     } else {
-      showToast(S.current.Fch_Sort_Failed);
+      unawaited(showToast(S.current.Fch_Sort_Failed));
     }
   }
 
@@ -464,6 +568,24 @@ class _CharacterScreenState extends State<CharacterScreen> {
     );
   }
 
+  /// The voice actor and the characters they voiced as one collage (the roles in the order
+  /// the page sorts them), to look at, save or share.
+  void _openCollage(_Profile profile) {
+    AppRoutes.push<void>(
+      context,
+      VoiceCollageScreen(
+        personId: widget.id,
+        name: profile.name,
+        image: profile.image,
+        birthday: profile.birthday,
+        roles: [
+          for (final e in _voices)
+            VoiceRole(characterId: e.id, name: e.title, image: e.image, anime: e.anime, role: e.subtitle),
+        ],
+      ),
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // Build
   // ---------------------------------------------------------------------------
@@ -476,10 +598,19 @@ class _CharacterScreenState extends State<CharacterScreen> {
         : (_isCharacter ? S.current.Fch_Character : S.current.Fch_Person);
     return Scaffold(
       body: CustomScrollView(
+        controller: _scroll,
         slivers: [
           SliverAppBar(
             pinned: true,
-            title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            title: ValueListenableBuilder<bool>(
+              valueListenable: _showBarTitle,
+              builder: (context, show, child) => AnimatedOpacity(
+                opacity: (profile == null || show) ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 180),
+                child: child,
+              ),
+              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
             actions: [
               if (profile != null && profile.name.isNotEmpty)
                 BookmarkButton(
@@ -502,30 +633,12 @@ class _CharacterScreenState extends State<CharacterScreen> {
               if (profile != null)
                 AppBarMenu(
                   onShare: () => _share(profile),
-                  onOpenInBrowser: () => openLink(context, _url),
+                  onOpenInBrowser: () => openInBrowser(context, _url),
                 ),
             ],
           ),
           ..._bodySlivers(profile),
           const SliverPadding(padding: EdgeInsets.only(bottom: 32)),
-        ],
-      ),
-    );
-  }
-
-  /// The voice actor and the characters they voiced as one collage (the roles in the order
-  /// the page sorts them), to look at, save or share.
-  void _openCollage(_Profile profile) {
-    AppRoutes.push<void>(
-      context,
-      VoiceCollageScreen(
-        personId: widget.id,
-        name: profile.name,
-        image: profile.image,
-        birthday: profile.birthday,
-        roles: [
-          for (final e in _voices)
-            VoiceRole(characterId: e.id, name: e.title, image: e.image, anime: e.anime, role: e.subtitle),
         ],
       ),
     );
@@ -547,7 +660,11 @@ class _CharacterScreenState extends State<CharacterScreen> {
     if (profile == null) return [const SliverToBoxAdapter(child: _Skeleton())];
     return [
       SliverToBoxAdapter(
-        child: _Header(profile: profile, pictures: _pictures),
+        child: _Header(
+          profile: profile,
+          pictures: _pictures,
+          nameKey: _headerNameKey,
+        ),
       ),
       SliverToBoxAdapter(
         child: Padding(
@@ -569,7 +686,29 @@ class _CharacterScreenState extends State<CharacterScreen> {
 
   List<Widget> _aboutSlivers(_Profile profile) {
     final style = Theme.of(context).textTheme.bodyLarge;
+    final website = profile.websiteUrl;
+    final encodedForTranslation = profile.about
+        .replaceAll(RegExp(r'\[Spoiler\]', caseSensitive: false), '<<<S>>>')
+        .replaceAll(RegExp(r'\[/Spoiler\]', caseSensitive: false), '<<<E>>>');
     return [
+      if (website != null && website.isNotEmpty)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ActionChip(
+                avatar: const Icon(Icons.language_rounded, size: 18),
+                label: Text(
+                  Uri.tryParse(website)?.host.replaceFirst('www.', '') ?? website,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onPressed: () => openLink(context, website),
+              ),
+            ),
+          ),
+        ),
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
         sliver: SliverToBoxAdapter(
@@ -581,9 +720,9 @@ class _CharacterScreenState extends State<CharacterScreen> {
                   ),
                 )
               : TranslatorWidget(
-                  content: profile.about,
+                  content: encodedForTranslation,
                   reversed: true,
-                  builder: (context, text) => SpoilerText(text, style: style),
+                  builder: (context, text) => _AboutContent(text: text, style: style),
                 ),
         ),
       ),
@@ -730,8 +869,9 @@ class _Skeleton extends StatelessWidget {
 class _Header extends StatelessWidget {
   final _Profile profile;
   final ValueNotifier<List<String>> pictures;
+  final GlobalKey? nameKey;
 
-  const _Header({required this.profile, required this.pictures});
+  const _Header({required this.profile, required this.pictures, this.nameKey});
 
   @override
   Widget build(BuildContext context) {
@@ -746,6 +886,7 @@ class _Header extends StatelessWidget {
             children: [
               Text(
                 profile.name,
+                key: nameKey,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.headlineSmall,
               ),
@@ -831,7 +972,27 @@ class _GalleryState extends State<_Gallery> {
     return ValueListenableBuilder<List<String>>(
       valueListenable: widget.pictures,
       builder: (context, pictures, _) {
-        if (pictures.isEmpty) return const SizedBox(height: 16);
+        if (pictures.isEmpty) {
+          return SizedBox(
+            height: 220,
+            child: Center(
+              child: ClipOval(
+                child: SizedBox(
+                  width: 196,
+                  height: 196,
+                  child: ColoredBox(
+                    color: scheme.secondaryContainer,
+                    child: Icon(
+                      Icons.person,
+                      size: 64,
+                      color: scheme.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
         return GestureDetector(
           onTap: () => zoomInImageList(context, pictures, _index),
           child: SizedBox(
@@ -1048,6 +1209,300 @@ class _EntryCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+final RegExp _aboutSpoilerRe = RegExp(
+  r'(?:\[Spoiler\]|<<<S>>>)\s*([\s\S]*?)\s*(?:\[/Spoiler\]|<<<E>>>)',
+  caseSensitive: false,
+);
+
+/// Renders character/person About text with compact spoiler toggle buttons
+/// (plus a top "Show all spoilers" / "Hide all spoilers" toggle when 2+
+/// spoilers exist) and linkified URLs / social handles.
+class _AboutContent extends StatefulWidget {
+  final String text;
+  final TextStyle? style;
+
+  const _AboutContent({required this.text, this.style});
+
+  @override
+  State<_AboutContent> createState() => _AboutContentState();
+}
+
+class _AboutContentState extends State<_AboutContent> {
+  final Set<int> _openSpoilers = {};
+
+  List<({bool spoiler, String body})> _parseSegments() {
+    final segments = <({bool spoiler, String body})>[];
+    var cursor = 0;
+    for (final match in _aboutSpoilerRe.allMatches(widget.text)) {
+      if (match.start > cursor) {
+        final plain = widget.text.substring(cursor, match.start).trim();
+        if (plain.isNotEmpty) segments.add((spoiler: false, body: plain));
+      }
+      final body = (match.group(1) ?? '').trim();
+      if (body.isNotEmpty) segments.add((spoiler: true, body: body));
+      cursor = match.end;
+    }
+    if (cursor < widget.text.length) {
+      final tail = widget.text.substring(cursor).trim();
+      if (tail.isNotEmpty) segments.add((spoiler: false, body: tail));
+    }
+    return segments;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final segments = _parseSegments();
+    if (segments.isEmpty) return const SizedBox.shrink();
+    if (segments.length == 1 && !segments.first.spoiler) {
+      return _LinkifiedAboutText(text: segments.first.body, style: widget.style);
+    }
+
+    final spoilerIndices = [
+      for (var i = 0; i < segments.length; i++)
+        if (segments[i].spoiler) i,
+    ];
+    final allOpen = spoilerIndices.isNotEmpty &&
+        spoilerIndices.every(_openSpoilers.contains);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (spoilerIndices.length >= 2) ...[
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _SpoilerToggleButton(
+              expanded: allOpen,
+              label: allOpen ? 'Hide all spoilers' : 'Show all spoilers',
+              onTap: () => setState(() {
+                if (allOpen) {
+                  _openSpoilers.clear();
+                } else {
+                  _openSpoilers.addAll(spoilerIndices);
+                }
+              }),
+            ),
+          ),
+          const SizedBox(height: 4),
+        ],
+        for (var i = 0; i < segments.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
+          if (segments[i].spoiler)
+            _SpoilerBlock(
+              text: segments[i].body,
+              style: widget.style,
+              expanded: _openSpoilers.contains(i),
+              onToggle: () => setState(() {
+                if (!_openSpoilers.remove(i)) _openSpoilers.add(i);
+              }),
+            )
+          else
+            _LinkifiedAboutText(text: segments[i].body, style: widget.style),
+        ],
+      ],
+    );
+  }
+}
+
+class _SpoilerToggleButton extends StatelessWidget {
+  final bool expanded;
+  final String label;
+  final VoidCallback onTap;
+
+  const _SpoilerToggleButton({
+    required this.expanded,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton.icon(
+      style: TextButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+      ),
+      onPressed: onTap,
+      icon: Icon(
+        expanded ? Icons.visibility_off : Icons.visibility,
+        size: 16,
+      ),
+      label: Text(label),
+    );
+  }
+}
+
+class _SpoilerBlock extends StatelessWidget {
+  final String text;
+  final TextStyle? style;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  const _SpoilerBlock({
+    required this.text,
+    required this.expanded,
+    required this.onToggle,
+    this.style,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final name = S.current.Fc_Spoiler;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SpoilerToggleButton(
+          expanded: expanded,
+          label: expanded
+              ? S.current.Fc_Spoiler_Hide(name)
+              : S.current.Fc_Spoiler_Show(name),
+          onTap: onToggle,
+        ),
+        SmoothCollapse(
+          expanded: expanded,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: _LinkifiedAboutText(text: text, style: style),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+final RegExp _aboutLinkRe = RegExp(
+  r'\[([^\]]+)\]\((https?://[^\s)]+)\)|(https?://[^\s)\]]+)|((?:Twitter|X|Instagram|TikTok|YouTube)(?:\s*\([^)]*\))?\s*:\s*)(@[A-Za-z0-9_.-]+(?:[ \t]*,[ \t\r\n]*@[A-Za-z0-9_.-]+)*)',
+  caseSensitive: false,
+);
+final RegExp _singleAtHandleRe = RegExp(r'@([A-Za-z0-9_.-]+)');
+final RegExp _danglingHtmlTagRe = RegExp(r'\s*<[a-zA-Z][^>]*$');
+
+/// Strips any trailing incomplete HTML tag (e.g. dangling `<div` from jikan-edge).
+String sanitizeAboutText(String raw) => raw.replaceFirst(_danglingHtmlTagRe, '').trimRight();
+
+/// Builds the canonical profile URL for a social handle under [platformLabel].
+String socialHandleUrl(String platformLabel, String handle) {
+  final lower = platformLabel.toLowerCase();
+  if (lower.startsWith('instagram')) return 'https://www.instagram.com/$handle';
+  if (lower.startsWith('tiktok')) return 'https://www.tiktok.com/@$handle';
+  if (lower.startsWith('youtube')) return 'https://www.youtube.com/@$handle';
+  return 'https://x.com/$handle';
+}
+
+/// Tokenizes [text] into plain segments and clickable links (`[label](url)` links,
+/// bare URLs, plus single or comma-separated social handle mentions such as
+/// `X (Music): @handle`).
+List<({String text, String? url})> parseAboutLinks(String text) {
+  final cleaned = sanitizeAboutText(text);
+  final out = <({String text, String? url})>[];
+  var cursor = 0;
+  for (final match in _aboutLinkRe.allMatches(cleaned)) {
+    if (match.start > cursor) {
+      out.add((text: cleaned.substring(cursor, match.start), url: null));
+    }
+    final mdLabel = match.group(1);
+    final mdUrl = match.group(2);
+    final fullUrl = match.group(3);
+    if (mdLabel != null && mdUrl != null) {
+      out.add((text: mdLabel, url: mdUrl));
+    } else if (fullUrl != null) {
+      out.add((text: fullUrl, url: fullUrl));
+    } else {
+      final prefix = match.group(4) ?? '';
+      final handlesPart = match.group(5) ?? '';
+      if (prefix.isNotEmpty) out.add((text: prefix, url: null));
+      var subCursor = 0;
+      for (final hMatch in _singleAtHandleRe.allMatches(handlesPart)) {
+        if (hMatch.start > subCursor) {
+          out.add((text: handlesPart.substring(subCursor, hMatch.start), url: null));
+        }
+        var rawToken = hMatch.group(0)!;
+        var handle = hMatch.group(1)!;
+        var trailing = '';
+        while (handle.endsWith('.')) {
+          handle = handle.substring(0, handle.length - 1);
+          rawToken = rawToken.substring(0, rawToken.length - 1);
+          trailing = '.$trailing';
+        }
+        if (handle.isNotEmpty) {
+          out.add((text: rawToken, url: socialHandleUrl(prefix, handle)));
+        } else {
+          out.add((text: rawToken, url: null));
+        }
+        if (trailing.isNotEmpty) out.add((text: trailing, url: null));
+        subCursor = hMatch.end;
+      }
+      if (subCursor < handlesPart.length) {
+        out.add((text: handlesPart.substring(subCursor), url: null));
+      }
+    }
+    cursor = match.end;
+  }
+  if (cursor < cleaned.length) {
+    out.add((text: cleaned.substring(cursor), url: null));
+  }
+  return out;
+}
+
+/// Selectable text that turns URLs and `Twitter/X/Instagram/TikTok/YouTube: @handle`
+/// mentions (including comma-separated lists) into tappable links, properly disposing
+/// its [TapGestureRecognizer]s.
+class _LinkifiedAboutText extends StatefulWidget {
+  final String text;
+  final TextStyle? style;
+
+  const _LinkifiedAboutText({required this.text, this.style});
+
+  @override
+  State<_LinkifiedAboutText> createState() => _LinkifiedAboutTextState();
+}
+
+class _LinkifiedAboutTextState extends State<_LinkifiedAboutText> {
+  final List<TapGestureRecognizer> _recognizers = [];
+
+  @override
+  void dispose() {
+    _clearRecognizers();
+    super.dispose();
+  }
+
+  void _clearRecognizers() {
+    for (final r in _recognizers) {
+      r.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _clearRecognizers();
+    final linkColor = Theme.of(context).colorScheme.primary;
+    final linkStyle = (widget.style ?? const TextStyle()).copyWith(
+      color: linkColor,
+      decoration: TextDecoration.underline,
+      decorationColor: linkColor,
+    );
+
+    final spans = <InlineSpan>[];
+    for (final token in parseAboutLinks(widget.text)) {
+      if (token.url != null) {
+        final target = token.url!;
+        final recognizer = TapGestureRecognizer()
+          ..onTap = () => openLink(context, target);
+        _recognizers.add(recognizer);
+        spans.add(TextSpan(text: token.text, style: linkStyle, recognizer: recognizer));
+      } else {
+        spans.add(TextSpan(text: token.text));
+      }
+    }
+
+    return SelectableText.rich(
+      TextSpan(style: widget.style, children: spans),
     );
   }
 }

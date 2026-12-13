@@ -112,13 +112,13 @@ class EntryListTile extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     MyScore(entry: entry, fontSize: 11),
-                    if (mark != null) ...[const SizedBox(width: 6), mark!],
                     if (entry.timesRewatched > 0) ...[
                       const SizedBox(width: 6),
                       RewatchPill(entry: entry, short: true),
                     ],
                     const SizedBox(width: 6),
                     EntryCardBadges(entry: entry, short: true),
+                    if (mark != null) ...[const Spacer(), const SizedBox(width: 6), mark!],
                   ],
                 ),
               ],
@@ -139,11 +139,14 @@ class EntryListTile extends StatelessWidget {
     final coverW = (spacious ? 112.0 : 84.0) * style.coverWidthScale;
     final coverH = (spacious ? 160.0 : 120.0) * style.scale;
     final airing = style.showAiringInfo || spacious ? airingText(entry, now, locale) : null;
+    final mergeRewatch = style.showStatus &&
+        !entry.repeating &&
+        entry.status == ListEntryStatus.completed &&
+        entry.timesRewatched > 0;
     final badges = <Widget>[
-      if (style.showStatus) StatusPill(entry: entry),
-      if (mark != null) mark!,
+      if (style.showStatus) StatusPill(entry: entry, includeRewatch: true),
       if (style.showPriority && entry.priority > 0) PriorityPill(priority: entry.priority),
-      if (entry.timesRewatched > 0) RewatchPill(entry: entry),
+      if (entry.timesRewatched > 0 && !mergeRewatch) RewatchPill(entry: entry),
       MeanScore(entry: entry, showMembers: spacious),
       EntryCardBadges(entry: entry),
     ];
@@ -198,6 +201,10 @@ class EntryListTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelMedium),
                     ),
+                    if (mark != null) ...[
+                      const SizedBox(width: 8),
+                      mark!,
+                    ],
                     EntryStepper(entry: entry, actions: actions),
                   ],
                 ),
@@ -422,11 +429,15 @@ class EntryGridCard extends StatelessWidget {
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                child: Text(
-                  airing,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
+                child: _AdaptiveGridAiringText(
+                  fullText: airing,
+                  compactText: airingText(
+                        entry,
+                        now,
+                        Localizations.localeOf(context).toLanguageTag(),
+                        includeEpisode: false,
+                      ) ??
+                      airing,
                   style: TextStyle(fontSize: 10, height: 1.2, color: tokens.onImageScrim),
                 ),
               ),
@@ -450,9 +461,10 @@ class EntryGridCard extends StatelessWidget {
             end: 5,
             child: mark!,
           ),
-        if ((style.showPriority && entry.priority > 0) ||
-            entry.timesRewatched > 0 ||
-            look.cardBadges(entry).isNotEmpty)
+        if (subType != DisplaySubType.compact &&
+            ((style.showPriority && entry.priority > 0) ||
+                entry.timesRewatched > 0 ||
+                look.cardBadges(entry).isNotEmpty))
           PositionedDirectional(
             bottom: 5,
             start: 5,
@@ -662,7 +674,7 @@ class GridCardBar extends StatelessWidget {
                         ),
                         const SizedBox(width: 5),
                       ],
-                      if (onEdit != null) Icon(Icons.edit, size: 16, color: chipForeground),
+                      if (onEdit != null) Icon(listStatusIcon(status), size: 16, color: chipForeground),
                     ],
                   ),
                 ),
@@ -675,8 +687,8 @@ class GridCardBar extends StatelessWidget {
   }
 }
 
-/// Edit button of the compact grid card (DailyAL `editIconButton`): in the
-/// status colour, the user's score with a star when scored, else a pencil.
+/// Minimal status button of the compact grid card: always uses the status
+/// icon in the status colour (minimal footprint like the edit icon).
 class GridEditButton extends StatelessWidget {
   final ListEntryView entry;
   final VoidCallback? onEdit;
@@ -685,56 +697,89 @@ class GridEditButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (onEdit == null && entry.status == null) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     final role = entry.status?.colors(context);
     final background = role?.container ?? scheme.surfaceContainerHighest;
     final foreground = role?.onContainer ?? scheme.onSurface;
-    final score = entry.status == null ? null : ListEntryLookScope.of(context).userScore(entry);
-    final hidden = scoreHiddenOf(context);
-    final scored = score != null && !hidden;
-    final Widget child = scored
-        ? Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(score.icon ?? Icons.star, size: 16, color: foreground),
-                Flexible(
-                  child: Text(score.text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: foreground)),
-                ),
-              ],
-            ),
-          )
-        : Icon(Icons.edit, size: 16, color: foreground);
+    final status = entry.status;
+    final look = ListEntryLookScope.of(context);
+    final label = status == null
+        ? S.current.UserList_Edit_Entry
+        : onEdit != null
+            ? '${look.statusLabel(status, isAnime: entry.isAnime)}, ${S.current.UserList_Edit_Entry}'
+            : look.statusLabel(status, isAnime: entry.isAnime);
     const shape = BorderRadiusDirectional.only(
       topStart: Radius.circular(gridCardRadius * 2),
       bottomEnd: Radius.circular(gridCardRadius),
     );
+    final icon = Center(
+      child: Icon(listStatusIcon(status), size: 16, color: foreground),
+    );
     return Semantics(
-      button: true,
-      label: scored
-          ? '${score.spoken ?? score.text}, ${S.current.UserList_Edit_Entry}'
-          : S.current.UserList_Edit_Entry,
+      button: onEdit != null,
+      label: label,
       excludeSemantics: true,
-      child: ConstrainedBox(
-        // DailyAL's 40 dp with a score; a longer one ("8/10", "Good") widens up to 72 dp.
-        constraints: scored
-            ? const BoxConstraints(minWidth: 40, maxWidth: 72, minHeight: 30, maxHeight: 30)
-            : const BoxConstraints.tightFor(width: 30, height: 30),
+      child: SizedBox(
+        width: 30,
+        height: 30,
         child: Material(
           color: background,
           borderRadius: shape,
-          child: InkWell(
-            onTap: onEdit,
-            borderRadius: shape.resolve(Directionality.of(context)),
-            child: Center(child: child),
-          ),
+          child: onEdit != null
+              ? InkWell(
+                  onTap: onEdit,
+                  borderRadius: shape.resolve(Directionality.of(context)),
+                  child: icon,
+                )
+              : icon,
         ),
       ),
+    );
+  }
+}
+
+/// Grid episode countdown text that strips the `"Ep. N · "` prefix whenever
+/// the full string would overflow into ellipsis on narrow grid columns.
+class _AdaptiveGridAiringText extends StatelessWidget {
+  final String fullText;
+  final String compactText;
+  final TextStyle style;
+
+  const _AdaptiveGridAiringText({
+    required this.fullText,
+    required this.compactText,
+    required this.style,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (fullText == compactText) {
+      return Text(
+        fullText,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: style,
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: fullText, style: style),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+        final fits = painter.width <= constraints.maxWidth;
+        return Text(
+          fits ? fullText : compactText,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: style,
+        );
+      },
     );
   }
 }

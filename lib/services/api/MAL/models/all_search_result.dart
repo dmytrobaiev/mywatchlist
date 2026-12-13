@@ -1,7 +1,7 @@
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 
 /// Result from searchAllCategories (HTML scrape of MAL's /search/all page).
-/// Contains categorized results: anime, manga, character, person, forum, club, featured, news.
+/// Contains categorized results: anime, manga, character, person, club, featured, news.
 class AllSearchResult {
   final Map<String, List<Anime>> categories;
 
@@ -10,7 +10,6 @@ class AllSearchResult {
     'manga',
     'character',
     'person',
-    'forum',
     'club',
     'featured',
     'news',
@@ -41,7 +40,6 @@ class AllSearchResult {
   List<Anime> get manga => categories['manga'] ?? [];
   List<Anime> get character => categories['character'] ?? [];
   List<Anime> get person => categories['person'] ?? [];
-  List<Anime> get forum => categories['forum'] ?? [];
   List<Anime> get club => categories['club'] ?? [];
   List<Anime> get featured => categories['featured'] ?? [];
   List<Anime> get news => categories['news'] ?? [];

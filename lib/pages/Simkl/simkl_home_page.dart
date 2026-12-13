@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/constants/constants.dart' show getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart' show SimklSessionExpired;
@@ -90,7 +91,7 @@ class _SimklHomePageState extends State<SimklHomePage> {
     Localizations.localeOf(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: RefreshIndicator(
+      body: LockedRefreshIndicator(
         onRefresh: _onRefresh,
         child: CustomScrollView(
           slivers: [

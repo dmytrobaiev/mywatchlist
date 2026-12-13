@@ -30,14 +30,13 @@ class _MalUserPageState extends State<MalUserPage> {
 
   Widget _title(BuildContext context, Widget categorySwitch) => AppBarHome(
         titleWidget: categorySwitch,
-        showAvatar: true,
-        showSearch: true,
+        showAvatar: false,
+        showSearch: false,
         showBookmarks: false,
-        // Search, calendar, settings, then the bell (owner's order).
+        // Calendar, settings, then the bell (Search lives on the bottom nav bar).
         showCalendar: true,
         showSettings: true,
         settingsBeforeNotifications: true,
-        onSearchTap: () => AppRoutes.openSearch(context),
       );
 
   @override

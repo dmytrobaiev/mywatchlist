@@ -16,13 +16,13 @@ import 'package:mywatchlist/screens/search/search_sources.dart';
 import 'package:mywatchlist/screens/search/search_tiles.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart' show MalUserPictures;
 import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
+import 'package:mywatchlist/screens/seasonal/season_utils.dart' show SeasonKey;
 import 'package:mywatchlist/screens/seasonal/seasonal_data.dart' show entryFromAnime;
+import 'package:mywatchlist/screens/seasonal/seasonal_screen.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/common/framed_avatar.dart';
+import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart' show ListDisplay;
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
@@ -63,7 +63,7 @@ class GeneralSearchScreen extends StatefulWidget {
   const GeneralSearchScreen({
     super.key,
     this.searchQuery,
-    this.category = SearchCategory.all,
+    this.category = SearchCategory.anime,
     this.showBackButton = false,
     this.autoFocus = false,
     this.filterOutputs,
@@ -89,11 +89,11 @@ class GeneralSearchScreen extends StatefulWidget {
     String category = SearchCategory.anime,
   }) {
     final manga = category == SearchCategory.manga;
-    final include = <int>[
+    final include = <int>{
       ...SearchCatalog.genreIds(names, manga: manga),
       for (final id in ids)
         if (SearchCatalog.genresEng(manga: manga).containsKey(id)) id,
-    ].toSet().toList();
+    }.toList();
     final exclude = SearchCatalog.genreIds(excluded, manga: manga).where((id) => !include.contains(id)).toList();
     return GeneralSearchScreen(
       category: manga ? SearchCategory.manga : SearchCategory.anime,
@@ -127,21 +127,37 @@ class GeneralSearchScreen extends StatefulWidget {
         filters: SearchFilters.empty.set(FilterKey.tag, tag),
       );
 
-  /// Anime of a season.
-  static GeneralSearchScreen bySeason(SeasonType season, int year) =>
-      GeneralSearchScreen(searchQuery: SpecialQuery.season(season, year), showBackButton: true);
+  /// Anime of a season: displays `#<season>@<year>` preset backed by native filters.
+  static GeneralSearchScreen bySeason(SeasonType season, int year) => GeneralSearchScreen(
+        searchQuery: SpecialQuery.season(season, year),
+        category: SearchCategory.anime,
+        filters: SearchFilters.forSeason(season, year),
+        showBackButton: true,
+      );
 
-  /// An anime ranking (top airing, most popular…).
-  static GeneralSearchScreen byRanking(RankingType type) =>
-      GeneralSearchScreen(searchQuery: SpecialQuery.animeRanking(type), showBackButton: true);
+  /// An anime ranking: displays `#<ranking>` preset backed by native filters.
+  static GeneralSearchScreen byRanking(RankingType type) => GeneralSearchScreen(
+        searchQuery: SpecialQuery.animeRanking(type),
+        category: SearchCategory.anime,
+        filters: SearchFilters.forAnimeRanking(type),
+        showBackButton: true,
+      );
 
-  /// A manga ranking.
-  static GeneralSearchScreen byMangaRanking(MangaRanking type) =>
-      GeneralSearchScreen(searchQuery: SpecialQuery.mangaRanking(type), showBackButton: true);
+  /// A manga ranking: displays `#<ranking>@manga` preset backed by native filters.
+  static GeneralSearchScreen byMangaRanking(MangaRanking type) => GeneralSearchScreen(
+        searchQuery: SpecialQuery.mangaRanking(type),
+        category: SearchCategory.manga,
+        filters: SearchFilters.forMangaRanking(type),
+        showBackButton: true,
+      );
 
   /// The signed-in user's suggestions (`anime` or `manga`).
   static GeneralSearchScreen bySuggested({String category = SearchCategory.anime}) =>
-      GeneralSearchScreen(searchQuery: SpecialQuery.suggested(category), showBackButton: true);
+      GeneralSearchScreen(
+        searchQuery: SpecialQuery.suggested(category),
+        category: category,
+        showBackButton: true,
+      );
 
   /// MyAnimeList users matching [username].
   static GeneralSearchScreen byUser(String username) => GeneralSearchScreen(
@@ -177,6 +193,8 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
   SearchRequest? _request;
   bool _showPanel = false;
   bool _specialQuery = false;
+  bool _specialTagBackspace = false;
+  String _lastQueryText = '';
 
   /// Bumped by every search / reset; an answer that comes back with an older value is dropped.
   int _searchToken = 0;
@@ -199,6 +217,15 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
         SearchFilters.fromOutputs(widget.filterOutputs, category: _category);
     _loadDisplay();
 
+    final initial = widget.searchQuery?.trim() ?? '';
+    if (initial.isNotEmpty) {
+      _lastQueryText = initial;
+      _searchController.text = initial;
+      _specialQuery =
+          initial.startsWith('#') && SpecialQuery.parse(initial.substring(1)) != null;
+      _specialTagBackspace = _specialQuery;
+    }
+
     _searchController.addListener(_onTextChanged);
     _scrollController.addListener(_onScroll);
 
@@ -207,12 +234,9 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
         if (mounted) _focusNode.requestFocus();
       });
     }
-    final initial = widget.searchQuery?.trim() ?? '';
     if (initial.isNotEmpty) {
-      _searchController.text = initial;
-      _specialQuery = initial.startsWith('#');
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _runSearch(initial);
+        if (mounted) _runSearch(initial, replace: true);
       });
     } else if (_filters.isNotEmpty || SearchCategory.isBrowsable(_category)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -229,6 +253,8 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
         subType: _history.displaySubType,
         gridColumns: _history.gridAxisCount,
         gridHeight: _history.gridHeight,
+        saveHeightPerLayout: _history.saveHeightPerLayout,
+        gridHeights: Map.unmodifiable(_history.gridHeights),
       );
     });
   }

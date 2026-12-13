@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
@@ -167,7 +168,7 @@ class _CalendarViewState extends State<_CalendarView> {
               onAction: () => _cubit.load(refresh: true),
             );
           }
-          return RefreshIndicator(
+          return LockedRefreshIndicator(
             onRefresh: () => _cubit.load(refresh: true),
             child: _WeekList(
               state: state,

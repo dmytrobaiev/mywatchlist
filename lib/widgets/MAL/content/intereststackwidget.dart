@@ -5,7 +5,6 @@ import 'package:mywatchlist/screens/MAL/interest_stack_detail_screen.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart';
 import 'package:mywatchlist/widgets/MAL/review/user_link.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
 
 /// Interest stacks as a horizontal strip (detail page) or a vertical list (stack screen,
@@ -18,6 +17,7 @@ class InterestStackContentList extends StatelessWidget {
   static BorderRadius radius = BorderRadius.circular(12.0);
   final EdgeInsetsGeometry? padding;
   final bool shrinkWrap;
+  final VoidCallback? onViewAll;
 
   const InterestStackContentList({
     super.key,
@@ -26,6 +26,7 @@ class InterestStackContentList extends StatelessWidget {
     this.shrinkWrap = false,
     this.padding,
     this.type = DisplayType.list_horiz,
+    this.onViewAll,
   });
 
   bool get isHoriz => type == DisplayType.list_horiz;
@@ -43,17 +44,24 @@ class InterestStackContentList extends StatelessWidget {
                 ? EdgeInsets.symmetric(horizontal: horizPadding + 15.0)
                 : const EdgeInsets.symmetric(vertical: 20, horizontal: 5)),
         itemCount: interestStacks.length,
-        itemBuilder: (context, index) => _StackCard(stack: interestStacks[index], isHoriz: isHoriz),
+        itemBuilder: (context, index) => InterestStackCard(stack: interestStacks[index], isHoriz: isHoriz),
       ),
     );
   }
 }
 
-class _StackCard extends StatelessWidget {
+/// Unified Interest Stack card (Explore style): decorative layered portrait
+/// cover stack, title, clickable author, entry/restack counts, and optional
+/// date and description in vertical layouts.
+class InterestStackCard extends StatelessWidget {
   final InterestStack stack;
   final bool isHoriz;
 
-  const _StackCard({required this.stack, required this.isHoriz});
+  const InterestStackCard({
+    super.key,
+    required this.stack,
+    this.isHoriz = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -78,8 +86,8 @@ class _StackCard extends StatelessWidget {
               crossAxisAlignment: isHoriz ? CrossAxisAlignment.center : CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: isHoriz ? 170 : 130,
-                  height: isHoriz ? null : 230,
+                  width: isHoriz ? 150 : 130,
+                  height: isHoriz ? 224 : 198,
                   child: InterestStackPictures(images: images),
                 ),
                 const SizedBox(width: 15),
@@ -165,56 +173,141 @@ class InterestStackAuthor extends StatelessWidget {
   }
 }
 
-/// Fan of up to a few posters (the first of [images] at the back, the last in front); a
-/// tap opens them in the image viewer. With no picture, a neutral placeholder.
+/// Decorative layered stack of posters: a rounded front cover with two stepped
+/// receding layers peeking above the top edge (showing tinted cover artwork
+/// when 2–3 distinct images exist, or theme-adapted Mix-style tabs otherwise).
+/// Purely visual (non-interactive).
 class InterestStackPictures extends StatelessWidget {
   final List<String> images;
 
   const InterestStackPictures({super.key, required this.images});
 
+  /// Theme-adapted Mix-style placeholder tab fill for receding [depth] (1 or 2).
+  @visibleForTesting
+  static Color tabColorFor(ColorScheme scheme, {required int depth}) {
+    final isDark = scheme.brightness == Brightness.dark;
+    if (depth == 1) {
+      return Color.alphaBlend(
+        scheme.onSurface.withValues(alpha: isDark ? 0.24 : 0.18),
+        scheme.surfaceContainerHighest,
+      );
+    }
+    return Color.alphaBlend(
+      scheme.onSurface.withValues(alpha: isDark ? 0.13 : 0.09),
+      scheme.surfaceContainerHigh,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    if (images.isEmpty) {
+    final clean = [
+      for (final url in images)
+        if (url.trim().isNotEmpty) url.trim(),
+    ];
+    if (clean.isEmpty) {
       return DecoratedBox(
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(10),
         ),
-        child: Icon(Icons.collections_bookmark_outlined, color: scheme.onSurfaceVariant),
+        child: Center(
+          child: Icon(
+            Icons.collections_bookmark_outlined,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
       );
     }
-    return Semantics(
-      button: true,
-      label: S.current.Social_Stack_Zoom,
+    // Reversed input from `InterestStackCard` puts the primary cover last;
+    // keep distinct URLs with the primary cover first and up to 2 receding
+    // back layers. When fewer than 3 distinct images exist, render stepped
+    // theme-adapted Mix-style tabs instead of duplicating the front artwork.
+    final seen = <String>{};
+    final ordered = [
+      for (final url in clean.reversed)
+        if (seen.add(url)) url,
+    ];
+    final front = ordered.first;
+    const backCount = 2;
+    const stepY = 5.0;
+    const stepX = 8.0;
+    const radius = BorderRadius.all(Radius.circular(10));
+    final frontTop = backCount * stepY;
+    final border = Border.all(
+      color: scheme.surface,
+      width: 1.5,
+    );
+
+    return IgnorePointer(
       child: Stack(
+        fit: StackFit.expand,
         children: [
-          for (final entry in images.asMap().entries)
-            PositionedDirectional(
-              end: entry.key * 20.0,
-              top: entry.key * 10.0 + 10.0,
-              bottom: entry.key * 10.0 + 10.0,
-              child: GestureDetector(
-                onTap: () => zoomInImageList(context, images.reversed.toList()),
-                // A thin outline separates the overlapping posters (no blurred shadow, which
-                // is costly on every card of a list).
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: scheme.surface.withValues(alpha: 0.9), width: 1.5),
-                  ),
-                  child: AspectRatio(
-                    aspectRatio: 0.68,
-                    child: AppImage(
-                      url: entry.value,
-                      fit: BoxFit.cover,
-                      borderRadius: BorderRadius.circular(4),
+          for (var depth = backCount; depth >= 1; depth--)
+            Positioned(
+              left: depth * stepX,
+              right: depth * stepX,
+              top: (backCount - depth) * stepY,
+              bottom: depth * stepY,
+              child: ordered.length > depth
+                  ? DecoratedBox(
+                      position: DecorationPosition.foreground,
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        border: border,
+                      ),
+                      child: ClipRRect(
+                        borderRadius: radius,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            AppImage(
+                              url: ordered[depth],
+                              fit: BoxFit.cover,
+                              placeholderColor: scheme.surfaceContainerHighest,
+                            ),
+                            ColoredBox(
+                              color: scheme.scrim.withValues(
+                                alpha: depth == 1 ? 0.30 : 0.48,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : DecoratedBox(
+                      key: ValueKey('interest-stack-tab-$depth'),
+                      decoration: BoxDecoration(
+                        color: tabColorFor(scheme, depth: depth),
+                        borderRadius: radius,
+                        border: border,
+                      ),
                     ),
+            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: frontTop,
+            bottom: 0,
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: border,
+              ),
+              child: ClipRRect(
+                borderRadius: radius,
+                child: ColoredBox(
+                  color: scheme.surfaceContainerLow,
+                  child: AppImage(
+                    url: front,
+                    fit: BoxFit.contain,
+                    placeholderColor: scheme.surfaceContainerLow,
                   ),
                 ),
               ),
             ),
+          ),
         ],
       ),
     );

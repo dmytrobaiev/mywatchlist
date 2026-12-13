@@ -1,41 +1,120 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/widgets/common/avatar_widget.dart';
+import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
+import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
 class AnimePictures extends StatelessWidget {
+  static const double stripHeight = 220;
+  static const double _minStripHeight = 160;
+  static const double _horizontalPadding = 15;
+  static const double _fallbackWidth = 155;
+
+  /// Responsive strip height so 16:9 landscape pictures fit inside the screen's
+  /// horizontal padding (`_horizontalPadding` on both sides) without clipping
+  /// at the default scroll position, while wider screens cap at [stripHeight].
+  static double stripHeightFor(double screenWidth) =>
+      math.min(stripHeight, (screenWidth - _horizontalPadding * 2) * 9 / 16)
+          .clamp(_minStripHeight, stripHeight)
+          .toDouble();
+
   final List<Picture> pictures;
   const AnimePictures({super.key, required this.pictures});
 
   @override
   Widget build(BuildContext context) {
-    Widget avatarWidget(int index) {
-      return AvatarWidget(
-        width: 200,
-        height: 100,
-        onTap: () {
-          zoomInImageList(
-            context,
-            pictures.map((e) => e.large).whereType<String>().toList(),
-          );
-        },
-        url: pictures[index].large,
-        // useUserImageOnError: false,
-        radius: BorderRadius.circular(6),
-        userRoundBorderforLoading: false,
+    final scheme = Theme.of(context).colorScheme;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final height = stripHeightFor(MediaQuery.sizeOf(context).width);
+    final radius = BorderRadius.circular(10);
+
+    final urls = <String>[];
+    final indexMap = <int, int>{};
+    for (var i = 0; i < pictures.length; i++) {
+      final url = pictures[i].large;
+      if (url != null && url.isNotEmpty) {
+        indexMap[i] = urls.length;
+        urls.add(url);
+      }
+    }
+
+    Widget pictureTile(int index) {
+      final url = pictures[index].large;
+      final urlIndex = indexMap[index];
+      final placeholder = SizedBox(
+        width: _fallbackWidth,
+        height: height,
+        child: ShimmerColor(
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: radius,
+            ),
+          ),
+        ),
+      );
+      final errorBox = SizedBox(
+        width: _fallbackWidth,
+        height: height,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: radius,
+          ),
+          child: Center(
+            child: Icon(
+              Icons.broken_image_outlined,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+
+      final Widget content = (url == null || url.isEmpty)
+          ? errorBox
+          : Image(
+              image: AppImage.provider(
+                url,
+                logicalHeight: height,
+                devicePixelRatio: dpr,
+                fit: BoxFit.contain,
+              ),
+              height: height,
+              fit: BoxFit.fitHeight,
+              frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                if (wasSynchronouslyLoaded || frame != null) return child;
+                return placeholder;
+              },
+              errorBuilder: (_, __, ___) => errorBox,
+            );
+
+      return ClipRRect(
+        borderRadius: radius,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: urlIndex == null
+                ? null
+                : () => zoomInImageList(context, urls, urlIndex),
+            child: content,
+          ),
+        ),
       );
     }
 
     return SizedBox(
-      height: 320,
-      child: ListView.builder(
+      height: height + 16,
+      child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: pictures.length,
-        padding: const EdgeInsets.symmetric(horizontal: 15),
-        itemBuilder: (context, index) => Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: avatarWidget(index),
+        padding: const EdgeInsets.symmetric(
+          horizontal: _horizontalPadding,
+          vertical: 8,
         ),
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (context, index) => pictureTile(index),
       ),
     );
   }
