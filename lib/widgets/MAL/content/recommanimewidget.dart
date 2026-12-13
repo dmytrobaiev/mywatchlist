@@ -9,13 +9,12 @@ class RecommendedAnimeWidget extends StatelessWidget {
   final List<Recommendation> recommAnime;
   final String category;
   final double horizPadding;
-  final VoidCallback? onViewAll;
-  const RecommendedAnimeWidget(
-      {super.key,
-      required this.recommAnime,
-      this.category = "anime",
-      required this.horizPadding,
-      this.onViewAll});
+  const RecommendedAnimeWidget({
+    super.key,
+    required this.recommAnime,
+    this.category = "anime",
+    required this.horizPadding,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +33,6 @@ class RecommendedAnimeWidget extends StatelessWidget {
           height: cardHeight,
           tileWidth: cardWidth,
           tileHeight: cardHeight,
-          onViewAll: onViewAll,
         );
       },
     );

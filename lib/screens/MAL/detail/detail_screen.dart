@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/screens/MAL/detail/actions/detail_actions.dart';
 import 'package:mywatchlist/screens/MAL/detail/actions/more_info_modal.dart';
@@ -32,8 +31,6 @@ import 'package:mywatchlist/user/user_preference.dart';
 import 'package:mywatchlist/widgets/MAL/content/media_platforms.dart' show ScheduleLinks;
 import 'package:mywatchlist/widgets/MAL/content/synopsis_widget.dart';
 import 'package:mywatchlist/widgets/common/slivers.dart';
-import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
-import 'package:mywatchlist/widgets/user/edit/number_bar.dart' show editEaseOut;
 import 'package:scroll_to_index/scroll_to_index.dart';
 
 /// Anime / manga detail page (MyAnimeList data): collapsing header, tab bar
@@ -70,9 +67,6 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   late final AutoScrollController _scroll = AutoScrollController(
     viewportBoundaryGetter: () => Rect.fromLTRB(0, _pinnedExtent, 0, 0),
   );
-
-  /// True while the user scrolls up (the collapsed app bar hides its title).
-  final ValueNotifier<bool> _scrollingUp = ValueNotifier(true);
 
   late DetailData _data;
   List<DetailSection> _sections = const [];
@@ -129,7 +123,6 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     _titlePrefSub?.cancel();
     _scroll.dispose();
     _tabController.dispose();
-    _scrollingUp.dispose();
     super.dispose();
   }
 
@@ -229,28 +222,28 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
   Future<void> _loadHtml() async {
     try {
+      final html = await MwlApi.i.getAnimeDetailedHtml(widget.category, _id);
+      if (!mounted) return;
+      if (html != null) {
+        _data = _data.copyWith(html: html);
+        _refreshSections();
+        return;
+      }
+    } catch (e) {
+      debugPrint('Error loading HTML details for $_id, falling back to Tenrai: $e');
+    }
+
+    try {
       final supplement = await TenraiDetailSupplement.fetch(
         category: widget.category,
         id: _id,
       );
-      if (!mounted) return;
-      if (supplement != null) {
-        _data = _data.copyWith(html: supplement);
-        _refreshSections();
-        unawaited(_loadInterestStacks());
-        return;
-      }
-    } catch (e) {
-      debugPrint('Tenrai detail supplement for $_id failed, falling back to MwlApi: $e');
-    }
-
-    try {
-      final html = await MwlApi.i.getAnimeDetailedHtml(widget.category, _id);
-      if (!mounted || html == null) return;
-      _data = _data.copyWith(html: html);
+      if (!mounted || supplement == null) return;
+      _data = _data.copyWith(html: supplement);
       _refreshSections();
+      unawaited(_loadInterestStacks());
     } catch (e) {
-      debugPrint('Error loading HTML details for $_id: $e');
+      debugPrint('Tenrai detail supplement for $_id failed: $e');
     }
   }
 
@@ -354,15 +347,10 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
   void _onScroll() {
     final position = _scroll.position;
-    final up = position.userScrollDirection == ScrollDirection.forward;
-    if (_scrollingUp.value != up) _scrollingUp.value = up;
-
-    final wantExtended = position.pixels <= 48 ||
-        position.userScrollDirection == ScrollDirection.forward;
-    if (wantExtended != _fabExtended &&
-        position.userScrollDirection != ScrollDirection.idle) {
-      setState(() => _fabExtended = wantExtended);
-    } else if (position.pixels <= 48 && !_fabExtended) {
+    final offset = position.pixels;
+    if (_fabExtended && offset > 56) {
+      setState(() => _fabExtended = false);
+    } else if (!_fabExtended && offset <= 24) {
       setState(() => _fabExtended = true);
     }
 
@@ -424,124 +412,84 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     _pinnedExtent = MediaQuery.paddingOf(context).top +
         DetailHeader.toolbarHeight +
         DetailHeader.tabBarHeight;
-    return PopScope(
-      canPop: !_showContentEdit,
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _showContentEdit) _toggleEdit();
-      },
-      child: Scaffold(
-        floatingActionButtonLocation:
-            _showContentEdit ? FloatingActionButtonLocation.endFloat : null,
-        floatingActionButton: buildDetailFab(
-          data: _data,
-          editOpen: _showContentEdit,
-          extended: _fabExtended,
-          onPressed: _toggleEdit,
-        ),
-        floatingActionButtonAnimator: NoScalingAnimation(),
-        body: Stack(
-          children: [
-            CustomScrollView(
-              key: _listKey,
-              controller: _scroll,
-              slivers: [
-                _appBar(context),
-                _body(),
-                const SliverWrapper(SizedBox(height: 80)),
-              ],
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 70,
-              // Grows out of the edit button and goes back into it; no wait, the panel
-              // opens on the list entry the page already holds.
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 240),
-                reverseDuration: const Duration(milliseconds: 180),
-                switchInCurve: editEaseOut,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: ScaleTransition(
-                    alignment: AlignmentDirectional.bottomEnd.resolve(Directionality.of(context)),
-                    scale: Tween<double>(begin: 0.85, end: 1).animate(animation),
-                    child: child,
-                  ),
-                ),
-                layoutBuilder: (current, previous) => Stack(
-                  alignment: Alignment.bottomCenter,
-                  children: [...previous, if (current != null) current],
-                ),
-                child: !(_showContentEdit && _data.hasContent)
-                    ? const SizedBox.shrink(key: ValueKey('edit-closed'))
-                    : DetailEditPanel(
-                  key: const ValueKey('edit-open'),
-                  data: _data,
-                  showCrossTracker: _crossTrackerEnabled && _hasOtherTrackers,
-                  live: _liveStatus,
-                  onUpdate: (success) {
-                    if (success) _loadMal();
-                  },
-                  onLiveStatus: (live) => setState(() => _liveStatus = live),
-                  onDelete: () {
-                    setState(() => _showContentEdit = false);
-                    _loadMal();
-                  },
-                  onClose: () => setState(() => _showContentEdit = false),
-                ),
-              ),
-            ),
-          ],
-        ),
+    return Scaffold(
+      floatingActionButton: buildDetailFab(
+        data: _data,
+        editOpen: _showContentEdit,
+        extended: _fabExtended,
+        onPressed: _openEditSheet,
+      ),
+      floatingActionButtonAnimator: NoScalingAnimation(),
+      body: CustomScrollView(
+        key: _listKey,
+        controller: _scroll,
+        slivers: [
+          _appBar(context),
+          _body(),
+          const SliverWrapper(SizedBox(height: 80)),
+        ],
       ),
     );
   }
 
-  void _toggleEdit() {
-    if (mounted) setState(() => _showContentEdit = !_showContentEdit);
+  Future<void> _openEditSheet() async {
+    if (!_data.hasContent || _showContentEdit) return;
+    setState(() => _showContentEdit = true);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: false,
+        builder: (sheetContext) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.85,
+          ),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+            ),
+            child: DetailEditPanel(
+              data: _data,
+              showCrossTracker: _crossTrackerEnabled && _hasOtherTrackers,
+              live: _liveStatus,
+              onUpdate: (success) {
+                if (success) _loadMal();
+              },
+              onLiveStatus: (live) {
+                if (mounted) setState(() => _liveStatus = live);
+              },
+              onDelete: () {
+                Navigator.of(sheetContext).maybePop();
+                if (mounted) _loadMal();
+              },
+              onClose: () => Navigator.of(sheetContext).maybePop(),
+            ),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _showContentEdit = false);
+    }
   }
 
   SliverAppBar _appBar(BuildContext context) {
-    final theme = Theme.of(context);
     return SliverAppBar(
       pinned: true,
       expandedHeight: DetailHeader.extentFor(_data),
       toolbarHeight: DetailHeader.toolbarHeight,
-      title: ValueListenableBuilder<bool>(
-        valueListenable: _scrollingUp,
-        builder: (context, up, _) =>
-            up ? const SizedBox.shrink() : Text(_title),
-      ),
-      flexibleSpace: Stack(
-        fit: StackFit.expand,
-        children: [
-          FlexibleSpaceBar(
-            collapseMode: CollapseMode.pin,
-            background: ShimmerConditionally(
-              showShimmer: _data.state == DetailLoadState.loading,
-              baseColor: theme.scaffoldBackgroundColor,
-              highlightColor: theme.scaffoldBackgroundColor.withValues(alpha: .3),
-              child: DetailHeader(
-                data: _data,
-                title: _title,
-                titleLang: _titleLang,
-                onTitleLangChanged: (lang) => setState(() => _titleLang = lang),
-                onMoreInfo: _data.hasContent
-                    ? () => showMoreInfoModal(context, _data)
-                    : null,
-              ),
-            ),
-          ),
-          // The pinned header slides under the status bar and the toolbar: they get an
-          // opaque backdrop as soon as it does, so the cover never shows through the title.
-          const Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: DetailToolbarBackdrop(),
-          ),
-        ],
+      title: DetailCollapsedTitle(title: _title),
+      flexibleSpace: FlexibleSpaceBar(
+        collapseMode: CollapseMode.pin,
+        background: DetailHeader(
+          data: _data,
+          title: _title,
+          titleLang: _titleLang,
+          onTitleLangChanged: (lang) => setState(() => _titleLang = lang),
+          onMoreInfo: _data.hasContent
+              ? () => showMoreInfoModal(context, _data)
+              : null,
+        ),
       ),
       bottom: _tabBar(),
       actions: buildDetailActions(context, _data),
@@ -552,9 +500,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     if (!_data.hasContent) {
       return PreferredSize(
         preferredSize: const Size(double.infinity, DetailHeader.tabBarHeight),
-        child: _data.state == DetailLoadState.failed
-            ? const SizedBox.shrink()
-            : const ShimmerColor(SizedBox.shrink()),
+        child: const SizedBox.shrink(),
       );
     }
     return TabBar(
@@ -595,36 +541,24 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   }
 }
 
-/// The backdrop of the status bar and the toolbar of the detail page: transparent while the
-/// header is expanded, opaque (the app bar's colour) once the header has slid
-/// [DetailToolbarBackdrop.fadeDistance] under it. Reads the scroll from the enclosing
-/// [FlexibleSpaceBarSettings].
-class DetailToolbarBackdrop extends StatelessWidget {
-  const DetailToolbarBackdrop({super.key});
+/// Fades the detail title into the pinned AppBar as soon as the collapsing
+/// header snaps down to the tab bar (regardless of which tab is active).
+@visibleForTesting
+class DetailCollapsedTitle extends StatelessWidget {
+  final String title;
 
-  /// Pixels of scroll over which the backdrop fades in.
-  static const double fadeDistance = 48;
-
-  /// Opacity of the backdrop when the bar is [current] tall, between [min] and [max].
-  static double opacityFor({required double current, required double max}) =>
-      ((max - current) / fadeDistance).clamp(0.0, 1.0);
+  const DetailCollapsedTitle({super.key, required this.title});
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
-    if (settings == null) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    final opacity = opacityFor(current: settings.currentExtent, max: settings.maxExtent);
-    if (opacity == 0) return const SizedBox.shrink();
-    final height = MediaQuery.paddingOf(context).top + DetailHeader.toolbarHeight;
-    return IgnorePointer(
-      child: SizedBox(
-        height: height,
-        child: ColoredBox(
-          color: (theme.appBarTheme.backgroundColor ?? theme.colorScheme.surface)
-              .withValues(alpha: opacity),
-        ),
-      ),
+    final settings =
+        context.dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
+    final collapsed =
+        settings != null && settings.currentExtent <= settings.minExtent + 12.0;
+    return AnimatedOpacity(
+      opacity: collapsed ? 1.0 : 0.0,
+      duration: const Duration(milliseconds: 180),
+      child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
   }
 }

@@ -627,6 +627,44 @@ class VideoPlayerOverlayMath {
   }
 }
 
+/// Extra CSS selectors injected into the WebView (one rule per element so an
+/// unrecognized selector never invalidates the others) to hide all native
+/// player chrome, top/bottom gradient shadows, and captions during playback,
+/// pause, buffering, and seeking.
+const Set<PlayerElement> _hiddenNativeChromeElements = {
+  PlayerElement.custom(
+    '.html5-video-player > :not(.html5-video-container):not(script):not(style)',
+  ),
+  PlayerElement.custom('.ytp-chrome-top'),
+  PlayerElement.custom('.ytp-chrome-bottom'),
+  PlayerElement.custom('.ytp-gradient-top'),
+  PlayerElement.custom('.ytp-gradient-bottom'),
+  PlayerElement.custom('.player-controls-background'),
+  PlayerElement.custom('.player-controls-background-container'),
+  PlayerElement.custom('.ytm-player-controls-background'),
+  PlayerElement.custom('.ytwPlayerOverlayLayout'),
+  PlayerElement.custom('.ytp-bezel'),
+  PlayerElement.custom('.ytp-bezel-text-wrapper'),
+  PlayerElement.custom('.ytp-cued-thumbnail-overlay'),
+  PlayerElement.custom('.ytp-large-play-button'),
+  PlayerElement.custom('.ytp-spinner'),
+  PlayerElement.custom('.ytp-paid-content-overlay'),
+  PlayerElement.custom('.ytp-show-cards-title'),
+  PlayerElement.custom('.ytp-title'),
+  PlayerElement.custom('.ytp-pause-overlay'),
+  PlayerElement.custom('.ytp-pause-overlay-container'),
+  PlayerElement.custom('.ytp-ce-element'),
+  PlayerElement.custom('.ytp-endscreen-content'),
+  PlayerElement.custom('.ytp-caption-window-container'),
+  PlayerElement.custom('.caption-window'),
+  PlayerElement.custom('.ytp-caption-segment'),
+  PlayerElement.custom('.ytm-caption-window-container'),
+  PlayerElement.custom('.ytm-player-controls'),
+  PlayerElement.custom('.player-controls-top'),
+  PlayerElement.custom('.player-controls-middle'),
+  PlayerElement.custom('.player-controls-bottom'),
+};
+
 /// Plays [url] in the custom Flutter YouTube overlay when embedded playback is
 /// enabled ([embedded] ?? `Preferences.general.allowYoutubePlayer`), otherwise
 /// opens it externally (or via [outside]).
@@ -636,7 +674,7 @@ Future<void> showYouTubeVideo({
   bool? embedded,
   Future<void> Function()? outside,
 }) async {
-  final videoId = YoutubePlayer.convertUrlToId(url);
+  final videoId = YoutubePlayerController.convertUrlToId(url);
   final useEmbedded = embedded ?? Preferences.general.allowYoutubePlayer;
 
   Future<void> openOutside() async {
@@ -655,8 +693,9 @@ Future<void> showYouTubeVideo({
   var failed = false;
   var openExternally = false;
   var wasFullScreen = false;
+  var overlayMounted = false;
   BuildContext? dialogContext;
-  final fullScreenNotifier = ValueNotifier<bool>(false);
+  BuildContext? playerContext;
 
   void popDialog() {
     final open = dialogContext;
@@ -665,26 +704,14 @@ Future<void> showYouTubeVideo({
     }
   }
 
-  Future<void> setFullScreen(bool enable) async {
-    if (fullScreenNotifier.value == enable) return;
-    fullScreenNotifier.value = enable;
-    if (enable) {
-      _cancelOrientationReset();
-      wasFullScreen = true;
-      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-      await SystemChrome.setPreferredOrientations(const [
-        DeviceOrientation.landscapeLeft,
-        DeviceOrientation.landscapeRight,
-      ]);
-    } else {
-      wasFullScreen = false;
-      await _restorePortraitOrientation();
-    }
-  }
-
   void closeDialog() {
-    if (fullScreenNotifier.value) {
-      unawaited(setFullScreen(false).whenComplete(popDialog));
+    final pCtx = playerContext;
+    final fullScreen = (pCtx != null && pCtx.mounted)
+        ? YoutubeFullScreen.maybeOf(pCtx, listen: false)
+        : null;
+    if (fullScreen != null && fullScreen.isFullScreen) {
+      fullScreen.exit();
+      WidgetsBinding.instance.addPostFrameCallback((_) => popDialog());
       return;
     }
     popDialog();
@@ -696,26 +723,27 @@ Future<void> showYouTubeVideo({
     closeDialog();
   }
 
-  final controller = YoutubePlayerController(
-    initialVideoId: videoId,
-    flags: const YoutubePlayerFlags(
-      autoPlay: true,
+  final controller = YoutubePlayerController.fromVideoId(
+    videoId: videoId,
+    autoPlay: true,
+    params: const YoutubePlayerParams(
       mute: false,
       enableCaption: false,
-      hideControls: true,
-      hideThumbnail: true,
-      disableDragSeek: true,
-      forceHD: false,
+      showControls: false,
+      showFullscreenButton: false,
+      showVideoAnnotations: false,
+      strictRelatedVideos: true,
+      customElements: _hiddenNativeChromeElements,
     ),
+    elementVisibility: (_) => false,
+    onLoadError: (_) => handleFailure(),
   );
 
-  void errorListener() {
-    if (controller.value.hasError) {
+  final sub = controller.stream.listen((value) {
+    if (value.hasError || value.loadError != null) {
       handleFailure();
     }
-  }
-
-  controller.addListener(errorListener);
+  });
 
   try {
     await showDialog<void>(
@@ -723,45 +751,49 @@ Future<void> showYouTubeVideo({
       barrierColor: Colors.black54,
       builder: (ctx) {
         dialogContext = ctx;
-        return ValueListenableBuilder<bool>(
-          valueListenable: fullScreenNotifier,
-          builder: (context, isFullScreen, _) {
-            final player = YoutubePlayer(
-              controller: controller,
-              aspectRatio: 16 / 9,
-              showVideoProgressIndicator: false,
-            );
-            return Dialog(
-              backgroundColor: Colors.black,
-              surfaceTintColor: Colors.transparent,
-              insetPadding: EdgeInsets.zero,
-              elevation: 0,
-              shape: const RoundedRectangleBorder(),
-              child: SizedBox(
-                width: isFullScreen ? MediaQuery.sizeOf(context).width : null,
-                height: isFullScreen ? MediaQuery.sizeOf(context).height : null,
-                child: MinimalVideoOverlay(
-                  player: player,
-                  controller: controller,
-                  isFullScreen: isFullScreen,
-                  onToggleFullScreen: () => unawaited(setFullScreen(!isFullScreen)),
-                  onSetFullScreen: (v) => unawaited(setFullScreen(v)),
-                  onOpenExternally: () {
-                    openExternally = true;
-                    closeDialog();
-                  },
-                  onClose: closeDialog,
-                ),
-              ),
-            );
-          },
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          insetPadding: EdgeInsets.zero,
+          elevation: 0,
+          shape: const RoundedRectangleBorder(),
+          child: YoutubePlayer(
+            controller: controller,
+            aspectRatio: 16 / 9,
+            autoPlayWhenVisible: false,
+            backgroundColor: Colors.black,
+            onFullScreenChanged: (isFullScreen) {
+              if (isFullScreen) {
+                _cancelOrientationReset();
+                wasFullScreen = true;
+              } else if (wasFullScreen) {
+                wasFullScreen = false;
+                unawaited(_restorePortraitOrientation());
+              }
+            },
+            builder: (pCtx, player, ctrl) {
+              playerContext = pCtx;
+              overlayMounted = true;
+              return MinimalVideoOverlay(
+                player: player,
+                controller: ctrl,
+                closeControllerOnDispose: true,
+                onOpenExternally: () {
+                  openExternally = true;
+                  closeDialog();
+                },
+                onClose: closeDialog,
+              );
+            },
+          ),
         );
       },
     );
   } finally {
-    controller.removeListener(errorListener);
-    controller.dispose();
-    fullScreenNotifier.dispose();
+    await sub.cancel();
+    if (!overlayMounted) {
+      controller.close();
+    }
     if (wasFullScreen) {
       await _restorePortraitOrientation();
     } else {
@@ -782,9 +814,6 @@ Future<void> showYouTubeVideo({
 class MinimalVideoOverlay extends StatefulWidget {
   final Widget player;
   final YoutubePlayerController controller;
-  final bool isFullScreen;
-  final VoidCallback onToggleFullScreen;
-  final ValueChanged<bool>? onSetFullScreen;
   final VoidCallback onOpenExternally;
   final VoidCallback onClose;
   final bool closeControllerOnDispose;
@@ -793,9 +822,6 @@ class MinimalVideoOverlay extends StatefulWidget {
     super.key,
     required this.player,
     required this.controller,
-    this.isFullScreen = false,
-    required this.onToggleFullScreen,
-    this.onSetFullScreen,
     required this.onOpenExternally,
     required this.onClose,
     this.closeControllerOnDispose = false,
@@ -811,6 +837,8 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
   static const Duration _smoothTickInterval = Duration(milliseconds: 50);
 
   late final AnimationController _playPauseAnim;
+  StreamSubscription<YoutubePlayerValue>? _valueSub;
+  StreamSubscription<YoutubeVideoState>? _videoStateSub;
 
   bool _controlsVisible = true;
   Timer? _hideTimer;
@@ -856,12 +884,11 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
   @override
   void initState() {
     super.initState();
-    final val = widget.controller.value;
-    _playerState = val.playerState;
-    final initialPos = val.position.inMilliseconds / 1000.0;
+    _playerState = widget.controller.value.playerState;
+    final initialPos = widget.controller.currentTime;
     _positionSeconds = math.max(0.0, initialPos);
     _anchorPosition(initialPos);
-    _loadedFraction = val.buffered.clamp(0.0, 1.0);
+    _loadedFraction = widget.controller.videoLoadedFraction.clamp(0.0, 1.0);
     _durationSeconds = _readDurationSeconds();
 
     _playPauseAnim = AnimationController(
@@ -870,7 +897,8 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
       value: _isPlaying ? 1.0 : 0.0,
     );
 
-    widget.controller.addListener(_onControllerChanged);
+    _valueSub = widget.controller.stream.listen(_onPlayerValue);
+    _videoStateSub = widget.controller.videoStateStream.listen(_onVideoState);
     if (_isPlaying) {
       _startPositionTick();
       _scheduleAutoHide();
@@ -922,7 +950,7 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
     if (_durationSeconds > 0) {
       next = next.clamp(0.0, _durationSeconds);
     }
-    final loaded = widget.controller.value.buffered.clamp(0.0, 1.0);
+    final loaded = widget.controller.videoLoadedFraction.clamp(0.0, 1.0);
     if ((next - _positionSeconds).abs() >= 0.015 ||
         (loaded - _loadedFraction).abs() >= 0.01) {
       setState(() {
@@ -932,21 +960,18 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
     }
   }
 
-  void _onControllerChanged() {
+  void _onPlayerValue(YoutubePlayerValue value) {
     if (!mounted) return;
-    final value = widget.controller.value;
     final state = value.playerState;
-    final dur = value.metaData.duration.inMilliseconds / 1000.0;
-    final pos = value.position.inMilliseconds / 1000.0;
-    final loaded = value.buffered.clamp(0.0, 1.0);
+    final duration = value.metaData.duration.inMilliseconds / 1000.0;
     final stateChanged = state != _playerState;
-    if (dur > 0) _durationSeconds = dur;
-
+    if (duration > 0) _durationSeconds = duration;
     if (stateChanged) {
       _playerState = state;
       if (_isPlaying) {
         _playPauseAnim.forward();
-        _anchorPosition(pos > 0 ? pos : _positionSeconds);
+        final raw = widget.controller.currentTime;
+        _anchorPosition(raw > 0 ? raw : _positionSeconds);
         _startPositionTick();
         _scheduleAutoHide();
       } else {
@@ -966,8 +991,19 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
           _hideTimer?.cancel();
           _controlsVisible = true;
         }
+        // Intentionally do NOT force _controlsVisible = true on PlayerState.buffering:
+        // double-tap and slide seeks buffer briefly and must not pop open the full overlay.
       }
     }
+    if (stateChanged || duration > 0) setState(() {});
+  }
+
+  void _onVideoState(YoutubeVideoState state) {
+    if (!mounted) return;
+    final pos = state.position.inMilliseconds / 1000.0;
+    final dur = _readDurationSeconds();
+    final loaded = state.loadedFraction.clamp(0.0, 1.0);
+    if (dur > 0) _durationSeconds = dur;
 
     if (_scrubbingBar) {
       if ((pos - _scrubSeconds).abs() < 1.0) {
@@ -975,7 +1011,6 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
         _scrubbingBar = false;
         _anchorPosition(pos);
       } else {
-        if (stateChanged) setState(() {});
         return;
       }
     }
@@ -994,15 +1029,12 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
           _positionSeconds = settled;
           _loadedFraction = loaded;
         });
-      } else if (stateChanged) {
-        setState(() {});
       }
       return;
     }
 
     final loadedChanged = (loaded - _loadedFraction).abs() >= 0.02;
     _loadedFraction = loaded;
-
     if (_isPlaying) {
       // Only re-anchor when the WebView position diverges meaningfully so the
       // 50ms interpolated seekbar never stutters or snaps backwards.
@@ -1014,24 +1046,21 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
         _anchorPosition(pos);
         _positionSeconds =
             _durationSeconds > 0 ? pos.clamp(0.0, _durationSeconds) : pos;
+        setState(() {});
+      } else if (loadedChanged || dur > 0) {
+        setState(() {});
       }
-      if (stateChanged || loadedChanged || dur > 0) setState(() {});
     } else {
       final settled = (_durationSeconds > 0 && pos >= _durationSeconds - 0.5)
           ? _durationSeconds
           : math.max(0.0, pos);
       _anchorPosition(settled);
       if ((settled - _positionSeconds).abs() >= 0.05 ||
-          stateChanged ||
           loadedChanged ||
           dur > 0) {
         setState(() => _positionSeconds = settled);
       }
     }
-  }
-
-  void _seekControllerTo(double seconds) {
-    widget.controller.seekTo(Duration(milliseconds: (seconds * 1000).round()));
   }
 
   void _scheduleAutoHide() {
@@ -1056,9 +1085,9 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
 
   void _togglePlayPause() {
     if (_isPlaying) {
-      widget.controller.pause();
+      widget.controller.pauseVideo();
     } else {
-      widget.controller.play();
+      widget.controller.playVideo();
     }
     _scheduleAutoHide();
   }
@@ -1067,8 +1096,8 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
     _clearDoubleTapIndicator();
     _pendingSeekTimer?.cancel();
     _pendingSeekTarget = null;
-    _seekControllerTo(0);
-    widget.controller.play();
+    widget.controller.seekTo(seconds: 0, allowSeekAhead: true);
+    widget.controller.playVideo();
     _anchorPosition(0);
     setState(() {
       _positionSeconds = 0;
@@ -1121,7 +1150,7 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
       durationSeconds: _durationSeconds,
       isRight: isRight,
     );
-    _seekControllerTo(target);
+    widget.controller.seekTo(seconds: target, allowSeekAhead: true);
 
     _hideTimer?.cancel();
     _toastTimer?.cancel();
@@ -1182,7 +1211,7 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
     _toastTimer?.cancel();
     final commit = VideoPlayerOverlayMath.shouldCommitSeekDelta(delta);
     if (commit) {
-      _seekControllerTo(target);
+      widget.controller.seekTo(seconds: target, allowSeekAhead: true);
       _anchorPosition(target);
       _holdPendingSeek(target);
     }
@@ -1207,12 +1236,22 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
 
   void _onVerticalDragEnd(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0;
-    final setter = widget.onSetFullScreen;
-    if (setter == null) return;
+    final fullScreen = YoutubeFullScreen.maybeOf(context, listen: false);
+    if (fullScreen == null) return;
     if (velocity < -150) {
-      setter(true);
+      fullScreen.enter();
     } else if (velocity > 150) {
-      setter(false);
+      fullScreen.exit();
+    }
+  }
+
+  void _exitFullscreenThen(VoidCallback action) {
+    final fullScreen = YoutubeFullScreen.maybeOf(context, listen: false);
+    if (fullScreen != null && fullScreen.isFullScreen) {
+      fullScreen.exit();
+      WidgetsBinding.instance.addPostFrameCallback((_) => action());
+    } else {
+      action();
     }
   }
 
@@ -1224,10 +1263,11 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
     _doubleTapTimer?.cancel();
     _positionTickTimer?.cancel();
     _pendingSeekTimer?.cancel();
-    widget.controller.removeListener(_onControllerChanged);
+    _valueSub?.cancel();
+    _videoStateSub?.cancel();
     _playPauseAnim.dispose();
     if (widget.closeControllerOnDispose) {
-      widget.controller.dispose();
+      widget.controller.close();
     }
     super.dispose();
   }
@@ -1296,7 +1336,8 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
                     ? (fraction) {
                         if (_durationSeconds <= 0) return;
                         final target = fraction * _durationSeconds;
-                        _seekControllerTo(target);
+                        widget.controller
+                            .seekTo(seconds: target, allowSeekAhead: true);
                         _anchorPosition(target);
                         _holdPendingSeek(target);
                         setState(() {
@@ -1364,7 +1405,8 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isFullScreen = widget.isFullScreen;
+    final fullScreen = YoutubeFullScreen.maybeOf(context);
+    final isFullScreen = fullScreen?.isFullScreen ?? false;
     final mediaPadding = MediaQuery.paddingOf(context);
     final topPad = isFullScreen ? math.max(8.0, mediaPadding.top) : 4.0;
     final leftPad = isFullScreen ? math.max(16.0, mediaPadding.left) : 10.0;
@@ -1445,14 +1487,15 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
                             color: Colors.white,
                             visualDensity: VisualDensity.compact,
                             icon: const Icon(Icons.open_in_new_rounded, size: 20),
-                            onPressed: widget.onOpenExternally,
+                            onPressed: () =>
+                                _exitFullscreenThen(widget.onOpenExternally),
                           ),
                           IconButton(
                             tooltip: S.current.Close,
                             color: Colors.white,
                             visualDensity: VisualDensity.compact,
                             icon: const Icon(Icons.close_rounded, size: 22),
-                            onPressed: widget.onClose,
+                            onPressed: () => _exitFullscreenThen(widget.onClose),
                           ),
                         ],
                       ),
@@ -1510,7 +1553,7 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
                     interactive: true,
                     isFullScreen: isFullScreen,
                     onToggleFullscreen: () {
-                      widget.onToggleFullScreen();
+                      fullScreen?.toggle();
                       _scheduleAutoHide();
                     },
                   ),

@@ -22,12 +22,9 @@ DetailSection? interestStacksSection(DetailData data) {
       );
   return DetailSection(
     TabType.Interest_Stacks,
-    Builder(
-      builder: (context) => InterestStackContentList(
-        horizPadding: detailHorizPadding,
-        interestStacks: data.interestStacks,
-        onViewAll: () => openAll(context),
-      ),
+    InterestStackContentList(
+      horizPadding: detailHorizPadding,
+      interestStacks: data.interestStacks,
     ),
     onViewAll: openAll,
   );

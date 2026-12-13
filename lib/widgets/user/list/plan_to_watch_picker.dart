@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart' show mediaLine;
@@ -180,7 +181,7 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
   static const int _rollSteps = 12;
   static const Duration _rollDuration = Duration(milliseconds: 1350);
   static const Curve _rollCurve = Curves.easeOutQuart;
-  static const double _sheetBodyHeight = 432.0;
+  static const double _sheetBodyHeight = 472.0;
 
   late final PageController _pageController;
   final List<ListEntryView> _reel = [];
@@ -196,7 +197,7 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
     _reel.add(_randomEntry(excludeId: start.id));
     _pageController = PageController(
       initialPage: 0,
-      viewportFraction: 0.52,
+      viewportFraction: 0.46,
     );
     if (widget.entries.length > 1) {
       _rolling = true;
@@ -328,57 +329,44 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
           ),
           const SizedBox(height: 14),
           SizedBox(
-            height: 224,
-            child: AbsorbPointer(
-              absorbing: _rolling,
-              child: PageView.builder(
-                controller: _pageController,
-                itemCount: _reel.length,
-                onPageChanged: (i) {
-                  if (mounted) setState(() => _currentIndex = i);
-                },
-                itemBuilder: (context, index) {
-                  final item = _reel[index];
-                  final active = index == _currentIndex;
-                  return AnimatedScale(
-                    scale: active ? 1.0 : 0.88,
+            height: 240,
+            child: PageView.builder(
+              controller: _pageController,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _reel.length,
+              onPageChanged: (i) {
+                if (mounted) setState(() => _currentIndex = i);
+              },
+              itemBuilder: (context, index) {
+                final item = _reel[index];
+                final active = index == _currentIndex;
+                return AnimatedScale(
+                  scale: active ? 1.0 : 0.90,
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedOpacity(
+                    opacity: active ? 1.0 : 0.45,
                     duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    child: AnimatedOpacity(
-                      opacity: active ? 1.0 : 0.45,
-                      duration: const Duration(milliseconds: 200),
-                      child: Center(
-                        child: AspectRatio(
-                          aspectRatio: 2 / 3,
-                          child: GestureDetector(
-                            onTap: active && !_rolling
-                                ? () => widget.onOpen(item)
-                                : null,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: Container(
-                                color: scheme.surfaceContainerHighest,
-                                child: AppImage(
-                                  url: item.largeImageUrl ?? item.imageUrl,
-                                  fit: BoxFit.contain,
-                                  placeholderColor:
-                                      scheme.surfaceContainerHighest,
-                                ),
-                              ),
-                            ),
-                          ),
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: _PickCoverCard(
+                          url: item.largeImageUrl ?? item.imageUrl,
+                          onTap: active && !_rolling
+                              ? () => widget.onOpen(item)
+                              : null,
                         ),
                       ),
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           // Fixed-height title & metadata slot so the sheet size never jumps.
           SizedBox(
-            height: 58,
+            height: 76,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
@@ -389,19 +377,19 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.titleSmall?.copyWith(
+                    style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
-                      height: 1.2,
+                      height: 1.18,
                     ),
                   ),
                   if (info.isNotEmpty) ...[
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Text(
                       info,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.labelSmall?.copyWith(
+                      style: theme.textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
@@ -481,6 +469,121 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
                   ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Cover card for "Pick for me": portrait posters (`width <= height`) size
+/// tightly to their natural aspect ratio (`BoxFit.contain`, zero crop, zero
+/// filler bars), while landscape/16:9 images (`width > height`) are center-
+/// cropped cleanly inside a `2:3` poster frame (`BoxFit.cover`).
+class _PickCoverCard extends StatefulWidget {
+  final String? url;
+  final VoidCallback? onTap;
+
+  const _PickCoverCard({required this.url, this.onTap});
+
+  @override
+  State<_PickCoverCard> createState() => _PickCoverCardState();
+}
+
+class _PickCoverCardState extends State<_PickCoverCard> {
+  static final Map<String, double> _aspectCache = {};
+
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+  double? _naturalRatio;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PickCoverCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _detach();
+      _resolve();
+    }
+  }
+
+  @override
+  void dispose() {
+    _detach();
+    super.dispose();
+  }
+
+  void _detach() {
+    if (_stream != null && _listener != null) {
+      _stream!.removeListener(_listener!);
+    }
+    _stream = null;
+    _listener = null;
+  }
+
+  void _resolve() {
+    final url = widget.url?.trim();
+    if (url == null || url.isEmpty) {
+      _naturalRatio = null;
+      return;
+    }
+    final cached = _aspectCache[url];
+    if (cached != null) {
+      _naturalRatio = cached;
+      return;
+    }
+    _naturalRatio = null;
+    final provider = CachedNetworkImageProvider(url);
+    final stream = provider.resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (ImageInfo info, bool _) {
+        final w = info.image.width;
+        final h = info.image.height;
+        if (w > 0 && h > 0) {
+          final ratio = w / h;
+          _aspectCache[url] = ratio;
+          if (mounted) setState(() => _naturalRatio = ratio);
+        }
+        stream.removeListener(listener);
+      },
+      onError: (_, __) {
+        stream.removeListener(listener);
+      },
+    );
+    _stream = stream;
+    _listener = listener;
+    stream.addListener(listener);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ratio = _naturalRatio;
+    final isLandscape = ratio != null && ratio > 1.0;
+    final frameRatio = isLandscape
+        ? (2 / 3)
+        : (ratio != null ? ratio.clamp(0.55, 1.0) : (2 / 3));
+    final fit = isLandscape ? BoxFit.cover : BoxFit.contain;
+
+    return AspectRatio(
+      aspectRatio: frameRatio,
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            color: scheme.surfaceContainerHighest,
+            child: AppImage(
+              url: widget.url,
+              fit: fit,
+              placeholderColor: scheme.surfaceContainerHighest,
+            ),
+          ),
+        ),
       ),
     );
   }

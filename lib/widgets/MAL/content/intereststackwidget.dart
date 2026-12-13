@@ -17,7 +17,6 @@ class InterestStackContentList extends StatelessWidget {
   static BorderRadius radius = BorderRadius.circular(12.0);
   final EdgeInsetsGeometry? padding;
   final bool shrinkWrap;
-  final VoidCallback? onViewAll;
 
   const InterestStackContentList({
     super.key,
@@ -26,7 +25,6 @@ class InterestStackContentList extends StatelessWidget {
     this.shrinkWrap = false,
     this.padding,
     this.type = DisplayType.list_horiz,
-    this.onViewAll,
   });
 
   bool get isHoriz => type == DisplayType.list_horiz;

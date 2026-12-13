@@ -122,20 +122,10 @@ class DateField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final empty = date == null;
-    final clearBtn = (!empty && onCleared != null && !busy)
-        ? IconButton(
-            tooltip: S.current.Clear,
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-            icon: Icon(Icons.close, size: 16, color: theme.colorScheme.onSurfaceVariant),
-            onPressed: onCleared,
-          )
-        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FieldCaption(label, action: clearBtn),
+        FieldCaption(label),
         SizedBox(
           height: 48,
           width: double.infinity,
@@ -165,18 +155,143 @@ class DateField extends StatelessWidget {
 
   Future<void> _pick(BuildContext context) async {
     final now = DateTime.now();
+    final firstDate = DateTime(1900);
     final lastDate = DateTime(now.year + 1, 12, 31);
     var initial = parseApiDate(date) ?? now;
     if (initial.isAfter(lastDate)) initial = lastDate;
-    if (initial.isBefore(DateTime(1900))) initial = DateTime(1900);
-    final picked = await showDatePicker(
+    if (initial.isBefore(firstDate)) initial = firstDate;
+    final result = await showDialog<_DatePickResult>(
       context: context,
-      helpText: label,
-      initialDate: initial,
-      firstDate: DateTime(1900),
-      lastDate: lastDate,
+      builder: (_) => _EditDatePickerDialog(
+        helpText: label,
+        initialDate: initial,
+        firstDate: firstDate,
+        lastDate: lastDate,
+        canClear: date != null && onCleared != null,
+      ),
     );
-    if (picked != null) onPicked(picked);
+    switch (result) {
+      case _DatePickPicked(:final picked):
+        onPicked(picked);
+      case _DatePickCleared():
+        onCleared?.call();
+      case null:
+        break;
+    }
+  }
+}
+
+sealed class _DatePickResult {
+  const _DatePickResult();
+}
+
+final class _DatePickPicked extends _DatePickResult {
+  final DateTime picked;
+  const _DatePickPicked(this.picked);
+}
+
+final class _DatePickCleared extends _DatePickResult {
+  const _DatePickCleared();
+}
+
+class _EditDatePickerDialog extends StatefulWidget {
+  final String helpText;
+  final DateTime initialDate;
+  final DateTime firstDate;
+  final DateTime lastDate;
+  final bool canClear;
+
+  const _EditDatePickerDialog({
+    required this.helpText,
+    required this.initialDate,
+    required this.firstDate,
+    required this.lastDate,
+    required this.canClear,
+  });
+
+  @override
+  State<_EditDatePickerDialog> createState() => _EditDatePickerDialogState();
+}
+
+class _EditDatePickerDialogState extends State<_EditDatePickerDialog> {
+  late DateTime _selected = widget.initialDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final loc = MaterialLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toString();
+    final headline = DateFormat.yMMMEd(locale).format(_selected);
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.helpText,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      headline,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              CalendarDatePicker(
+                initialDate: _selected,
+                firstDate: widget.firstDate,
+                lastDate: widget.lastDate,
+                onDateChanged: (d) => setState(() => _selected = d),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: Row(
+                  children: [
+                    if (widget.canClear)
+                      TextButton(
+                        key: const ValueKey('edit-date-clear'),
+                        onPressed: () =>
+                            Navigator.pop(context, const _DatePickCleared()),
+                        child: Text(S.current.Clear),
+                      ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(loc.cancelButtonLabel),
+                    ),
+                    TextButton(
+                      onPressed: () =>
+                          Navigator.pop(context, _DatePickPicked(_selected)),
+                      child: Text(loc.okButtonLabel),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

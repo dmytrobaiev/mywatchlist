@@ -18,7 +18,9 @@ import 'package:mywatchlist/widgets/common/dub_icon.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/common/score_reveal.dart';
 import 'package:mywatchlist/widgets/user/contenteditwidget.dart';
-import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart' show requestAiringSchedule;
+import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart'
+    show listStatusIcon, requestAiringSchedule;
+import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 
 // ---------------------------------------------------------------------------
 // Number formats (one instance per locale: building a NumberFormat is slow and
@@ -884,9 +886,9 @@ class _CloseButton extends StatelessWidget {
   }
 }
 
-/// The status button of a card: filled with the status colour, your score when
-/// you gave one (and scores are not hidden), else a pencil. Opens the edit
-/// sheet.
+/// The minimal status button of a card: filled with the status colour and
+/// showing the status icon (matching My List's `GridEditButton`). Opens the
+/// edit sheet.
 class CardEditButton extends StatelessWidget {
   final NodeStatusValue? nsv;
   final int score;
@@ -907,8 +909,8 @@ class CardEditButton extends StatelessWidget {
     final role = nsv?.role(context);
     final background = role?.container ?? tokens.imageScrim;
     final foreground = role?.onContainer ?? tokens.onImageScrim;
-    final hasScore = score > 0 && !scoreHiddenOf(context);
     final status = nsv?.fullLabel;
+    final entryStatus = ListEntryStatus.fromMal(nsv?.key);
     return Semantics(
       button: true,
       label: status == null ? S.current.Card_Edit : S.current.Card_Edit_Status(status),
@@ -924,20 +926,10 @@ class CardEditButton extends StatelessWidget {
         child: InkWell(
           onTap: onPressed,
           child: SizedBox(
-            width: hasScore ? 42 : 32,
-            height: 32,
+            width: 30,
+            height: 30,
             child: Center(
-              child: hasScore
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.star_rounded, size: 14, color: foreground),
-                        const SizedBox(width: 1),
-                        Text('$score',
-                            style: TextStyle(color: foreground, fontSize: 12)),
-                      ],
-                    )
-                  : Icon(Icons.edit, size: 16, color: foreground),
+              child: Icon(listStatusIcon(entryStatus), size: 16, color: foreground),
             ),
           ),
         ),

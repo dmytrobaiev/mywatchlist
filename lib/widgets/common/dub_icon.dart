@@ -40,11 +40,16 @@ abstract final class DubIcons {
   static bool _fontMissing = false;
   static Future<void>? _loading;
 
-  /// Registers the font at runtime, so the icons work whether or not the pubspec declares
-  /// the family. When the file is not part of the app bundle the Material fallback is used.
+  /// Registers the font at runtime when it is not already declared in
+  /// `FontManifest.json` (i.e. `pubspec.yaml`). When the file is not part of
+  /// the app bundle the Material fallback is used.
   static Future<void> ensureFont() {
     return _loading ??= () async {
       try {
+        try {
+          final manifest = await rootBundle.loadString('FontManifest.json');
+          if (manifest.contains('"$fontFamily"')) return;
+        } catch (_) {}
         final loader = FontLoader(fontFamily)..addFont(rootBundle.load(_asset));
         await loader.load();
       } catch (_) {
@@ -129,7 +134,6 @@ class _DubStatusBadgeState extends State<DubStatusBadge> {
   void initState() {
     super.initState();
     DubInfo.instance.attach();
-    unawaited(DubIcons.ensureFont());
   }
 
   @override
@@ -140,6 +144,7 @@ class _DubStatusBadgeState extends State<DubStatusBadge> {
       builder: (context, _) {
         final status = info.statusOf(widget.animeId);
         if (status == DubStatus.none) return const SizedBox.shrink();
+        unawaited(DubIcons.ensureFont());
         final style = info.iconStyle;
         final tokens = AppColors.of(context);
         return IgnorePointer(

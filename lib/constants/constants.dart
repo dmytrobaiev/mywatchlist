@@ -655,10 +655,10 @@ Widget genresWidget(List<Genre> genres, String category, BuildContext context,
     {TextAlign textAlign = TextAlign.center}) {
   final scheme = Theme.of(context).colorScheme;
   Widget genreTag(Genre e) => InkWell(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(999),
         onTap: () => onGenrePress(e, category, context),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
           child: Text(
             convertGenre(e, category).replaceAll("_", " "),
             style: TextStyle(

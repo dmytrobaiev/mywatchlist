@@ -26,32 +26,25 @@ void main() {
     expect(taps, 1);
   });
 
-  testWidgets('the active tab has a pill and no underline bar', (tester) async {
+  testWidgets('BottomNavBar uses shifting style with five tabs and no active pill',
+      (tester) async {
     final changes = <int>[];
     await pumpInApp(tester, BottomNavBar(startIndex: 0, onChanged: changes.add));
     await tester.pumpAndSettle();
 
-    final pill = BottomNavBar.pillColor(
-        Theme.of(tester.element(find.byType(BottomNavBar))).colorScheme);
-    List<Color?> pills() => tester
-        .widgetList<AnimatedContainer>(find.descendant(
-          of: find.byType(NavItemContainer),
-          matching: find.byType(AnimatedContainer),
-        ))
-        .map((c) => (c.decoration as BoxDecoration?)?.color)
-        .toList();
+    final bar = tester.widget<BottomNavigationBar>(find.byType(BottomNavigationBar));
+    expect(bar.type, BottomNavigationBarType.shifting);
+    expect(bar.items.length, 5);
+    expect(bar.showSelectedLabels, isFalse);
+    expect(bar.showUnselectedLabels, isFalse);
+    expect(bar.currentIndex, 0);
 
-    expect(find.byType(NavItemContainer), findsNWidgets(5));
-    // Only the active tab is filled; nothing else is drawn under the icons.
-    expect(pills().where((c) => c == pill).length, 1);
-    expect(pills().first, pill);
-    final column = find.descendant(of: find.byType(NavItemContainer), matching: find.byType(Column));
-    expect(column, findsNothing);
-
-    await tester.tap(find.byType(NavItemContainer).at(2));
+    await tester.tap(find.byTooltip(S.current.Hw_Tab_List));
     await tester.pumpAndSettle();
     expect(changes, [2]);
-    expect(pills()[2], pill);
-    expect(pills().where((c) => c == pill).length, 1);
+    expect(
+      tester.widget<BottomNavigationBar>(find.byType(BottomNavigationBar)).currentIndex,
+      2,
+    );
   });
 }

@@ -221,7 +221,7 @@ void main() {
         titleBuilder: (context, categorySwitch) => categorySwitch,
       )));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.add_rounded).first);
+      await tester.tap(find.byTooltip(S.current.UserList_Plus_One).first);
       await tester.pumpAndSettle();
       expect(adapter.steps, [(5, 1)]);
       expect(adapter.followUps, hasLength(1));
