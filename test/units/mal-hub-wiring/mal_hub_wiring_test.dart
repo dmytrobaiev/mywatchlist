@@ -16,7 +16,7 @@ import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/services/notifications/mal_hub.dart';
 import 'package:mywatchlist/services/notifications/mal_hub_poller.dart';
 import 'package:mywatchlist/services/notifications/notification_service.dart';
-import 'package:mywatchlist/pages/side_bar.dart' show SidebarMenuItem;
+import 'package:mywatchlist/utils/sidebar_extension.dart' show SidebarMenuItem;
 import 'package:mywatchlist/user/base_user.dart' show AuthStatus;
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';

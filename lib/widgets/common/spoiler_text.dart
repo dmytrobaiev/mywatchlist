@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/widgets/common/smooth_collapse.dart';
 
 /// A part of a text: plain, or a `[Spoiler]…[/Spoiler]` block.
 typedef SpoilerPart = ({String text, bool spoiler});
@@ -76,7 +77,13 @@ class _SpoilerState extends State<_Spoiler> {
           icon: Icon(_open ? Icons.visibility_off : Icons.visibility, size: 16),
           label: Text(_open ? S.current.Fc_Spoiler_Hide(name) : S.current.Fc_Spoiler_Show(name)),
         ),
-        if (_open) SelectableText(widget.text, style: widget.style),
+        SmoothCollapse(
+          expanded: _open,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: SelectableText(widget.text, style: widget.style),
+          ),
+        ),
       ],
     );
   }

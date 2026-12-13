@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:mywatchlist/widgets/common/bottomnavbar.dart';
 
-/// Index of the tab drawn selected.
-int _selectedTab(WidgetTester tester) =>
-    tester.widget<BottomNavigationBar>(find.byType(BottomNavigationBar)).currentIndex;
+/// Index of the tab drawn selected (the one whose icon is scaled up).
+int _selectedTab(WidgetTester tester) {
+  final scales = tester.widgetList<AnimatedScale>(find.byType(AnimatedScale)).toList();
+  return scales.indexWhere((scale) => scale.scale > 1);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,27 +46,13 @@ void main() {
 
     await tester.tap(find.byTooltip('Explore'));
     await tester.pump();
-    expect(taps, [4]);
-    expect(_selectedTab(tester), 4);
-  });
-
-  testWidgets("DailyAL's tap effect: shifting bar, no labels, no pill behind the tab",
-      (tester) async {
-    await LanguageBloc.apply('en');
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(bottomNavigationBar: BottomNavBar(onChanged: (_) {})),
-    ));
-    final bar = tester.widget<BottomNavigationBar>(find.byType(BottomNavigationBar));
-    expect(bar.type, BottomNavigationBarType.shifting);
-    expect(bar.showSelectedLabels, isFalse);
-    expect(bar.showUnselectedLabels, isFalse);
-    expect(bar.items.map((i) => i.backgroundColor), everyElement(Colors.transparent));
-    expect(bar.items.map((i) => i.label), ['Home', 'Forum', 'My List', 'Profile', 'Explore']);
+    expect(taps, [3]);
+    expect(_selectedTab(tester), 3);
   });
 
   testWidgets('tab names are translated', (tester) async {
     await LanguageBloc.apply('fr_FR');
-    expect(BottomNavBar.labels(), ['Accueil', 'Forum', 'Ma liste', 'Profil', 'Explorer']);
+    expect(BottomNavBar.labels(), ['Accueil', 'Recherche', 'Ma liste', 'Explorer', 'Profil']);
     await LanguageBloc.apply('en');
   });
 }

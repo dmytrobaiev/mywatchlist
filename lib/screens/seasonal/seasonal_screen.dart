@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/explore/explore_widgets.dart';
 import 'package:mywatchlist/screens/seasonal/season_utils.dart';
@@ -318,7 +319,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
     final filterCount = activeListFilter(_settings.filter).activeCount;
     final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
-      body: RefreshIndicator(
+      body: LockedRefreshIndicator(
         onRefresh: () => _openSeason(_season, force: true),
         edgeOffset: top + kToolbarHeight + kTextTabBarHeight,
         child: CustomScrollView(

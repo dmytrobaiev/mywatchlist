@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/cache/dub_info.dart';
-import 'package:mywatchlist/constants/constants.dart' show launchURLWithConfirmation;
+import 'package:mywatchlist/utils/web_launcher.dart' show openLink;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
@@ -178,7 +178,7 @@ class _LinkTile extends StatelessWidget {
       leading: PrefIcon(icon),
       title: Text(title),
       trailing: Icon(Icons.open_in_new, size: 20, color: Theme.of(context).colorScheme.outline),
-      onTap: () => launchURLWithConfirmation(url, context: context),
+      onTap: () => openLink(context, url),
     );
   }
 }

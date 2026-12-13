@@ -1,9 +1,16 @@
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart'
+    show AnilistDiscoverService;
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_profile_service.dart'
+    show AnilistProfileService;
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/user/base_user.dart' show AuthStatus;
+import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart' show SyncDates;
 
@@ -911,30 +918,85 @@ class AnilistMediaDetailService {
   AnilistMediaDetailService({
     AnilistGraphql? client,
     bool? signedIn,
+    String Function()? userScope,
+    bool Function()? adultScope,
+    String Function()? titleLang,
+    int maxCacheEntries = defaultMaxCacheEntries,
     this.ttl = const Duration(minutes: 10),
     DateTime Function()? clock,
   })  : _client = client,
         _signedIn = signedIn,
-        _clock = clock ?? DateTime.now;
+        _userScope = userScope,
+        _adultScope = adultScope,
+        _titleLang = titleLang,
+        _maxCacheEntries = maxCacheEntries,
+        _clock = clock ?? DateTime.now {
+    _ensureRegistered();
+  }
+
+  static const int defaultMaxCacheEntries = 60;
 
   /// The service the page uses; tests replace it.
   static AnilistMediaDetailService instance = AnilistMediaDetailService();
 
+  static void _clearSingleton() => instance.clear();
+
+  static void _ensureRegistered() =>
+      SessionScopedCaches.register(AccountType.anilist, _clearSingleton);
+
   final AnilistGraphql? _client;
   final bool? _signedIn;
+  final String Function()? _userScope;
+  final bool Function()? _adultScope;
+  final String Function()? _titleLang;
+  final int _maxCacheEntries;
   final DateTime Function() _clock;
   final Duration ttl;
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
 
   bool get signedIn => _signedIn ?? UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
 
-  final Map<int, ({DateTime at, AnilistMediaDetail value})> _cache = {};
+  final Map<String, ({DateTime at, AnilistMediaDetail value})> _cache = {};
+  int _epoch = 0;
+
+  String _scopeKey() {
+    final user = _userScope?.call() ??
+        (signedIn ? 'u:${(UserAnilistV2.instance.username ?? '').toLowerCase()}' : 'anon');
+    final adult = _adultScope?.call() ?? AnilistDiscoverService.instance.effectiveAdult;
+    final lang = _titleLang?.call() ??
+        AnilistProfileService.cachedTitleLang ??
+        Preferences.general.preferredTitle.name;
+    return '$user|${adult ? 1 : 0}|$lang';
+  }
+
+  String _cacheKey(int id) => '$id|${_scopeKey()}';
 
   /// The kept page of [id], if any (shown at once while it reloads).
-  AnilistMediaDetail? peek(int id) => _cache[id]?.value;
+  AnilistMediaDetail? peek(int id) {
+    final key = _cacheKey(id);
+    final hit = _cache[key];
+    if (hit == null) return null;
+    _cache.remove(key);
+    _cache[key] = hit;
+    return hit.value;
+  }
 
   /// Keeps [detail] (after a write) so the next open shows it.
-  void keep(AnilistMediaDetail detail) => _cache[detail.id] = (at: _clock(), value: detail);
+  void keep(AnilistMediaDetail detail) {
+    _ensureRegistered();
+    final key = _cacheKey(detail.id);
+    _cache.remove(key);
+    _cache[key] = (at: _clock(), value: detail);
+    while (_cache.length > _maxCacheEntries) {
+      _cache.remove(_cache.keys.first);
+    }
+  }
+
+  /// Forgets all cached media detail pages (sign-out, account switch, settings save).
+  void clear() {
+    _epoch++;
+    _cache.clear();
+  }
 
   static const String _viewer = 'Viewer { id mediaListOptions { scoreFormat rowOrder '
       'animeList { $_optionFields } mangaList { $_optionFields } } }';
@@ -951,8 +1013,14 @@ class AnilistMediaDetailService {
 
   /// The page of title [id]; null when AniList has no such title (or hides it).
   Future<AnilistMediaDetail?> detail(int id, {bool force = false}) async {
-    final hit = _cache[id];
-    if (!force && hit != null && _clock().difference(hit.at) < ttl) return hit.value;
+    final key = _cacheKey(id);
+    final hit = _cache[key];
+    if (!force && hit != null && _clock().difference(hit.at) < ttl) {
+      _cache.remove(key);
+      _cache[key] = hit;
+      return hit.value;
+    }
+    final epoch = _epoch;
     AnilistBatch result;
     try {
       result = await _read(id, auth: signedIn);
@@ -972,7 +1040,7 @@ class AnilistMediaDetailService {
       following: result['following'],
       threads: result['threads'],
     );
-    keep(found);
+    if (epoch == _epoch) keep(found);
     return found;
   }
 

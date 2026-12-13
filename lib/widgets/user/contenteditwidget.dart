@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -9,6 +12,7 @@ import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/private_notes/private_notes_store.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/widgets/common/smooth_collapse.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_extras.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_fields.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_labels.dart';
@@ -43,14 +47,12 @@ enum _Phase { loading, ready, failed, sessionExpired, notEditable }
 /// Edit sheet of the user's list entry (status, progress, score, rewatch,
 /// dates, priority, comments, tags, private note) for one anime or manga:
 /// one compact card like DailyAL's (status, episodes, score, delete), the
-/// rest behind "More options", including the "Other trackers" section when
+/// rest behind the swipe/tap handle, including the "Other trackers" section when
 /// a `CrossTrackerWidget` of the same entry is mounted next to it.
 ///
 /// The entry is loaded with every list field when the sheet opens, so each
 /// field is pre-filled exactly as on the tracker; [contentDetailed] is not
-/// needed for that and may be null. With [initial] (the anime page already
-/// holds the whole entry) the sheet opens at once on it and checks the
-/// tracker quietly behind, taking its answer only if nothing was written since.
+/// needed for that and may be null.
 class ContentEditWidget extends StatefulWidget {
   final int id;
   final MalAnime? contentDetailed;
@@ -62,8 +64,7 @@ class ContentEditWidget extends StatefulWidget {
   final ValueChanged<dynamic>? onListStatusChange;
   final VoidCallback? onDelete;
 
-  /// Closes the sheet or panel holding the editor: a swipe down on the handle while
-  /// "More options" is collapsed. Without it the swipe only collapses.
+  /// Closes the sheet or panel holding the editor.
   final VoidCallback? onDismiss;
 
   /// The entry as the caller already knows it, every list field included: shown at
@@ -102,12 +103,15 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   EditableContent? _content;
   ListEntry? _entry;
   final Set<EditField> _busy = {};
-
-  /// Counts the writes (and loads), so a quiet check answered after one is dropped.
   int _generation = 0;
 
   final TextEditingController _progressController = TextEditingController();
   final TextEditingController _volumesController = TextEditingController();
+  final TextEditingController _commentsController = TextEditingController();
+  final FocusNode _commentsFocus = FocusNode();
+  final GlobalKey _commentsFieldKey = GlobalKey();
+  bool _commentsDirty = false;
+  Future<void>? _pendingCommentsSave;
 
   /// Last change of the MyAnimeList entry (`my_list_status.updated_at`, then
   /// the time of this sheet's last write); null when unknown.
@@ -136,7 +140,34 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     super.initState();
     _extrasKey = EditExtras.keyOf(widget.id, widget.category);
     _extras.addListener(_onExtras);
+    _commentsFocus.addListener(_onCommentsFocus);
     _load();
+  }
+
+  void _onCommentsFocus() {
+    if (!mounted) return;
+    if (_commentsFocus.hasFocus) {
+      _ensureCommentsVisible();
+    } else if (_commentsDirty) {
+      unawaited(_saveInlineComments());
+    }
+  }
+
+  void _ensureCommentsVisible() {
+    void scroll() {
+      if (!mounted || !_commentsFocus.hasFocus) return;
+      final ctx = _commentsFieldKey.currentContext;
+      if (ctx == null) return;
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.85,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => scroll());
+    Future<void>.delayed(const Duration(milliseconds: 280), scroll);
   }
 
   void _onExtras() {
@@ -170,6 +201,9 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   void dispose() {
     _extras.removeListener(_onExtras);
     if (_claimed) _extras.release(_extrasKey);
+    _commentsFocus.removeListener(_onCommentsFocus);
+    _commentsFocus.dispose();
+    _commentsController.dispose();
     _progressController.dispose();
     _volumesController.dispose();
     super.dispose();
@@ -194,7 +228,6 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     final initial = widget.initial;
     final quiet = initial != null && initial.id == widget.id && _phase != _Phase.ready;
     if (quiet) {
-      // Shown at once; the tracker's answer below only corrects it.
       _content = initial;
       _entry = initial.entry;
       _phase = _Phase.ready;
@@ -216,7 +249,6 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       if (mounted && generation == _generation) setState(() => _phase = _Phase.sessionExpired);
     } catch (e) {
       debugPrint('ContentEditWidget: $e');
-      // The entry already shown stays when only the quiet check failed.
       if (mounted && generation == _generation && !quiet) setState(() => _phase = _Phase.failed);
     }
   }
@@ -224,13 +256,19 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   void _syncControllers() {
     _progressController.text = '${_entry?.progress ?? 0}';
     _volumesController.text = '${_entry?.volumes ?? 0}';
+    if (!_commentsFocus.hasFocus) {
+      _commentsController.text = decodeMalText(_entry?.comments ?? '');
+      _commentsDirty = false;
+    }
   }
 
   AppPreferences get _prefs =>
       context.read<PreferencesBloc?>()?.state ?? Preferences.current;
 
   void _notify(String message) {
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final route = ModalRoute.of(context);
+    final inModalSheet = route is PopupRoute;
+    final messenger = inModalSheet ? null : ScaffoldMessenger.maybeOf(context);
     if (messenger != null) {
       messenger
         ..hideCurrentSnackBar()
@@ -244,9 +282,16 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   Future<bool> _send(EditField field, EntryPatch patch) async {
     final content = _content;
     if (content == null || _busy.contains(field)) return false;
+    if (field != EditField.comments) {
+      if (_commentsDirty) {
+        await _saveInlineComments();
+      } else if (_pendingCommentsSave != null) {
+        await _pendingCommentsSave;
+      }
+      if (!mounted || _content == null || _busy.contains(field)) return false;
+    }
     FocusScope.of(context).unfocus();
     setState(() => _busy.add(field));
-    _generation++;
     var ok = false;
     try {
       final result = await _service.update(widget.id,
@@ -354,12 +399,18 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         : S.current.Negative_chapters_not_allowed;
   }
 
-  Future<void> _editComments() async {
+  Future<void> _saveInlineComments() {
+    final existing = _pendingCommentsSave;
+    if (existing != null) return existing;
     final initial = decodeMalText(_entry?.comments ?? '');
-    final text = await showTextEditor(context,
-        title: S.current.Edit_Comments, initial: initial);
-    if (text == null || text == initial) return;
-    _send(EditField.comments, EntryPatch(comments: text));
+    final text = _commentsController.text;
+    _commentsDirty = false;
+    if (text == initial) return Future<void>.value();
+    final future = _send(EditField.comments, EntryPatch(comments: text))
+        .then((_) {})
+        .whenComplete(() => _pendingCommentsSave = null);
+    _pendingCommentsSave = future;
+    return future;
   }
 
   Future<void> _editTags() async {
@@ -369,8 +420,13 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         initial: initial,
         multiline: false,
         hint: S.current.Edit_Tags_Hint);
-    if (text == null || textToTags(text) == textToTags(initial)) return;
-    _send(EditField.tags, EntryPatch(tags: textToTags(text)));
+    if (!mounted || text == null) return;
+    final nextTags = textToTags(text);
+    final prevTags = textToTags(initial);
+    final nextList = nextTags.isEmpty ? const <String>[] : nextTags.split(',');
+    final prevList = prevTags.isEmpty ? const <String>[] : prevTags.split(',');
+    if (listEquals(nextList, prevList)) return;
+    await _send(EditField.tags, EntryPatch(tags: nextTags));
   }
 
   Future<void> _delete() async {
@@ -397,7 +453,6 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     );
     if (confirmed != true || !mounted) return;
     setState(() => _busy.add(EditField.delete));
-    _generation++;
     var ok = false;
     try {
       await _service.delete(widget.id, isAnime: _isAnime);
@@ -468,7 +523,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           actionLabel: S.current.Settings_Accounts_Manage,
           onAction: () async {
             await AppRoutes.openManageAccounts(context);
-            if (mounted) _load();
+            if (mounted) unawaited(_load().catchError((Object _) {}));
           },
         );
       case _Phase.sessionExpired:
@@ -479,7 +534,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           actionLabel: S.current.Shell_Sign_In_Again,
           onAction: () async {
             await AppRoutes.signInAgain(context, AccountType.myanimelist);
-            if (mounted) _load();
+            if (mounted) unawaited(_load().catchError((Object _) {}));
           },
           onRetry: _load,
         );
@@ -530,8 +585,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     );
   }
 
-  /// Up expands "More options"; down collapses them, or closes the sheet
-  /// once they are collapsed (MoeList-like), anywhere on the sheet.
+  /// Up expands "More options"; down collapses them, or closes the panel
+  /// once they are collapsed.
   void _onSwipe(EditSwipe swipe) {
     switch (swipe) {
       case EditSwipe.expand:
@@ -559,21 +614,20 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         ),
         const SizedBox(height: 8),
         _scoreBar(entry),
-        AnimatedSize(
+        SmoothCollapse(
+          expanded: _advanced,
           duration: const Duration(milliseconds: 240),
-          curve: editEaseOut,
-          alignment: Alignment.topCenter,
-          child: _advanced
-              ? _advancedEditor(entry)
-              : const SizedBox(width: double.infinity),
+          curve: Curves.easeInOutCubic,
+          child: _advancedEditor(entry),
         ),
         _bottomBar(),
       ],
     );
   }
 
-  void _toggleAdvanced([bool? open]) =>
-      setState(() => _advanced = open ?? !_advanced);
+  void _toggleAdvanced([bool? open]) {
+    setState(() => _advanced = open ?? !_advanced);
+  }
 
   Widget _handle() {
     final scheme = Theme.of(context).colorScheme;
@@ -586,15 +640,18 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         key: const ValueKey('edit-handle'),
         behavior: HitTestBehavior.opaque,
         onTap: _toggleAdvanced,
-        // The only handle of the sheet; swipes are caught by [EditSwipeArea].
+        // Clean drag pill (no chevron); swipes are caught by [EditSwipeArea].
         child: SizedBox(
           height: 24,
           child: Center(
-            child: Container(
-              width: 36,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              width: _advanced ? 48 : 40,
               height: 4,
               decoration: BoxDecoration(
-                color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
+                color: scheme.onSurfaceVariant
+                    .withValues(alpha: _advanced ? 0.5 : 0.38),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -611,12 +668,40 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         onChanged: _changeStatus,
       );
 
+  Widget _deleteButton() {
+    final scheme = Theme.of(context).colorScheme;
+    final deleting = _busy.contains(EditField.delete);
+    return SizedBox(
+      width: 48,
+      height: 48,
+      child: IconButton(
+        key: const ValueKey('edit-delete'),
+        tooltip: S.current.Delete_from_List,
+        style: IconButton.styleFrom(
+          backgroundColor: scheme.error.withValues(alpha: 0.14),
+          disabledBackgroundColor: scheme.error.withValues(alpha: 0.14),
+          foregroundColor: scheme.error,
+          fixedSize: const Size(48, 48),
+          padding: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        onPressed: deleting ? null : _delete,
+        icon: deleting
+            ? SmallSpinner(color: scheme.error)
+            : const Icon(Icons.delete_outline, size: 22),
+      ),
+    );
+  }
+
   Widget _animeProgress(EditableContent content, ListEntry entry) {
     final pickerCount = episodePickerCount(content, entry.progress, _now);
     final canUseBar = pickerCount != null;
     final useBar = canUseBar && _episodeBar;
     final toggle = canUseBar
         ? IconButton(
+            key: const ValueKey('edit-episode-layout-toggle'),
             visualDensity: VisualDensity.compact,
             tooltip: useBar
                 ? S.current.Edit_Type_Number
@@ -626,50 +711,69 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                 size: 20),
           )
         : null;
-    final caption = FieldCaption(S.current.Edit_Episodes_Seen, action: toggle);
     if (useBar) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FieldCaption(S.current.Status),
-          _statusButton(entry),
+          FieldCaption(S.current.Status, action: toggle),
+          Row(
+            children: [
+              Expanded(child: _statusButton(entry)),
+              const SizedBox(width: 8),
+              _deleteButton(),
+            ],
+          ),
           const SizedBox(height: 8),
-          caption,
+          FieldCaption(S.current.Edit_Episodes_Seen),
           NumberBar(
             key: const ValueKey('edit-episode-bar'),
-            first: 1,
-            count: pickerCount,
-            selected: entry.progress == 0 ? null : entry.progress,
+            first: 0,
+            count: pickerCount + 1,
+            selected: entry.progress,
             busy: _busy.contains(EditField.progress),
+            semanticLabel: (v) => v == 0 ? '0' : '$v',
+            labelBuilder: (context, v) =>
+                v == 0 ? const Icon(Icons.block) : Text('$v'),
             onSelected: _changeProgress,
           ),
         ],
       );
     }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [FieldCaption(S.current.Status), _statusButton(entry)],
-          ),
+        Row(
+          children: [
+            Expanded(child: FieldCaption(S.current.Status)),
+            const SizedBox(width: 8),
+            Expanded(child: FieldCaption(S.current.Edit_Episodes_Seen)),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 48,
+              height: 32,
+              child: toggle == null
+                  ? null
+                  : Align(alignment: Alignment.centerRight, child: toggle),
+            ),
+          ],
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              caption,
-              ProgressStepper(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: _statusButton(entry)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ProgressStepper(
                 key: const ValueKey('edit-progress'),
                 controller: _progressController,
                 semanticLabel: S.current.Edit_Episodes_Seen,
                 busy: _busy.contains(EditField.progress),
                 onSubmitted: _changeProgress,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            _deleteButton(),
+          ],
         ),
       ],
     );
@@ -680,7 +784,13 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         FieldCaption(S.current.Status),
-        _statusButton(entry),
+        Row(
+          children: [
+            Expanded(child: _statusButton(entry)),
+            const SizedBox(width: 8),
+            _deleteButton(),
+          ],
+        ),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -728,7 +838,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: FieldCaption(S.current.Esl_Score),
+          child: FieldCaption(S.current.Score),
         ),
         NumberBar(
           key: const ValueKey('edit-score-bar'),
@@ -868,6 +978,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                 busy: _busy.contains(EditField.startDate),
                 onPicked: (d) => _send(EditField.startDate,
                     EntryPatch(startDate: formatApiDate(d))),
+                onCleared: () => _send(EditField.startDate,
+                    const EntryPatch(clearStartDate: true)),
               ),
             ),
             const SizedBox(width: 12),
@@ -879,6 +991,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                 busy: _busy.contains(EditField.finishDate),
                 onPicked: (d) => _send(EditField.finishDate,
                     EntryPatch(finishDate: formatApiDate(d))),
+                onCleared: () => _send(EditField.finishDate,
+                    const EntryPatch(clearFinishDate: true)),
               ),
             ),
           ],
@@ -906,17 +1020,44 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   }
 
   Widget _othersEditor(ListEntry entry) {
+    final savingComments = _busy.contains(EditField.comments);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextPreviewTile(
-          key: const ValueKey('edit-comments'),
-          label: S.current.Edit_Comments,
-          text: decodeMalText(entry.comments),
-          emptyText: S.current.Edit_Comments_Empty,
-          icon: Icons.chat_bubble_outline,
-          busy: _busy.contains(EditField.comments),
-          onTap: _editComments,
+        FieldCaption(
+          S.current.Edit_Comments,
+          action: savingComments
+              ? const SmallSpinner()
+              : _commentsDirty
+                  ? TextButton(
+                      onPressed: _saveInlineComments,
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: Text(S.current.Edit_Save),
+                    )
+                  : null,
+        ),
+        KeyedSubtree(
+          key: _commentsFieldKey,
+          child: TextField(
+            key: const ValueKey('edit-comments'),
+            controller: _commentsController,
+            focusNode: _commentsFocus,
+            enabled: !savingComments,
+            minLines: 2,
+            maxLines: 6,
+            keyboardType: TextInputType.multiline,
+            onChanged: (_) {
+              final dirty = _commentsController.text != decodeMalText(_entry?.comments ?? '');
+              if (dirty != _commentsDirty) setState(() => _commentsDirty = dirty);
+            },
+            decoration: InputDecoration(
+              hintText: S.current.Edit_Comments_Empty,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+          ),
         ),
         const SizedBox(height: 8),
         TextPreviewTile(
@@ -948,49 +1089,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     return '${DateFormat.yMMMd(locale).format(local)} ${DateFormat.Hm(locale).format(local)}';
   }
 
-  Widget _bottomBar() {
-    final scheme = Theme.of(context).colorScheme;
-    final deleting = _busy.contains(EditField.delete);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 4, 12, 12),
-      // Both buttons on one line when their full labels fit, else the toggle above the
-      // delete button (French labels are long).
-      child: OverflowBar(
-        alignment: MainAxisAlignment.spaceBetween,
-        spacing: 8,
-        overflowSpacing: 4,
-        overflowAlignment: OverflowBarAlignment.end,
-        children: [
-          TextButton.icon(
-            onPressed: _toggleAdvanced,
-            icon: AnimatedRotation(
-              turns: _advanced ? 0.5 : 0,
-              duration: const Duration(milliseconds: 200),
-              curve: editEaseOut,
-              child: const Icon(Icons.expand_less),
-            ),
-            label: Text(
-              _advanced ? S.current.Edit_Fewer_Options : S.current.Edit_More_Options,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          FilledButton.tonalIcon(
-            style: FilledButton.styleFrom(
-              backgroundColor: scheme.errorContainer,
-              foregroundColor: scheme.onErrorContainer,
-              visualDensity: VisualDensity.compact,
-            ),
-            onPressed: deleting ? null : _delete,
-            icon: deleting
-                ? SmallSpinner(color: scheme.onErrorContainer)
-                : const Icon(Icons.delete_outline, size: 18),
-            label: Text(S.current.Delete_from_List, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _bottomBar() => const SizedBox(height: 16);
 }
 
 /// The private note section, built only when `showPrivateNotes` is on; it

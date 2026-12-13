@@ -1,3 +1,5 @@
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
+
 class AnimeVideos {
   final List<PromoVideo>? promo;
   final List<EpisodeVideo>? episodes;
@@ -10,15 +12,26 @@ class AnimeVideos {
   });
 
   factory AnimeVideos.fromJson(Map<String, dynamic> json) {
+    final rawPromo = json['promos'] ?? json['promo'];
+    final rawMusic = json['musicVideos'] ?? json['music_videos'];
     return AnimeVideos(
-      promo: json['promo'] != null
-          ? (json['promo'] as List).map((e) => PromoVideo.fromJson(e)).toList()
+      promo: rawPromo is List
+          ? rawPromo
+              .whereType<Map>()
+              .map((e) => PromoVideo.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
           : null,
-      episodes: json['episodes'] != null
-          ? (json['episodes'] as List).map((e) => EpisodeVideo.fromJson(e)).toList()
+      episodes: json['episodes'] is List
+          ? (json['episodes'] as List)
+              .whereType<Map>()
+              .map((e) => EpisodeVideo.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
           : null,
-      musicVideos: json['music_videos'] != null
-          ? (json['music_videos'] as List).map((e) => MusicVideo.fromJson(e)).toList()
+      musicVideos: rawMusic is List
+          ? rawMusic
+              .whereType<Map>()
+              .map((e) => MusicVideo.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
           : null,
     );
   }
@@ -34,9 +47,24 @@ class PromoVideo {
   });
 
   factory PromoVideo.fromJson(Map<String, dynamic> json) {
+    final nested = jikanMap(json['trailer']);
+    final flatVideo = jikanStr(
+      json['videoUrl'] ?? json['video_url'] ?? json['embedUrl'] ?? json['embed_url'] ?? json['url'],
+    );
+    final flatImage = jikanStr(
+      json['imageUrl'] ?? json['image_url'] ?? json['thumbnailUrl'] ?? json['thumbnail_url'] ?? json['thumbnail'],
+    );
+    final Trailer? trailer = nested != null
+        ? Trailer.fromJson(nested)
+        : (flatVideo != null || flatImage != null)
+            ? Trailer.fromFlat(
+                videoUrl: flatVideo,
+                imageUrl: flatImage,
+              )
+            : null;
     return PromoVideo(
-      title: json['title'],
-      trailer: json['trailer'] != null ? Trailer.fromJson(json['trailer']) : null,
+      title: jikanStr(json['title']),
+      trailer: trailer,
     );
   }
 }
@@ -46,20 +74,61 @@ class Trailer {
   final String? url;
   final String? embedUrl;
   final TrailerImages? images;
+  final DateTime? publishedAt;
 
   Trailer({
     this.youtubeId,
     this.url,
     this.embedUrl,
     this.images,
+    this.publishedAt,
   });
 
-  factory Trailer.fromJson(Map<String, dynamic> json) {
+  factory Trailer.fromFlat({String? videoUrl, String? imageUrl}) {
+    final cleanVideo = jikanStr(videoUrl);
+    final cleanImage = jikanStr(imageUrl);
+    final ytId = jikanYoutubeId(cleanVideo);
     return Trailer(
-      youtubeId: json['youtube_id'],
-      url: json['url'],
-      embedUrl: json['embed_url'],
-      images: json['images'] != null ? TrailerImages.fromJson(json['images']) : null,
+      youtubeId: ytId,
+      url: ytId != null ? 'https://www.youtube.com/watch?v=$ytId' : cleanVideo,
+      embedUrl: cleanVideo,
+      images: cleanImage != null
+          ? TrailerImages(
+              imageUrl: cleanImage,
+              smallImageUrl: cleanImage,
+              mediumImageUrl: cleanImage,
+              largeImageUrl: cleanImage,
+              maximumImageUrl: cleanImage,
+            )
+          : null,
+    );
+  }
+
+  factory Trailer.fromJson(Map<String, dynamic> json) {
+    final url = jikanStr(json['url'] ?? json['videoUrl'] ?? json['video_url']);
+    final embedUrl = jikanStr(json['embedUrl'] ?? json['embed_url']);
+    final rawImages = jikanMap(json['images']);
+    final flatImg = jikanStr(
+      json['imageUrl'] ?? json['image_url'] ?? json['thumbnailUrl'] ?? json['thumbnail_url'] ?? json['thumbnail'],
+    );
+    final rawPublished = jikanStr(json['published_at'] ?? json['publishedAt']);
+    return Trailer(
+      youtubeId: jikanStr(json['youtubeId'] ?? json['youtube_id']) ??
+          jikanYoutubeId(embedUrl ?? url),
+      url: url,
+      embedUrl: embedUrl,
+      publishedAt: rawPublished != null ? DateTime.tryParse(rawPublished) : null,
+      images: rawImages != null
+          ? TrailerImages.fromJson(rawImages)
+          : (flatImg != null
+              ? TrailerImages(
+                  imageUrl: flatImg,
+                  smallImageUrl: flatImg,
+                  mediumImageUrl: flatImg,
+                  largeImageUrl: flatImg,
+                  maximumImageUrl: flatImg,
+                )
+              : null),
     );
   }
 }
@@ -81,11 +150,11 @@ class TrailerImages {
 
   factory TrailerImages.fromJson(Map<String, dynamic> json) {
     return TrailerImages(
-      imageUrl: json['image_url'],
-      smallImageUrl: json['small_image_url'],
-      mediumImageUrl: json['medium_image_url'],
-      largeImageUrl: json['large_image_url'],
-      maximumImageUrl: json['maximum_image_url'],
+      imageUrl: jikanStr(json['imageUrl'] ?? json['image_url'] ?? json['medium']),
+      smallImageUrl: jikanStr(json['smallImageUrl'] ?? json['small_image_url'] ?? json['small']),
+      mediumImageUrl: jikanStr(json['mediumImageUrl'] ?? json['medium_image_url'] ?? json['medium']),
+      largeImageUrl: jikanStr(json['largeImageUrl'] ?? json['large_image_url'] ?? json['large']),
+      maximumImageUrl: jikanStr(json['maximumImageUrl'] ?? json['maximum_image_url']),
     );
   }
 }
@@ -106,12 +175,16 @@ class EpisodeVideo {
   });
 
   factory EpisodeVideo.fromJson(Map<String, dynamic> json) {
+    final imgUrl = jikanStr(json['imageUrl'] ?? json['image_url']);
+    final rawEp = json['episode'];
     return EpisodeVideo(
-      malId: json['mal_id'],
-      url: json['url'],
-      title: json['title'],
-      episode: json['episode'],
-      images: json['images'] != null ? Images.fromJson(json['images']) : null,
+      malId: jikanInt(json['malId'] ?? json['mal_id'] ?? rawEp),
+      url: json['url'] as String?,
+      title: json['title'] as String?,
+      episode: rawEp == null ? null : (rawEp is int ? 'Episode $rawEp' : '$rawEp'),
+      images: (json['images'] != null || imgUrl != null)
+          ? Images.fromAny(json['images'], fallbackImageUrl: imgUrl)
+          : null,
     );
   }
 }
@@ -121,10 +194,17 @@ class Images {
 
   Images({this.jpg});
 
-  factory Images.fromJson(Map<String, dynamic> json) {
-    return Images(
-      jpg: json['jpg'] != null ? ImageFormat.fromJson(json['jpg']) : null,
-    );
+  factory Images.fromJson(Map<String, dynamic> json) => Images.fromAny(json);
+
+  factory Images.fromAny(Object? raw, {String? fallbackImageUrl}) {
+    final map = jikanMap(raw);
+    final jpg = map != null ? jikanMap(map['jpg']) : null;
+    if (jpg != null) {
+      return Images(jpg: ImageFormat.fromJson(jpg));
+    }
+    final sizes = jikanImageSizes(raw, fallbackImageUrl: fallbackImageUrl);
+    final url = sizes.medium ?? sizes.large ?? sizes.small;
+    return Images(jpg: url != null ? ImageFormat(imageUrl: url) : null);
   }
 }
 
@@ -135,7 +215,7 @@ class ImageFormat {
 
   factory ImageFormat.fromJson(Map<String, dynamic> json) {
     return ImageFormat(
-      imageUrl: json['image_url'],
+      imageUrl: jikanStr(json['image_url'] ?? json['imageUrl'] ?? json['medium']),
     );
   }
 }
@@ -152,10 +232,25 @@ class MusicVideo {
   });
 
   factory MusicVideo.fromJson(Map<String, dynamic> json) {
+    final nested = jikanMap(json['video']);
+    final flatVideo = jikanStr(
+      json['videoUrl'] ?? json['video_url'] ?? json['embedUrl'] ?? json['embed_url'] ?? json['url'],
+    );
+    final flatImage = jikanStr(
+      json['imageUrl'] ?? json['image_url'] ?? json['thumbnailUrl'] ?? json['thumbnail_url'] ?? json['thumbnail'],
+    );
+    final Trailer? video = nested != null
+        ? Trailer.fromJson(nested)
+        : (flatVideo != null || flatImage != null)
+            ? Trailer.fromFlat(
+                videoUrl: flatVideo,
+                imageUrl: flatImage,
+              )
+            : null;
     return MusicVideo(
-      title: json['title'],
-      video: json['video'] != null ? Trailer.fromJson(json['video']) : null,
-      meta: json['meta'] != null ? Meta.fromJson(json['meta']) : null,
+      title: jikanStr(json['title']),
+      video: video,
+      meta: jikanMap(json['meta']) != null ? Meta.fromJson(jikanMap(json['meta'])!) : null,
     );
   }
 }
@@ -171,8 +266,8 @@ class Meta {
 
   factory Meta.fromJson(Map<String, dynamic> json) {
     return Meta(
-      title: json['title'],
-      author: json['author'],
+      title: json['title'] as String?,
+      author: json['author'] as String?,
     );
   }
 }

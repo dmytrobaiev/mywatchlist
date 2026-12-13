@@ -20,6 +20,7 @@ import 'package:mywatchlist/screens/MAL/detail/section_frame.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/featured_section.dart' show FeaturedArticles;
 import 'package:mywatchlist/screens/search/search_history.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_detail_supplement.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_memory.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
@@ -88,6 +89,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   bool _showContentEdit = false;
   bool _crossTrackerEnabled = true;
   LiveListStatus? _liveStatus;
+  bool _fabExtended = true;
 
   int get _id => (widget.node?.id ?? widget.id)!;
 
@@ -227,12 +229,44 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
   Future<void> _loadHtml() async {
     try {
+      final supplement = await TenraiDetailSupplement.fetch(
+        category: widget.category,
+        id: _id,
+      );
+      if (!mounted) return;
+      if (supplement != null) {
+        _data = _data.copyWith(html: supplement);
+        _refreshSections();
+        unawaited(_loadInterestStacks());
+        return;
+      }
+    } catch (e) {
+      debugPrint('Tenrai detail supplement for $_id failed, falling back to MwlApi: $e');
+    }
+
+    try {
       final html = await MwlApi.i.getAnimeDetailedHtml(widget.category, _id);
       if (!mounted || html == null) return;
       _data = _data.copyWith(html: html);
       _refreshSections();
     } catch (e) {
       debugPrint('Error loading HTML details for $_id: $e');
+    }
+  }
+
+  Future<void> _loadInterestStacks() async {
+    try {
+      final stacks = await MwlApi.i.getInterestStacksForContent(
+        category: widget.category,
+        categoryId: _id,
+      );
+      if (!mounted || stacks.isEmpty) return;
+      final merged = Map<String, dynamic>.from(_data.html ?? const {});
+      merged['interestStacks'] = [for (final s in stacks) s.toJson()];
+      _data = _data.copyWith(html: merged);
+      _refreshSections();
+    } catch (e) {
+      debugPrint('Error loading interest stacks for $_id: $e');
     }
   }
 
@@ -323,6 +357,15 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     final up = position.userScrollDirection == ScrollDirection.forward;
     if (_scrollingUp.value != up) _scrollingUp.value = up;
 
+    final wantExtended = position.pixels <= 48 ||
+        position.userScrollDirection == ScrollDirection.forward;
+    if (wantExtended != _fabExtended &&
+        position.userScrollDirection != ScrollDirection.idle) {
+      setState(() => _fabExtended = wantExtended);
+    } else if (position.pixels <= 48 && !_fabExtended) {
+      setState(() => _fabExtended = true);
+    }
+
     // Tab sync: at most once per frame, after a real move, never while a tab
     // tap is scrolling to its section.
     if (_tabSyncScheduled || _scroll.isAutoScrolling) return;
@@ -392,6 +435,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
         floatingActionButton: buildDetailFab(
           data: _data,
           editOpen: _showContentEdit,
+          extended: _fabExtended,
           onPressed: _toggleEdit,
         ),
         floatingActionButtonAnimator: NoScalingAnimation(),

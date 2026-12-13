@@ -9,7 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:mywatchlist/cache/cachemanager.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
-import 'package:mywatchlist/main.dart' show restartApp;
+import 'package:mywatchlist/utils/app_restart.dart';
 import 'package:mywatchlist/pages/settings/settings_section.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/screens/settings/storage_settings.dart';
@@ -348,7 +348,7 @@ class _BackupRestoreSettingsPageState extends State<BackupRestoreSettingsPage> {
         ],
       ),
     );
-    if (needsRestart && mounted) restartApp(context);
+    if (needsRestart && mounted) await AppRestart.restart(context);
   }
 
   @override

@@ -8,7 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/cache/cachemanager.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/main.dart' show restartApp;
+import 'package:mywatchlist/utils/app_restart.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/private_notes/private_notes_store.dart';
@@ -328,7 +328,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
       await AppStorage.eraseAll();
       if (!mounted) return;
       _say(S.current.Sto_Erased);
-      restartApp(context);
+      await AppRestart.restart(context);
     } catch (e) {
       debugPrint('Erase failed: $e');
       if (mounted) {

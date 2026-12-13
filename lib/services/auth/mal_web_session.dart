@@ -1,9 +1,11 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
 
@@ -118,7 +120,9 @@ class MalWebSession extends ChangeNotifier {
   })  : _storage = storage,
         _webView = cookies,
         _supported = platformSupported ?? NativeWebViewCookies.supported,
-        _malUser = malUser;
+        _malUser = malUser {
+    _followAccount();
+  }
 
   static MalWebSession instance = MalWebSession();
 
@@ -137,6 +141,7 @@ class MalWebSession extends ChangeNotifier {
   Future<void>? _loading;
   bool _following = false;
   bool _capturing = false;
+  int _epoch = 0;
 
   MalWebSessionState get state => _state;
   bool get isConnected => _state == MalWebSessionState.connected;
@@ -159,6 +164,7 @@ class MalWebSession extends ChangeNotifier {
 
   Future<void> _load() async {
     _followAccount();
+    final epoch = _epoch;
     if (!_supported) {
       _set(MalWebSessionState.unsupported);
       return;
@@ -170,6 +176,7 @@ class MalWebSession extends ChangeNotifier {
     } catch (_) {
       stored = null;
     }
+    if (epoch != _epoch) return;
     if (stored == null) {
       _set(MalWebSessionState.none);
       return;
@@ -206,6 +213,7 @@ class MalWebSession extends ChangeNotifier {
   Future<bool> finishCapture(Map<String, String> jar, {String? username}) async {
     _capturing = false;
     if (_supported && looksLoggedIn(jar)) {
+      _epoch++;
       _jar = Map.of(jar);
       _username = username;
       _savedAt = DateTime.now();
@@ -261,9 +269,11 @@ class MalWebSession extends ChangeNotifier {
   /// Forgets the session: stored cookies and, with [webView], the WebView's MAL cookies (so
   /// the next sign in asks for the credentials again).
   Future<void> clear({bool webView = true}) async {
+    _epoch++;
     _jar = {};
     _username = null;
     _savedAt = null;
+    _loading = Future<void>.value();
     try {
       await _storage.delete(key: storageKey);
     } catch (_) {
@@ -310,12 +320,24 @@ class MalWebSession extends ChangeNotifier {
 
   void _onAccountChanged() {
     if (_capturing) return;
-    if (_state == MalWebSessionState.loading || _state == MalWebSessionState.unsupported) return;
+    if (!_supported) return;
     // A sign in in progress keeps the old tokens until it ends.
     if (_mal.status == AuthStatus.INPROGRESS) return;
+    final signedOut = _mal.accessToken == null && !_mal.needsReLogin;
+    if (signedOut) {
+      // Clear persisted cookies, native WebView jar, and client CSRF even if never loaded.
+      if (_state == MalWebSessionState.none && _jar.isEmpty) return;
+      MalWebClient.instance.reset();
+      unawaited(clear(webView: true));
+      return;
+    }
+    if (_state == MalWebSessionState.loading) return;
     if (_jar.isEmpty && _state != MalWebSessionState.expired) return;
-    // Signed out (any path): the WebView's cookies go too; another account: only ours.
-    if (!_accountStillMatches()) clear(webView: _mal.accessToken == null && !_mal.needsReLogin);
+    // Another MAL account signed in: drop our stored cookies.
+    if (!_accountStillMatches()) {
+      MalWebClient.instance.reset();
+      unawaited(clear(webView: false));
+    }
   }
 
   void _set(MalWebSessionState state) {
@@ -323,8 +345,18 @@ class MalWebSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  @override
+  void dispose() {
+    if (_following) {
+      _mal.removeListener(_onAccountChanged);
+      _following = false;
+    }
+    super.dispose();
+  }
+
   @visibleForTesting
   void resetForTest() {
+    _epoch++;
     _loading = null;
     _state = MalWebSessionState.loading;
     _jar = {};

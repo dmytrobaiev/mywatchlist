@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/user/base_user.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
@@ -195,6 +196,7 @@ class UserManager with ChangeNotifier {
     final user = getUserByTracker(tracker);
     if (user != null) {
       user.clear();
+      SessionScopedCaches.clearFor(tracker);
 
       // If signing out from current tracker, reset to none
       if (_currentTracker == tracker) {
@@ -211,6 +213,7 @@ class UserManager with ChangeNotifier {
     anilist.clear();
     kitsu.clear();
     simkl.clear();
+    SessionScopedCaches.clearAll();
 
     await setCurrentTracker(AccountType.none);
     notifyListeners();

@@ -136,20 +136,12 @@ class DetailData {
   /// Streaming, "available at" and resource links of the scraped page.
   late final List<AnimeLink> links = _parseLinks();
 
-  bool get isAnimeVideosBlank {
-    if (videos == null && content == null) return true;
-    return nullOrEmpty(videos?.episodes) &&
-        nullOrEmpty(videos?.musicVideos) &&
-        nullOrEmpty(videos?.promo) &&
-        nullOrEmpty(content?.openingSongs) &&
-        nullOrEmpty(content?.endingSongs);
-  }
-
   bool get isStreamingBlank {
-    return html == null ||
+    final htmlBlank = html == null ||
         (nullOrEmpty(html!['availableAt']) &&
             nullOrEmpty(html!['resources']) &&
             nullOrEmpty(html!['streamingPlatforms']));
+    return htmlBlank && scheduleLinks.isEmpty;
   }
 
   static List<T> _parseList<T>(

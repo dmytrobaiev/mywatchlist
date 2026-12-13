@@ -6,7 +6,6 @@ import 'package:mywatchlist/constants/constants.dart' show TabType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/actions/detail_actions.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
-import 'package:mywatchlist/screens/MAL/detail/header/countdown_chip.dart';
 import 'package:mywatchlist/screens/MAL/detail/header/detail_header.dart';
 import 'package:mywatchlist/screens/MAL/detail/header/header_meta.dart';
 import 'package:mywatchlist/screens/MAL/detail/header/next_episode.dart';
@@ -66,30 +65,6 @@ void main() {
       expect(await NextEpisodes.forMalId(7), isNull);
       expect((await NextEpisodes.forMalId(7))?.episode, 2);
       NextEpisodes.reset();
-    });
-  });
-
-  group('countdown', () {
-    test('leaves out the leading zero units', () {
-      expect(formatCountdown(const Duration(days: 2, hours: 3, minutes: 10, seconds: 5)),
-          '2d 3h 10m 5s');
-      expect(formatCountdown(const Duration(hours: 1, seconds: 4)), '1h 0m 4s');
-      expect(formatCountdown(const Duration(seconds: 42)), '42s');
-    });
-
-    testWidgets('ticks every second and disappears when the episode aired', (tester) async {
-      var now = DateTime.utc(2026, 10, 27, 12);
-      final next = NextEpisode(5, now.add(const Duration(seconds: 3)));
-      await pumpInApp(tester, CountdownChip(episode: next, now: () => now));
-      expect(find.textContaining('Ep. 5'), findsOneWidget);
-      expect(find.textContaining('3s'), findsOneWidget);
-      now = now.add(const Duration(seconds: 2));
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.textContaining('1s'), findsOneWidget);
-      now = now.add(const Duration(seconds: 2));
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(Icon), findsNothing);
-      await tester.pumpWidget(const SizedBox.shrink());
     });
   });
 

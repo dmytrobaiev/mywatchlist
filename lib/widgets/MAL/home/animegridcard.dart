@@ -152,6 +152,7 @@ class AnimeGridCard extends StatelessWidget {
   final double borderRadius;
   final bool showTime;
   final bool showMemberCount;
+  final bool showMembers;
 
   /// Shows the status / edit button (comfortable bar or compact corner).
   final bool showCardBar;
@@ -193,6 +194,7 @@ class AnimeGridCard extends StatelessWidget {
     this.smallHeight = 30,
     this.smallWidth = 30,
     this.showMemberCount = true,
+    this.showMembers = true,
     this.onEdit,
     this.parentNsv,
     this.horizPadding = 5.0,
@@ -536,7 +538,7 @@ class AnimeGridCard extends StatelessWidget {
     final members = node.members;
     final score = node.score;
     final hasScore = score > 0;
-    final hasMembers = members > 0;
+    final hasMembers = showMembers && members > 0;
     final children = <Widget>[
       if (compact && showMemberCount && (hasScore || hasMembers))
         ScoreMembersBadge(

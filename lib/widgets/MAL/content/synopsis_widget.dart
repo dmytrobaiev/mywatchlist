@@ -60,15 +60,36 @@ class _SysonpsisWidgetState extends State<SysonpsisWidget>
   }
 
   @override
+  void didUpdateWidget(covariant SysonpsisWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.synopsis != widget.synopsis ||
+        oldWidget.background != widget.background ||
+        oldWidget.characterLimit != widget.characterLimit) {
+      final synopsis = widget.synopsis ?? '';
+      _showExpand = synopsis.length > widget.characterLimit || _hasBackground;
+      if (!_showExpand) _expanded = true;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     super.build(context);
     final scheme = Theme.of(context).colorScheme;
+    final showCountdown = context.select<PreferencesBloc?, bool>((bloc) =>
+        (bloc?.state ?? Preferences.current).content.showCountdownOnDetail);
+    final next = widget.nextEpisode;
     final padded = Padding(
       padding: EdgeInsets.symmetric(horizontal: widget.horizPadding),
       child: widget.synopsis == null ? loadingText(context) : _content(context),
     );
     return Column(
       children: [
+        if (next != null && showCountdown)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+                widget.horizPadding + 5, 5, widget.horizPadding + 5, 10),
+            child: NextEpisodeCard(episode: next),
+          ),
         ClipRRect(
           borderRadius: BorderRadius.circular(14),
           child: AnimatedSize(
@@ -76,11 +97,13 @@ class _SysonpsisWidgetState extends State<SysonpsisWidget>
             curve: _ease,
             alignment: Alignment.topCenter,
             child: CustomPaint(
-              foregroundPainter: _FadePainter(
-                color: Theme.of(context).scaffoldBackgroundColor,
-                start: _expanded ? 50 : 0,
-                end: _expanded ? 50 : 255,
-              ),
+              foregroundPainter: _expanded
+                  ? null
+                  : _FadePainter(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      start: 0,
+                      end: 255,
+                    ),
               child: _expanded
                   ? padded
                   : SizedBox(
@@ -125,20 +148,12 @@ class _SysonpsisWidgetState extends State<SysonpsisWidget>
     final synopsis = widget.synopsis!.trim();
     final autoTranslate = context.select<PreferencesBloc?, bool>((bloc) =>
         (bloc?.state ?? Preferences.current).general.autoTranslateSynopsis);
-    final showCountdown = context.select<PreferencesBloc?, bool>((bloc) =>
-        (bloc?.state ?? Preferences.current).content.showCountdownOnDetail);
-    final next = widget.nextEpisode;
     return Padding(
       padding: const EdgeInsets.fromLTRB(5, 5, 5, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (next != null && showCountdown)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 15),
-              child: NextEpisodeCard(episode: next),
-            ),
           Center(
             child: genresWidget(widget.genres ?? [], widget.category, context),
           ),

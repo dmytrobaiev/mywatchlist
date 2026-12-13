@@ -5,6 +5,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:html/parser.dart' as parser;
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:mywatchlist/constants/constants.dart';
@@ -62,7 +63,12 @@ enum MangaListSort {
 }
 
 class MalApi {
-  static String clientId = Constants.malclientId;
+  static String? _clientIdOverride;
+  static String get clientId => _clientIdOverride ?? Constants.malclientId;
+  @visibleForTesting
+  static set clientId(String value) => _clientIdOverride = value;
+  @visibleForTesting
+  static void resetClientIdForTest() => _clientIdOverride = null;
   static const String animeEndPoint = Constants.malanimeEndPoint;
   static const String mangaEndPoint = Constants.malmangaEndPoint;
   static const String animeRankingEndPoint = Constants.malanimeRankingEndPoint;
@@ -142,7 +148,8 @@ class MalApi {
   // Search anime - GET /anime
   Future<SearchResult> searchAnimeResult(String query,
       {int limit = 100, int offset = 0, List<String>? fields}) async {
-    String url = '$animeEndPoint?q=$query&limit=$limit&offset=$offset';
+    final encodedQuery = Uri.encodeQueryComponent(query);
+    String url = '$animeEndPoint?q=$encodedQuery&limit=$limit&offset=$offset';
 
     if (fields != null && fields.isNotEmpty) {
       url +=
@@ -154,7 +161,8 @@ class MalApi {
     final response = await _get(url);
 
     if (response.statusCode == 200) {
-      final fullResponse = json.decode(response.body) as Map<String, dynamic>;
+      // Up to 500 anime (calendar): decoded off the UI isolate when large.
+      final fullResponse = await _decode(response.body) as Map<String, dynamic>;
       return SearchResult.fromJson(fullResponse);
     } else {
       throw Exception('Failed to search anime');
@@ -171,7 +179,8 @@ class MalApi {
   // Search manga - GET /manga
   Future<SearchResult> searchMangaResult(String query,
       {int limit = 100, int offset = 0, List<String>? fields}) async {
-    String url = '$mangaEndPoint?q=$query&limit=$limit&offset=$offset';
+    final encodedQuery = Uri.encodeQueryComponent(query);
+    String url = '$mangaEndPoint?q=$encodedQuery&limit=$limit&offset=$offset';
 
     if (fields != null && fields.isNotEmpty) {
       url +=
@@ -184,7 +193,8 @@ class MalApi {
     final response = await _get(url);
 
     if (response.statusCode == 200) {
-      final fullResponse = json.decode(response.body) as Map<String, dynamic>;
+      // Up to 500 anime (calendar): decoded off the UI isolate when large.
+      final fullResponse = await _decode(response.body) as Map<String, dynamic>;
       return SearchResult.fromJson(fullResponse);
     } else {
       throw Exception('Failed to search manga');
@@ -233,7 +243,8 @@ class MalApi {
     final response = await _get(url);
 
     if (response.statusCode == 200) {
-      final fullResponse = json.decode(response.body) as Map<String, dynamic>;
+      // Up to 500 anime (calendar): decoded off the UI isolate when large.
+      final fullResponse = await _decode(response.body) as Map<String, dynamic>;
       return SearchResult.fromJson(fullResponse);
     } else {
       throw Exception('Failed to get anime ranking');
@@ -346,7 +357,8 @@ class MalApi {
     final response = await _get(url);
 
     if (response.statusCode == 200) {
-      final fullResponse = json.decode(response.body) as Map<String, dynamic>;
+      // Up to 500 anime (calendar): decoded off the UI isolate when large.
+      final fullResponse = await _decode(response.body) as Map<String, dynamic>;
       return SearchResult.fromJson(fullResponse);
     } else {
       throw Exception('Failed to get suggested anime');
@@ -404,7 +416,8 @@ class MalApi {
     final response = await _get(url);
 
     if (response.statusCode == 200) {
-      final fullResponse = json.decode(response.body) as Map<String, dynamic>;
+      // Up to 500 anime (calendar): decoded off the UI isolate when large.
+      final fullResponse = await _decode(response.body) as Map<String, dynamic>;
       return SearchResult.fromJson(fullResponse);
     } else {
       throw Exception('Failed to get user anime list');
@@ -885,10 +898,13 @@ class MalApi {
   @visibleForTesting
   static http.Client? httpClient;
 
+  static const Duration _publicGetTimeout = Duration(seconds: 15);
+
   static Future<http.Response> _publicGet(String url) {
     final uri = Uri.parse(withNsfw(url));
-    return httpClient?.get(uri, headers: publicHeaders) ??
+    final request = httpClient?.get(uri, headers: publicHeaders) ??
         http.get(uri, headers: publicHeaders);
+    return request.timeout(_publicGetTimeout);
   }
 
   /// Adds the adult content choice (`nsfw=1` or `nsfw=0`) to a MAL API URL
@@ -951,8 +967,7 @@ class MalApi {
     final user = UserMalV2.instance;
     final notifier = ValueNotifier<bool>(user.needsReLogin);
     user.addListener(() {
-      notifier.value =
-          user.needsReLogin || (notifier.value && user.authResponse == null);
+      notifier.value = user.needsReLogin;
     });
     return notifier;
   }
@@ -1033,7 +1048,7 @@ class MalApi {
         }
       }
     } catch (e) {
-      print('Error getting airing date: $e');
+      if (kDebugMode) debugPrint('Error getting airing date: $e');
     }
     return null;
   }
@@ -1087,11 +1102,12 @@ class MalApi {
       final size = int.tryParse(u.queryParameters['limit'] ?? '') ??
           JikanApi.topPageSize;
       final page = int.tryParse(u.queryParameters['page'] ?? '') ?? 1;
+      final sfwParam = u.queryParameters['sfw'];
       return JikanApi().getTopAnimeResult(
           type: u.queryParameters['type'] ?? 'ona',
           limit: size,
           offset: (page - 1) * size,
-          sfw: u.queryParameters['sfw'] == 'true');
+          sfw: sfwParam != null ? sfwParam == 'true' : !Preferences.general.nsfw);
     }
 
     final response = await _get(url);
@@ -1240,7 +1256,7 @@ class MalApi {
 
     if (maxEpisodes != null && maxEpisodes > 0) {
       if (totalEpisodes > maxEpisodes) {
-        Fluttertoast.showToast(msg: "Maximum reached!");
+        unawaited(Fluttertoast.showToast(msg: "Maximum reached!"));
         return null;
       }
       if (totalEpisodes == maxEpisodes) {

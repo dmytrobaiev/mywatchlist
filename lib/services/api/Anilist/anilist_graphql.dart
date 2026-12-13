@@ -408,11 +408,26 @@ class AnilistGraphql {
   static Map<String, dynamic> _dataOf(int status, Map<String, dynamic> decoded) {
     final data = decoded['data'];
     if (status != 200 || data is! Map<String, dynamic>) throw _errorOf(status, decoded);
+    final errors = decoded['errors'];
+    if (errors is List && errors.isNotEmpty) {
+      if (data.isEmpty || data.values.any((v) => v == null)) {
+        throw _errorOf(status, decoded);
+      }
+    }
     return data;
   }
 
-  static AnilistError _errorOf(int status, Map<String, dynamic> decoded) =>
-      AnilistError(status, _messageOf(decoded));
+  static AnilistError _errorOf(int status, Map<String, dynamic> decoded) {
+    final errors = decoded['errors'];
+    final first = errors is List && errors.isNotEmpty && errors.first is Map
+        ? errors.first as Map
+        : null;
+    final errStatus = (first?['status'] as num?)?.toInt();
+    return AnilistError(
+      status == 200 ? (errStatus ?? 400) : status,
+      first?['message']?.toString(),
+    );
+  }
 
   static String? _messageOf(Map<String, dynamic> decoded) {
     final errors = decoded['errors'];

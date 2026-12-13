@@ -11,7 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tenrai_fakes.dart';
 
-/// A Jikan that fails the way the owner's network does.
 enum JikanMode { up, refused, silent, error503 }
 
 class FakeJikan {
@@ -25,7 +24,7 @@ class FakeJikan {
       case JikanMode.up:
         return Future.value(http.Response('{"data":{"mal_id":1,"title":"from jikan"}}', 200));
       case JikanMode.refused:
-        throw http.ClientException('Failed host lookup: api.jikan.moe', request.url);
+        throw http.ClientException('Failed host lookup: jikan.lucashdo.com', request.url);
       case JikanMode.silent:
         return Completer<http.Response>().future;
       case JikanMode.error503:
@@ -42,7 +41,7 @@ void main() {
   late JikanClient original;
   var now = DateTime(2026, 10, 28, 12);
 
-  /// [mode] is Jikan's behaviour; the launch probe says whether Jikan answers.
+  /// [mode] is Jikan's behaviour; [probe] is whether Tenrai answers at launch.
   Future<void> build(JikanMode mode, {bool probe = true}) async {
     now = DateTime(2026, 10, 28, 12);
     jikan = FakeJikan(mode);
@@ -70,36 +69,30 @@ void main() {
     JikanFallbacks.reset();
   });
 
-  test('Jikan dead mid-session: JikanApi answers from Tenrai, then never asks Jikan again', () async {
-    await build(JikanMode.refused);
+  test('Tenrai dead mid-session: JikanApi answers from jikan-edge, then mutes Tenrai', () async {
+    await build(JikanMode.up);
+    tenrai.down = true;
     final anime = await JikanApi().getAnimeFullById(1);
     expect(anime.malId, 1);
-    expect(anime.title, isNot('from jikan'));
-    expect(tenrai.requests.single.toString(), 'https://api.tenrai.org/v1/anime/1/full');
-    expect(source.active, DataSource.tenrai);
-    expect(source.jikanMuted, isTrue);
-    expect(client.isUnreachable, isFalse, reason: 'Tenrai answered, nothing is unreachable');
+    expect(anime.title, 'from jikan');
+    expect(jikan.requests.single.path, endsWith('/anime/1/full'));
+    expect(source.active, DataSource.jikan);
+    expect(source.tenraiMuted, isTrue);
+    expect(client.isUnreachable, isFalse, reason: 'jikan-edge answered');
 
-    final cast = await JikanApi().getAnimeCharacters(1);
-    expect(cast, isNotEmpty);
-    expect(jikan.requests.length, 1, reason: 'Jikan is not asked again while it is muted');
+    final countBefore = tenrai.requests.length;
+    await JikanApi().getAnimeFullById(2);
+    expect(tenrai.requests.length, countBefore, reason: 'Tenrai is not asked again while muted');
   });
 
-  test('Jikan muted at launch: every Tenrai endpoint answers, Jikan is never asked', () async {
-    await build(JikanMode.up, probe: false);
+  test('Tenrai up at launch: every Tenrai endpoint answers, jikan-edge is never asked', () async {
+    await build(JikanMode.up, probe: true);
     final stats = await JikanApi.getAnimeStatistics(1);
     expect(stats.scores, isNotEmpty);
     final reviews = await JikanApi().getAnimeReviews(1);
     expect(reviews.data, isNotEmpty);
     expect(tenrai.requests.map((u) => u.path), containsAll(['/v1/anime/1/statistics', '/v1/anime/1/reviews']));
     expect(jikan.requests, isEmpty);
-  });
-
-  test('a 5xx from Jikan is the caller\'s answer (no switch for one failing route)', () async {
-    await build(JikanMode.error503);
-    await expectLater(JikanApi().getAnimeReviews(1), throwsA(anything));
-    expect(tenrai.requests, isEmpty);
-    expect(source.active, DataSource.jikan);
   });
 
   test('query parameters reach Tenrai unchanged', () async {
@@ -128,19 +121,21 @@ void main() {
     expect(source.isJikan(Uri.parse('https://api.tenrai.org/v1/anime/1')), isFalse);
   });
 
-  test('while Jikan is muted, an endpoint Tenrai lacks fails at once without pausing the rest', () async {
-    await build(JikanMode.up, probe: false);
-    await expectLater(JikanApi().getUserFullProfile('someone'), throwsA(isA<JikanUnavailable>()));
-    expect(jikan.requests, isEmpty, reason: 'no request to a muted Jikan');
+  test('endpoints Tenrai lacks route directly to jikan-edge without muting Tenrai', () async {
+    await build(JikanMode.up, probe: true);
+    final res = await client.get(Uri.parse('https://jikan.lucashdo.com/v1/users/someone/full'));
+    expect(res.statusCode, 200);
+    expect(jikan.requests.single.path, '/v1/users/someone/full');
+    expect(tenrai.requests, isEmpty);
+    expect(source.active, DataSource.tenrai);
     expect(client.isUnreachable, isFalse);
   });
 
-  test('Jikan muted and Tenrai down: JikanUnavailable, then the race goes to its fallback', () async {
-    await build(JikanMode.up, probe: false);
-    tenrai.down = true;
+  test('Tenrai muted and Jikan down: JikanUnavailable, then the race goes to its fallback', () async {
+    await build(JikanMode.refused, probe: false);
     await expectLater(JikanApi().getAnimeFullById(1), throwsA(isA<JikanUnavailable>()));
     expect(client.isUnreachable, isTrue);
-    expect(jikan.requests, isEmpty);
+    expect(tenrai.requests, isEmpty);
     final result = await JikanFallbacks.race<String>(
       jikan: () async => 'jikan',
       fallback: () async => 'mal page',
@@ -148,8 +143,8 @@ void main() {
     expect(result.winner, RaceWinner.fallback);
   });
 
-  test('race: with Jikan muted, Tenrai answers the Jikan leg before the MAL page', () async {
-    await build(JikanMode.up, probe: false);
+  test('race: with Tenrai primary, Tenrai answers the Jikan leg before the MAL page', () async {
+    await build(JikanMode.up, probe: true);
     JikanFallbacks.headStart = const Duration(seconds: 2);
     var malAsked = false;
     final result = await JikanFallbacks.race<int>(

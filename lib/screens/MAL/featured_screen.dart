@@ -9,9 +9,12 @@ import 'package:mywatchlist/screens/MAL/character_screen.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart'
+    show formatJikanDisplayDate, jikanInt, jikanMap, jikanStr;
 import 'package:mywatchlist/services/api/MAL/models/featured/featured_article.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/mal_scrapper.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
@@ -20,7 +23,48 @@ import 'package:mywatchlist/widgets/common/background.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
-import 'package:url_launcher/url_launcher.dart';
+
+/// Converts Tenrai's `GET /articles/{id}` payload into a [FeaturedArticle].
+@visibleForTesting
+FeaturedArticle? featuredArticleFromTenrai(int id, Map<String, dynamic> data) {
+  if (data.isEmpty) return null;
+  final contentMap = jikanMap(data['content']);
+  final html = jikanStr(contentMap?['html']);
+  if (html == null) return null;
+  final tags = (data['tags'] is List)
+      ? [for (final t in data['tags'] as List) if (t is String && t.isNotEmpty) t]
+      : const <String>[];
+  final dbEntries = <String, List<RelatedEntry>>{};
+  final relations = jikanMap(data['relations']);
+  if (relations != null) {
+    for (final entry in relations.entries) {
+      if (entry.value is! List) continue;
+      final list = <RelatedEntry>[];
+      for (final raw in entry.value as List) {
+        final m = jikanMap(raw);
+        if (m == null) continue;
+        final relTitle = jikanStr(m['name'] ?? m['title']) ?? '';
+        if (relTitle.isEmpty) continue;
+        list.add(RelatedEntry(id: jikanInt(m['mal_id'] ?? m['id']), title: relTitle));
+      }
+      if (list.isNotEmpty) dbEntries[entry.key] = list;
+    }
+  }
+  final views = jikanInt(data['views']);
+  final published = jikanStr(data['published_at']);
+  return FeaturedArticle(
+    id: jikanInt(data['mal_id']) ?? id,
+    category: 'featured',
+    title: jikanStr(data['title']),
+    summary: jikanStr(data['summary'] ?? data['excerpt']),
+    content: html,
+    tags: tags,
+    postedBy: jikanStr(data['author_username']),
+    postedDate: published != null ? formatJikanDisplayDate(published) : null,
+    views: views?.toString(),
+    relatedDatabaseEntries: dbEntries,
+  );
+}
 
 class FeaturedScreen extends StatefulWidget {
   final int id;
@@ -50,6 +94,15 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
   }
 
   Future<FeaturedArticle?> _fetchArticle() async {
+    if (widget.category == 'featured') {
+      try {
+        final res = await TenraiApi().getArticleById(widget.id);
+        final parsed = featuredArticleFromTenrai(widget.id, res.entry);
+        if (parsed != null) return parsed;
+      } catch (e) {
+        debugPrint('Tenrai article ${widget.id} failed, falling back to MAL HTML: $e');
+      }
+    }
     final result = await MalScraper().getFeaturedArticle(
       widget.id,
       widget.featureTitle,
@@ -106,14 +159,14 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
                       ? ShimmerColor(_headerPlaceholder())
                       : _headerWidget(article),
                   title: innerBoxIsScrolled
-                      ? Text(widget.featureTitle ?? '')
+                      ? Text(article?.title ?? widget.featureTitle ?? '')
                       : null,
                   actions: [
                     if (article != null) _bookmark(article),
                     if (article != null)
                       AppBarMenu(
                         onShare: () => _share(article),
-                        onOpenInBrowser: () => openLink(context, _pageUrl),
+                        onOpenInBrowser: () => openInBrowser(context, _pageUrl),
                       ),
                   ],
                   bottom: TabBar(
@@ -171,10 +224,7 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
                   ),
                   SB.h5,
                   Text(
-                    widget.category == 'featured'
-                        ? '${article?.views ?? "0"} ${S.current.Views}'
-                        : S.current.Dp_News_Comments(
-                            int.tryParse((article?.views ?? '0').replaceAll(',', '')) ?? 0),
+                    '${article?.views ?? "0"} ${widget.category == "featured" ? S.current.Views : S.current.Comments}',
                     style: textTheme.bodySmall,
                   ),
                   SB.h15,
@@ -393,7 +443,7 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
     // Dynamic tabs for related database entries (anime, manga, etc.)
     for (final entry in article.relatedDatabaseEntries.entries) {
       if (entry.value.isNotEmpty) {
-        tabs[_entriesLabel(entry.key)] = _relatedEntriesTab(entry.key, entry.value);
+        tabs[entry.key] = _relatedEntriesTab(entry.key, entry.value);
       }
     }
 
@@ -432,10 +482,7 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
         textStyle:
             TextStyle(fontSize: 15, color: theme.colorScheme.onSurface),
         onTapUrl: (url) async {
-          final uri = Uri.tryParse(url);
-          if (uri != null) {
-            await launchUrl(uri, mode: LaunchMode.externalApplication);
-          }
+          await openLink(context, url);
           return true;
         },
         customWidgetBuilder: (element) {
@@ -577,44 +624,57 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
   // Related database entries tab (anime, manga, etc.)
   // ---------------------------------------------------------------------------
 
-  /// The tab name of a related database category (MAL's own names for people and characters).
-  static String _entriesLabel(String category) => switch (category) {
-        'person' => S.current.People_Caps,
-        'character' => S.current.Characters,
-        _ => category,
-      };
+  static String? _normalizedRelatedCategory(String category) {
+    switch (category.trim().toLowerCase()) {
+      case 'anime':
+        return 'anime';
+      case 'manga':
+        return 'manga';
+      case 'character':
+      case 'characters':
+        return 'character';
+      case 'person':
+      case 'people':
+        return 'person';
+      default:
+        return null;
+    }
+  }
 
   Widget _relatedEntriesTab(String category, List<RelatedEntry> entries) {
     if (entries.isEmpty) {
       return showNoContent();
     }
-    final isTitle = category == 'anime' || category == 'manga';
-    // People and characters open their own page, like the titles.
-    final isTappable = isTitle || category == 'person' || category == 'character';
+    final normalized = _normalizedRelatedCategory(category);
     return ListView.builder(
       padding: const EdgeInsets.only(top: 15),
       itemCount: entries.length,
       itemBuilder: (context, index) {
         final entry = entries[index];
+        final id = entry.id;
+        final canOpen = normalized != null && id != null;
         return ListTile(
           title: Text(
             entry.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
-          trailing: isTappable
+          trailing: canOpen
               ? const Icon(Icons.chevron_right, size: 20)
               : null,
-          onTap: isTappable && entry.id != null
+          onTap: canOpen
               ? () => gotoPage(
                     context: context,
-                    newPage: isTitle
+                    newPage: normalized == 'anime' || normalized == 'manga'
                         ? ContentDetailedScreen(
                             node: null,
-                            id: entry.id,
-                            category: category,
+                            id: id,
+                            category: normalized,
                           )
-                        : CharacterScreen(id: entry.id!, category: category),
+                        : CharacterScreen(
+                            id: id,
+                            category: normalized,
+                          ),
                   )
               : null,
         );
@@ -638,31 +698,33 @@ class _SpoilerButton extends StatelessWidget {
       child: SizedBox(
         width: double.infinity,
         child: OutlinedButton.icon(
-          onPressed: () {
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              builder: (ctx) => DraggableScrollableSheet(
-                initialChildSize: 0.5,
-                maxChildSize: 0.9,
-                minChildSize: 0.3,
-                expand: false,
-                builder: (ctx, scrollController) => Material(
-                  child: SingleChildScrollView(
-                    controller: scrollController,
-                    padding: const EdgeInsets.all(15),
-                    child: HtmlWidget(
-                      '<div>$innerHtml</div>',
-                      textStyle: TextStyle(
-                        fontSize: 15,
-                        color: theme.colorScheme.onSurface,
-                      ),
+          onPressed: () => showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            builder: (ctx) => DraggableScrollableSheet(
+              initialChildSize: 0.5,
+              maxChildSize: 0.9,
+              minChildSize: 0.3,
+              expand: false,
+              builder: (ctx, scrollController) => Material(
+                child: SingleChildScrollView(
+                  controller: scrollController,
+                  padding: const EdgeInsets.all(15),
+                  child: HtmlWidget(
+                    '<div>$innerHtml</div>',
+                    textStyle: TextStyle(
+                      fontSize: 15,
+                      color: theme.colorScheme.onSurface,
                     ),
+                    onTapUrl: (url) async {
+                      await openLink(ctx, url);
+                      return true;
+                    },
                   ),
                 ),
               ),
-            );
-          },
+            ),
+          ),
           icon: const Icon(Icons.visibility, size: 16),
           label: Text(label),
         ),

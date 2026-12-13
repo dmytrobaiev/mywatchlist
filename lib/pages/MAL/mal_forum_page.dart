@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
@@ -30,7 +31,14 @@ class _Slot {
 
 /// The Forums page: forum categories and recent discussions, and MAL's club list.
 class MalForumPage extends StatefulWidget {
-  const MalForumPage({super.key});
+  final int initialTab;
+  final bool standalone;
+
+  const MalForumPage({
+    super.key,
+    this.initialTab = 0,
+    this.standalone = true,
+  });
 
   @override
   State<MalForumPage> createState() => _MalForumPageState();
@@ -66,7 +74,11 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(
+      length: 2,
+      initialIndex: widget.initialTab.clamp(0, 1),
+      vsync: this,
+    );
     _boardsController = PageController(viewportFraction: 0.89);
     _slots = List.generate(_discussions.length, (_) => _Slot());
     // What is kept shows on the first frame, without a loading state.
@@ -168,7 +180,7 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: widget.standalone ? theme.scaffoldBackgroundColor : Colors.transparent,
       floatingActionButton: ListenableBuilder(
         listenable: _tabController,
         builder: (context, _) => _tabController.index == 1
@@ -181,37 +193,11 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
       ),
       body: NestedScrollView(
         headerSliverBuilder: (_, __) => [
-          SliverLayoutBuilder(
-            builder: (context, constraints) => SliverAppBar(
-              automaticallyImplyLeading: false,
+          if (widget.standalone)
+            SliverAppBar(
               pinned: true,
               floating: true,
-              expandedHeight: 120,
-              title: Padding(
-                padding: const EdgeInsets.only(bottom: 5.0),
-                child: AppBarHome(
-                  transparent: constraints.scrollOffset < 50,
-                  backgroundColor: constraints.scrollOffset >= 50
-                      ? theme.appBarTheme.backgroundColor
-                      : Colors.transparent,
-                  showAvatar: true,
-                  showSettings: true,
-                  onSearchTap: () => gotoPage(
-                    context: context,
-                    newPage: const GeneralSearchScreen(showBackButton: true),
-                  ),
-                  onSettingsTap: () => AppRoutes.openSettings(context),
-                  onUiChange: () {
-                    if (mounted) setState(() {});
-                  },
-                ),
-              ),
-              titleSpacing: 0.0,
-              backgroundColor: constraints.scrollOffset > 20
-                  ? theme.appBarTheme.backgroundColor
-                  : Colors.transparent,
-              toolbarHeight: kToolbarHeight,
-              actions: const [SizedBox.shrink()],
+              title: Text(S.current.Hw_Tab_Forum),
               bottom: TabBar(
                 controller: _tabController,
                 tabs: [
@@ -219,14 +205,50 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
                   Tab(text: S.current.Fc_Tab_Clubs),
                 ],
               ),
+            )
+          else
+            SliverLayoutBuilder(
+              builder: (context, constraints) => SliverAppBar(
+                automaticallyImplyLeading: false,
+                pinned: true,
+                floating: true,
+                expandedHeight: 120,
+                title: Padding(
+                  padding: const EdgeInsets.only(bottom: 5.0),
+                  child: AppBarHome(
+                    transparent: constraints.scrollOffset < 50,
+                    backgroundColor: constraints.scrollOffset >= 50
+                        ? theme.appBarTheme.backgroundColor
+                        : Colors.transparent,
+                    showAvatar: false,
+                    showSettings: true,
+                    onSettingsTap: () => AppRoutes.openSettings(context),
+                    onUiChange: () {
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                ),
+                titleSpacing: 0.0,
+                backgroundColor: constraints.scrollOffset > 20
+                    ? theme.appBarTheme.backgroundColor
+                    : Colors.transparent,
+                toolbarHeight: kToolbarHeight,
+                actions: const [SizedBox.shrink()],
+                bottom: TabBar(
+                  controller: _tabController,
+                  tabs: [
+                    Tab(text: S.current.Fc_Tab_Forums),
+                    Tab(text: S.current.Fc_Tab_Clubs),
+                  ],
+                ),
+              ),
             ),
-          ),
         ],
         body: TabBarView(
           controller: _tabController,
           children: [
             _KeepAliveWrapper(
-              child: RefreshIndicator(
+              child: LockedRefreshIndicator(
                 onRefresh: _reload,
                 child: _buildForumContent(),
               ),

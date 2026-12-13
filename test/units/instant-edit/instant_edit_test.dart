@@ -132,9 +132,10 @@ void main() {
       expect(find.byIcon(Icons.edit), findsNothing);
     });
 
-    testWidgets('an unscored title keeps the pencil', (tester) async {
+    testWidgets('an unscored title shows the status icon instead of edit', (tester) async {
       await fab(tester, _json());
-      expect(find.byIcon(Icons.edit), findsOneWidget);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.edit), findsNothing);
       expect(find.byIcon(Icons.star_rounded), findsNothing);
     });
   });

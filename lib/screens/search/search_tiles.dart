@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/widgets/common/framed_avatar.dart';
 import 'package:mywatchlist/widgets/user/list/list_status_pill.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/character_screen.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/MAL/featured_screen.dart';
-import 'package:mywatchlist/screens/MAL/interest_stack_detail_screen.dart';
 import 'package:mywatchlist/screens/forum/club_screen.dart';
 import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart';
@@ -17,12 +15,12 @@ import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
 import 'package:mywatchlist/services/api/MAL/models/mal_user_search.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_news_featured.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart' show InterestStackCard;
 import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart'
     show userCountFormat, ratingFormat, showContentEditSheet;
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/dub_icon.dart';
-import 'package:mywatchlist/widgets/common/image_preview.dart';
 
 /// Opens the detail screen of an anime or manga result.
 void openMedia(BuildContext context, Anime item, String category) {
@@ -122,12 +120,20 @@ class MediaTile extends StatelessWidget {
   /// rank is shown when there is one.
   final int? index;
 
+  /// Optional widget overlaid on the cover thumbnail (e.g. a recommendation count badge).
+  final Widget? thumbOverlay;
+
+  /// Override whether the right-side quick-edit button is shown (defaults to `!compact`).
+  final bool? showEdit;
+
   const MediaTile({
     super.key,
     required this.item,
     required this.category,
     this.size = MediaTileSize.comfortable,
     this.index,
+    this.thumbOverlay,
+    this.showEdit,
   });
 
   @override
@@ -147,7 +153,9 @@ class MediaTile extends StatelessWidget {
       if (size == MediaTileSize.spacious && item.status != null) item.status!.replaceAll('_', ' '),
     ].join(' · ');
     final rank = index != null ? index! + 1 : item.rank;
-    final editable = !compact && (category == SearchCategory.anime || category == SearchCategory.manga);
+    final isMedia = category == SearchCategory.anime || category == SearchCategory.manga;
+    final editable = (showEdit ?? !compact) && isMedia;
+    final showStatusPill = !compact && isMedia;
 
     final meta = Row(
       children: [
@@ -159,19 +167,30 @@ class MediaTile extends StatelessWidget {
           Icon(Icons.star_rounded, size: 16, color: AppColors.of(context).score.color),
           const SizedBox(width: 2),
           Text(ratingFormat.format(item.score), style: theme.textTheme.bodySmall),
-        ],
-        if (item.members > 0)
-          Flexible(
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(start: 4),
-              child: Text(
-                '(${userCountFormat.format(item.members)})',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(color: muted),
+          if (item.members > 0)
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 4),
+                child: Text(
+                  '(${userCountFormat.format(item.members)})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(color: muted),
+                ),
               ),
             ),
+        ] else if (item.members > 0) ...[
+          Icon(Icons.people_outline, size: 14, color: muted),
+          const SizedBox(width: 3),
+          Flexible(
+            child: Text(
+              userCountFormat.format(item.members),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(color: muted),
+            ),
           ),
+        ],
       ],
     );
 
@@ -191,49 +210,64 @@ class MediaTile extends StatelessWidget {
                     end: 4,
                     child: DubStatusBadge(animeId: item.id, radius: 5),
                   ),
+                if (thumbOverlay != null) thumbOverlay!,
               ],
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: SizedBox(
-                height: h,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: h),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    if (!compact) ...[meta, const SizedBox(height: 4)],
-                    Text(
-                      item.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: size == MediaTileSize.spacious
-                          ? theme.textTheme.titleMedium
-                          : theme.textTheme.titleSmall,
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (!compact) ...[meta, const SizedBox(height: 4)],
+                        Text(
+                          item.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: size == MediaTileSize.spacious
+                              ? theme.textTheme.titleMedium
+                              : theme.textTheme.titleSmall,
+                        ),
+                        if (typeLine.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            typeLine,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                          ),
+                        ],
+                        // The user's own status and score when it is in their list.
+                        if (showStatusPill) ...[
+                          const SizedBox(height: 6),
+                          ListStatusPill(id: item.id, category: category),
+                        ],
+                      ],
                     ),
-                    if (typeLine.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        typeLine,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                      ),
-                    ],
-                    // The user's own status and score when it is in their list.
-                    if (editable) ...[
-                      const SizedBox(height: 6),
-                      ListStatusPill(id: item.id, category: category),
-                    ],
-                    const Spacer(),
                     if (size == MediaTileSize.spacious &&
                         item.synopsis != null &&
                         item.synopsis!.isNotEmpty)
-                      Text(
-                        item.synopsis!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          item.synopsis!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                        ),
                       ),
-                    if (compact) meta,
+                    if (compact)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: meta,
+                      ),
                   ],
                 ),
               ),
@@ -449,10 +483,8 @@ class AllItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final by = splitArticleByLine(item.status ?? '');
     final byLine = [
-      if (by.author.isNotEmpty) S.current.Srch_By(by.author),
-      if (by.comments != null) S.current.Dp_News_Comments(by.comments!),
+      if (item.status != null && item.status!.isNotEmpty) S.current.Srch_By(item.status!),
       if (item.startDate != null && item.startDate!.isNotEmpty) item.startDate!,
     ].join('  ·  ');
     final isClub = category == SearchCategory.club;
@@ -519,11 +551,7 @@ class UserTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return EntityTile(
-      leading: FramedAvatar(
-        username: user.username,
-        size: 48,
-        child: SearchThumb(url: user.imageUrl, width: 48, height: 48, radius: 24, icon: Icons.person_rounded),
-      ),
+      leading: SearchThumb(url: user.imageUrl, width: 48, height: 48, radius: 24, icon: Icons.person_rounded),
       leadingHeight: 48,
       title: user.username,
       subtitle: user.lastOnline,
@@ -579,12 +607,19 @@ class ClubTile extends StatelessWidget {
 class ArticleTile extends StatelessWidget {
   final AnimeNewsOrFeaturedItem item;
   final bool isNews;
+  final ValueChanged<String>? onTagTap;
 
-  const ArticleTile({super.key, required this.item, required this.isNews});
+  const ArticleTile({
+    super.key,
+    required this.item,
+    required this.isNews,
+    this.onTagTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final tags = item.tags.isEmpty
         ? const <String>[]
         : item.tags.split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).toList();
@@ -625,20 +660,64 @@ class ArticleTile extends StatelessWidget {
                     if (item.text.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Expanded(
-                        child: Text(
-                          item.text,
-                          overflow: TextOverflow.fade,
-                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final style = theme.textTheme.bodySmall
+                                ?.copyWith(color: scheme.onSurfaceVariant);
+                            final lineHeight = (style?.fontSize ?? 12.0) *
+                                (style?.height ?? 1.35) *
+                                MediaQuery.textScalerOf(context).scale(1.0);
+                            final maxLines =
+                                (constraints.maxHeight / lineHeight)
+                                    .floor()
+                                    .clamp(1, 20);
+                            return Text(
+                              item.text,
+                              maxLines: maxLines,
+                              overflow: TextOverflow.ellipsis,
+                              style: style,
+                            );
+                          },
                         ),
                       ),
                     ] else
                       const Spacer(),
                     if (tags.isNotEmpty)
-                      Text(
-                        tags.take(4).join('  ·  '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.primary),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (var i = 0; i < (tags.length > 4 ? 4 : tags.length); i++) ...[
+                              if (i > 0)
+                                Text(
+                                  '  ·  ',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.primary.withValues(alpha: 0.7),
+                                  ),
+                                ),
+                              Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(4),
+                                  onTap: onTagTap == null
+                                      ? null
+                                      : () => onTagTap!(tags[i]),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 2),
+                                    child: Text(
+                                      tags[i],
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelSmall?.copyWith(
+                                        color: scheme.primary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                   ],
                 ),
@@ -651,7 +730,7 @@ class ArticleTile extends StatelessWidget {
   }
 }
 
-/// An interest stack (a map of the scraped fields); the stacked covers open the image viewer.
+/// An interest stack (a map of the scraped fields), matching Explore's card layout.
 class StackTile extends StatelessWidget {
   final Map<String, dynamic> stack;
 
@@ -659,59 +738,12 @@ class StackTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final title = stack['title'] as String? ?? '';
-    final username = stack['username'] as String?;
-    final description = stack['description'] as String?;
-    final entries = stack['entries'] as int?;
-    final reStacks = stack['reStacks'] as int?;
-    final imageUrls = (stack['imageUrls'] as List<dynamic>?)?.cast<String>() ?? const <String>[];
-    final counts = [
-      if (entries != null) S.current.Srch_Entries_Count(entries),
-      if (reStacks != null) S.current.Srch_Restacks_Count(reStacks),
-    ].join('  ·  ');
-
-    return EntityTile(
-      leading: GestureDetector(
-        onTap: imageUrls.isEmpty ? null : () => zoomInImageList(context, imageUrls),
-        child: SizedBox(
-          width: 80,
-          height: 100,
-          child: imageUrls.isEmpty
-              ? const SearchThumb(url: null, width: 50, height: 70, radius: 4, icon: Icons.layers_rounded)
-              : Stack(
-                  children: [
-                    for (var i = (imageUrls.length > 3 ? 2 : imageUrls.length - 1); i >= 0; i--)
-                      Positioned(
-                        left: i * 12.0,
-                        top: i * 6.0,
-                        child: SearchThumb(url: imageUrls[i], width: 50, height: 70, radius: 4),
-                      ),
-                  ],
-                ),
-        ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 7),
+      child: InterestStackCard(
+        stack: InterestStack.fromJson(stack),
+        isHoriz: false,
       ),
-      leadingHeight: 100,
-      title: title,
-      subtitle: [
-        if (username != null) S.current.Srch_By(username),
-        if (description != null && description.isNotEmpty) description,
-      ].join('\n'),
-      meta: counts,
-      onTap: () => gotoPage(
-        context: context,
-        newPage: InterestStackDetailScreen(stack: InterestStack.fromJson(stack)),
-      ),
-      trailing: Icon(Icons.chevron_right_rounded, color: theme.colorScheme.onSurfaceVariant),
     );
   }
-}
-
-/// Splits MyAnimeList's article by-line (`Nioxys 0 Comment`, `Syureria 27 Comments`) into the
-/// author and the comment count, which MAL does not pluralise.
-({String author, int? comments}) splitArticleByLine(String raw) {
-  final text = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
-  final m = RegExp(r'^(.*?)\s*\b([\d,]+) Comments?$', caseSensitive: false).firstMatch(text);
-  if (m == null) return (author: text, comments: null);
-  return (author: m.group(1)!.trim(), comments: int.tryParse(m.group(2)!.replaceAll(',', '')));
 }

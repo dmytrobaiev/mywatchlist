@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/widgets/common/smooth_collapse.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_fields.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
@@ -51,16 +52,14 @@ class EditSection extends StatelessWidget {
             ),
           ),
         ),
-        AnimatedSize(
+        SmoothCollapse(
+          expanded: open,
           duration: const Duration(milliseconds: 240),
-          curve: editEaseOut,
-          alignment: Alignment.topCenter,
-          child: open
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  child: child,
-                )
-              : const SizedBox(width: double.infinity),
+          curve: Curves.easeInOutCubic,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: child,
+          ),
         ),
       ],
     );
@@ -95,12 +94,14 @@ class DateField extends StatelessWidget {
   final String? date;
   final bool busy;
   final ValueChanged<DateTime> onPicked;
+  final VoidCallback? onCleared;
 
   const DateField({
     super.key,
     required this.label,
     required this.date,
     required this.onPicked,
+    this.onCleared,
     this.busy = false,
   });
 
@@ -121,10 +122,20 @@ class DateField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final empty = date == null;
+    final clearBtn = (!empty && onCleared != null && !busy)
+        ? IconButton(
+            tooltip: S.current.Clear,
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+            icon: Icon(Icons.close, size: 16, color: theme.colorScheme.onSurfaceVariant),
+            onPressed: onCleared,
+          )
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FieldCaption(label),
+        FieldCaption(label, action: clearBtn),
         SizedBox(
           height: 48,
           width: double.infinity,

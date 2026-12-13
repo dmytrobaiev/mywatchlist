@@ -654,40 +654,39 @@ Widget loadingText(BuildContext context) {
 
 Widget genresWidget(List<Genre> genres, String category, BuildContext context,
     {TextAlign textAlign = TextAlign.center}) {
-  plainButtonBuild(Genre e, [String additional = '']) => PlainButton(
-        onPressed: () => onGenrePress(e, category, context),
-        padding: const EdgeInsets.symmetric(vertical: 0, horizontal: 5),
-        child: Text(
-          convertGenre(e, category).replaceAll("_", " "),
-          style: const TextStyle(fontSize: 12.0),
+  final scheme = Theme.of(context).colorScheme;
+  Widget genreTag(Genre e) => InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () => onGenrePress(e, category, context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+          child: Text(
+            convertGenre(e, category).replaceAll("_", " "),
+            style: TextStyle(
+              fontSize: 12.0,
+              fontWeight: FontWeight.w500,
+              color: scheme.primary,
+            ),
+          ),
         ),
       );
-  final length = genres.length;
-  return RichText(
-    textAlign: textAlign,
-    text: TextSpan(
-        children: genres.asMap().entries.map((e) {
-      return TextSpan(
-        children: [
-          WidgetSpan(
-              child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3),
-            child: plainButtonBuild(e.value),
-          )),
-          if (length != (e.key + 1))
-            WidgetSpan(
-              child: SizedBox(
-                width: 10.0,
-                child: PlainButton(
-                  onPressed: () {},
-                  padding: EdgeInsets.zero,
-                  child: const Text('·'),
-                ),
-              ),
+  return Wrap(
+    alignment: WrapAlignment.center,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    runSpacing: 2,
+    children: [
+      for (var i = 0; i < genres.length; i++) ...[
+        if (i > 0)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Text(
+              '·',
+              style: TextStyle(color: scheme.onSurfaceVariant),
             ),
-        ],
-      );
-    }).toList()),
+          ),
+        genreTag(genres[i]),
+      ],
+    ],
   );
 }
 
@@ -1036,22 +1035,6 @@ TileSize getTileSizeValues(HomePageTileSize size) {
         loadingContainerHeight: 287.5,
       );
   }
-}
-
-/// Opens [url] after asking the user; MyAnimeList links go to their in-app
-/// screen when one is registered. Kept for existing callers: new code calls
-/// `openLink` from `lib/utils/web_launcher.dart`.
-void launchURLWithConfirmation(
-  String url, {
-  required BuildContext context,
-}) {
-  openLink(context, url);
-}
-
-/// Opens [url] in an in-app browser tab without asking. Kept for existing
-/// callers: new code calls `launchWebView` from `lib/utils/web_launcher.dart`.
-void launchURL(String url, {BuildContext? context}) {
-  launchWebView(url, context: context);
 }
 
 Future<void> showToast(String message, {Toast? toast}) async {

@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart' show NodeStatusValue;
+import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart' show listStatusIcon;
+import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 
-/// The signed-in user's own entry for a title of another user's list: a person icon, the
-/// status in its colour and the score, so it never reads as the other user's status pill
-/// next to it. Read from [ListStatusCache] (the whole list is kept there); nothing when the
-/// title is not in the user's list. Rebuilds alone when that entry changes.
+/// The signed-in user's own entry for a title on another user's list: a pill
+/// with a warm status accent colour showing the status icon + star & score
+/// (or the status icon + shortened status label when unscored).
 class MyListMark extends StatelessWidget {
   const MyListMark({
     super.key,
@@ -31,6 +32,15 @@ class MyListMark extends StatelessWidget {
   /// The user's statuses (tests give their own).
   final ListStatusCache? cache;
 
+  static ListEntryStatus? _parseStatus(String? raw) => switch (raw) {
+        'watching' || 'reading' => ListEntryStatus.current,
+        'completed' => ListEntryStatus.completed,
+        'on_hold' => ListEntryStatus.onHold,
+        'dropped' => ListEntryStatus.dropped,
+        'plan_to_watch' || 'plan_to_read' => ListEntryStatus.planned,
+        _ => null,
+      };
+
   @override
   Widget build(BuildContext context) {
     final source = cache ?? ListStatusCache.instance;
@@ -42,9 +52,14 @@ class MyListMark extends StatelessWidget {
         final role = value.role(context);
         final label = value.status;
         if (role == null || label == null) return const SizedBox.shrink();
-        final s = S.of(context);
+        final statusEnum = _parseStatus(entry.status);
+        final s = S.current;
         final full = value.fullLabel ?? label;
         final theme = Theme.of(context);
+        final warmBg = Color.alphaBlend(
+          const Color(0xFFFFB300).withValues(alpha: 0.14),
+          role.container,
+        );
         final style = theme.textTheme.labelSmall?.copyWith(
           color: role.onContainer,
           fontWeight: FontWeight.w700,
@@ -52,28 +67,32 @@ class MyListMark extends StatelessWidget {
           height: 1.1,
         );
         final iconSize = dense ? 12.0 : 13.0;
+        final hasScore = entry.score > 0;
         return Semantics(
-          label: entry.score > 0 ? s.Mlp_Mine_Score(full, entry.score) : s.Mlp_Mine(full),
+          label: hasScore ? s.Mlp_Mine_Score(full, entry.score) : s.Mlp_Mine(full),
           excludeSemantics: true,
           child: Container(
             key: ValueKey('my-list-$category-$id'),
-            padding: EdgeInsets.symmetric(horizontal: dense ? 5 : 7, vertical: dense ? 2 : 3),
+            padding: EdgeInsets.symmetric(horizontal: dense ? 6 : 8, vertical: dense ? 2.5 : 3.5),
             decoration: BoxDecoration(
-              color: role.container,
+              color: warmBg,
               borderRadius: BorderRadius.circular(999),
-              border: onImage ? Border.all(color: role.onContainer.withValues(alpha: 0.35)) : null,
+              border: Border.all(
+                color: role.onContainer.withValues(alpha: onImage ? 0.35 : 0.16),
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.person_rounded, size: iconSize, color: role.onContainer),
-                const SizedBox(width: 3),
-                Text(label, style: style),
-                if (entry.score > 0) ...[
-                  SizedBox(width: dense ? 3 : 5),
-                  Icon(Icons.star_rounded, size: iconSize - 1, color: role.onContainer),
-                  const SizedBox(width: 1),
+                Icon(listStatusIcon(statusEnum), size: iconSize, color: role.onContainer),
+                if (hasScore) ...[
+                  SizedBox(width: dense ? 3 : 4),
+                  Icon(Icons.star_rounded, size: iconSize, color: role.onContainer),
+                  const SizedBox(width: 2),
                   Text('${entry.score}', style: style),
+                ] else ...[
+                  const SizedBox(width: 3),
+                  Text(label, style: style),
                 ],
               ],
             ),

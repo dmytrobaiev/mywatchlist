@@ -225,7 +225,9 @@ class MetaApi {
 
   /// Replaced in tests.
   @visibleForTesting
-  static http.Client Function() client = http.Client.new;
+  static http.Client Function()? client;
+
+  static final http.Client _sharedClient = http.Client();
 
   static final Map<String, Future<Map<int, MetaEpisode>>> _episodes = {};
   static final Map<String, Future<MetaArt>> _art = {};
@@ -291,7 +293,8 @@ class MetaApi {
 
   static Future<Object?> _getJson(String path, Map<String, String> query) async {
     final uri = Uri.https(host, path, query.isEmpty ? null : query);
-    final c = client();
+    final custom = client?.call();
+    final c = custom ?? _sharedClient;
     try {
       final res = await c.get(uri).timeout(const Duration(seconds: 12));
       if (res.statusCode != 200) return null;
@@ -300,7 +303,7 @@ class MetaApi {
       if (kDebugMode) debugPrint('MetaApi: $uri: $e');
       return null;
     } finally {
-      c.close();
+      custom?.close();
     }
   }
 
@@ -313,7 +316,7 @@ class MetaApi {
     };
   }
 
-  @visibleForTesting
+  /// Clears in-memory session caches (called by NavigationMemory on idle/sign-out and tests).
   static void clearCache() {
     _episodes.clear();
     _art.clear();

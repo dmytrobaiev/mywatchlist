@@ -1,7 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_memory.dart';
+import 'package:mywatchlist/screens/explore/explore_data.dart' show ExploreCache;
 import 'package:mywatchlist/screens/user_profile/user_insights.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
+import 'package:mywatchlist/services/api/meta/meta_api.dart';
 import 'package:mywatchlist/services/cache/session_memo.dart';
+import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
+import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 import 'package:mywatchlist/widgets/user/list/list_session.dart';
 
 /// What the app kept in memory while browsing this session: sections, title pages, list
@@ -35,6 +41,12 @@ class NavigationMemory with WidgetsBindingObserver {
     DetailMemory.instance.clear();
     ListSession.instance.clear();
     UserInsightsLoader.forget();
+    ExploreCache.instance.clear();
+    HomeSectionCache.clear();
+    MetaApi.clearCache();
+    JikanClient.instance.clearCache();
+    TenraiClient.instance.clearCache();
+    AiringSchedule.instance.reset();
     // Pictures on screen stay; the decoded ones kept for later are let go.
     PaintingBinding.instance.imageCache.clear();
   }

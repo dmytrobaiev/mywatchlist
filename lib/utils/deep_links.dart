@@ -89,7 +89,7 @@ abstract final class DeepLinks {
       return;
     }
     final context = await _navigatorContext();
-    if (context == null) return;
+    if (context == null || !context.mounted) return;
     await AppRoutes.push<void>(context, screen);
   }
 

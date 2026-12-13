@@ -4,22 +4,77 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
 
-/// Order of the review list.
-enum ReviewSort { helpful, newest, oldest, highest, lowest }
+/// Order of the review list (backed by MAL's server-side review sort).
+enum ReviewSort { helpful, newest, oldest }
 
 extension ReviewSortLabel on ReviewSort {
   String get label => switch (this) {
         ReviewSort.helpful => S.current.Helpful,
         ReviewSort.newest => S.current.Social_Reviews_Sort_Newest,
         ReviewSort.oldest => S.current.Social_Reviews_Sort_Oldest,
-        ReviewSort.highest => S.current.Social_Reviews_Sort_Highest,
-        ReviewSort.lowest => S.current.Social_Reviews_Sort_Lowest,
       };
 
   IconData get icon => switch (this) {
-        ReviewSort.helpful || ReviewSort.newest || ReviewSort.highest => Icons.arrow_downward,
-        ReviewSort.oldest || ReviewSort.lowest => Icons.arrow_upward,
+        ReviewSort.helpful || ReviewSort.newest => Icons.arrow_downward,
+        ReviewSort.oldest => Icons.arrow_upward,
       };
+
+  /// Query value expected by MyAnimeList's `reviews` endpoint.
+  String get malParam => switch (this) {
+        ReviewSort.helpful => 'mostvoted',
+        ReviewSort.newest => 'newest',
+        ReviewSort.oldest => 'oldest',
+      };
+}
+
+/// MAL `filter_check` tag IDs for server-side review filtering.
+const Map<String, int> malReviewTagIds = {
+  'Recommended': 1,
+  'Mixed Feelings': 2,
+  'Not Recommended': 3,
+  'Well-written': 4,
+  'Informative': 5,
+  'Funny': 6,
+  'Creative': 7,
+};
+
+/// Every server-supported MAL review tag/flag shown in the filter bar.
+const List<String> malReviewAllTags = [
+  'Recommended',
+  'Mixed Feelings',
+  'Not Recommended',
+  'Well-written',
+  'Informative',
+  'Funny',
+  'Creative',
+  'Preliminary',
+  'Spoiler',
+];
+
+/// Maps selected normalized review tags into MAL's native `filter_check`,
+/// `preliminary`, and `spoiler` query parameters.
+({String? filterCheck, String? preliminary, String? spoiler}) malReviewQueryForTags(
+    Set<String> tags) {
+  final ids = <int>[];
+  String? preliminary;
+  String? spoiler;
+  for (final raw in tags) {
+    final norm = normalizeReviewTag(raw);
+    final id = malReviewTagIds[norm];
+    if (id != null) {
+      ids.add(id);
+    } else if (norm == 'Preliminary') {
+      preliminary = 'on';
+    } else if (norm == 'Spoiler') {
+      spoiler = 'on';
+    }
+  }
+  ids.sort();
+  return (
+    filterCheck: ids.isEmpty ? null : ids.join(','),
+    preliminary: preliminary,
+    spoiler: spoiler,
+  );
 }
 
 /// Number of reviews per score (reviews without a score are not counted).
@@ -33,51 +88,104 @@ Map<int, int> reviewScoreDistribution(Iterable<AnimeReview> reviews) {
   return result;
 }
 
-/// Every tag used by [reviews], in order of first appearance.
+/// Normalizes scraped review tags so `Preliminary (6/28 eps)`, `Preliminary (12/28 eps)`,
+/// etc. group into a single `Preliminary` filter chip while cards keep their exact text.
+String normalizeReviewTag(String tag) {
+  final trimmed = tag.trim();
+  if (trimmed.toLowerCase().startsWith('preliminary')) return 'Preliminary';
+  return trimmed;
+}
+
+/// Every normalized tag used by [reviews], in order of first appearance.
 List<String> reviewTags(Iterable<AnimeReview> reviews) {
   final tags = <String>{};
   for (final review in reviews) {
     final own = review.tags;
-    if (own != null) tags.addAll(own);
+    if (own != null) {
+      for (final tag in own) {
+        final normalized = normalizeReviewTag(tag);
+        if (normalized.isNotEmpty) tags.add(normalized);
+      }
+    }
   }
   return tags.toList();
 }
 
-/// Reviews matching [score] and any of [tags] (both optional), sorted by [sort].
-/// [reviews] is expected in the API order (newest first).
+/// Parses a review date from either ISO-8601 (`2024-03-24T...`) or MAL/jikan-edge
+/// display format (`Mar 24, 2024`).
+DateTime? parseReviewDate(String? raw) {
+  if (raw == null) return null;
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+  final iso = DateTime.tryParse(trimmed);
+  if (iso != null) return iso;
+  try {
+    return DateFormat('MMM d, yyyy', 'en_US').parseLoose(trimmed);
+  } catch (_) {
+    try {
+      return DateFormat('MMMM d, yyyy', 'en_US').parseLoose(trimmed);
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// Reviews matching any of [tags] (optional), sorted by [sort].
 List<AnimeReview> filterReviews(
   List<AnimeReview> reviews, {
   ReviewSort sort = ReviewSort.newest,
-  int? score,
   Set<String> tags = const {},
 }) {
-  var result = reviews.where((review) {
-    if (score != null && review.score != score) return false;
-    if (tags.isNotEmpty) {
+  final normalizedFilterTags = tags.map(normalizeReviewTag).toSet();
+  final filtered = reviews.where((review) {
+    if (normalizedFilterTags.isNotEmpty) {
       final own = review.tags;
-      if (own == null || !own.any(tags.contains)) return false;
+      if (own == null || !own.any((t) => normalizedFilterTags.contains(normalizeReviewTag(t)))) {
+        return false;
+      }
     }
     return true;
   }).toList();
+
+  final indexed = [for (var i = 0; i < filtered.length; i++) (i, filtered[i])];
   switch (sort) {
     case ReviewSort.helpful:
-      // Most reacted first; equal counts keep the API order.
-      final indexed = [for (var i = 0; i < result.length; i++) (i, result[i])];
       indexed.sort((a, b) {
         final byReactions = (b.$2.reactions?.overall ?? 0).compareTo(a.$2.reactions?.overall ?? 0);
         return byReactions != 0 ? byReactions : a.$1.compareTo(b.$1);
       });
-      result = [for (final entry in indexed) entry.$2];
     case ReviewSort.newest:
-      break;
+      indexed.sort((a, b) {
+        final da = parseReviewDate(a.$2.date);
+        final db = parseReviewDate(b.$2.date);
+        if (da != null && db != null) {
+          final cmp = db.compareTo(da);
+          if (cmp != 0) return cmp;
+        } else if (da != null) {
+          return -1;
+        } else if (db != null) {
+          return 1;
+        }
+        final idCmp = (b.$2.malId ?? 0).compareTo(a.$2.malId ?? 0);
+        return idCmp != 0 ? idCmp : a.$1.compareTo(b.$1);
+      });
     case ReviewSort.oldest:
-      result = result.reversed.toList();
-    case ReviewSort.highest:
-      result.sort((a, b) => (b.score ?? 0).compareTo(a.score ?? 0));
-    case ReviewSort.lowest:
-      result.sort((a, b) => (a.score ?? 0).compareTo(b.score ?? 0));
+      indexed.sort((a, b) {
+        final da = parseReviewDate(a.$2.date);
+        final db = parseReviewDate(b.$2.date);
+        if (da != null && db != null) {
+          final cmp = da.compareTo(db);
+          if (cmp != 0) return cmp;
+        } else if (da != null) {
+          return -1;
+        } else if (db != null) {
+          return 1;
+        }
+        final idCmp = (a.$2.malId ?? 0).compareTo(b.$2.malId ?? 0);
+        return idCmp != 0 ? idCmp : b.$1.compareTo(a.$1);
+      });
   }
-  return result;
+  return [for (final entry in indexed) entry.$2];
 }
 
 /// Texts sent to the summary service: non-empty, at most [maxReviews] reviews of at most
@@ -97,9 +205,9 @@ List<String> reviewTextsForSummary(
   return texts;
 }
 
-/// "Jan 5, 2024" in [locale]; the ISO day when the date cannot be formatted.
+/// "Jan 5, 2024" in [locale]; the raw string when the date cannot be formatted.
 String formatReviewDate(String? iso, String locale) {
-  final date = iso == null ? null : DateTime.tryParse(iso);
+  final date = parseReviewDate(iso);
   if (date == null) return '';
   try {
     return DateFormat.yMMMd(locale).format(date);

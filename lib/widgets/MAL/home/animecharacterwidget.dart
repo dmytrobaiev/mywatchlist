@@ -132,6 +132,7 @@ class AnimeCharacterWidget extends StatelessWidget {
   final List<MangaCharacters>? mangaCharacterList;
   final List<CharacterNode>? staffList;
   final DisplayType type;
+  final VoidCallback? onViewAll;
   const AnimeCharacterWidget({
     super.key,
     this.animeCharacterList = const [],
@@ -139,6 +140,7 @@ class AnimeCharacterWidget extends StatelessWidget {
     this.staffList,
     required double horizPadding,
     this.type = DisplayType.grid,
+    this.onViewAll,
   });
 
   static const double _pictureWidth = 100;
@@ -174,6 +176,7 @@ class AnimeCharacterWidget extends StatelessWidget {
         viewportFraction: (_isManga || _isStaff) ? .79 : .89,
         itemsPerPage: _rowsPerPage,
         itemHeight: _rowHeight,
+        onViewAll: onViewAll,
       );
     }
     return ListView.builder(
@@ -356,6 +359,7 @@ class _CharacterPages extends StatefulWidget {
   final double viewportFraction;
   final int itemsPerPage;
   final double itemHeight;
+  final VoidCallback? onViewAll;
 
   const _CharacterPages({
     required this.length,
@@ -363,6 +367,7 @@ class _CharacterPages extends StatefulWidget {
     required this.viewportFraction,
     required this.itemsPerPage,
     required this.itemHeight,
+    this.onViewAll,
   });
 
   @override

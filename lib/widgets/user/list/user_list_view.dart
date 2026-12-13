@@ -12,7 +12,6 @@ import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/common/select/select_option.dart';
 import 'package:mywatchlist/widgets/user/list/mal_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/bulk/list_bulk.dart';
-import 'package:mywatchlist/widgets/user/list/card_layout_editor.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
@@ -364,12 +363,6 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
       options: ListSortFilterOptions(
         sorts: _adapter.sortOptions(_category),
         facets: facetsFor(visible.loaded, isAnime: _isAnime),
-        cardProfiles: () => [
-          for (final p in Preferences.list.cardProfiles)
-            SelectOption(p.id, p.profileName.isEmpty ? S.current.UserList_Untitled_Card : p.profileName),
-        ],
-        onManageCards: (context) => openCardLayouts(context,
-            sample: visible.entries.isEmpty ? null : visible.entries.first),
       ),
     );
     if (result != null && mounted && result != _current) _applySettings(result);
@@ -499,17 +492,6 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     return EntryCardStyle.fromPreferences(general, showStatus: showStatus, scale: scale);
   }
 
-  ContentCardProps? _cardProfile(BuildContext context, String? id) {
-    if (id == null) return null;
-    ListPreferences list;
-    try {
-      list = context.select((PreferencesBloc b) => b.state.list);
-    } on ProviderNotFoundException {
-      list = Preferences.list;
-    }
-    return list.cardProfile(id);
-  }
-
   Widget _categorySwitch() {
     if (widget.categories.length < 2) return const SizedBox.shrink();
     // One line at any font size: "Manga" never breaks into "Mang / a" in the header.
@@ -596,9 +578,6 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
       controller: _controllerFor(_category, status),
       adapter: _adapter,
       display: display,
-      cardProfile: display.subType == DisplaySubType.custom
-          ? _cardProfile(context, display.cardProfileId)
-          : null,
       actions: _actions,
       style: _style(context, showStatus: status == null),
       onClearFilters: _clearFilters,

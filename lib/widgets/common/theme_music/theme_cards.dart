@@ -195,10 +195,9 @@ class ThemePicture extends StatelessWidget {
             Center(
               child: AppImage(
                 url: url,
-                width: height,
                 height: height,
-                fit: BoxFit.cover,
-                placeholderColor: scheme.surfaceContainerHighest,
+                fit: BoxFit.contain,
+                placeholderColor: Colors.transparent,
                 errorWidget: (_) => const SizedBox.shrink(),
               ),
             ),

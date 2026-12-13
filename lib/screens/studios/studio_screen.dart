@@ -1,4 +1,7 @@
+import 'dart:ui' as ui show ImageByteFormat;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle, Uint8List;
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, gotoPage;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
@@ -13,6 +16,8 @@ import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/screens/studios/studio_filters.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
+import 'package:mywatchlist/widgets/user/list/user_list_tab.dart'
+    show listGridGaps, listGridPadding;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
 
@@ -35,6 +40,41 @@ class StudioScreen extends StatefulWidget {
 /// How the studio's anime are laid out.
 enum StudioAnimeDisplay { grid3, grid2, list }
 
+/// Computes the average relative luminance (0..1) of the top [topFraction]
+/// region of RGBA pixels (`width` x `height`), composited over [backdrop].
+@visibleForTesting
+double studioTopLuminance(
+  Uint8List rgba,
+  int width,
+  int height, {
+  double topFraction = 0.28,
+  Color backdrop = Colors.white,
+}) {
+  if (width <= 0 || height <= 0 || rgba.length < width * height * 4) {
+    return backdrop.computeLuminance();
+  }
+  final rows = (height * topFraction).ceil().clamp(1, height);
+  final stepX = width > 64 ? width ~/ 64 : 1;
+  final stepY = rows > 24 ? rows ~/ 24 : 1;
+  final bgR = backdrop.r * 255.0;
+  final bgG = backdrop.g * 255.0;
+  final bgB = backdrop.b * 255.0;
+  var sum = 0.0;
+  var count = 0;
+  for (var y = 0; y < rows; y += stepY) {
+    for (var x = 0; x < width; x += stepX) {
+      final i = (y * width + x) * 4;
+      final a = rgba[i + 3] / 255.0;
+      final r = rgba[i] * a + bgR * (1 - a);
+      final g = rgba[i + 1] * a + bgG * (1 - a);
+      final b = rgba[i + 2] * a + bgB * (1 - a);
+      sum += Color.fromARGB(255, r.round(), g.round(), b.round()).computeLuminance();
+      count++;
+    }
+  }
+  return count == 0 ? backdrop.computeLuminance() : sum / count;
+}
+
 class _StudioScreenState extends State<StudioScreen> {
   late Future<StudioPage> _page = StudioPages.of(widget.id);
   StudioAnimeType? _type;
@@ -42,6 +82,10 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _aboutOpen = false;
   StudioAnimeDisplay _display = StudioAnimeDisplay.grid3;
   bool _collapsed = false;
+  bool _lightHeaderBg = true;
+  String? _sampledLogoUrl;
+  ImageStream? _logoStream;
+  ImageStreamListener? _logoListener;
 
   static const String _displayKey = 'studio_anime_display_v1';
 
@@ -49,6 +93,66 @@ class _StudioScreenState extends State<StudioScreen> {
   void initState() {
     super.initState();
     _loadDisplay();
+  }
+
+  @override
+  void dispose() {
+    _detachLogoStream();
+    super.dispose();
+  }
+
+  void _detachLogoStream() {
+    if (_logoStream != null && _logoListener != null) {
+      _logoStream!.removeListener(_logoListener!);
+    }
+    _logoStream = null;
+    _logoListener = null;
+  }
+
+  void _scheduleSampleLogo(String? url) {
+    if (url == null || url.isEmpty) {
+      if (_sampledLogoUrl != null) {
+        _sampledLogoUrl = null;
+        _detachLogoStream();
+        if (!_lightHeaderBg) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && !_lightHeaderBg) setState(() => _lightHeaderBg = true);
+          });
+        }
+      }
+      return;
+    }
+    if (url == _sampledLogoUrl) return;
+    _sampledLogoUrl = url;
+    _detachLogoStream();
+    final provider = AppImage.provider(
+      url,
+      logicalWidth: 120,
+      logicalHeight: 120,
+      devicePixelRatio: 1,
+    );
+    final stream = provider.resolve(ImageConfiguration.empty);
+    final listener = ImageStreamListener(
+      (info, _) async {
+        try {
+          final data = await info.image.toByteData(format: ui.ImageByteFormat.rawRgba);
+          if (data == null || !mounted || _sampledLogoUrl != url) return;
+          final lum = studioTopLuminance(
+            data.buffer.asUint8List(),
+            info.image.width,
+            info.image.height,
+          );
+          final isLight = lum >= 0.5;
+          if (isLight != _lightHeaderBg) {
+            setState(() => _lightHeaderBg = isLight);
+          }
+        } catch (_) {}
+      },
+      onError: (_, __) {},
+    );
+    _logoStream = stream;
+    _logoListener = listener;
+    stream.addListener(listener);
   }
 
   Future<void> _loadDisplay() async {
@@ -125,6 +229,8 @@ class _StudioScreenState extends State<StudioScreen> {
         builder: (context, snapshot) {
           final page = snapshot.data;
           final logo = page?.logo ?? widget.logo;
+          _scheduleSampleLogo(logo);
+          final expandedIconColor = _lightHeaderBg ? Colors.black87 : Colors.white;
           return NotificationListener<ScrollNotification>(
             onNotification: _onScroll,
             child: CustomScrollView(
@@ -132,6 +238,13 @@ class _StudioScreenState extends State<StudioScreen> {
                 SliverAppBar(
                   pinned: true,
                   expandedHeight: _headerHeight(context),
+                  systemOverlayStyle: _collapsed
+                      ? null
+                      : (_lightHeaderBg
+                          ? SystemUiOverlayStyle.dark
+                          : SystemUiOverlayStyle.light),
+                  iconTheme: _collapsed ? null : IconThemeData(color: expandedIconColor),
+                  actionsIconTheme: _collapsed ? null : IconThemeData(color: expandedIconColor),
                   // The name shows once the logo has scrolled away.
                   title: AnimatedOpacity(
                     opacity: _collapsed ? 1 : 0,
@@ -233,21 +346,41 @@ class _StudioScreenState extends State<StudioScreen> {
             ),
           if (about != null && about.isNotEmpty) ...[
             const SizedBox(height: 16),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: const Cubic(0.23, 1, 0.32, 1),
-              alignment: Alignment.topCenter,
-              child: Text(
-                about,
-                maxLines: _aboutOpen ? null : 5,
-                overflow:
-                    _aboutOpen ? TextOverflow.visible : TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium,
-              ),
-            ),
-            TextButton(
-              onPressed: () => setState(() => _aboutOpen = !_aboutOpen),
-              child: Text(_aboutOpen ? s.Stp_Show_Less : s.Stp_Show_More),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final textStyle = theme.textTheme.bodyMedium;
+                final painter = TextPainter(
+                  text: TextSpan(text: about, style: textStyle),
+                  maxLines: 5,
+                  textDirection: Directionality.of(context),
+                )..layout(maxWidth: constraints.maxWidth);
+                final overflows = painter.didExceedMaxLines;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 220),
+                      curve: const Cubic(0.23, 1, 0.32, 1),
+                      alignment: Alignment.topCenter,
+                      child: Text(
+                        about,
+                        maxLines: _aboutOpen ? null : 5,
+                        overflow: _aboutOpen
+                            ? TextOverflow.visible
+                            : TextOverflow.ellipsis,
+                        style: textStyle,
+                      ),
+                    ),
+                    if (overflows || _aboutOpen)
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _aboutOpen = !_aboutOpen),
+                        child: Text(
+                            _aboutOpen ? s.Stp_Show_Less : s.Stp_Show_More),
+                      ),
+                  ],
+                );
+              },
             ),
           ],
           if (page.links.isNotEmpty) ...[
@@ -290,19 +423,21 @@ class _StudioScreenState extends State<StudioScreen> {
   Widget _grid(BuildContext context, List<StudioAnime> anime,
       {required int columns}) {
     if (anime.isEmpty) return _empty();
-    const spacing = 8.0;
-    final width =
-        (MediaQuery.sizeOf(context).width - 24 - spacing * (columns - 1)) /
-            columns;
+    final gaps = listGridGaps(DisplaySubType.comfortable);
+    final padding = listGridPadding(DisplaySubType.comfortable);
+    final width = (MediaQuery.sizeOf(context).width -
+            padding.horizontal -
+            gaps.column * (columns - 1)) /
+        columns;
     final height = width * 1.5;
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: padding,
       sliver: SliverGrid.builder(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: columns,
-          childAspectRatio: width / height,
-          crossAxisSpacing: spacing,
-          mainAxisSpacing: spacing,
+          childAspectRatio: width / (height + 36),
+          crossAxisSpacing: gaps.column,
+          mainAxisSpacing: gaps.row,
         ),
         itemCount: anime.length,
         itemBuilder: (context, i) {
@@ -312,11 +447,10 @@ class _StudioScreenState extends State<StudioScreen> {
             category: 'anime',
             width: width,
             height: height,
-            gridHeight: height,
+            gridHeight: height + 36,
+            horizPadding: 0,
             showMemberCount: true,
-            // The home rows' card: score and members top-left on the cover, the title over its
-            // bottom, the user's list status (edit button) bottom-end.
-            displaySubType: DisplaySubType.compact,
+            // Score and members on the cover, and the user's list status (edit button).
             showCardBar: true,
             showEdit: true,
             onTap: () => openMedia(context, node, 'anime'),
@@ -327,8 +461,8 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 }
 
-/// The logo across the screen's width on white (MAL's logos are drawn for a white page), a
-/// shade at the top for the back and search buttons. A tap shows it alone.
+/// The logo across the full header (edge-to-edge so dark logos don't get a white
+/// border behind light toolbar icons). A tap opens the logo in full-screen preview.
 class _Header extends StatelessWidget {
   const _Header({required this.name, this.logo});
 
@@ -345,35 +479,22 @@ class _Header extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           const ColoredBox(color: Colors.white),
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, top * 0.6, 16, 16),
-            child: url == null
-                ? Center(
-                    child: Text(
-                      name.characters.first.toUpperCase(),
-                      style:
-                          const TextStyle(fontSize: 96, color: Colors.black38),
-                    ),
-                  )
-                : Semantics(
-                    image: true,
-                    label: name,
-                    child: AppImage(url: url, fit: BoxFit.contain),
-                  ),
-          ),
-          Align(
-            alignment: Alignment.topCenter,
-            child: Container(
-              height: top + 24,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x99000000), Color(0x00000000)],
+          if (url == null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, top * 0.6, 16, 16),
+              child: Center(
+                child: Text(
+                  name.characters.first.toUpperCase(),
+                  style: const TextStyle(fontSize: 96, color: Colors.black38),
                 ),
               ),
+            )
+          else
+            Semantics(
+              image: true,
+              label: name,
+              child: AppImage(url: url, fit: BoxFit.cover),
             ),
-          ),
         ],
       ),
     );
