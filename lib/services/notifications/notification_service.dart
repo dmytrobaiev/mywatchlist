@@ -643,6 +643,13 @@ class NotificationService {
     imageUrl: 'https://cdn.myanimelist.net/images/anime/1244/138851l.jpg',
   );
 
+  /// Cancels all scheduled notifications and resets the summary.
+  Future<void> cancelAll() async {
+    _debounceTimer?.cancel();
+    await _backend.cancelAll();
+    summary.value = NotificationSummary.empty;
+  }
+
   void dispose() {
     _debounceTimer?.cancel();
     _prefsSub?.cancel();
