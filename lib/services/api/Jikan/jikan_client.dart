@@ -155,8 +155,10 @@ class JikanClient {
         : _viaJikan(url, key, source, tenraiTried: false, useCache: useCache);
   }
 
-  /// Tenrai is primary: ask it first; on network error or 5xx mute Tenrai and
-  /// fall back once to `jikan-edge`.
+  /// Tenrai is primary: ask it first; on HTTP 5xx mute Tenrai immediately and
+  /// fall back once to `jikan-edge`. On a network/timeout error, try
+  /// `jikan-edge` first and only mute Tenrai if `jikan-edge` actually answers
+  /// (so losing Wi-Fi / mobile internet never mutes Tenrai).
   Future<http.Response> _viaTenrai(
     Uri url,
     String key,
@@ -165,8 +167,8 @@ class JikanClient {
   }) async {
     try {
       return await _fromTenrai(url, key, source, useCache: useCache);
-    } catch (e) {
-      source.tenraiFailed();
+    } on _TenraiServerError catch (e) {
+      source.tenraiFailed(verifiedOnline: true);
       return _viaJikan(
         url,
         key,
@@ -175,6 +177,19 @@ class JikanClient {
         tenraiError: e,
         useCache: useCache,
       );
+    } catch (e) {
+      final response = await _viaJikan(
+        url,
+        key,
+        source,
+        tenraiTried: true,
+        tenraiError: e,
+        useCache: useCache,
+      );
+      // Reaching here means jikan-edge answered — internet works and Tenrai
+      // specifically failed, so mute Tenrai for the configured duration.
+      source.tenraiFailed(verifiedOnline: true);
+      return response;
     }
   }
 
@@ -194,8 +209,13 @@ class JikanClient {
       if (!tenraiTried && source.jikanFailed()) {
         try {
           return await _fromTenrai(url, key, source, useCache: useCache);
+        } on _TenraiServerError catch (e) {
+          source.tenraiFailed(verifiedOnline: true);
+          _markUnreachable();
+          throw JikanUnavailable(url, 'Jikan: ${jikanError.reason}; Tenrai: $e');
         } catch (e) {
-          source.tenraiFailed();
+          // Both jikan-edge and Tenrai failed at transport level (offline):
+          // do NOT mute Tenrai.
           _markUnreachable();
           throw JikanUnavailable(url, 'Jikan: ${jikanError.reason}; Tenrai: $e');
         }
@@ -208,7 +228,7 @@ class JikanClient {
     }
   }
 
-  /// The Tenrai answer to the Jikan URL [url]; a 5xx counts as a failure.
+  /// The Tenrai answer to the Jikan URL [url]; a 5xx counts as a server error.
   Future<http.Response> _fromTenrai(
     Uri url,
     String key,
@@ -218,7 +238,7 @@ class JikanClient {
     final tenraiUrl = source.toTenrai(url);
     final response = await source.tenrai.get(tenraiUrl, useCache: useCache);
     if (response.statusCode >= 500) {
-      throw TenraiUnavailable(tenraiUrl, 'HTTP ${response.statusCode}');
+      throw _TenraiServerError(tenraiUrl, 'HTTP ${response.statusCode}');
     }
     _unreachableUntil = null;
     if (response.statusCode == 200) _store(key, response);
@@ -332,4 +352,8 @@ class _CacheEntry {
   final http.Response response;
   final DateTime expires;
   _CacheEntry(this.response, this.expires);
+}
+
+class _TenraiServerError extends TenraiUnavailable {
+  const _TenraiServerError(super.url, super.reason);
 }

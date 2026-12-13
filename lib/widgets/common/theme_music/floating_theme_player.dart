@@ -67,22 +67,17 @@ class _FloatingThemePlayerState extends State<FloatingThemePlayer> {
     return Offset(x, y);
   }
 
-  /// Whether dragging the bar to [at] crosses the top or bottom dismiss edge.
+  /// Whether dragging the bar to [at] moves its center outside the top or bottom
+  /// edge of the screen.
   static bool _inDismissZone(Offset at, Size size, EdgeInsets padding) {
-    final topEdge = padding.top - 12;
-    final bottomEdge = size.height - padding.bottom + 12;
-    return at.dy < topEdge || at.dy + FloatingThemePlayer.barHeight > bottomEdge;
+    final centerY = at.dy + FloatingThemePlayer.barHeight / 2;
+    return centerY < 0 || centerY > size.height;
   }
 
-  /// Whether releasing the bar at [at] with [details] should close/stop the player.
+  /// Whether releasing the bar at [at] should close/stop the player.
   static bool _shouldDismiss(
       Offset at, Size size, EdgeInsets padding, DragEndDetails details) {
-    if (_inDismissZone(at, size, padding)) return true;
-    final vy = details.velocity.pixelsPerSecond.dy;
-    final projectedTop = at.dy + vy * .15;
-    final projectedBottom = projectedTop + FloatingThemePlayer.barHeight;
-    return projectedTop < padding.top - 36 ||
-        projectedBottom > size.height - padding.bottom + 36;
+    return _inDismissZone(at, size, padding);
   }
 
   void _dragEnd(Size size, EdgeInsets padding, DragEndDetails details) {

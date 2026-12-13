@@ -11,6 +11,7 @@ import 'package:mywatchlist/cache/cachemanager.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/utils/app_restart.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
+import 'package:mywatchlist/services/notifications/notification_service.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/private_notes/private_notes_store.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -136,21 +137,56 @@ class StorageUsage {
 /// The cache folder of `flutter_cache_manager` inside the temporary directory.
 const String _imageCacheFolder = 'libCachedImageData';
 
+int _dirSizeSync(Directory root) {
+  var total = 0;
+  final stack = <Directory>[root];
+  while (stack.isNotEmpty) {
+    final current = stack.removeLast();
+    final List<FileSystemEntity> entries;
+    try {
+      entries = current.listSync(followLinks: false);
+    } on FileSystemException {
+      continue;
+    }
+    for (final entry in entries) {
+      try {
+        if (entry is File) {
+          total += entry.lengthSync();
+        } else if (entry is Directory) {
+          stack.add(entry);
+        }
+      } on FileSystemException {
+        // Entry disappeared or became unreadable mid-scan; skip it.
+      }
+    }
+  }
+  return total;
+}
+
 /// Sizes of the image cache and of the other temporary files; runs in an isolate.
 @visibleForTesting
 ({int images, int other}) scanTempDir(String tempPath) {
   var images = 0, other = 0;
   final dir = Directory(tempPath);
   if (!dir.existsSync()) return (images: 0, other: 0);
-  for (final entity in dir.listSync(followLinks: false)) {
-    final isImages = entity.uri.pathSegments.where((s) => s.isNotEmpty).last == _imageCacheFolder;
+  final List<FileSystemEntity> entries;
+  try {
+    entries = dir.listSync(followLinks: false);
+  } on FileSystemException {
+    return (images: 0, other: 0);
+  }
+  for (final entity in entries) {
+    final segments = entity.uri.pathSegments.where((s) => s.isNotEmpty);
+    final isImages = segments.isNotEmpty && segments.last == _imageCacheFolder;
     var size = 0;
-    if (entity is File) {
-      size = entity.lengthSync();
-    } else if (entity is Directory) {
-      for (final f in entity.listSync(recursive: true, followLinks: false)) {
-        if (f is File) size += f.lengthSync();
+    try {
+      if (entity is File) {
+        size = entity.lengthSync();
+      } else if (entity is Directory) {
+        size = _dirSizeSync(entity);
       }
+    } on FileSystemException {
+      continue;
     }
     if (isImages) {
       images += size;
@@ -252,6 +288,11 @@ abstract final class AppStorage {
     await clearTemp();
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
+    try {
+      await NotificationService.instance.cancelAll();
+    } catch (e) {
+      debugPrint('Erase: cancel notifications failed: $e');
+    }
     try {
       await cancelWorkmanager();
     } catch (e) {

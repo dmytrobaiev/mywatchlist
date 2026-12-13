@@ -12,7 +12,6 @@ import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart';
 import 'package:mywatchlist/services/api/meta/meta_api.dart';
 import 'package:mywatchlist/widgets/MAL/content/videowidget.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/common/media_cards.dart';
 
 import '../../helpers/no_network.dart';
 import '../../helpers/pump_app.dart';
@@ -154,7 +153,7 @@ void main() {
     );
     expect(find.text('Promotional'), findsOneWidget);
     expect(find.text('Episodes'), findsNothing, reason: 'episode stills now live in Episodes');
-    expect(find.byType(VideoCard), findsOneWidget);
+    expect(find.text('PV 1'), findsOneWidget);
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
     expect(
         find.byWidgetPredicate(

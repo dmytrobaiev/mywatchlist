@@ -126,14 +126,14 @@ class Constants {
 
   static const String malclientHeader = 'X-MAL-CLIENT-ID';
 
-  static const String jikanV4 = "https://api.jikan.moe/v4";
-  static const String jikanV4anime = "https://api.jikan.moe/v4/anime";
+  static const String jikanV4 = "https://jikan.lucashdo.com/v1";
+  static const String jikanV4anime = "https://jikan.lucashdo.com/v1/anime";
   static const String jikanSeasonGetNow =
-      "https://api.jikan.moe/v4/seasons/now";
+      "https://jikan.lucashdo.com/v1/seasons/now";
   static const String jikanSeasonUpcoming =
-      "https://api.jikan.moe/v4/seasons/upcoming";
-  static const String jikanTopAnime = "https://api.jikan.moe/v4/top/anime";
-  static const String jikanTopManga = "https://api.jikan.moe/v4/top/manga";
+      "https://jikan.lucashdo.com/v1/seasons/upcoming";
+  static const String jikanTopAnime = "https://jikan.lucashdo.com/v1/top/anime";
+  static const String jikanTopManga = "https://jikan.lucashdo.com/v1/top/manga";
 
   static const String malAnimeFields =
       'id,title,main_picture,alternative_titles,ending_themes,opening_themes,start_date,end_date,synopsis,mean,rank,popularity,num_list_users,num_scoring_users,nsfw,created_at,updated_at,media_type,status,genres,my_list_status{status,score,num_episodes_watched,is_rewatching,updated_at,priority,num_times_rewatched,rewatch_value,start_date,finish_date,tags,comments},num_episodes,start_season,broadcast,source,average_episode_duration,rating,pictures,background,related_anime{my_list_status,mean,num_list_users,media_type},related_manga{my_list_status,mean,num_list_users,media_type},recommendations{my_list_status,mean,num_list_users,media_type},studios,statistics';
@@ -426,7 +426,7 @@ Widget showEmptySliverWidget() {
 
 extension StringExtension on String {
   static final RegExp numberRegExp = RegExp(r'\d');
-  static final RegExp alphaDigitExp = RegExp('^[a-zA-Zd]\$');
+  static final RegExp alphaDigitExp = RegExp(r'^[a-zA-Z\d]$');
 
   String substringToN(int n) {
     if (n >= this.length) {
@@ -711,11 +711,12 @@ void onGenrePress(Genre e, String category, BuildContext context) {
   ));
 }
 
-bool nullOrEmpty(dynamic list) {
-  if (list == null) return true;
-  if (list is! List) return true;
-  if (list.isEmpty) return true;
-  return false;
+bool nullOrEmpty(dynamic value) {
+  if (value == null) return true;
+  if (value is String) return value.trim().isEmpty;
+  if (value is Iterable) return value.isEmpty;
+  if (value is Map) return value.isEmpty;
+  return true;
 }
 
 String formatText(String text) {

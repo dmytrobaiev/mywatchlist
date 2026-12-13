@@ -188,7 +188,8 @@ void main() {
           ]))));
       expect(find.text('K0'), findsOneWidget);
       expect(find.text('79%'), findsOneWidget);
-      expect(find.text('70pts'), findsOneWidget);
+      // Compact grid edit button shows minimal status icon instead of score text.
+      expect(find.byIcon(Icons.play_arrow_rounded), findsNWidgets(2));
     });
   });
 

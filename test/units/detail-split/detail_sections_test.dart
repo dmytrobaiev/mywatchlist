@@ -33,6 +33,7 @@ MalAnime _content({AlternativeTitles? alt}) => MalAnime(
       title: 'Shingeki no Kyojin',
       synopsis: 'Walls.',
       alternativeTitles: alt,
+      pictures: [Picture(large: 'https://example.invalid/p.jpg')],
     );
 
 List<TabType> _types(List<DetailSection> sections) =>

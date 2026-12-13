@@ -111,8 +111,8 @@ String dalCountdown(Duration left) {
   final seconds = left.inSeconds % 60;
   return [
     if (days > 0) s.Dc_Days(two(days)),
-    if (days > 0 || hours > 0) s.Dc_Hours(two(hours)),
-    if (days > 0 || hours > 0 || minutes > 0) s.Dc_Minutes(two(minutes)),
+    if (hours > 0) s.Dc_Hours(two(hours)),
+    if (minutes > 0) s.Dc_Minutes(two(minutes)),
     s.Dc_Seconds(two(seconds)),
   ].join(' · ');
 }
