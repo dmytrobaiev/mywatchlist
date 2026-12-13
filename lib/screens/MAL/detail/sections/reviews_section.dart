@@ -5,22 +5,27 @@ import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_reviews.dart';
 import 'package:mywatchlist/widgets/MAL/review/reviews_list_screen.dart';
 
-/// User reviews (loaded by the widget itself); the arrow and trailing card open
+/// User reviews (loaded by the widget itself); the section header arrow opens
 /// every review in one vertical list, as DailyAL.
 DetailSection? reviewsSection(DetailData data) {
   if (!data.hasContent) return null;
+  final status = data.content?.status;
+  final isCurrentlyAiring =
+      status == 'currently_airing' || status == 'currently_publishing';
   void openAll(BuildContext context) => gotoPage(
         context: context,
-        newPage: ReviewsListScreen(id: data.id, category: data.category),
+        newPage: ReviewsListScreen(
+          id: data.id,
+          category: data.category,
+          isCurrentlyAiring: isCurrentlyAiring,
+        ),
       );
   return DetailSection(
     TabType.Reviews,
-    Builder(
-      builder: (context) => ShowAnimeReviews(
-        animeId: data.id,
-        category: data.category,
-        onViewAll: () => openAll(context),
-      ),
+    ShowAnimeReviews(
+      animeId: data.id,
+      category: data.category,
+      isCurrentlyAiring: isCurrentlyAiring,
     ),
     onViewAll: openAll,
   );

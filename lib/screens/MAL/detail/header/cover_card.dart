@@ -87,7 +87,8 @@ class _MoreInfoButton extends StatelessWidget {
             width: 40,
             height: 40,
             child: Icon(
-              Icons.info,
+              Icons.info_outline,
+              size: 22,
               color: onPressed == null ? scheme.onSurface.withValues(alpha: .4) : scheme.onSurface,
             ),
           ),

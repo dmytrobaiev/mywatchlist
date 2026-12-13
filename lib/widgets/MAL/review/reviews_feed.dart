@@ -30,7 +30,11 @@ class ReviewsFeed extends ChangeNotifier {
   final int id;
   final String category;
 
-  ReviewsFeed({required this.id, this.category = 'anime'});
+  ReviewsFeed({
+    required this.id,
+    this.category = 'anime',
+    Set<String> initialTags = const {},
+  }) : _selectedTags = Set<String>.unmodifiable(initialTags);
 
   /// Tenrai review loader (tests may replace with a fake).
   static TenraiReviewsLoader tenraiLoader = _defaultTenraiLoader;
@@ -79,11 +83,12 @@ class ReviewsFeed extends ChangeNotifier {
   bool _failed = false;
   bool _hasMore = true;
   bool _everLoaded = false;
+  bool _hasLoadedOnce = false;
   int _page = 1;
   int _generation = 0;
   bool _disposed = false;
   ReviewSort _sort = ReviewSort.helpful;
-  Set<String> _selectedTags = const {};
+  Set<String> _selectedTags;
   Map<int, int> _distribution = const {};
 
   /// Loaded reviews, in server-returned order.
@@ -95,6 +100,7 @@ class ReviewsFeed extends ChangeNotifier {
   bool get hasMore => _hasMore;
   bool get isEmpty => _reviews.isEmpty;
   bool get everLoaded => _everLoaded;
+  bool get hasLoadedOnce => _hasLoadedOnce;
   ReviewSort get sort => _sort;
   Set<String> get selectedTags => _selectedTags;
 
@@ -149,6 +155,7 @@ class ReviewsFeed extends ChangeNotifier {
         if (_seen.add(key)) added.add(r);
       }
       _reviews.addAll(added);
+      _hasLoadedOnce = true;
       if (added.isNotEmpty) _everLoaded = true;
       _hasMore = hasMore && added.isNotEmpty;
       _page++;
@@ -190,9 +197,9 @@ class ReviewsFeed extends ChangeNotifier {
           if (sentiment != null) return null;
           sentiment = TenraiReviewSentiment.notRecommended;
         case 'Preliminary':
-          preliminary = TenraiTriState.only;
+          preliminary = TenraiTriState.yes;
         case 'Spoiler':
-          spoilers = TenraiTriState.only;
+          spoilers = TenraiTriState.yes;
         default:
           // Reaction-tag filters (Well-written, Informative, Funny, Creative)
           // are server-filtered by MAL HTML only.

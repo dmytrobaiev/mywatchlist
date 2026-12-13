@@ -9,11 +9,12 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
 import 'package:mywatchlist/widgets/common/avatar_widget.dart';
-import 'package:mywatchlist/widgets/common/nav_indicator.dart';
 import 'package:mywatchlist/widgets/home/profile_account_menu.dart';
 
 /// The home shell's bottom bar: five tabs (`Home`, `Search`, `My List`,
-/// `Explore`, `Profile`), with the active tab in a rounded accent-tinted pill.
+/// `Explore`, `Profile`) styled as a Material `shifting` bar without labels
+/// (the active tab widens and its icon grows, with a ripple on tap and no
+/// colored pill behind the active tab), on MWL's rounded bar.
 ///
 /// The right-most `Profile` tab shows the signed-in user's circular avatar
 /// (falling back to [LineIcon.user] when signed out) and opens the anchored
@@ -42,11 +43,6 @@ class BottomNavBar extends StatefulWidget {
   static const int profileIndex = 4;
   static const double iconSize = 24.0;
 
-  /// The active tab's pill: the accent at 12 % over the bar, so the accent icon on it keeps
-  /// 3:1 even for vivid accents (a `secondaryContainer` pill did not for red or pink).
-  static Color pillColor(ColorScheme cs) =>
-      Color.alphaBlend(cs.primary.withValues(alpha: 0.12), cs.surfaceContainer);
-
   /// Accessible names of the tabs, in the same order.
   static List<String> labels() => [
         S.current.Hw_Tab_Home,
@@ -62,7 +58,6 @@ class BottomNavBar extends StatefulWidget {
 
 class _BottomNavBarState extends State<BottomNavBar> {
   late int pageIndex = widget.startIndex ?? 0;
-  final GlobalKey _profileTabKey = GlobalKey();
 
   /// The shell can change tab from code (Back to home, a notification, the startup page):
   /// follow [BottomNavBar.startIndex] when it changes.
@@ -75,10 +70,10 @@ class _BottomNavBarState extends State<BottomNavBar> {
     }
   }
 
-  void _openProfileAccountMenu() {
-    final renderBox = _profileTabKey.currentContext?.findRenderObject() as RenderBox?;
+  void _openProfileAccountMenu(BuildContext itemContext) {
+    final renderBox = itemContext.findRenderObject() as RenderBox?;
     final size = MediaQuery.sizeOf(context);
-    final rect = renderBox != null
+    final rect = renderBox != null && renderBox.hasSize
         ? renderBox.localToGlobal(Offset.zero) & renderBox.size
         : Rect.fromLTWH(size.width - 72, size.height - 64, 64, 56);
     unawaited(showProfileAccountMenu(context, anchorRect: rect));
@@ -119,6 +114,25 @@ class _BottomNavBarState extends State<BottomNavBar> {
     );
   }
 
+  Widget _wrapProfileTab(ColorScheme cs, {required bool selected}) {
+    return Builder(
+      builder: (itemContext) => Semantics(
+        customSemanticsActions: {
+          CustomSemanticsAction(label: S.current.Hw_Switch_Account): () =>
+              _openProfileAccountMenu(itemContext),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onLongPress: () => _openProfileAccountMenu(itemContext),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            child: _buildProfileIcon(itemContext, cs, selected),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -129,55 +143,35 @@ class _BottomNavBarState extends State<BottomNavBar> {
         color: cs.surfaceContainer,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            children: List.generate(BottomNavBar.icons.length, (index) {
-              final selected = pageIndex == index;
-              final isProfile = index == BottomNavBar.profileIndex;
-              return Expanded(
-                key: isProfile ? _profileTabKey : null,
-                child: Tooltip(
-                  message: labels[index],
-                  child: Semantics(
-                    selected: selected,
-                    button: true,
-                    label: labels[index],
-                    excludeSemantics: true,
-                    customSemanticsActions: isProfile
-                        ? {
-                            CustomSemanticsAction(label: S.current.Hw_Switch_Account):
-                                _openProfileAccountMenu,
-                          }
-                        : null,
-                    child: NavItemContainer(
-                      isSelected: selected,
-                      activeColor: cs.primary,
-                      pillColor: BottomNavBar.pillColor(cs),
-                      onTap: () => _onPageChange(index),
-                      onLongPress: isProfile ? _openProfileAccountMenu : null,
-                      child: AnimatedScale(
-                        scale: selected ? 1.1 : 1.0,
-                        duration: const Duration(milliseconds: 200),
-                        curve: const Cubic(0.23, 1, 0.32, 1),
-                        child: IconTheme(
-                          data: IconThemeData(
-                            color: selected ? cs.primary : cs.onSurfaceVariant,
-                            size: BottomNavBar.iconSize,
-                          ),
-                          child: isProfile
-                              ? _buildProfileIcon(context, cs, selected)
-                              : BottomNavBar.icons[index],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
+      child: ClipRRect(
+        // The tap ripple stays inside the rounded corners.
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        child: BottomNavigationBar(
+          type: BottomNavigationBarType.shifting,
+          currentIndex: pageIndex,
+          onTap: _onPageChange,
+          enableFeedback: true,
+          elevation: 0,
+          iconSize: BottomNavBar.iconSize,
+          showSelectedLabels: false,
+          showUnselectedLabels: false,
+          selectedItemColor: cs.primary,
+          unselectedItemColor: cs.onSurfaceVariant,
+          items: [
+            for (var i = 0; i < BottomNavBar.icons.length; i++)
+              BottomNavigationBarItem(
+                icon: i == BottomNavBar.profileIndex
+                    ? _wrapProfileTab(cs, selected: false)
+                    : BottomNavBar.icons[i],
+                activeIcon: i == BottomNavBar.profileIndex
+                    ? _wrapProfileTab(cs, selected: true)
+                    : null,
+                label: labels[i],
+                tooltip: labels[i],
+                // The bar shows through: no colored circle or pill behind the active tab.
+                backgroundColor: Colors.transparent,
+              ),
+          ],
         ),
       ),
     );

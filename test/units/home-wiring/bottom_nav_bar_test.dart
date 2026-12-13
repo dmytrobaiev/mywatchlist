@@ -3,11 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:mywatchlist/widgets/common/bottomnavbar.dart';
 
-/// Index of the tab drawn selected (the one whose icon is scaled up).
-int _selectedTab(WidgetTester tester) {
-  final scales = tester.widgetList<AnimatedScale>(find.byType(AnimatedScale)).toList();
-  return scales.indexWhere((scale) => scale.scale > 1);
-}
+/// Index of the tab currently selected in the Material [BottomNavigationBar].
+int _selectedTab(WidgetTester tester) =>
+    tester.widget<BottomNavigationBar>(find.byType(BottomNavigationBar)).currentIndex;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

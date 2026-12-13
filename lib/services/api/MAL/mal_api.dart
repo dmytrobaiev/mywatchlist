@@ -485,7 +485,7 @@ class MalApi {
     if (startDate != null) requestBody['start_date'] = startDate;
     if (finishDate != null) requestBody['finish_date'] = finishDate;
 
-    final response = await _signedWrite(() => MalConnect.authPut(
+    final response = await _signedWrite(() => MalConnect.authPatch(
           url,
           headers: const {'Content-Type': 'application/x-www-form-urlencoded'},
           body: requestBody,
@@ -548,7 +548,7 @@ class MalApi {
     if (startDate != null) requestBody['start_date'] = startDate;
     if (finishDate != null) requestBody['finish_date'] = finishDate;
 
-    final response = await _signedWrite(() => MalConnect.authPut(
+    final response = await _signedWrite(() => MalConnect.authPatch(
           url,
           headers: const {'Content-Type': 'application/x-www-form-urlencoded'},
           body: requestBody,
@@ -640,7 +640,7 @@ class MalApi {
       String url, Map<String, Object?> fields) async {
     _requireMalAccount('Access token required for updating list status');
     final body = listStatusBody(fields);
-    final response = await _signedWrite(() => MalConnect.authPut(
+    final response = await _signedWrite(() => MalConnect.authPatch(
           url,
           headers: const {'Content-Type': 'application/x-www-form-urlencoded'},
           body: body,

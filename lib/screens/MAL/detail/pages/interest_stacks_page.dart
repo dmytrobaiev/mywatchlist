@@ -7,6 +7,8 @@ import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
+import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
 /// Converts Tenrai's `/anime/{id}/stacks` or `/manga/{id}/stacks` list response
 /// into [InterestStack] items (metadata fallback when `MwlApi` HTML is unavailable).
@@ -111,11 +113,68 @@ class InterestStacksAllBodyState extends State<InterestStacksAllBody> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return loadingCenter();
+    if (_loading) return _buildSkeleton(context);
     return InterestStackContentList(
       horizPadding: 0,
       interestStacks: _stacks ?? widget.initialStacks,
       type: DisplayType.list_vert,
+    );
+  }
+
+  Widget _buildSkeleton(BuildContext context) {
+    final bone = AppColors.of(context).shimmerBase;
+    Widget bar(double width, double height) => Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            color: bone,
+            borderRadius: BorderRadius.circular(4),
+          ),
+        );
+    return ShimmerColor(
+      ListView.builder(
+        itemCount: 4,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
+        itemBuilder: (_, __) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 130,
+                height: 198,
+                decoration: BoxDecoration(
+                  color: bone,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              const SizedBox(width: 15),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 10),
+                    bar(double.infinity, 16),
+                    const SizedBox(height: 6),
+                    bar(150, 16),
+                    const SizedBox(height: 12),
+                    bar(100, 13),
+                    const SizedBox(height: 10),
+                    bar(80, 12),
+                    const SizedBox(height: 6),
+                    bar(90, 12),
+                    const SizedBox(height: 12),
+                    bar(double.infinity, 12),
+                    const SizedBox(height: 5),
+                    bar(180, 12),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

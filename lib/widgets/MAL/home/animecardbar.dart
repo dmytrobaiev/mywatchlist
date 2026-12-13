@@ -4,6 +4,8 @@ import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/score_reveal.dart';
+import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart' show listStatusIcon;
+import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 
 /// The bar under a comfortable card: mean score and members on the start side,
 /// the status button (status colour, short status, your score or a pencil) on
@@ -160,7 +162,8 @@ class _StatusButton extends StatelessWidget {
                       ),
                     ),
                   if (hasScore || nsv?.status != null) const SizedBox(width: 4),
-                  Icon(Icons.edit, size: 14, color: foreground),
+                  Icon(listStatusIcon(ListEntryStatus.fromMal(nsv?.key)),
+                      size: 14, color: foreground),
                 ],
               ),
             ),

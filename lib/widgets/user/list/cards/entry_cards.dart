@@ -110,6 +110,10 @@ class EntryListTile extends StatelessWidget {
                           style: theme.textTheme.bodySmall
                               ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                     ),
+                    if (canShowEntryPlusOne(entry, actions)) ...[
+                      const SizedBox(width: 6),
+                      EntryPlusOnePill(entry: entry, actions: actions),
+                    ],
                     const SizedBox(width: 8),
                     MyScore(entry: entry, fontSize: 11),
                     if (entry.timesRewatched > 0) ...[
@@ -127,8 +131,10 @@ class EntryListTile extends StatelessWidget {
           EntryDubBadge(entry: entry, radius: 4),
           // The row prints the progress: only the red "+N" badge.
           EntryEpisodeBadges(entry: entry, now: now, showReleased: false),
-          const SizedBox(width: 6),
-          EntryStepper(entry: entry, actions: actions, compact: true),
+          if (actions.onEdit != null) ...[
+            const SizedBox(width: 8),
+            EntryStatusButton(entry: entry, actions: actions, size: 34),
+          ],
         ],
       ),
     );
@@ -194,18 +200,25 @@ class EntryListTile extends StatelessWidget {
                 Row(
                   children: [
                     MyScore(entry: entry),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(
-                      child: Text(progressText(entry),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: _EntryProgressPill(entry: entry, actions: actions),
+                          ),
+                          if (mark != null) ...[
+                            const Spacer(),
+                            const SizedBox(width: 6),
+                            mark!,
+                          ],
+                        ],
+                      ),
                     ),
-                    if (mark != null) ...[
-                      const SizedBox(width: 8),
-                      mark!,
+                    if (actions.onEdit != null) ...[
+                      const SizedBox(width: 6),
+                      EntryStatusButton(entry: entry, actions: actions, size: 38),
                     ],
-                    EntryStepper(entry: entry, actions: actions),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -216,6 +229,49 @@ class EntryListTile extends StatelessWidget {
           ),
           const SizedBox(width: 4),
         ],
+      ),
+    );
+  }
+}
+
+class _EntryProgressPill extends StatelessWidget {
+  final ListEntryView entry;
+  final EntryActions actions;
+
+  const _EntryProgressPill({required this.entry, required this.actions});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final showPlusOne = canShowEntryPlusOne(entry, actions);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: showPlusOne
+            ? const EdgeInsets.fromLTRB(10, 3, 3, 3)
+            : const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                progressText(entry),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (showPlusOne) ...[
+              const SizedBox(width: 6),
+              EntryPlusOnePill(entry: entry, actions: actions),
+            ],
+          ],
+        ),
       ),
     );
   }

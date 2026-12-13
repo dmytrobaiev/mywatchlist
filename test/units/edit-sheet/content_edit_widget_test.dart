@@ -53,8 +53,8 @@ class _FakeService implements ListEntryService {
       timesRepeated: patch.timesRepeated ?? p.timesRepeated,
       repeatValue: patch.repeatValue ?? p.repeatValue,
       priority: patch.priority ?? p.priority,
-      startDate: patch.startDate ?? p.startDate,
-      finishDate: patch.finishDate ?? p.finishDate,
+      startDate: patch.clearStartDate ? null : (patch.startDate ?? p.startDate),
+      finishDate: patch.clearFinishDate ? null : (patch.finishDate ?? p.finishDate),
       tags: patch.tags?.split(',') ?? p.tags,
       comments: patch.comments ?? p.comments,
     );
@@ -284,6 +284,41 @@ void main() {
     await _pump(tester, service);
     await _openAdvanced(tester);
     expect(find.byKey(const ValueKey('edit-private-note')), findsNothing);
+  });
+
+  testWidgets('unknown episode count shows disabled episode layout toggle',
+      (tester) async {
+    final json = completedAnimeJson()
+      ..['num_episodes'] = 0
+      ..['status'] = 'not_yet_aired';
+    (json['my_list_status'] as Map)['num_episodes_watched'] = 0;
+    final service = _FakeService(json, isAnime: true);
+    await _pump(tester, service);
+
+    final toggleFinder = find.byKey(const ValueKey('edit-episode-layout-toggle'));
+    expect(toggleFinder, findsOneWidget);
+    final btn = tester.widget<IconButton>(toggleFinder);
+    expect(btn.onPressed, isNull);
+  });
+
+  testWidgets('date picker dialog has Clear button inside and clears date',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final service = _FakeService(completedAnimeJson(), isAnime: true);
+    await _pump(tester, service);
+
+    await _openAdvanced(tester);
+    await tester.tap(find.text('Jan 5, 2019'));
+    await tester.pumpAndSettle();
+
+    final clearBtn = find.byKey(const ValueKey('edit-date-clear'));
+    expect(clearBtn, findsOneWidget);
+    await tester.tap(clearBtn);
+    await tester.pumpAndSettle();
+
+    expect(service.patches.single.clearStartDate, isTrue);
   });
 
   testWidgets('the sheet is fully French in French', (tester) async {

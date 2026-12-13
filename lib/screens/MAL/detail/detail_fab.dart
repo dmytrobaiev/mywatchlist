@@ -43,31 +43,36 @@ Widget? buildDetailFab({
   final statusIcon = Icon(_statusFabIcon(status));
   return Builder(builder: (context) {
     final role = AppColors.of(context).statusOf(status);
-    return FloatingActionButton.extended(
-      heroTag: 'extended-floating',
-      onPressed: onPressed,
-      isExtended: extended,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(extended ? 16 : 28),
-      ),
-      icon: statusIcon,
-      label: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            statusLabel ?? S.current.Add_to_List,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          if (score > 0) ...[
-            const SizedBox(width: 6),
-            const Icon(Icons.star_rounded, size: 18),
-            const SizedBox(width: 2),
-            Text('$score', style: const TextStyle(fontWeight: FontWeight.w700)),
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: extended ? 16.0 : 28.0),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      builder: (context, radius, _) => FloatingActionButton.extended(
+        heroTag: 'extended-floating',
+        onPressed: onPressed,
+        isExtended: extended,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        icon: statusIcon,
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              statusLabel ?? S.current.Add_to_List,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            if (score > 0) ...[
+              const SizedBox(width: 6),
+              const Icon(Icons.star_rounded, size: 18),
+              const SizedBox(width: 2),
+              Text('$score', style: const TextStyle(fontWeight: FontWeight.w700)),
+            ],
           ],
-        ],
+        ),
+        backgroundColor: role?.container,
+        foregroundColor: role?.onContainer,
       ),
-      backgroundColor: role?.container,
-      foregroundColor: role?.onContainer,
     );
   });
 }

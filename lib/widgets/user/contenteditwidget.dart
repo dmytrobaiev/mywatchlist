@@ -699,18 +699,17 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     final pickerCount = episodePickerCount(content, entry.progress, _now);
     final canUseBar = pickerCount != null;
     final useBar = canUseBar && _episodeBar;
-    final toggle = canUseBar
-        ? IconButton(
-            key: const ValueKey('edit-episode-layout-toggle'),
-            visualDensity: VisualDensity.compact,
-            tooltip: useBar
-                ? S.current.Edit_Type_Number
-                : S.current.Edit_Pick_From_List,
-            onPressed: () => setState(() => _episodeBar = !_episodeBar),
-            icon: Icon(useBar ? Icons.dialpad : Icons.view_week_outlined,
-                size: 20),
-          )
-        : null;
+    final toggle = IconButton(
+      key: const ValueKey('edit-episode-layout-toggle'),
+      visualDensity: VisualDensity.compact,
+      tooltip: useBar
+          ? S.current.Edit_Type_Number
+          : S.current.Edit_Pick_From_List,
+      onPressed: canUseBar
+          ? () => setState(() => _episodeBar = !_episodeBar)
+          : null,
+      icon: Icon(useBar ? Icons.dialpad : Icons.view_week_outlined, size: 20),
+    );
     if (useBar) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -751,9 +750,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
             SizedBox(
               width: 48,
               height: 32,
-              child: toggle == null
-                  ? null
-                  : Align(alignment: Alignment.centerRight, child: toggle),
+              child: Align(alignment: Alignment.centerRight, child: toggle),
             ),
           ],
         ),

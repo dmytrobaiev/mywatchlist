@@ -21,13 +21,13 @@ import 'package:scroll_to_index/scroll_to_index.dart';
 class ShowAnimeReviews extends StatefulWidget {
   final int animeId;
   final String category;
-  final VoidCallback? onViewAll;
+  final bool isCurrentlyAiring;
 
   const ShowAnimeReviews({
     super.key,
     required this.animeId,
     this.category = 'anime',
-    this.onViewAll,
+    this.isCurrentlyAiring = false,
   });
 
   @override
@@ -37,14 +37,19 @@ class ShowAnimeReviews extends StatefulWidget {
 class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepAliveClientMixin {
   static const _cardWidth = 320.0;
   static const _listHeight = 385.0;
-  static const _previewLimit = 15;
   static const _loadMoreDistance = 240.0;
 
   @override
   bool get wantKeepAlive => true;
 
-  late final ReviewsFeed _feed = ReviewsFeed(id: widget.animeId, category: widget.category);
-  ReviewFilters _filters = const ReviewFilters();
+  late final Set<String> _initialTags =
+      widget.isCurrentlyAiring ? const {'Preliminary'} : const {};
+  late final ReviewsFeed _feed = ReviewsFeed(
+    id: widget.animeId,
+    category: widget.category,
+    initialTags: _initialTags,
+  );
+  late ReviewFilters _filters = ReviewFilters(tags: _initialTags);
   List<AnimeReview> _visible = const [];
 
   // One controller drives the list, the "near the end" listener and the jump made when the
@@ -73,7 +78,6 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
   void _onFeed() => setState(() => _visible = _filtered());
 
   void _onScroll() {
-    if (widget.onViewAll != null) return;
     if (!_scroll.hasClients || _feed.loading || !_feed.hasMore) return;
     final position = _scroll.position;
     if (position.pixels >= position.maxScrollExtent - _loadMoreDistance) _feed.loadMore();
@@ -107,7 +111,11 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
     super.build(context);
     final reviews = _feed.reviews;
     final hasContent = reviews.isNotEmpty;
-    final showControls = hasContent || _feed.everLoaded || _filters.narrowed || _filters.sort != ReviewSort.helpful;
+    final showControls = hasContent ||
+        _feed.hasLoadedOnce ||
+        _feed.everLoaded ||
+        _filters.narrowed ||
+        _filters.sort != ReviewSort.helpful;
     final Widget body;
     if (_feed.loading && !hasContent) {
       body = SizedBox(height: _listHeight, child: _buildLoadingState());
@@ -144,26 +152,22 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
   }
 
   Widget _buildReviewList() {
-    final hasViewAll = widget.onViewAll != null;
-    final preview = hasViewAll && _visible.length > _previewLimit
-        ? _visible.take(_previewLimit).toList()
-        : _visible;
-    final showLoader = !hasViewAll && _feed.hasMore && _feed.loading;
+    final showLoader = _feed.hasMore && _feed.loading;
     return ListView.builder(
       controller: _scroll,
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 13),
       itemExtent: _cardWidth,
-      itemCount: preview.length + (showLoader ? 1 : 0),
+      itemCount: _visible.length + (showLoader ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index == preview.length) return const ReviewLoadingCard();
+        if (index == _visible.length) return const ReviewLoadingCard();
         return AutoScrollTag(
           key: ValueKey(index),
           controller: _scroll,
           index: index,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 17),
-            child: ReviewItem(review: preview[index], onTap: () => _showReview(index)),
+            child: ReviewItem(review: _visible[index], onTap: () => _showReview(index)),
           ),
         );
       },
@@ -188,8 +192,6 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
     return ReviewsEmptyState(
       filtered: filtered,
       onClear: () => _setFilters(_filters.cleared()),
-      onLoadMore: filtered && _feed.hasMore ? _feed.loadMore : null,
-      loadingMore: _feed.loading,
     );
   }
 }
@@ -222,19 +224,15 @@ void showReviewPager(
   ).whenComplete(controller.dispose);
 }
 
-/// No review at all, or none left by the filters (with buttons to clear or load more).
+/// No review at all, or none left by the filters (with button to clear).
 class ReviewsEmptyState extends StatelessWidget {
   final bool filtered;
   final VoidCallback onClear;
-  final VoidCallback? onLoadMore;
-  final bool loadingMore;
 
   const ReviewsEmptyState({
     super.key,
     required this.filtered,
     required this.onClear,
-    this.onLoadMore,
-    this.loadingMore = false,
   });
 
   @override
@@ -254,19 +252,7 @@ class ReviewsEmptyState extends StatelessWidget {
           ),
           if (filtered) ...[
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              alignment: WrapAlignment.center,
-              children: [
-                if (onLoadMore != null)
-                  FilledButton.tonal(
-                    onPressed: loadingMore ? null : onLoadMore,
-                    child: Text(loadingMore ? S.current.Loading : S.current.Load_More),
-                  ),
-                TextButton(onPressed: onClear, child: Text(S.current.Social_Reviews_Clear_Filter)),
-              ],
-            ),
+            TextButton(onPressed: onClear, child: Text(S.current.Social_Reviews_Clear_Filter)),
           ],
         ],
       ),
