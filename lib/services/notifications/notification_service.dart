@@ -647,7 +647,7 @@ class NotificationService {
   Future<void> cancelAll() async {
     _debounceTimer?.cancel();
     await _backend.cancelAll();
-    summary.value = NotificationSummary.empty;
+    summary.value = const NotificationSummary();
   }
 
   void dispose() {
