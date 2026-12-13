@@ -141,7 +141,6 @@ class EntryListTile extends StatelessWidget {
   }
 
   Widget _rich(BuildContext context, {required bool spacious}) {
-    final theme = Theme.of(context);
     final coverW = (spacious ? 112.0 : 84.0) * style.coverWidthScale;
     final coverH = (spacious ? 160.0 : 120.0) * style.scale;
     final airing = style.showAiringInfo || spacious ? airingText(entry, now, locale) : null;
