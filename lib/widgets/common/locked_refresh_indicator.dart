@@ -158,22 +158,6 @@ class _LockedRefreshIndicatorState extends State<LockedRefreshIndicator> {
     }
   }
 
-  void _handleStatusChange(RefreshIndicatorStatus? status) {
-    switch (status) {
-      case RefreshIndicatorStatus.snap:
-      case RefreshIndicatorStatus.refresh:
-        _controller.refreshing = true;
-      case RefreshIndicatorStatus.done:
-      case RefreshIndicatorStatus.canceled:
-      case null:
-        _controller.refreshing = false;
-        _controller.resetPull();
-      case RefreshIndicatorStatus.drag:
-      case RefreshIndicatorStatus.armed:
-        break;
-    }
-  }
-
   bool _onScrollNotification(ScrollNotification notification) {
     if (!widget.notificationPredicate(notification)) return false;
     if (notification.metrics.axis != Axis.vertical) return false;
@@ -188,7 +172,6 @@ class _LockedRefreshIndicatorState extends State<LockedRefreshIndicator> {
     final baseBehavior = ScrollConfiguration.of(context);
     return RefreshIndicator(
       onRefresh: _handleRefresh,
-      onStatusChange: _handleStatusChange,
       displacement: widget.displacement,
       edgeOffset: widget.edgeOffset,
       notificationPredicate: widget.notificationPredicate,

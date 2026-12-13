@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/widgets/user/list/bulk/list_bulk.dart';

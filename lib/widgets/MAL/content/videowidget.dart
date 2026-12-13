@@ -861,7 +861,7 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
     final initialPos = val.position.inMilliseconds / 1000.0;
     _positionSeconds = math.max(0.0, initialPos);
     _anchorPosition(initialPos);
-    _loadedFraction = val.loadedFraction.clamp(0.0, 1.0);
+    _loadedFraction = val.buffered.clamp(0.0, 1.0);
     _durationSeconds = _readDurationSeconds();
 
     _playPauseAnim = AnimationController(
@@ -922,7 +922,7 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
     if (_durationSeconds > 0) {
       next = next.clamp(0.0, _durationSeconds);
     }
-    final loaded = widget.controller.value.loadedFraction.clamp(0.0, 1.0);
+    final loaded = widget.controller.value.buffered.clamp(0.0, 1.0);
     if ((next - _positionSeconds).abs() >= 0.015 ||
         (loaded - _loadedFraction).abs() >= 0.01) {
       setState(() {
@@ -938,7 +938,7 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
     final state = value.playerState;
     final dur = value.metaData.duration.inMilliseconds / 1000.0;
     final pos = value.position.inMilliseconds / 1000.0;
-    final loaded = value.loadedFraction.clamp(0.0, 1.0);
+    final loaded = value.buffered.clamp(0.0, 1.0);
     final stateChanged = state != _playerState;
     if (dur > 0) _durationSeconds = dur;
 

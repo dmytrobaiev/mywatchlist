@@ -81,6 +81,7 @@ class GeneralPreferences extends Equatable {
   final String dubLanguage;
   final int dubIconStyle;
   final int dubMinSourceCount;
+  final bool showTagSuggestions;
 
   const GeneralPreferences({
     this.preferredTitle = TitleLang.ro,
@@ -111,6 +112,7 @@ class GeneralPreferences extends Equatable {
     this.dubLanguage = 'english',
     this.dubIconStyle = 0,
     this.dubMinSourceCount = 1,
+    this.showTagSuggestions = true,
   });
 
   /// Colour of stats chart slot [index], or null when the theme colour applies.
@@ -143,6 +145,7 @@ class GeneralPreferences extends Equatable {
     String? dubLanguage,
     int? dubIconStyle,
     int? dubMinSourceCount,
+    bool? showTagSuggestions,
   }) {
     return GeneralPreferences(
       preferredTitle: preferredTitle ?? this.preferredTitle,
@@ -169,6 +172,7 @@ class GeneralPreferences extends Equatable {
       dubLanguage: dubLanguage ?? this.dubLanguage,
       dubIconStyle: dubIconStyle ?? this.dubIconStyle,
       dubMinSourceCount: dubMinSourceCount ?? this.dubMinSourceCount,
+      showTagSuggestions: showTagSuggestions ?? this.showTagSuggestions,
     );
   }
 
@@ -203,6 +207,7 @@ class GeneralPreferences extends Equatable {
         'dubLanguage': dubLanguage,
         'dubIconStyle': dubIconStyle,
         'dubMinSourceCount': dubMinSourceCount,
+        'showTagSuggestions': showTagSuggestions,
       };
 
   factory GeneralPreferences.fromJson(Map<String, dynamic> json) {
@@ -233,6 +238,7 @@ class GeneralPreferences extends Equatable {
       dubLanguage: readString(json, 'dubLanguage', d.dubLanguage),
       dubIconStyle: readInt(json, 'dubIconStyle', d.dubIconStyle),
       dubMinSourceCount: readInt(json, 'dubMinSourceCount', d.dubMinSourceCount),
+      showTagSuggestions: readBool(json, 'showTagSuggestions', d.showTagSuggestions),
     );
   }
 
@@ -266,5 +272,6 @@ class GeneralPreferences extends Equatable {
         dubLanguage,
         dubIconStyle,
         dubMinSourceCount,
+        showTagSuggestions,
       ];
 }

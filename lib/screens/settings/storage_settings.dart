@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
@@ -16,6 +17,7 @@ import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:workmanager/workmanager.dart';
 
 /// Page scaffold of About, Backup and Storage: large collapsing title and a lazy list.
 class SettingsScaffold extends StatelessWidget {
@@ -135,7 +137,8 @@ class StorageUsage {
 const String _imageCacheFolder = 'libCachedImageData';
 
 /// Sizes of the image cache and of the other temporary files; runs in an isolate.
-({int images, int other}) _scanTemp(String tempPath) {
+@visibleForTesting
+({int images, int other}) scanTempDir(String tempPath) {
   var images = 0, other = 0;
   final dir = Directory(tempPath);
   if (!dir.existsSync()) return (images: 0, other: 0);
@@ -184,11 +187,23 @@ void _deleteTemp(String tempPath) {
 
 /// Measures and clears the caches of the app. Static so tests and other screens reuse it.
 abstract final class AppStorage {
+  @visibleForTesting
+  static Future<Directory> Function() tempDir = getTemporaryDirectory;
+
+  @visibleForTesting
+  static Future<void> Function() cancelWorkmanager = _defaultCancelWorkmanager;
+
+  static Future<void> _defaultCancelWorkmanager() async {
+    if (!kIsWeb && Platform.isAndroid) {
+      await Workmanager().cancelAll();
+    }
+  }
+
   static Future<StorageUsage> measure() async {
     var images = 0, other = 0;
     try {
-      final temp = await getTemporaryDirectory();
-      final scan = await Isolate.run(() => _scanTemp(temp.path));
+      final temp = await tempDir();
+      final scan = await Isolate.run(() => scanTempDir(temp.path));
       images = scan.images;
       other = scan.other;
     } catch (e) {
@@ -209,7 +224,7 @@ abstract final class AppStorage {
   static Future<void> clearImages() async {
     // flutter_cache_manager is not a direct dependency: empty its folder; entries whose
     // file is gone are downloaded again on the next request.
-    final temp = await getTemporaryDirectory();
+    final temp = await tempDir();
     await Isolate.run(() => _deleteImages(temp.path));
     PaintingBinding.instance.imageCache
       ..clear()
@@ -217,7 +232,7 @@ abstract final class AppStorage {
   }
 
   static Future<void> clearTemp() async {
-    final temp = await getTemporaryDirectory();
+    final temp = await tempDir();
     await Isolate.run(() => _deleteTemp(temp.path));
   }
 
@@ -237,6 +252,11 @@ abstract final class AppStorage {
     await clearTemp();
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
+    try {
+      await cancelWorkmanager();
+    } catch (e) {
+      debugPrint('Erase: cancel workmanager failed: $e');
+    }
   }
 }
 

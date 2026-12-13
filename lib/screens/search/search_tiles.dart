@@ -483,8 +483,10 @@ class AllItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final by = splitArticleByLine(item.status ?? '');
     final byLine = [
-      if (item.status != null && item.status!.isNotEmpty) S.current.Srch_By(item.status!),
+      if (by.author.isNotEmpty) S.current.Srch_By(by.author),
+      if (by.comments != null) S.current.Dp_News_Comments(by.comments!),
       if (item.startDate != null && item.startDate!.isNotEmpty) item.startDate!,
     ].join('  ·  ');
     final isClub = category == SearchCategory.club;
@@ -746,4 +748,13 @@ class StackTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Splits MyAnimeList's article by-line (`Nioxys 0 Comment`, `Syureria 27 Comments`) into the
+/// author and the comment count, which MAL does not pluralise.
+({String author, int? comments}) splitArticleByLine(String raw) {
+  final text = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final m = RegExp(r'^(.*?)\s*\b([\d,]+) Comments?$', caseSensitive: false).firstMatch(text);
+  if (m == null) return (author: text, comments: null);
+  return (author: m.group(1)!.trim(), comments: int.tryParse(m.group(2)!.replaceAll(',', '')));
 }

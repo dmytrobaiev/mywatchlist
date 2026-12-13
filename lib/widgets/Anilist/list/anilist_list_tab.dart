@@ -109,7 +109,6 @@ class _AnilistListTabState extends State<AnilistListTab> with AutomaticKeepAlive
       );
     }
     final now = DateTime.now();
-    final locale = Localizations.localeOf(context).toString();
     final Widget list;
     if (display.isGrid) {
       list = SliverPadding(

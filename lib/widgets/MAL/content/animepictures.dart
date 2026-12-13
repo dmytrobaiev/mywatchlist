@@ -3,8 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/common/avatar_widget.dart'
-    show ImagePlaceholder;
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
@@ -60,7 +58,18 @@ class AnimePictures extends StatelessWidget {
       final errorBox = SizedBox(
         width: _fallbackWidth,
         height: height,
-        child: ImagePlaceholder(radius: radius),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: radius,
+          ),
+          child: Center(
+            child: Icon(
+              Icons.broken_image_outlined,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
       );
 
       final Widget content = (url == null || url.isEmpty)

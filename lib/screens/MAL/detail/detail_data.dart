@@ -141,7 +141,7 @@ class DetailData {
         (nullOrEmpty(html!['availableAt']) &&
             nullOrEmpty(html!['resources']) &&
             nullOrEmpty(html!['streamingPlatforms']));
-    return htmlBlank && scheduleLinks.isEmpty;
+    return htmlBlank && (scheduleLinks?.isEmpty ?? true);
   }
 
   static List<T> _parseList<T>(

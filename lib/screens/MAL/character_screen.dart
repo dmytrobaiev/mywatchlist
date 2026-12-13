@@ -156,8 +156,9 @@ List<_Entry> _entries(
       if (subtitle is List) {
         subtitle = subtitle.map((e) => '$e').where((e) => e.isNotEmpty).join(', ');
       }
+      final animeMap = animeKey != null ? _map(row[animeKey]) : null;
       anime = (flatAnimeKey != null ? row[flatAnimeKey] : null) ??
-          (animeKey != null ? _map(row[animeKey])?['title'] : null);
+          animeMap?['title'];
     }
     if (id == null || !seen.add(id)) continue;
     out.add(_Entry(

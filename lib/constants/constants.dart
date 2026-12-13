@@ -17,7 +17,6 @@ import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/widgets/common/slivers.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
-import 'package:mywatchlist/utils/web_launcher.dart';
 
 enum AccountType {
   none,

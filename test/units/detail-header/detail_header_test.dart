@@ -14,8 +14,6 @@ import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../helpers/pump_app.dart';
-
 MalAnime _content({String? status, List<Genre>? genres, double? mean = 8.5}) => MalAnime(
       id: 7,
       title: 'Cowboy Bebop: Tengoku no Tobira',

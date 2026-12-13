@@ -20,7 +20,6 @@ class SearchTabPage extends StatelessWidget {
         title: '',
         query: AnilistMediaQuery(category: 'anime', sort: 'SEARCH_MATCH'),
         searchable: true,
-        autoFocus: false,
       );
     }
     return const GeneralSearchScreen(
