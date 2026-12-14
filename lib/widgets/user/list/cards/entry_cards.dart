@@ -15,7 +15,7 @@ double listRowExtent(DisplaySubType subType, {double? scale}) =>
     switch (subType) {
       DisplaySubType.compact => 64.0,
       DisplaySubType.spacious => 176.0,
-      _ => 128.0,
+      _ => 140.0,
     } *
     (scale ?? Preferences.list.cardScale);
 
@@ -94,35 +94,42 @@ class EntryListTile extends StatelessWidget {
                 const SizedBox(height: 2),
                 Row(
                   children: [
-                    if (style.showStatus) ...[
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                            color: entry.status?.colors(context).color, shape: BoxShape.circle),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          if (style.showStatus) ...[
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                  color: entry.status?.colors(context).color,
+                                  shape: BoxShape.circle),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: Text(progressText(entry),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant)),
+                          ),
+                          if (canShowEntryPlusOne(entry, actions)) ...[
+                            const SizedBox(width: 6),
+                            EntryPlusOnePill(entry: entry, actions: actions),
+                          ],
+                          const SizedBox(width: 8),
+                          MyScore(entry: entry, fontSize: 11),
+                          if (entry.timesRewatched > 0) ...[
+                            const SizedBox(width: 6),
+                            RewatchPill(entry: entry, short: true),
+                          ],
+                          const SizedBox(width: 6),
+                          EntryCardBadges(entry: entry, short: true),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(
-                      child: Text(progressText(entry),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                     ),
-                    if (canShowEntryPlusOne(entry, actions)) ...[
-                      const SizedBox(width: 6),
-                      EntryPlusOnePill(entry: entry, actions: actions),
-                    ],
-                    const SizedBox(width: 8),
-                    MyScore(entry: entry, fontSize: 11),
-                    if (entry.timesRewatched > 0) ...[
-                      const SizedBox(width: 6),
-                      RewatchPill(entry: entry, short: true),
-                    ],
-                    const SizedBox(width: 6),
-                    EntryCardBadges(entry: entry, short: true),
-                    if (mark != null) ...[const Spacer(), const SizedBox(width: 6), mark!],
+                    if (mark != null) ...[const SizedBox(width: 6), mark!],
                   ],
                 ),
               ],
@@ -141,8 +148,8 @@ class EntryListTile extends StatelessWidget {
   }
 
   Widget _rich(BuildContext context, {required bool spacious}) {
-    final coverW = (spacious ? 112.0 : 84.0) * style.coverWidthScale;
-    final coverH = (spacious ? 160.0 : 120.0) * style.scale;
+    final coverW = (spacious ? 112.0 : 88.0) * style.coverWidthScale;
+    final coverH = (spacious ? 160.0 : 128.0) * style.scale;
     final airing = style.showAiringInfo || spacious ? airingText(entry, now, locale) : null;
     final mergeRewatch = style.showStatus &&
         !entry.repeating &&
@@ -201,22 +208,22 @@ class EntryListTile extends StatelessWidget {
                     MyScore(entry: entry),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: _EntryProgressPill(entry: entry, actions: actions),
-                          ),
-                          if (mark != null) ...[
-                            const Spacer(),
-                            const SizedBox(width: 6),
-                            mark!,
-                          ],
-                        ],
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: _EntryProgressPill(entry: entry, actions: actions),
                       ),
                     ),
+                    if (mark != null) ...[
+                      const SizedBox(width: 6),
+                      mark!,
+                    ],
                     if (actions.onEdit != null) ...[
                       const SizedBox(width: 6),
-                      EntryStatusButton(entry: entry, actions: actions, size: 38),
+                      EntryStatusButton(
+                        entry: entry,
+                        actions: actions,
+                        size: spacious ? 38 : 34,
+                      ),
                     ],
                   ],
                 ),

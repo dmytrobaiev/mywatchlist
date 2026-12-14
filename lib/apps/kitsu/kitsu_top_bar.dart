@@ -26,6 +26,8 @@ class KitsuBarActions extends StatelessWidget {
             icon: const Icon(Icons.bookmark_border),
             onPressed: () => AppRoutes.openBookmarks(context),
           ),
+          const SizedBox(width: 4),
+          const TrackerAppAvatar(),
           IconButton(
             tooltip: S.of(context).Settings,
             icon: const Icon(Icons.settings_outlined),
@@ -33,8 +35,6 @@ class KitsuBarActions extends StatelessWidget {
               MaterialPageRoute<void>(builder: (_) => const KitsuAppSettingsPage()),
             ),
           ),
-          const TrackerAppAvatar(),
-          const SizedBox(width: 8),
         ],
       );
 }

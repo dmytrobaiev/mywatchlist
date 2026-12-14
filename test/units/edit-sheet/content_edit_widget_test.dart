@@ -127,10 +127,11 @@ void main() {
     await _pump(tester, service);
 
     expect(find.text('Completed'), findsOneWidget);
-    expect(find.text('10 · Masterpiece'), findsNothing);
-    expect(find.text('of 64'), findsNothing);
-    final bar = find.byKey(const ValueKey('edit-episode-bar'));
-    expect(bar, findsOneWidget);
+    expect(find.text('Masterpiece'), findsOneWidget);
+    expect(find.text('/64'), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-progress')), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-score')), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-delete')), findsOneWidget);
 
     await _openAdvanced(tester);
     expect(find.text('Jan 5, 2019'), findsOneWidget);
@@ -174,9 +175,10 @@ void main() {
     final service = _FakeService(json, isAnime: true);
     await _pump(tester, service);
 
-    await tester.tap(find.byTooltip('Type a number'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Increase'));
+    await tester.tap(find.descendant(
+      of: find.byKey(const ValueKey('edit-progress')),
+      matching: find.byTooltip('Increase'),
+    ));
     await tester.pumpAndSettle();
 
     final patch = service.patches.single;
@@ -197,9 +199,10 @@ void main() {
     final service = _FakeService(json, isAnime: true);
     await _pump(tester, service, prefs: prefs);
 
-    await tester.tap(find.text('Watching'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Completed').last);
+    await tester.tap(find.descendant(
+      of: find.byKey(const ValueKey('edit-status-row')),
+      matching: find.byTooltip('Completed'),
+    ));
     await tester.pumpAndSettle();
     expect(service.patches.single.status, 'completed');
     expect(service.patches.single.finishDate, isNull);
@@ -247,7 +250,10 @@ void main() {
     final service = _FakeService(completedAnimeJson(), isAnime: true);
     await _pump(tester, service);
     service.updateError = const MalSessionExpired();
-    await tester.tap(find.bySemanticsLabel('5, Average'));
+    await tester.tap(find.descendant(
+      of: find.byKey(const ValueKey('edit-score')),
+      matching: find.byTooltip('Decrease'),
+    ));
     await tester.pumpAndSettle();
     expect(find.textContaining('session has expired'), findsWidgets);
   });
@@ -286,19 +292,24 @@ void main() {
     expect(find.byKey(const ValueKey('edit-private-note')), findsNothing);
   });
 
-  testWidgets('unknown episode count shows disabled episode layout toggle',
+  testWidgets('inline clear date icon clears date directly from pill',
       (tester) async {
-    final json = completedAnimeJson()
-      ..['num_episodes'] = 0
-      ..['status'] = 'not_yet_aired';
-    (json['my_list_status'] as Map)['num_episodes_watched'] = 0;
-    final service = _FakeService(json, isAnime: true);
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final service = _FakeService(completedAnimeJson(), isAnime: true);
     await _pump(tester, service);
 
-    final toggleFinder = find.byKey(const ValueKey('edit-episode-layout-toggle'));
-    expect(toggleFinder, findsOneWidget);
-    final btn = tester.widget<IconButton>(toggleFinder);
-    expect(btn.onPressed, isNull);
+    await _openAdvanced(tester);
+    final inlineClear = find.descendant(
+      of: find.byKey(const ValueKey('edit-start-date')),
+      matching: find.byKey(const ValueKey('edit-date-inline-clear')),
+    );
+    expect(inlineClear, findsOneWidget);
+    await tester.tap(inlineClear);
+    await tester.pumpAndSettle();
+
+    expect(service.patches.single.clearStartDate, isTrue);
   });
 
   testWidgets('date picker dialog has Clear button inside and clears date',

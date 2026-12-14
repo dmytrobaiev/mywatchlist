@@ -254,12 +254,8 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
 
   Future<void> _startInitialRoll() async {
     final targetIndex = _currentIndex + _rollSteps;
-    final winner = _randomEntry(excludeId: _reel[_currentIndex].id);
-    while (_reel.length <= targetIndex + 1) {
-      final prevId = _reel.isNotEmpty ? _reel.last.id : null;
-      _reel.add(_randomEntry(excludeId: prevId));
-    }
-    _reel[targetIndex] = winner;
+    final winner = _randomEntry(excludeIds: {_reel[_currentIndex].id});
+    _populateRollReel(targetIndex: targetIndex, winner: winner);
 
     // Warm up the first roll's visible covers right away, and kick off caching
     // the rest of the list in the background for subsequent rolls.
@@ -278,14 +274,78 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
     await _animateRollTo(targetIndex);
   }
 
-  ListEntryView _randomEntry({int? excludeId}) {
+  ListEntryView _randomEntry({int? excludeId, Set<int> excludeIds = const {}}) {
     if (widget.entries.length <= 1) return widget.entries.first;
-    var candidate = widget.entries[widget.random.nextInt(widget.entries.length)];
-    if (excludeId != null && candidate.id == excludeId) {
-      final idx = widget.entries.indexWhere((e) => e.id == excludeId);
-      candidate = widget.entries[(idx + 1) % widget.entries.length];
+    final excluded = {
+      if (excludeId != null) excludeId,
+      ...excludeIds,
+    };
+    final pool = [
+      for (final e in widget.entries)
+        if (!excluded.contains(e.id)) e,
+    ];
+    if (pool.isNotEmpty) {
+      return pool[widget.random.nextInt(pool.length)];
     }
-    return candidate;
+    // Fall back to excluding only the most recent id when list has only 2 entries.
+    if (excludeId != null) {
+      final fallback = widget.entries.where((e) => e.id != excludeId).toList();
+      if (fallback.isNotEmpty) {
+        return fallback[widget.random.nextInt(fallback.length)];
+      }
+    }
+    return widget.entries[widget.random.nextInt(widget.entries.length)];
+  }
+
+  /// Populates [_reel] through `targetIndex + 1` so [winner] lands at
+  /// [targetIndex] and never shares a cover with its immediate left or right
+  /// visible neighbors.
+  void _populateRollReel({
+    required int targetIndex,
+    required ListEntryView winner,
+  }) {
+    while (_reel.length < targetIndex - 1) {
+      final prevId = _reel.isNotEmpty ? _reel.last.id : null;
+      _reel.add(_randomEntry(excludeId: prevId));
+    }
+
+    // Left neighbor of winner (targetIndex - 1): avoid both previous item and winner.
+    final leftExclude = <int>{
+      winner.id,
+      if (targetIndex - 2 >= 0 && targetIndex - 2 < _reel.length)
+        _reel[targetIndex - 2].id,
+    };
+    final leftNeighbor = _randomEntry(
+      excludeId: winner.id,
+      excludeIds: leftExclude,
+    );
+    if (_reel.length == targetIndex - 1) {
+      _reel.add(leftNeighbor);
+    } else if (_reel[targetIndex - 1].id == winner.id) {
+      _reel[targetIndex - 1] = leftNeighbor;
+    }
+
+    // Winner at targetIndex.
+    if (_reel.length == targetIndex) {
+      _reel.add(winner);
+    } else {
+      _reel[targetIndex] = winner;
+    }
+
+    // Right neighbor of winner (targetIndex + 1): avoid both winner and left neighbor.
+    final rightExclude = <int>{
+      winner.id,
+      _reel[targetIndex - 1].id,
+    };
+    final rightNeighbor = _randomEntry(
+      excludeId: winner.id,
+      excludeIds: rightExclude,
+    );
+    if (_reel.length == targetIndex + 1) {
+      _reel.add(rightNeighbor);
+    } else {
+      _reel[targetIndex + 1] = rightNeighbor;
+    }
   }
 
   /// Always appends exactly [_rollSteps] items to the right so every roll has
@@ -294,14 +354,8 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
     if (widget.entries.length <= 1) return;
     final current = _reel[_currentIndex];
     final targetIndex = _currentIndex + _rollSteps;
-    final winner = _randomEntry(excludeId: current.id);
-
-    // Ensure the reel extends past targetIndex + 1 so the right neighbor renders cleanly.
-    while (_reel.length <= targetIndex + 1) {
-      final prevId = _reel.isNotEmpty ? _reel.last.id : null;
-      _reel.add(_randomEntry(excludeId: prevId));
-    }
-    _reel[targetIndex] = winner;
+    final winner = _randomEntry(excludeIds: {current.id});
+    _populateRollReel(targetIndex: targetIndex, winner: winner);
     await _animateRollTo(targetIndex);
   }
 
@@ -516,20 +570,9 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
                       style: FilledButton.styleFrom(
                         shape: const StadiumBorder(),
                       ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: 15,
-                            height: 15,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                          SizedBox(width: 10),
-                          Text(
-                            'Picking',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ],
+                      child: const Text(
+                        'Picking',
+                        style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
                   )

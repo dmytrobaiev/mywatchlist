@@ -43,11 +43,15 @@ Widget? buildDetailFab({
   final statusLabel = status == null ? null : combinedStatusMap[status];
   final score = content.myListStatus?.score ?? 0;
   final showScore = score > 0 && status != 'completed';
+  final isExtended = status != null && extended;
   final statusIcon = Icon(_statusFabIcon(status));
   return Builder(builder: (context) {
     final role = AppColors.of(context).statusOf(status);
     return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: extended ? 1.0 : 0.0),
+      tween: Tween<double>(
+        begin: isExtended ? 1.0 : 0.0,
+        end: isExtended ? 1.0 : 0.0,
+      ),
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       builder: (context, t, _) {

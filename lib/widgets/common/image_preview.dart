@@ -48,35 +48,77 @@ ImageProvider _viewerImage(BuildContext context, String url) {
   );
 }
 
-void zoomInImage(BuildContext context, String url, [bool showButtons = true]) {
+void zoomInImage(
+  BuildContext context,
+  String url, [
+  bool showButtons = true,
+  Object? heroTag,
+]) {
   unawaited(
-    showDialog<void>(
-      context: context,
-      builder: (context) {
-        return SizedBox(
-          height: MediaQuery.of(context).size.height,
-          width: MediaQuery.of(context).size.width,
-          child: ColoredBox(
-            color: _viewerScrim(context),
-            child: Stack(
-              children: [
-                PhotoView(
-                  imageProvider: _viewerImage(context, url),
-                  backgroundDecoration: const BoxDecoration(),
-                  loadingBuilder: (context, event) => _imageLoader(event),
-                ),
-                Positioned(
-                  bottom: 30.0,
-                  left: 0.0,
-                  right: 0.0,
-                  child: imageButtons(url, context, showButtons),
-                ),
-              ],
+    Navigator.of(context, rootNavigator: true).push<void>(
+      _imagePreviewRoute(
+        hasHero: heroTag != null,
+        builder: (context) => Material(
+          type: MaterialType.transparency,
+          child: SizedBox(
+            height: MediaQuery.of(context).size.height,
+            width: MediaQuery.of(context).size.width,
+            child: ColoredBox(
+              color: _viewerScrim(context),
+              child: Stack(
+                children: [
+                  PhotoView(
+                    imageProvider: _viewerImage(context, url),
+                    heroAttributes: heroTag == null
+                        ? null
+                        : PhotoViewHeroAttributes(tag: heroTag),
+                    backgroundDecoration: const BoxDecoration(),
+                    loadingBuilder: (context, event) => _imageLoader(event),
+                  ),
+                  Positioned(
+                    bottom: 30.0,
+                    left: 0.0,
+                    right: 0.0,
+                    child: imageButtons(url, context, showButtons),
+                  ),
+                ],
+              ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     ),
+  );
+}
+
+PageRouteBuilder<void> _imagePreviewRoute({
+  required bool hasHero,
+  required WidgetBuilder builder,
+}) {
+  return PageRouteBuilder<void>(
+    opaque: false,
+    barrierDismissible: true,
+    barrierColor: Colors.transparent,
+    transitionDuration: const Duration(milliseconds: 260),
+    reverseTransitionDuration: const Duration(milliseconds: 220),
+    pageBuilder: (context, _, __) => builder(context),
+    transitionsBuilder: (context, animation, _, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      if (hasHero) {
+        return FadeTransition(opacity: curved, child: child);
+      }
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
   );
 }
 
@@ -237,16 +279,29 @@ Future<String> _getPathToDownload() async {
   return tempDir.path;
 }
 
-void zoomInImageList(BuildContext context, List<String> urlList,
-    [int index = 0]) {
+void zoomInImageList(
+  BuildContext context,
+  List<String> urlList, [
+  int index = 0,
+  List<Object?>? heroTags,
+]) {
   if (urlList.isEmpty) return;
   final initialIndex = index.clamp(0, urlList.length - 1);
+  final hasHero = heroTags != null &&
+      initialIndex < heroTags.length &&
+      heroTags[initialIndex] != null;
   unawaited(
-    showDialog<void>(
-      context: context,
-      builder: (_) => _ImageGalleryDialog(
-        urlList: urlList,
-        initialIndex: initialIndex,
+    Navigator.of(context, rootNavigator: true).push<void>(
+      _imagePreviewRoute(
+        hasHero: hasHero,
+        builder: (_) => Material(
+          type: MaterialType.transparency,
+          child: _ImageGalleryDialog(
+            urlList: urlList,
+            initialIndex: initialIndex,
+            heroTags: heroTags,
+          ),
+        ),
       ),
     ),
   );
@@ -255,10 +310,12 @@ void zoomInImageList(BuildContext context, List<String> urlList,
 class _ImageGalleryDialog extends StatefulWidget {
   final List<String> urlList;
   final int initialIndex;
+  final List<Object?>? heroTags;
 
   const _ImageGalleryDialog({
     required this.urlList,
     required this.initialIndex,
+    this.heroTags,
   });
 
   @override
@@ -307,8 +364,13 @@ class _ImageGalleryDialogState extends State<_ImageGalleryDialog> {
               scrollPhysics: const BouncingScrollPhysics(),
               builder: (BuildContext context, int i) {
                 final url = urlList[i];
+                final tag = widget.heroTags != null && i < widget.heroTags!.length
+                    ? widget.heroTags![i]
+                    : null;
                 return PhotoViewGalleryPageOptions(
                   imageProvider: _viewerImage(context, url),
+                  heroAttributes:
+                      tag == null ? null : PhotoViewHeroAttributes(tag: tag),
                   initialScale: PhotoViewComputedScale.contained * 0.8,
                 );
               },

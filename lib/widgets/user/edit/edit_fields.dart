@@ -35,12 +35,337 @@ class FieldCaption extends StatelessWidget {
             child: Text(
               label,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelLarge,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           if (action != null) action!,
         ],
       ),
+    );
+  }
+}
+
+/// Coloured stadium pill showing the current status name in its status system colour.
+class StatusBadge extends StatelessWidget {
+  final String? status;
+  const StatusBadge({super.key, required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = statusColor(context, status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: ShapeDecoration(
+        color: color.withValues(alpha: 0.16),
+        shape: const StadiumBorder(),
+      ),
+      child: Text(
+        statusLabel(status),
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+      ),
+    );
+  }
+}
+
+/// Coloured stadium pill showing the score word (`Not Scored` .. `Masterpiece`),
+/// tinted according to [score].
+class ScoreBadge extends StatelessWidget {
+  final int score;
+  const ScoreBadge({super.key, required this.score});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final scored = score > 0;
+    final color = scoreBadgeColor(context, score);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: ShapeDecoration(
+        color: scored
+            ? color.withValues(alpha: 0.18)
+            : scheme.surfaceContainerHigh,
+        shape: const StadiumBorder(),
+      ),
+      child: Text(
+        scoreLabel(score),
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: scored ? color : scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+      ),
+    );
+  }
+}
+
+/// Five circular status icon buttons in reference order:
+/// Watching/Reading, Completed, Plan to Watch/Read, On Hold, Dropped.
+class StatusIconRow extends StatelessWidget {
+  final String? status;
+  final bool isAnime;
+  final bool busy;
+  final ValueChanged<String> onChanged;
+
+  const StatusIconRow({
+    super.key,
+    required this.status,
+    required this.isAnime,
+    required this.onChanged,
+    this.busy = false,
+  });
+
+  List<String> get _orderedStatuses => isAnime
+      ? const [
+          'watching',
+          'completed',
+          'plan_to_watch',
+          'on_hold',
+          'dropped',
+        ]
+      : const [
+          'reading',
+          'completed',
+          'plan_to_read',
+          'on_hold',
+          'dropped',
+        ];
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final statuses = _orderedStatuses;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (final value in statuses)
+          _StatusCircleButton(
+            value: value,
+            selected: value == status,
+            busy: busy && value == status,
+            disabled: busy,
+            inactiveBg: scheme.surfaceContainerHigh,
+            inactiveFg: scheme.onSurfaceVariant,
+            onTap: () {
+              if (value != status) onChanged(value);
+            },
+          ),
+      ],
+    );
+  }
+}
+
+class _StatusCircleButton extends StatelessWidget {
+  final String value;
+  final bool selected;
+  final bool busy;
+  final bool disabled;
+  final Color inactiveBg;
+  final Color inactiveFg;
+  final VoidCallback onTap;
+
+  const _StatusCircleButton({
+    required this.value,
+    required this.selected,
+    required this.busy,
+    required this.disabled,
+    required this.inactiveBg,
+    required this.inactiveFg,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = statusColor(context, value);
+    final label = statusLabel(value);
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: Material(
+          color: selected ? color.withValues(alpha: 0.16) : inactiveBg,
+          shape: CircleBorder(
+            side: selected
+                ? BorderSide(color: color, width: 2)
+                : BorderSide.none,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: disabled ? null : onTap,
+            child: SizedBox.square(
+              dimension: 52,
+              child: Center(
+                child: busy
+                    ? SmallSpinner(color: color)
+                    : Icon(
+                        statusEditIcon(value),
+                        size: 24,
+                        color: selected ? color : inactiveFg,
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Reference-style `[ value      /total ]  (v)  (^)` pill stepper.
+///
+/// Supports either a live [TextEditingController] (for directly typing episode /
+/// chapter / volume counts) or a discrete integer [value] (for Score and
+/// Rewatched counts).
+class PillStepperField extends StatelessWidget {
+  final TextEditingController? controller;
+  final int? value;
+  final String suffix;
+  final int min;
+  final int? max;
+  final bool busy;
+  final ValueChanged<int> onChanged;
+  final String? semanticLabel;
+
+  const PillStepperField({
+    super.key,
+    required this.controller,
+    required this.suffix,
+    required this.onChanged,
+    this.min = 0,
+    this.max,
+    this.busy = false,
+    this.semanticLabel,
+  }) : value = null;
+
+  const PillStepperField.value({
+    super.key,
+    required int this.value,
+    required this.suffix,
+    required this.onChanged,
+    this.min = 0,
+    this.max,
+    this.busy = false,
+    this.semanticLabel,
+  }) : controller = null;
+
+  int get _current => value ?? (int.tryParse(controller?.text ?? '') ?? 0);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final current = _current;
+    final canDecrease = !busy && current > min;
+    final canIncrease = !busy && (max == null || current < max!);
+
+    Widget circleStep({
+      required IconData icon,
+      required String tooltip,
+      required VoidCallback? onTap,
+    }) =>
+        Tooltip(
+          message: tooltip,
+          child: Material(
+            color: scheme.surfaceContainerHigh,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: SizedBox.square(
+                dimension: 46,
+                child: Icon(
+                  icon,
+                  size: 22,
+                  color: onTap == null
+                      ? scheme.onSurfaceVariant.withValues(alpha: 0.38)
+                      : scheme.onSurface,
+                ),
+              ),
+            ),
+          ),
+        );
+
+    return Row(
+      children: [
+        Expanded(
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            decoration: ShapeDecoration(
+              color: scheme.surfaceContainerHigh,
+              shape: const StadiumBorder(),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: busy
+                      ? const Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: SmallSpinner(),
+                        )
+                      : controller != null
+                          ? Semantics(
+                              label: semanticLabel,
+                              child: TextField(
+                                controller: controller,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                ],
+                                textInputAction: TextInputAction.done,
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                decoration: const InputDecoration(
+                                  isCollapsed: true,
+                                  border: InputBorder.none,
+                                ),
+                                onSubmitted: (v) =>
+                                    onChanged(int.tryParse(v) ?? min),
+                              ),
+                            )
+                          : Semantics(
+                              label: semanticLabel,
+                              value: '$current',
+                              child: Text(
+                                '$current',
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                ),
+                if (suffix.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    suffix,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        circleStep(
+          icon: Icons.keyboard_arrow_down_rounded,
+          tooltip: S.current.Edit_Decrease,
+          onTap: canDecrease ? () => onChanged(current - 1) : null,
+        ),
+        const SizedBox(width: 8),
+        circleStep(
+          icon: Icons.keyboard_arrow_up_rounded,
+          tooltip: S.current.Edit_Increase,
+          onTap: canIncrease ? () => onChanged(current + 1) : null,
+        ),
+      ],
     );
   }
 }

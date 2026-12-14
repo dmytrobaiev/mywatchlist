@@ -28,7 +28,7 @@ extension _SearchBar on _GeneralSearchScreenState {
                 ],
               ),
             ),
-            if (!_showPanel && !loadedAll) _buildCategoryPills(theme),
+            if (!_showPanel && !loadedAll && !_specialQuery) _buildCategoryPills(theme),
             if (_filters.isNotEmpty && !_specialQuery)
               _ActiveFilters(
                 filters: _filters,

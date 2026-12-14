@@ -25,7 +25,7 @@ class UserListTabController extends ChangeNotifier {
     required this.status,
     required ListViewSettings settings,
     String query = '',
-    this.pageSize = 300,
+    this.pageSize = 60,
     ListStatusCache? cache,
     this.session,
     this.catchUp,

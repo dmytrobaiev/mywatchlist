@@ -192,8 +192,8 @@ void main() {
       await _settle(tester);
       expect(asked.single.toString(), 'https://myanimelist.net/people/118');
       expect(find.text('Hiroshi Kamiya'), findsWidgets);
-      await tester.tap(find.text(S.current.Fch_Details));
-      await _settle(tester);
+      expect(find.text('Biography'), findsOneWidget);
+      expect(find.text('Show more'), findsOneWidget);
       expect(find.textContaining(S.current.Fch_Voice_Roles, findRichText: true), findsOneWidget);
     });
 

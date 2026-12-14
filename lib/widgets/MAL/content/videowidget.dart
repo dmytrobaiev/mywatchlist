@@ -11,11 +11,9 @@ import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/theme_music/theme_player.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/web_launcher.dart' show openInBrowser, openLink;
-import 'package:mywatchlist/widgets/common/app_colors.dart';
-import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/custombutton.dart';
+import 'package:mywatchlist/widgets/common/media_cards.dart';
 import 'package:mywatchlist/widgets/common/theme_music/theme_cards.dart';
-import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
 class VideoTile {
@@ -161,8 +159,6 @@ class VideoTile {
 }
 
 class VideosWidget extends StatefulWidget {
-  static const double promoThumbHeight = 140.0;
-
   final AnimeVideos? videos;
   final double horizPadding;
   final List<ThemeSong>? openingSongs;
@@ -270,163 +266,13 @@ class _VideosWidgetState extends State<VideosWidget> {
     return videoTiles(VideoTile.orderOldestFirst(raw));
   }
 
-  static bool _hasText(String? value) =>
-      value != null && value.trim().isNotEmpty;
-
-  static const double promoThumbHeight = 140.0;
-
   Widget videoTiles(List<VideoTile> tiles, [bool useYTIcon = true]) {
-    final borderRadius = BorderRadius.circular(12);
-    final surface = AppColors.of(context).shimmerBase;
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    const thumbHeight = promoThumbHeight;
-    final fallbackWidth = math.min(
-      thumbHeight * 16 / 9,
-      math.max(160.0, screenWidth - 30),
-    );
-    const titleBlockHeight = 30.0;
-    return SizedBox(
-      height: thumbHeight + titleBlockHeight + 16,
-      child: ListView.separated(
-        itemCount: tiles.length,
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
-        scrollDirection: Axis.horizontal,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (_, i) {
-          final tile = tiles[i];
-          final imageUrl = _hasText(tile.imageUrl)
-              ? tile.imageUrl
-              : (_hasText(tile.fallbackThumbnailUrl)
-                  ? tile.fallbackThumbnailUrl
-                  : widget.fallbackImageUrl);
-          final secondaryUrl = (_hasText(tile.fallbackThumbnailUrl) &&
-                  tile.fallbackThumbnailUrl != imageUrl)
-              ? tile.fallbackThumbnailUrl
-              : (_hasText(widget.fallbackImageUrl) &&
-                      widget.fallbackImageUrl != imageUrl)
-                  ? widget.fallbackImageUrl
-                  : null;
-          final coverFallback = (_hasText(widget.fallbackImageUrl) &&
-                  widget.fallbackImageUrl != imageUrl &&
-                  widget.fallbackImageUrl != secondaryUrl)
-              ? widget.fallbackImageUrl
-              : null;
-          return IntrinsicWidth(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  height: thumbHeight,
-                  child: Stack(
-                    children: [
-                      _buildVideoThumbnail(
-                        primaryUrl: imageUrl,
-                        secondaryUrl: secondaryUrl,
-                        coverFallback: coverFallback,
-                        height: thumbHeight,
-                        fallbackWidth: fallbackWidth,
-                        borderRadius: borderRadius,
-                        surface: surface,
-                      ),
-                      Positioned.fill(
-                        child: Material(
-                          type: MaterialType.transparency,
-                          child: _videoInkWell(tile, borderRadius, useYTIcon),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: titleBlockHeight - 8,
-                  child: title(tile.title, textOverflow: TextOverflow.ellipsis),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildVideoThumbnail({
-    required String? primaryUrl,
-    required String? secondaryUrl,
-    required String? coverFallback,
-    required double height,
-    required double fallbackWidth,
-    required BorderRadius borderRadius,
-    required Color surface,
-  }) {
-    Widget emptyBox() => SizedBox(
-          width: fallbackWidth,
-          height: height,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: surface,
-              borderRadius: borderRadius,
-            ),
-          ),
-        );
-
-    Widget shimmerBox(BuildContext _) => SizedBox(
-          width: fallbackWidth,
-          height: height,
-          child: ShimmerColor(
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: surface,
-                borderRadius: borderRadius,
-              ),
-            ),
-          ),
-        );
-
-    Widget buildImage(String? url, Widget Function(BuildContext) onError) {
-      if (!_hasText(url)) return emptyBox();
-      return AppImage(
-        url: url,
-        height: height,
-        fit: BoxFit.fitHeight,
-        borderRadius: borderRadius,
-        placeholder: shimmerBox,
-        errorWidget: onError,
-      );
-    }
-
-    return buildImage(
-      primaryUrl,
-      (_) => secondaryUrl != null
-          ? buildImage(
-              secondaryUrl,
-              (_) => coverFallback != null
-                  ? buildImage(coverFallback, (_) => emptyBox())
-                  : emptyBox(),
-            )
-          : emptyBox(),
-    );
-  }
-
-  Widget _videoInkWell(VideoTile tile, BorderRadius borderRadius, bool useYTIcon) {
-    final url = tile.url;
-    return InkWell(
-      borderRadius: borderRadius,
-      onTap: url == null ? null : () => showYouTubeVideo(url: url, context: context),
-      child: Center(
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.56),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            Icons.play_arrow_rounded,
-            color: Colors.white,
-            size: 28,
-          ),
-        ),
+    return CardRow(
+      count: tiles.length,
+      horizPadding: widget.horizPadding,
+      itemBuilder: (_, i) => VideoCard(
+        video: tiles[i],
+        fallbackImageUrl: widget.fallbackImageUrl,
       ),
     );
   }
@@ -860,26 +706,9 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
   double _scrubSeconds = 0;
   Timer? _seekHoldTimer;
 
-  // Horizontal drag seek hint state
-  double? _dragDeltaSeconds;
-  double _dragStartX = 0;
-  double _dragStartSeconds = 0;
-  double? _toastDeltaSeconds;
-  double? _toastTargetSeconds;
-  Timer? _toastTimer;
-
-  // Side double-tap seek indicator state
-  Offset? _lastDoubleTapPosition;
-  int _doubleTapAccumulatedSeconds = 0;
-  bool? _doubleTapSideIsRight;
-  double? _doubleTapPreviewSeconds;
-  Timer? _doubleTapTimer;
-
   bool get _isPlaying => _playerState == PlayerState.playing;
   bool get _isBuffering => _playerState == PlayerState.buffering;
   bool get _isEnded => _playerState == PlayerState.ended;
-  bool get _isDoubleTapActive =>
-      _doubleTapSideIsRight != null && _doubleTapAccumulatedSeconds != 0;
 
   @override
   void initState() {
@@ -939,8 +768,7 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
     if (!mounted ||
         !_isPlaying ||
         _scrubbingBar ||
-        _pendingSeekTarget != null ||
-        _dragDeltaSeconds != null) {
+        _pendingSeekTarget != null) {
       return;
     }
     final syncedAt = _syncedAt;
@@ -981,7 +809,6 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
           _hideTimer?.cancel();
           _pendingSeekTimer?.cancel();
           _pendingSeekTarget = null;
-          _clearDoubleTapIndicator();
           if (_durationSeconds > 0) {
             _positionSeconds = _durationSeconds;
             _anchorPosition(_durationSeconds);
@@ -1067,7 +894,7 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
     _hideTimer?.cancel();
     if (!_isPlaying) return;
     _hideTimer = Timer(_autoHideDelay, () {
-      if (mounted && _isPlaying && !_scrubbingBar && _dragDeltaSeconds == null) {
+      if (mounted && _isPlaying && !_scrubbingBar) {
         setState(() => _controlsVisible = false);
       }
     });
@@ -1093,7 +920,6 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
   }
 
   void _replay() {
-    _clearDoubleTapIndicator();
     _pendingSeekTimer?.cancel();
     _pendingSeekTarget = null;
     widget.controller.seekTo(seconds: 0, allowSeekAhead: true);
@@ -1104,145 +930,6 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
       _scrubSeconds = 0;
     });
     _scheduleAutoHide();
-  }
-
-  void _showSeekToast(double delta, double target, {bool persist = false}) {
-    _toastTimer?.cancel();
-    setState(() {
-      _toastDeltaSeconds = delta;
-      _toastTargetSeconds = target;
-    });
-    if (!persist) {
-      _toastTimer = Timer(const Duration(milliseconds: 900), () {
-        if (mounted) {
-          setState(() {
-            _toastDeltaSeconds = null;
-            _toastTargetSeconds = null;
-          });
-        }
-      });
-    }
-  }
-
-  void _clearDoubleTapIndicator() {
-    _doubleTapTimer?.cancel();
-    _doubleTapAccumulatedSeconds = 0;
-    _doubleTapSideIsRight = null;
-    _doubleTapPreviewSeconds = null;
-  }
-
-  void _onDoubleTap() {
-    if (_isEnded) return;
-    final pos = _lastDoubleTapPosition;
-    if (pos == null) return;
-    _stepDoubleTapAt(pos);
-  }
-
-  void _stepDoubleTapAt(Offset pos) {
-    if (_isEnded) return;
-    final width = context.size?.width ?? 0;
-    if (width <= 0 || _durationSeconds <= 0) return;
-    final isRight = pos.dx >= width / 2;
-    final base =
-        _doubleTapPreviewSeconds ?? (_scrubbingBar ? _scrubSeconds : _positionSeconds);
-    final target = VideoPlayerOverlayMath.computeDoubleTapTarget(
-      currentSeconds: base,
-      durationSeconds: _durationSeconds,
-      isRight: isRight,
-    );
-    widget.controller.seekTo(seconds: target, allowSeekAhead: true);
-
-    _hideTimer?.cancel();
-    _toastTimer?.cancel();
-    _doubleTapTimer?.cancel();
-    _anchorPosition(target);
-    _holdPendingSeek(target);
-    final accumulated = VideoPlayerOverlayMath.accumulateDoubleTap(
-      currentSeconds: _doubleTapAccumulatedSeconds,
-      currentIsRight: _doubleTapSideIsRight,
-      tapIsRight: isRight,
-      step: VideoPlayerOverlayMath.doubleTapSeekSeconds.round(),
-    );
-    setState(() {
-      _controlsVisible = false;
-      _toastDeltaSeconds = null;
-      _toastTargetSeconds = null;
-      _positionSeconds = target;
-      _doubleTapAccumulatedSeconds = accumulated;
-      _doubleTapSideIsRight = isRight;
-      _doubleTapPreviewSeconds = target;
-    });
-    _doubleTapTimer = Timer(const Duration(milliseconds: 900), () {
-      if (mounted) {
-        setState(_clearDoubleTapIndicator);
-      }
-    });
-  }
-
-  void _onHorizontalDragStart(DragStartDetails details) {
-    if (_durationSeconds <= 0) return;
-    _hideTimer?.cancel();
-    _clearDoubleTapIndicator();
-    _dragStartX = details.localPosition.dx;
-    _dragStartSeconds = _positionSeconds;
-    _dragDeltaSeconds = 0;
-    _showSeekToast(0, _dragStartSeconds, persist: true);
-  }
-
-  void _onHorizontalDragUpdate(DragUpdateDetails details) {
-    if (_dragDeltaSeconds == null) return;
-    final width = context.size?.width ?? 1;
-    final dx = details.localPosition.dx - _dragStartX;
-    final delta = VideoPlayerOverlayMath.computeDragDelta(
-      dx: dx,
-      width: width,
-      durationSeconds: _durationSeconds,
-    );
-    final target = (_dragStartSeconds + delta).clamp(0.0, _durationSeconds);
-    _dragDeltaSeconds = target - _dragStartSeconds;
-    _showSeekToast(_dragDeltaSeconds!, target, persist: true);
-  }
-
-  void _onHorizontalDragEnd(DragEndDetails _) {
-    final delta = _dragDeltaSeconds;
-    if (delta == null) return;
-    final target = (_dragStartSeconds + delta).clamp(0.0, _durationSeconds);
-    _dragDeltaSeconds = null;
-    _toastTimer?.cancel();
-    final commit = VideoPlayerOverlayMath.shouldCommitSeekDelta(delta);
-    if (commit) {
-      widget.controller.seekTo(seconds: target, allowSeekAhead: true);
-      _anchorPosition(target);
-      _holdPendingSeek(target);
-    }
-    setState(() {
-      if (commit) _positionSeconds = target;
-      _toastDeltaSeconds = null;
-      _toastTargetSeconds = null;
-    });
-    _scheduleAutoHide();
-  }
-
-  void _onHorizontalDragCancel() {
-    if (_dragDeltaSeconds == null) return;
-    _dragDeltaSeconds = null;
-    _toastTimer?.cancel();
-    setState(() {
-      _toastDeltaSeconds = null;
-      _toastTargetSeconds = null;
-    });
-    _scheduleAutoHide();
-  }
-
-  void _onVerticalDragEnd(DragEndDetails details) {
-    final velocity = details.primaryVelocity ?? 0;
-    final fullScreen = YoutubeFullScreen.maybeOf(context, listen: false);
-    if (fullScreen == null) return;
-    if (velocity < -150) {
-      fullScreen.enter();
-    } else if (velocity > 150) {
-      fullScreen.exit();
-    }
   }
 
   void _exitFullscreenThen(VoidCallback action) {
@@ -1259,8 +946,6 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
   void dispose() {
     _hideTimer?.cancel();
     _seekHoldTimer?.cancel();
-    _toastTimer?.cancel();
-    _doubleTapTimer?.cancel();
     _positionTickTimer?.cancel();
     _pendingSeekTimer?.cancel();
     _valueSub?.cancel();
@@ -1280,7 +965,6 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
     required double leftPad,
     required double rightPad,
     required double bottomPad,
-    required bool interactive,
     required bool isFullScreen,
     required VoidCallback onToggleFullscreen,
   }) {
@@ -1298,103 +982,96 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
         padding: EdgeInsets.fromLTRB(leftPad, 10, rightPad, bottomPad),
         child: Row(
           children: [
+            IconButton(
+              tooltip: _isEnded
+                  ? S.current.Video_Replay
+                  : (_isPlaying ? S.current.Ath_Pause : S.current.Ath_Play),
+              color: Colors.white,
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints:
+                  const BoxConstraints.tightFor(width: 34, height: 34),
+              icon: _isEnded
+                  ? const Icon(Icons.replay_rounded, size: 22)
+                  : AnimatedIcon(
+                      icon: AnimatedIcons.play_pause,
+                      progress: _playPauseAnim,
+                      size: 24,
+                    ),
+              onPressed: _isEnded ? _replay : _togglePlayPause,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: MinimalSeekBar(
+                played: playedFraction,
+                buffered: _loadedFraction,
+                activeColor: activeColor,
+                onScrubStart: (fraction) {
+                  if (_durationSeconds <= 0) return;
+                  _hideTimer?.cancel();
+                  _seekHoldTimer?.cancel();
+                  setState(() {
+                    _scrubbingBar = true;
+                    _scrubSeconds = fraction * _durationSeconds;
+                  });
+                },
+                onScrubUpdate: (fraction) {
+                  if (_durationSeconds <= 0) return;
+                  setState(() {
+                    _scrubbingBar = true;
+                    _scrubSeconds = fraction * _durationSeconds;
+                  });
+                },
+                onScrubEnd: (fraction) {
+                  if (_durationSeconds <= 0) return;
+                  final target = fraction * _durationSeconds;
+                  widget.controller
+                      .seekTo(seconds: target, allowSeekAhead: true);
+                  _anchorPosition(target);
+                  _holdPendingSeek(target);
+                  setState(() {
+                    _positionSeconds = target;
+                    _scrubSeconds = target;
+                  });
+                  _seekHoldTimer?.cancel();
+                  _seekHoldTimer =
+                      Timer(const Duration(milliseconds: 1200), () {
+                    if (mounted) {
+                      setState(() => _scrubbingBar = false);
+                    }
+                  });
+                  _scheduleAutoHide();
+                },
+                onScrubCancel: () {
+                  if (!mounted) return;
+                  setState(() => _scrubbingBar = false);
+                  _scheduleAutoHide();
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
             FixedWidthTimestamp(
               text: VideoPlayerOverlayMath.formatTimestamp(
                 Duration(seconds: currentSeconds.floor()),
               ),
               template: template,
               style: timeStyle,
-              alignment: Alignment.centerRight,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: MinimalSeekBar(
-                played: playedFraction,
-                buffered: _loadedFraction,
-                activeColor: activeColor,
-                onScrubStart: interactive
-                    ? (fraction) {
-                        if (_durationSeconds <= 0) return;
-                        _hideTimer?.cancel();
-                        _seekHoldTimer?.cancel();
-                        setState(() {
-                          _scrubbingBar = true;
-                          _scrubSeconds = fraction * _durationSeconds;
-                        });
-                      }
-                    : (_) {},
-                onScrubUpdate: interactive
-                    ? (fraction) {
-                        if (_durationSeconds <= 0) return;
-                        setState(() {
-                          _scrubbingBar = true;
-                          _scrubSeconds = fraction * _durationSeconds;
-                        });
-                      }
-                    : (_) {},
-                onScrubEnd: interactive
-                    ? (fraction) {
-                        if (_durationSeconds <= 0) return;
-                        final target = fraction * _durationSeconds;
-                        widget.controller
-                            .seekTo(seconds: target, allowSeekAhead: true);
-                        _anchorPosition(target);
-                        _holdPendingSeek(target);
-                        setState(() {
-                          _positionSeconds = target;
-                          _scrubSeconds = target;
-                        });
-                        _seekHoldTimer?.cancel();
-                        _seekHoldTimer =
-                            Timer(const Duration(milliseconds: 1200), () {
-                          if (mounted) {
-                            setState(() => _scrubbingBar = false);
-                          }
-                        });
-                        _scheduleAutoHide();
-                      }
-                    : (_) {},
-                onScrubCancel: interactive
-                    ? () {
-                        if (!mounted) return;
-                        setState(() => _scrubbingBar = false);
-                        _scheduleAutoHide();
-                      }
-                    : null,
-              ),
-            ),
-            const SizedBox(width: 8),
-            FixedWidthTimestamp(
-              text: VideoPlayerOverlayMath.formatTimestamp(
-                Duration(milliseconds: (_durationSeconds * 1000).round()),
-              ),
-              template: template,
-              style: timeStyle.copyWith(color: Colors.white70),
               alignment: Alignment.centerLeft,
             ),
             const SizedBox(width: 2),
-            Visibility(
-              visible: interactive,
-              maintainSize: true,
-              maintainAnimation: true,
-              maintainState: true,
-              child: IgnorePointer(
-                ignoring: !interactive,
-                child: IconButton(
-                  color: Colors.white,
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints:
-                      const BoxConstraints.tightFor(width: 34, height: 34),
-                  icon: Icon(
-                    isFullScreen
-                        ? Icons.fullscreen_exit_rounded
-                        : Icons.fullscreen_rounded,
-                    size: 22,
-                  ),
-                  onPressed: onToggleFullscreen,
-                ),
+            IconButton(
+              color: Colors.white,
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints:
+                  const BoxConstraints.tightFor(width: 34, height: 34),
+              icon: Icon(
+                isFullScreen
+                    ? Icons.fullscreen_exit_rounded
+                    : Icons.fullscreen_rounded,
+                size: 22,
               ),
+              onPressed: onToggleFullscreen,
             ),
           ],
         ),
@@ -1409,7 +1086,7 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
     final isFullScreen = fullScreen?.isFullScreen ?? false;
     final mediaPadding = MediaQuery.paddingOf(context);
     final topPad = isFullScreen ? math.max(8.0, mediaPadding.top) : 4.0;
-    final leftPad = isFullScreen ? math.max(16.0, mediaPadding.left) : 10.0;
+    final leftPad = isFullScreen ? math.max(12.0, mediaPadding.left) : 6.0;
     final rightPad = isFullScreen ? math.max(12.0, mediaPadding.right) : 6.0;
     final bottomPad = isFullScreen ? math.max(10.0, mediaPadding.bottom) : 4.0;
 
@@ -1429,32 +1106,14 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
           fontWeight: FontWeight.w500,
         );
 
-    final previewSeconds = _toastTargetSeconds ?? _doubleTapPreviewSeconds;
-    final showPreviewBar =
-        !_controlsVisible && previewSeconds != null && _durationSeconds > 0;
-    final previewFraction = showPreviewBar
-        ? (previewSeconds / _durationSeconds).clamp(0.0, 1.0)
-        : 0.0;
-
     final overlay = Stack(
       fit: StackFit.expand,
       children: [
         widget.player,
         GestureDetector(
           behavior: HitTestBehavior.translucent,
-          onTap: (_isDoubleTapActive && !_isEnded) ? null : _toggleControls,
-          onTapUp: (_isDoubleTapActive && !_isEnded)
-              ? (d) => _stepDoubleTapAt(d.localPosition)
-              : null,
-          onDoubleTapDown: (_isDoubleTapActive || _isEnded)
-              ? null
-              : (d) => _lastDoubleTapPosition = d.localPosition,
-          onDoubleTap: (_isDoubleTapActive || _isEnded) ? null : _onDoubleTap,
-          onHorizontalDragStart: _onHorizontalDragStart,
-          onHorizontalDragUpdate: _onHorizontalDragUpdate,
-          onHorizontalDragEnd: _onHorizontalDragEnd,
-          onHorizontalDragCancel: _onHorizontalDragCancel,
-          onVerticalDragEnd: _onVerticalDragEnd,
+          onTap: _toggleControls,
+          onDoubleTap: _isEnded ? _replay : _togglePlayPause,
           child: const SizedBox.expand(),
         ),
         IgnorePointer(
@@ -1502,42 +1161,6 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
                     ),
                   ),
                 ),
-                if (!_isBuffering)
-                  Center(
-                    child: Material(
-                      color: Colors.black45,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: _isEnded ? _replay : _togglePlayPause,
-                        child: _isEnded
-                            ? Tooltip(
-                                message: S.current.Video_Replay,
-                                child: const SizedBox.square(
-                                  dimension: 52,
-                                  child: Center(
-                                    child: Icon(
-                                      Icons.replay_rounded,
-                                      color: Colors.white,
-                                      size: 32,
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : SizedBox.square(
-                                dimension: 52,
-                                child: Center(
-                                  child: AnimatedIcon(
-                                    icon: AnimatedIcons.play_pause,
-                                    progress: _playPauseAnim,
-                                    color: Colors.white,
-                                    size: 34,
-                                  ),
-                                ),
-                              ),
-                      ),
-                    ),
-                  ),
                 Positioned(
                   left: 0,
                   right: 0,
@@ -1550,7 +1173,6 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
                     leftPad: leftPad,
                     rightPad: rightPad,
                     bottomPad: bottomPad,
-                    interactive: true,
                     isFullScreen: isFullScreen,
                     onToggleFullscreen: () {
                       fullScreen?.toggle();
@@ -1571,48 +1193,6 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
                   strokeWidth: 2.5,
                   color: Colors.white,
                 ),
-              ),
-            ),
-          ),
-        if (_toastDeltaSeconds != null && _toastTargetSeconds != null)
-          IgnorePointer(
-            child: Align(
-              alignment: const Alignment(0, -0.58),
-              child: VideoSeekHintText(
-                deltaSeconds: _toastDeltaSeconds!,
-                targetSeconds: _toastTargetSeconds!,
-              ),
-            ),
-          ),
-        if (!_isEnded &&
-            _doubleTapSideIsRight != null &&
-            _doubleTapAccumulatedSeconds != 0)
-          IgnorePointer(
-            child: Align(
-              alignment: Alignment(_doubleTapSideIsRight! ? 0.62 : -0.62, 0),
-              child: VideoSideSeekIndicator(
-                accumulatedSeconds: _doubleTapAccumulatedSeconds,
-                isRight: _doubleTapSideIsRight!,
-              ),
-            ),
-          ),
-        if (showPreviewBar)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              child: _buildBottomSeekBar(
-                currentSeconds: previewSeconds,
-                playedFraction: previewFraction,
-                timeStyle: timeStyle,
-                activeColor: theme.colorScheme.primary,
-                leftPad: leftPad,
-                rightPad: rightPad,
-                bottomPad: bottomPad,
-                interactive: false,
-                isFullScreen: isFullScreen,
-                onToggleFullscreen: () {},
               ),
             ),
           ),

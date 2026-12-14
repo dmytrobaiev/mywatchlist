@@ -231,6 +231,7 @@ class MetaApi {
 
   static final Map<String, Future<Map<int, MetaEpisode>>> _episodes = {};
   static final Map<String, Future<MetaArt>> _art = {};
+  static final Map<String, MetaArt> _artResolved = {};
   static final Map<String, Future<List<MetaTheme>?>> _themes = {};
 
   /// The app's language as the API reads it ("fr", "pt-BR").
@@ -279,6 +280,10 @@ class MetaApi {
     return future;
   }
 
+  /// Synchronously returns cached art for [malId] when already resolved this
+  /// session, or null when not yet loaded.
+  static MetaArt? peekMalArt(int malId) => _artResolved['mal:$malId'];
+
   static Future<MetaArt> malArt(int malId) {
     final key = 'mal:$malId';
     final cached = _art[key];
@@ -286,7 +291,11 @@ class MetaApi {
     final future = _getJson('/art/mal/$malId', {}).then(MetaArt.fromJson);
     _art[key] = future;
     future.then((art) {
-      if (art.logos.isEmpty && art.background == null) _art.remove(key);
+      if (art.logos.isEmpty && art.background == null) {
+        _art.remove(key);
+      } else {
+        _artResolved[key] = art;
+      }
     });
     return future;
   }
@@ -320,6 +329,7 @@ class MetaApi {
   static void clearCache() {
     _episodes.clear();
     _art.clear();
+    _artResolved.clear();
     _themes.clear();
   }
 }

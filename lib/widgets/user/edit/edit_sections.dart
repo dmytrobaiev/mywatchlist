@@ -121,31 +121,69 @@ class DateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final empty = date == null;
+    final canClearInline = !empty && onCleared != null && !busy;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FieldCaption(label),
-        SizedBox(
-          height: 48,
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              alignment: AlignmentDirectional.centerStart,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
-              foregroundColor: empty
-                  ? theme.colorScheme.onSurfaceVariant
-                  : theme.colorScheme.onSurface,
-            ),
-            onPressed: busy ? null : () => _pick(context),
-            icon: busy
-                ? const SmallSpinner()
-                : const Icon(Icons.event_outlined, size: 18),
-            label: Text(
-              display(context, date),
-              overflow: TextOverflow.ellipsis,
+        Material(
+          color: scheme.surfaceContainerHigh,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: busy ? null : () => _pick(context),
+            child: SizedBox(
+              height: 48,
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: 16,
+                  end: canClearInline ? 6 : 16,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (busy)
+                      const SmallSpinner()
+                    else
+                      Expanded(
+                        child: Text(
+                          display(context, date),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: canClearInline
+                              ? TextAlign.start
+                              : TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: empty
+                                ? scheme.onSurfaceVariant
+                                : scheme.onSurface,
+                            fontWeight:
+                                empty ? FontWeight.w400 : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    if (canClearInline)
+                      Tooltip(
+                        message: S.current.Clear,
+                        child: InkResponse(
+                          key: const ValueKey('edit-date-inline-clear'),
+                          onTap: onCleared,
+                          radius: 18,
+                          child: SizedBox.square(
+                            dimension: 34,
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
