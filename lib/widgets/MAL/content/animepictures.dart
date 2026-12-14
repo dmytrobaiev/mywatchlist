@@ -32,6 +32,7 @@ class AnimePictures extends StatelessWidget {
 
     final urls = <String>[];
     final heroTags = <Object>[];
+    final placeholderProviders = <ImageProvider>[];
     final indexMap = <int, int>{};
     final prefix = 'anime-picture-${identityHashCode(this)}';
     for (var i = 0; i < pictures.length; i++) {
@@ -41,6 +42,14 @@ class AnimePictures extends StatelessWidget {
         indexMap[i] = idx;
         urls.add(url);
         heroTags.add('$prefix-$idx');
+        placeholderProviders.add(
+          AppImage.provider(
+            url,
+            logicalHeight: height,
+            devicePixelRatio: dpr,
+            fit: BoxFit.contain,
+          ),
+        );
       }
     }
 
@@ -101,7 +110,13 @@ class AnimePictures extends StatelessWidget {
           child: InkWell(
             onTap: urlIndex == null
                 ? null
-                : () => zoomInImageList(context, urls, urlIndex, heroTags),
+                : () => zoomInImageList(
+                      context,
+                      urls,
+                      urlIndex,
+                      heroTags,
+                      placeholderProviders,
+                    ),
             child: content,
           ),
         ),

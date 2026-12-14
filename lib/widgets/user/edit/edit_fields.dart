@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_labels.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
 
@@ -61,10 +62,43 @@ BorderSide editControlBorder(ColorScheme scheme) =>
 /// Coloured stadium pill showing the current status name in its status system colour.
 class StatusBadge extends StatelessWidget {
   final String? status;
-  const StatusBadge({super.key, required this.status});
+  final bool isRepeating;
+  final bool isAnime;
+  const StatusBadge({
+    super.key,
+    required this.status,
+    this.isRepeating = false,
+    this.isAnime = true,
+  });
 
   @override
   Widget build(BuildContext context) {
+    if (isRepeating) {
+      final role = AppColors.of(context).rewatching;
+      final label =
+          isAnime ? S.current.Edit_Rewatching : S.current.Edit_Rereading;
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: ShapeDecoration(
+          color: role.container,
+          shape: const StadiumBorder(),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.replay_rounded, size: 13, color: role.onContainer),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: role.onContainer,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ],
+        ),
+      );
+    }
     final color = statusColor(context, status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),

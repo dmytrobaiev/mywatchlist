@@ -137,10 +137,34 @@ void main() {
     });
     final page = await a.fetch(category: 'anime', status: ListEntryStatus.current, offset: 0, limit: 5000);
     expect(page.entries.map((e) => e.id), [1, 2]);
-    expect(Uri.parse(urls.single).queryParameters['limit'], '1000', reason: 'MAL caps lists at 1000');
+    expect(Uri.parse(urls.first).queryParameters['limit'], '1000', reason: 'MAL caps lists at 1000');
     status = 500;
     await expectLater(a.fetch(category: 'anime', status: null, offset: 0, limit: 10),
         throwsA(isA<MalListError>()));
+  });
+
+  test('rewatching completed entries are shown in Watching and hidden from Completed', () async {
+    final completedRewatch = malAnimeItem(id: 10, status: 'completed');
+    (completedRewatch['list_status'] as Map)['is_rewatching'] = true;
+    final completedNormal = malAnimeItem(id: 11, status: 'completed');
+    final watchingNormal = malAnimeItem(id: 12, status: 'watching');
+
+    final a = MalUserListAdapter(get: (url) async {
+      final statusParam = Uri.parse(url).queryParameters['status'];
+      if (statusParam == 'completed') {
+        return _json({'data': [completedRewatch, completedNormal], 'paging': {}});
+      }
+      return _json({'data': [watchingNormal], 'paging': {}});
+    });
+
+    final watchingPage =
+        await a.fetch(category: 'anime', status: ListEntryStatus.current, offset: 0, limit: 60);
+    expect(watchingPage.entries.map((e) => e.id), [10, 12]);
+    expect(watchingPage.entries.first.repeating, isTrue);
+
+    final completedPage =
+        await a.fetch(category: 'anime', status: ListEntryStatus.completed, offset: 0, limit: 60);
+    expect(completedPage.entries.map((e) => e.id), [11]);
   });
 
   test('status counts: MAL statistics for anime, Jikan for manga', () async {

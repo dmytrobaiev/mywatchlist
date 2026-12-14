@@ -180,6 +180,86 @@ class MetaTheme {
   /// The version played: the first one.
   MetaThemeVersion get main => versions.first;
 
+  /// Combined episode range across every version of this theme (e.g.
+  /// `["1-7", "8", "9-"]` → `"1-"`, `["1-3", "5", "6-10"]` → `"1-3, 5-10"`).
+  String? get episodes => mergeEpisodeRanges(
+        [for (final v in versions) if (v.episodes != null) v.episodes!],
+      );
+
+  /// Merges AnimeThemes episode range strings from multiple versions of a song.
+  static String? mergeEpisodeRanges(List<String> ranges) {
+    final nonEmpty =
+        ranges.map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+    if (nonEmpty.isEmpty) return null;
+    if (nonEmpty.length == 1) return nonEmpty.first;
+
+    final intervals = <({int start, int? end})>[];
+    final extras = <String>[];
+    final singleRe = RegExp(r'^(\d+)$');
+    final closedRe = RegExp(r'^(\d+)\s*-\s*(\d+)$');
+    final openRe = RegExp(r'^(\d+)\s*-\s*$');
+
+    for (final raw in nonEmpty) {
+      for (final part in raw.split(',')) {
+        final token = part.trim();
+        if (token.isEmpty) continue;
+        if (singleRe.firstMatch(token) case final m?) {
+          final n = int.parse(m.group(1)!);
+          intervals.add((start: n, end: n));
+        } else if (closedRe.firstMatch(token) case final m?) {
+          final a = int.parse(m.group(1)!);
+          final b = int.parse(m.group(2)!);
+          intervals.add((start: a <= b ? a : b, end: a <= b ? b : a));
+        } else if (openRe.firstMatch(token) case final m?) {
+          final a = int.parse(m.group(1)!);
+          intervals.add((start: a, end: null));
+        } else if (!extras.contains(token)) {
+          extras.add(token);
+        }
+      }
+    }
+
+    if (intervals.isEmpty && extras.isEmpty) return null;
+    intervals.sort((a, b) {
+      final cmp = a.start.compareTo(b.start);
+      if (cmp != 0) return cmp;
+      if (a.end == null && b.end == null) return 0;
+      if (a.end == null) return 1;
+      if (b.end == null) return -1;
+      return a.end!.compareTo(b.end!);
+    });
+
+    final merged = <({int start, int? end})>[];
+    for (final item in intervals) {
+      if (merged.isEmpty) {
+        merged.add(item);
+        continue;
+      }
+      final last = merged.last;
+      if (last.end == null) continue;
+      if (item.start <= last.end! + 1) {
+        final nextEnd = item.end == null
+            ? null
+            : (item.end! > last.end! ? item.end! : last.end!);
+        merged[merged.length - 1] = (start: last.start, end: nextEnd);
+      } else {
+        merged.add(item);
+      }
+    }
+
+    final parts = <String>[
+      for (final r in merged)
+        if (r.end == null)
+          '${r.start}-'
+        else if (r.end == r.start)
+          '${r.start}'
+        else
+          '${r.start}-${r.end}',
+      ...extras,
+    ];
+    return parts.isEmpty ? null : parts.join(', ');
+  }
+
   /// Hidden until tapped when every version is marked as a spoiler.
   bool get spoiler => versions.every((v) => v.spoiler);
 

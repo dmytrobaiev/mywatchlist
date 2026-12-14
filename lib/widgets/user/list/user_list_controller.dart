@@ -316,7 +316,7 @@ class UserListTabController extends ChangeNotifier {
   /// of this tab according to its status.
   void applyChange(ListEntryView entry) {
     if (!_started) return;
-    final belongs = status == null || entry.status == status;
+    final belongs = status == null || entry.effectiveTabStatus == status;
     final index = _raw.indexWhere((e) => e.id == entry.id);
     if (index < 0 && !belongs) return;
     final next = [..._raw];
@@ -363,11 +363,13 @@ class UserListTabController extends ChangeNotifier {
             status: e.status!.malValue(isAnime: e.isAnime),
             score: e.score,
             progress: e.progress,
+            repeating: e.repeating,
           ),
     };
     if (page == null && !_hasMore) {
       _cache.replaceStatuses(values,
           statuses: status == null ? null : {status!.malValue(isAnime: category == 'anime')},
+          keepRepeating: status == ListEntryStatus.completed,
           category: category,
           tracker: adapter.tracker);
     } else {

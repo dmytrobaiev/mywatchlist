@@ -15,7 +15,6 @@ import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_view/photo_view.dart';
-import 'package:photo_view/photo_view_gallery.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// True when [url] is a valid `http` or `https` URL with a non-empty host.
@@ -46,6 +45,7 @@ void zoomInImage(
   String url, [
   bool showButtons = true,
   Object? heroTag,
+  ImageProvider? placeholderProvider,
 ]) {
   if (url.trim().isEmpty) return;
   unawaited(
@@ -56,6 +56,8 @@ void zoomInImage(
           urlList: [url],
           initialIndex: 0,
           heroTags: heroTag == null ? null : [heroTag],
+          placeholderProviders:
+              placeholderProvider == null ? null : [placeholderProvider],
           showButtons: showButtons,
         ),
       ),
@@ -68,6 +70,7 @@ void zoomInImageList(
   List<String> urlList, [
   int index = 0,
   List<Object?>? heroTags,
+  List<ImageProvider?>? placeholderProviders,
 ]) {
   if (urlList.isEmpty) return;
   final initialIndex = index.clamp(0, urlList.length - 1);
@@ -82,6 +85,7 @@ void zoomInImageList(
           urlList: urlList,
           initialIndex: initialIndex,
           heroTags: heroTags,
+          placeholderProviders: placeholderProviders,
           showButtons: true,
         ),
       ),
@@ -126,12 +130,14 @@ class _ImagePreviewViewer extends StatefulWidget {
   final List<String> urlList;
   final int initialIndex;
   final List<Object?>? heroTags;
+  final List<ImageProvider?>? placeholderProviders;
   final bool showButtons;
 
   const _ImagePreviewViewer({
     required this.urlList,
     required this.initialIndex,
     this.heroTags,
+    this.placeholderProviders,
     this.showButtons = true,
   });
 
@@ -143,6 +149,7 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer> {
   late final PageController _pageController;
   late int _index;
   bool _showChrome = true;
+  bool _zoomed = false;
 
   @override
   void initState() {
@@ -158,7 +165,12 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer> {
   }
 
   void _onPageChanged(int next) {
-    if (next != _index) setState(() => _index = next);
+    if (next != _index) {
+      setState(() {
+        _index = next;
+        _zoomed = false;
+      });
+    }
   }
 
   void _toggleChrome() => setState(() => _showChrome = !_showChrome);
@@ -207,34 +219,34 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: _toggleChrome,
-            child: PhotoViewGallery.builder(
-              pageController: _pageController,
-              scrollPhysics: urls.length > 1
-                  ? const BouncingScrollPhysics()
-                  : const NeverScrollableScrollPhysics(),
-              onPageChanged: _onPageChanged,
-              itemCount: urls.length,
-              backgroundDecoration: const BoxDecoration(color: Colors.black),
-              loadingBuilder: (context, event) => _imageLoader(event),
-              builder: (context, i) {
-                final url = urls[i];
-                final tag =
-                    widget.heroTags != null && i < widget.heroTags!.length
-                        ? widget.heroTags![i]
-                        : null;
-                return PhotoViewGalleryPageOptions(
-                  imageProvider: _viewerImage(context, url),
-                  heroAttributes:
-                      tag == null ? null : PhotoViewHeroAttributes(tag: tag),
-                  initialScale: PhotoViewComputedScale.contained,
-                  minScale: PhotoViewComputedScale.contained,
-                  maxScale: PhotoViewComputedScale.covered * 3.0,
-                );
-              },
-            ),
+          PageView.builder(
+            controller: _pageController,
+            physics: urls.length > 1 && !_zoomed
+                ? const BouncingScrollPhysics()
+                : const NeverScrollableScrollPhysics(),
+            onPageChanged: _onPageChanged,
+            itemCount: urls.length,
+            itemBuilder: (context, i) {
+              final url = urls[i];
+              final tag = widget.heroTags != null && i < widget.heroTags!.length
+                  ? widget.heroTags![i]
+                  : null;
+              final placeholder = widget.placeholderProviders != null &&
+                      i < widget.placeholderProviders!.length
+                  ? widget.placeholderProviders![i]
+                  : null;
+              return _ZoomablePreviewPage(
+                url: url,
+                heroTag: tag,
+                placeholderProvider: placeholder,
+                onTap: _toggleChrome,
+                onZoomChanged: (zoomed) {
+                  if (i == _index && zoomed != _zoomed) {
+                    setState(() => _zoomed = zoomed);
+                  }
+                },
+              );
+            },
           ),
           Positioned(
             top: 0,
@@ -493,4 +505,200 @@ Center _imageLoader(ImageChunkEvent? event) {
       ),
     ),
   );
+}
+
+/// One page of [_ImagePreviewViewer]:
+/// - Portrait images (`height > width`) open at `0.82` contained scale so they
+///   leave clean breathing room on the left & right edges, while horizontal
+///   images (`width >= height`, e.g. 16:9, 4:3) span edge-to-edge (`1.0`).
+/// - Mounts a frame-1 `Hero` using the already-warm [placeholderProvider] when
+///   the full-res decode isn't in `ImageCache` yet, avoiding first-tap Hero
+///   failures, then swaps to `PhotoView` after the route transition settles.
+class _ZoomablePreviewPage extends StatefulWidget {
+  final String url;
+  final Object? heroTag;
+  final ImageProvider? placeholderProvider;
+  final VoidCallback onTap;
+  final ValueChanged<bool> onZoomChanged;
+
+  const _ZoomablePreviewPage({
+    required this.url,
+    required this.heroTag,
+    required this.placeholderProvider,
+    required this.onTap,
+    required this.onZoomChanged,
+  });
+
+  @override
+  State<_ZoomablePreviewPage> createState() => _ZoomablePreviewPageState();
+}
+
+class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
+  static const double _portraitScale = 0.82;
+
+  ImageProvider? _fullProvider;
+  ImageStream? _fullStream;
+  ImageStreamListener? _fullListener;
+  ImageStream? _placeholderStream;
+  ImageStreamListener? _placeholderListener;
+
+  bool _fullReady = false;
+  bool _routeSettled = false;
+  bool _resolvedFullSync = false;
+  double? _aspectRatio; // width / height
+  Animation<double>? _routeAnimation;
+
+  bool get _isPortrait => (_aspectRatio ?? 1.0) < 0.99;
+
+  bool get _showPhotoView => _resolvedFullSync || (_fullReady && _routeSettled);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _attachRouteAnimation();
+    _resolveImages();
+  }
+
+  void _attachRouteAnimation() {
+    final anim = ModalRoute.of(context)?.animation;
+    if (anim == _routeAnimation) return;
+    _routeAnimation?.removeStatusListener(_onRouteStatus);
+    _routeAnimation = anim;
+    if (anim == null || anim.status == AnimationStatus.completed) {
+      _routeSettled = true;
+    } else {
+      anim.addStatusListener(_onRouteStatus);
+    }
+  }
+
+  void _onRouteStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && !_routeSettled && mounted) {
+      setState(() => _routeSettled = true);
+    }
+  }
+
+  void _resolveImages() {
+    final config = createLocalImageConfiguration(context);
+
+    // Resolve warm thumbnail first so aspect ratio is known synchronously on frame 1.
+    final placeholder = widget.placeholderProvider;
+    if (placeholder != null && _placeholderStream == null) {
+      final stream = placeholder.resolve(config);
+      _placeholderStream = stream;
+      _placeholderListener = ImageStreamListener(
+        (info, sync) {
+          final w = info.image.width;
+          final h = info.image.height;
+          if (w > 0 && h > 0) {
+            final ratio = w / h;
+            if (sync) {
+              _aspectRatio ??= ratio;
+            } else if (mounted && _aspectRatio == null) {
+              setState(() => _aspectRatio = ratio);
+            }
+          }
+        },
+        onError: (_, __) {},
+      );
+      stream.addListener(_placeholderListener!);
+    }
+
+    final nextFull = _viewerImage(context, widget.url);
+    if (nextFull == _fullProvider) return;
+    _detachFullStream();
+    _fullProvider = nextFull;
+    final stream = nextFull.resolve(config);
+    _fullStream = stream;
+    _fullListener = ImageStreamListener(
+      (info, sync) {
+        final w = info.image.width;
+        final h = info.image.height;
+        final ratio = (w > 0 && h > 0) ? w / h : null;
+        if (sync) {
+          _fullReady = true;
+          _resolvedFullSync = true;
+          if (ratio != null) _aspectRatio = ratio;
+        } else if (mounted) {
+          setState(() {
+            _fullReady = true;
+            if (ratio != null) _aspectRatio = ratio;
+          });
+        }
+      },
+      onError: (_, __) {},
+    );
+    stream.addListener(_fullListener!);
+  }
+
+  void _detachFullStream() {
+    if (_fullStream != null && _fullListener != null) {
+      _fullStream!.removeListener(_fullListener!);
+    }
+    _fullStream = null;
+    _fullListener = null;
+  }
+
+  @override
+  void dispose() {
+    _routeAnimation?.removeStatusListener(_onRouteStatus);
+    _detachFullStream();
+    if (_placeholderStream != null && _placeholderListener != null) {
+      _placeholderStream!.removeListener(_placeholderListener!);
+    }
+    super.dispose();
+  }
+
+  Widget _buildHeroPlaceholder() {
+    final placeholder = widget.placeholderProvider;
+    if (placeholder == null) return _imageLoader(null);
+    final factor = _isPortrait ? _portraitScale : 1.0;
+    Widget image = Image(
+      image: placeholder,
+      fit: BoxFit.contain,
+      gaplessPlayback: true,
+    );
+    if (widget.heroTag != null) {
+      image = Hero(tag: widget.heroTag!, child: image);
+    }
+    if (_aspectRatio != null && _aspectRatio! > 0) {
+      image = AspectRatio(aspectRatio: _aspectRatio!, child: image);
+    }
+    return Center(
+      child: FractionallySizedBox(
+        widthFactor: factor,
+        heightFactor: factor,
+        child: Center(child: image),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final portrait = _isPortrait;
+    final baseScale = portrait
+        ? PhotoViewComputedScale.contained * _portraitScale
+        : PhotoViewComputedScale.contained;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: widget.onTap,
+      child: _showPhotoView && _fullProvider != null
+          ? PhotoView(
+              key: ValueKey('pv-${widget.url}-$portrait'),
+              imageProvider: _fullProvider!,
+              heroAttributes: widget.heroTag == null
+                  ? null
+                  : PhotoViewHeroAttributes(tag: widget.heroTag!),
+              backgroundDecoration: const BoxDecoration(color: Colors.transparent),
+              initialScale: baseScale,
+              minScale: baseScale,
+              maxScale: PhotoViewComputedScale.covered * 3.0,
+              scaleStateChangedCallback: (state) {
+                widget.onZoomChanged(state != PhotoViewScaleState.initial);
+              },
+              loadingBuilder: (_, event) => _buildHeroPlaceholder(),
+            )
+          : _buildHeroPlaceholder(),
+    );
+  }
 }

@@ -144,7 +144,7 @@ class ListSession {
       final parts = e.key.split('|');
       if (parts.length < 4) continue;
       final tab = parts[3];
-      final belongs = !removed && (tab == 'all' || tab == entry.status?.name);
+      final belongs = !removed && (tab == 'all' || tab == entry.effectiveTabStatus?.name);
       final s = e.value;
       final index = s.entries.indexWhere((x) => x.id == entry.id);
       if (index < 0 && !belongs) continue;

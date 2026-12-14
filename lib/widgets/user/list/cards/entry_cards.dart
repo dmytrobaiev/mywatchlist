@@ -721,7 +721,7 @@ class GridCardBar extends StatelessWidget {
     const radius = BorderRadius.vertical(bottom: Radius.circular(gridCardRadius));
     final status = entry.status;
     final look = ListEntryLookScope.of(context);
-    final role = status?.colors(context);
+    final role = entry.effectiveStatusColors(context);
     final chipForeground = role?.onContainer ?? scheme.onSurface;
     return SizedBox(
       height: gridCardBarHeight,
@@ -762,14 +762,21 @@ class GridCardBar extends StatelessWidget {
                     children: [
                       if (status != null) ...[
                         Text(
-                          look.statusShortLabel(status, isAnime: entry.isAnime),
+                          entry.repeating
+                              ? (entry.isAnime ? 'RW' : 'RR')
+                              : look.statusShortLabel(status, isAnime: entry.isAnime),
                           maxLines: 1,
                           style: TextStyle(
                               fontSize: 12, height: 1.2, fontWeight: FontWeight.w600, color: chipForeground),
                         ),
                         const SizedBox(width: 5),
                       ],
-                      if (onEdit != null) Icon(listStatusIcon(status), size: 16, color: chipForeground),
+                      if (onEdit != null)
+                        Icon(
+                          listStatusIcon(status, repeating: entry.repeating),
+                          size: 16,
+                          color: chipForeground,
+                        ),
                     ],
                   ),
                 ),
@@ -794,7 +801,7 @@ class GridEditButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (onEdit == null && entry.status == null) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
-    final role = entry.status?.colors(context);
+    final role = entry.effectiveStatusColors(context);
     final background = role?.container ?? scheme.surfaceContainerHighest;
     final foreground = role?.onContainer ?? scheme.onSurface;
     final status = entry.status;
@@ -809,7 +816,11 @@ class GridEditButton extends StatelessWidget {
       bottomEnd: Radius.circular(gridCardRadius),
     );
     final icon = Center(
-      child: Icon(listStatusIcon(status), size: 16, color: foreground),
+      child: Icon(
+        listStatusIcon(status, repeating: entry.repeating),
+        size: 16,
+        color: foreground,
+      ),
     );
     return Semantics(
       button: onEdit != null,

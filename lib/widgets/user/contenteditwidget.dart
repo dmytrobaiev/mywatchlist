@@ -116,6 +116,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   final TextEditingController _commentsController = TextEditingController();
   final FocusNode _commentsFocus = FocusNode();
   final GlobalKey _commentsFieldKey = GlobalKey();
+  final ScrollController _bodyScrollController = ScrollController();
 
   /// Last change of the MyAnimeList entry (`my_list_status.updated_at`, then
   /// the time of this sheet's last write); null when unknown.
@@ -216,6 +217,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     _volumesController.dispose();
     _scoreController.dispose();
     _repeatController.dispose();
+    _bodyScrollController.dispose();
     super.dispose();
   }
 
@@ -362,7 +364,11 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       autoDates: _prefs.general.autoAddStartEndDate,
       now: _now,
     );
-    _updateDraft(applyEntryPatch(draft, patch));
+    var next = applyEntryPatch(draft, patch);
+    if (status != 'completed' && next.isRepeating) {
+      next = next.copyWith(isRepeating: false);
+    }
+    _updateDraft(next);
   }
 
   void _changeProgress(int value) {
@@ -711,6 +717,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     return EditSwipeArea(
       key: const ValueKey('edit-form'),
       expanded: _advanced,
+      scrollController: _bodyScrollController,
       onSwipe: _onSwipe,
       child: _editorColumn(content, draft),
     );
@@ -779,20 +786,22 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   Widget _editorColumn(EditableContent content, ListEntry draft) {
     final busy = _saving || _deleting;
-    return Column(
+    final bodyContent = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _handle(),
-        _headerBar(),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               FieldCaption(
                 S.current.Status,
-                action: StatusBadge(status: draft.status),
+                action: StatusBadge(
+                  status: draft.status,
+                  isRepeating: draft.isRepeating,
+                  isAnime: _isAnime,
+                ),
               ),
               const SizedBox(height: 6),
               StatusIconRow(
@@ -820,6 +829,36 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         ),
         _bottomBar(),
       ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bounded = constraints.hasBoundedHeight;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _handle(),
+            _headerBar(),
+            Divider(
+              height: 1,
+              color: Theme.of(context)
+                  .colorScheme
+                  .outlineVariant
+                  .withValues(alpha: 0.35),
+            ),
+            if (bounded)
+              Flexible(
+                child: SingleChildScrollView(
+                  controller: _bodyScrollController,
+                  child: bodyContent,
+                ),
+              )
+            else
+              bodyContent,
+          ],
+        );
+      },
     );
   }
 
@@ -977,15 +1016,17 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Divider(height: 1),
-          EditSection(
-            title: _isAnime
-                ? S.current.Edit_Rewatch_Section
-                : S.current.Edit_Reread_Section,
-            icon: Icons.replay,
-            open: _repeatOpen,
-            onToggle: () => setState(() => _repeatOpen = !_repeatOpen),
-            child: _repeatEditor(draft, busy),
-          ),
+          if (draft.status == 'completed')
+            EditSection(
+              key: const ValueKey('edit-rewatch-section'),
+              title: _isAnime
+                  ? S.current.Edit_Rewatch_Section
+                  : S.current.Edit_Reread_Section,
+              icon: Icons.replay,
+              open: _repeatOpen,
+              onToggle: () => setState(() => _repeatOpen = !_repeatOpen),
+              child: _repeatEditor(draft, busy),
+            ),
           EditSection(
             title: S.current.Dates_Priority,
             icon: Icons.event_note_outlined,
@@ -1026,44 +1067,62 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     final scheme = theme.colorScheme;
     final fill = editControlFill(scheme);
     final border = editControlBorder(scheme);
+    final currentValue = draft.repeatValue.clamp(0, 5);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          decoration: ShapeDecoration(
-            color: fill,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: border,
-            ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _isAnime
-                      ? S.current.Edit_Rewatching
-                      : S.current.Edit_Rereading,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
+        // Reference-style pill toggle row ("Show sub-issues" style).
+        Material(
+          color: fill,
+          shape: StadiumBorder(side: border),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: busy
+                ? null
+                : () => _updateDraft(
+                      draft.copyWith(isRepeating: !draft.isRepeating),
+                      syncControllers: false,
+                    ),
+            child: SizedBox(
+              height: 54,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 12, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _isAnime
+                            ? S.current.Edit_Rewatching
+                            : S.current.Edit_Rereading,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    Switch(
+                      value: draft.isRepeating,
+                      activeThumbColor: Colors.white,
+                      activeTrackColor: scheme.primary,
+                      inactiveThumbColor: Colors.white,
+                      inactiveTrackColor:
+                          scheme.onSurfaceVariant.withValues(alpha: 0.28),
+                      trackOutlineColor:
+                          const WidgetStatePropertyAll(Colors.transparent),
+                      onChanged: busy
+                          ? null
+                          : (v) => _updateDraft(
+                                draft.copyWith(isRepeating: v),
+                                syncControllers: false,
+                              ),
+                    ),
+                  ],
                 ),
               ),
-              Switch(
-                value: draft.isRepeating,
-                onChanged: busy
-                    ? null
-                    : (v) => _updateDraft(
-                          draft.copyWith(isRepeating: v),
-                          syncControllers: false,
-                        ),
-              ),
-            ],
+            ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         FieldCaption(
           _isAnime
               ? S.current.Edit_Times_Rewatched
@@ -1079,50 +1138,97 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           onLiveChanged: (v) => _changeTimesRepeated(v, fromTyping: true),
           onChanged: (v) => _changeTimesRepeated(v),
         ),
-        const SizedBox(height: 12),
-        FieldCaption(
-          _isAnime
-              ? S.current.Edit_Rewatch_Value
-              : S.current.Edit_Reread_Value,
-        ),
-        const SizedBox(height: 4),
-        Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: ShapeDecoration(
-            color: fill,
-            shape: StadiumBorder(side: border),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<int>(
-              value: draft.repeatValue.clamp(0, 5),
-              isExpanded: true,
-              borderRadius: BorderRadius.circular(18),
-              icon: Icon(
-                Icons.keyboard_arrow_down_rounded,
-                color: scheme.onSurfaceVariant,
-              ),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurface,
-                fontWeight: FontWeight.w500,
-              ),
-              items: [
-                for (var i = 0; i <= 5; i++)
-                  DropdownMenuItem(
-                    value: i,
-                    child: Text(repeatValueLabel(i)),
+        const SizedBox(height: 14),
+        // Reference-style single-row dropdown pill ("Maximum title length   1 line ↕").
+        Material(
+          color: fill,
+          shape: StadiumBorder(side: border),
+          clipBehavior: Clip.antiAlias,
+          child: PopupMenuButton<int>(
+            key: const ValueKey('edit-repeat-value'),
+            enabled: !busy,
+            initialValue: currentValue,
+            position: PopupMenuPosition.under,
+            offset: const Offset(0, 6),
+            elevation: 8,
+            color: theme.brightness == Brightness.dark
+                ? scheme.surfaceContainerHighest
+                : scheme.surfaceContainerLowest,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            onSelected: (v) {
+              if (v != draft.repeatValue) {
+                _updateDraft(
+                  draft.copyWith(repeatValue: v),
+                  syncControllers: false,
+                );
+              }
+            },
+            itemBuilder: (_) => [
+              for (var i = 0; i <= 5; i++)
+                PopupMenuItem<int>(
+                  value: i,
+                  height: 46,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          repeatValueLabel(i),
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: i == currentValue
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: i == currentValue
+                                ? scheme.primary
+                                : scheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      if (i == currentValue)
+                        Icon(
+                          Icons.check_rounded,
+                          size: 18,
+                          color: scheme.primary,
+                        ),
+                    ],
                   ),
-              ],
-              onChanged: busy
-                  ? null
-                  : (v) {
-                      if (v != null && v != draft.repeatValue) {
-                        _updateDraft(
-                          draft.copyWith(repeatValue: v),
-                          syncControllers: false,
-                        );
-                      }
-                    },
+                ),
+            ],
+            child: SizedBox(
+              height: 54,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 16, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _isAnime
+                            ? S.current.Edit_Rewatch_Value
+                            : S.current.Edit_Reread_Value,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      repeatValueLabel(currentValue),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.unfold_more_rounded,
+                      size: 18,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

@@ -30,12 +30,18 @@ class DetailSectionFrame extends StatelessWidget {
                 left: _pad + 10, top: 25, right: _pad + 10),
             child: Row(
               children: [
-                text(section.title, fontSize: 22),
+                Expanded(
+                  child: text(
+                    section.title,
+                    fontSize: 22,
+                    textOverflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 if (onViewAll != null || trailing != null) ...[
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   if (trailing != null && onViewAll != null) ...[
                     trailing,
-                    const SizedBox(width: 15),
+                    const SizedBox(width: 12),
                   ],
                   // Without an arrow, the trailing buttons take its place at the end of the row.
                   if (trailing != null && onViewAll == null)

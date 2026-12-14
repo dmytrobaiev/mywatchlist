@@ -151,6 +151,22 @@ void main() {
       expect(const MetaThemeVersion(version: 1, video: 'v.webm').listenUrl, 'v.webm');
     });
 
+    test('merges episode ranges across all versions of a song', () {
+      final multi = const MetaTheme(
+        slug: 'OP1',
+        type: 'OP',
+        versions: [
+          MetaThemeVersion(version: 1, episodes: '1-7', video: 'v1.webm'),
+          MetaThemeVersion(version: 2, episodes: '8', video: 'v2.webm'),
+          MetaThemeVersion(version: 3, episodes: '9-', video: 'v3.webm'),
+        ],
+      );
+      expect(multi.episodes, '1-');
+      expect(MetaTheme.mergeEpisodeRanges(['1-6', '7-12']), '1-12');
+      expect(MetaTheme.mergeEpisodeRanges(['1-3', '5', '6-10']), '1-3, 5-10');
+      expect(MetaTheme.mergeEpisodeRanges(['1', '12']), '1, 12');
+    });
+
     test('asks /themes once; a failure is not kept', () async {
       var calls = 0;
       MetaApi.client = () => MockClient((r) async {

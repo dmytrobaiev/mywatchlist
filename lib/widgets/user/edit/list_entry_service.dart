@@ -143,7 +143,12 @@ class MalListEntryService implements ListEntryService {
     if (entry.status.isNotEmpty) {
       statusCache.put(
         id,
-        CachedListStatus(status: entry.status, score: entry.score, progress: entry.progress),
+        CachedListStatus(
+          status: entry.status,
+          score: entry.score,
+          progress: entry.progress,
+          repeating: entry.isRepeating,
+        ),
         category: isAnime ? 'anime' : 'manga',
       );
     }
