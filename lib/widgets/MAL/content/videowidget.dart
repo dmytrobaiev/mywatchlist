@@ -982,25 +982,35 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
         padding: EdgeInsets.fromLTRB(leftPad, 10, rightPad, bottomPad),
         child: Row(
           children: [
-            IconButton(
-              tooltip: _isEnded
-                  ? S.current.Video_Replay
-                  : (_isPlaying ? S.current.Ath_Pause : S.current.Ath_Play),
-              color: Colors.white,
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints:
-                  const BoxConstraints.tightFor(width: 34, height: 34),
-              icon: _isEnded
-                  ? const Icon(Icons.replay_rounded, size: 22)
-                  : AnimatedIcon(
-                      icon: AnimatedIcons.play_pause,
-                      progress: _playPauseAnim,
-                      size: 24,
-                    ),
-              onPressed: _isEnded ? _replay : _togglePlayPause,
-            ),
-            const SizedBox(width: 6),
+            if (isFullScreen)
+              FixedWidthTimestamp(
+                text: VideoPlayerOverlayMath.formatTimestamp(
+                  Duration(seconds: currentSeconds.floor()),
+                ),
+                template: template,
+                style: timeStyle,
+                alignment: Alignment.centerRight,
+              )
+            else
+              IconButton(
+                tooltip: _isEnded
+                    ? S.current.Video_Replay
+                    : (_isPlaying ? S.current.Ath_Pause : S.current.Ath_Play),
+                color: Colors.white,
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints:
+                    const BoxConstraints.tightFor(width: 34, height: 34),
+                icon: _isEnded
+                    ? const Icon(Icons.replay_rounded, size: 22)
+                    : AnimatedIcon(
+                        icon: AnimatedIcons.play_pause,
+                        progress: _playPauseAnim,
+                        size: 24,
+                      ),
+                onPressed: _isEnded ? _replay : _togglePlayPause,
+              ),
+            SizedBox(width: isFullScreen ? 8 : 6),
             Expanded(
               child: MinimalSeekBar(
                 played: playedFraction,
@@ -1052,10 +1062,14 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
             const SizedBox(width: 8),
             FixedWidthTimestamp(
               text: VideoPlayerOverlayMath.formatTimestamp(
-                Duration(seconds: currentSeconds.floor()),
+                isFullScreen
+                    ? Duration(milliseconds: (_durationSeconds * 1000).round())
+                    : Duration(seconds: currentSeconds.floor()),
               ),
               template: template,
-              style: timeStyle,
+              style: isFullScreen
+                  ? timeStyle.copyWith(color: Colors.white70)
+                  : timeStyle,
               alignment: Alignment.centerLeft,
             ),
             const SizedBox(width: 2),
@@ -1161,6 +1175,47 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
                     ),
                   ),
                 ),
+                if (isFullScreen && !_isBuffering)
+                  Center(
+                    child: Material(
+                      color: Colors.black45,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _isEnded ? _replay : _togglePlayPause,
+                        child: _isEnded
+                            ? Tooltip(
+                                message: S.current.Video_Replay,
+                                child: const SizedBox.square(
+                                  dimension: 52,
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.replay_rounded,
+                                      color: Colors.white,
+                                      size: 32,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : Tooltip(
+                                message: _isPlaying
+                                    ? S.current.Ath_Pause
+                                    : S.current.Ath_Play,
+                                child: SizedBox.square(
+                                  dimension: 52,
+                                  child: Center(
+                                    child: AnimatedIcon(
+                                      icon: AnimatedIcons.play_pause,
+                                      progress: _playPauseAnim,
+                                      color: Colors.white,
+                                      size: 34,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
                 Positioned(
                   left: 0,
                   right: 0,

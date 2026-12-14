@@ -64,7 +64,10 @@ class DetailCoverCard extends StatelessWidget {
         ],
       ),
     );
-    return Hero(tag: effectiveHeroTag, child: card);
+    return Hero(
+      tag: effectiveHeroTag,
+      child: Material(type: MaterialType.transparency, child: card),
+    );
   }
 }
 

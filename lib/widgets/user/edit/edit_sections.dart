@@ -129,8 +129,8 @@ class DateField extends StatelessWidget {
       children: [
         FieldCaption(label),
         Material(
-          color: scheme.surfaceContainerHigh,
-          shape: const StadiumBorder(),
+          color: editControlFill(scheme),
+          shape: StadiumBorder(side: editControlBorder(scheme)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: busy ? null : () => _pick(context),

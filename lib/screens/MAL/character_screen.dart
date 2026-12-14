@@ -469,7 +469,6 @@ class CharacterScreen extends StatefulWidget {
 class _CharacterScreenState extends State<CharacterScreen> {
   _Profile? _profile;
   bool _failed = false;
-  int _tab = 0;
   _VoiceSort _sort = _VoiceSort.recent;
   List<_Entry> _voices = const [];
   final ValueNotifier<List<String>> _pictures = ValueNotifier(const []);
@@ -804,34 +803,41 @@ class _CharacterScreenState extends State<CharacterScreen> {
           heroPrefix: 'char-${widget.id}',
         ),
       ),
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: SegmentedButton<int>(
-            showSelectedIcon: false,
-            segments: [
-              ButtonSegment(value: 0, label: Text(S.current.Fch_About)),
-              ButtonSegment(value: 1, label: Text(S.current.Fch_Details)),
-            ],
-            selected: {_tab},
-            onSelectionChanged: (s) => setState(() => _tab = s.first),
-          ),
-        ),
-      ),
-      if (_tab == 0) ..._aboutSlivers(profile) else ..._detailSlivers(profile),
+      ..._aboutSlivers(profile),
+      ..._detailSlivers(profile),
     ];
   }
 
   List<Widget> _personSlivers(_Profile profile) {
+    final website = profile.websiteUrl;
     final slivers = <Widget>[
       SliverToBoxAdapter(
-        child: _PersonHeader(
+        child: _Header(
           profile: profile,
           pictures: _pictures,
           nameKey: _headerNameKey,
           heroPrefix: 'person-${widget.id}',
         ),
       ),
+      if (website != null && website.isNotEmpty)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ActionChip(
+                avatar: const Icon(Icons.language_rounded, size: 18),
+                label: Text(
+                  Uri.tryParse(website)?.host.replaceFirst('www.', '') ??
+                      website,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onPressed: () => openLink(context, website),
+              ),
+            ),
+          ),
+        ),
       if (profile.about.isNotEmpty)
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
@@ -926,7 +932,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
           ),
         ),
       SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
         sliver: SliverToBoxAdapter(
           child: profile.about.isEmpty
               ? Text(
@@ -935,10 +941,23 @@ class _CharacterScreenState extends State<CharacterScreen> {
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 )
-              : TranslatorWidget(
-                  content: encodedForTranslation,
-                  reversed: true,
-                  builder: (context, text) => _AboutContent(text: text, style: style),
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Biography',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const SizedBox(height: 10),
+                    TranslatorWidget(
+                      content: encodedForTranslation,
+                      reversed: true,
+                      builder: (context, text) =>
+                          _AboutContent(text: text, style: style),
+                    ),
+                  ],
                 ),
         ),
       ),
@@ -1110,7 +1129,9 @@ class _Header extends StatelessWidget {
                 profile.name,
                 key: nameKey,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.headlineSmall,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               if (profile.alternateName.isNotEmpty) ...[
                 const SizedBox(height: 4),
@@ -1123,16 +1144,32 @@ class _Header extends StatelessWidget {
               ],
               if (profile.favorites != null) ...[
                 const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.favorite, size: 20, color: scheme.error),
-                    const SizedBox(width: 8),
-                    Text(
-                      S.current.Fch_Favorites(profile.favorites!),
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ],
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.favorite_border_rounded,
+                        size: 16,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        NumberFormat.decimalPattern().format(profile.favorites!),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ],
@@ -1741,241 +1778,9 @@ class _LinkifiedAboutTextState extends State<_LinkifiedAboutText> {
 // Redesigned Person (VA / Staff) widgets
 // =============================================================================
 
-/// Reference-style person header: rounded rectangular portrait carousel with
-/// pagination dots on the left, name + favorites pill (and optional website)
-/// on the right.
-class _PersonHeader extends StatefulWidget {
-  final _Profile profile;
-  final ValueNotifier<List<String>> pictures;
-  final GlobalKey? nameKey;
-  final String heroPrefix;
-
-  const _PersonHeader({
-    required this.profile,
-    required this.pictures,
-    this.nameKey,
-    required this.heroPrefix,
-  });
-
-  @override
-  State<_PersonHeader> createState() => _PersonHeaderState();
-}
-
-class _PersonHeaderState extends State<_PersonHeader> {
-  final PageController _controller = PageController();
-  int _index = 0;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final profile = widget.profile;
-    final website = profile.websiteUrl;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ValueListenableBuilder<List<String>>(
-            valueListenable: widget.pictures,
-            builder: (context, pictures, _) {
-              final count = pictures.length;
-              final active = count > 0 ? _index.clamp(0, count - 1) : 0;
-              final heroTags = [
-                for (var i = 0; i < count; i++) '${widget.heroPrefix}-$i',
-              ];
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 132,
-                    height: 184,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: count == 0
-                          ? ColoredBox(
-                              color: scheme.surfaceContainerHigh,
-                              child: Icon(
-                                Icons.person_rounded,
-                                size: 54,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            )
-                          : PageView.builder(
-                              controller: _controller,
-                              itemCount: count,
-                              onPageChanged: (i) {
-                                if (mounted) setState(() => _index = i);
-                              },
-                              itemBuilder: (context, i) => GestureDetector(
-                                onTap: () => zoomInImageList(
-                                  context,
-                                  pictures,
-                                  i,
-                                  heroTags,
-                                ),
-                                child: Hero(
-                                  tag: heroTags[i],
-                                  child: AppImage(
-                                    url: pictures[i],
-                                    width: 132,
-                                    height: 184,
-                                    fit: BoxFit.cover,
-                                    alignment: Alignment.topCenter,
-                                    placeholderColor:
-                                        scheme.surfaceContainerHighest,
-                                    errorWidget: (_) => ColoredBox(
-                                      color: scheme.surfaceContainerHigh,
-                                      child: Icon(
-                                        Icons.person_rounded,
-                                        size: 54,
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                    ),
-                  ),
-                  if (count > 1) ...[
-                    const SizedBox(height: 10),
-                    _CarouselDots(count: count, activeIndex: active),
-                  ],
-                ],
-              );
-            },
-          ),
-          const SizedBox(width: 18),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    profile.name,
-                    key: widget.nameKey,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      height: 1.2,
-                    ),
-                  ),
-                  if (profile.alternateName.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      profile.alternateName,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                  if (profile.favorites != null) ...[
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.favorite_border_rounded,
-                            size: 16,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            NumberFormat.decimalPattern()
-                                .format(profile.favorites!),
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (website != null && website.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    ActionChip(
-                      avatar: const Icon(Icons.language_rounded, size: 16),
-                      visualDensity: VisualDensity.compact,
-                      label: Text(
-                        Uri.tryParse(website)?.host.replaceFirst('www.', '') ??
-                            website,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onPressed: () => openLink(context, website),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CarouselDots extends StatelessWidget {
-  final int count;
-  final int activeIndex;
-
-  const _CarouselDots({required this.count, required this.activeIndex});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final visible = count.clamp(0, 9);
-    final selected = visible < count
-        ? ((activeIndex / (count - 1)) * (visible - 1)).round()
-        : activeIndex;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: ShapeDecoration(
-        color: scheme.surfaceContainerHigh,
-        shape: const StadiumBorder(),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < visible; i++) ...[
-            if (i > 0) const SizedBox(width: 6),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: i == selected ? 6 : 5,
-              height: i == selected ? 6 : 5,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: i == selected
-                    ? scheme.onSurface
-                    : scheme.onSurfaceVariant.withValues(alpha: 0.35),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 /// Collapsible Biography block (collapsed by default to 4 lines with
-/// "Show more" / "Show less").
+/// "Show more" / "Show less"). Links are parsed cleanly before truncation so
+/// cut-off markdown hrefs never show raw syntax.
 class _PersonBiography extends StatefulWidget {
   final String about;
 
@@ -1999,10 +1804,14 @@ class _PersonBiographyState extends State<_PersonBiography> {
     final plainPreview = widget.about
         .replaceAll(RegExp(r'\[/?Spoiler\]', caseSensitive: false), '')
         .trim();
+    final previewTokens = parseAboutLinks(plainPreview);
+    final previewPlainText =
+        previewTokens.map((t) => t.text).join();
     final encodedForTranslation = widget.about
         .replaceAll(RegExp(r'\[Spoiler\]', caseSensitive: false), '<<<S>>>')
         .replaceAll(RegExp(r'\[/Spoiler\]', caseSensitive: false), '<<<E>>>');
-    final isLong = plainPreview.length > 160 || plainPreview.contains('\n');
+    final isLong =
+        previewPlainText.length > 160 || previewPlainText.contains('\n');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2020,11 +1829,25 @@ class _PersonBiographyState extends State<_PersonBiography> {
           crossFadeState: _expanded || !isLong
               ? CrossFadeState.showSecond
               : CrossFadeState.showFirst,
-          firstChild: Text(
-            plainPreview,
+          firstChild: Text.rich(
+            TextSpan(
+              style: bodyStyle,
+              children: [
+                for (final token in previewTokens)
+                  TextSpan(
+                    text: token.text,
+                    style: token.url != null
+                        ? bodyStyle?.copyWith(
+                            color: scheme.primary,
+                            decoration: TextDecoration.underline,
+                            decorationColor: scheme.primary,
+                          )
+                        : null,
+                  ),
+              ],
+            ),
             maxLines: 4,
             overflow: TextOverflow.ellipsis,
-            style: bodyStyle,
           ),
           secondChild: TranslatorWidget(
             content: encodedForTranslation,

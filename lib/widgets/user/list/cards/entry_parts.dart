@@ -636,6 +636,19 @@ double? progressRatio(ListEntryView e) {
 
 /// Next episode of an airing anime: "Ep. 8 · Sat 23:30 · in 2 d 4 h",
 /// or "Sat 23:30 · in 2 d 4 h" when [includeEpisode] is false.
+/// Compact relative countdown only (`in 5d 18h`, `in 4h 12m`, `in 25m`), or
+/// null when [e] has no upcoming episode.
+String? airingCountdownText(ListEntryView e, DateTime now) {
+  final next = e.upcomingAiring(now);
+  if (next == null) return null;
+  final wait = next.difference(now.toUtc());
+  return wait.inDays > 0
+      ? S.current.UserList_In_Days_Hours(wait.inDays, wait.inHours % 24)
+      : wait.inHours > 0
+          ? S.current.UserList_In_Hours_Minutes(wait.inHours, wait.inMinutes % 60)
+          : S.current.UserList_In_Minutes(wait.inMinutes < 1 ? 1 : wait.inMinutes);
+}
+
 String? airingText(
   ListEntryView e,
   DateTime now,
@@ -647,12 +660,7 @@ String? airingText(
   final shown = _inTimezone(next, now);
   final when = DateFormat('E HH:mm', locale).format(shown);
   final released = e.releasedCount(now);
-  final wait = next.difference(now.toUtc());
-  final countdown = wait.inDays > 0
-      ? S.current.UserList_In_Days_Hours(wait.inDays, wait.inHours % 24)
-      : wait.inHours > 0
-          ? S.current.UserList_In_Hours_Minutes(wait.inHours, wait.inMinutes % 60)
-          : S.current.UserList_In_Minutes(wait.inMinutes < 1 ? 1 : wait.inMinutes);
+  final countdown = airingCountdownText(e, now)!;
   final episode = released == null ? null : released + 1;
   final head = includeEpisode && episode != null && (e.total <= 0 || episode <= e.total)
       ? '${S.current.UserList_Episode_Short(episode)} · '

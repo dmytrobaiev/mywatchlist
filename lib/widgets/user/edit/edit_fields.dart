@@ -47,6 +47,17 @@ class FieldCaption extends StatelessWidget {
   }
 }
 
+/// Elevated control surface with crisp contrast against modal bottom sheets
+/// in both Light and Dark/OLED themes.
+Color editControlFill(ColorScheme scheme) => Color.alphaBlend(
+      scheme.onSurface.withValues(alpha: 0.08),
+      scheme.surfaceContainerHighest,
+    );
+
+/// Subtle border separating Quick Edit pill/circle controls from the sheet.
+BorderSide editControlBorder(ColorScheme scheme) =>
+    BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.35));
+
 /// Coloured stadium pill showing the current status name in its status system colour.
 class StatusBadge extends StatelessWidget {
   final String? status;
@@ -88,8 +99,10 @@ class ScoreBadge extends StatelessWidget {
       decoration: ShapeDecoration(
         color: scored
             ? color.withValues(alpha: 0.18)
-            : scheme.surfaceContainerHigh,
-        shape: const StadiumBorder(),
+            : editControlFill(scheme),
+        shape: StadiumBorder(
+          side: scored ? BorderSide.none : editControlBorder(scheme),
+        ),
       ),
       child: Text(
         scoreLabel(score),
@@ -122,22 +135,24 @@ class StatusIconRow extends StatelessWidget {
       ? const [
           'watching',
           'completed',
-          'plan_to_watch',
           'on_hold',
           'dropped',
+          'plan_to_watch',
         ]
       : const [
           'reading',
           'completed',
-          'plan_to_read',
           'on_hold',
           'dropped',
+          'plan_to_read',
         ];
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final statuses = _orderedStatuses;
+    final inactiveBg = editControlFill(scheme);
+    final inactiveBorder = editControlBorder(scheme);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -147,7 +162,8 @@ class StatusIconRow extends StatelessWidget {
             selected: value == status,
             busy: busy && value == status,
             disabled: busy,
-            inactiveBg: scheme.surfaceContainerHigh,
+            inactiveBg: inactiveBg,
+            inactiveBorder: inactiveBorder,
             inactiveFg: scheme.onSurfaceVariant,
             onTap: () {
               if (value != status) onChanged(value);
@@ -164,6 +180,7 @@ class _StatusCircleButton extends StatelessWidget {
   final bool busy;
   final bool disabled;
   final Color inactiveBg;
+  final BorderSide inactiveBorder;
   final Color inactiveFg;
   final VoidCallback onTap;
 
@@ -173,6 +190,7 @@ class _StatusCircleButton extends StatelessWidget {
     required this.busy,
     required this.disabled,
     required this.inactiveBg,
+    required this.inactiveBorder,
     required this.inactiveFg,
     required this.onTap,
   });
@@ -192,7 +210,7 @@ class _StatusCircleButton extends StatelessWidget {
           shape: CircleBorder(
             side: selected
                 ? BorderSide(color: color, width: 2)
-                : BorderSide.none,
+                : inactiveBorder,
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -263,6 +281,9 @@ class PillStepperField extends StatelessWidget {
     final canDecrease = !busy && current > min;
     final canIncrease = !busy && (max == null || current < max!);
 
+    final fill = editControlFill(scheme);
+    final border = editControlBorder(scheme);
+
     Widget circleStep({
       required IconData icon,
       required String tooltip,
@@ -271,8 +292,8 @@ class PillStepperField extends StatelessWidget {
         Tooltip(
           message: tooltip,
           child: Material(
-            color: scheme.surfaceContainerHigh,
-            shape: const CircleBorder(),
+            color: fill,
+            shape: CircleBorder(side: border),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onTap,
@@ -297,8 +318,8 @@ class PillStepperField extends StatelessWidget {
             height: 48,
             padding: const EdgeInsets.symmetric(horizontal: 18),
             decoration: ShapeDecoration(
-              color: scheme.surfaceContainerHigh,
-              shape: const StadiumBorder(),
+              color: fill,
+              shape: StadiumBorder(side: border),
             ),
             child: Row(
               children: [

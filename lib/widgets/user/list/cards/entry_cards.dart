@@ -15,7 +15,7 @@ double listRowExtent(DisplaySubType subType, {double? scale}) =>
     switch (subType) {
       DisplaySubType.compact => 64.0,
       DisplaySubType.spacious => 176.0,
-      _ => 140.0,
+      _ => 128.0,
     } *
     (scale ?? Preferences.list.cardScale);
 
@@ -148,9 +148,12 @@ class EntryListTile extends StatelessWidget {
   }
 
   Widget _rich(BuildContext context, {required bool spacious}) {
-    final coverW = (spacious ? 112.0 : 88.0) * style.coverWidthScale;
-    final coverH = (spacious ? 160.0 : 128.0) * style.scale;
-    final airing = style.showAiringInfo || spacious ? airingText(entry, now, locale) : null;
+    final theme = Theme.of(context);
+    final coverW = (spacious ? 112.0 : 84.0) * style.coverWidthScale;
+    final coverH = (spacious ? 160.0 : 120.0) * style.scale;
+    final airing = spacious ? airingText(entry, now, locale) : null;
+    final compactCountdown =
+        !spacious && style.showAiringInfo ? airingCountdownText(entry, now) : null;
     final mergeRewatch = style.showStatus &&
         !entry.repeating &&
         entry.status == ListEntryStatus.completed &&
@@ -160,6 +163,17 @@ class EntryListTile extends StatelessWidget {
       if (style.showPriority && entry.priority > 0) PriorityPill(priority: entry.priority),
       if (entry.timesRewatched > 0 && !mergeRewatch) RewatchPill(entry: entry),
       MeanScore(entry: entry, showMembers: spacious),
+      if (compactCountdown != null)
+        Text(
+          compactCountdown,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.primary,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
       EntryCardBadges(entry: entry),
     ];
     return Padding(
@@ -222,7 +236,7 @@ class EntryListTile extends StatelessWidget {
                       EntryStatusButton(
                         entry: entry,
                         actions: actions,
-                        size: spacious ? 38 : 34,
+                        size: 38,
                       ),
                     ],
                   ],
