@@ -131,6 +131,7 @@ class _UserProfileViewState extends State<UserProfileView> {
       return _Frame(
         title: widget.username ?? s.Prof_Title_Own,
         showBack: widget.showBack,
+        isSelf: _isSelf,
         child: error == null
             ? ProfileLoading(label: s.Prof_Loading)
             : ProfileErrorView(
@@ -158,9 +159,15 @@ class _UserProfileViewState extends State<UserProfileView> {
 class _Frame extends StatelessWidget {
   final String title;
   final bool showBack;
+  final bool isSelf;
   final Widget child;
 
-  const _Frame({required this.title, required this.showBack, required this.child});
+  const _Frame({
+    required this.title,
+    required this.showBack,
+    required this.isSelf,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -170,7 +177,16 @@ class _Frame extends StatelessWidget {
           automaticallyImplyLeading: showBack,
           title: Text(title),
           // No automatic ☰ for the home shell's end drawer (an empty list keeps it).
-          actions: const [SizedBox.shrink()],
+          actions: [
+            if (isSelf)
+              IconButton(
+                tooltip: S.of(context).Settings,
+                icon: const Icon(Icons.settings_outlined),
+                onPressed: () => AppRoutes.openSettings(context),
+              )
+            else
+              const SizedBox.shrink(),
+          ],
         ),
         Expanded(child: child),
       ],
@@ -340,6 +356,12 @@ class _ProfileBodyState extends State<_ProfileBody> with SingleTickerProviderSta
                   ],
                 ],
               ),
+              if (widget.isSelf)
+                IconButton(
+                  tooltip: s.Settings,
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: () => AppRoutes.openSettings(context),
+                ),
             ],
             flexibleSpace: ProfileHeader(
               data: data,

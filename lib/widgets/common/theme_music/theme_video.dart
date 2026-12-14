@@ -7,12 +7,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/theme_music/theme_player.dart';
 import 'package:mywatchlist/utils/web_launcher.dart' show openInBrowser;
 import 'package:mywatchlist/widgets/MAL/content/videowidget.dart'
-    show
-        FixedWidthTimestamp,
-        MinimalSeekBar,
-        VideoPlayerOverlayMath,
-        VideoSeekHintText,
-        VideoSideSeekIndicator;
+    show FixedWidthTimestamp, MinimalSeekBar, VideoPlayerOverlayMath;
 import 'package:video_player/video_player.dart';
 
 Timer? _themeOrientationResetTimer;
@@ -73,6 +68,7 @@ class _ThemeVideoDialog extends StatefulWidget {
 }
 
 class _ThemeVideoDialogState extends State<_ThemeVideoDialog> {
+  final GlobalKey _playerKey = GlobalKey();
   bool _isFullScreen = false;
 
   Future<void> _setFullScreen(bool value) async {
@@ -100,42 +96,44 @@ class _ThemeVideoDialogState extends State<_ThemeVideoDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final player = ThemeVideoPlayer(
-      track: widget.track,
-      start: widget.start,
-      isFullScreen: _isFullScreen,
-      onFullScreenChanged: _setFullScreen,
-    );
-
-    if (_isFullScreen) {
-      return Dialog(
-        insetPadding: EdgeInsets.zero,
-        backgroundColor: Colors.black,
-        shape: const RoundedRectangleBorder(),
-        child: SizedBox.expand(child: player),
-      );
-    }
-
+    // Keep the exact same widget hierarchy across windowed/fullscreen toggles
+    // so ThemeVideoPlayer's State and VideoPlayerController are never disposed
+    // or re-initialized when switching fullscreen.
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 12),
-      backgroundColor: Colors.transparent,
+      insetPadding: _isFullScreen
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(horizontal: 12),
+      backgroundColor: _isFullScreen ? Colors.black : Colors.transparent,
       elevation: 0,
+      shape: const RoundedRectangleBorder(),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: _isFullScreen
+            ? BorderRadius.zero
+            : BorderRadius.circular(14),
         child: ColoredBox(
           color: Colors.black,
-          child: player,
+          child: SizedBox(
+            width: double.infinity,
+            height: _isFullScreen ? double.infinity : null,
+            child: ThemeVideoPlayer(
+              key: _playerKey,
+              track: widget.track,
+              start: widget.start,
+              isFullScreen: _isFullScreen,
+              onFullScreenChanged: _setFullScreen,
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// ExoPlayer (`VideoPlayerController`) player with the same minimal custom
-/// Flutter overlay interface as `showYouTubeVideo`: tap controls with 3 s
-/// auto-hide, smooth 50 ms interpolated seekbar, double-tap ±10 s seek with
-/// side chevrons, horizontal drag-to-seek preview, vertical swipe fullscreen,
-/// replay on end, and open-in-browser / close actions.
+/// ExoPlayer (`VideoPlayerController`) player sharing the unified custom
+/// Flutter overlay interface with `showYouTubeVideo`: tap controls with 3 s
+/// auto-hide, double-tap to play/pause, bottom-left play/pause/replay, smooth
+/// 50 ms interpolated seekbar, bottom-right progressive timestamp, fullscreen
+/// toggle, and open-in-browser / close actions.
 class ThemeVideoPlayer extends StatefulWidget {
   final ThemeTrack track;
   final Duration start;
@@ -182,25 +180,8 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
 
   Timer? _hideTimer;
   Timer? _seekHoldTimer;
-  Timer? _toastTimer;
-  Timer? _doubleTapTimer;
   Timer? _positionTickTimer;
   Timer? _pendingSeekTimer;
-
-  double _dragStartX = 0;
-  double _dragStartSeconds = 0;
-  double? _dragDeltaSeconds;
-
-  double? _toastDeltaSeconds;
-  double? _toastTargetSeconds;
-
-  Offset? _lastDoubleTapPosition;
-  int _doubleTapAccumulatedSeconds = 0;
-  bool? _doubleTapSideIsRight;
-  double? _doubleTapPreviewSeconds;
-
-  bool get _isDoubleTapActive =>
-      _doubleTapSideIsRight != null && _doubleTapAccumulatedSeconds != 0;
 
   bool get _isPlaying => _controller.value.isPlaying;
 
@@ -285,8 +266,7 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
     if (!mounted ||
         !_isPlaying ||
         _scrubbingBar ||
-        _pendingSeekTarget != null ||
-        _dragDeltaSeconds != null) {
+        _pendingSeekTarget != null) {
       return;
     }
     final syncedAt = _syncedAt;
@@ -335,7 +315,6 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
           _hideTimer?.cancel();
           _pendingSeekTimer?.cancel();
           _pendingSeekTarget = null;
-          _clearDoubleTapIndicator();
           if (_durationSeconds > 0) {
             _positionSeconds = _durationSeconds;
             _anchorPosition(_durationSeconds);
@@ -413,10 +392,7 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
     _hideTimer?.cancel();
     if (!_isPlaying) return;
     _hideTimer = Timer(_autoHideDelay, () {
-      if (mounted &&
-          _isPlaying &&
-          !_scrubbingBar &&
-          _dragDeltaSeconds == null) {
+      if (mounted && _isPlaying && !_scrubbingBar) {
         setState(() => _controlsVisible = false);
       }
     });
@@ -442,7 +418,6 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
   }
 
   void _replay() {
-    _clearDoubleTapIndicator();
     _pendingSeekTimer?.cancel();
     _pendingSeekTarget = null;
     unawaited(_controller.seekTo(Duration.zero));
@@ -458,143 +433,6 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
   void _seekToSeconds(double seconds) {
     final ms = (seconds * 1000).round();
     unawaited(_controller.seekTo(Duration(milliseconds: math.max(0, ms))));
-  }
-
-  void _showSeekToast(double delta, double target, {bool persist = false}) {
-    _toastTimer?.cancel();
-    setState(() {
-      _toastDeltaSeconds = delta;
-      _toastTargetSeconds = target;
-    });
-    if (!persist) {
-      _toastTimer = Timer(const Duration(milliseconds: 900), () {
-        if (mounted) {
-          setState(() {
-            _toastDeltaSeconds = null;
-            _toastTargetSeconds = null;
-          });
-        }
-      });
-    }
-  }
-
-  void _clearDoubleTapIndicator() {
-    _doubleTapTimer?.cancel();
-    _doubleTapAccumulatedSeconds = 0;
-    _doubleTapSideIsRight = null;
-    _doubleTapPreviewSeconds = null;
-  }
-
-  void _onDoubleTap() {
-    if (_isEnded) return;
-    final pos = _lastDoubleTapPosition;
-    if (pos == null) return;
-    _stepDoubleTapAt(pos);
-  }
-
-  void _stepDoubleTapAt(Offset pos) {
-    if (_isEnded) return;
-    final width = context.size?.width ?? 0;
-    if (width <= 0 || _durationSeconds <= 0) return;
-    final isRight = pos.dx >= width / 2;
-    final base = _doubleTapPreviewSeconds ??
-        (_scrubbingBar ? _scrubSeconds : _positionSeconds);
-    final target = VideoPlayerOverlayMath.computeDoubleTapTarget(
-      currentSeconds: base,
-      durationSeconds: _durationSeconds,
-      isRight: isRight,
-    );
-    _seekToSeconds(target);
-
-    _hideTimer?.cancel();
-    _toastTimer?.cancel();
-    _doubleTapTimer?.cancel();
-    _anchorPosition(target);
-    _holdPendingSeek(target);
-    final accumulated = VideoPlayerOverlayMath.accumulateDoubleTap(
-      currentSeconds: _doubleTapAccumulatedSeconds,
-      currentIsRight: _doubleTapSideIsRight,
-      tapIsRight: isRight,
-      step: VideoPlayerOverlayMath.doubleTapSeekSeconds.round(),
-    );
-    setState(() {
-      _controlsVisible = false;
-      _toastDeltaSeconds = null;
-      _toastTargetSeconds = null;
-      _positionSeconds = target;
-      _doubleTapAccumulatedSeconds = accumulated;
-      _doubleTapSideIsRight = isRight;
-      _doubleTapPreviewSeconds = target;
-    });
-    _doubleTapTimer = Timer(const Duration(milliseconds: 900), () {
-      if (mounted) setState(_clearDoubleTapIndicator);
-    });
-  }
-
-  void _onHorizontalDragStart(DragStartDetails details) {
-    if (_durationSeconds <= 0) return;
-    _hideTimer?.cancel();
-    _clearDoubleTapIndicator();
-    _dragStartX = details.localPosition.dx;
-    _dragStartSeconds = _positionSeconds;
-    _dragDeltaSeconds = 0;
-    _showSeekToast(0, _dragStartSeconds, persist: true);
-  }
-
-  void _onHorizontalDragUpdate(DragUpdateDetails details) {
-    if (_dragDeltaSeconds == null) return;
-    final width = context.size?.width ?? 1;
-    final dx = details.localPosition.dx - _dragStartX;
-    final delta = VideoPlayerOverlayMath.computeDragDelta(
-      dx: dx,
-      width: width,
-      durationSeconds: _durationSeconds,
-    );
-    final target = (_dragStartSeconds + delta).clamp(0.0, _durationSeconds);
-    _dragDeltaSeconds = target - _dragStartSeconds;
-    _showSeekToast(_dragDeltaSeconds!, target, persist: true);
-  }
-
-  void _onHorizontalDragEnd(DragEndDetails _) {
-    final delta = _dragDeltaSeconds;
-    if (delta == null) return;
-    final target = (_dragStartSeconds + delta).clamp(0.0, _durationSeconds);
-    _dragDeltaSeconds = null;
-    _toastTimer?.cancel();
-    final commit = VideoPlayerOverlayMath.shouldCommitSeekDelta(delta);
-    if (commit) {
-      _seekToSeconds(target);
-      _anchorPosition(target);
-      _holdPendingSeek(target);
-    }
-    setState(() {
-      if (commit) _positionSeconds = target;
-      _toastDeltaSeconds = null;
-      _toastTargetSeconds = null;
-    });
-    _scheduleAutoHide();
-  }
-
-  void _onHorizontalDragCancel() {
-    if (_dragDeltaSeconds == null) return;
-    _dragDeltaSeconds = null;
-    _toastTimer?.cancel();
-    setState(() {
-      _toastDeltaSeconds = null;
-      _toastTargetSeconds = null;
-    });
-    _scheduleAutoHide();
-  }
-
-  void _onVerticalDragEnd(DragEndDetails details) {
-    final cb = widget.onFullScreenChanged;
-    if (cb == null) return;
-    final velocity = details.primaryVelocity ?? 0;
-    if (velocity < -150) {
-      unawaited(cb(true));
-    } else if (velocity > 150) {
-      unawaited(cb(false));
-    }
   }
 
   Future<void> _exitFullscreenThen(VoidCallback action) async {
@@ -617,8 +455,6 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
   void dispose() {
     _hideTimer?.cancel();
     _seekHoldTimer?.cancel();
-    _toastTimer?.cancel();
-    _doubleTapTimer?.cancel();
     _positionTickTimer?.cancel();
     _pendingSeekTimer?.cancel();
     _playPauseAnim.dispose();
@@ -635,10 +471,10 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
     required double leftPad,
     required double rightPad,
     required double bottomPad,
-    required bool interactive,
     required bool isFullScreen,
     required VoidCallback onToggleFullscreen,
   }) {
+    final s = S.current;
     final template =
         VideoPlayerOverlayMath.timestampTemplateFor(_durationSeconds);
     return DecoratedBox(
@@ -653,103 +489,96 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
         padding: EdgeInsets.fromLTRB(leftPad, 10, rightPad, bottomPad),
         child: Row(
           children: [
+            IconButton(
+              tooltip: _isEnded
+                  ? s.Video_Replay
+                  : (_isPlaying ? s.Ath_Pause : s.Ath_Play),
+              color: Colors.white,
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints:
+                  const BoxConstraints.tightFor(width: 34, height: 34),
+              icon: _isEnded
+                  ? const Icon(Icons.replay_rounded, size: 22)
+                  : AnimatedIcon(
+                      icon: AnimatedIcons.play_pause,
+                      progress: _playPauseAnim,
+                      size: 24,
+                    ),
+              onPressed: _isEnded ? _replay : _togglePlayPause,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: MinimalSeekBar(
+                played: playedFraction,
+                buffered: _loadedFraction,
+                activeColor: activeColor,
+                onScrubStart: (fraction) {
+                  if (_durationSeconds <= 0) return;
+                  _hideTimer?.cancel();
+                  _seekHoldTimer?.cancel();
+                  setState(() {
+                    _scrubbingBar = true;
+                    _scrubSeconds = fraction * _durationSeconds;
+                  });
+                },
+                onScrubUpdate: (fraction) {
+                  if (_durationSeconds <= 0) return;
+                  setState(() {
+                    _scrubbingBar = true;
+                    _scrubSeconds = fraction * _durationSeconds;
+                  });
+                },
+                onScrubEnd: (fraction) {
+                  if (_durationSeconds <= 0) return;
+                  final target = fraction * _durationSeconds;
+                  _seekToSeconds(target);
+                  _anchorPosition(target);
+                  _holdPendingSeek(target);
+                  setState(() {
+                    _positionSeconds = target;
+                    _scrubSeconds = target;
+                  });
+                  _seekHoldTimer?.cancel();
+                  _seekHoldTimer =
+                      Timer(const Duration(milliseconds: 1200), () {
+                    if (mounted) {
+                      setState(() => _scrubbingBar = false);
+                    }
+                  });
+                  _scheduleAutoHide();
+                },
+                onScrubCancel: () {
+                  if (!mounted) return;
+                  setState(() => _scrubbingBar = false);
+                  _scheduleAutoHide();
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
             FixedWidthTimestamp(
               text: VideoPlayerOverlayMath.formatTimestamp(
                 Duration(seconds: currentSeconds.floor()),
               ),
               template: template,
               style: timeStyle,
-              alignment: Alignment.centerRight,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: MinimalSeekBar(
-                played: playedFraction,
-                buffered: _loadedFraction,
-                activeColor: activeColor,
-                onScrubStart: interactive
-                    ? (fraction) {
-                        if (_durationSeconds <= 0) return;
-                        _hideTimer?.cancel();
-                        _seekHoldTimer?.cancel();
-                        setState(() {
-                          _scrubbingBar = true;
-                          _scrubSeconds = fraction * _durationSeconds;
-                        });
-                      }
-                    : (_) {},
-                onScrubUpdate: interactive
-                    ? (fraction) {
-                        if (_durationSeconds <= 0) return;
-                        setState(() {
-                          _scrubbingBar = true;
-                          _scrubSeconds = fraction * _durationSeconds;
-                        });
-                      }
-                    : (_) {},
-                onScrubEnd: interactive
-                    ? (fraction) {
-                        if (_durationSeconds <= 0) return;
-                        final target = fraction * _durationSeconds;
-                        _seekToSeconds(target);
-                        _anchorPosition(target);
-                        _holdPendingSeek(target);
-                        setState(() {
-                          _positionSeconds = target;
-                          _scrubSeconds = target;
-                        });
-                        _seekHoldTimer?.cancel();
-                        _seekHoldTimer =
-                            Timer(const Duration(milliseconds: 1200), () {
-                          if (mounted) {
-                            setState(() => _scrubbingBar = false);
-                          }
-                        });
-                        _scheduleAutoHide();
-                      }
-                    : (_) {},
-                onScrubCancel: interactive
-                    ? () {
-                        if (!mounted) return;
-                        setState(() => _scrubbingBar = false);
-                        _scheduleAutoHide();
-                      }
-                    : null,
-              ),
-            ),
-            const SizedBox(width: 8),
-            FixedWidthTimestamp(
-              text: VideoPlayerOverlayMath.formatTimestamp(
-                Duration(milliseconds: (_durationSeconds * 1000).round()),
-              ),
-              template: template,
-              style: timeStyle.copyWith(color: Colors.white70),
               alignment: Alignment.centerLeft,
             ),
             if (widget.onFullScreenChanged != null) ...[
               const SizedBox(width: 2),
-              Visibility(
-                visible: interactive,
-                maintainSize: true,
-                maintainAnimation: true,
-                maintainState: true,
-                child: IgnorePointer(
-                  ignoring: !interactive,
-                  child: IconButton(
-                    color: Colors.white,
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints:
-                        const BoxConstraints.tightFor(width: 34, height: 34),
-                    icon: Icon(
-                      isFullScreen
-                          ? Icons.fullscreen_exit_rounded
-                          : Icons.fullscreen_rounded,
-                      size: 22,
-                    ),
-                    onPressed: onToggleFullscreen,
-                  ),
+              IconButton(
+                color: Colors.white,
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints:
+                    const BoxConstraints.tightFor(width: 34, height: 34),
+                icon: Icon(
+                  isFullScreen
+                      ? Icons.fullscreen_exit_rounded
+                      : Icons.fullscreen_rounded,
+                  size: 22,
                 ),
+                onPressed: onToggleFullscreen,
               ),
             ],
           ],
@@ -766,7 +595,7 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
     final isFullScreen = widget.isFullScreen;
     final mediaPadding = MediaQuery.paddingOf(context);
     final topPad = isFullScreen ? math.max(8.0, mediaPadding.top) : 4.0;
-    final leftPad = isFullScreen ? math.max(16.0, mediaPadding.left) : 10.0;
+    final leftPad = isFullScreen ? math.max(12.0, mediaPadding.left) : 6.0;
     final rightPad = isFullScreen ? math.max(12.0, mediaPadding.right) : 6.0;
     final bottomPad = isFullScreen ? math.max(10.0, mediaPadding.bottom) : 4.0;
 
@@ -785,13 +614,6 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
           fontFeatures: [FontFeature.tabularFigures()],
           fontWeight: FontWeight.w500,
         );
-
-    final previewSeconds = _toastTargetSeconds ?? _doubleTapPreviewSeconds;
-    final showPreviewBar =
-        !_controlsVisible && previewSeconds != null && _durationSeconds > 0;
-    final previewFraction = showPreviewBar
-        ? (previewSeconds / _durationSeconds).clamp(0.0, 1.0)
-        : 0.0;
 
     final videoSurface = _failed
         ? Center(
@@ -817,21 +639,8 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
         if (!_failed)
           GestureDetector(
             behavior: HitTestBehavior.translucent,
-            onTap:
-                (_isDoubleTapActive && !_isEnded) ? null : _toggleControls,
-            onTapUp: (_isDoubleTapActive && !_isEnded)
-                ? (d) => _stepDoubleTapAt(d.localPosition)
-                : null,
-            onDoubleTapDown: (_isDoubleTapActive || _isEnded)
-                ? null
-                : (d) => _lastDoubleTapPosition = d.localPosition,
-            onDoubleTap:
-                (_isDoubleTapActive || _isEnded) ? null : _onDoubleTap,
-            onHorizontalDragStart: _onHorizontalDragStart,
-            onHorizontalDragUpdate: _onHorizontalDragUpdate,
-            onHorizontalDragEnd: _onHorizontalDragEnd,
-            onHorizontalDragCancel: _onHorizontalDragCancel,
-            onVerticalDragEnd: _onVerticalDragEnd,
+            onTap: _toggleControls,
+            onDoubleTap: _isEnded ? _replay : _togglePlayPause,
             child: const SizedBox.expand(),
           ),
         IgnorePointer(
@@ -882,45 +691,6 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
                     ),
                   ),
                 ),
-                if (value.isInitialized && !_isBuffering && !_failed)
-                  Center(
-                    child: Material(
-                      color: Colors.black45,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: _isEnded ? _replay : _togglePlayPause,
-                        child: _isEnded
-                            ? Tooltip(
-                                message: s.Video_Replay,
-                                child: const SizedBox.square(
-                                  dimension: 52,
-                                  child: Center(
-                                    child: Icon(
-                                      Icons.replay_rounded,
-                                      color: Colors.white,
-                                      size: 32,
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : Tooltip(
-                                message: _isPlaying ? s.Ath_Pause : s.Ath_Play,
-                                child: SizedBox.square(
-                                  dimension: 52,
-                                  child: Center(
-                                    child: AnimatedIcon(
-                                      icon: AnimatedIcons.play_pause,
-                                      progress: _playPauseAnim,
-                                      color: Colors.white,
-                                      size: 34,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                      ),
-                    ),
-                  ),
                 if (value.isInitialized && !_failed)
                   Positioned(
                     left: 0,
@@ -934,7 +704,6 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
                       leftPad: leftPad,
                       rightPad: rightPad,
                       bottomPad: bottomPad,
-                      interactive: true,
                       isFullScreen: isFullScreen,
                       onToggleFullscreen: () {
                         unawaited(
@@ -957,48 +726,6 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
                   strokeWidth: 2.5,
                   color: Colors.white,
                 ),
-              ),
-            ),
-          ),
-        if (_toastDeltaSeconds != null && _toastTargetSeconds != null)
-          IgnorePointer(
-            child: Align(
-              alignment: const Alignment(0, -0.58),
-              child: VideoSeekHintText(
-                deltaSeconds: _toastDeltaSeconds!,
-                targetSeconds: _toastTargetSeconds!,
-              ),
-            ),
-          ),
-        if (!_isEnded &&
-            _doubleTapSideIsRight != null &&
-            _doubleTapAccumulatedSeconds != 0)
-          IgnorePointer(
-            child: Align(
-              alignment: Alignment(_doubleTapSideIsRight! ? 0.62 : -0.62, 0),
-              child: VideoSideSeekIndicator(
-                accumulatedSeconds: _doubleTapAccumulatedSeconds,
-                isRight: _doubleTapSideIsRight!,
-              ),
-            ),
-          ),
-        if (showPreviewBar)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              child: _buildBottomSeekBar(
-                currentSeconds: previewSeconds,
-                playedFraction: previewFraction,
-                timeStyle: timeStyle,
-                activeColor: theme.colorScheme.primary,
-                leftPad: leftPad,
-                rightPad: rightPad,
-                bottomPad: bottomPad,
-                interactive: false,
-                isFullScreen: isFullScreen,
-                onToggleFullscreen: () {},
               ),
             ),
           ),

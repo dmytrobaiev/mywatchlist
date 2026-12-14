@@ -101,6 +101,7 @@ class _AnilistProfileViewState extends State<AnilistProfileView> {
           AppBar(
             automaticallyImplyLeading: widget.showBack,
             title: Text(widget.username ?? s.Prof_Title_Own),
+            actions: widget.barActions.isEmpty ? null : widget.barActions,
           ),
           Expanded(
             child: error == null
@@ -232,7 +233,6 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
             systemOverlayStyle: profile.bannerUrl != null ? SystemUiOverlayStyle.light : null,
             title: _CollapsedTitle(profile.data.username),
             actions: [
-              ...widget.barActions,
               AppBarMenu(
                 onShare: _share,
                 onOpenInBrowser: () => openInBrowser(context, profile.url),
@@ -251,6 +251,7 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
                     ),
                 ],
               ),
+              ...widget.barActions,
             ],
             flexibleSpace:
                 AnilistProfileBanner(profile: profile, bottomInset: _tabBarHeight),

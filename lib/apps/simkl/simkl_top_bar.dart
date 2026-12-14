@@ -37,13 +37,13 @@ class SimklTopBar extends StatelessWidget implements PreferredSizeWidget {
           icon: const Icon(Icons.bookmark_border),
           onPressed: () => AppRoutes.openBookmarks(context),
         ),
+        const SizedBox(width: 4),
+        const TrackerAppAvatar(),
         IconButton(
           tooltip: s.Settings,
           icon: const Icon(Icons.settings_outlined),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SimklSettingsPage())),
         ),
-        const TrackerAppAvatar(),
-        const SizedBox(width: 8),
       ],
     );
   }

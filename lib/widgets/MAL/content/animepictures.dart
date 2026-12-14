@@ -31,12 +31,16 @@ class AnimePictures extends StatelessWidget {
     final radius = BorderRadius.circular(10);
 
     final urls = <String>[];
+    final heroTags = <Object>[];
     final indexMap = <int, int>{};
+    final prefix = 'anime-picture-${identityHashCode(this)}';
     for (var i = 0; i < pictures.length; i++) {
       final url = pictures[i].large;
       if (url != null && url.isNotEmpty) {
-        indexMap[i] = urls.length;
+        final idx = urls.length;
+        indexMap[i] = idx;
         urls.add(url);
+        heroTags.add('$prefix-$idx');
       }
     }
 
@@ -90,18 +94,20 @@ class AnimePictures extends StatelessWidget {
               errorBuilder: (_, __, ___) => errorBox,
             );
 
-      return ClipRRect(
+      final tile = ClipRRect(
         borderRadius: radius,
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: urlIndex == null
                 ? null
-                : () => zoomInImageList(context, urls, urlIndex),
+                : () => zoomInImageList(context, urls, urlIndex, heroTags),
             child: content,
           ),
         ),
       );
+      if (urlIndex == null) return tile;
+      return Hero(tag: heroTags[urlIndex], child: tile);
     }
 
     return SizedBox(

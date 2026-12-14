@@ -61,7 +61,7 @@ void main() {
 
     test('row heights grow with the size, unchanged at the normal size', () {
       expect(listRowExtent(DisplaySubType.spacious, scale: 1), 176);
-      expect(listRowExtent(DisplaySubType.comfortable, scale: 1), 128);
+      expect(listRowExtent(DisplaySubType.comfortable, scale: 1), 140);
       expect(listRowExtent(DisplaySubType.spacious, scale: 1.5), 264);
       expect(listRowExtent(DisplaySubType.compact, scale: 1.5), 96);
     });

@@ -29,12 +29,14 @@ class DetailCoverCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final urls = data.galleryUrls;
     final radius = BorderRadius.circular(10);
+    final effectiveHeroTag =
+        data.heroTag ?? 'detail-cover-${data.category}-${data.id}-${identityHashCode(this)}';
     final card = SizedBox(
       height: height,
       child: Stack(
         children: [
           InkWell(
-            onTap: () => zoomInImageList(context, urls),
+            onTap: () => zoomInImageList(context, urls, 0, [effectiveHeroTag]),
             borderRadius: radius,
             child: AppImage(
               url: urls.first,
@@ -62,8 +64,7 @@ class DetailCoverCard extends StatelessWidget {
         ],
       ),
     );
-    final heroTag = data.heroTag;
-    return heroTag == null ? card : Hero(tag: heroTag, child: card);
+    return Hero(tag: effectiveHeroTag, child: card);
   }
 }
 

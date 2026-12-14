@@ -90,11 +90,15 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   @override
   void initState() {
     super.initState();
+    final isAnime = widget.category != 'manga';
+    final cachedArt = isAnime ? MetaApi.peekMalArt(_id) : null;
     _data = DetailData(
       id: _id,
       category: widget.category,
       node: widget.node,
       heroTag: widget.heroTag,
+      art: cachedArt,
+      artPending: isAnime && cachedArt == null,
     );
     _titleLang = Preferences.general.preferredTitle;
     _tabController = TabController(length: 0, vsync: this);
@@ -156,8 +160,14 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
   Future<void> _loadArt() async {
     final art = await MetaApi.malArt(_id);
-    if (!mounted || (art.logos.isEmpty && art.background == null)) return;
-    setState(() => _data = _data.copyWith(art: art));
+    if (!mounted) return;
+    final hasArt = art.logos.isNotEmpty || art.background != null;
+    setState(() {
+      _data = _data.copyWith(
+        art: hasArt ? art : null,
+        artPending: false,
+      );
+    });
   }
 
   void _retry() {

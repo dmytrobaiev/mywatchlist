@@ -328,6 +328,9 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
                 if (_canWrite)
                   IconButton(
                     tooltip: s.Bulk_Select,
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                     isSelected: _selection.active,
                     icon: const Icon(Icons.checklist_rounded),
                     selectedIcon: Icon(Icons.checklist_rounded, color: Theme.of(context).colorScheme.primary),
@@ -342,6 +345,9 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
                   ),
                 IconButton(
                   tooltip: s.UserList_Sort,
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                   icon: Icon(settings.direction == SortDirection.ascending
                       ? Icons.arrow_upward_rounded
                       : Icons.sort_rounded),
@@ -349,6 +355,9 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
                 ),
                 IconButton(
                   tooltip: s.UserList_Filter,
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                   onPressed: () => _openSheet(ListSortFilterTab.filter),
                   icon: Badge(
                     isLabelVisible: filterCount > 0,
@@ -360,6 +369,9 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
                 ),
                 IconButton(
                   tooltip: s.UserList_Display,
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                   onPressed: () => _openSheet(ListSortFilterTab.display),
                   icon: Icon(settings.display.isGrid
                       ? Icons.grid_view_rounded
@@ -524,6 +536,8 @@ class _CompareButton extends StatelessWidget {
         );
     return PopupMenuButton<_Compare>(
       tooltip: s.Mlp_Compare,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
       onSelected: onChanged,
       icon: Badge(
         isLabelVisible: value != _Compare.all,

@@ -103,7 +103,12 @@ class _KitsuProfileViewState extends State<KitsuProfileView> {
             : ProfileLoading(label: S.of(context).Kitsu_Prof_Loading);
         return Scaffold(
           backgroundColor: Colors.transparent,
-          appBar: widget.showBack ? AppBar() : null,
+          appBar: widget.showBack || widget.barActions.isNotEmpty
+              ? AppBar(
+                  automaticallyImplyLeading: widget.showBack,
+                  actions: widget.barActions.isEmpty ? null : widget.barActions,
+                )
+              : null,
           body: SafeArea(child: body),
         );
       },

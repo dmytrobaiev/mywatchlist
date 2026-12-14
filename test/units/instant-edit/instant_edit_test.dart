@@ -11,7 +11,6 @@ import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_sections.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
-import 'package:mywatchlist/widgets/user/edit/number_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, dynamic> _json({String status = 'watching', int score = 0, int watched = 3}) => {
@@ -97,12 +96,17 @@ void main() {
     await _pump(tester, service,
         initial: EditableContent.fromMalJson(_json(watched: 13), isAnime: true));
     await tester.pump();
-    Iterable<int?> selected() => tester.widgetList<NumberBar>(find.byType(NumberBar)).map((b) => b.selected);
-    expect(selected(), contains(13));
+    String progressText() => tester
+        .widget<TextField>(find.descendant(
+          of: find.byKey(const ValueKey('edit-progress')),
+          matching: find.byType(TextField),
+        ))
+        .controller!
+        .text;
+    expect(progressText(), '13');
     service.gate.complete();
     await tester.pumpAndSettle();
-    expect(selected(), contains(21));
-    expect(selected(), isNot(contains(13)));
+    expect(progressText(), '21');
   });
 
   testWidgets('without the page\'s entry the skeleton shows until the tracker answers',
@@ -144,6 +148,15 @@ void main() {
       expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
       expect(find.byIcon(Icons.edit), findsNothing);
       expect(find.byIcon(Icons.star_rounded), findsNothing);
+    });
+
+    testWidgets('an unlisted title stays collapsed as circular add button', (tester) async {
+      final unlisted = _json()..remove('my_list_status');
+      await fab(tester, unlisted);
+      expect(find.byIcon(Icons.add_rounded), findsOneWidget);
+      final fabSize = tester.getSize(find.byType(FloatingActionButton));
+      expect(fabSize.width, closeTo(56, 1));
+      expect(fabSize.height, closeTo(56, 1));
     });
   });
 }

@@ -85,13 +85,13 @@ class MalUserListAdapter extends UserListAdapter {
   static const String animeFields = '$nodeFields,num_episodes,broadcast,'
       'average_episode_duration,start_season,rating,source,studios,'
       'list_status{status,score,num_episodes_watched,is_rewatching,updated_at,'
-      'priority,start_date,finish_date,tags,num_times_rewatched,rewatch_value,comments}';
+      'priority,start_date,finish_date,tags,num_times_rewatched,rewatch_value}';
 
   /// Manga only: authors (filter), reread count.
   static const String mangaFields = '$nodeFields,num_chapters,num_volumes,'
       'authors{first_name,last_name},'
       'list_status{status,score,num_chapters_read,num_volumes_read,is_rereading,'
-      'updated_at,priority,start_date,finish_date,tags,num_times_reread,reread_value,comments}';
+      'updated_at,priority,start_date,finish_date,tags,num_times_reread,reread_value}';
 
   @override
   AccountType get tracker => AccountType.myanimelist;

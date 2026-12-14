@@ -29,13 +29,22 @@ class AnilistUserProfilePage extends StatelessWidget {
         if (user.status != AuthStatus.AUTHENTICATED) {
           final s = S.of(context);
           final expired = user.needsReLogin;
-          return SafeArea(
-            child: AnilistSignInPrompt(
-              icon: Icons.account_circle_outlined,
-              heading: expired ? s.Al_Session_Expired : s.Prof_Sign_In_Title,
-              hint: expired ? s.Al_Profile_Session_Expired_Body : s.Al_Profile_Sign_In_Body,
-              expired: expired,
-            ),
+          return Column(
+            children: [
+              AppBar(
+                automaticallyImplyLeading: false,
+                title: Text(s.Prof_Title_Own),
+                actions: barActions.isEmpty ? null : barActions,
+              ),
+              Expanded(
+                child: AnilistSignInPrompt(
+                  icon: Icons.account_circle_outlined,
+                  heading: expired ? s.Al_Session_Expired : s.Prof_Sign_In_Title,
+                  hint: expired ? s.Al_Profile_Session_Expired_Body : s.Al_Profile_Sign_In_Body,
+                  expired: expired,
+                ),
+              ),
+            ],
           );
         }
         // Rebuilt from scratch when the signed-in account changes.

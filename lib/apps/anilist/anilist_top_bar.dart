@@ -40,6 +40,8 @@ class AnilistBarActions extends StatelessWidget {
           onPressed: () => AppRoutes.openBookmarks(context),
         ),
         const AnilistNotificationBell(),
+        const SizedBox(width: 4),
+        const TrackerAppAvatar(),
         IconButton(
           tooltip: s.Settings,
           icon: const Icon(Icons.settings_outlined),
@@ -47,8 +49,6 @@ class AnilistBarActions extends StatelessWidget {
             MaterialPageRoute<void>(builder: (_) => const AnilistAppSettingsPage()),
           ),
         ),
-        const TrackerAppAvatar(),
-        const SizedBox(width: 8),
       ],
     );
   }

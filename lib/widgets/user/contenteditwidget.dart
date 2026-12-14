@@ -21,7 +21,6 @@ import 'package:mywatchlist/widgets/user/edit/edit_sections.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_swipe.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
-import 'package:mywatchlist/widgets/user/edit/number_bar.dart';
 import 'package:mywatchlist/widgets/user/edit/private_note_field.dart';
 
 /// The field a list write is about; it shows its own spinner meanwhile.
@@ -96,9 +95,6 @@ class ContentEditWidget extends StatefulWidget {
 }
 
 class _ContentEditWidgetState extends State<ContentEditWidget> {
-  /// Episode picker mode, kept for the session (bar = DAL's default).
-  static bool _episodeBar = true;
-
   _Phase _phase = _Phase.loading;
   EditableContent? _content;
   ListEntry? _entry;
@@ -607,13 +603,32 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       children: [
         _handle(),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: _isAnime
-              ? _animeProgress(content, entry)
-              : _mangaProgress(content, entry),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FieldCaption(
+                S.current.Status,
+                action: StatusBadge(status: entry.status),
+              ),
+              const SizedBox(height: 6),
+              StatusIconRow(
+                key: const ValueKey('edit-status-row'),
+                status: entry.status,
+                isAnime: _isAnime,
+                busy: _busy.contains(EditField.status),
+                onChanged: _changeStatus,
+              ),
+              const SizedBox(height: 14),
+              if (_isAnime)
+                _animeProgress(content, entry)
+              else
+                _mangaProgress(content, entry),
+              const SizedBox(height: 14),
+              _scoreField(entry),
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
-        _scoreBar(entry),
         SmoothCollapse(
           expanded: _advanced,
           duration: const Duration(milliseconds: 240),
@@ -661,193 +676,111 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     );
   }
 
-  Widget _statusButton(ListEntry entry) => StatusButton(
-        status: entry.status,
-        isAnime: _isAnime,
-        busy: _busy.contains(EditField.status),
-        onChanged: _changeStatus,
-      );
-
   Widget _deleteButton() {
     final scheme = Theme.of(context).colorScheme;
     final deleting = _busy.contains(EditField.delete);
-    return SizedBox(
-      width: 48,
-      height: 48,
-      child: IconButton(
-        key: const ValueKey('edit-delete'),
-        tooltip: S.current.Delete_from_List,
-        style: IconButton.styleFrom(
-          backgroundColor: scheme.error.withValues(alpha: 0.14),
-          disabledBackgroundColor: scheme.error.withValues(alpha: 0.14),
-          foregroundColor: scheme.error,
-          fixedSize: const Size(48, 48),
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      child: SizedBox(
+        height: 46,
+        width: double.infinity,
+        child: FilledButton.tonalIcon(
+          key: const ValueKey('edit-delete'),
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.error.withValues(alpha: 0.14),
+            disabledBackgroundColor: scheme.error.withValues(alpha: 0.14),
+            foregroundColor: scheme.error,
+            shape: const StadiumBorder(),
+          ),
+          onPressed: deleting ? null : _delete,
+          icon: deleting
+              ? SmallSpinner(color: scheme.error)
+              : const Icon(Icons.delete_outline_rounded, size: 20),
+          label: Text(
+            S.current.Delete_from_List,
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         ),
-        onPressed: deleting ? null : _delete,
-        icon: deleting
-            ? SmallSpinner(color: scheme.error)
-            : const Icon(Icons.delete_outline, size: 22),
       ),
     );
   }
 
   Widget _animeProgress(EditableContent content, ListEntry entry) {
-    final pickerCount = episodePickerCount(content, entry.progress, _now);
-    final canUseBar = pickerCount != null;
-    final useBar = canUseBar && _episodeBar;
-    final toggle = IconButton(
-      key: const ValueKey('edit-episode-layout-toggle'),
-      visualDensity: VisualDensity.compact,
-      tooltip: useBar
-          ? S.current.Edit_Type_Number
-          : S.current.Edit_Pick_From_List,
-      onPressed: canUseBar
-          ? () => setState(() => _episodeBar = !_episodeBar)
-          : null,
-      icon: Icon(useBar ? Icons.dialpad : Icons.view_week_outlined, size: 20),
-    );
-    if (useBar) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          FieldCaption(S.current.Status, action: toggle),
-          Row(
-            children: [
-              Expanded(child: _statusButton(entry)),
-              const SizedBox(width: 8),
-              _deleteButton(),
-            ],
-          ),
-          const SizedBox(height: 8),
-          FieldCaption(S.current.Edit_Episodes_Seen),
-          NumberBar(
-            key: const ValueKey('edit-episode-bar'),
-            first: 0,
-            count: pickerCount + 1,
-            selected: entry.progress,
-            busy: _busy.contains(EditField.progress),
-            semanticLabel: (v) => v == 0 ? '0' : '$v',
-            labelBuilder: (context, v) =>
-                v == 0 ? const Icon(Icons.block) : Text('$v'),
-            onSelected: _changeProgress,
-          ),
-        ],
-      );
-    }
+    final total = content.numEpisodes;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(child: FieldCaption(S.current.Status)),
-            const SizedBox(width: 8),
-            Expanded(child: FieldCaption(S.current.Edit_Episodes_Seen)),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: 48,
-              height: 32,
-              child: Align(alignment: Alignment.centerRight, child: toggle),
-            ),
-          ],
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(child: _statusButton(entry)),
-            const SizedBox(width: 8),
-            Expanded(
-              child: ProgressStepper(
-                key: const ValueKey('edit-progress'),
-                controller: _progressController,
-                semanticLabel: S.current.Edit_Episodes_Seen,
-                busy: _busy.contains(EditField.progress),
-                onSubmitted: _changeProgress,
-              ),
-            ),
-            const SizedBox(width: 8),
-            _deleteButton(),
-          ],
+        FieldCaption(S.current.Edit_Episodes_Seen),
+        const SizedBox(height: 4),
+        PillStepperField(
+          key: const ValueKey('edit-progress'),
+          controller: _progressController,
+          suffix: total > 0 ? '/$total' : '/?',
+          max: total > 0 ? total : null,
+          semanticLabel: S.current.Edit_Episodes_Seen,
+          busy: _busy.contains(EditField.progress),
+          onChanged: _changeProgress,
         ),
       ],
     );
   }
 
   Widget _mangaProgress(EditableContent content, ListEntry entry) {
+    final chaptersTotal = content.numChapters;
+    final volumesTotal = content.numVolumes;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FieldCaption(S.current.Status),
-        Row(
-          children: [
-            Expanded(child: _statusButton(entry)),
-            const SizedBox(width: 8),
-            _deleteButton(),
-          ],
+        FieldCaption(S.current.Edit_Chapters_Read),
+        const SizedBox(height: 4),
+        PillStepperField(
+          key: const ValueKey('edit-progress'),
+          controller: _progressController,
+          suffix: chaptersTotal > 0 ? '/$chaptersTotal' : '/?',
+          max: chaptersTotal > 0 ? chaptersTotal : null,
+          semanticLabel: S.current.Edit_Chapters_Read,
+          busy: _busy.contains(EditField.progress),
+          onChanged: _changeProgress,
         ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  FieldCaption(S.current.Edit_Chapters_Read),
-                  ProgressStepper(
-                    key: const ValueKey('edit-progress'),
-                    controller: _progressController,
-                    semanticLabel: S.current.Edit_Chapters_Read,
-                    busy: _busy.contains(EditField.progress),
-                    onSubmitted: _changeProgress,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  FieldCaption(S.current.Edit_Volumes_Read),
-                  ProgressStepper(
-                    key: const ValueKey('edit-volumes'),
-                    controller: _volumesController,
-                    semanticLabel: S.current.Edit_Volumes_Read,
-                    busy: _busy.contains(EditField.volumes),
-                    onSubmitted: _changeVolumes,
-                  ),
-                ],
-              ),
-            ),
-          ],
+        const SizedBox(height: 12),
+        FieldCaption(S.current.Edit_Volumes_Read),
+        const SizedBox(height: 4),
+        PillStepperField(
+          key: const ValueKey('edit-volumes'),
+          controller: _volumesController,
+          suffix: volumesTotal > 0 ? '/$volumesTotal' : '/?',
+          max: volumesTotal > 0 ? volumesTotal : null,
+          semanticLabel: S.current.Edit_Volumes_Read,
+          busy: _busy.contains(EditField.volumes),
+          onChanged: _changeVolumes,
         ),
       ],
     );
   }
 
-  Widget _scoreBar(ListEntry entry) {
+  Widget _scoreField(ListEntry entry) {
     final score = entry.score;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: FieldCaption(S.current.Score),
+        FieldCaption(
+          S.current.Score,
+          action: ScoreBadge(score: score),
         ),
-        NumberBar(
-          key: const ValueKey('edit-score-bar'),
-          first: 0,
-          count: 11,
-          selected: score,
+        const SizedBox(height: 4),
+        PillStepperField.value(
+          key: const ValueKey('edit-score'),
+          value: score,
+          min: 0,
+          max: 10,
+          suffix: '/10',
+          semanticLabel: S.current.Score,
           busy: _busy.contains(EditField.score),
-          semanticLabel: (v) => v == 0 ? scoreLabel(0) : '$v, ${scoreLabel(v)}',
-          labelBuilder: (context, v) =>
-              v == 0 ? const Icon(Icons.block) : Text('$v'),
-          onSelected: (v) {
-            if (v != entry.score) _send(EditField.score, EntryPatch(score: v));
+          onChanged: (v) {
+            final clamped = v.clamp(0, 10);
+            if (clamped != entry.score) {
+              _send(EditField.score, EntryPatch(score: clamped));
+            }
           },
         ),
       ],
@@ -923,17 +856,21 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                       _send(EditField.repeating, EntryPatch(isRepeating: v)),
                 ),
         ),
-        EditRow(
-          label: _isAnime
+        FieldCaption(
+          _isAnime
               ? S.current.Edit_Times_Rewatched
               : S.current.Edit_Times_Reread,
-          control: CountStepper(
-            value: entry.timesRepeated,
-            busy: busyTimes,
-            onChanged: (v) =>
-                _send(EditField.timesRepeated, EntryPatch(timesRepeated: v)),
-          ),
         ),
+        const SizedBox(height: 4),
+        PillStepperField.value(
+          value: entry.timesRepeated,
+          min: 0,
+          suffix: 'Times',
+          busy: busyTimes,
+          onChanged: (v) =>
+              _send(EditField.timesRepeated, EntryPatch(timesRepeated: v)),
+        ),
+        const SizedBox(height: 8),
         EditRow(
           label: _isAnime
               ? S.current.Edit_Rewatch_Value
@@ -1086,7 +1023,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     return '${DateFormat.yMMMd(locale).format(local)} ${DateFormat.Hm(locale).format(local)}';
   }
 
-  Widget _bottomBar() => const SizedBox(height: 16);
+  Widget _bottomBar() => _deleteButton();
 }
 
 /// The private note section, built only when `showPrivateNotes` is on; it
