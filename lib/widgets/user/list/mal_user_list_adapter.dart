@@ -189,7 +189,7 @@ class MalUserListAdapter extends UserListAdapter {
     if (status == ListEntryStatus.completed) {
       final filtered =
           page.entries.where((e) => !e.repeating).toList(growable: false);
-      return ListPage(entries: filtered, hasMore: page.hasMore);
+      return ListPage(filtered, hasMore: page.hasMore);
     }
     if (status == ListEntryStatus.current && offset == 0) {
       final rewatching = await _fetchRewatching(category);
@@ -200,7 +200,7 @@ class MalUserListAdapter extends UserListAdapter {
             if (seen.add(e.id)) e,
           ...page.entries,
         ];
-        return ListPage(entries: merged, hasMore: page.hasMore);
+        return ListPage(merged, hasMore: page.hasMore);
       }
     }
     return page;
