@@ -470,7 +470,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
                 if (mounted) setState(() => _liveStatus = live);
               },
               onDelete: () {
-                DetailMemory.instance.evict(widget.category, widget.id);
+                DetailMemory.instance.evict(widget.category, _id);
                 if (mounted) {
                   setState(() => _liveStatus = null);
                   _loadMal();
