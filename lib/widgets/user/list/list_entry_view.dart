@@ -223,8 +223,11 @@ class ListEntryView {
   final String? listFinishDate;
   final List<String> tags;
 
-  /// How many times the user rewatched (reread) it.
+  /// How many times the user rewatched (reread) it, rewatch/reread value (0–5),
+  /// and list comments (pre-cached for instant Quick Edit opening).
   final int timesRewatched;
+  final int repeatValue;
+  final String comments;
 
   /// Average length of one episode in seconds (0 = unknown, always 0 for manga).
   final int episodeSeconds;
@@ -274,6 +277,8 @@ class ListEntryView {
     this.listFinishDate,
     this.tags = const [],
     this.timesRewatched = 0,
+    this.repeatValue = 0,
+    this.comments = '',
     this.episodeSeconds = 0,
     this.startSeason,
     this.startSeasonYear,
@@ -365,9 +370,13 @@ class ListEntryView {
     int? priority,
     DateTime? updatedAt,
     String? listStartDate,
+    bool clearListStartDate = false,
     String? listFinishDate,
+    bool clearListFinishDate = false,
     List<String>? tags,
     int? timesRewatched,
+    int? repeatValue,
+    String? comments,
   }) =>
       ListEntryView(
         id: id,
@@ -398,10 +407,12 @@ class ListEntryView {
         repeating: repeating ?? this.repeating,
         priority: priority ?? this.priority,
         updatedAt: updatedAt ?? this.updatedAt,
-        listStartDate: listStartDate ?? this.listStartDate,
-        listFinishDate: listFinishDate ?? this.listFinishDate,
+        listStartDate: clearListStartDate ? null : (listStartDate ?? this.listStartDate),
+        listFinishDate: clearListFinishDate ? null : (listFinishDate ?? this.listFinishDate),
         tags: tags ?? this.tags,
         timesRewatched: timesRewatched ?? this.timesRewatched,
+        repeatValue: repeatValue ?? this.repeatValue,
+        comments: comments ?? this.comments,
         episodeSeconds: episodeSeconds,
         startSeason: startSeason,
         startSeasonYear: startSeasonYear,

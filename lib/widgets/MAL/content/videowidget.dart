@@ -1578,7 +1578,7 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
           IgnorePointer(
             child: Align(
               alignment: const Alignment(0, -0.58),
-              child: _SeekHintText(
+              child: VideoSeekHintText(
                 deltaSeconds: _toastDeltaSeconds!,
                 targetSeconds: _toastTargetSeconds!,
               ),
@@ -1590,7 +1590,7 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
           IgnorePointer(
             child: Align(
               alignment: Alignment(_doubleTapSideIsRight! ? 0.62 : -0.62, 0),
-              child: _SideSeekIndicator(
+              child: VideoSideSeekIndicator(
                 accumulatedSeconds: _doubleTapAccumulatedSeconds,
                 isRight: _doubleTapSideIsRight!,
               ),
@@ -1626,7 +1626,6 @@ class _MinimalVideoOverlayState extends State<MinimalVideoOverlay>
   }
 }
 
-@visibleForTesting
 class MinimalSeekBar extends StatefulWidget {
   final double played;
   final double buffered;
@@ -1761,11 +1760,12 @@ const List<Shadow> _overlayTextShadows = [
   Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 0)),
 ];
 
-class _SeekHintText extends StatelessWidget {
+class VideoSeekHintText extends StatelessWidget {
   final double deltaSeconds;
   final double targetSeconds;
 
-  const _SeekHintText({
+  const VideoSeekHintText({
+    super.key,
     required this.deltaSeconds,
     required this.targetSeconds,
   });
@@ -1789,11 +1789,12 @@ class _SeekHintText extends StatelessWidget {
   }
 }
 
-class _SideSeekIndicator extends StatelessWidget {
+class VideoSideSeekIndicator extends StatelessWidget {
   final int accumulatedSeconds;
   final bool isRight;
 
-  const _SideSeekIndicator({
+  const VideoSideSeekIndicator({
+    super.key,
     required this.accumulatedSeconds,
     required this.isRight,
   });
@@ -1825,7 +1826,6 @@ class _SideSeekIndicator extends StatelessWidget {
   }
 }
 
-@visibleForTesting
 class FixedWidthTimestamp extends StatelessWidget {
   final String text;
   final String template;

@@ -654,33 +654,30 @@ Widget loadingText(BuildContext context) {
 Widget genresWidget(List<Genre> genres, String category, BuildContext context,
     {TextAlign textAlign = TextAlign.center}) {
   final scheme = Theme.of(context).colorScheme;
-  Widget genreTag(Genre e) => InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: () => onGenrePress(e, category, context),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+  Widget genreTag(Genre e) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: PlainButton(
+          onPressed: () => onGenrePress(e, category, context),
+          padding: const EdgeInsets.symmetric(vertical: 0, horizontal: 5),
           child: Text(
             convertGenre(e, category).replaceAll("_", " "),
-            style: TextStyle(
-              fontSize: 12.0,
-              fontWeight: FontWeight.w500,
-              color: scheme.primary,
-            ),
+            style: const TextStyle(fontSize: 12.0),
           ),
         ),
       );
   return Wrap(
     alignment: WrapAlignment.center,
     crossAxisAlignment: WrapCrossAlignment.center,
-    runSpacing: 2,
     children: [
       for (var i = 0; i < genres.length; i++) ...[
         if (i > 0)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Text(
-              '·',
-              style: TextStyle(color: scheme.onSurfaceVariant),
+          SizedBox(
+            width: 10.0,
+            child: Center(
+              child: Text(
+                '·',
+                style: TextStyle(color: scheme.primary),
+              ),
             ),
           ),
         genreTag(genres[i]),

@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show loadingCenter;
 import 'package:mywatchlist/enums.dart' show combinedStatusMap;
@@ -40,39 +42,65 @@ Widget? buildDetailFab({
   final status = content.myListStatus?.status;
   final statusLabel = status == null ? null : combinedStatusMap[status];
   final score = content.myListStatus?.score ?? 0;
+  final showScore = score > 0 && status != 'completed';
   final statusIcon = Icon(_statusFabIcon(status));
   return Builder(builder: (context) {
     final role = AppColors.of(context).statusOf(status);
     return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: extended ? 16.0 : 28.0),
+      tween: Tween<double>(end: extended ? 1.0 : 0.0),
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
-      builder: (context, radius, _) => FloatingActionButton.extended(
-        heroTag: 'extended-floating',
-        onPressed: onPressed,
-        isExtended: extended,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius),
-        ),
-        icon: statusIcon,
-        label: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              statusLabel ?? S.current.Add_to_List,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+      builder: (context, t, _) {
+        final progress = t.clamp(0.0, 1.0);
+        final radius = lerpDouble(28.0, 16.0, progress)!;
+        final endPadding = lerpDouble(16.0, 20.0, progress)!;
+        return FloatingActionButton.extended(
+          heroTag: 'extended-floating',
+          onPressed: onPressed,
+          isExtended: true,
+          extendedIconLabelSpacing: 0,
+          extendedPadding: EdgeInsetsDirectional.only(
+            start: 16.0,
+            end: endPadding,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radius),
+          ),
+          icon: statusIcon,
+          label: ClipRect(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: progress,
+              child: Opacity(
+                opacity: progress,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 8.0),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        statusLabel ?? S.current.Add_to_List,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      if (showScore) ...[
+                        const SizedBox(width: 6),
+                        const Icon(Icons.star_rounded, size: 18),
+                        const SizedBox(width: 2),
+                        Text(
+                          '$score',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
             ),
-            if (score > 0) ...[
-              const SizedBox(width: 6),
-              const Icon(Icons.star_rounded, size: 18),
-              const SizedBox(width: 2),
-              Text('$score', style: const TextStyle(fontWeight: FontWeight.w700)),
-            ],
-          ],
-        ),
-        backgroundColor: role?.container,
-        foregroundColor: role?.onContainer,
-      ),
+          ),
+          backgroundColor: role?.container,
+          foregroundColor: role?.onContainer,
+        );
+      },
     );
   });
 }

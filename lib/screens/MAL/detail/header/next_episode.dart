@@ -40,11 +40,11 @@ abstract final class NextEpisodes {
       final hit = pick(await source(), malId, effectiveNow);
       if (hit != null) return hit;
     } catch (_) {
-      return null;
+      if (!identical(source, _defaultSource)) return null;
     }
     if (!identical(source, _defaultSource)) return null;
     try {
-      await AiringSchedule.instance.cover([malId]);
+      await AiringSchedule.instance.cover([malId], now: effectiveNow);
       final ep = AiringSchedule.instance.nextEpisode(malId, now: effectiveNow);
       return ep == null ? null : NextEpisode(ep.episode, ep.airingAt);
     } catch (_) {
