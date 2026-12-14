@@ -181,9 +181,16 @@ void main() {
       expect(asked.single.toString(), 'https://myanimelist.net/character/417');
       expect(find.text(S.current.Fch_Load_Failed), findsNothing);
       expect(find.text('Lelouch Lamperouge'), findsWidgets);
-      await tester.tap(find.text(S.current.Fch_Details));
+      expect(find.text('Biography'), findsOneWidget);
+      final animeographyFinder =
+          find.textContaining(S.current.Fch_Animeography, findRichText: true);
+      await tester.scrollUntilVisible(
+        animeographyFinder,
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
       await _settle(tester);
-      expect(find.textContaining(S.current.Fch_Animeography, findRichText: true), findsOneWidget);
+      expect(animeographyFinder, findsOneWidget);
     });
 
     testWidgets('a person loads from MyAnimeList\'s page', (tester) async {

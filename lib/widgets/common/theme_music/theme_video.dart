@@ -45,6 +45,7 @@ Future<void> showThemeVideo(BuildContext context, ThemeTrack track) async {
   try {
     end = await showDialog<Duration>(
       context: context,
+      useSafeArea: false,
       barrierColor: Colors.black87,
       builder: (_) => _ThemeVideoDialog(track: track, start: from),
     );
@@ -96,13 +97,19 @@ class _ThemeVideoDialogState extends State<_ThemeVideoDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final padding = MediaQuery.paddingOf(context);
     // Keep the exact same widget hierarchy across windowed/fullscreen toggles
     // so ThemeVideoPlayer's State and VideoPlayerController are never disposed
     // or re-initialized when switching fullscreen.
     return Dialog(
       insetPadding: _isFullScreen
           ? EdgeInsets.zero
-          : const EdgeInsets.symmetric(horizontal: 12),
+          : EdgeInsets.fromLTRB(
+              12 + padding.left,
+              24 + padding.top,
+              12 + padding.right,
+              24 + padding.bottom,
+            ),
       backgroundColor: _isFullScreen ? Colors.black : Colors.transparent,
       elevation: 0,
       shape: const RoundedRectangleBorder(),
@@ -489,25 +496,35 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
         padding: EdgeInsets.fromLTRB(leftPad, 10, rightPad, bottomPad),
         child: Row(
           children: [
-            IconButton(
-              tooltip: _isEnded
-                  ? s.Video_Replay
-                  : (_isPlaying ? s.Ath_Pause : s.Ath_Play),
-              color: Colors.white,
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints:
-                  const BoxConstraints.tightFor(width: 34, height: 34),
-              icon: _isEnded
-                  ? const Icon(Icons.replay_rounded, size: 22)
-                  : AnimatedIcon(
-                      icon: AnimatedIcons.play_pause,
-                      progress: _playPauseAnim,
-                      size: 24,
-                    ),
-              onPressed: _isEnded ? _replay : _togglePlayPause,
-            ),
-            const SizedBox(width: 6),
+            if (isFullScreen)
+              FixedWidthTimestamp(
+                text: VideoPlayerOverlayMath.formatTimestamp(
+                  Duration(seconds: currentSeconds.floor()),
+                ),
+                template: template,
+                style: timeStyle,
+                alignment: Alignment.centerRight,
+              )
+            else
+              IconButton(
+                tooltip: _isEnded
+                    ? s.Video_Replay
+                    : (_isPlaying ? s.Ath_Pause : s.Ath_Play),
+                color: Colors.white,
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints:
+                    const BoxConstraints.tightFor(width: 34, height: 34),
+                icon: _isEnded
+                    ? const Icon(Icons.replay_rounded, size: 22)
+                    : AnimatedIcon(
+                        icon: AnimatedIcons.play_pause,
+                        progress: _playPauseAnim,
+                        size: 24,
+                      ),
+                onPressed: _isEnded ? _replay : _togglePlayPause,
+              ),
+            SizedBox(width: isFullScreen ? 8 : 6),
             Expanded(
               child: MinimalSeekBar(
                 played: playedFraction,
@@ -558,10 +575,14 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
             const SizedBox(width: 8),
             FixedWidthTimestamp(
               text: VideoPlayerOverlayMath.formatTimestamp(
-                Duration(seconds: currentSeconds.floor()),
+                isFullScreen
+                    ? Duration(milliseconds: (_durationSeconds * 1000).round())
+                    : Duration(seconds: currentSeconds.floor()),
               ),
               template: template,
-              style: timeStyle,
+              style: isFullScreen
+                  ? timeStyle.copyWith(color: Colors.white70)
+                  : timeStyle,
               alignment: Alignment.centerLeft,
             ),
             if (widget.onFullScreenChanged != null) ...[
@@ -691,6 +712,48 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
                     ),
                   ),
                 ),
+                if (isFullScreen &&
+                    value.isInitialized &&
+                    !_isBuffering &&
+                    !_failed)
+                  Center(
+                    child: Material(
+                      color: Colors.black45,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _isEnded ? _replay : _togglePlayPause,
+                        child: _isEnded
+                            ? Tooltip(
+                                message: s.Video_Replay,
+                                child: const SizedBox.square(
+                                  dimension: 52,
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.replay_rounded,
+                                      color: Colors.white,
+                                      size: 32,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : Tooltip(
+                                message: _isPlaying ? s.Ath_Pause : s.Ath_Play,
+                                child: SizedBox.square(
+                                  dimension: 52,
+                                  child: Center(
+                                    child: AnimatedIcon(
+                                      icon: AnimatedIcons.play_pause,
+                                      progress: _playPauseAnim,
+                                      color: Colors.white,
+                                      size: 34,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
                 if (value.isInitialized && !_failed)
                   Positioned(
                     left: 0,
