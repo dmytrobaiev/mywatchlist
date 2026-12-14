@@ -253,6 +253,45 @@ void main() {
     expect(service.patches, isEmpty);
   });
 
+  testWidgets('rewatch section is hidden for non-Completed statuses',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    final watchingJson = completedAnimeJson();
+    (watchingJson['my_list_status'] as Map)['status'] = 'watching';
+    final watchingService = _FakeService(watchingJson, isAnime: true);
+    await _pump(tester, watchingService);
+    await _openAdvanced(tester);
+    expect(find.byKey(const ValueKey('edit-rewatch-section')), findsNothing);
+  });
+
+  testWidgets('rewatch section is visible for Completed and clears on status change',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    final completedJson = completedAnimeJson();
+    (completedJson['my_list_status'] as Map)['is_rewatching'] = true;
+    final completedService = _FakeService(completedJson, isAnime: true);
+    await _pump(tester, completedService);
+    await _openAdvanced(tester);
+    expect(find.byKey(const ValueKey('edit-rewatch-section')), findsOneWidget);
+
+    await tester.tap(find.descendant(
+      of: find.byKey(const ValueKey('edit-status-row')),
+      matching: find.byTooltip('Watching'),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('edit-rewatch-section')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await tester.pumpAndSettle();
+    expect(completedService.patches.single.status, 'watching');
+    expect(completedService.patches.single.isRepeating, isFalse);
+  });
+
   testWidgets('a load error shows a retry, never an endless spinner',
       (tester) async {
     final service = _FakeService(completedAnimeJson(), isAnime: true)

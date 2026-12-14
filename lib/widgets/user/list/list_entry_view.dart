@@ -291,6 +291,18 @@ class ListEntryView {
   /// Watched in episodes, not read: anime, and Simkl's shows and movies.
   bool get isAnime => category != 'manga';
 
+  /// Effective tab bucket in My List: a Completed entry being rewatched/reread
+  /// is surfaced exclusively in the Watching/Reading (`current`) tab.
+  ListEntryStatus? get effectiveTabStatus =>
+      repeating && status == ListEntryStatus.completed
+          ? ListEntryStatus.current
+          : status;
+
+  /// Effective status color role: `#BDF164` Rewatching role when [repeating],
+  /// otherwise the underlying [status] role.
+  AppColorRole? effectiveStatusColors(BuildContext context) =>
+      repeating ? AppColors.of(context).rewatching : status?.colors(context);
+
   /// Episodes (or chapters) released so far, or null when unknown:
   /// 1. airing anime: the real schedule ([AiringSchedule.nextEpisode] of
   ///    [malId]: LiveChart, then AniList; next episode − 1). Never a weekly
@@ -334,6 +346,9 @@ class ListEntryView {
   /// status) or its length or episode total is unknown.
   Duration? get timeLeft {
     if (!isAnime || episodeSeconds <= 0 || total <= 0) return null;
+    if (repeating) {
+      return Duration(seconds: (total - progress).clamp(0, total) * episodeSeconds);
+    }
     return switch (status) {
       ListEntryStatus.current ||
       ListEntryStatus.onHold ||
@@ -350,7 +365,8 @@ class ListEntryView {
       isAnime &&
       episodeSeconds > 0 &&
       total <= 0 &&
-      (status == ListEntryStatus.current ||
+      (repeating ||
+          status == ListEntryStatus.current ||
           status == ListEntryStatus.onHold ||
           status == ListEntryStatus.planned);
 

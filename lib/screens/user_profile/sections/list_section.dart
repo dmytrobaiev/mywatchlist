@@ -649,6 +649,7 @@ class _DiscardingStatusCache extends ListStatusCache {
   @override
   void replaceStatuses(Map<int, CachedListStatus> values,
       {required Set<String>? statuses,
+      bool keepRepeating = false,
       String category = 'anime',
       AccountType tracker = AccountType.myanimelist}) {}
 }

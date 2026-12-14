@@ -19,14 +19,33 @@ class CachedListStatus {
   /// Episodes watched or chapters read.
   final int progress;
 
-  const CachedListStatus({required this.status, this.score = 0, this.progress = 0});
+  /// True when the entry is being rewatched / reread.
+  final bool repeating;
 
-  List<Object> _toJson() => [status, score, progress];
+  const CachedListStatus({
+    required this.status,
+    this.score = 0,
+    this.progress = 0,
+    this.repeating = false,
+  });
+
+  List<Object> _toJson() => [
+        status,
+        score,
+        progress,
+        if (repeating) 1,
+      ];
 
   static CachedListStatus? _fromJson(Object? json) {
     if (json is List && json.isNotEmpty && json[0] is String) {
       int at(int i) => json.length > i && json[i] is int ? json[i] as int : 0;
-      return CachedListStatus(status: json[0] as String, score: at(1), progress: at(2));
+      final rep = json.length > 3 && (json[3] == 1 || json[3] == true);
+      return CachedListStatus(
+        status: json[0] as String,
+        score: at(1),
+        progress: at(2),
+        repeating: rep,
+      );
     }
     if (json is String && json.isNotEmpty) return CachedListStatus(status: json);
     return null;
@@ -37,13 +56,15 @@ class CachedListStatus {
       other is CachedListStatus &&
       other.status == status &&
       other.score == score &&
-      other.progress == progress;
+      other.progress == progress &&
+      other.repeating == repeating;
 
   @override
-  int get hashCode => Object.hash(status, score, progress);
+  int get hashCode => Object.hash(status, score, progress, repeating);
 
   @override
-  String toString() => 'CachedListStatus($status, $score, $progress)';
+  String toString() =>
+      'CachedListStatus($status, $score, $progress${repeating ? ', repeating' : ''})';
 }
 
 /// The list status of every anime and manga the user's lists have shown,
@@ -263,6 +284,7 @@ class ListStatusCache extends ChangeNotifier {
   /// whole status tab; [statuses] null means the whole list.
   void replaceStatuses(Map<int, CachedListStatus> values,
       {required Set<String>? statuses,
+      bool keepRepeating = false,
       String category = 'anime',
       AccountType tracker = AccountType.myanimelist}) {
     final bucket = _bucket(tracker, category);
@@ -270,6 +292,7 @@ class ListStatusCache extends ChangeNotifier {
     final stale = [
       for (final e in items.entries)
         if ((statuses == null || statuses.contains(e.value.status)) &&
+            !(keepRepeating && e.value.repeating) &&
             !values.containsKey(e.key))
           e.key,
     ];

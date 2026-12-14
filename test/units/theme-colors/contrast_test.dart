@@ -163,8 +163,12 @@ void main() {
       expect(t.onHold.container, const Color(0xFFEF6C00)); // orange 800
       expect(t.dropped.container, const Color(0xFFF44336)); // red 500
       expect(t.planned.container, const Color(0xFF795548)); // brown 500
-      for (final s in ['watching', 'reading', 'CURRENT', 'current', 'REPEATING']) {
+      expect(t.rewatching.container, const Color(0xFFBDF164)); // lime rewatching
+      for (final s in ['watching', 'reading', 'CURRENT', 'current']) {
         expect(t.statusOf(s), t.watching);
+      }
+      for (final s in ['REPEATING', 'rewatching', 'rereading']) {
+        expect(t.statusOf(s), t.rewatching);
       }
       for (final s in ['on_hold', 'PAUSED', 'hold']) {
         expect(t.statusOf(s), t.onHold);

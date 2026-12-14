@@ -154,6 +154,8 @@ class MalUserListAdapter extends UserListAdapter {
   String? changesSort(String category) =>
       apiSort(category, ListSortKeys.updated, SortDirection.descending);
 
+  final Map<String, int> _rewatchingCounts = {};
+
   @override
   Future<ListPage> fetch({
     required String category,
@@ -177,9 +179,73 @@ class MalUserListAdapter extends UserListAdapter {
     if (response.statusCode != 200) throw MalListError(response.statusCode);
     final input = (response.body, category, Preferences.general.preferredTitle.name);
     // Big pages (300 entries ≈ 250 KB) are parsed off the UI isolate.
-    return response.body.length > 32 * 1024
-        ? compute(_parsePage, input)
+    final page = response.body.length > 32 * 1024
+        ? await compute(_parsePage, input)
         : _parsePage(input);
+
+    // MAL stores rewatching/rereading items under status=completed with
+    // is_rewatching/is_rereading=true. Surface them exclusively in Watching/Reading
+    // and hide them from Completed while active.
+    if (status == ListEntryStatus.completed) {
+      final filtered =
+          page.entries.where((e) => !e.repeating).toList(growable: false);
+      return ListPage(filtered, hasMore: page.hasMore);
+    }
+    if (status == ListEntryStatus.current && offset == 0) {
+      final rewatching = await _fetchRewatching(category);
+      if (rewatching.isNotEmpty) {
+        final seen = {for (final e in page.entries) e.id};
+        final merged = <ListEntryView>[
+          for (final e in rewatching)
+            if (seen.add(e.id)) e,
+          ...page.entries,
+        ];
+        return ListPage(merged, hasMore: page.hasMore);
+      }
+    }
+    return page;
+  }
+
+  /// Fetches recently updated Completed entries to find active rewatches/rereads.
+  Future<List<ListEntryView>> _fetchRewatching(String category) async {
+    try {
+      final url = pageUrl(
+        category: category,
+        status: ListEntryStatus.completed,
+        offset: 0,
+        limit: 300,
+        sort: 'list_updated_at',
+        username: username,
+      );
+      final response = await _get(url);
+      if (response.statusCode != 200) return const [];
+      final input = (response.body, category, Preferences.general.preferredTitle.name);
+      final page = response.body.length > 32 * 1024
+          ? await compute(_parsePage, input)
+          : _parsePage(input);
+      final rewatching =
+          page.entries.where((e) => e.repeating).toList(growable: false);
+      _rewatchingCounts[category] = rewatching.length;
+      return rewatching;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Map<ListEntryStatus, int> _adjustCountsForRewatching(
+    String category,
+    Map<ListEntryStatus, int> counts,
+  ) {
+    final n = _rewatchingCounts[category] ?? 0;
+    if (n <= 0) return counts;
+    final completed = counts[ListEntryStatus.completed] ?? 0;
+    final shift = n > completed ? completed : n;
+    if (shift <= 0) return counts;
+    return {
+      ...counts,
+      ListEntryStatus.current: (counts[ListEntryStatus.current] ?? 0) + shift,
+      ListEntryStatus.completed: completed - shift,
+    };
   }
 
   @override
@@ -197,13 +263,13 @@ class MalUserListAdapter extends UserListAdapter {
         final stats = (json.decode(response.body) as Map)['anime_statistics'];
         if (stats is! Map) return null;
         int at(String k) => (stats[k] as num?)?.toInt() ?? 0;
-        return {
+        return _adjustCountsForRewatching(category, {
           ListEntryStatus.current: at('num_items_watching'),
           ListEntryStatus.completed: at('num_items_completed'),
           ListEntryStatus.onHold: at('num_items_on_hold'),
           ListEntryStatus.dropped: at('num_items_dropped'),
           ListEntryStatus.planned: at('num_items_plan_to_watch'),
-        };
+        });
       }
       // MAL's API has no manga statistics: MAL's profile page (raced with Jikan), then Jikan.
       final name = owner;
@@ -212,7 +278,9 @@ class MalUserListAdapter extends UserListAdapter {
       if (source != null) {
         try {
           final stats = await source(name);
-          if (stats != null) return countsOf(stats);
+          if (stats != null) {
+            return _adjustCountsForRewatching(category, countsOf(stats));
+          }
         } catch (e) {
           debugPrint('MalUserListAdapter.statusCounts (profile): $e');
         }
@@ -223,13 +291,13 @@ class MalUserListAdapter extends UserListAdapter {
       final manga = ((json.decode(response.body) as Map)['data'] as Map?)?['manga'];
       if (manga is! Map) return null;
       int at(String k) => (manga[k] as num?)?.toInt() ?? 0;
-      return {
+      return _adjustCountsForRewatching(category, {
         ListEntryStatus.current: at('reading'),
         ListEntryStatus.completed: at('completed'),
         ListEntryStatus.onHold: at('on_hold'),
         ListEntryStatus.dropped: at('dropped'),
         ListEntryStatus.planned: at('plan_to_read'),
-      };
+      });
     } catch (e) {
       debugPrint('MalUserListAdapter.statusCounts: $e');
       return null;
@@ -259,10 +327,10 @@ class MalUserListAdapter extends UserListAdapter {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: false,
-      builder: (sheetContext) => ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.85),
-        child: SingleChildScrollView(
-          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheetContext).bottom),
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheetContext).bottom),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.85),
           child: ContentEditWidget(
             onDismiss: () => Navigator.of(sheetContext).maybePop(),
             id: entry.id,

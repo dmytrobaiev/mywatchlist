@@ -1253,13 +1253,13 @@ Future<void> showContentEditSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: false,
-    builder: (sheetContext) => ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.85,
+    builder: (sheetContext) => Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
       ),
-      child: SingleChildScrollView(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.85,
         ),
         child: ContentEditWidget(
           onDismiss: () => Navigator.of(sheetContext).maybePop(),
@@ -1286,7 +1286,15 @@ CachedListStatus? _cachedFromSaved(dynamic saved, String category) {
     final progress = category == 'manga'
         ? ((saved.numChaptersRead as int?) ?? 0)
         : ((saved.numEpisodesWatched as int?) ?? 0);
-    return CachedListStatus(status: status, score: score, progress: math.max(0, progress));
+    final repeating = category == 'manga'
+        ? ((saved.isRereading as bool?) ?? false)
+        : ((saved.isRewatching as bool?) ?? false);
+    return CachedListStatus(
+      status: status,
+      score: score,
+      progress: math.max(0, progress),
+      repeating: repeating,
+    );
   } catch (_) {
     return null;
   }

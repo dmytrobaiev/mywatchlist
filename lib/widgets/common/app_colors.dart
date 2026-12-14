@@ -63,7 +63,7 @@ class AppColorRole {
 }
 
 /// List statuses shared by every tracker (MAL names; AniList, Kitsu and Simkl map onto them).
-enum ListStatusTone { watching, completed, onHold, dropped, planned }
+enum ListStatusTone { watching, completed, onHold, dropped, planned, rewatching }
 
 /// Semantic colour tokens of MyWatchList, as a [ThemeExtension] of every app theme.
 ///
@@ -82,6 +82,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.onHold,
     required this.dropped,
     required this.planned,
+    required this.rewatching,
     required this.success,
     required this.warning,
     required this.danger,
@@ -110,16 +111,17 @@ class AppColors extends ThemeExtension<AppColors> {
   static const Color onHoldBase = Color(0xFFFF9800);
   static const Color droppedBase = Color(0xFFF44336);
   static const Color plannedBase = Color(0xFF795548);
+  static const Color rewatchingBase = Color(0xFFBDF164);
 
-  /// Status chips (`container` with white bold text, same in every mode): the DailyAL hue, or
-  /// the same hue one shade darker where white text would fall below 3:1 (green 600,
-  /// orange 800).
+  /// Status chips (`container` with high-contrast bold text, same in every mode):
+  /// DailyAL hues plus `#BDF164` lime for active Rewatching/Rereading.
   static const Map<ListStatusTone, Color> statusChips = {
     ListStatusTone.watching: Color(0xFF43A047),
     ListStatusTone.completed: Color(0xFF2196F3),
     ListStatusTone.onHold: Color(0xFFEF6C00),
     ListStatusTone.dropped: Color(0xFFF44336),
     ListStatusTone.planned: Color(0xFF795548),
+    ListStatusTone.rewatching: Color(0xFFBDF164),
   };
 
   /// Status marks on light surfaces (`color`, with white `onColor`): one shade darker than the
@@ -130,6 +132,7 @@ class AppColors extends ThemeExtension<AppColors> {
     ListStatusTone.onHold: Color(0xFFE65100),
     ListStatusTone.dropped: Color(0xFFF44336),
     ListStatusTone.planned: Color(0xFF795548),
+    ListStatusTone.rewatching: Color(0xFF557D00),
   };
 
   /// Status marks on dark and black surfaces (`color`, with black `onColor`): the DailyAL hue,
@@ -140,17 +143,21 @@ class AppColors extends ThemeExtension<AppColors> {
     ListStatusTone.onHold: Color(0xFFFF9800),
     ListStatusTone.dropped: Color(0xFFF44336),
     ListStatusTone.planned: Color(0xFFA1887F),
+    ListStatusTone.rewatching: Color(0xFFBDF164),
   };
 
   /// The role of a list status for [brightness]: DailyAL's hues, not harmonised with the
   /// accent, so a status reads the same whatever the theme.
   static AppColorRole statusRole(ListStatusTone tone, Brightness brightness) {
     final dark = brightness == Brightness.dark;
+    final isRewatching = tone == ListStatusTone.rewatching;
     return AppColorRole(
       color: (dark ? statusMarksDark : statusMarksLight)[tone]!,
-      onColor: dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
+      onColor: dark
+          ? (isRewatching ? const Color(0xFF1A2600) : const Color(0xFF000000))
+          : const Color(0xFFFFFFFF),
       container: statusChips[tone]!,
-      onContainer: const Color(0xFFFFFFFF),
+      onContainer: isRewatching ? const Color(0xFF1A2600) : const Color(0xFFFFFFFF),
     );
   }
 
@@ -166,6 +173,7 @@ class AppColors extends ThemeExtension<AppColors> {
   final AppColorRole onHold;
   final AppColorRole dropped;
   final AppColorRole planned;
+  final AppColorRole rewatching;
 
   /// Feedback: saved, synced, airing (success); not yet aired, rate limit (warning);
   /// delete, sign out, failure (danger, the scheme's error family).
@@ -200,6 +208,7 @@ class AppColors extends ThemeExtension<AppColors> {
       onHold: statusRole(ListStatusTone.onHold, brightness),
       dropped: statusRole(ListStatusTone.dropped, brightness),
       planned: statusRole(ListStatusTone.planned, brightness),
+      rewatching: statusRole(ListStatusTone.rewatching, brightness),
       success: role(successBase),
       warning: role(warningBase),
       danger: AppColorRole(
@@ -234,6 +243,7 @@ class AppColors extends ThemeExtension<AppColors> {
         ListStatusTone.onHold => onHold,
         ListStatusTone.dropped => dropped,
         ListStatusTone.planned => planned,
+        ListStatusTone.rewatching => rewatching,
       };
 
   /// The role of a tracker status string (MAL `watching`/`reading`, `on_hold`,
@@ -248,8 +258,8 @@ class AppColors extends ThemeExtension<AppColors> {
   static ListStatusTone? toneOf(String? status) {
     final s = status?.toLowerCase().replaceAll(RegExp(r'[\s_-]'), '');
     return switch (s) {
-      'watching' || 'reading' || 'current' || 'repeating' || 'rewatching' =>
-        ListStatusTone.watching,
+      'watching' || 'reading' || 'current' => ListStatusTone.watching,
+      'repeating' || 'rewatching' || 'rereading' => ListStatusTone.rewatching,
       'completed' => ListStatusTone.completed,
       'onhold' || 'paused' || 'hold' => ListStatusTone.onHold,
       'dropped' => ListStatusTone.dropped,
@@ -273,6 +283,7 @@ class AppColors extends ThemeExtension<AppColors> {
     AppColorRole? onHold,
     AppColorRole? dropped,
     AppColorRole? planned,
+    AppColorRole? rewatching,
     AppColorRole? success,
     AppColorRole? warning,
     AppColorRole? danger,
@@ -290,6 +301,7 @@ class AppColors extends ThemeExtension<AppColors> {
       onHold: onHold ?? this.onHold,
       dropped: dropped ?? this.dropped,
       planned: planned ?? this.planned,
+      rewatching: rewatching ?? this.rewatching,
       success: success ?? this.success,
       warning: warning ?? this.warning,
       danger: danger ?? this.danger,
@@ -312,6 +324,7 @@ class AppColors extends ThemeExtension<AppColors> {
       onHold: AppColorRole.lerp(onHold, other.onHold, t),
       dropped: AppColorRole.lerp(dropped, other.dropped, t),
       planned: AppColorRole.lerp(planned, other.planned, t),
+      rewatching: AppColorRole.lerp(rewatching, other.rewatching, t),
       success: AppColorRole.lerp(success, other.success, t),
       warning: AppColorRole.lerp(warning, other.warning, t),
       danger: AppColorRole.lerp(danger, other.danger, t),
@@ -333,6 +346,7 @@ class AppColors extends ThemeExtension<AppColors> {
       other.onHold == onHold &&
       other.dropped == dropped &&
       other.planned == planned &&
+      other.rewatching == rewatching &&
       other.success == success &&
       other.warning == warning &&
       other.danger == danger &&
@@ -344,8 +358,9 @@ class AppColors extends ThemeExtension<AppColors> {
       other.shimmerHighlight == shimmerHighlight;
 
   @override
-  int get hashCode => Object.hash(score, watching, completed, onHold, dropped, planned, success,
-      warning, danger, badge, onBadge, imageScrim, onImageScrim, shimmerBase, shimmerHighlight);
+  int get hashCode => Object.hash(score, watching, completed, onHold, dropped, planned, rewatching,
+      success, warning, danger, badge, onBadge, imageScrim, onImageScrim, shimmerBase,
+      shimmerHighlight);
 }
 
 /// Black or white, whichever reads best on [background] (for colours that are not theme

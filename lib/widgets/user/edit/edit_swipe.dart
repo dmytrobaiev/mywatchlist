@@ -46,11 +46,13 @@ class EditSwipeArea extends StatefulWidget {
     required this.expanded,
     required this.onSwipe,
     required this.child,
+    this.scrollController,
   });
 
   final bool expanded;
   final ValueChanged<EditSwipe> onSwipe;
   final Widget child;
+  final ScrollController? scrollController;
 
   @override
   State<EditSwipeArea> createState() => _EditSwipeAreaState();
@@ -62,7 +64,10 @@ class _EditSwipeAreaState extends State<EditSwipeArea> {
   Drag? _drag;
 
   ScrollPosition? _scrollable() {
-    final position = Scrollable.maybeOf(context)?.position;
+    final controller = widget.scrollController;
+    final position = (controller != null && controller.hasClients)
+        ? controller.position
+        : Scrollable.maybeOf(context)?.position;
     if (position == null || !position.hasContentDimensions) return null;
     return position.maxScrollExtent > position.minScrollExtent ? position : null;
   }

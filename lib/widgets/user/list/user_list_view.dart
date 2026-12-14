@@ -453,9 +453,11 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
       _cache.put(
         entry.id,
         CachedListStatus(
-            status: status.malValue(isAnime: entry.isAnime),
-            score: entry.score,
-            progress: entry.progress),
+          status: status.malValue(isAnime: entry.isAnime),
+          score: entry.score,
+          progress: entry.progress,
+          repeating: entry.repeating,
+        ),
         category: category,
         tracker: _adapter.tracker,
       );
@@ -464,7 +466,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     for (final c in (_controllers[category] ?? const {}).values) {
       c.applyChange(entry);
     }
-    if (moveCount) _moveCount(category, old?.status, status);
+    if (moveCount) _moveCount(category, old?.effectiveTabStatus, entry.effectiveTabStatus);
   }
 
   void _removeEverywhere(ListEntryView entry) {
@@ -473,7 +475,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     for (final c in (_controllers[entry.category] ?? const {}).values) {
       c.removeEntry(entry.id);
     }
-    _moveCount(entry.category, entry.status, null);
+    _moveCount(entry.category, entry.effectiveTabStatus, null);
   }
 
   void _moveCount(String category, ListEntryStatus? from, ListEntryStatus? to) {

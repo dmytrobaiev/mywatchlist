@@ -176,14 +176,17 @@ class EntryPill extends StatelessWidget {
 
 /// Standard status icon used across My List Quick Edit buttons, compact grid,
 /// and other-user list marks.
-IconData listStatusIcon(ListEntryStatus? status) => switch (status) {
-      ListEntryStatus.current => Icons.play_arrow_rounded,
-      ListEntryStatus.completed => Icons.check_rounded,
-      ListEntryStatus.planned => Icons.bookmark_rounded,
-      ListEntryStatus.onHold => Icons.pause_rounded,
-      ListEntryStatus.dropped => Icons.close_rounded,
-      null => Icons.add_rounded,
-    };
+IconData listStatusIcon(ListEntryStatus? status, {bool repeating = false}) {
+  if (repeating) return Icons.replay_rounded;
+  return switch (status) {
+    ListEntryStatus.current => Icons.play_arrow_rounded,
+    ListEntryStatus.completed => Icons.check_rounded,
+    ListEntryStatus.planned => Icons.bookmark_rounded,
+    ListEntryStatus.onHold => Icons.pause_rounded,
+    ListEntryStatus.dropped => Icons.close_rounded,
+    null => Icons.add_rounded,
+  };
+}
 
 /// The entry's list status as a coloured pill. When [includeRewatch] is true
 /// and the entry is completed with `timesRewatched > 0`, merges the replay
@@ -197,7 +200,7 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = entry.status;
     if (status == null) return const SizedBox.shrink();
-    final role = status.colors(context);
+    final role = entry.effectiveStatusColors(context)!;
     final label = entry.repeating
         ? (entry.isAnime ? S.current.Edit_Rewatching : S.current.Edit_Rereading)
         : ListEntryLookScope.of(context).statusLabel(status, isAnime: entry.isAnime);
@@ -752,7 +755,7 @@ class EntryProgressBar extends StatelessWidget {
       minHeight: height,
       borderRadius: BorderRadius.circular(height),
       backgroundColor: scheme.surfaceContainerHighest,
-      color: entry.status?.colors(context).color ?? scheme.primary,
+      color: entry.effectiveStatusColors(context)?.color ?? scheme.primary,
     );
   }
 }
@@ -788,10 +791,14 @@ class EntryStatusButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (actions.onEdit == null) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
-    final role = entry.status?.colors(context);
-    final bg = role?.color ?? scheme.surfaceContainerHighest;
-    final fg = role?.onColor ?? scheme.onSurface;
-    final icon = listStatusIcon(entry.status);
+    final role = entry.effectiveStatusColors(context);
+    final bg = entry.repeating
+        ? (role?.container ?? scheme.surfaceContainerHighest)
+        : (role?.color ?? scheme.surfaceContainerHighest);
+    final fg = entry.repeating
+        ? (role?.onContainer ?? scheme.onSurface)
+        : (role?.onColor ?? scheme.onSurface);
+    final icon = listStatusIcon(entry.status, repeating: entry.repeating);
 
     return ValueListenableBuilder<Set<int>>(
       valueListenable: actions.busy,

@@ -1267,8 +1267,25 @@ class _GalleryState extends State<_Gallery> {
         final heroTags = [
           for (var i = 0; i < pictures.length; i++) '${widget.heroPrefix}-$i',
         ];
+        final dpr = MediaQuery.devicePixelRatioOf(context);
+        final placeholderProviders = [
+          for (final p in pictures)
+            AppImage.provider(
+              p,
+              logicalWidth: 196,
+              logicalHeight: 196,
+              devicePixelRatio: dpr,
+              fit: BoxFit.cover,
+            ),
+        ];
         return GestureDetector(
-          onTap: () => zoomInImageList(context, pictures, _index, heroTags),
+          onTap: () => zoomInImageList(
+            context,
+            pictures,
+            _index,
+            heroTags,
+            placeholderProviders,
+          ),
           child: SizedBox(
             height: 220,
             child: PageView.builder(
