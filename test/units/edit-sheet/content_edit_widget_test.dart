@@ -134,7 +134,7 @@ void main() {
     expect(find.byKey(const ValueKey('edit-delete')), findsOneWidget);
 
     await _openAdvanced(tester);
-    expect(find.text('Jan 5, 2019'), findsOneWidget);
+    expect(find.text('5-Jan-2019'), findsOneWidget);
     expect(find.text('2019-03'), findsOneWidget,
         reason: 'partial date as on MAL');
     expect(find.text('High'), findsWidgets);
@@ -180,6 +180,11 @@ void main() {
       matching: find.byTooltip('Increase'),
     ));
     await tester.pumpAndSettle();
+    expect(service.patches, isEmpty, reason: 'edits are staged until Save');
+    expect(find.text('Completed'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await tester.pumpAndSettle();
 
     final patch = service.patches.single;
     expect(patch.progress, 64);
@@ -204,11 +209,14 @@ void main() {
       matching: find.byTooltip('Completed'),
     ));
     await tester.pumpAndSettle();
+    expect(service.patches, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await tester.pumpAndSettle();
     expect(service.patches.single.status, 'completed');
     expect(service.patches.single.finishDate, isNull);
   });
 
-  testWidgets('adding uses the default status of the preferences',
+  testWidgets('unlisted title opens full sheet with default status ready to Save',
       (tester) async {
     final prefs = await _prefsBloc((p) => p.copyWith(
         content: p.content.copyWith(defaultAnimeAddStatus: 'plan_to_watch')));
@@ -216,10 +224,33 @@ void main() {
     final service = _FakeService(json, isAnime: true);
     await _pump(tester, service, prefs: prefs);
 
-    await tester.tap(find.text('Add to List'));
+    expect(find.text('Add to List'), findsNothing);
+    expect(find.byKey(const ValueKey('edit-delete')), findsNothing);
+    expect(find.text('Plan to watch'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
     await tester.pumpAndSettle();
     expect(service.patches.single.status, 'plan_to_watch');
     expect(find.text('Plan to watch'), findsOneWidget);
+  });
+
+  testWidgets('score can be typed directly and Cancel discards edits',
+      (tester) async {
+    final service = _FakeService(completedAnimeJson(), isAnime: true);
+    await _pump(tester, service);
+
+    final scoreField = find.descendant(
+      of: find.byKey(const ValueKey('edit-score')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(scoreField, '8');
+    await tester.pumpAndSettle();
+    expect(find.text('Very Good'), findsOneWidget);
+    expect(service.patches, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('edit-cancel')));
+    await tester.pumpAndSettle();
+    expect(service.patches, isEmpty);
   });
 
   testWidgets('a load error shows a retry, never an endless spinner',
@@ -254,6 +285,8 @@ void main() {
       of: find.byKey(const ValueKey('edit-score')),
       matching: find.byTooltip('Decrease'),
     ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
     await tester.pumpAndSettle();
     expect(find.textContaining('session has expired'), findsWidgets);
   });
@@ -308,6 +341,8 @@ void main() {
     expect(inlineClear, findsOneWidget);
     await tester.tap(inlineClear);
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await tester.pumpAndSettle();
 
     expect(service.patches.single.clearStartDate, isTrue);
   });
@@ -321,12 +356,14 @@ void main() {
     await _pump(tester, service);
 
     await _openAdvanced(tester);
-    await tester.tap(find.text('Jan 5, 2019'));
+    await tester.tap(find.text('5-Jan-2019'));
     await tester.pumpAndSettle();
 
     final clearBtn = find.byKey(const ValueKey('edit-date-clear'));
     expect(clearBtn, findsOneWidget);
     await tester.tap(clearBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
     await tester.pumpAndSettle();
 
     expect(service.patches.single.clearStartDate, isTrue);

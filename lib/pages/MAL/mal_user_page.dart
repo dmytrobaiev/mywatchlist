@@ -33,10 +33,10 @@ class _MalUserPageState extends State<MalUserPage> {
         showAvatar: false,
         showSearch: false,
         showBookmarks: false,
-        // Calendar, settings, then the bell (Search lives on the bottom nav bar).
+        // Calendar, bell, then settings (Settings is always right-most).
         showCalendar: true,
         showSettings: true,
-        settingsBeforeNotifications: true,
+        settingsBeforeNotifications: false,
       );
 
   @override

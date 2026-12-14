@@ -247,6 +247,7 @@ class PillStepperField extends StatelessWidget {
   final int? max;
   final bool busy;
   final ValueChanged<int> onChanged;
+  final ValueChanged<int>? onLiveChanged;
   final String? semanticLabel;
 
   const PillStepperField({
@@ -254,6 +255,7 @@ class PillStepperField extends StatelessWidget {
     required this.controller,
     required this.suffix,
     required this.onChanged,
+    this.onLiveChanged,
     this.min = 0,
     this.max,
     this.busy = false,
@@ -269,7 +271,8 @@ class PillStepperField extends StatelessWidget {
     this.max,
     this.busy = false,
     this.semanticLabel,
-  }) : controller = null;
+  })  : controller = null,
+        onLiveChanged = null;
 
   int get _current => value ?? (int.tryParse(controller?.text ?? '') ?? 0);
 
@@ -346,6 +349,17 @@ class PillStepperField extends StatelessWidget {
                                   isCollapsed: true,
                                   border: InputBorder.none,
                                 ),
+                                onChanged: onLiveChanged == null
+                                    ? null
+                                    : (v) {
+                                        final parsed = int.tryParse(v);
+                                        if (parsed != null) {
+                                          final clamped = max != null
+                                              ? parsed.clamp(min, max!)
+                                              : (parsed < min ? min : parsed);
+                                          onLiveChanged!(clamped);
+                                        }
+                                      },
                                 onSubmitted: (v) =>
                                     onChanged(int.tryParse(v) ?? min),
                               ),
@@ -387,6 +401,121 @@ class PillStepperField extends StatelessWidget {
           onTap: canIncrease ? () => onChanged(current + 1) : null,
         ),
       ],
+    );
+  }
+}
+
+/// Material 3 Expressive connected segmented button row: unselected segments
+/// have softly rounded outer ends and squared-off inner corners; the selected
+/// segment morphs into a solid primary stadium pill.
+class ExpressiveSegmentedRow<T> extends StatelessWidget {
+  final List<({T value, String label})> options;
+  final T selected;
+  final ValueChanged<T> onSelected;
+  final bool enabled;
+
+  const ExpressiveSegmentedRow({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+    this.enabled = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final fill = editControlFill(scheme);
+    final border = editControlBorder(scheme);
+
+    return Row(
+      children: [
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) const SizedBox(width: 3),
+          Expanded(
+            child: _ExpressiveSegmentItem(
+              label: options[i].label,
+              selected: options[i].value == selected,
+              isFirst: i == 0,
+              isLast: i == options.length - 1,
+              fill: fill,
+              border: border,
+              onTap: enabled ? () => onSelected(options[i].value) : null,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ExpressiveSegmentItem extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final bool isFirst;
+  final bool isLast;
+  final Color fill;
+  final BorderSide border;
+  final VoidCallback? onTap;
+
+  const _ExpressiveSegmentItem({
+    required this.label,
+    required this.selected,
+    required this.isFirst,
+    required this.isLast,
+    required this.fill,
+    required this.border,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final radius = selected
+        ? BorderRadius.circular(999)
+        : BorderRadiusDirectional.horizontal(
+            start: Radius.circular(isFirst ? 22 : 8),
+            end: Radius.circular(isLast ? 22 : 8),
+          ).resolve(Directionality.of(context));
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        height: 44,
+        decoration: BoxDecoration(
+          color: selected ? scheme.primary : fill,
+          borderRadius: radius,
+          border: selected ? null : Border.fromBorderSide(border),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: selected ? scheme.onPrimary : scheme.onSurface,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

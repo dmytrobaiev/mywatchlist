@@ -45,6 +45,9 @@ class EntryCardStyle {
   /// Cards drawn on a surface card (DAL `showAnimeMangaCard`).
   final bool cardBackground;
 
+  /// Show `★ -` when an anime/manga item has no mean score (Search cards).
+  final bool showDashWhenNoScore;
+
   final double? _scale;
 
   /// Size factor of the list rows: the given one, else the list preferences' card size
@@ -60,17 +63,23 @@ class EntryCardStyle {
     this.showPriority = false,
     this.showAiringInfo = false,
     this.cardBackground = false,
+    this.showDashWhenNoScore = false,
     double? scale,
   }) : _scale = scale;
 
-  factory EntryCardStyle.fromPreferences(GeneralPreferences general,
-          {required bool showStatus, double? scale}) =>
+  factory EntryCardStyle.fromPreferences(
+    GeneralPreferences general, {
+    required bool showStatus,
+    bool showDashWhenNoScore = false,
+    double? scale,
+  }) =>
       EntryCardStyle(
         scale: scale,
         showStatus: showStatus,
         showPriority: general.showPriority,
         showAiringInfo: general.showAiringInfo,
         cardBackground: general.showAnimeMangaCard,
+        showDashWhenNoScore: showDashWhenNoScore,
       );
 }
 
@@ -634,8 +643,59 @@ double? progressRatio(ListEntryView e) {
   return (e.progress / e.total).clamp(0.0, 1.0);
 }
 
-/// Next episode of an airing anime: "Ep. 8 · Sat 23:30 · in 2 d 4 h",
-/// or "Sat 23:30 · in 2 d 4 h" when [includeEpisode] is false.
+/// Bare compact relative duration (`5d 13h`, `19h 43m`, `25m`), or null when
+/// [e] has no upcoming episode.
+String? airingDurationText(ListEntryView e, DateTime now) {
+  final next = e.upcomingAiring(now);
+  if (next == null) return null;
+  final wait = next.difference(now.toUtc());
+  if (wait.inDays > 0) return '${wait.inDays}d ${wait.inHours % 24}h';
+  if (wait.inHours > 0) return '${wait.inHours}h ${wait.inMinutes % 60}m';
+  final mins = wait.inMinutes < 1 ? 1 : wait.inMinutes;
+  return '${mins}m';
+}
+
+/// Minimal tinted pill badge (`[🕒 5d 13h]`) for comfortable list rows.
+class AiringCountdownPill extends StatelessWidget {
+  final String text;
+  const AiringCountdownPill({super.key, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer.withValues(alpha: 0.65),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.schedule_rounded,
+            size: 11.5,
+            color: scheme.onPrimaryContainer,
+          ),
+          const SizedBox(width: 3),
+          Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: scheme.onPrimaryContainer,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              height: 1.1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Compact relative countdown only (`in 5d 18h`, `in 4h 12m`, `in 25m`), or
 /// null when [e] has no upcoming episode.
 String? airingCountdownText(ListEntryView e, DateTime now) {
@@ -721,7 +781,7 @@ class EntryStatusButton extends StatelessWidget {
     super.key,
     required this.entry,
     required this.actions,
-    this.size = 38,
+    this.size = 42,
   });
 
   @override

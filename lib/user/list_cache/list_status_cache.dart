@@ -80,6 +80,7 @@ class ListStatusCache extends ChangeNotifier {
   static const String _prefix = 'list_status_cache_v1';
 
   final Map<String, Map<int, CachedListStatus>> _items = {};
+  final Map<String, Set<int>> _removed = {};
   final Map<String, String?> _owners = {};
   final Map<String, ValueNotifier<CachedListStatus?>> _watchers = {};
   final Set<String> _dirty = {};
@@ -109,8 +110,12 @@ class ListStatusCache extends ChangeNotifier {
             : _decode(raw);
         if (decoded == null) continue;
         final items = _items.putIfAbsent(bucket, () => {});
-        // Entries written while loading are newer than the saved ones.
-        decoded.items.forEach((id, value) => items.putIfAbsent(id, () => value));
+        final removed = _removed[bucket];
+        // Entries written or removed while loading are newer than the saved ones.
+        decoded.items.forEach((id, value) {
+          if (removed?.contains(id) ?? false) return;
+          items.putIfAbsent(id, () => value);
+        });
         _owners.putIfAbsent(bucket, () => decoded.owner);
       }
     } catch (e) {
@@ -170,6 +175,21 @@ class ListStatusCache extends ChangeNotifier {
     return {for (final e in items.entries) e.key: e.value.status};
   }
 
+  /// Whether [id] was explicitly removed from the user's list this session.
+  /// Callers holding a stale server `myListStatus` must check this before
+  /// falling back to the snapshot's status.
+  bool isRemoved(int? id,
+      {String category = 'anime', AccountType tracker = AccountType.myanimelist}) {
+    if (id == null) return false;
+    return _removed[_bucket(tracker, category)]?.contains(id) ?? false;
+  }
+
+  /// All ids explicitly removed this session for [tracker] and [category].
+  Set<int> removedIdsOf(
+      {String category = 'anime', AccountType tracker = AccountType.myanimelist}) {
+    return Set.unmodifiable(_removed[_bucket(tracker, category)] ?? const {});
+  }
+
   /// Number of entries known for [tracker] and [category].
   int countOf({String category = 'anime', AccountType tracker = AccountType.myanimelist}) =>
       _items[_bucket(tracker, category)]?.length ?? 0;
@@ -186,6 +206,7 @@ class ListStatusCache extends ChangeNotifier {
       if (current == owner) continue;
       if (current != null && (_items[bucket]?.isNotEmpty ?? false)) {
         _items[bucket]?.clear();
+        _removed.remove(bucket);
         _refreshWatchers(bucket);
       }
       _owners[bucket] = owner;
@@ -208,9 +229,11 @@ class ListStatusCache extends ChangeNotifier {
     if (values.isEmpty) return;
     final bucket = _bucket(tracker, category);
     final items = _items.putIfAbsent(bucket, () => {});
+    final removed = _removed[bucket];
     var changed = false;
     values.forEach((id, value) {
-      if (items[id] == value) return;
+      final wasRemoved = removed?.remove(id) ?? false;
+      if (!wasRemoved && items[id] == value) return;
       items[id] = value;
       changed = true;
       _watchers['$bucket:$id']?.value = value;
@@ -220,13 +243,17 @@ class ListStatusCache extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Forgets [id] (removed from the list).
+  /// Forgets [id] (removed from the list) and tombstones it for this session
+  /// so stale server snapshots cannot resurrect its status badge.
   void remove(int id,
       {String category = 'anime', AccountType tracker = AccountType.myanimelist}) {
     final bucket = _bucket(tracker, category);
-    if (_items[bucket]?.remove(id) == null) return;
+    final removedFromItems = _items[bucket]?.remove(id) != null;
+    final addedTombstone = _removed.putIfAbsent(bucket, () => {}).add(id);
     _watchers['$bucket:$id']?.value = null;
-    _markDirty(bucket);
+    if (!removedFromItems && !addedTombstone) return;
+    _dirty.add(bucket);
+    unawaited(flush());
     notifyListeners();
   }
 
@@ -252,6 +279,7 @@ class ListStatusCache extends ChangeNotifier {
       _watchers['$bucket:$id']?.value = null;
     }
     values.forEach((id, value) {
+      _removed[bucket]?.remove(id);
       if (items[id] == value) return;
       items[id] = value;
       changed = true;
@@ -264,11 +292,15 @@ class ListStatusCache extends ChangeNotifier {
 
   /// Forgets everything of [tracker] (sign out), or everything.
   Future<void> clear({AccountType? tracker}) async {
-    final buckets = _items.keys
+    final buckets = {
+      ..._items.keys,
+      ..._removed.keys,
+    }
         .where((b) => tracker == null || b.startsWith('${tracker.name}:'))
         .toList();
     for (final b in buckets) {
       _items.remove(b);
+      _removed.remove(b);
       _owners.remove(b);
       _refreshWatchers(b);
     }
@@ -326,6 +358,7 @@ class ListStatusCache extends ChangeNotifier {
   void resetForTest() {
     _saveTimer?.cancel();
     _items.clear();
+    _removed.clear();
     _owners.clear();
     _dirty.clear();
     _loading = null;

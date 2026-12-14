@@ -260,7 +260,11 @@ extension _SearchBody on _GeneralSearchScreenState {
       canStep: (_) => false,
       busy: _noBusy,
     );
-    final style = EntryCardStyle.fromPreferences(Preferences.general, showStatus: true);
+    final style = EntryCardStyle.fromPreferences(
+      Preferences.general,
+      showStatus: true,
+      showDashWhenNoScore: editable,
+    );
     return ValueListenableBuilder<CachedListStatus?>(
       key: ValueKey('$category:${item.id}'),
       valueListenable: ListStatusCache.instance.watch(item.id, category: cacheCategory),

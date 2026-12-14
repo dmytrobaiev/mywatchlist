@@ -121,7 +121,36 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     super.initState();
     _tabs.addListener(_onTabChanged);
     DubInfo.instance.addListener(_onDubChanged);
+    _cache.addListener(_onCacheChanged);
     _init();
+  }
+
+  /// Drops any entries deleted from outside My List (e.g. Details, Home, Search)
+  /// from mounted tab controllers immediately so removed titles never linger.
+  void _onCacheChanged() {
+    if (!mounted || !_ready) return;
+    for (final entry in _controllers.entries) {
+      final category = entry.key;
+      final removedIds = _cache.removedIdsOf(
+        category: category,
+        tracker: _adapter.tracker,
+      );
+      if (removedIds.isEmpty) continue;
+      var droppedAny = false;
+      for (final controller in entry.value.values) {
+        final before = controller.loaded.length;
+        for (final id in removedIds) {
+          controller.removeEntry(id);
+        }
+        if (controller.loaded.length != before) droppedAny = true;
+      }
+      if (droppedAny) {
+        for (final id in removedIds) {
+          widget.session?.removeById(_countsKey(category), id);
+        }
+        unawaited(_reloadCounts(category));
+      }
+    }
   }
 
   /// The dub setting was turned off: the dub filter of every category is cleared for good
@@ -440,6 +469,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   void _removeEverywhere(ListEntryView entry) {
     _cache.remove(entry.id, category: entry.category, tracker: _adapter.tracker);
+    widget.session?.removeById(_countsKey(entry.category), entry.id);
     for (final c in (_controllers[entry.category] ?? const {}).values) {
       c.removeEntry(entry.id);
     }
@@ -458,6 +488,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   @override
   void dispose() {
+    _cache.removeListener(_onCacheChanged);
     DubInfo.instance.removeListener(_onDubChanged);
     _tabs.removeListener(_onTabChanged);
     _tabs.dispose();

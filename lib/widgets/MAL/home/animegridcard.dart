@@ -81,8 +81,11 @@ CardListEntry? resolveCardEntry({
     return CardListEntry(
         status: cached.status, score: cached.score, progress: cached.progress);
   }
+  if (deleted || ListStatusCache.instance.isRemoved(node.id, category: category)) {
+    return null;
+  }
   final mine = node.myListStatus;
-  if (deleted || mine == null || mine.status.isEmpty) return null;
+  if (mine == null || mine.status.isEmpty) return null;
   return CardListEntry(
     status: mine.status,
     score: mine.score,
@@ -541,11 +544,13 @@ class AnimeGridCard extends StatelessWidget {
     final score = node.score;
     final hasScore = score > 0;
     final hasMembers = showMembers && members > 0;
+    final showScoreDash = category == 'anime' || category == 'manga';
     final children = <Widget>[
-      if (compact && showMemberCount && (hasScore || hasMembers))
+      if (compact && showMemberCount && (hasScore || hasMembers || showScoreDash))
         ScoreMembersBadge(
           score: hasScore ? score : null,
           members: hasMembers ? members : null,
+          showDashWhenNoScore: showScoreDash,
           radius: borderRadius,
         ),
       if (favorites != null && favorites! > 0)
@@ -717,15 +722,24 @@ TextStyle _badgeText(AppColors tokens) => TextStyle(
 class ScoreMembersBadge extends StatelessWidget {
   final double? score;
   final int? members;
+  final bool showDashWhenNoScore;
   final double radius;
 
-  const ScoreMembersBadge({super.key, this.score, this.members, this.radius = 6});
+  const ScoreMembersBadge({
+    super.key,
+    this.score,
+    this.members,
+    this.showDashWhenNoScore = false,
+    this.radius = 6,
+  });
 
   @override
   Widget build(BuildContext context) {
     final score = this.score;
     final members = this.members;
-    final scoreText = score == null ? null : ratingFormat.format(score);
+    final scoreText = score != null
+        ? ratingFormat.format(score)
+        : (showDashWhenNoScore ? '-' : null);
     final tokens = AppColors.of(context);
     final soft = tokens.onImageScrim.withValues(alpha: 0.75);
     final parts = <Widget>[
@@ -1248,7 +1262,7 @@ Future<void> showContentEditSheet(
           bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
         ),
         child: ContentEditWidget(
-          onDismiss: () => Navigator.pop(sheetContext),
+          onDismiss: () => Navigator.of(sheetContext).maybePop(),
           id: node.id,
           category: category,
           onListStatusChange: remember,

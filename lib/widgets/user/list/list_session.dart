@@ -163,6 +163,58 @@ class ListSession {
     }
   }
 
+  /// Drops entry [id] from every kept tab snapshot of [listKey] (across all
+  /// status tabs and sort keys) and clears kept counts so they refresh cleanly.
+  void removeById(String listKey, int id) {
+    var removedAny = false;
+    for (final e in _tabs.entries.toList()) {
+      if (!e.key.startsWith('$listKey|')) continue;
+      final s = e.value;
+      final next = s.entries.where((x) => x.id != id).toList(growable: false);
+      if (next.length == s.entries.length) continue;
+      removedAny = true;
+      _tabs[e.key] = ListSnapshot(
+        entries: List.unmodifiable(next),
+        hasMore: s.hasMore,
+        loadedAt: s.loadedAt,
+        revision: s.revision,
+      );
+    }
+    if (removedAny) _counts.remove(listKey);
+  }
+
+  /// Drops entry [id] from every kept tab snapshot of [tracker] + [category]
+  /// (regardless of owner key) and clears matching kept counts.
+  void removeForTracker(AccountType tracker, String category, int id) {
+    final prefix = '${tracker.name}|';
+    final touchedListKeys = <String>{};
+    for (final e in _tabs.entries.toList()) {
+      if (!e.key.startsWith(prefix)) continue;
+      final parts = e.key.split('|');
+      if (parts.length < 3 || parts[2] != category) continue;
+      final s = e.value;
+      final next = s.entries.where((x) => x.id != id).toList(growable: false);
+      if (next.length == s.entries.length) continue;
+      touchedListKeys.add('${parts[0]}|${parts[1]}|${parts[2]}');
+      _tabs[e.key] = ListSnapshot(
+        entries: List.unmodifiable(next),
+        hasMore: s.hasMore,
+        loadedAt: s.loadedAt,
+        revision: s.revision,
+      );
+    }
+    for (final listKey in touchedListKeys) {
+      _counts.remove(listKey);
+    }
+    for (final key in _counts.keys.toList()) {
+      if (!key.startsWith(prefix)) continue;
+      final parts = key.split('|');
+      if (parts.length >= 3 && parts[2] == category) {
+        _counts.remove(key);
+      }
+    }
+  }
+
   /// The kept tab counts of [key] while younger than [reloadAfter] at [now], else null;
   /// [stale] when the status cache changed since they were written.
   ///

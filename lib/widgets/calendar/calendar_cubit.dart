@@ -140,7 +140,10 @@ class CalendarCubit extends Cubit<CalendarState> {
           airingAt: e.airingAt,
           numEpisodes: _positive(season[e.malId]?.numEpisodes),
           // The list cache follows the edits; the season's copy can be half an hour old.
-          listStatus: statusOf(e.malId) ?? season[e.malId]?.myListStatus?.status,
+          listStatus: statusOf(e.malId) ??
+              (ListStatusCache.instance.isRemoved(e.malId)
+                  ? null
+                  : season[e.malId]?.myListStatus?.status),
           relatedLinks: e.relatedLinks,
         ),
     ];

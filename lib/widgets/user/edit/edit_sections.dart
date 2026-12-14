@@ -105,13 +105,13 @@ class DateField extends StatelessWidget {
     this.busy = false,
   });
 
-  /// Full dates in the app language; partial ones (`2024-03`) untouched.
+  /// Full dates in `d-MMM-yyyy` (e.g. `4-Oct-2026`); partial ones (`2024-03`) untouched.
   static String display(BuildContext context, String? date) {
     if (date == null) return S.current.Edit_Not_Set;
     final full = DateTime.tryParse(date);
     if (full == null) return date;
     try {
-      return DateFormat.yMMMd(Localizations.localeOf(context).toString())
+      return DateFormat('d-MMM-yyyy', Localizations.localeOf(context).toString())
           .format(full);
     } catch (_) {
       return date;
@@ -356,24 +356,27 @@ class TextPreviewTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final empty = text.trim().isEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FieldCaption(label),
         Material(
-          color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(14),
+          color: editControlFill(scheme),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: editControlBorder(scheme),
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: busy ? null : onTap,
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(icon,
-                      size: 18, color: theme.colorScheme.onSurfaceVariant),
+                  Icon(icon, size: 18, color: scheme.onSurfaceVariant),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -381,7 +384,7 @@ class TextPreviewTile extends StatelessWidget {
                       maxLines: 4,
                       overflow: TextOverflow.ellipsis,
                       style: empty
-                          ? TextStyle(color: theme.colorScheme.onSurfaceVariant)
+                          ? TextStyle(color: scheme.onSurfaceVariant)
                           : null,
                     ),
                   ),
@@ -389,7 +392,7 @@ class TextPreviewTile extends StatelessWidget {
                   busy
                       ? const SmallSpinner()
                       : Icon(Icons.edit_outlined,
-                          size: 18, color: theme.colorScheme.primary),
+                          size: 18, color: scheme.primary),
                 ],
               ),
             ),
@@ -481,14 +484,17 @@ class _TextEditorDialogState extends State<_TextEditorDialog> {
   }
 }
 
-/// Shape of the editor while the entry loads (shared shimmer, no spinner).
+/// Shape of the editor while the entry loads (matches Quick Edit layout).
 class EditSkeleton extends StatelessWidget {
-  const EditSkeleton({super.key});
+  final VoidCallback? onCancel;
+
+  const EditSkeleton({super.key, this.onCancel});
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
-    Widget box(double height, {double? width, double radius = 14}) => Container(
+    final scheme = Theme.of(context).colorScheme;
+    final color = editControlFill(scheme);
+    Widget box(double height, {double? width, double radius = 24}) => Container(
           height: height,
           width: width,
           decoration: BoxDecoration(
@@ -496,26 +502,82 @@ class EditSkeleton extends StatelessWidget {
             borderRadius: BorderRadius.circular(radius),
           ),
         );
-    return ShimmerColor(
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 24, 12, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    Widget stepperRow() => Row(
           children: [
-            Row(
+            Expanded(child: box(48)),
+            const SizedBox(width: 8),
+            box(46, width: 46, radius: 23),
+            const SizedBox(width: 8),
+            box(46, width: 46, radius: 23),
+          ],
+        );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 12, 16, 4),
+          child: Row(
+            children: [
+              TextButton(
+                onPressed: onCancel,
+                child: Text(
+                  S.current.Cancel,
+                  style: TextStyle(color: scheme.onSurface),
+                ),
+              ),
+              const Spacer(),
+              FilledButton(
+                onPressed: null,
+                style: FilledButton.styleFrom(
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                ),
+                child: Text(S.current.Edit_Save),
+              ),
+            ],
+          ),
+        ),
+        ShimmerColor(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: box(48)),
-                const SizedBox(width: 12),
-                Expanded(child: box(48)),
+                Row(
+                  children: [
+                    box(14, width: 54, radius: 7),
+                    const Spacer(),
+                    box(22, width: 84, radius: 11),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (var i = 0; i < 5; i++) box(52, width: 52, radius: 26),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                box(14, width: 110, radius: 7),
+                const SizedBox(height: 8),
+                stepperRow(),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    box(14, width: 54, radius: 7),
+                    const Spacer(),
+                    box(22, width: 88, radius: 11),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                stepperRow(),
               ],
             ),
-            const SizedBox(height: 16),
-            box(14, width: 120, radius: 7),
-            const SizedBox(height: 10),
-            box(44, radius: 22),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/screens/MAL/detail/detail_memory.dart';
+import 'package:mywatchlist/screens/explore/explore_data.dart';
+import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/api/MAL/models/my_anime_list_status.dart';
@@ -8,8 +12,10 @@ import 'package:mywatchlist/services/api/MAL/models/my_manga_list_status.dart';
 import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
 import 'package:mywatchlist/user/accounts/provider/account_manager_singleton.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/widgets/home/home_sections.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
+import 'package:mywatchlist/widgets/user/list/list_session.dart';
 
 /// The list entry could not be loaded (HTTP error or unreadable answer).
 class EntryLoadFailed implements Exception {
@@ -152,7 +158,15 @@ class MalListEntryService implements ListEntryService {
 
   @override
   Future<void> delete(int id, {required bool isAnime}) async {
-    await (isAnime ? MalApi().deleteAnimeFromList(id) : MalApi().deleteMangaFromList(id));
-    statusCache.remove(id, category: isAnime ? 'anime' : 'manga');
+    await (isAnime
+        ? MalApi().deleteAnimeFromList(id)
+        : MalApi().deleteMangaFromList(id));
+    final category = isAnime ? 'anime' : 'manga';
+    statusCache.remove(id, category: category);
+    ListSession.instance.removeForTracker(AccountType.myanimelist, category, id);
+    DetailMemory.instance.evict(category, id);
+    HomeSectionCache.clearPrefix('userlist:');
+    ExploreCache.instance.clear();
+    unawaited(UserProfileRepository.instance.invalidateOwn());
   }
 }

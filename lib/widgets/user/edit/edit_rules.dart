@@ -35,10 +35,108 @@ class EntryPatch {
     this.comments,
   });
 
+  bool get isEmpty =>
+      status == null &&
+      score == null &&
+      progress == null &&
+      volumes == null &&
+      isRepeating == null &&
+      timesRepeated == null &&
+      repeatValue == null &&
+      priority == null &&
+      startDate == null &&
+      finishDate == null &&
+      !clearStartDate &&
+      !clearFinishDate &&
+      tags == null &&
+      comments == null;
+
   @override
   String toString() => 'EntryPatch(status: $status, score: $score, '
       'progress: $progress, volumes: $volumes, start: $startDate, '
       'finish: $finishDate)';
+}
+
+/// Applies [patch] onto [entry] locally for staged Quick Edit drafts.
+ListEntry applyEntryPatch(ListEntry entry, EntryPatch patch) {
+  final nextTags = patch.tags == null
+      ? entry.tags
+      : patch.tags!.trim().isEmpty
+          ? const <String>[]
+          : List<String>.unmodifiable(
+              patch.tags!
+                  .split(',')
+                  .map((t) => t.trim())
+                  .where((t) => t.isNotEmpty),
+            );
+  return entry.copyWith(
+    status: patch.status,
+    score: patch.score,
+    progress: patch.progress,
+    volumes: patch.volumes,
+    isRepeating: patch.isRepeating,
+    timesRepeated: patch.timesRepeated,
+    repeatValue: patch.repeatValue,
+    priority: patch.priority,
+    startDate: patch.startDate,
+    finishDate: patch.finishDate,
+    clearStartDate: patch.clearStartDate,
+    clearFinishDate: patch.clearFinishDate,
+    tags: nextTags,
+    comments: patch.comments,
+  );
+}
+
+/// Computes a single combined [EntryPatch] from [original] (null when adding a
+/// new entry) to [draft].
+EntryPatch diffEntries(ListEntry? original, ListEntry draft,
+    {required bool isAnime}) {
+  final draftTagsNorm = textToTags(tagsToText(draft.tags));
+  if (original == null) {
+    return EntryPatch(
+      status: draft.status,
+      score: draft.score != 0 ? draft.score : null,
+      progress: draft.progress != 0 ? draft.progress : null,
+      volumes: !isAnime && draft.volumes != 0 ? draft.volumes : null,
+      isRepeating: draft.isRepeating ? true : null,
+      timesRepeated: draft.timesRepeated != 0 ? draft.timesRepeated : null,
+      repeatValue: draft.repeatValue != 0 ? draft.repeatValue : null,
+      priority: draft.priority != 0 ? draft.priority : null,
+      startDate: draft.startDate,
+      finishDate: draft.finishDate,
+      tags: draftTagsNorm.isNotEmpty ? draftTagsNorm : null,
+      comments: draft.comments.isNotEmpty ? draft.comments : null,
+    );
+  }
+  final origTagsNorm = textToTags(tagsToText(original.tags));
+  final origComments = decodeMalText(original.comments);
+  final draftComments = decodeMalText(draft.comments);
+  return EntryPatch(
+    status: draft.status != original.status ? draft.status : null,
+    score: draft.score != original.score ? draft.score : null,
+    progress: draft.progress != original.progress ? draft.progress : null,
+    volumes:
+        !isAnime && draft.volumes != original.volumes ? draft.volumes : null,
+    isRepeating:
+        draft.isRepeating != original.isRepeating ? draft.isRepeating : null,
+    timesRepeated: draft.timesRepeated != original.timesRepeated
+        ? draft.timesRepeated
+        : null,
+    repeatValue:
+        draft.repeatValue != original.repeatValue ? draft.repeatValue : null,
+    priority: draft.priority != original.priority ? draft.priority : null,
+    startDate: draft.startDate != original.startDate && draft.startDate != null
+        ? draft.startDate
+        : null,
+    clearStartDate: original.startDate != null && draft.startDate == null,
+    finishDate:
+        draft.finishDate != original.finishDate && draft.finishDate != null
+            ? draft.finishDate
+            : null,
+    clearFinishDate: original.finishDate != null && draft.finishDate == null,
+    tags: draftTagsNorm != origTagsNorm ? draftTagsNorm : null,
+    comments: draftComments != origComments ? draftComments : null,
+  );
 }
 
 /// Why a progress value was refused.

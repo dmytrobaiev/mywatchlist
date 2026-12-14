@@ -264,7 +264,7 @@ class MalUserListAdapter extends UserListAdapter {
         child: SingleChildScrollView(
           padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheetContext).bottom),
           child: ContentEditWidget(
-            onDismiss: () => Navigator.pop(sheetContext),
+            onDismiss: () => Navigator.of(sheetContext).maybePop(),
             id: entry.id,
             category: entry.category,
             initial: _editableOf(entry),
