@@ -41,7 +41,7 @@ Color scoreBadgeColor(BuildContext context, int score) => switch (score) {
       7 => const Color(0xFF9CCC65),
       8 => const Color(0xFF66BB6A),
       9 => const Color(0xFF26A69A),
-      10 => AppColors.of(context).score,
+      10 => AppColors.of(context).score.color,
       _ => Theme.of(context).colorScheme.onSurfaceVariant,
     };
 

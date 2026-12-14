@@ -21,6 +21,7 @@ import 'package:mywatchlist/widgets/user/edit/edit_sections.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_swipe.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
+import 'package:mywatchlist/widgets/user/edit/number_bar.dart' show editEaseOut;
 import 'package:mywatchlist/widgets/user/edit/private_note_field.dart';
 
 /// The field a list write is about; it shows its own spinner meanwhile.

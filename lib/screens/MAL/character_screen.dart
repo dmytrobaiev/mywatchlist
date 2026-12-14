@@ -2114,9 +2114,9 @@ class _VoiceRoleCardState extends State<_VoiceRoleCard> {
           node: Anime(
             id: animeId,
             title: series.title,
-            mainPicture: series.image == null
-                ? null
-                : Picture(medium: series.image, large: series.image),
+            imageUrl: series.image ?? '',
+            score: 0,
+            members: 0,
           ),
         ),
       ),
