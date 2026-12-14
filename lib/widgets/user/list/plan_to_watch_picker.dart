@@ -8,8 +8,7 @@ import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart' show media
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
 /// Compact pill banner shown at the top of My List Plan to Watch / Plan to Read
-/// tabs, with the stacked posters separated into their own pill beside the
-/// trigger pill.
+/// tabs, with the stacked covers inside a slightly brighter pill on the right.
 class PlanToWatchBanner extends StatelessWidget {
   final List<ListEntryView> entries;
   final bool isAnime;
@@ -30,54 +29,50 @@ class PlanToWatchBanner extends StatelessWidget {
         .where((e) => (e.imageUrl ?? e.largeImageUrl ?? '').isNotEmpty)
         .take(3)
         .toList();
-    final border = BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4));
+    final border = BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45));
+    final innerPillColor = Color.alphaBlend(
+      scheme.onSurface.withValues(alpha: 0.08),
+      scheme.surfaceContainerHighest,
+    );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: Material(
-              color: scheme.surfaceContainerHigh,
-              shape: StadiumBorder(side: border),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  child: Row(
-                    children: [
-                      Icon(Icons.casino_outlined, size: 19, color: scheme.onSurface),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          isAnime ? 'Pick something to watch' : 'Pick something to read',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
+      child: Material(
+        color: scheme.surfaceContainer,
+        shape: StadiumBorder(side: border),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 7, 6),
+            child: Row(
+              children: [
+                Icon(Icons.casino_outlined, size: 19, color: scheme.onSurface),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    isAnime ? 'Pick something to watch' : 'Pick something to read',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
+                if (thumbs.isNotEmpty) ...[
+                  const SizedBox(width: 10),
+                  DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: innerPillColor,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: _ThumbStack(entries: thumbs),
+                  ),
+                ],
+              ],
             ),
           ),
-          if (thumbs.isNotEmpty) ...[
-            const SizedBox(width: 8),
-            Material(
-              color: scheme.surfaceContainerHigh,
-              shape: StadiumBorder(side: border),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onTap,
-                child: _ThumbStack(entries: thumbs),
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -178,15 +173,20 @@ class _PickForMeSheet extends StatefulWidget {
 }
 
 class _PickForMeSheetState extends State<_PickForMeSheet> {
-  static const int _rollSteps = 12;
-  static const Duration _rollDuration = Duration(milliseconds: 1350);
-  static const Curve _rollCurve = Curves.easeOutQuart;
-  static const double _sheetBodyHeight = 472.0;
+  static const int _rollSteps = 22;
+  static const Duration _rollDuration = Duration(milliseconds: 2500);
+  static const Curve _rollCurve = Curves.easeOutCubic;
+  static const double _sheetBodyHeight = 532.0;
+
+  static final Set<String> _precachedUrls = {};
 
   late final PageController _pageController;
   final List<ListEntryView> _reel = [];
   int _currentIndex = 0;
+  int _rollStartIndex = 0;
+  double _rollProgress = 0.0;
   bool _rolling = false;
+  bool _precacheStarted = false;
 
   @override
   void initState() {
@@ -198,19 +198,84 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
     _pageController = PageController(
       initialPage: 0,
       viewportFraction: 0.46,
-    );
+    )..addListener(_onPageScroll);
     if (widget.entries.length > 1) {
       _rolling = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_rollRight());
+        if (!mounted) return;
+        unawaited(_startInitialRoll());
+      });
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _precacheAllCovers();
       });
     }
   }
 
   @override
   void dispose() {
+    _pageController.removeListener(_onPageScroll);
     _pageController.dispose();
     super.dispose();
+  }
+
+  void _onPageScroll() {
+    if (!_rolling || !_pageController.hasClients) return;
+    final page = _pageController.page;
+    if (page == null) return;
+    final progress = ((page - _rollStartIndex) / _rollSteps).clamp(0.0, 1.0);
+    if ((progress - _rollProgress).abs() >= 0.01) {
+      setState(() => _rollProgress = progress);
+    }
+  }
+
+  Future<void> _precacheUrl(String? rawUrl) async {
+    final url = rawUrl?.trim();
+    if (url == null || url.isEmpty || !mounted) return;
+    if (!_precachedUrls.add(url)) return;
+    try {
+      await precacheImage(
+        CachedNetworkImageProvider(url),
+        context,
+        onError: (_, __) {},
+      );
+    } catch (_) {
+      // Non-fatal: widget still renders with placeholder on offline/error.
+    }
+  }
+
+  void _precacheAllCovers() {
+    if (_precacheStarted || !mounted) return;
+    _precacheStarted = true;
+    for (final entry in widget.entries) {
+      unawaited(_precacheUrl(entry.largeImageUrl ?? entry.imageUrl));
+    }
+  }
+
+  Future<void> _startInitialRoll() async {
+    final targetIndex = _currentIndex + _rollSteps;
+    final winner = _randomEntry(excludeId: _reel[_currentIndex].id);
+    while (_reel.length <= targetIndex + 1) {
+      final prevId = _reel.isNotEmpty ? _reel.last.id : null;
+      _reel.add(_randomEntry(excludeId: prevId));
+    }
+    _reel[targetIndex] = winner;
+
+    // Warm up the first roll's visible covers right away, and kick off caching
+    // the rest of the list in the background for subsequent rolls.
+    final initialWarmup = <Future<void>>[
+      for (var i = _currentIndex; i <= targetIndex + 1 && i < _reel.length; i++)
+        _precacheUrl(_reel[i].largeImageUrl ?? _reel[i].imageUrl),
+    ];
+    _precacheAllCovers();
+    if (initialWarmup.isNotEmpty) {
+      await Future.any<void>([
+        Future.wait(initialWarmup),
+        Future<void>.delayed(const Duration(milliseconds: 180)),
+      ]);
+    }
+    if (!mounted) return;
+    await _animateRollTo(targetIndex);
   }
 
   ListEntryView _randomEntry({int? excludeId}) {
@@ -237,9 +302,16 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
       _reel.add(_randomEntry(excludeId: prevId));
     }
     _reel[targetIndex] = winner;
+    await _animateRollTo(targetIndex);
+  }
 
+  Future<void> _animateRollTo(int targetIndex) async {
     if (mounted) {
-      setState(() => _rolling = true);
+      setState(() {
+        _rollStartIndex = _currentIndex;
+        _rollProgress = 0.0;
+        _rolling = true;
+      });
     }
     try {
       await _pageController.animateToPage(
@@ -253,6 +325,7 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
     if (!mounted) return;
     setState(() {
       _currentIndex = targetIndex;
+      _rollProgress = 1.0;
       _rolling = false;
     });
   }
@@ -262,10 +335,14 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final entry = _reel[_currentIndex.clamp(0, _reel.length - 1)];
-    final subtitle = widget.isAnime
-        ? 'Picked from your Plan to Watch'
-        : 'Picked from your Plan to Read';
+    final listName = widget.isAnime ? 'Plan to Watch' : 'Plan to Read';
+    final subtitle = _rolling
+        ? 'Rolling through your $listName'
+        : 'Picked from your $listName';
     final info = mediaLine(entry);
+    final total = widget.entries.length;
+    final rolledCount = (1 + (_rollProgress * math.max(0, total - 1)).round())
+        .clamp(1, math.max(1, total));
 
     return Container(
       height: _sheetBodyHeight + MediaQuery.paddingOf(context).bottom,
@@ -275,9 +352,9 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
       ),
       padding: EdgeInsets.fromLTRB(
         0,
-        16,
+        20,
         0,
-        16 + MediaQuery.paddingOf(context).bottom,
+        18 + MediaQuery.paddingOf(context).bottom,
       ),
       child: Column(
         children: [
@@ -327,7 +404,7 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 34),
           SizedBox(
             height: 240,
             child: PageView.builder(
@@ -363,39 +440,68 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
               },
             ),
           ),
-          const SizedBox(height: 14),
-          // Fixed-height title & metadata slot so the sheet size never jumps.
+          const SizedBox(height: 28),
+          // Fixed-height slot: minimal progress slider while rolling, title & info when settled.
           SizedBox(
-            height: 76,
+            height: 78,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    entry.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      height: 1.18,
+              child: _rolling
+                  ? Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 180,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: LinearProgressIndicator(
+                              value: _rollProgress,
+                              minHeight: 4,
+                              backgroundColor: scheme.surfaceContainerHighest,
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(scheme.primary),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          '$rolledCount of $total',
+                          maxLines: 1,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w500,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          entry.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            height: 1.18,
+                          ),
+                        ),
+                        if (info.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            info,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ),
-                  if (info.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      info,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
             ),
           ),
           const Spacer(),

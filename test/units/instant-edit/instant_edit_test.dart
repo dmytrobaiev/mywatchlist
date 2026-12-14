@@ -125,11 +125,18 @@ void main() {
       ));
     }
 
-    testWidgets('a scored title shows its status and the score with a star', (tester) async {
-      await fab(tester, _json(status: 'completed', score: 8));
+    testWidgets('a scored non-completed title shows its status and the score with a star', (tester) async {
+      await fab(tester, _json(status: 'watching', score: 8));
       expect(find.text('8'), findsOneWidget);
       expect(find.byIcon(Icons.star_rounded), findsOneWidget);
       expect(find.byIcon(Icons.edit), findsNothing);
+    });
+
+    testWidgets('a completed title hides the score in the FAB', (tester) async {
+      await fab(tester, _json(status: 'completed', score: 10));
+      expect(find.text('10'), findsNothing);
+      expect(find.byIcon(Icons.star_rounded), findsNothing);
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     });
 
     testWidgets('an unscored title shows the status icon instead of edit', (tester) async {

@@ -85,13 +85,13 @@ class MalUserListAdapter extends UserListAdapter {
   static const String animeFields = '$nodeFields,num_episodes,broadcast,'
       'average_episode_duration,start_season,rating,source,studios,'
       'list_status{status,score,num_episodes_watched,is_rewatching,updated_at,'
-      'priority,start_date,finish_date,tags,num_times_rewatched}';
+      'priority,start_date,finish_date,tags,num_times_rewatched,rewatch_value,comments}';
 
   /// Manga only: authors (filter), reread count.
   static const String mangaFields = '$nodeFields,num_chapters,num_volumes,'
       'authors{first_name,last_name},'
       'list_status{status,score,num_chapters_read,num_volumes_read,is_rereading,'
-      'updated_at,priority,start_date,finish_date,tags,num_times_reread}';
+      'updated_at,priority,start_date,finish_date,tags,num_times_reread,reread_value,comments}';
 
   @override
   AccountType get tracker => AccountType.myanimelist;
@@ -264,9 +264,10 @@ class MalUserListAdapter extends UserListAdapter {
         child: SingleChildScrollView(
           padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheetContext).bottom),
           child: ContentEditWidget(
-          onDismiss: () => Navigator.pop(sheetContext),
+            onDismiss: () => Navigator.pop(sheetContext),
             id: entry.id,
             category: entry.category,
+            initial: _editableOf(entry),
             service: _entryService,
             onListStatusChange: (status) {
               last = status;
@@ -325,6 +326,27 @@ class MalUserListAdapter extends UserListAdapter {
   Future<void> signInAgain(BuildContext context) =>
       AppRoutes.signInAgain(context, AccountType.myanimelist);
 
+  static String? _malReleaseStatus(ListEntryView e) => switch (e.releaseState) {
+        ReleaseState.releasing => e.isAnime ? 'currently_airing' : 'currently_publishing',
+        ReleaseState.finished => e.isAnime ? 'finished_airing' : 'finished',
+        ReleaseState.notYetReleased => e.isAnime ? 'not_yet_aired' : 'not_yet_published',
+        ReleaseState.onHiatus => 'on_hiatus',
+        ReleaseState.unknown => null,
+      };
+
+  static EditableContent _editableOf(ListEntryView e) => EditableContent(
+        id: e.id,
+        isAnime: e.isAnime,
+        numEpisodes: e.isAnime ? e.total : 0,
+        numChapters: e.isAnime ? 0 : e.total,
+        numVolumes: e.totalVolumes,
+        airingStatus: _malReleaseStatus(e),
+        releaseStart: e.releaseStart,
+        startSeason: e.startSeason,
+        startSeasonYear: e.startSeasonYear,
+        entry: e.status == null ? null : _entryOf(e),
+      );
+
   static ListEntry _entryOf(ListEntryView e) => ListEntry(
         status: e.status?.malValue(isAnime: e.isAnime) ?? '',
         score: e.score,
@@ -336,6 +358,8 @@ class MalUserListAdapter extends UserListAdapter {
         finishDate: e.listFinishDate,
         tags: e.tags,
         timesRepeated: e.timesRewatched,
+        repeatValue: e.repeatValue,
+        comments: e.comments,
       );
 
   /// [view] with the list fields of [entry] (saved just now, at [now]).
@@ -351,9 +375,13 @@ class MalUserListAdapter extends UserListAdapter {
         priority: entry.priority,
         updatedAt: now,
         listStartDate: entry.startDate,
+        clearListStartDate: entry.startDate == null,
         listFinishDate: entry.finishDate,
+        clearListFinishDate: entry.finishDate == null,
         tags: entry.tags,
         timesRewatched: entry.timesRepeated,
+        repeatValue: entry.repeatValue,
+        comments: entry.comments,
       );
 }
 
@@ -459,6 +487,8 @@ ListEntryView _entryFromMal(Map node, Map ls,
         ? [for (final t in tags) if (t is String && t.trim().isNotEmpty) t]
         : const [],
     timesRewatched: toInt(isAnime ? ls['num_times_rewatched'] : ls['num_times_reread']),
+    repeatValue: toInt(isAnime ? ls['rewatch_value'] : ls['reread_value']),
+    comments: ls['comments'] is String ? ls['comments'] as String : '',
     episodeSeconds: isAnime ? toInt(node['average_episode_duration']) : 0,
     startSeason: season is Map && seasonYear != null ? text(season['season']) : null,
     startSeasonYear: seasonYear,
