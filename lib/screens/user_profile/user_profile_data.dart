@@ -319,6 +319,14 @@ class UserProfileRepository {
     return (name == null || name.isEmpty) ? null : name;
   }
 
+  /// Drops the cached profile of the signed-in user so stats and manga counts
+  /// refresh after a list edit or deletion.
+  Future<void> invalidateOwn() async {
+    final name = ownUsername;
+    if (name == null || name.isEmpty) return;
+    await CachedUserProfile.instance.remove(name);
+  }
+
   Future<UserProfileData> load(
     String? username, {
     bool forceRefresh = false,

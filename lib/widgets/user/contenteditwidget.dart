@@ -24,7 +24,7 @@ import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
 import 'package:mywatchlist/widgets/user/edit/number_bar.dart' show editEaseOut;
 import 'package:mywatchlist/widgets/user/edit/private_note_field.dart';
 
-/// The field a list write is about; it shows its own spinner meanwhile.
+/// Kept for backwards compatibility with callers/tests referencing edit fields.
 enum EditField {
   add,
   status,
@@ -45,14 +45,11 @@ enum EditField {
 enum _Phase { loading, ready, failed, sessionExpired, notEditable }
 
 /// Edit sheet of the user's list entry (status, progress, score, rewatch,
-/// dates, priority, comments, tags, private note) for one anime or manga:
-/// one compact card like DailyAL's (status, episodes, score, delete), the
-/// rest behind the swipe/tap handle, including the "Other trackers" section when
-/// a `CrossTrackerWidget` of the same entry is mounted next to it.
+/// dates, priority, comments, tags, private note) for one anime or manga.
 ///
-/// The entry is loaded with every list field when the sheet opens, so each
-/// field is pre-filled exactly as on the tracker; [contentDetailed] is not
-/// needed for that and may be null.
+/// All edits are staged locally in [_draft] and committed in a single API call
+/// when the user taps Save. Unlisted titles open the main editor directly with
+/// the user's preferred default add status pre-selected so Save is ready at once.
 class ContentEditWidget extends StatefulWidget {
   final int id;
   final MalAnime? contentDetailed;
@@ -98,17 +95,27 @@ class ContentEditWidget extends StatefulWidget {
 class _ContentEditWidgetState extends State<ContentEditWidget> {
   _Phase _phase = _Phase.loading;
   EditableContent? _content;
+
+  /// Original entry on the tracker, or null when the title is not yet on the list.
   ListEntry? _entry;
-  final Set<EditField> _busy = {};
+
+  /// Local working copy edited by the user until Save or Cancel.
+  ListEntry? _draft;
+
+  /// True once the user edits any field so a background quiet load won't overwrite it.
+  bool _userEdited = false;
+
+  bool _saving = false;
+  bool _deleting = false;
   int _generation = 0;
 
   final TextEditingController _progressController = TextEditingController();
   final TextEditingController _volumesController = TextEditingController();
+  final TextEditingController _scoreController = TextEditingController();
+  final TextEditingController _repeatController = TextEditingController();
   final TextEditingController _commentsController = TextEditingController();
   final FocusNode _commentsFocus = FocusNode();
   final GlobalKey _commentsFieldKey = GlobalKey();
-  bool _commentsDirty = false;
-  Future<void>? _pendingCommentsSave;
 
   /// Last change of the MyAnimeList entry (`my_list_status.updated_at`, then
   /// the time of this sheet's last write); null when unknown.
@@ -132,6 +139,14 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   EditExtras get _extras => EditExtras.instance;
 
+  bool get _isNew => _entry == null;
+
+  bool get _canSave {
+    if (_saving || _deleting || _draft == null || _content == null) return false;
+    if (_isNew) return true;
+    return !diffEntries(_entry, _draft!, isAnime: _isAnime).isEmpty;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -145,8 +160,6 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     if (!mounted) return;
     if (_commentsFocus.hasFocus) {
       _ensureCommentsVisible();
-    } else if (_commentsDirty) {
-      unawaited(_saveInlineComments());
     }
   }
 
@@ -172,10 +185,9 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   }
 
   /// Hosts the "Other trackers" section while loading or editing an entry;
-  /// otherwise (add button, errors) the section draws its own card.
+  /// otherwise (errors) the section draws its own card.
   void _syncClaim() {
-    final want = _phase == _Phase.loading ||
-        (_phase == _Phase.ready && _entry != null);
+    final want = _phase == _Phase.loading || _phase == _Phase.ready;
     if (want == _claimed) return;
     _claimed = want;
     want ? _extras.claim(_extrasKey) : _extras.release(_extrasKey);
@@ -184,11 +196,10 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   @override
   void didUpdateWidget(covariant ContentEditWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // The detail page refreshes [contentDetailed] after each write; the sheet
-    // already holds the tracker's answer, so only another entry reloads.
     if (oldWidget.id != widget.id || oldWidget.category != widget.category) {
       if (_claimed) _extras.release(_extrasKey);
       _claimed = false;
+      _userEdited = false;
       _extrasKey = EditExtras.keyOf(widget.id, widget.category);
       _load();
     }
@@ -203,6 +214,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     _commentsController.dispose();
     _progressController.dispose();
     _volumesController.dispose();
+    _scoreController.dispose();
+    _repeatController.dispose();
     super.dispose();
   }
 
@@ -210,8 +223,28 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   // Data
   // ---------------------------------------------------------------------------
 
-  /// The detail page's MAL entry only describes the MAL list.
-  bool get _readsMal => widget.service == null || widget.service is MalListEntryService;
+  bool get _readsMal =>
+      widget.service == null || widget.service is MalListEntryService;
+
+  ListEntry _defaultDraftFor(EditableContent content) {
+    final prefs = _prefs;
+    final addPatch = planAdd(
+      content: content,
+      preferredStatus: _isAnime
+          ? prefs.content.defaultAnimeAddStatus
+          : prefs.content.defaultMangaAddStatus,
+      autoDates: prefs.general.autoAddStartEndDate,
+      now: _now,
+    );
+    return ListEntry(
+      status: addPatch.status ??
+          validStatus('', isAnime: _isAnime),
+      progress: addPatch.progress ?? 0,
+      volumes: addPatch.volumes ?? 0,
+      startDate: addPatch.startDate,
+      finishDate: addPatch.finishDate,
+    );
+  }
 
   Future<void> _load() async {
     _updatedAt = _readsMal
@@ -223,10 +256,12 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     }
     final generation = ++_generation;
     final initial = widget.initial;
-    final quiet = initial != null && initial.id == widget.id && _phase != _Phase.ready;
+    final quiet =
+        initial != null && initial.id == widget.id && _phase != _Phase.ready;
     if (quiet) {
       _content = initial;
       _entry = initial.entry;
+      _draft = initial.entry ?? _defaultDraftFor(initial);
       _phase = _Phase.ready;
       _syncControllers();
       if (mounted) setState(() {});
@@ -235,27 +270,36 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     }
     try {
       final content = await _service.load(widget.id, isAnime: _isAnime);
-      if (!mounted || generation != _generation || _busy.isNotEmpty) return;
+      if (!mounted || generation != _generation || _saving || _deleting) return;
       setState(() {
         _content = content;
         _entry = content.entry;
+        if (!_userEdited || _draft == null) {
+          _draft = content.entry ?? _defaultDraftFor(content);
+          _syncControllers();
+        }
         _phase = _Phase.ready;
-        _syncControllers();
       });
     } on MalSessionExpired {
-      if (mounted && generation == _generation) setState(() => _phase = _Phase.sessionExpired);
+      if (mounted && generation == _generation) {
+        setState(() => _phase = _Phase.sessionExpired);
+      }
     } catch (e) {
       debugPrint('ContentEditWidget: $e');
-      if (mounted && generation == _generation && !quiet) setState(() => _phase = _Phase.failed);
+      if (mounted && generation == _generation && !quiet) {
+        setState(() => _phase = _Phase.failed);
+      }
     }
   }
 
-  void _syncControllers() {
-    _progressController.text = '${_entry?.progress ?? 0}';
-    _volumesController.text = '${_entry?.volumes ?? 0}';
+  void _syncControllers({bool skipScore = false, bool skipRepeat = false}) {
+    final d = _draft;
+    _progressController.text = '${d?.progress ?? 0}';
+    _volumesController.text = '${d?.volumes ?? 0}';
+    if (!skipScore) _scoreController.text = '${d?.score ?? 0}';
+    if (!skipRepeat) _repeatController.text = '${d?.timesRepeated ?? 0}';
     if (!_commentsFocus.hasFocus) {
-      _commentsController.text = decodeMalText(_entry?.comments ?? '');
-      _commentsDirty = false;
+      _commentsController.text = decodeMalText(d?.comments ?? '');
     }
   }
 
@@ -275,28 +319,244 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     }
   }
 
-  /// Sends [patch]; the sheet then shows the tracker's answer.
-  Future<bool> _send(EditField field, EntryPatch patch) async {
-    final content = _content;
-    if (content == null || _busy.contains(field)) return false;
-    if (field != EditField.comments) {
-      if (_commentsDirty) {
-        await _saveInlineComments();
-      } else if (_pendingCommentsSave != null) {
-        await _pendingCommentsSave;
-      }
-      if (!mounted || _content == null || _busy.contains(field)) return false;
+  void _closeSheet() {
+    if (widget.onDismiss != null) {
+      widget.onDismiss!();
+    } else if (mounted && ModalRoute.of(context) is PopupRoute) {
+      Navigator.of(context).maybePop();
     }
+  }
+
+  void _cancel() {
     FocusScope.of(context).unfocus();
-    setState(() => _busy.add(field));
+    _closeSheet();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Local draft mutations
+  // ---------------------------------------------------------------------------
+
+  void _updateDraft(
+    ListEntry next, {
+    bool syncControllers = true,
+    bool skipScore = false,
+    bool skipRepeat = false,
+  }) {
+    setState(() {
+      _draft = next;
+      _userEdited = true;
+      if (syncControllers) {
+        _syncControllers(skipScore: skipScore, skipRepeat: skipRepeat);
+      }
+    });
+  }
+
+  void _changeStatus(String status) {
+    final content = _content;
+    final draft = _draft;
+    if (content == null || draft == null || status == draft.status) return;
+    final patch = planStatusChange(
+      content: content,
+      entry: draft,
+      status: status,
+      autoDates: _prefs.general.autoAddStartEndDate,
+      now: _now,
+    );
+    _updateDraft(applyEntryPatch(draft, patch));
+  }
+
+  void _changeProgress(int value) {
+    final content = _content;
+    final draft = _draft;
+    if (content == null || draft == null) return;
+    final plan = planProgressChange(
+      content: content,
+      entry: draft,
+      progress: value,
+      autoDates: _prefs.general.autoAddStartEndDate,
+      now: _now,
+    );
+    final patch = plan.patch;
+    if (patch == null) {
+      _notify(_progressError(plan.error!, volumes: false));
+      setState(_syncControllers);
+      return;
+    }
+    _updateDraft(applyEntryPatch(draft, patch));
+  }
+
+  void _liveProgress(int value) {
+    final content = _content;
+    final draft = _draft;
+    if (content == null || draft == null) return;
+    final plan = planProgressChange(
+      content: content,
+      entry: draft,
+      progress: value,
+      autoDates: _prefs.general.autoAddStartEndDate,
+      now: _now,
+    );
+    final patch = plan.patch;
+    if (patch == null) return;
+    setState(() {
+      _draft = applyEntryPatch(draft, patch);
+      _userEdited = true;
+    });
+  }
+
+  void _changeVolumes(int value) {
+    final content = _content;
+    final draft = _draft;
+    if (content == null || draft == null) return;
+    final plan = planVolumesChange(content: content, volumes: value);
+    final patch = plan.patch;
+    if (patch == null) {
+      _notify(_progressError(plan.error!, volumes: true));
+      setState(_syncControllers);
+      return;
+    }
+    _updateDraft(applyEntryPatch(draft, patch));
+  }
+
+  void _liveVolumes(int value) {
+    final content = _content;
+    final draft = _draft;
+    if (content == null || draft == null) return;
+    final plan = planVolumesChange(content: content, volumes: value);
+    final patch = plan.patch;
+    if (patch == null) return;
+    setState(() {
+      _draft = applyEntryPatch(draft, patch);
+      _userEdited = true;
+    });
+  }
+
+  void _changeScore(int value, {bool fromTyping = false}) {
+    final draft = _draft;
+    if (draft == null) return;
+    final clamped = value.clamp(0, 10);
+    _updateDraft(
+      draft.copyWith(score: clamped),
+      syncControllers: !fromTyping,
+    );
+  }
+
+  void _changeTimesRepeated(int value, {bool fromTyping = false}) {
+    final draft = _draft;
+    if (draft == null) return;
+    final clamped = value < 0 ? 0 : value;
+    _updateDraft(
+      draft.copyWith(timesRepeated: clamped),
+      syncControllers: !fromTyping,
+    );
+  }
+
+  String _progressError(ProgressError error, {required bool volumes}) {
+    if (error == ProgressError.overMaximum) return S.current.Maximum_reached;
+    if (volumes) return S.current.Negative_volumes_not_allowed;
+    return _isAnime
+        ? S.current.Negative_episode_not_allowed
+        : S.current.Negative_chapters_not_allowed;
+  }
+
+  Future<void> _editTags() async {
+    final draft = _draft;
+    if (draft == null) return;
+    final initial = tagsToText(draft.tags);
+    final text = await showTextEditor(
+      context,
+      title: S.current.Edit_Tags,
+      initial: initial,
+      multiline: false,
+      hint: S.current.Edit_Tags_Hint,
+    );
+    if (!mounted || text == null) return;
+    final nextTags = textToTags(text);
+    final prevTags = textToTags(initial);
+    final nextList =
+        nextTags.isEmpty ? const <String>[] : nextTags.split(',');
+    final prevList =
+        prevTags.isEmpty ? const <String>[] : prevTags.split(',');
+    if (listEquals(nextList, prevList)) return;
+    _updateDraft(
+      draft.copyWith(tags: List.unmodifiable(nextList)),
+      syncControllers: false,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Commit / Delete
+  // ---------------------------------------------------------------------------
+
+  ListEntry _flushTextControllers(EditableContent content, ListEntry draft) {
+    var next = draft;
+    final parsedProgress = int.tryParse(_progressController.text.trim());
+    if (parsedProgress != null && parsedProgress != next.progress) {
+      final plan = planProgressChange(
+        content: content,
+        entry: next,
+        progress: parsedProgress,
+        autoDates: _prefs.general.autoAddStartEndDate,
+        now: _now,
+      );
+      if (plan.patch != null) {
+        next = applyEntryPatch(next, plan.patch!);
+      }
+    }
+    if (!_isAnime) {
+      final parsedVolumes = int.tryParse(_volumesController.text.trim());
+      if (parsedVolumes != null && parsedVolumes != next.volumes) {
+        final plan = planVolumesChange(content: content, volumes: parsedVolumes);
+        if (plan.patch != null) {
+          next = applyEntryPatch(next, plan.patch!);
+        }
+      }
+    }
+    final parsedScore = int.tryParse(_scoreController.text.trim());
+    if (parsedScore != null) {
+      next = next.copyWith(score: parsedScore.clamp(0, 10));
+    }
+    final parsedRepeat = int.tryParse(_repeatController.text.trim());
+    if (parsedRepeat != null) {
+      next = next.copyWith(timesRepeated: parsedRepeat < 0 ? 0 : parsedRepeat);
+    }
+    if (_commentsController.text != decodeMalText(next.comments)) {
+      next = next.copyWith(comments: _commentsController.text);
+    }
+    return next;
+  }
+
+  Future<void> _save() async {
+    final content = _content;
+    final currentDraft = _draft;
+    if (content == null || currentDraft == null || _saving || _deleting) return;
+    FocusScope.of(context).unfocus();
+
+    final finalDraft = _flushTextControllers(content, currentDraft);
+    final patch = diffEntries(_entry, finalDraft, isAnime: _isAnime);
+    if (!_isNew && patch.isEmpty) {
+      _closeSheet();
+      return;
+    }
+
+    setState(() {
+      _draft = finalDraft;
+      _saving = true;
+    });
     var ok = false;
     try {
-      final result = await _service.update(widget.id,
-          isAnime: _isAnime, patch: patch, previous: _entry);
+      final result = await _service.update(
+        widget.id,
+        isAnime: _isAnime,
+        patch: patch,
+        previous: _entry,
+      );
       ok = true;
       if (mounted) {
         setState(() {
           _entry = result.entry;
+          _draft = result.entry;
+          _userEdited = false;
           _updatedAt = _readsMal ? _now : null;
           _syncControllers();
         });
@@ -308,125 +568,19 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         setState(() => _phase = _Phase.sessionExpired);
       }
     } catch (e) {
-      debugPrint('ContentEditWidget update: $e');
+      debugPrint('ContentEditWidget save: $e');
       if (mounted) {
         _notify(S.current.Couldnt_Update);
-        setState(_syncControllers);
       }
     } finally {
-      if (mounted) setState(() => _busy.remove(field));
+      if (mounted) setState(() => _saving = false);
     }
     widget.onUpdate?.call(ok);
-    return ok;
-  }
-
-  void _addToList() {
-    final content = _content;
-    if (content == null) return;
-    final prefs = _prefs;
-    _send(
-      EditField.add,
-      planAdd(
-        content: content,
-        preferredStatus: _isAnime
-            ? prefs.content.defaultAnimeAddStatus
-            : prefs.content.defaultMangaAddStatus,
-        autoDates: prefs.general.autoAddStartEndDate,
-        now: _now,
-      ),
-    );
-  }
-
-  void _changeStatus(String status) {
-    final content = _content;
-    if (content == null || status == _entry?.status) return;
-    _send(
-      EditField.status,
-      planStatusChange(
-        content: content,
-        entry: _entry,
-        status: status,
-        autoDates: _prefs.general.autoAddStartEndDate,
-        now: _now,
-      ),
-    );
-  }
-
-  void _changeProgress(int value) {
-    final content = _content;
-    final entry = _entry;
-    if (content == null || entry == null) return;
-    final plan = planProgressChange(
-      content: content,
-      entry: entry,
-      progress: value,
-      autoDates: _prefs.general.autoAddStartEndDate,
-      now: _now,
-    );
-    final patch = plan.patch;
-    if (patch == null) {
-      _notify(_progressError(plan.error!, volumes: false));
-      setState(_syncControllers);
-      return;
-    }
-    if (value == entry.progress && patch.status == null) return;
-    _send(EditField.progress, patch);
-  }
-
-  void _changeVolumes(int value) {
-    final content = _content;
-    final entry = _entry;
-    if (content == null || entry == null) return;
-    final plan = planVolumesChange(content: content, volumes: value);
-    final patch = plan.patch;
-    if (patch == null) {
-      _notify(_progressError(plan.error!, volumes: true));
-      setState(_syncControllers);
-      return;
-    }
-    if (value == entry.volumes) return;
-    _send(EditField.volumes, patch);
-  }
-
-  String _progressError(ProgressError error, {required bool volumes}) {
-    if (error == ProgressError.overMaximum) return S.current.Maximum_reached;
-    if (volumes) return S.current.Negative_volumes_not_allowed;
-    return _isAnime
-        ? S.current.Negative_episode_not_allowed
-        : S.current.Negative_chapters_not_allowed;
-  }
-
-  Future<void> _saveInlineComments() {
-    final existing = _pendingCommentsSave;
-    if (existing != null) return existing;
-    final initial = decodeMalText(_entry?.comments ?? '');
-    final text = _commentsController.text;
-    _commentsDirty = false;
-    if (text == initial) return Future<void>.value();
-    final future = _send(EditField.comments, EntryPatch(comments: text))
-        .then((_) {})
-        .whenComplete(() => _pendingCommentsSave = null);
-    _pendingCommentsSave = future;
-    return future;
-  }
-
-  Future<void> _editTags() async {
-    final initial = tagsToText(_entry?.tags ?? const []);
-    final text = await showTextEditor(context,
-        title: S.current.Edit_Tags,
-        initial: initial,
-        multiline: false,
-        hint: S.current.Edit_Tags_Hint);
-    if (!mounted || text == null) return;
-    final nextTags = textToTags(text);
-    final prevTags = textToTags(initial);
-    final nextList = nextTags.isEmpty ? const <String>[] : nextTags.split(',');
-    final prevList = prevTags.isEmpty ? const <String>[] : prevTags.split(',');
-    if (listEquals(nextList, prevList)) return;
-    await _send(EditField.tags, EntryPatch(tags: nextTags));
+    if (ok && mounted) _closeSheet();
   }
 
   Future<void> _delete() async {
+    if (_saving || _deleting || _entry == null) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -449,7 +603,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    setState(() => _busy.add(EditField.delete));
+    setState(() => _deleting = true);
     var ok = false;
     try {
       await _service.delete(widget.id, isAnime: _isAnime);
@@ -457,6 +611,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       if (mounted) {
         setState(() {
           _entry = null;
+          _draft = _content != null ? _defaultDraftFor(_content!) : null;
+          _userEdited = false;
           _updatedAt = null;
           _advanced = false;
           _syncControllers();
@@ -472,9 +628,10 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       debugPrint('ContentEditWidget delete: $e');
       if (mounted) _notify(S.current.Couldnt_Delete);
     } finally {
-      if (mounted) setState(() => _busy.remove(EditField.delete));
+      if (mounted) setState(() => _deleting = false);
     }
-    widget.onUpdate?.call(ok);
+    if (widget.onDelete == null) widget.onUpdate?.call(ok);
+    if (ok && mounted) _closeSheet();
   }
 
   // ---------------------------------------------------------------------------
@@ -485,8 +642,6 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   Widget build(BuildContext context) {
     _syncClaim();
     final scheme = Theme.of(context).colorScheme;
-    // A section drawing its own card below is then the last card: it keeps
-    // the room for the FAB instead.
     final sectionBelow =
         _extras.hasSection(_extrasKey) && !_extras.isHosted(_extrasKey);
     return Padding(
@@ -497,7 +652,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         margin: EdgeInsets.zero,
         color: scheme.surfaceContainerHigh,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: AnimatedSize(
           duration: const Duration(milliseconds: 240),
           curve: editEaseOut,
@@ -511,7 +666,10 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   Widget _body() {
     switch (_phase) {
       case _Phase.loading:
-        return const EditSkeleton(key: ValueKey('edit-loading'));
+        return EditSkeleton(
+          key: const ValueKey('edit-loading'),
+          onCancel: _cancel,
+        );
       case _Phase.notEditable:
         return EditMessageView(
           key: const ValueKey('edit-not-editable'),
@@ -543,47 +701,21 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           onRetry: _load,
         );
       case _Phase.ready:
-        final entry = _entry;
-        if (entry == null) return _addButton();
-        return _editor(_content!, entry);
+        final content = _content!;
+        final draft = _draft ?? _defaultDraftFor(content);
+        return _editor(content, draft);
     }
   }
 
-  Widget _addButton() {
-    final busy = _busy.contains(EditField.add);
-    return Padding(
-      key: const ValueKey('edit-add'),
-      padding: const EdgeInsets.all(12),
-      child: SizedBox(
-        width: double.infinity,
-        height: 52,
-        child: FilledButton.icon(
-          style: FilledButton.styleFrom(
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          ),
-          onPressed: busy ? null : _addToList,
-          icon: busy
-              ? SmallSpinner(color: Theme.of(context).colorScheme.primary)
-              : const Icon(Icons.playlist_add),
-          label:
-              Text(S.current.Add_to_List, style: const TextStyle(fontSize: 16)),
-        ),
-      ),
-    );
-  }
-
-  Widget _editor(EditableContent content, ListEntry entry) {
+  Widget _editor(EditableContent content, ListEntry draft) {
     return EditSwipeArea(
       key: const ValueKey('edit-form'),
       expanded: _advanced,
       onSwipe: _onSwipe,
-      child: _editorColumn(content, entry),
+      child: _editorColumn(content, draft),
     );
   }
 
-  /// Up expands "More options"; down collapses them, or closes the panel
-  /// once they are collapsed.
   void _onSwipe(EditSwipe swipe) {
     switch (swipe) {
       case EditSwipe.expand:
@@ -591,18 +723,68 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       case EditSwipe.collapse:
         _toggleAdvanced(false);
       case EditSwipe.dismiss:
-        widget.onDismiss?.call();
+        _cancel();
       case EditSwipe.none:
         break;
     }
   }
 
-  Widget _editorColumn(EditableContent content, ListEntry entry) {
+  Widget _headerBar() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final saveBg = isDark ? Colors.white : scheme.primary;
+    final saveFg = isDark ? Colors.black : scheme.onPrimary;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 16, 8),
+      child: Row(
+        children: [
+          TextButton(
+            key: const ValueKey('edit-cancel'),
+            onPressed: _saving || _deleting ? null : _cancel,
+            style: TextButton.styleFrom(
+              foregroundColor: scheme.onSurface,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+            child: Text(
+              S.current.Cancel,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          const Spacer(),
+          FilledButton(
+            key: const ValueKey('edit-save'),
+            onPressed: _canSave ? _save : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: saveBg,
+              foregroundColor: saveFg,
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+              minimumSize: const Size(76, 40),
+            ),
+            child: _saving
+                ? SmallSpinner(color: saveFg)
+                : Text(
+                    S.current.Edit_Save,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _editorColumn(EditableContent content, ListEntry draft) {
+    final busy = _saving || _deleting;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _handle(),
+        _headerBar(),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
@@ -610,23 +792,23 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
             children: [
               FieldCaption(
                 S.current.Status,
-                action: StatusBadge(status: entry.status),
+                action: StatusBadge(status: draft.status),
               ),
               const SizedBox(height: 6),
               StatusIconRow(
                 key: const ValueKey('edit-status-row'),
-                status: entry.status,
+                status: draft.status,
                 isAnime: _isAnime,
-                busy: _busy.contains(EditField.status),
+                busy: busy,
                 onChanged: _changeStatus,
               ),
               const SizedBox(height: 14),
               if (_isAnime)
-                _animeProgress(content, entry)
+                _animeProgress(content, draft, busy)
               else
-                _mangaProgress(content, entry),
+                _mangaProgress(content, draft, busy),
               const SizedBox(height: 14),
-              _scoreField(entry),
+              _scoreField(draft, busy),
             ],
           ),
         ),
@@ -634,7 +816,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           expanded: _advanced,
           duration: const Duration(milliseconds: 240),
           curve: Curves.easeInOutCubic,
-          child: _advancedEditor(entry),
+          child: _advancedEditor(draft, busy),
         ),
         _bottomBar(),
       ],
@@ -656,9 +838,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         key: const ValueKey('edit-handle'),
         behavior: HitTestBehavior.opaque,
         onTap: _toggleAdvanced,
-        // Clean drag pill (no chevron); swipes are caught by [EditSwipeArea].
         child: SizedBox(
-          height: 24,
+          height: 22,
           child: Center(
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
@@ -678,8 +859,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   }
 
   Widget _deleteButton() {
+    if (_isNew) return const SizedBox(height: 16);
     final scheme = Theme.of(context).colorScheme;
-    final deleting = _busy.contains(EditField.delete);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       child: SizedBox(
@@ -695,8 +876,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
               foregroundColor: scheme.error,
               shape: const StadiumBorder(),
             ),
-            onPressed: deleting ? null : _delete,
-            icon: deleting
+            onPressed: (_deleting || _saving) ? null : _delete,
+            icon: _deleting
                 ? SmallSpinner(color: scheme.error)
                 : const Icon(Icons.delete_outline_rounded, size: 20),
             label: Text(
@@ -709,7 +890,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     );
   }
 
-  Widget _animeProgress(EditableContent content, ListEntry entry) {
+  Widget _animeProgress(EditableContent content, ListEntry draft, bool busy) {
     final total = content.numEpisodes;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -722,14 +903,15 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           suffix: total > 0 ? '/$total' : '/?',
           max: total > 0 ? total : null,
           semanticLabel: S.current.Edit_Episodes_Seen,
-          busy: _busy.contains(EditField.progress),
+          busy: busy,
+          onLiveChanged: _liveProgress,
           onChanged: _changeProgress,
         ),
       ],
     );
   }
 
-  Widget _mangaProgress(EditableContent content, ListEntry entry) {
+  Widget _mangaProgress(EditableContent content, ListEntry draft, bool busy) {
     final chaptersTotal = content.numChapters;
     final volumesTotal = content.numVolumes;
     return Column(
@@ -743,7 +925,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           suffix: chaptersTotal > 0 ? '/$chaptersTotal' : '/?',
           max: chaptersTotal > 0 ? chaptersTotal : null,
           semanticLabel: S.current.Edit_Chapters_Read,
-          busy: _busy.contains(EditField.progress),
+          busy: busy,
+          onLiveChanged: _liveProgress,
           onChanged: _changeProgress,
         ),
         const SizedBox(height: 12),
@@ -755,45 +938,41 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           suffix: volumesTotal > 0 ? '/$volumesTotal' : '/?',
           max: volumesTotal > 0 ? volumesTotal : null,
           semanticLabel: S.current.Edit_Volumes_Read,
-          busy: _busy.contains(EditField.volumes),
+          busy: busy,
+          onLiveChanged: _liveVolumes,
           onChanged: _changeVolumes,
         ),
       ],
     );
   }
 
-  Widget _scoreField(ListEntry entry) {
-    final score = entry.score;
+  Widget _scoreField(ListEntry draft, bool busy) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         FieldCaption(
           S.current.Score,
-          action: ScoreBadge(score: score),
+          action: ScoreBadge(score: draft.score),
         ),
         const SizedBox(height: 4),
-        PillStepperField.value(
+        PillStepperField(
           key: const ValueKey('edit-score'),
-          value: score,
+          controller: _scoreController,
           min: 0,
           max: 10,
           suffix: '/10',
           semanticLabel: S.current.Score,
-          busy: _busy.contains(EditField.score),
-          onChanged: (v) {
-            final clamped = v.clamp(0, 10);
-            if (clamped != entry.score) {
-              _send(EditField.score, EntryPatch(score: clamped));
-            }
-          },
+          busy: busy,
+          onLiveChanged: (v) => _changeScore(v, fromTyping: true),
+          onChanged: (v) => _changeScore(v),
         ),
       ],
     );
   }
 
-  Widget _advancedEditor(ListEntry entry) {
+  Widget _advancedEditor(ListEntry draft, bool busy) {
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -805,21 +984,21 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
             icon: Icons.replay,
             open: _repeatOpen,
             onToggle: () => setState(() => _repeatOpen = !_repeatOpen),
-            child: _repeatEditor(entry),
+            child: _repeatEditor(draft, busy),
           ),
           EditSection(
             title: S.current.Dates_Priority,
             icon: Icons.event_note_outlined,
             open: _datesOpen,
             onToggle: () => setState(() => _datesOpen = !_datesOpen),
-            child: _datesEditor(entry),
+            child: _datesEditor(draft, busy),
           ),
           EditSection(
             title: S.current.Others,
             icon: Icons.notes,
             open: _othersOpen,
             onToggle: () => setState(() => _othersOpen = !_othersOpen),
-            child: _othersEditor(entry),
+            child: _othersEditor(draft, busy),
           ),
           _PrivateNoteSection(
             id: widget.id,
@@ -842,67 +1021,116 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     );
   }
 
-  Widget _repeatEditor(ListEntry entry) {
-    final busyFlag = _busy.contains(EditField.repeating);
-    final busyTimes = _busy.contains(EditField.timesRepeated);
-    final busyValue = _busy.contains(EditField.repeatValue);
+  Widget _repeatEditor(ListEntry draft, bool busy) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final fill = editControlFill(scheme);
+    final border = editControlBorder(scheme);
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        EditRow(
-          label:
-              _isAnime ? S.current.Edit_Rewatching : S.current.Edit_Rereading,
-          control: busyFlag
-              ? const Padding(
-                  padding: EdgeInsets.all(12), child: SmallSpinner())
-              : Switch(
-                  value: entry.isRepeating,
-                  onChanged: (v) =>
-                      _send(EditField.repeating, EntryPatch(isRepeating: v)),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          decoration: ShapeDecoration(
+            color: fill,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: border,
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _isAnime
+                      ? S.current.Edit_Rewatching
+                      : S.current.Edit_Rereading,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
+              ),
+              Switch(
+                value: draft.isRepeating,
+                onChanged: busy
+                    ? null
+                    : (v) => _updateDraft(
+                          draft.copyWith(isRepeating: v),
+                          syncControllers: false,
+                        ),
+              ),
+            ],
+          ),
         ),
+        const SizedBox(height: 12),
         FieldCaption(
           _isAnime
               ? S.current.Edit_Times_Rewatched
               : S.current.Edit_Times_Reread,
         ),
         const SizedBox(height: 4),
-        PillStepperField.value(
-          value: entry.timesRepeated,
+        PillStepperField(
+          key: const ValueKey('edit-times-repeated'),
+          controller: _repeatController,
           min: 0,
           suffix: 'Times',
-          busy: busyTimes,
-          onChanged: (v) =>
-              _send(EditField.timesRepeated, EntryPatch(timesRepeated: v)),
+          busy: busy,
+          onLiveChanged: (v) => _changeTimesRepeated(v, fromTyping: true),
+          onChanged: (v) => _changeTimesRepeated(v),
         ),
-        const SizedBox(height: 8),
-        EditRow(
-          label: _isAnime
+        const SizedBox(height: 12),
+        FieldCaption(
+          _isAnime
               ? S.current.Edit_Rewatch_Value
               : S.current.Edit_Reread_Value,
-          control: busyValue
-              ? const Padding(
-                  padding: EdgeInsets.all(12), child: SmallSpinner())
-              : DropdownButton<int>(
-                  value: entry.repeatValue.clamp(0, 5),
-                  underline: const SizedBox.shrink(),
-                  borderRadius: BorderRadius.circular(14),
-                  items: [
-                    for (var i = 0; i <= 5; i++)
-                      DropdownMenuItem(
-                          value: i, child: Text(repeatValueLabel(i))),
-                  ],
-                  onChanged: (v) {
-                    if (v != null && v != entry.repeatValue) {
-                      _send(EditField.repeatValue, EntryPatch(repeatValue: v));
-                    }
-                  },
-                ),
+        ),
+        const SizedBox(height: 4),
+        Container(
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: ShapeDecoration(
+            color: fill,
+            shape: StadiumBorder(side: border),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<int>(
+              value: draft.repeatValue.clamp(0, 5),
+              isExpanded: true,
+              borderRadius: BorderRadius.circular(18),
+              icon: Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: scheme.onSurfaceVariant,
+              ),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w500,
+              ),
+              items: [
+                for (var i = 0; i <= 5; i++)
+                  DropdownMenuItem(
+                    value: i,
+                    child: Text(repeatValueLabel(i)),
+                  ),
+              ],
+              onChanged: busy
+                  ? null
+                  : (v) {
+                      if (v != null && v != draft.repeatValue) {
+                        _updateDraft(
+                          draft.copyWith(repeatValue: v),
+                          syncControllers: false,
+                        );
+                      }
+                    },
+            ),
+          ),
         ),
       ],
     );
   }
 
-  Widget _datesEditor(ListEntry entry) {
+  Widget _datesEditor(ListEntry draft, bool busy) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -912,12 +1140,16 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
               child: DateField(
                 key: const ValueKey('edit-start-date'),
                 label: S.current.Start_Date,
-                date: entry.startDate,
-                busy: _busy.contains(EditField.startDate),
-                onPicked: (d) => _send(EditField.startDate,
-                    EntryPatch(startDate: formatApiDate(d))),
-                onCleared: () => _send(EditField.startDate,
-                    const EntryPatch(clearStartDate: true)),
+                date: draft.startDate,
+                busy: busy,
+                onPicked: (d) => _updateDraft(
+                  draft.copyWith(startDate: formatApiDate(d)),
+                  syncControllers: false,
+                ),
+                onCleared: () => _updateDraft(
+                  draft.copyWith(clearStartDate: true),
+                  syncControllers: false,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -925,86 +1157,98 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
               child: DateField(
                 key: const ValueKey('edit-finish-date'),
                 label: S.current.Finish_Date,
-                date: entry.finishDate,
-                busy: _busy.contains(EditField.finishDate),
-                onPicked: (d) => _send(EditField.finishDate,
-                    EntryPatch(finishDate: formatApiDate(d))),
-                onCleared: () => _send(EditField.finishDate,
-                    const EntryPatch(clearFinishDate: true)),
+                date: draft.finishDate,
+                busy: busy,
+                onPicked: (d) => _updateDraft(
+                  draft.copyWith(finishDate: formatApiDate(d)),
+                  syncControllers: false,
+                ),
+                onCleared: () => _updateDraft(
+                  draft.copyWith(clearFinishDate: true),
+                  syncControllers: false,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         FieldCaption(S.current.Edit_Priority),
-        _busy.contains(EditField.priority)
-            ? const SizedBox(height: 40, child: Center(child: SmallSpinner()))
-            : SegmentedButton<int>(
-                showSelectedIcon: false,
-                segments: [
-                  for (var i = 0; i <= 2; i++)
-                    ButtonSegment(value: i, label: Text(priorityLabel(i))),
-                ],
-                selected: {entry.priority.clamp(0, 2)},
-                onSelectionChanged: (s) {
-                  final v = s.first;
-                  if (v != entry.priority) {
-                    _send(EditField.priority, EntryPatch(priority: v));
-                  }
-                },
-              ),
+        const SizedBox(height: 6),
+        ExpressiveSegmentedRow<int>(
+          key: const ValueKey('edit-priority'),
+          enabled: !busy,
+          options: [
+            for (var i = 0; i <= 2; i++) (value: i, label: priorityLabel(i)),
+          ],
+          selected: draft.priority.clamp(0, 2),
+          onSelected: (v) {
+            if (v != draft.priority) {
+              _updateDraft(
+                draft.copyWith(priority: v),
+                syncControllers: false,
+              );
+            }
+          },
+        ),
       ],
     );
   }
 
-  Widget _othersEditor(ListEntry entry) {
-    final savingComments = _busy.contains(EditField.comments);
+  Widget _othersEditor(ListEntry draft, bool busy) {
+    final scheme = Theme.of(context).colorScheme;
+    final fill = editControlFill(scheme);
+    final borderSide = editControlBorder(scheme);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FieldCaption(
-          S.current.Edit_Comments,
-          action: savingComments
-              ? const SmallSpinner()
-              : _commentsDirty
-                  ? TextButton(
-                      onPressed: _saveInlineComments,
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      child: Text(S.current.Edit_Save),
-                    )
-                  : null,
-        ),
+        FieldCaption(S.current.Edit_Comments),
+        const SizedBox(height: 4),
         KeyedSubtree(
           key: _commentsFieldKey,
           child: TextField(
             key: const ValueKey('edit-comments'),
             controller: _commentsController,
             focusNode: _commentsFocus,
-            enabled: !savingComments,
+            enabled: !busy,
             minLines: 2,
             maxLines: 6,
             keyboardType: TextInputType.multiline,
-            onChanged: (_) {
-              final dirty = _commentsController.text != decodeMalText(_entry?.comments ?? '');
-              if (dirty != _commentsDirty) setState(() => _commentsDirty = dirty);
+            onChanged: (text) {
+              _updateDraft(
+                draft.copyWith(comments: text),
+                syncControllers: false,
+              );
             },
             decoration: InputDecoration(
               hintText: S.current.Edit_Comments_Empty,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              filled: true,
+              fillColor: fill,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: borderSide,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: BorderSide(color: scheme.primary, width: 1.5),
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: borderSide,
+              ),
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         TextPreviewTile(
           key: const ValueKey('edit-tags'),
           label: S.current.Edit_Tags,
-          text: tagsToText(entry.tags),
+          text: tagsToText(draft.tags),
           emptyText: S.current.Edit_Tags_Empty,
           icon: Icons.sell_outlined,
-          busy: _busy.contains(EditField.tags),
+          busy: busy,
           onTap: _editTags,
         ),
         if (_updatedAt case final updated?)
@@ -1024,7 +1268,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   String _updatedFormat(DateTime value) {
     final locale = Localizations.localeOf(context).toString();
     final local = value.toLocal();
-    return '${DateFormat.yMMMd(locale).format(local)} ${DateFormat.Hm(locale).format(local)}';
+    return '${DateFormat('d-MMM-yyyy', locale).format(local)} ${DateFormat.Hm(locale).format(local)}';
   }
 
   Widget _bottomBar() => _deleteButton();

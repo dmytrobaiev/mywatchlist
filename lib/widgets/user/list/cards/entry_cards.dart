@@ -140,7 +140,7 @@ class EntryListTile extends StatelessWidget {
           EntryEpisodeBadges(entry: entry, now: now, showReleased: false),
           if (actions.onEdit != null) ...[
             const SizedBox(width: 8),
-            EntryStatusButton(entry: entry, actions: actions, size: 34),
+            EntryStatusButton(entry: entry, actions: actions, size: 38),
           ],
         ],
       ),
@@ -148,12 +148,11 @@ class EntryListTile extends StatelessWidget {
   }
 
   Widget _rich(BuildContext context, {required bool spacious}) {
-    final theme = Theme.of(context);
     final coverW = (spacious ? 112.0 : 84.0) * style.coverWidthScale;
     final coverH = (spacious ? 160.0 : 120.0) * style.scale;
     final airing = spacious ? airingText(entry, now, locale) : null;
     final compactCountdown =
-        !spacious && style.showAiringInfo ? airingCountdownText(entry, now) : null;
+        !spacious && style.showAiringInfo ? airingDurationText(entry, now) : null;
     final mergeRewatch = style.showStatus &&
         !entry.repeating &&
         entry.status == ListEntryStatus.completed &&
@@ -162,18 +161,12 @@ class EntryListTile extends StatelessWidget {
       if (style.showStatus) StatusPill(entry: entry, includeRewatch: true),
       if (style.showPriority && entry.priority > 0) PriorityPill(priority: entry.priority),
       if (entry.timesRewatched > 0 && !mergeRewatch) RewatchPill(entry: entry),
-      MeanScore(entry: entry, showMembers: spacious),
-      if (compactCountdown != null)
-        Text(
-          compactCountdown,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.primary,
-            fontSize: 11.5,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
+      MeanScore(
+        entry: entry,
+        showMembers: spacious,
+        dashWhenUnknown: style.showDashWhenNoScore,
+      ),
+      if (compactCountdown != null) AiringCountdownPill(text: compactCountdown),
       EntryCardBadges(entry: entry),
     ];
     return Padding(
@@ -236,7 +229,7 @@ class EntryListTile extends StatelessWidget {
                       EntryStatusButton(
                         entry: entry,
                         actions: actions,
-                        size: 38,
+                        size: 42,
                       ),
                     ],
                   ],
@@ -612,9 +605,11 @@ class EntryGridCard extends StatelessWidget {
     final members = entry.members;
     final hasMean = mean != null;
     final hasMembers = members != null && members > 0;
+    final showScoreDash = !hasMean && style.showDashWhenNoScore;
     final format = NumberFormat.compact(locale: Intl.getCurrentLocale());
     final meanText = [
       if (mean != null) mean.text,
+      if (showScoreDash) '-',
       if (hasMembers) format.format(members),
     ].join(' | ');
     final onEdit = actions.onEdit == null ? null : _edit;
@@ -674,11 +669,35 @@ class EntryGridCard extends StatelessWidget {
               child: ScoreReveal(
                 iconSize: 11,
                 iconColor: tokens.onImageScrim,
-                hidden: hasMean ? null : false,
-                child: Text(
-                  meanText,
-                  style: TextStyle(fontSize: 9, height: 1.2, color: tokens.onImageScrim),
-                ),
+                hidden: (hasMean || showScoreDash) ? null : false,
+                child: showScoreDash
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.star_rounded,
+                            size: 11,
+                            color: tokens.score.container,
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            meanText,
+                            style: TextStyle(
+                              fontSize: 9,
+                              height: 1.2,
+                              color: tokens.onImageScrim,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Text(
+                        meanText,
+                        style: TextStyle(
+                          fontSize: 9,
+                          height: 1.2,
+                          color: tokens.onImageScrim,
+                        ),
+                      ),
               ),
             ),
           ),

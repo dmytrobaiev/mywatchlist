@@ -64,5 +64,7 @@ class DetailMemory {
     }
   }
 
+  void evict(String category, int id) => _items.remove(_key(category, id));
+
   void clear() => _items.clear();
 }

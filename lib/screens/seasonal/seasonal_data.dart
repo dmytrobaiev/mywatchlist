@@ -19,9 +19,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 ListEntryView entryFromAnime(Anime a, {String category = 'anime'}) {
   final ls = a.myListStatus;
   // The list cache first (kept current by every edit and the background list read), then
-  // what MAL sent (nothing when another tracker is active).
-  final cached = ListStatusCache.instance.entryOf(a.id, category: category);
-  final status = ListEntryStatus.fromMal(cached?.status ?? ls?.status);
+  // what MAL sent (ignored when the entry was explicitly removed this session).
+  final cache = ListStatusCache.instance;
+  final removed = cache.isRemoved(a.id, category: category);
+  final cached = removed ? null : cache.entryOf(a.id, category: category);
+  final status = removed ? null : ListEntryStatus.fromMal(cached?.status ?? ls?.status);
   final broadcast = a.broadcast;
   return ListEntryView(
     id: a.id,
@@ -43,11 +45,11 @@ ListEntryView entryFromAnime(Anime a, {String category = 'anime'}) {
         ? null
         : BroadcastSlot.fromMal(broadcast.dayOfTheWeek, broadcast.startTime),
     status: status,
-    score: cached?.score ?? ls?.score ?? 0,
-    progress: cached?.progress ?? ls?.numEpisodesWatched ?? 0,
-    repeating: ls?.isRewatching ?? false,
-    priority: ls?.priority ?? 0,
-    updatedAt: DateTime.tryParse(ls?.updatedAt ?? ''),
+    score: removed ? 0 : (cached?.score ?? ls?.score ?? 0),
+    progress: removed ? 0 : (cached?.progress ?? ls?.numEpisodesWatched ?? 0),
+    repeating: removed ? false : (ls?.isRewatching ?? false),
+    priority: removed ? 0 : (ls?.priority ?? 0),
+    updatedAt: removed ? null : DateTime.tryParse(ls?.updatedAt ?? ''),
   );
 }
 

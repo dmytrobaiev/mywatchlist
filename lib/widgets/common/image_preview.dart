@@ -5,14 +5,12 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/utils/gallery_saver.dart';
-import 'package:mywatchlist/utils/streamutils.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/common/custombutton.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -27,11 +25,6 @@ bool _isHttpUrl(String url) {
       (uri.scheme == 'http' || uri.scheme == 'https') &&
       uri.host.isNotEmpty;
 }
-
-/// Static scrim behind the image viewer. A BackdropFilter blur here re-blurred the whole screen
-/// on every frame of a pinch or a swipe; a flat dark layer costs nothing (docs/PERFORMANCE.md).
-Color _viewerScrim(BuildContext context) =>
-    Theme.of(context).colorScheme.scrim.withValues(alpha: 0.7);
 
 /// Provider for the viewer: cached on disk, decoded no larger than twice the screen (enough
 /// detail to zoom, never a 4000 px banner decoded at full size).
@@ -54,37 +47,42 @@ void zoomInImage(
   bool showButtons = true,
   Object? heroTag,
 ]) {
+  if (url.trim().isEmpty) return;
   unawaited(
     Navigator.of(context, rootNavigator: true).push<void>(
       _imagePreviewRoute(
         hasHero: heroTag != null,
-        builder: (context) => Material(
-          type: MaterialType.transparency,
-          child: SizedBox(
-            height: MediaQuery.of(context).size.height,
-            width: MediaQuery.of(context).size.width,
-            child: ColoredBox(
-              color: _viewerScrim(context),
-              child: Stack(
-                children: [
-                  PhotoView(
-                    imageProvider: _viewerImage(context, url),
-                    heroAttributes: heroTag == null
-                        ? null
-                        : PhotoViewHeroAttributes(tag: heroTag),
-                    backgroundDecoration: const BoxDecoration(),
-                    loadingBuilder: (context, event) => _imageLoader(event),
-                  ),
-                  Positioned(
-                    bottom: 30.0,
-                    left: 0.0,
-                    right: 0.0,
-                    child: imageButtons(url, context, showButtons),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        builder: (_) => _ImagePreviewViewer(
+          urlList: [url],
+          initialIndex: 0,
+          heroTags: heroTag == null ? null : [heroTag],
+          showButtons: showButtons,
+        ),
+      ),
+    ),
+  );
+}
+
+void zoomInImageList(
+  BuildContext context,
+  List<String> urlList, [
+  int index = 0,
+  List<Object?>? heroTags,
+]) {
+  if (urlList.isEmpty) return;
+  final initialIndex = index.clamp(0, urlList.length - 1);
+  final hasHero = heroTags != null &&
+      initialIndex < heroTags.length &&
+      heroTags[initialIndex] != null;
+  unawaited(
+    Navigator.of(context, rootNavigator: true).push<void>(
+      _imagePreviewRoute(
+        hasHero: hasHero,
+        builder: (_) => _ImagePreviewViewer(
+          urlList: urlList,
+          initialIndex: initialIndex,
+          heroTags: heroTags,
+          showButtons: true,
         ),
       ),
     ),
@@ -122,56 +120,259 @@ PageRouteBuilder<void> _imagePreviewRoute({
   );
 }
 
-Widget imageButtons(String url, BuildContext context,
-    [bool showButtons = true]) {
-  final isWebUrl = _isHttpUrl(url);
-  return Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      Card(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(width: 10),
-            IconButton(
-              tooltip: S.current.Close,
-              icon: const Icon(Icons.close),
-              onPressed: () => Navigator.pop(context),
-            ),
-            const SizedBox(width: 10),
-            if (showButtons && isWebUrl) ...[
-              IconButton(
-                tooltip: S.current.Share,
-                icon: const Icon(Icons.share),
-                onPressed: () => shareImage(url),
-              ),
-              const SizedBox(width: 10),
-              IconButton(
-                tooltip: S.current.Save,
-                icon: const Icon(Icons.save_alt),
-                onPressed: () => saveImage(url),
-              ),
-              const SizedBox(width: 10),
-              IconButton(
-                tooltip: S.current.Open_In_Browser,
-                icon: const Icon(Icons.open_in_new),
-                onPressed: () => openInBrowser(context, url),
-              ),
-              const SizedBox(width: 10),
-            ],
-          ],
+enum _PreviewAction { share, save, openInBrowser }
+
+class _ImagePreviewViewer extends StatefulWidget {
+  final List<String> urlList;
+  final int initialIndex;
+  final List<Object?>? heroTags;
+  final bool showButtons;
+
+  const _ImagePreviewViewer({
+    required this.urlList,
+    required this.initialIndex,
+    this.heroTags,
+    this.showButtons = true,
+  });
+
+  @override
+  State<_ImagePreviewViewer> createState() => _ImagePreviewViewerState();
+}
+
+class _ImagePreviewViewerState extends State<_ImagePreviewViewer> {
+  late final PageController _pageController;
+  late int _index;
+  bool _showChrome = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = widget.initialIndex;
+    _pageController = PageController(initialPage: widget.initialIndex);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _onPageChanged(int next) {
+    if (next != _index) setState(() => _index = next);
+  }
+
+  void _toggleChrome() => setState(() => _showChrome = !_showChrome);
+
+  void _handleAction(_PreviewAction action, String url) {
+    switch (action) {
+      case _PreviewAction.share:
+        unawaited(shareImage(url));
+      case _PreviewAction.save:
+        unawaited(saveImage(url));
+      case _PreviewAction.openInBrowser:
+        unawaited(openInBrowser(context, url));
+    }
+  }
+
+  Widget _circleControl({
+    required Widget child,
+    String? tooltip,
+    VoidCallback? onTap,
+    Key? key,
+  }) {
+    final button = Material(
+      color: Colors.white.withValues(alpha: 0.14),
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: 44,
+          child: Center(child: child),
         ),
       ),
-    ],
-  );
+    );
+    return tooltip == null ? button : Tooltip(message: tooltip, child: button);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final urls = widget.urlList;
+    final currentUrl = urls[_index.clamp(0, urls.length - 1)];
+    final canAct = widget.showButtons && _isHttpUrl(currentUrl);
+
+    return Material(
+      color: Colors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: _toggleChrome,
+            child: PhotoViewGallery.builder(
+              pageController: _pageController,
+              scrollPhysics: urls.length > 1
+                  ? const BouncingScrollPhysics()
+                  : const NeverScrollableScrollPhysics(),
+              onPageChanged: _onPageChanged,
+              itemCount: urls.length,
+              backgroundDecoration: const BoxDecoration(color: Colors.black),
+              loadingBuilder: (context, event) => _imageLoader(event),
+              builder: (context, i) {
+                final url = urls[i];
+                final tag =
+                    widget.heroTags != null && i < widget.heroTags!.length
+                        ? widget.heroTags![i]
+                        : null;
+                return PhotoViewGalleryPageOptions(
+                  imageProvider: _viewerImage(context, url),
+                  heroAttributes:
+                      tag == null ? null : PhotoViewHeroAttributes(tag: tag),
+                  initialScale: PhotoViewComputedScale.contained,
+                  minScale: PhotoViewComputedScale.contained,
+                  maxScale: PhotoViewComputedScale.covered * 3.0,
+                );
+              },
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              ignoring: !_showChrome,
+              child: AnimatedOpacity(
+                opacity: _showChrome ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 180),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.6),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                  child: SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          _circleControl(
+                            key: const ValueKey('preview-close'),
+                            tooltip: S.current.Close,
+                            onTap: () => Navigator.of(context).maybePop(),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              color: Colors.white,
+                              size: 22,
+                            ),
+                          ),
+                          Expanded(
+                            child: urls.length > 1
+                                ? Text(
+                                    '${_index + 1} of ${urls.length}',
+                                    key: const ValueKey('preview-counter'),
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                          if (canAct)
+                            Material(
+                              color: Colors.white.withValues(alpha: 0.14),
+                              shape: const CircleBorder(),
+                              clipBehavior: Clip.antiAlias,
+                              child: PopupMenuButton<_PreviewAction>(
+                                key: const ValueKey('preview-options'),
+                                tooltip: MaterialLocalizations.of(context)
+                                    .showMenuTooltip,
+                                onSelected: (action) =>
+                                    _handleAction(action, currentUrl),
+                                offset: const Offset(0, 48),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                itemBuilder: (_) => [
+                                  PopupMenuItem(
+                                    value: _PreviewAction.share,
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.share_outlined,
+                                            size: 20),
+                                        const SizedBox(width: 12),
+                                        Text(S.current.Share),
+                                      ],
+                                    ),
+                                  ),
+                                  PopupMenuItem(
+                                    value: _PreviewAction.save,
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.save_alt_rounded,
+                                            size: 20),
+                                        const SizedBox(width: 12),
+                                        Text(S.current.Save),
+                                      ],
+                                    ),
+                                  ),
+                                  PopupMenuItem(
+                                    value: _PreviewAction.openInBrowser,
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.open_in_new_rounded,
+                                            size: 20),
+                                        const SizedBox(width: 12),
+                                        Text(S.current.Open_In_Browser),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                                child: const SizedBox.square(
+                                  dimension: 44,
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.more_vert_rounded,
+                                      color: Colors.white,
+                                      size: 22,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            )
+                          else
+                            const SizedBox.square(dimension: 44),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 Future<void> saveImageBytes(Uint8List bytes, {String? fileName}) async {
   try {
     final name = fileName ?? '${Random().nextInt(10000000)}.jpg';
     final ok = await GallerySaver.saveImageBytes(bytes, name);
-    unawaited(showToast(ok ? S.current.Image_Saved : S.current.Image_Save_Failed));
+    unawaited(
+        showToast(ok ? S.current.Image_Saved : S.current.Image_Save_Failed));
   } catch (e) {
     unawaited(showToast(S.current.Image_Save_Failed));
   }
@@ -187,7 +388,8 @@ Future<void> saveImage(String url) async {
     final bytes = await File(path).readAsBytes();
     final fileName = _getFileName(url);
     final ok = await GallerySaver.saveImageBytes(bytes, fileName);
-    unawaited(showToast(ok ? S.current.Image_Saved : S.current.Image_Save_Failed));
+    unawaited(
+        showToast(ok ? S.current.Image_Saved : S.current.Image_Save_Failed));
   } catch (e) {
     unawaited(showToast(S.current.Image_Save_Failed));
   }
@@ -210,7 +412,6 @@ Future<void> shareImage(String url) async {
 
 Future<String> downloadImage(String url) async {
   var savePath = await getLocalImagePath(url);
-  // Ensure directory exists
   final dir = Directory(p.dirname(savePath));
   if (!await dir.exists()) {
     await dir.create(recursive: true);
@@ -228,7 +429,6 @@ Future<String> getLocalImagePath(String url) async {
 }
 
 String _getFileName(String url) {
-  // Remove query params
   var cleanUrl = url.split('?').first;
   var fileName = cleanUrl.split('/').last;
   String? extension;
@@ -274,148 +474,8 @@ Future<String> _getPathToDownload() async {
       return dir.path;
     }
   }
-  // Fallback to temp directory
   final tempDir = await getTemporaryDirectory();
   return tempDir.path;
-}
-
-void zoomInImageList(
-  BuildContext context,
-  List<String> urlList, [
-  int index = 0,
-  List<Object?>? heroTags,
-]) {
-  if (urlList.isEmpty) return;
-  final initialIndex = index.clamp(0, urlList.length - 1);
-  final hasHero = heroTags != null &&
-      initialIndex < heroTags.length &&
-      heroTags[initialIndex] != null;
-  unawaited(
-    Navigator.of(context, rootNavigator: true).push<void>(
-      _imagePreviewRoute(
-        hasHero: hasHero,
-        builder: (_) => Material(
-          type: MaterialType.transparency,
-          child: _ImageGalleryDialog(
-            urlList: urlList,
-            initialIndex: initialIndex,
-            heroTags: heroTags,
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _ImageGalleryDialog extends StatefulWidget {
-  final List<String> urlList;
-  final int initialIndex;
-  final List<Object?>? heroTags;
-
-  const _ImageGalleryDialog({
-    required this.urlList,
-    required this.initialIndex,
-    this.heroTags,
-  });
-
-  @override
-  State<_ImageGalleryDialog> createState() => _ImageGalleryDialogState();
-}
-
-class _ImageGalleryDialogState extends State<_ImageGalleryDialog> {
-  late final PageController _pageController;
-  late final StreamListener<int> _listener;
-
-  @override
-  void initState() {
-    super.initState();
-    _pageController = PageController(initialPage: widget.initialIndex);
-    _listener = StreamListener<int>(widget.initialIndex);
-    _pageController.addListener(_onPageChanged);
-  }
-
-  void _onPageChanged() {
-    final page = _pageController.page?.round();
-    if (page != null) {
-      _listener.update(page.clamp(0, widget.urlList.length - 1));
-    }
-  }
-
-  @override
-  void dispose() {
-    _pageController.removeListener(_onPageChanged);
-    _pageController.dispose();
-    _listener.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final urlList = widget.urlList;
-    return SizedBox(
-      height: MediaQuery.of(context).size.height,
-      width: MediaQuery.of(context).size.width,
-      child: ColoredBox(
-        color: _viewerScrim(context),
-        child: Stack(
-          children: [
-            PhotoViewGallery.builder(
-              pageController: _pageController,
-              scrollPhysics: const BouncingScrollPhysics(),
-              builder: (BuildContext context, int i) {
-                final url = urlList[i];
-                final tag = widget.heroTags != null && i < widget.heroTags!.length
-                    ? widget.heroTags![i]
-                    : null;
-                return PhotoViewGalleryPageOptions(
-                  imageProvider: _viewerImage(context, url),
-                  heroAttributes:
-                      tag == null ? null : PhotoViewHeroAttributes(tag: tag),
-                  initialScale: PhotoViewComputedScale.contained * 0.8,
-                );
-              },
-              backgroundDecoration: const BoxDecoration(),
-              itemCount: urlList.length,
-              loadingBuilder: (context, event) => _imageLoader(event),
-            ),
-            StreamBuilder<int>(
-              initialData: widget.initialIndex,
-              stream: _listener.stream,
-              builder: (context, snapshot) {
-                final imageIndex = (snapshot.data ?? widget.initialIndex)
-                    .clamp(0, urlList.length - 1);
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _pageIndicator(imageIndex, urlList),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 40.0),
-                      child: imageButtons(urlList[imageIndex], context),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-Widget _pageIndicator(int imageIndex, List<String> urlList) {
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 25.0),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        ShadowButton(
-          onPressed: () {},
-          child: Text('${imageIndex + 1} / ${urlList.length}'),
-        ),
-      ],
-    ),
-  );
 }
 
 Center _imageLoader(ImageChunkEvent? event) {

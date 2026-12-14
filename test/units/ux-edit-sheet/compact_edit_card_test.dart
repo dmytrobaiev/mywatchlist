@@ -207,18 +207,25 @@ void main() {
   });
 
   testWidgets(
-      'not on the list: trackers get their own collapsed card, clear of the FAB',
+      'not on the list: opens main edit sheet without delete, trackers inside More options',
       (tester) async {
     final client = _CountingClient();
     await _pump(tester,
         entries: _FakeEntries(onList: false), sync: _sync(client));
 
-    expect(find.text('Add to List'), findsOneWidget);
-    expect(find.byKey(const ValueKey('cross-tracker-card')), findsOneWidget);
+    expect(find.text('Add to List'), findsNothing);
+    expect(_deleteButton, findsNothing);
+    expect(find.byKey(const ValueKey('edit-save')), findsOneWidget);
+    expect(find.byKey(const ValueKey('cross-tracker-card')), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(client.finds + client.reads, 0);
 
-    await tester.tap(find.text('Other trackers'));
+    await tester.tap(find.byKey(const ValueKey('edit-handle')));
+    await tester.pumpAndSettle();
+    final header = find.text('Other trackers');
+    await tester.ensureVisible(header);
+    await tester.pumpAndSettle();
+    await tester.tap(header);
     await tester.pumpAndSettle();
     expect(client.reads, 1);
     await _scrollToEnd(tester);

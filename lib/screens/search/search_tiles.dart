@@ -163,10 +163,13 @@ class MediaTile extends StatelessWidget {
           Text('#$rank', style: theme.textTheme.titleMedium),
           const SizedBox(width: 8),
         ],
-        if (item.score > 0) ...[
+        if (item.score > 0 || isMedia) ...[
           Icon(Icons.star_rounded, size: 16, color: AppColors.of(context).score.color),
           const SizedBox(width: 2),
-          Text(ratingFormat.format(item.score), style: theme.textTheme.bodySmall),
+          Text(
+            item.score > 0 ? ratingFormat.format(item.score) : '-',
+            style: theme.textTheme.bodySmall,
+          ),
           if (item.members > 0)
             Flexible(
               child: Padding(

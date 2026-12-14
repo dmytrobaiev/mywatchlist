@@ -128,6 +128,38 @@ class ListEntry {
     );
   }
 
+  ListEntry copyWith({
+    String? status,
+    int? score,
+    int? progress,
+    int? volumes,
+    bool? isRepeating,
+    int? timesRepeated,
+    int? repeatValue,
+    int? priority,
+    String? startDate,
+    String? finishDate,
+    bool clearStartDate = false,
+    bool clearFinishDate = false,
+    List<String>? tags,
+    String? comments,
+  }) {
+    return ListEntry(
+      status: status ?? this.status,
+      score: score ?? this.score,
+      progress: progress ?? this.progress,
+      volumes: volumes ?? this.volumes,
+      isRepeating: isRepeating ?? this.isRepeating,
+      timesRepeated: timesRepeated ?? this.timesRepeated,
+      repeatValue: repeatValue ?? this.repeatValue,
+      priority: priority ?? this.priority,
+      startDate: clearStartDate ? null : (startDate ?? this.startDate),
+      finishDate: clearFinishDate ? null : (finishDate ?? this.finishDate),
+      tags: tags ?? this.tags,
+      comments: comments ?? this.comments,
+    );
+  }
+
   static int _int(Object? v) => v is int ? v : (v is num ? v.toInt() : 0);
 
   static String? _date(Object? v) {

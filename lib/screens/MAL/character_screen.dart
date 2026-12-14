@@ -325,17 +325,28 @@ _Profile _parseProfile((String, bool) args) {
       _map(_map(jsonDecode(body))?['data']) ?? const {}, isCharacter);
 }
 
+/// Normalizes multi-word names to MAL's `Surname, Name` form (e.g.
+/// `"Reina Ueda"` → `"Ueda, Reina"`, `"Lelouch Lamperouge"` → `"Lamperouge, Lelouch"`).
+/// Single-word names or names already containing a comma are preserved as-is.
+String _surnameFirst(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty || trimmed.contains(',')) return trimmed;
+  final parts = trimmed.split(RegExp(r'\s+'));
+  if (parts.length < 2) return trimmed;
+  return '${parts.last}, ${parts.sublist(0, parts.length - 1).join(' ')}';
+}
+
 /// Builds the profile from Jikan's `data` object, or from MyAnimeList's page
 /// parsed into the same shape ([MalCharacterPage]).
 _Profile _profileFromData(Map<String, dynamic> data, bool isCharacter) {
-  final name = (data['name'] as String?) ?? '';
+  final name = _surnameFirst((data['name'] as String?) ?? '');
   String alternate;
   if (isCharacter) {
     alternate = ((data['nameKanji'] ?? data['name_kanji']) as String?) ?? '';
   } else {
     final given = ((data['givenName'] ?? data['given_name']) as String?) ?? '';
     final family = ((data['familyName'] ?? data['family_name']) as String?) ?? '';
-    alternate = [given, family].where((e) => e.isNotEmpty).join(', ');
+    alternate = [family, given].where((e) => e.isNotEmpty).join(', ');
   }
   final sections = isCharacter
       ? [
@@ -1767,8 +1778,10 @@ class _LinkifiedAboutTextState extends State<_LinkifiedAboutText> {
       }
     }
 
-    return SelectableText.rich(
-      TextSpan(style: widget.style, children: spans),
+    return SelectionArea(
+      child: Text.rich(
+        TextSpan(style: widget.style, children: spans),
+      ),
     );
   }
 }
@@ -1814,7 +1827,7 @@ class _PersonBiographyState extends State<_PersonBiography> {
         previewPlainText.length > 160 || previewPlainText.contains('\n');
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           'Biography',
@@ -1829,60 +1842,87 @@ class _PersonBiographyState extends State<_PersonBiography> {
           crossFadeState: _expanded || !isLong
               ? CrossFadeState.showSecond
               : CrossFadeState.showFirst,
-          firstChild: Text.rich(
-            TextSpan(
-              style: bodyStyle,
+          layoutBuilder: (topChild, topChildKey, bottomChild, bottomChildKey) {
+            return Stack(
+              clipBehavior: Clip.none,
               children: [
-                for (final token in previewTokens)
-                  TextSpan(
-                    text: token.text,
-                    style: token.url != null
-                        ? bodyStyle?.copyWith(
-                            color: scheme.primary,
-                            decoration: TextDecoration.underline,
-                            decorationColor: scheme.primary,
-                          )
-                        : null,
-                  ),
+                Positioned(
+                  key: bottomChildKey,
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: bottomChild,
+                ),
+                Positioned(
+                  key: topChildKey,
+                  child: topChild,
+                ),
               ],
+            );
+          },
+          firstChild: SizedBox(
+            width: double.infinity,
+            child: Text.rich(
+              TextSpan(
+                style: bodyStyle,
+                children: [
+                  for (final token in previewTokens)
+                    TextSpan(
+                      text: token.text,
+                      style: token.url != null
+                          ? bodyStyle?.copyWith(
+                              color: scheme.primary,
+                              decoration: TextDecoration.underline,
+                              decorationColor: scheme.primary,
+                            )
+                          : null,
+                    ),
+                ],
+              ),
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
             ),
-            maxLines: 4,
-            overflow: TextOverflow.ellipsis,
           ),
-          secondChild: TranslatorWidget(
-            content: encodedForTranslation,
-            reversed: true,
-            builder: (context, text) => _AboutContent(
-              text: text,
-              style: bodyStyle,
+          secondChild: SizedBox(
+            width: double.infinity,
+            child: TranslatorWidget(
+              content: encodedForTranslation,
+              reversed: true,
+              builder: (context, text) => _AboutContent(
+                text: text,
+                style: bodyStyle,
+              ),
             ),
           ),
         ),
         if (isLong) ...[
           const SizedBox(height: 6),
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () => setState(() => _expanded = !_expanded),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _expanded ? 'Show less' : 'Show more',
-                    style: theme.textTheme.labelLarge?.copyWith(
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _expanded ? 'Show less' : 'Show more',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      _expanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 18,
                       color: scheme.onSurfaceVariant,
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    _expanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -1969,122 +2009,135 @@ class _VoiceRoleCardState extends State<_VoiceRoleCard> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          InkWell(
-            onTap: multiSeries
-                ? () => setState(() => _expanded = !_expanded)
-                : _openCharacter,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  GestureDetector(
+          Row(
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 0, 12),
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: ValueKey('voice-role-avatar-${entry.id}'),
                     onTap: _openCharacter,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: SizedBox.square(
-                        dimension: 56,
-                        child: entry.image != null
-                            ? AppImage(
-                                url: entry.image,
-                                width: 56,
-                                height: 56,
-                                fit: BoxFit.cover,
-                                alignment: Alignment.topCenter,
-                                placeholderColor:
-                                    scheme.surfaceContainerHighest,
-                                errorWidget: (_) => ColoredBox(
-                                  color: scheme.surfaceContainerHighest,
-                                  child: Icon(
-                                    Icons.person_rounded,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              )
-                            : ColoredBox(
+                    child: SizedBox.square(
+                      dimension: 56,
+                      child: entry.image != null
+                          ? AppImage(
+                              url: entry.image,
+                              width: 56,
+                              height: 56,
+                              fit: BoxFit.cover,
+                              alignment: Alignment.topCenter,
+                              placeholderColor: scheme.surfaceContainerHighest,
+                              errorWidget: (_) => ColoredBox(
                                 color: scheme.surfaceContainerHighest,
                                 child: Icon(
                                   Icons.person_rounded,
                                   color: scheme.onSurfaceVariant,
                                 ),
                               ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (roleText.isNotEmpty) ...[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isMain
-                                  ? scheme.surfaceContainerHighest
-                                  : scheme.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              roleText.toUpperCase(),
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.5,
-                                color: isMain
-                                    ? scheme.onSurface
-                                    : scheme.onSurfaceVariant,
+                            )
+                          : ColoredBox(
+                              color: scheme.surfaceContainerHighest,
+                              child: Icon(
+                                Icons.person_rounded,
+                                color: scheme.onSurfaceVariant,
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                        ],
-                        Text(
-                          entry.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: InkWell(
+                  key: ValueKey('voice-role-main-${entry.id}'),
+                  onTap: multiSeries
+                      ? () => setState(() => _expanded = !_expanded)
+                      : (series.isNotEmpty
+                          ? () => _openAnime(series.first)
+                          : _openCharacter),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (roleText.isNotEmpty) ...[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isMain
+                                        ? scheme.surfaceContainerHighest
+                                        : scheme.surfaceContainerHigh,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    roleText.toUpperCase(),
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.5,
+                                      color: isMain
+                                          ? scheme.onSurface
+                                          : scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                              ],
+                              Text(
+                                entry.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              if (subLabel.isNotEmpty || favLabel != null) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  [
+                                    if (subLabel.isNotEmpty) subLabel,
+                                    if (favLabel != null) '♥ $favLabel',
+                                  ].join(' · '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                        if (subLabel.isNotEmpty || favLabel != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            [
-                              if (subLabel.isNotEmpty) subLabel,
-                              if (favLabel != null) '♥ $favLabel',
-                            ].join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
+                        const SizedBox(width: 8),
+                        if (multiSeries)
+                          AnimatedRotation(
+                            turns: _expanded ? 0.5 : 0.0,
+                            duration: const Duration(milliseconds: 200),
+                            child: Icon(
+                              Icons.keyboard_arrow_down_rounded,
                               color: scheme.onSurfaceVariant,
                             ),
+                          )
+                        else
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: scheme.onSurfaceVariant,
                           ),
-                        ],
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  if (multiSeries)
-                    AnimatedRotation(
-                      turns: _expanded ? 0.5 : 0.0,
-                      duration: const Duration(milliseconds: 200),
-                      child: Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    )
-                  else
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
           if (multiSeries)
             SmoothCollapse(
