@@ -799,7 +799,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                 S.current.Status,
                 action: StatusBadge(
                   status: draft.status,
-                  isRepeating: draft.isRepeating,
+                  isRepeating: draft.isRepeating && draft.status == 'completed',
                   isAnime: _isAnime,
                 ),
               ),
