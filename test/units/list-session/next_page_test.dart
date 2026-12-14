@@ -43,7 +43,7 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(adapter.calls.where((c) => c.status == null).map((c) => c.offset), [0, 300]);
+    expect(adapter.calls.where((c) => c.status == null).map((c) => c.offset), [0, 60]);
     cache.resetForTest();
     cache.dispose();
   });

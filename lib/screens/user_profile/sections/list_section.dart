@@ -534,11 +534,17 @@ class _CompareButton extends StatelessWidget {
             ],
           ),
         );
-    return PopupMenuButton<_Compare>(
-      tooltip: s.Mlp_Compare,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-      onSelected: onChanged,
+    return SizedBox(
+      width: 36,
+      height: 36,
+      child: PopupMenuButton<_Compare>(
+        tooltip: s.Mlp_Compare,
+        padding: EdgeInsets.zero,
+        style: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: EdgeInsets.zero,
+        ),
+        onSelected: onChanged,
       icon: Badge(
         isLabelVisible: value != _Compare.all,
         smallSize: 8,
@@ -563,6 +569,7 @@ class _CompareButton extends StatelessWidget {
           ),
         ),
       ],
+      ),
     );
   }
 }

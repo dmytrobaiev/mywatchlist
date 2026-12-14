@@ -685,21 +685,24 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       child: SizedBox(
         height: 46,
         width: double.infinity,
-        child: FilledButton.tonalIcon(
-          key: const ValueKey('edit-delete'),
-          style: FilledButton.styleFrom(
-            backgroundColor: scheme.error.withValues(alpha: 0.14),
-            disabledBackgroundColor: scheme.error.withValues(alpha: 0.14),
-            foregroundColor: scheme.error,
-            shape: const StadiumBorder(),
-          ),
-          onPressed: deleting ? null : _delete,
-          icon: deleting
-              ? SmallSpinner(color: scheme.error)
-              : const Icon(Icons.delete_outline_rounded, size: 20),
-          label: Text(
-            S.current.Delete_from_List,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+        child: Tooltip(
+          message: S.current.Delete_from_List,
+          child: FilledButton.tonalIcon(
+            key: const ValueKey('edit-delete'),
+            style: FilledButton.styleFrom(
+              backgroundColor: scheme.error.withValues(alpha: 0.14),
+              disabledBackgroundColor: scheme.error.withValues(alpha: 0.14),
+              foregroundColor: scheme.error,
+              shape: const StadiumBorder(),
+            ),
+            onPressed: deleting ? null : _delete,
+            icon: deleting
+                ? SmallSpinner(color: scheme.error)
+                : const Icon(Icons.delete_outline_rounded, size: 20),
+            label: Text(
+              S.current.Delete_from_List,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
           ),
         ),
       ),
