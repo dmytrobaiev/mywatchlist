@@ -361,30 +361,20 @@ class AnimeGridCard extends StatelessWidget {
     final showsEntry = isEditable || node.myListStatus != null;
     final topInset = time != null ? 22.0 : 6.0;
 
+    final fixedSize = aspectRatio == null && gridHeight == null && !_coverOnly
+        ? Size(width, height)
+        : null;
+
     return Stack(
       fit: StackFit.expand,
       children: [
-        _CardImage(
+        _PosterHeroCover(
           url: url,
+          title: title,
           radius: radius,
           blurred: _adult,
-          fixedSize: aspectRatio == null && gridHeight == null && !_coverOnly
-              ? Size(width, height)
-              : null,
-        ),
-        Positioned.fill(
-          child: Semantics(
-            button: true,
-            label: title,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                borderRadius: radius,
-                onTap: onTap == null ? null : () => onTap!(),
-                onLongPress: url == null ? null : () => zoomInImage(context, url),
-              ),
-            ),
-          ),
+          fixedSize: fixedSize,
+          onTap: onTap,
         ),
         if (compact)
           showsEntry
@@ -592,6 +582,86 @@ class AnimeGridCard extends StatelessWidget {
 // Cover
 // ---------------------------------------------------------------------------
 
+class _PosterHeroCover extends StatefulWidget {
+  final String? url;
+  final String title;
+  final BorderRadius radius;
+  final bool blurred;
+  final Size? fixedSize;
+  final Function? onTap;
+
+  const _PosterHeroCover({
+    required this.url,
+    required this.title,
+    required this.radius,
+    required this.blurred,
+    required this.fixedSize,
+    required this.onTap,
+  });
+
+  @override
+  State<_PosterHeroCover> createState() => _PosterHeroCoverState();
+}
+
+class _PosterHeroCoverState extends State<_PosterHeroCover> {
+  late final Object _heroTag = UniqueKey();
+
+  void _openPreview(BuildContext context) {
+    final url = widget.url;
+    if (url == null || url.isEmpty) return;
+    final hidden = widget.blurred && !_CardImage._adultAllowedNow(context);
+    if (hidden) {
+      zoomInImage(context, url);
+      return;
+    }
+    final slotSize = widget.fixedSize ?? context.size;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final placeholder = AppImage.provider(
+      url,
+      logicalWidth: slotSize?.width,
+      logicalHeight: slotSize?.height,
+      devicePixelRatio: dpr,
+      fit: BoxFit.cover,
+    );
+    zoomInImage(context, url, true, _heroTag, placeholder);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = widget.url;
+    final hidden = widget.blurred && !_CardImage._adultAllowed(context);
+    Widget image = _CardImage(
+      url: url,
+      radius: widget.radius,
+      blurred: widget.blurred,
+      fixedSize: widget.fixedSize,
+    );
+    if (url != null && url.isNotEmpty && !hidden) {
+      image = Hero(tag: _heroTag, child: image);
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        image,
+        Positioned.fill(
+          child: Semantics(
+            button: true,
+            label: widget.title,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: widget.radius,
+                onTap: widget.onTap == null ? null : () => widget.onTap!(),
+                onLongPress: url == null ? null : () => _openPreview(context),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _CardImage extends StatelessWidget {
   final String? url;
   final BorderRadius radius;
@@ -660,6 +730,14 @@ class _CardImage extends StatelessWidget {
   static bool _adultAllowed(BuildContext context) {
     try {
       return context.select((PreferencesBloc b) => b.state.general.nsfw);
+    } on ProviderNotFoundException {
+      return Preferences.general.nsfw;
+    }
+  }
+
+  static bool _adultAllowedNow(BuildContext context) {
+    try {
+      return context.read<PreferencesBloc>().state.general.nsfw;
     } on ProviderNotFoundException {
       return Preferences.general.nsfw;
     }

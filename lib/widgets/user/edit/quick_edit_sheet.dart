@@ -4,14 +4,18 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 /// Callbacks wired from [showQuickEditModalSheet] into the editor's pinned
-/// drag handle and header bar so dragging or tapping the top bar drives the
-/// underlying [DraggableScrollableSheet] 1:1 with the finger.
+/// drag handle, header/footer bars, and dynamic content-height reporter so
+/// dragging tracks 1:1 with the finger and the sheet fits its content snugly.
 class QuickEditSheetControls {
   final VoidCallback dismiss;
   final VoidCallback toggleSnap;
   final VoidCallback onHeaderDragStart;
   final ValueChanged<DragUpdateDetails> onHeaderDragUpdate;
   final ValueChanged<DragEndDetails> onHeaderDragEnd;
+  final void Function({
+    required double collapsedHeight,
+    required double expandedHeight,
+  }) reportHeights;
   final ValueListenable<bool> isExpanded;
 
   const QuickEditSheetControls({
@@ -20,6 +24,7 @@ class QuickEditSheetControls {
     required this.onHeaderDragStart,
     required this.onHeaderDragUpdate,
     required this.onHeaderDragEnd,
+    required this.reportHeights,
     required this.isExpanded,
   });
 }
@@ -33,7 +38,7 @@ typedef QuickEditSheetBuilder = Widget Function(
 /// Opens Quick Edit inside a native Material 3 [DraggableScrollableSheet]:
 /// flush top-28dp rounded surface, tap scrim above to dismiss, and 1:1
 /// finger-tracked drag + spring snap between collapsed, expanded, and dismiss
-/// from anywhere in the pinned header or scrollable body.
+/// from anywhere in the pinned header/footer or scrollable body.
 Future<T?> showQuickEditModalSheet<T>({
   required BuildContext context,
   required QuickEditSheetBuilder builder,
@@ -61,9 +66,9 @@ class _QuickEditDraggableSheet extends StatefulWidget {
 }
 
 class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
-  static const double _maxSize = 0.94;
+  static const double _maxCap = 0.94;
   static const double _minSize = 0.0;
-  static const double _minLayoutHeight = 104.0;
+  static const double _minLayoutHeight = 200.0;
 
   final DraggableScrollableController _controller =
       DraggableScrollableController();
@@ -74,14 +79,20 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
     onHeaderDragStart: _onHeaderDragStart,
     onHeaderDragUpdate: _onHeaderDragUpdate,
     onHeaderDragEnd: _onHeaderDragEnd,
+    reportHeights: _reportHeights,
     isExpanded: _isExpanded,
   );
 
   bool _dismissed = false;
-  double _dragStartSize = 0.56;
+  bool _hasAppliedInitialFit = false;
+  double _dragStartSize = 0.54;
   double _dragAccumulatedDy = 0.0;
   double _viewportHeight = 800.0;
-  double _initialSize = 0.56;
+
+  double _initialSize = 0.54;
+  double _effectiveMaxSize = _maxCap;
+  double? _measuredCollapsed;
+  double? _measuredExpanded;
   bool _initialSizeComputed = false;
 
   @override
@@ -90,9 +101,7 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
     if (!_initialSizeComputed) {
       _initialSizeComputed = true;
       final screenHeight = MediaQuery.sizeOf(context).height;
-      // Show handle + header + Status + Episodes + Score cleanly on open,
-      // adapting to compact screens while staying well below _maxSize.
-      _initialSize = (460.0 / screenHeight).clamp(0.50, 0.70);
+      _initialSize = (460.0 / screenHeight).clamp(0.45, 0.72);
     }
   }
 
@@ -110,10 +119,86 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
   }
 
   void _syncExpanded(double extent) {
-    final expanded = extent >= (_initialSize + _maxSize) / 2;
+    final midpoint = (_initialSize + _effectiveMaxSize) / 2;
+    final expanded =
+        _effectiveMaxSize > _initialSize + 0.03 && extent >= midpoint;
     if (_isExpanded.value != expanded) {
       _isExpanded.value = expanded;
     }
+  }
+
+  void _reportHeights({
+    required double collapsedHeight,
+    required double expandedHeight,
+  }) {
+    if (!mounted || _viewportHeight <= 0) return;
+    final prevCollapsed = _measuredCollapsed;
+    final prevExpanded = _measuredExpanded;
+    if (prevCollapsed != null &&
+        prevExpanded != null &&
+        (prevCollapsed - collapsedHeight).abs() < 1.5 &&
+        (prevExpanded - expandedHeight).abs() < 1.5) {
+      return;
+    }
+    _measuredCollapsed = collapsedHeight;
+    _measuredExpanded = expandedHeight;
+
+    final nextInitial =
+        (collapsedHeight / _viewportHeight).clamp(0.36, 0.74);
+    final nextMax =
+        (expandedHeight / _viewportHeight).clamp(nextInitial, _maxCap);
+
+    final oldInitial = _initialSize;
+    final oldMax = _effectiveMaxSize;
+    final wasExpanded = _isExpanded.value;
+
+    setState(() {
+      _initialSize = nextInitial;
+      _effectiveMaxSize = nextMax;
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _dismissed || !_controller.isAttached) return;
+      final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+      if (keyboardOpen) return;
+
+      if (!_hasAppliedInitialFit) {
+        _hasAppliedInitialFit = true;
+        if ((_controller.size - nextInitial).abs() > 0.01) {
+          _controller.jumpTo(nextInitial.clamp(_minSize, nextMax));
+          _syncExpanded(_controller.size);
+        }
+        return;
+      }
+
+      if (wasExpanded && (nextMax - oldMax).abs() > 0.01) {
+        unawaited(
+          _controller.animateTo(
+            nextMax,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      } else if (_controller.size > nextMax + 0.005) {
+        unawaited(
+          _controller.animateTo(
+            nextMax,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      } else if (!wasExpanded &&
+          (_controller.size - oldInitial).abs() < 0.02 &&
+          (nextInitial - oldInitial).abs() > 0.01) {
+        unawaited(
+          _controller.animateTo(
+            nextInitial.clamp(_minSize, nextMax),
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      }
+    });
   }
 
   bool _onNotification(DraggableScrollableNotification notification) {
@@ -126,7 +211,8 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
 
   void _toggleSnap() {
     if (!_controller.isAttached) return;
-    final target = _isExpanded.value ? _initialSize : _maxSize;
+    if (_effectiveMaxSize <= _initialSize + 0.03) return;
+    final target = _isExpanded.value ? _initialSize : _effectiveMaxSize;
     unawaited(
       _controller.animateTo(
         target,
@@ -146,7 +232,7 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
     if (!_controller.isAttached || _viewportHeight <= 0) return;
     _dragAccumulatedDy += details.delta.dy;
     final next = (_dragStartSize - _dragAccumulatedDy / _viewportHeight)
-        .clamp(_minSize, _maxSize);
+        .clamp(_minSize, _effectiveMaxSize);
     _controller.jumpTo(next);
     _syncExpanded(next);
   }
@@ -155,14 +241,20 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
     if (!_controller.isAttached) return;
     final current = _controller.size;
     final vy = details.primaryVelocity ?? 0.0;
+    final hasMidSnap = _effectiveMaxSize > _initialSize + 0.03;
     final double target;
     if (vy > 350) {
-      target = current > _initialSize + 0.08 ? _initialSize : _minSize;
+      target = hasMidSnap && current > _initialSize + 0.08
+          ? _initialSize
+          : _minSize;
     } else if (vy < -350) {
-      target = _maxSize;
+      target = _effectiveMaxSize;
     } else {
-      const candidatesBase = [_minSize, _maxSize];
-      final candidates = [...candidatesBase, _initialSize];
+      final candidates = [
+        _minSize,
+        if (hasMidSnap) _initialSize,
+        _effectiveMaxSize,
+      ];
       target = candidates.reduce(
         (a, b) => (current - a).abs() <= (current - b).abs() ? a : b,
       );
@@ -192,6 +284,7 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
+    final keyboardOpen = viewInsets > 0;
 
     return Padding(
       padding: EdgeInsets.only(bottom: viewInsets),
@@ -201,6 +294,13 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
               outerConstraints.maxHeight > 0) {
             _viewportHeight = outerConstraints.maxHeight;
           }
+          final maxSize = keyboardOpen ? _maxCap : _effectiveMaxSize;
+          final initialSize = _initialSize.clamp(_minSize, maxSize);
+          final snapSizes = (initialSize > _minSize + 0.02 &&
+                  initialSize < maxSize - 0.02)
+              ? <double>[initialSize]
+              : const <double>[];
+
           return Stack(
             children: [
               Positioned.fill(
@@ -214,11 +314,11 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
                 child: DraggableScrollableSheet(
                   controller: _controller,
                   expand: true,
-                  initialChildSize: _initialSize,
+                  initialChildSize: initialSize,
                   minChildSize: _minSize,
-                  maxChildSize: _maxSize,
+                  maxChildSize: maxSize,
                   snap: true,
-                  snapSizes: [_initialSize],
+                  snapSizes: snapSizes,
                   snapAnimationDuration: const Duration(milliseconds: 220),
                   shouldCloseOnMinExtent: true,
                   builder: (sheetContext, scrollController) {

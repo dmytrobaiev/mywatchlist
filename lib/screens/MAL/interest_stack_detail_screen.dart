@@ -348,7 +348,7 @@ class _InterestStackDetailScreenState extends State<InterestStackDetailScreen> {
     return SliverAppBar(
       pinned: true,
       floating: true,
-      expandedHeight: hasTabs ? 300 : 252,
+      expandedHeight: hasTabs ? 328 : 280,
       title: innerBoxIsScrolled
           ? Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis)
           : null,
@@ -446,11 +446,15 @@ class _InterestStackDetailScreenState extends State<InterestStackDetailScreen> {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 72.0),
+                      constraints: const BoxConstraints(maxHeight: 100.0),
                       child: AutoSizeText(
                         _title,
-                        style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-                        maxLines: 2,
+                        style: textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                        ),
+                        minFontSize: 18,
+                        maxLines: 4,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -922,10 +926,10 @@ class StackEntryTile extends StatelessWidget {
     Widget buildTile(BuildContext context) {
       final entry = entryFromAnime(node, category: cacheCategory);
       return SizedBox(
-        height: listRowExtent(DisplaySubType.comfortable),
+        height: listRowExtent(DisplaySubType.spacious),
         child: EntryListTile(
           entry: entry,
-          subType: DisplaySubType.comfortable,
+          subType: DisplaySubType.spacious,
           actions: actions,
           style: style,
           now: DateTime.now(),

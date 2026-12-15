@@ -545,12 +545,8 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
   bool _fullReady = false;
   bool _routeSettled = false;
   bool _resolvedFullSync = false;
-  double? _aspectRatio; // width / height
+  Size? _imageSize;
   Animation<double>? _routeAnimation;
-
-  bool get _isPortrait => (_aspectRatio ?? 1.0) < 0.99;
-
-  bool get _showPhotoView => _resolvedFullSync || (_fullReady && _routeSettled);
 
   @override
   void didChangeDependencies() {
@@ -580,23 +576,23 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
   void _resolveImages() {
     final config = createLocalImageConfiguration(context);
 
-    // Resolve warm thumbnail first so aspect ratio is known synchronously on frame 1.
-    // Never trigger setState mid-flight (!routeSettled), which would rebuild/reparent
-    // the Hero destination while the overlay shuttle is still animating (causing ghosting).
+    // Resolve the warm thumbnail first so image dimensions are known on frame 1.
+    // Never call setState mid-flight (!routeSettled), which would disturb layout
+    // while the Hero shuttle is animating.
     final placeholder = widget.placeholderProvider;
     if (placeholder != null && _placeholderStream == null) {
       final stream = placeholder.resolve(config);
       _placeholderStream = stream;
       _placeholderListener = ImageStreamListener(
         (info, sync) {
-          final w = info.image.width;
-          final h = info.image.height;
+          final w = info.image.width.toDouble();
+          final h = info.image.height.toDouble();
           if (w > 0 && h > 0) {
-            final ratio = w / h;
+            final size = Size(w, h);
             if (sync || !_routeSettled) {
-              _aspectRatio ??= ratio;
-            } else if (mounted && _aspectRatio == null) {
-              setState(() => _aspectRatio = ratio);
+              _imageSize ??= size;
+            } else if (mounted && _imageSize == null) {
+              setState(() => _imageSize = size);
             }
           }
         },
@@ -613,16 +609,16 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
     _fullStream = stream;
     _fullListener = ImageStreamListener(
       (info, sync) {
-        final w = info.image.width;
-        final h = info.image.height;
-        final ratio = (w > 0 && h > 0) ? w / h : null;
+        final w = info.image.width.toDouble();
+        final h = info.image.height.toDouble();
+        final size = (w > 0 && h > 0) ? Size(w, h) : null;
         if (sync) {
           _fullReady = true;
           _resolvedFullSync = true;
-          if (ratio != null) _aspectRatio = ratio;
+          if (size != null) _imageSize = size;
         } else {
           _fullReady = true;
-          if (ratio != null) _aspectRatio = ratio;
+          if (size != null) _imageSize = size;
           if (mounted && _routeSettled) {
             setState(() {});
           }
@@ -651,54 +647,86 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
     super.dispose();
   }
 
-  Widget _buildHeroPlaceholder() {
-    final placeholder = widget.placeholderProvider;
-    if (placeholder == null) return _imageLoader(null);
-    final factor = _isPortrait ? _portraitScale : 1.0;
-    Widget image = Image(
-      image: placeholder,
-      fit: BoxFit.contain,
-      gaplessPlayback: true,
-    );
-    if (widget.heroTag != null) {
-      image = Hero(tag: widget.heroTag!, child: image);
+  Size _displaySizeFor(Size outer) {
+    final size = _imageSize;
+    final portrait = size != null && (size.width / size.height) < 0.99;
+    final factor = portrait ? _portraitScale : 1.0;
+    if (size != null &&
+        size.width > 0 &&
+        size.height > 0 &&
+        outer.width > 0 &&
+        outer.height > 0) {
+      final maxW = outer.width * factor;
+      final maxH = outer.height * factor;
+      final fit = min(maxW / size.width, maxH / size.height);
+      return Size(size.width * fit, size.height * fit);
     }
-    return Center(
-      child: FractionallySizedBox(
-        widthFactor: factor,
-        heightFactor: factor,
-        child: Center(child: image),
-      ),
-    );
+    return Size(outer.width * factor, outer.height * factor);
   }
 
   @override
   Widget build(BuildContext context) {
-    final portrait = _isPortrait;
-    final baseScale = portrait
-        ? PhotoViewComputedScale.contained * _portraitScale
-        : PhotoViewComputedScale.contained;
+    final useFull = _resolvedFullSync ||
+        (_fullReady && _routeSettled) ||
+        widget.placeholderProvider == null;
+    final activeProvider = useFull ? _fullProvider : widget.placeholderProvider;
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTap: widget.onTap,
-      child: _showPhotoView && _fullProvider != null
-          ? PhotoView(
-              key: ValueKey('pv-${widget.url}-$portrait'),
-              imageProvider: _fullProvider!,
-              heroAttributes: widget.heroTag == null
-                  ? null
-                  : PhotoViewHeroAttributes(tag: widget.heroTag!),
-              backgroundDecoration: const BoxDecoration(color: Colors.transparent),
-              initialScale: baseScale,
-              minScale: baseScale,
-              maxScale: PhotoViewComputedScale.covered * 3.0,
-              scaleStateChangedCallback: (state) {
-                widget.onZoomChanged(state != PhotoViewScaleState.initial);
-              },
-              loadingBuilder: (_, event) => _buildHeroPlaceholder(),
-            )
-          : _buildHeroPlaceholder(),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final childSize = _displaySizeFor(constraints.biggest);
+          final Widget content = activeProvider == null
+              ? _imageLoader(null)
+              : Image(
+                  image: activeProvider,
+                  fit: BoxFit.contain,
+                  gaplessPlayback: true,
+                  frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                    if (wasSynchronouslyLoaded || frame != null) return child;
+                    return _imageLoader(null);
+                  },
+                );
+
+          return PhotoView.customChild(
+            key: ValueKey('pv-${widget.url}'),
+            childSize: childSize,
+            heroAttributes: widget.heroTag == null
+                ? null
+                : PhotoViewHeroAttributes(
+                    tag: widget.heroTag!,
+                    flightShuttleBuilder: (
+                      flightContext,
+                      animation,
+                      flightDirection,
+                      fromHeroContext,
+                      toHeroContext,
+                    ) {
+                      if (activeProvider == null) {
+                        return (toHeroContext.widget as Hero).child;
+                      }
+                      return Image(
+                        image: activeProvider,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                      );
+                    },
+                  ),
+            backgroundDecoration: const BoxDecoration(color: Colors.transparent),
+            initialScale: 1.0,
+            minScale: 1.0,
+            maxScale: 3.5,
+            scaleStateChangedCallback: (state) {
+              widget.onZoomChanged(state != PhotoViewScaleState.initial);
+            },
+            child: SizedBox.fromSize(
+              size: childSize,
+              child: content,
+            ),
+          );
+        },
+      ),
     );
   }
 }
