@@ -218,8 +218,9 @@ class _ClubScreenState extends State<ClubScreen> {
           fit: StackFit.expand,
           children: [
             if (image != null && image.isNotEmpty)
-              GestureDetector(
-                onTap: () => zoomInImage(context, image),
+              PreviewableImageHero(
+                url: image,
+                placeholderFit: BoxFit.cover,
                 child: AppImage(url: image, errorWidget: (_) => const SizedBox.shrink()),
               ),
             // A plain gradient (no blur, no Opacity) keeps the title readable over any picture.

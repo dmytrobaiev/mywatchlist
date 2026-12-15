@@ -11,7 +11,7 @@ import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_result_tiles.dart' show anilistScoreRole;
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/common/image_preview.dart' show zoomInImage;
+import 'package:mywatchlist/widgets/common/image_preview.dart' show PreviewableImageHero;
 
 /// The banner behind the app bar: `bannerImage`, else the cover blurred and zoomed to fill
 /// it (as the AniList apps do), else the cover's colour; it fades into the page.
@@ -96,8 +96,10 @@ class AnilistMediaHeader extends StatelessWidget {
             Positioned(
               left: 16,
               top: -_overlap,
-              child: GestureDetector(
-                onTap: d.coverLargeUrl == null ? null : () => zoomInImage(context, d.coverLargeUrl!),
+              child: PreviewableImageHero(
+                url: d.coverLargeUrl,
+                placeholderUrl: d.coverUrl,
+                placeholderSize: const Size(coverWidth, coverHeight),
                 child: AppImage(
                   url: d.coverUrl,
                   width: coverWidth,

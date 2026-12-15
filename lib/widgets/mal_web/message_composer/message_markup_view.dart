@@ -80,8 +80,9 @@ class _MessageImage extends StatelessWidget {
         image: true,
         button: true,
         label: S.of(context).Pmc_Photo,
-        child: GestureDetector(
-          onTap: () => zoomInImage(context, url),
+        child: PreviewableImageHero(
+          url: url,
+          placeholderSize: Size(width, height),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: SizedBox(width: width, height: height, child: image),

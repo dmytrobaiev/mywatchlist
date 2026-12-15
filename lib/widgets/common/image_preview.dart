@@ -40,6 +40,105 @@ ImageProvider _viewerImage(BuildContext context, String url) {
   );
 }
 
+/// Wraps any previewable image with a state-owned [UniqueKey] [Hero] tag so
+/// opening [zoomInImage] always plays a smooth Hero transition (using the
+/// already-warm cached image as placeholder) without colliding across
+/// duplicate cards or losing its tag across rebuilds.
+class PreviewableImageHero extends StatefulWidget {
+  final String? url;
+  final String? placeholderUrl;
+  final bool showButtons;
+  final BoxFit placeholderFit;
+  final Size? placeholderSize;
+  final ImageProvider? placeholderProvider;
+  final bool enableHero;
+  final Widget Function(
+    BuildContext context,
+    Object heroTag,
+    VoidCallback? openPreview,
+  )? builder;
+  final Widget? child;
+  final bool openOnLongPress;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final HitTestBehavior? behavior;
+
+  const PreviewableImageHero({
+    super.key,
+    required this.url,
+    this.placeholderUrl,
+    this.showButtons = true,
+    this.placeholderFit = BoxFit.cover,
+    this.placeholderSize,
+    this.placeholderProvider,
+    this.enableHero = true,
+    this.builder,
+    this.child,
+    this.openOnLongPress = false,
+    this.onTap,
+    this.onLongPress,
+    this.behavior,
+  }) : assert(builder != null || child != null);
+
+  @override
+  State<PreviewableImageHero> createState() => _PreviewableImageHeroState();
+}
+
+class _PreviewableImageHeroState extends State<PreviewableImageHero> {
+  late final Object _heroTag = UniqueKey();
+
+  void _openPreview(BuildContext context) {
+    final url = widget.url;
+    if (url == null || url.trim().isEmpty) return;
+    ImageProvider? placeholder = widget.placeholderProvider;
+    if (placeholder == null) {
+      final pUrl = (widget.placeholderUrl ?? url).trim();
+      if (_isHttpUrl(pUrl)) {
+        final size = widget.placeholderSize ?? context.size;
+        final w = (size != null && size.width > 0) ? size.width : null;
+        final h = (size != null && size.height > 0) ? size.height : null;
+        placeholder = AppImage.provider(
+          pUrl,
+          logicalWidth: w,
+          logicalHeight: h,
+          devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+          fit: widget.placeholderFit,
+        );
+      } else if (pUrl.isNotEmpty) {
+        placeholder = AssetImage(pUrl);
+      }
+    }
+    zoomInImage(
+      context,
+      url,
+      widget.showButtons,
+      widget.enableHero ? _heroTag : null,
+      placeholder,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasUrl = widget.url != null && widget.url!.trim().isNotEmpty;
+    final open = hasUrl ? () => _openPreview(context) : null;
+    if (widget.builder != null) {
+      return widget.builder!(context, _heroTag, open);
+    }
+    Widget content = widget.child!;
+    if (hasUrl && widget.enableHero) {
+      content = Hero(tag: _heroTag, child: content);
+    }
+    return GestureDetector(
+      behavior: widget.behavior,
+      onTap: widget.openOnLongPress ? widget.onTap : (open ?? widget.onTap),
+      onLongPress: widget.openOnLongPress
+          ? (widget.onLongPress ?? open)
+          : widget.onLongPress,
+      child: content,
+    );
+  }
+}
+
 void zoomInImage(
   BuildContext context,
   String url, [

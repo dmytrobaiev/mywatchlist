@@ -190,10 +190,12 @@ class AboutHtmlContent extends StatelessWidget {
         final src = element.attributes['src'] ?? element.attributes['data-src'];
         if (src == null || src.isEmpty) return const SizedBox.shrink();
         final width = MediaQuery.sizeOf(context).width - 32;
-        return GestureDetector(
-          onTap: () => zoomInImage(context, src),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: PreviewableImageHero(
+            url: src,
+            placeholderFit: BoxFit.contain,
+            placeholderSize: Size(width, 0),
             child: AppImage(
               url: src,
               width: width,

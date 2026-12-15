@@ -397,22 +397,23 @@ class _Avatar extends StatelessWidget {
         child: Icon(Icons.person, size: 36, color: cs.onSecondaryContainer),
       ),
     );
-    return GestureDetector(
-      onTap: url == null ? null : () => zoomInImage(context, url),
+    return PreviewableImageHero(
+      url: url,
+      placeholderSize: const Size(_size, _size),
       onLongPress: isSelf ? () => showAvatarFrameSheet(context, username: username) : null,
       child: FramedAvatar(
         username: username,
         size: _size,
         child: ClipOval(
-        child: url == null
-            ? placeholder
-            : AppImage(
-                url: url,
-                width: _size,
-                height: _size,
-                placeholderColor: cs.secondaryContainer,
-                errorWidget: (_) => placeholder,
-              ),
+          child: url == null
+              ? placeholder
+              : AppImage(
+                  url: url,
+                  width: _size,
+                  height: _size,
+                  placeholderColor: cs.secondaryContainer,
+                  errorWidget: (_) => placeholder,
+                ),
         ),
       ),
     );
