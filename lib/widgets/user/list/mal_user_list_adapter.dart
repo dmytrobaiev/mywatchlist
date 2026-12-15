@@ -18,6 +18,7 @@ import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/user/contenteditwidget.dart';
+import 'package:mywatchlist/widgets/user/edit/quick_edit_sheet.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
@@ -322,31 +323,24 @@ class MalUserListAdapter extends UserListAdapter {
   Future<ListEditResult> edit(BuildContext context, ListEntryView entry) async {
     Object? last;
     var removed = false;
-    await showModalBottomSheet<void>(
+    await showQuickEditModalSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: false,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheetContext).bottom),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.85),
-          child: ContentEditWidget(
-            onDismiss: () => Navigator.of(sheetContext).maybePop(),
-            id: entry.id,
-            category: entry.category,
-            initial: _editableOf(entry),
-            service: _entryService,
-            onListStatusChange: (status) {
-              last = status;
-              removed = false;
-            },
-            onDelete: () {
-              removed = true;
-              last = null;
-            },
-          ),
-        ),
+      builder: (sheetContext, scrollController, controls) => ContentEditWidget(
+        onDismiss: controls.dismiss,
+        scrollController: scrollController,
+        sheetControls: controls,
+        id: entry.id,
+        category: entry.category,
+        initial: _editableOf(entry),
+        service: _entryService,
+        onListStatusChange: (status) {
+          last = status;
+          removed = false;
+        },
+        onDelete: () {
+          removed = true;
+          last = null;
+        },
       ),
     );
     if (removed) return const ListEditRemoved();

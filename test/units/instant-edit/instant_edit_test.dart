@@ -158,5 +158,21 @@ void main() {
       expect(fabSize.width, closeTo(56, 1));
       expect(fabSize.height, closeTo(56, 1));
     });
+
+    testWidgets('opening the edit sheet never swaps the FAB into a close button', (tester) async {
+      final data = DetailData(
+        id: 1,
+        category: 'anime',
+        content: MalAnime.fromJson(_json(status: 'watching')),
+        state: DetailLoadState.loaded,
+      );
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          floatingActionButton: buildDetailFab(data: data, editOpen: true, onPressed: () {}),
+        ),
+      ));
+      expect(find.byIcon(Icons.close), findsNothing);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    });
   });
 }

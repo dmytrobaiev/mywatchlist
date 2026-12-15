@@ -9,6 +9,7 @@ import 'package:mywatchlist/screens/MAL/detail/actions/more_info_modal.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/services/api/meta/meta_api.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_edit_panel.dart';
+import 'package:mywatchlist/widgets/user/edit/quick_edit_sheet.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_error.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_fab.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart';
@@ -446,40 +447,29 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     if (!_data.hasContent || _showContentEdit) return;
     setState(() => _showContentEdit = true);
     try {
-      await showModalBottomSheet<void>(
+      await showQuickEditModalSheet<void>(
         context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        showDragHandle: false,
-        builder: (sheetContext) => Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.85,
-            ),
-            child: DetailEditPanel(
-              data: _data,
-              showCrossTracker: _crossTrackerEnabled && _hasOtherTrackers,
-              live: _liveStatus,
-              onUpdate: (success) {
-                if (success) _loadMal();
-              },
-              onLiveStatus: (live) {
-                if (mounted) setState(() => _liveStatus = live);
-              },
-              onDelete: () {
-                DetailMemory.instance.evict(widget.category, _id);
-                if (mounted) {
-                  setState(() => _liveStatus = null);
-                  _loadMal();
-                }
-                Navigator.of(sheetContext).maybePop();
-              },
-              onClose: () => Navigator.of(sheetContext).maybePop(),
-            ),
-          ),
+        builder: (sheetContext, scrollController, controls) => DetailEditPanel(
+          data: _data,
+          showCrossTracker: _crossTrackerEnabled && _hasOtherTrackers,
+          live: _liveStatus,
+          scrollController: scrollController,
+          sheetControls: controls,
+          onUpdate: (success) {
+            if (success) _loadMal();
+          },
+          onLiveStatus: (live) {
+            if (mounted) setState(() => _liveStatus = live);
+          },
+          onDelete: () {
+            DetailMemory.instance.evict(widget.category, _id);
+            if (mounted) {
+              setState(() => _liveStatus = null);
+              _loadMal();
+            }
+            controls.dismiss();
+          },
+          onClose: controls.dismiss,
         ),
       );
     } finally {

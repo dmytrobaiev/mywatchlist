@@ -102,13 +102,38 @@ class _NewsTile extends StatelessWidget {
         if (imageUrl.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
-            child: AvatarWidget(
-              height: 220,
-              width: 120,
-              url: imageUrl,
-              onTap: () => zoomInImage(context, imageUrl),
-              radius: BorderRadius.circular(HomePageNewsWidget._radius),
-              userRoundBorderforLoading: false,
+            child: Builder(
+              builder: (context) {
+                final heroTag =
+                    'news-thumb-${node['url'] ?? node['title'] ?? imageUrl}-$imageUrl';
+                final placeholder = AppImage.provider(
+                  imageUrl,
+                  logicalWidth: 120,
+                  logicalHeight: 220,
+                  devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+                  fit: BoxFit.cover,
+                );
+                return Hero(
+                  tag: heroTag,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: AvatarWidget(
+                      height: 220,
+                      width: 120,
+                      url: imageUrl,
+                      onTap: () => zoomInImage(
+                        context,
+                        imageUrl,
+                        true,
+                        heroTag,
+                        placeholder,
+                      ),
+                      radius: BorderRadius.circular(HomePageNewsWidget._radius),
+                      userRoundBorderforLoading: false,
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         Expanded(

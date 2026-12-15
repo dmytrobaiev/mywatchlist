@@ -127,7 +127,26 @@ class ReviewItem extends StatelessWidget {
     final scheme = theme.colorScheme;
     final locale = Localizations.localeOf(context).toString();
     final date = formatReviewDate(review.date, locale);
-    final tags = review.tags ?? const <String>[];
+    final rawTags = review.tags ?? const <String>[];
+    String? preliminaryTag;
+    var hasSpoilerTag = false;
+    final tags = <String>[];
+    for (final raw in rawTags) {
+      final trimmed = raw.trim();
+      final lower = trimmed.toLowerCase();
+      if (lower.startsWith('preliminary')) {
+        preliminaryTag ??= trimmed;
+      } else if (lower.startsWith('spoiler')) {
+        hasSpoilerTag = true;
+      } else if (trimmed.isNotEmpty) {
+        tags.add(trimmed);
+      }
+    }
+    final isPreliminary = review.isPreliminary == true || preliminaryTag != null;
+    final isSpoiler = review.isSpoiler == true || hasSpoilerTag;
+    final preliminaryText = (preliminaryTag != null && preliminaryTag.toLowerCase() != 'preliminary')
+        ? preliminaryTag
+        : S.current.Social_Review_Preliminary;
     final reactions = sortedReactions(review.reactions);
     final faded = scheme.onSurfaceVariant;
 
@@ -160,15 +179,15 @@ class ReviewItem extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelSmall?.copyWith(color: faded),
                           ),
-                        if (review.isPreliminary == true || review.isSpoiler == true) ...[
+                        if (isPreliminary || isSpoiler) ...[
                           const SizedBox(height: 4),
                           Wrap(
                             spacing: 6,
                             runSpacing: 4,
                             children: [
-                              if (review.isPreliminary == true)
-                                ReviewTag(text: S.current.Social_Review_Preliminary, color: scheme.primary),
-                              if (review.isSpoiler == true)
+                              if (isPreliminary)
+                                ReviewTag(text: preliminaryText, color: scheme.primary),
+                              if (isSpoiler)
                                 ReviewTag(text: S.current.Social_Review_Spoiler, color: scheme.error),
                             ],
                           ),

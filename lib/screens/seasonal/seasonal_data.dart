@@ -47,7 +47,7 @@ ListEntryView entryFromAnime(Anime a, {String category = 'anime'}) {
     status: status,
     score: removed ? 0 : (cached?.score ?? ls?.score ?? 0),
     progress: removed ? 0 : (cached?.progress ?? ls?.numEpisodesWatched ?? 0),
-    repeating: removed ? false : (ls?.isRewatching ?? false),
+    repeating: removed ? false : (cached?.repeating ?? ls?.isRewatching ?? false),
     priority: removed ? 0 : (ls?.priority ?? 0),
     updatedAt: removed ? null : DateTime.tryParse(ls?.updatedAt ?? ''),
   );

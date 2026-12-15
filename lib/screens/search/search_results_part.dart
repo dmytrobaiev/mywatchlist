@@ -105,16 +105,22 @@ extension _SearchBody on _GeneralSearchScreenState {
         const SliverToBoxAdapter(child: SizedBox(height: 8)),
         if (grid)
           _gridSliver(items, tab, columns: width >= 840 ? 5 : 4, height: 200, subType: DisplaySubType.compact)
+        else if (media)
+          SliverFixedExtentList.builder(
+            itemExtent: listRowExtent(DisplaySubType.comfortable),
+            itemCount: items.length,
+            itemBuilder: (context, index) => _entryCard(
+              items[index],
+              tab,
+              grid: false,
+              subType: DisplaySubType.comfortable,
+            ),
+          )
         else
           SliverList.builder(
             itemCount: items.length,
-            itemBuilder: (context, index) => media
-                ? MediaTile(
-                    item: items[index],
-                    category: tab,
-                    size: MediaTileSize.comfortable,
-                  )
-                : tab == SearchCategory.character || tab == SearchCategory.person
+            itemBuilder: (context, index) =>
+                tab == SearchCategory.character || tab == SearchCategory.person
                     ? PersonTile(item: items[index], isCharacter: tab == SearchCategory.character)
                     : AllItemTile(item: items[index], category: tab),
           ),
@@ -188,6 +194,17 @@ extension _SearchBody on _GeneralSearchScreenState {
         if (media && display.isGrid) {
           content = _gridSliver(page.media, category,
               columns: display.gridColumns, height: display.effectiveGridHeight(), subType: display.subType);
+        } else if (media) {
+          final listSubType = switch (display.subType) {
+            DisplaySubType.compact || DisplaySubType.spacious => display.subType,
+            _ => DisplaySubType.comfortable,
+          };
+          content = SliverFixedExtentList.builder(
+            itemExtent: listRowExtent(listSubType),
+            itemCount: page.media.length,
+            itemBuilder: (_, i) =>
+                _entryCard(page.media[i], category, grid: false, subType: listSubType),
+          );
         } else {
           final tileSize = switch (display.subType) {
             DisplaySubType.compact => MediaTileSize.compact,

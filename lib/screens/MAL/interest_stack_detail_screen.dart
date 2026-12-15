@@ -3,28 +3,30 @@ import 'dart:async';
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/widgets/common/app_colors.dart';
-import 'package:mywatchlist/widgets/user/list/list_status_pill.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
+import 'package:mywatchlist/screens/seasonal/seasonal_data.dart' show entryFromAnime;
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart'
     show jikanBestImage, jikanDouble, jikanInt, jikanStr;
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
-import 'package:mywatchlist/widgets/common/avatar_widget.dart';
+import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
-import 'package:mywatchlist/widgets/common/score_reveal.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart';
 import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
+import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
+import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 
 /// Size of an entry cover, DailyAL's 100 x 150; the loading skeleton uses the same.
 const double stackCoverWidth = 100;
@@ -842,188 +844,102 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
   }
 }
 
-// --- Entry row (like DailyAL's SpaciousContentWidget) ---
+// --- Entry row (unified My List EntryListTile card) ---
 
-/// One entry of a stack: a 100 x 150 cover (as in DailyAL), score, title, details and genres.
+final ValueNotifier<Set<int>> _stackNoBusy = ValueNotifier(const {});
+
+/// One entry of a stack rendered with the app-wide [EntryListTile] card style.
 @visibleForTesting
 class StackEntryTile extends StatelessWidget {
   final Map<String, dynamic> item;
   final String category;
 
   const StackEntryTile({
+    super.key,
     required this.item,
     required this.category,
   });
 
+  static int? _parseUnits(String info) {
+    final m = RegExp(r'(\d+)\s*(?:eps?|ch(?:apters?)?)', caseSensitive: false)
+        .firstMatch(info);
+    return m == null ? null : int.tryParse(m.group(1)!);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
     final malId = item['malId'] as int?;
     final entryTitle = item['title'] as String? ?? '?';
     final imageUrl = item['imageUrl'] as String? ?? '';
     final mediaType = item['mediaType'] as String? ?? '';
     final status = item['status'] as String? ?? '';
     final additionalInfo = item['additionalInfo'] as String? ?? '';
-    final score = (item['score'] as num?)?.toDouble();
-    final members = item['members'] as String? ?? '';
-    final genres = (item['genres'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+    final score = (item['score'] as num?)?.toDouble() ?? 0.0;
+    final membersRaw = item['members'] as String? ?? '';
+    final members = int.tryParse(membersRaw.replaceAll(',', '')) ?? 0;
+    final genreNames = [
+      for (final g in (item['genres'] as List?) ?? const [])
+        if (g is Map && (g['name'] as String?)?.isNotEmpty == true)
+          g['name'] as String,
+    ];
+    final cacheCategory = category == 'manga' ? 'manga' : 'anime';
+    final node = Anime(
+      id: malId ?? 0,
+      title: entryTitle,
+      imageUrl: imageUrl,
+      score: score,
+      members: members,
+      mediaType: mediaType.isEmpty ? null : mediaType.toLowerCase(),
+      status: status.isEmpty ? null : status.toLowerCase(),
+      numEpisodes: _parseUnits(additionalInfo),
+      genres: genreNames,
+    );
+    final actions = EntryActions(
+      onOpen: (_) {
+        if (malId == null) return;
+        gotoPage(
+          context: context,
+          newPage: ContentDetailedScreen(
+            category: cacheCategory,
+            id: malId,
+            node: node,
+          ),
+        );
+      },
+      onEdit: malId == null
+          ? null
+          : (_) => showContentEditSheet(context, cacheCategory, node),
+      onStep: null,
+      canStep: (_) => false,
+      busy: _stackNoBusy,
+    );
+    final style = EntryCardStyle.fromPreferences(
+      Preferences.general,
+      showStatus: true,
+      showDashWhenNoScore: true,
+    );
 
-    // Build the media info line: "TV · Finished · 25eps, 24min"
-    final mediaInfoParts = <String>[];
-    if (mediaType.isNotEmpty) mediaInfoParts.add(mediaType);
-    if (status.isNotEmpty) mediaInfoParts.add(status.standardize() ?? status);
-    if (additionalInfo.isNotEmpty) mediaInfoParts.add(additionalInfo);
-    final mediaInfo = mediaInfoParts.join(' · ');
-
-    // Format members count compactly
-    String? membersFormatted;
-    if (members.isNotEmpty) {
-      final parsed = int.tryParse(members.replaceAll(',', ''));
-      if (parsed != null) {
-        membersFormatted = NumberFormat.compact().format(parsed);
-      } else {
-        membersFormatted = members;
-      }
+    Widget buildTile(BuildContext context) {
+      final entry = entryFromAnime(node, category: cacheCategory);
+      return SizedBox(
+        height: listRowExtent(DisplaySubType.comfortable),
+        child: EntryListTile(
+          entry: entry,
+          subType: DisplaySubType.comfortable,
+          actions: actions,
+          style: style,
+          now: DateTime.now(),
+          locale: Localizations.localeOf(context).toString(),
+        ),
+      );
     }
 
-    return InkWell(
-      onTap: malId != null
-          ? () => gotoPage(
-                context: context,
-                newPage: ContentDetailedScreen(
-                  category: category,
-                  id: malId,
-                  node: Anime(
-                    id: malId,
-                    title: entryTitle,
-                    imageUrl: imageUrl,
-                    score: 0,
-                    members: 0,
-                  ),
-                ),
-              )
-          : null,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Leading cover: DailyAL's 100 x 150
-            AvatarWidget(
-              height: stackCoverHeight,
-              width: stackCoverWidth,
-              url: imageUrl.isNotEmpty ? imageUrl : null,
-              userRoundBorderforLoading: false,
-              radius: BorderRadius.circular(6.0),
-            ),
-            const SizedBox(width: 12),
-            // Trailing info aligned with Search's MediaTile style
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (score != null && score > 0) ...[
-                        Icon(Icons.star_rounded,
-                            size: 16, color: AppColors.of(context).score.color),
-                        const SizedBox(width: 2),
-                        ScoreReveal(
-                          child: Text(
-                            score.toStringAsFixed(2),
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ),
-                      ],
-                      if (membersFormatted != null)
-                        Flexible(
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.only(start: 4),
-                            child: Text(
-                              '($membersFormatted)',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelSmall?.copyWith(color: muted),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    entryTitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  if (mediaInfo.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      mediaInfo,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                    ),
-                  ],
-                  if (malId != null) ...[
-                    const SizedBox(height: 6),
-                    ListStatusPill(id: malId, category: category),
-                  ],
-                  if (genres.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      height: 24,
-                      child: ListView.separated(
-                        itemCount: genres.length,
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsetsDirectional.only(end: 8),
-                        separatorBuilder: (_, __) => const SizedBox(width: 5),
-                        itemBuilder: (context, i) {
-                          final genreName = genres[i]['name'] as String? ?? '';
-                          return Container(
-                            alignment: Alignment.center,
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(6),
-                              color: theme.colorScheme.surfaceContainerHighest,
-                            ),
-                            child: Text(
-                              genreName,
-                              maxLines: 1,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                fontSize: 11,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (malId != null)
-              IconButton(
-                tooltip: S.current.Social_Stack_Edit_Entry,
-                icon: const Icon(Icons.edit_rounded),
-                visualDensity: VisualDensity.compact,
-                onPressed: () => showContentEditSheet(
-                  context,
-                  category,
-                  Anime(
-                    id: malId,
-                    title: entryTitle,
-                    imageUrl: imageUrl,
-                    score: 0,
-                    members: 0,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
+    if (malId == null) return buildTile(context);
+    return ValueListenableBuilder<CachedListStatus?>(
+      key: ValueKey('stack-$cacheCategory:$malId'),
+      valueListenable:
+          ListStatusCache.instance.watch(malId, category: cacheCategory),
+      builder: (context, _, __) => buildTile(context),
     );
   }
 }

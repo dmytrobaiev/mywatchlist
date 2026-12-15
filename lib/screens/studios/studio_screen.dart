@@ -2,22 +2,25 @@ import 'dart:ui' as ui show ImageByteFormat;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle, Uint8List;
-import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, gotoPage;
+import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType, gotoPage;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
-import 'package:mywatchlist/screens/search/search_tiles.dart'
-    show MediaTile, openMedia;
+import 'package:mywatchlist/screens/search/search_tiles.dart' show openMedia;
+import 'package:mywatchlist/screens/seasonal/seasonal_data.dart' show entryFromAnime;
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/studio_page.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
-import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
+import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart' show showContentEditSheet;
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/screens/studios/studio_filters.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
+import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
+import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart'
-    show listGridGaps, listGridPadding;
+    show listGridDelegate, listGridPadding;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
 
@@ -400,16 +403,71 @@ class _StudioScreenState extends State<StudioScreen> {
         imageUrl: a.imageUrl ?? '',
         score: a.score ?? 0,
         members: a.members,
+        mediaType: switch (a.type) {
+          StudioAnimeType.tv => 'tv',
+          StudioAnimeType.ona => 'ona',
+          StudioAnimeType.ova => 'ova',
+          StudioAnimeType.movie => 'movie',
+          StudioAnimeType.other => null,
+        },
       );
+
+  Widget _entryCard(
+    BuildContext context,
+    StudioAnime a, {
+    required bool grid,
+    required DisplaySubType subType,
+  }) {
+    final node = _node(a);
+    final actions = EntryActions(
+      onOpen: (_) => openMedia(context, node, 'anime'),
+      onEdit: (_) => showContentEditSheet(context, 'anime', node),
+      onStep: null,
+      canStep: (_) => false,
+      busy: _studioNoBusy,
+    );
+    final style = EntryCardStyle.fromPreferences(
+      Preferences.general,
+      showStatus: true,
+      showDashWhenNoScore: true,
+    );
+    return ValueListenableBuilder<CachedListStatus?>(
+      key: ValueKey('studio:${a.id}'),
+      valueListenable: ListStatusCache.instance.watch(a.id, category: 'anime'),
+      builder: (context, _, __) {
+        final entry = entryFromAnime(node, category: 'anime');
+        final now = DateTime.now();
+        return grid
+            ? EntryGridCard(
+                entry: entry,
+                subType: subType,
+                actions: actions,
+                style: style,
+                now: now,
+              )
+            : EntryListTile(
+                entry: entry,
+                subType: subType,
+                actions: actions,
+                style: style,
+                now: now,
+                locale: Localizations.localeOf(context).toString(),
+              );
+      },
+    );
+  }
 
   Widget _list(BuildContext context, List<StudioAnime> anime) {
     if (anime.isEmpty) return _empty();
-    return SliverList.builder(
+    return SliverFixedExtentList.builder(
+      itemExtent: listRowExtent(DisplaySubType.comfortable),
       itemCount: anime.length,
-      itemBuilder: (context, i) {
-        final node = _node(anime[i]);
-        return MediaTile(item: node, category: 'anime');
-      },
+      itemBuilder: (context, i) => _entryCard(
+        context,
+        anime[i],
+        grid: false,
+        subType: DisplaySubType.comfortable,
+      ),
     );
   }
 
@@ -423,43 +481,28 @@ class _StudioScreenState extends State<StudioScreen> {
   Widget _grid(BuildContext context, List<StudioAnime> anime,
       {required int columns}) {
     if (anime.isEmpty) return _empty();
-    final gaps = listGridGaps(DisplaySubType.comfortable);
-    final padding = listGridPadding(DisplaySubType.comfortable);
-    final width = (MediaQuery.sizeOf(context).width -
-            padding.horizontal -
-            gaps.column * (columns - 1)) /
-        columns;
-    final height = width * 1.5;
+    final display = ListDisplay(
+      type: DisplayType.grid,
+      subType: DisplaySubType.comfortable,
+      gridColumns: columns,
+    );
     return SliverPadding(
-      padding: padding,
+      padding: listGridPadding(DisplaySubType.comfortable),
       sliver: SliverGrid.builder(
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: columns,
-          childAspectRatio: width / (height + 36),
-          crossAxisSpacing: gaps.column,
-          mainAxisSpacing: gaps.row,
-        ),
+        gridDelegate: listGridDelegate(display),
         itemCount: anime.length,
-        itemBuilder: (context, i) {
-          final node = _node(anime[i]);
-          return AnimeGridCard(
-            node: node,
-            category: 'anime',
-            width: width,
-            height: height,
-            gridHeight: height + 36,
-            horizPadding: 0,
-            showMemberCount: true,
-            // Score and members on the cover, and the user's list status (edit button).
-            showCardBar: true,
-            showEdit: true,
-            onTap: () => openMedia(context, node, 'anime'),
-          );
-        },
+        itemBuilder: (context, i) => _entryCard(
+          context,
+          anime[i],
+          grid: true,
+          subType: DisplaySubType.comfortable,
+        ),
       ),
     );
   }
 }
+
+final ValueNotifier<Set<int>> _studioNoBusy = ValueNotifier(const {});
 
 /// The logo across the full header (edge-to-edge so dark logos don't get a white
 /// border behind light toolbar icons). A tap opens the logo in full-screen preview.

@@ -155,6 +155,7 @@ class StatusIconRow extends StatelessWidget {
   final String? status;
   final bool isAnime;
   final bool busy;
+  final bool enabled;
   final ValueChanged<String> onChanged;
 
   const StatusIconRow({
@@ -163,6 +164,7 @@ class StatusIconRow extends StatelessWidget {
     required this.isAnime,
     required this.onChanged,
     this.busy = false,
+    this.enabled = true,
   });
 
   List<String> get _orderedStatuses => isAnime
@@ -195,7 +197,7 @@ class StatusIconRow extends StatelessWidget {
             value: value,
             selected: value == status,
             busy: busy && value == status,
-            disabled: busy,
+            disabled: !enabled || busy,
             inactiveBg: inactiveBg,
             inactiveBorder: inactiveBorder,
             inactiveFg: scheme.onSurfaceVariant,
@@ -280,6 +282,7 @@ class PillStepperField extends StatelessWidget {
   final int min;
   final int? max;
   final bool busy;
+  final bool enabled;
   final ValueChanged<int> onChanged;
   final ValueChanged<int>? onLiveChanged;
   final String? semanticLabel;
@@ -293,6 +296,7 @@ class PillStepperField extends StatelessWidget {
     this.min = 0,
     this.max,
     this.busy = false,
+    this.enabled = true,
     this.semanticLabel,
   }) : value = null;
 
@@ -304,6 +308,7 @@ class PillStepperField extends StatelessWidget {
     this.min = 0,
     this.max,
     this.busy = false,
+    this.enabled = true,
     this.semanticLabel,
   })  : controller = null,
         onLiveChanged = null;
@@ -315,8 +320,9 @@ class PillStepperField extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final current = _current;
-    final canDecrease = !busy && current > min;
-    final canIncrease = !busy && (max == null || current < max!);
+    final interactive = enabled && !busy;
+    final canDecrease = interactive && current > min;
+    final canIncrease = interactive && (max == null || current < max!);
 
     final fill = editControlFill(scheme);
     final border = editControlBorder(scheme);
@@ -371,6 +377,7 @@ class PillStepperField extends StatelessWidget {
                               label: semanticLabel,
                               child: TextField(
                                 controller: controller,
+                                enabled: interactive,
                                 keyboardType: TextInputType.number,
                                 inputFormatters: [
                                   FilteringTextInputFormatter.digitsOnly,

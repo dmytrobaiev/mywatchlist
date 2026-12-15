@@ -1840,111 +1840,130 @@ class _PersonBiographyState extends State<_PersonBiography> {
     final encodedForTranslation = widget.about
         .replaceAll(RegExp(r'\[Spoiler\]', caseSensitive: false), '<<<S>>>')
         .replaceAll(RegExp(r'\[/Spoiler\]', caseSensitive: false), '<<<E>>>');
-    final isLong =
-        previewPlainText.length > 160 || previewPlainText.contains('\n');
+    final hasSpoiler = widget.about.toLowerCase().contains('[spoiler]');
+    final fontSize = bodyStyle?.fontSize ?? 14.0;
+    final lineHeight = MediaQuery.textScalerOf(context).scale(fontSize) *
+        (bodyStyle?.height ?? 1.5);
+    final collapsedHeight = lineHeight * 4;
+    final fadeBg = theme.scaffoldBackgroundColor;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Biography',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+    final fullContent = SizedBox(
+      width: double.infinity,
+      child: TranslatorWidget(
+        content: encodedForTranslation,
+        reversed: true,
+        builder: (context, text) => _AboutContent(
+          text: text,
+          style: bodyStyle,
         ),
-        const SizedBox(height: 10),
-        AnimatedCrossFade(
-          duration: const Duration(milliseconds: 220),
-          sizeCurve: Curves.easeOutCubic,
-          crossFadeState: _expanded || !isLong
-              ? CrossFadeState.showSecond
-              : CrossFadeState.showFirst,
-          layoutBuilder: (topChild, topChildKey, bottomChild, bottomChildKey) {
-            return Stack(
-              clipBehavior: Clip.none,
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : double.infinity;
+        final painter = TextPainter(
+          text: TextSpan(text: previewPlainText, style: bodyStyle),
+          maxLines: 4,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: maxWidth);
+        final isLong = hasSpoiler || painter.didExceedMaxLines;
+        painter.dispose();
+        final collapsed = isLong && !_expanded;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Biography',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Stack(
               children: [
-                Positioned(
-                  key: bottomChildKey,
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: bottomChild,
-                ),
-                Positioned(
-                  key: topChildKey,
-                  child: topChild,
-                ),
-              ],
-            );
-          },
-          firstChild: SizedBox(
-            width: double.infinity,
-            child: Text.rich(
-              TextSpan(
-                style: bodyStyle,
-                children: [
-                  for (final token in previewTokens)
-                    TextSpan(
-                      text: token.text,
-                      style: token.url != null
-                          ? bodyStyle?.copyWith(
-                              color: scheme.primary,
-                              decoration: TextDecoration.underline,
-                              decorationColor: scheme.primary,
-                            )
-                          : null,
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  clipBehavior: Clip.hardEdge,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: collapsed ? collapsedHeight : double.infinity,
                     ),
-                ],
-              ),
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          secondChild: SizedBox(
-            width: double.infinity,
-            child: TranslatorWidget(
-              content: encodedForTranslation,
-              reversed: true,
-              builder: (context, text) => _AboutContent(
-                text: text,
-                style: bodyStyle,
-              ),
-            ),
-          ),
-        ),
-        if (isLong) ...[
-          const SizedBox(height: 6),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => setState(() => _expanded = !_expanded),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _expanded ? 'Show less' : 'Show more',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                    child: SingleChildScrollView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      child: fullContent,
+                    ),
+                  ),
+                ),
+                if (isLong)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: lineHeight * 0.9,
+                    child: IgnorePointer(
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 180),
+                        opacity: collapsed ? 1.0 : 0.0,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                fadeBg.withValues(alpha: 0.0),
+                                fadeBg,
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      _expanded
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      size: 18,
-                      color: scheme.onSurfaceVariant,
+                  ),
+              ],
+            ),
+            if (isLong) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => setState(() => _expanded = !_expanded),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _expanded ? 'Show less' : 'Show more',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          _expanded
+                              ? Icons.keyboard_arrow_up_rounded
+                              : Icons.keyboard_arrow_down_rounded,
+                          size: 18,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
-        ],
-      ],
+            ],
+          ],
+        );
+      },
     );
   }
 }

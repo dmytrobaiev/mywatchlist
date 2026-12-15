@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/interest_stack_detail_screen.dart';
-import 'package:mywatchlist/widgets/common/avatar_widget.dart';
+import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart' show EntryListTile;
 
 void main() {
   setUpAll(() async {
@@ -32,7 +32,7 @@ void main() {
     });
   });
 
-  testWidgets('an entry cover is 100 x 150 and the date is French under fr_FR', (tester) async {
+  testWidgets('a stack entry uses the unified EntryListTile and French dates', (tester) async {
     await tester.pumpWidget(MaterialApp(
       locale: const Locale('fr', 'FR'),
       localizationsDelegates: const [
@@ -47,7 +47,8 @@ void main() {
       ),
     ));
     await tester.pump();
-    expect(tester.getSize(find.byType(AvatarWidget)), const Size(100, 150));
+    expect(find.byType(EntryListTile), findsOneWidget);
+    expect(find.text('Frieren'), findsOneWidget);
     expect(S.current.StackPolish_Created('27 oct. 2026'), 'Créée le 27 oct. 2026');
   });
 }
