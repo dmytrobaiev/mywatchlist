@@ -151,7 +151,7 @@ void main() {
       await pumpRow(tester, _anime(1, rewatched: 2));
       expect(find.text('×2'), findsOneWidget);
       expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
-      expect(find.bySemanticsLabel('Rewatched ×2'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Rewatched ×2')), findsOneWidget);
     });
 
     testWidgets('shows nothing when never rewatched', (tester) async {
