@@ -102,7 +102,7 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
     if (!_initialSizeComputed) {
       _initialSizeComputed = true;
       final screenHeight = MediaQuery.sizeOf(context).height;
-      _initialSize = (390.0 / screenHeight).clamp(0.36, 0.68);
+      _initialSize = (408.0 / screenHeight).clamp(0.36, 0.68);
     }
   }
 

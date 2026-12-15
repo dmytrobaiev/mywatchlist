@@ -145,18 +145,20 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   double _measuredHeaderH = 0;
   double _measuredCoreH = 0;
-  double _measuredBodyH = 0;
+  double _measuredRestH = 0;
+  double _extraCollapsedPad = 18.0;
 
   void _notifySheetHeights() {
     final controls = widget.sheetControls;
     if (controls == null || _measuredHeaderH <= 0 || _measuredCoreH <= 0) {
       return;
     }
-    final expandedBody =
-        _measuredBodyH > _measuredCoreH ? _measuredBodyH : _measuredCoreH;
+    final collapsedBody = _measuredCoreH + _extraCollapsedPad;
+    final expandedBody = _measuredCoreH + _measuredRestH;
     controls.reportHeights(
-      collapsedHeight: _measuredHeaderH + _measuredCoreH,
-      expandedHeight: _measuredHeaderH + expandedBody,
+      collapsedHeight: _measuredHeaderH + collapsedBody,
+      expandedHeight: _measuredHeaderH +
+          (expandedBody > collapsedBody ? expandedBody : collapsedBody),
     );
   }
 
@@ -857,10 +859,24 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   Widget _editorColumn(EditableContent content, ListEntry draft) {
     final busy = _saving || _deleting;
-    final bottomInset = _isDraggableSheet ? MediaQuery.paddingOf(context).bottom : 0.0;
-    final coreBottomPad = bottomInset > 18.0 ? bottomInset : 18.0;
+    final bottomInset =
+        _isDraggableSheet ? MediaQuery.paddingOf(context).bottom : 0.0;
+    const double expandedCoreBottomPad = 18.0;
+    final collapsedCoreBottomPad =
+        (bottomInset + 18.0) > 36.0 ? (bottomInset + 18.0) : 36.0;
+    final extraCollapsedPad = _isDraggableSheet
+        ? collapsedCoreBottomPad - expandedCoreBottomPad
+        : 0.0;
+    if (_isDraggableSheet &&
+        (_extraCollapsedPad - extraCollapsedPad).abs() > 0.25) {
+      _extraCollapsedPad = extraCollapsedPad;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _notifySheetHeights();
+      });
+    }
     final coreFields = Padding(
-      padding: EdgeInsets.fromLTRB(16, 10, 16, _isDraggableSheet ? coreBottomPad : 0),
+      padding: EdgeInsets.fromLTRB(
+          16, 10, 16, _isDraggableSheet ? expandedCoreBottomPad : 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -926,27 +942,43 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           Expanded(
             child: SingleChildScrollView(
               controller: widget.scrollController,
-              child: _MeasureSize(
-                onChange: (size) {
-                  _measuredBodyH = size.height;
-                  _notifySheetHeights();
-                },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _MeasureSize(
-                      onChange: (size) {
-                        _measuredCoreH = size.height;
-                        _notifySheetHeights();
-                      },
-                      child: coreFields,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _MeasureSize(
+                    onChange: (size) {
+                      _measuredCoreH = size.height;
+                      _notifySheetHeights();
+                    },
+                    child: coreFields,
+                  ),
+                  if (controls != null)
+                    ValueListenableBuilder<bool>(
+                      valueListenable: controls.isExpanded,
+                      builder: (_, expanded, __) => AnimatedContainer(
+                        key: const ValueKey('edit-collapsed-bottom-spacer'),
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        height: expanded ? 0.0 : extraCollapsedPad,
+                      ),
                     ),
-                    _advancedEditor(draft, busy),
-                    _bottomBar(),
-                    if (bottomInset > 0) SizedBox(height: bottomInset),
-                  ],
-                ),
+                  _MeasureSize(
+                    onChange: (size) {
+                      _measuredRestH = size.height;
+                      _notifySheetHeights();
+                    },
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _advancedEditor(draft, busy),
+                        _bottomBar(),
+                        if (bottomInset > 0) SizedBox(height: bottomInset),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
