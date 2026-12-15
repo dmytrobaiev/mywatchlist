@@ -43,7 +43,7 @@ class SearchHistory {
 
   // Display settings
   DisplayType displayType = DisplayType.grid;
-  DisplaySubType displaySubType = DisplaySubType.compact;
+  DisplaySubType displaySubType = DisplaySubType.comfortable;
   int gridAxisCount = 3;
   double gridHeight = 200;
   bool saveHeightPerLayout = true;

@@ -247,7 +247,7 @@ void main() {
       final rail = find.textContaining('2 behind', findRichText: true);
       expect(rail, findsOneWidget);
       expect(find.textContaining('TV', findRichText: true), findsWidgets);
-      expect(find.textContaining('Watching', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Watching', findRichText: true), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -300,7 +300,7 @@ void main() {
     testWidgets('sections in the account order with custom lists, AniList scores in the rows',
         (tester) async {
       await pumpList(tester);
-      for (final label in ['All', 'Watching', 'Completed', 'Paused', 'Planning', 'Favourites']) {
+      for (final label in ['All', 'Watching', 'Completed', 'Paused', 'Plan to watch', 'Favourites']) {
         expect(find.textContaining(label), findsWidgets, reason: label);
       }
       // The section adapters carry AniList's look: 73 (POINT_100), not the rounded 7.

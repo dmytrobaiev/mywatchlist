@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType, gotoPage;
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/home_screen.dart' show ShellBackInterceptorScope;
 import 'package:mywatchlist/screens/search/search_catalog.dart';
 import 'package:mywatchlist/screens/search/search_filter_panel.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart';
@@ -24,6 +25,8 @@ import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart' show ListDisplay;
+import 'package:mywatchlist/widgets/common/scroll_chrome.dart';
+import 'package:mywatchlist/widgets/common/smooth_collapse.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart' show listGridDelegate, listGridPadding;
@@ -177,6 +180,10 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
   final FocusNode _focusNode = FocusNode();
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final ScrollChromeController _scrollChrome = ScrollChromeController();
+  ValueNotifier<bool>? _shellNav;
+  ShellBackInterceptorScope? _shellBackScope;
+  VoidCallback? _unregisterShellBack;
   final SearchHistory _history = SearchHistory.instance;
   final ValueNotifier<SuggestionState> _suggestions = ValueNotifier(SuggestionState.idle);
 
@@ -228,6 +235,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
 
     _searchController.addListener(_onTextChanged);
     _scrollController.addListener(_onScroll);
+    _scrollChrome.addListener(_syncShellNav);
 
     if (widget.autoFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -260,7 +268,39 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _shellNav = ShellNavVisibilityScope.maybeOf(context);
+    final nextBackScope = ShellBackInterceptorScope.maybeOf(context);
+    if (nextBackScope != _shellBackScope) {
+      _unregisterShellBack?.call();
+      _shellBackScope = nextBackScope;
+      _unregisterShellBack = nextBackScope?.register(_handleShellBack);
+    }
+  }
+
+  void _syncShellNav() {
+    final nav = _shellNav;
+    if (nav != null && nav.value != _scrollChrome.visible) {
+      nav.value = _scrollChrome.visible;
+    }
+  }
+
+  bool _handleShellBack() {
+    if (_showPanel) {
+      _scrollChrome.show();
+      _set(() => _showPanel = false);
+      return true;
+    }
+    return false;
+  }
+
+  @override
   void dispose() {
+    _unregisterShellBack?.call();
+    _scrollChrome.removeListener(_syncShellNav);
+    _scrollChrome.dispose();
+    if (_shellNav != null) _shellNav!.value = true;
     _suggestTimer?.cancel();
     _searchController.removeListener(_onTextChanged);
     _scrollController.removeListener(_onScroll);
@@ -274,36 +314,54 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
 
   @override
   Widget build(BuildContext context) {
+    final scaffold = Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: Column(
+        children: [
+          _buildSearchBar(context),
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (n) {
+                      if (_showPanel) return false;
+                      return _scrollChrome.handleNotification(n);
+                    },
+                    child: _buildBody(context),
+                  ),
+                ),
+                if (_showPanel)
+                  Positioned.fill(
+                    child: SearchFilterPanel(
+                      category: _category,
+                      filters: _filters,
+                      display: _display,
+                      onApply: _applyPanel,
+                      onClose: () {
+                        _scrollChrome.show();
+                        _set(() => _showPanel = false);
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    // When embedded inside the home shell tab, ShellBackInterceptorScope
+    // intercepts predictive back so closing Filters never also triggers goHome().
+    if (_shellBackScope != null) return scaffold;
     return PopScope(
       canPop: !_showPanel,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _showPanel) _set(() => _showPanel = false);
+        if (!didPop && _showPanel) {
+          _scrollChrome.show();
+          _set(() => _showPanel = false);
+        }
       },
-      child: Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        body: Column(
-          children: [
-            _buildSearchBar(context),
-            Expanded(
-              child: Stack(
-                children: [
-                  Positioned.fill(child: _buildBody(context)),
-                  if (_showPanel)
-                    Positioned.fill(
-                      child: SearchFilterPanel(
-                        category: _category,
-                        filters: _filters,
-                        display: _display,
-                        onApply: _applyPanel,
-                        onClose: () => _set(() => _showPanel = false),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+      child: scaffold,
     );
   }
 }

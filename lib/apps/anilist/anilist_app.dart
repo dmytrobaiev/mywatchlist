@@ -8,6 +8,7 @@ import 'package:mywatchlist/pages/Anilist/anilist_user_page.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_user_profile_page.dart';
 import 'package:mywatchlist/screens/home_screen.dart' show ShellBackScope;
 import 'package:mywatchlist/widgets/Anilist/social/anilist_activity_feed.dart';
+import 'package:mywatchlist/widgets/common/scroll_chrome.dart';
 
 /// The AniList app: what MyWatchList is while an AniList account is active. Laid out like
 /// anilist.co: Home (the activity feed first, then the overview rows), List (anime and manga),
@@ -26,10 +27,12 @@ class _AnilistAppState extends State<AnilistApp> {
   int _index = 0;
   final Map<int, Widget> _built = {};
   final ValueNotifier<bool> _noSidebar = ValueNotifier(false);
+  final ValueNotifier<bool> _navVisible = ValueNotifier(true);
 
   @override
   void dispose() {
     _noSidebar.dispose();
+    _navVisible.dispose();
     super.dispose();
   }
 
@@ -46,27 +49,39 @@ class _AnilistAppState extends State<AnilistApp> {
     final s = S.of(context);
     // Tabs are built the first time they are opened, then kept.
     _built.putIfAbsent(_index, () => _page(_index));
-    return ShellBackScope(
-      sidebarOpen: _noSidebar,
-      closeSidebar: () {},
-      onHomeTab: _index == 0,
-      goHome: () => setState(() => _index = 0),
-      child: Scaffold(
-        body: IndexedStack(
-          index: _index,
-          children: [for (var i = 0; i < AnilistApp.tabs; i++) _built[i] ?? const SizedBox.shrink()],
-        ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _index,
-          onDestinationSelected: (i) => setState(() => _index = i),
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          destinations: [
-            NavigationDestination(icon: const Icon(Icons.home_outlined), label: s.Hw_Tab_Home),
-            NavigationDestination(icon: const Icon(Icons.view_list_outlined), label: s.Ala_Tab_List),
-            NavigationDestination(icon: const Icon(Icons.explore_outlined), label: s.Ala_Tab_Browse),
-            NavigationDestination(icon: const Icon(Icons.forum_outlined), label: s.Hw_Tab_Forum),
-            NavigationDestination(icon: const Icon(Icons.person_outline_rounded), label: s.Hw_Tab_Profile),
-          ],
+    return ShellNavVisibilityScope(
+      visible: _navVisible,
+      child: ShellBackScope(
+        sidebarOpen: _noSidebar,
+        closeSidebar: () {},
+        onHomeTab: _index == 0,
+        goHome: () {
+          _navVisible.value = true;
+          setState(() => _index = 0);
+        },
+        child: Scaffold(
+          body: IndexedStack(
+            index: _index,
+            children: [for (var i = 0; i < AnilistApp.tabs; i++) _built[i] ?? const SizedBox.shrink()],
+          ),
+          bottomNavigationBar: CollapsibleNavBar(
+            visible: _navVisible,
+            child: NavigationBar(
+              selectedIndex: _index,
+              onDestinationSelected: (i) {
+                _navVisible.value = true;
+                setState(() => _index = i);
+              },
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              destinations: [
+                NavigationDestination(icon: const Icon(Icons.home_outlined), label: s.Hw_Tab_Home),
+                NavigationDestination(icon: const Icon(Icons.view_list_outlined), label: s.Ala_Tab_List),
+                NavigationDestination(icon: const Icon(Icons.explore_outlined), label: s.Ala_Tab_Browse),
+                NavigationDestination(icon: const Icon(Icons.forum_outlined), label: s.Hw_Tab_Forum),
+                NavigationDestination(icon: const Icon(Icons.person_outline_rounded), label: s.Hw_Tab_Profile),
+              ],
+            ),
+          ),
         ),
       ),
     );

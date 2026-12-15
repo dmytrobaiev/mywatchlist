@@ -10,6 +10,7 @@ import 'package:mywatchlist/screens/home_screen.dart' show ShellBackScope;
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_catalogue.dart';
+import 'package:mywatchlist/widgets/common/scroll_chrome.dart';
 
 /// The Simkl app: what MyWatchList is while a Simkl account is active. Built like Simkl's own
 /// "Simkl Lists" app, its bottom bar carries the catalogues (TV shows, Anime, Movies), then the
@@ -31,6 +32,7 @@ class _SimklAppState extends State<SimklApp> {
   late int _index = SimklKind.values.indexOf(SimklCatalogue.instance.value);
   final Map<int, Widget> _built = {};
   final ValueNotifier<bool> _noSidebar = ValueNotifier(false);
+  final ValueNotifier<bool> _navVisible = ValueNotifier(true);
 
   @override
   void initState() {
@@ -44,6 +46,7 @@ class _SimklAppState extends State<SimklApp> {
   @override
   void dispose() {
     _noSidebar.dispose();
+    _navVisible.dispose();
     super.dispose();
   }
 
@@ -55,6 +58,7 @@ class _SimklAppState extends State<SimklApp> {
 
   void _select(int i) {
     if (i < 3) SimklCatalogue.instance.pick(SimklKind.values[i]);
+    _navVisible.value = true;
     setState(() => _index = i);
   }
 
@@ -64,27 +68,36 @@ class _SimklAppState extends State<SimklApp> {
     // Tabs are built the first time they are opened, then kept.
     _built.putIfAbsent(_index, () => _page(_index));
     final home = SimklKind.values.indexOf(SimklCatalogue.instance.value);
-    return ShellBackScope(
-      sidebarOpen: _noSidebar,
-      closeSidebar: () {},
-      // Back from the calendar or the profile returns to the catalogue in use.
-      onHomeTab: _index < 3,
-      goHome: () => setState(() => _index = home),
-      child: Scaffold(
-        body: IndexedStack(
-          index: _index,
-          children: [for (var i = 0; i < SimklApp.tabs; i++) _built[i] ?? const SizedBox.shrink()],
-        ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _index,
-          onDestinationSelected: _select,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          destinations: [
-            for (final k in SimklKind.values)
-              NavigationDestination(icon: Icon(simklKindIcon(k)), label: simklKindLabel(k)),
-            NavigationDestination(icon: const Icon(Icons.calendar_month_outlined), label: s.Skr_Calendar),
-            NavigationDestination(icon: const Icon(Icons.person_outline_rounded), label: s.Skm_Profile),
-          ],
+    return ShellNavVisibilityScope(
+      visible: _navVisible,
+      child: ShellBackScope(
+        sidebarOpen: _noSidebar,
+        closeSidebar: () {},
+        // Back from the calendar or the profile returns to the catalogue in use.
+        onHomeTab: _index < 3,
+        goHome: () {
+          _navVisible.value = true;
+          setState(() => _index = home);
+        },
+        child: Scaffold(
+          body: IndexedStack(
+            index: _index,
+            children: [for (var i = 0; i < SimklApp.tabs; i++) _built[i] ?? const SizedBox.shrink()],
+          ),
+          bottomNavigationBar: CollapsibleNavBar(
+            visible: _navVisible,
+            child: NavigationBar(
+              selectedIndex: _index,
+              onDestinationSelected: _select,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              destinations: [
+                for (final k in SimklKind.values)
+                  NavigationDestination(icon: Icon(simklKindIcon(k)), label: simklKindLabel(k)),
+                NavigationDestination(icon: const Icon(Icons.calendar_month_outlined), label: s.Skr_Calendar),
+                NavigationDestination(icon: const Icon(Icons.person_outline_rounded), label: s.Skm_Profile),
+              ],
+            ),
+          ),
         ),
       ),
     );

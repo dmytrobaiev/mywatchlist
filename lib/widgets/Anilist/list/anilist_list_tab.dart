@@ -114,7 +114,10 @@ class _AnilistListTabState extends State<AnilistListTab> with AutomaticKeepAlive
       list = SliverPadding(
         padding: listGridPadding(display.subType, top: 4),
         sliver: SliverGrid.builder(
-          gridDelegate: listGridDelegate(display),
+          gridDelegate: listGridDelegate(
+            display,
+            textScaler: MediaQuery.textScalerOf(context),
+          ),
           itemCount: entries.length,
           itemBuilder: (context, i) => EntryGridCard(
             key: ValueKey(entries[i].id),
@@ -195,7 +198,7 @@ class AnilistEntryRow extends StatelessWidget {
     final coverW = compact ? 50.0 : 72.0;
     final coverH = compact ? 72.0 : 108.0;
     final raw = detail?.scoreRaw ?? entry.score * 10;
-    final rail = anilistRailOf(context, entry, detail, now: now, showStatus: style.showStatus);
+    final rail = anilistRailOf(context, entry, detail, now: now, showStatus: false);
     final scoreStyle = theme.textTheme.labelLarge?.copyWith(
         fontWeight: FontWeight.w700, color: scheme.onSurface);
     final title = Text(
@@ -210,9 +213,18 @@ class AnilistEntryRow extends StatelessWidget {
         ? Semantics(
             label: anilistUserScoreText(raw, format)?.spoken,
             excludeSemantics: true,
-            child: ScoreReveal(
-              iconSize: 16,
-              child: AnilistUserScore(raw: raw, format: format, style: scoreStyle),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                child: ScoreReveal(
+                  iconSize: 16,
+                  child: AnilistUserScore(raw: raw, format: format, style: scoreStyle),
+                ),
+              ),
             ),
           )
         : null;
@@ -236,11 +248,23 @@ class AnilistEntryRow extends StatelessWidget {
         Row(
           children: [
             Flexible(
-              child: Text(
-                progressText(entry),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  child: Text(
+                    progressText(entry),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               ),
             ),
             if (!compact && anilistPercentOf(entry) != null) ...[
@@ -255,7 +279,9 @@ class AnilistEntryRow extends StatelessWidget {
             EntryCardBadges(entry: entry, short: true),
             const Spacer(),
             // AniHyou's row: +1 only (and edit); -1 stays in the editor.
-            EntryStepper(entry: entry, actions: actions, compact: true),
+            compact
+                ? EntryCompactSplitAction(entry: entry, actions: actions, height: 34)
+                : EntryStepper(entry: entry, actions: actions, compact: true),
           ],
         ),
       ],
@@ -464,9 +490,17 @@ class _Skeleton extends StatelessWidget {
       return GridView.builder(
         padding: listGridPadding(display.subType, top: 8),
         physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: listGridDelegate(display),
+        gridDelegate: listGridDelegate(
+          display,
+          textScaler: MediaQuery.textScalerOf(context),
+        ),
         itemCount: 12,
-        itemBuilder: (_, __) => box(null, display.gridHeight, 10),
+        itemBuilder: (_, __) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
       );
     }
     final compact = display.subType == DisplaySubType.compact;

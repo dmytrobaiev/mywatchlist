@@ -24,7 +24,7 @@ class SearchDisplay {
 
   const SearchDisplay({
     this.type = DisplayType.grid,
-    this.subType = DisplaySubType.compact,
+    this.subType = DisplaySubType.comfortable,
     this.gridColumns = 3,
     this.gridHeight = 200,
     this.saveHeightPerLayout = true,
@@ -298,8 +298,6 @@ class _DisplayTab extends StatelessWidget {
 
   static const _minColumns = 2;
   static const _maxColumns = 8;
-  static const _minHeight = SearchDisplay.minGridHeight;
-  static const _maxHeight = SearchDisplay.maxGridHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -353,33 +351,6 @@ class _DisplayTab extends StatelessWidget {
             maxLabel: '$_maxColumns',
             label: '${display.gridColumns}',
             onChanged: (v) => onChanged(display.copyWith(gridColumns: v.round())),
-          ),
-          const SizedBox(height: 10),
-          _BoundedSlider(
-            title: S.current.Srch_Display_Height(display.effectiveGridHeight().round()),
-            value: display.effectiveGridHeight(),
-            min: _minHeight,
-            max: _maxHeight,
-            divisions: 26,
-            minLabel: '${_minHeight.round()}',
-            maxLabel: '${_maxHeight.round()}',
-            label: '${display.effectiveGridHeight().round()}',
-            onChanged: (v) => onChanged(display.withGridHeight(v.roundToDouble())),
-          ),
-          SwitchListTile(
-            title: Text(S.current.UserList_Save_Height_Per_Layout),
-            subtitle: Text(
-              S.current.UserList_Save_Height_Per_Layout_Desc,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-            ),
-            value: display.saveHeightPerLayout,
-            onChanged: (v) {
-              final next = display.copyWith(saveHeightPerLayout: v);
-              onChanged(v ? next.withGridHeight(display.effectiveGridHeight()) : next);
-            },
           ),
         ],
       ],

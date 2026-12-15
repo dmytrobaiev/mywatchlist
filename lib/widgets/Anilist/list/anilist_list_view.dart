@@ -12,7 +12,8 @@ import 'package:mywatchlist/widgets/Anilist/list/anilist_bulk_edit.dart';
 import 'package:mywatchlist/widgets/Anilist/list/anilist_list_tab.dart';
 import 'package:mywatchlist/widgets/Anilist/list/anilist_sections.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
-import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
+import 'package:mywatchlist/widgets/common/scroll_chrome.dart';
+import 'package:mywatchlist/widgets/common/smooth_collapse.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
@@ -59,7 +60,8 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
   final ValueNotifier<Set<int>> _busy = ValueNotifier(const {});
   final TextEditingController _search = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
-  final RefreshLockController _refreshLock = RefreshLockController();
+  final ScrollChromeController _scrollChrome = ScrollChromeController();
+  ValueNotifier<bool>? _shellNav;
   TabController? _tabs;
   Timer? _searchDebounce;
   bool _searching = false;
@@ -83,7 +85,21 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
   @override
   void initState() {
     super.initState();
+    _scrollChrome.addListener(_syncShellNav);
     _init();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _shellNav = ShellNavVisibilityScope.maybeOf(context);
+  }
+
+  void _syncShellNav() {
+    final nav = _shellNav;
+    if (nav != null && nav.value != _scrollChrome.visible) {
+      nav.value = _scrollChrome.visible;
+    }
   }
 
   Future<void> _init() async {
@@ -186,6 +202,7 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
   void _onTabChanged() {
     final tabs = _tabs;
     if (tabs == null || tabs.indexIsChanging) return;
+    _scrollChrome.show();
     final section = _visibleSection;
     if (section == null) return;
     _tabFor(_category, section).controller.activate();
@@ -454,6 +471,9 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
 
   @override
   void dispose() {
+    _scrollChrome.removeListener(_syncShellNav);
+    _scrollChrome.dispose();
+    if (_shellNav != null) _shellNav!.value = true;
     _tabs?.removeListener(_onTabChanged);
     _tabs?.dispose();
     _searchDebounce?.cancel();
@@ -501,39 +521,69 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final headerBg = theme.appBarTheme.backgroundColor ?? theme.colorScheme.surface;
     final sections = _sections[_category];
     final tabs = _tabs;
     final ready = _ready && sections != null && tabs != null;
-    return RefreshLockScope(
-      controller: _refreshLock,
-      child: NestedScrollView(
-        floatHeaderSlivers: true,
-        physics: RefreshLockScrollPhysics(
-          controller: _refreshLock,
-          parent: const ClampingScrollPhysics(),
-        ),
-        headerSliverBuilder: (context, innerBoxIsScrolled) => [
-          SliverAppBar(
-            automaticallyImplyLeading: false,
-            pinned: true,
-            floating: true,
-            forceElevated: innerBoxIsScrolled,
-            titleSpacing: 0,
-            toolbarHeight: kToolbarHeight + 8,
-            title: widget.titleBuilder(context, _ready ? _categorySwitch() : const SizedBox.shrink()),
-            // The home shell's sidebar is an end drawer: without a non-empty
-            // actions list Flutter adds its own ☰ next to the header's avatar.
-            actions: const [SizedBox.shrink()],
-            bottom: PreferredSize(
-              preferredSize: Size.fromHeight(46 + 48 + (_showsTime ? _timeLineHeight : 0)),
-              child: ready
-                  ? _header(theme, sections, tabs)
-                  : SizedBox(height: 94 + (_showsTime ? _timeLineHeight : 0)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: headerBg,
+          child: SafeArea(
+            bottom: false,
+            child: ListenableBuilder(
+              listenable: _scrollChrome,
+              builder: (context, _) {
+                final showChrome = _scrollChrome.visible;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SmoothCollapse(
+                      expanded: showChrome,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      child: SizedBox(
+                        height: kToolbarHeight + 8,
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: widget.titleBuilder(
+                            context,
+                            _ready ? _categorySwitch() : const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Status/section tabs stay pinned while scrolling down.
+                    ready ? _tabBar(sections, tabs) : const SizedBox(height: 46),
+                    if (ready)
+                      SmoothCollapse(
+                        expanded: showChrome || _searching,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        child: _collapsibleTools(theme, sections, tabs),
+                      )
+                    else
+                      SizedBox(height: 48 + (_showsTime ? _timeLineHeight : 0)),
+                    Divider(
+                      height: 1,
+                      thickness: 0.5,
+                      color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
-        ],
-        body: ready ? _body(context, sections, tabs) : _pending(context),
-      ),
+        ),
+        Expanded(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _scrollChrome.handleNotification,
+            child: ready ? _body(context, sections, tabs) : _pending(context),
+          ),
+        ),
+      ],
     );
   }
 
@@ -594,34 +644,41 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
   AnilistRowData _rowData(ListEntryView e) =>
       (detail: _lists.detailOf(e.category, e.id), format: _adapter.scoreFormatOf(e.category));
 
-  Widget _header(ThemeData theme, List<AnilistSection> sections, TabController tabs) {
+  Widget _tabBar(List<AnilistSection> sections, TabController tabs) {
     final counts = _counts[_category] ?? const {};
+    return SizedBox(
+      height: 46,
+      child: TabBar(
+        key: ValueKey('al-bar-$_category-${sections.length}'),
+        controller: tabs,
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        tabs: [
+          for (final section in sections)
+            Tab(
+              child: _SectionLabel(
+                key: ValueKey('al-label-$_category-${section.key}'),
+                controller: _tabFor(_category, section).controller,
+                label: section.label(isAnime: _isAnime),
+                count: counts[section],
+                icon: section.kind == AnilistSectionKind.custom
+                    ? Icons.bookmarks_outlined
+                    : null,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _collapsibleTools(
+    ThemeData theme,
+    List<AnilistSection> sections,
+    TabController tabs,
+  ) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
-          height: 46,
-          child: TabBar(
-            key: ValueKey('al-bar-$_category-${sections.length}'),
-            controller: tabs,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [
-              for (final section in sections)
-                Tab(
-                  child: _SectionLabel(
-                    key: ValueKey('al-label-$_category-${section.key}'),
-                    controller: _tabFor(_category, section).controller,
-                    label: section.label(isAnime: _isAnime),
-                    count: counts[section],
-                    icon: section.kind == AnilistSectionKind.custom
-                        ? Icons.bookmarks_outlined
-                        : null,
-                  ),
-                ),
-            ],
-          ),
-        ),
         SizedBox(height: 48, child: _toolbar(theme)),
         // AniList gives each anime's episode length: "time left" as on My List.
         if (_showsTime)

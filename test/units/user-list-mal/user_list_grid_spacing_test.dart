@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType;
@@ -90,9 +91,13 @@ void main() {
       expect(_width - third.right, moreOrLessEquals(edge), reason: 'screen edge');
       expect(second.left - first.right, moreOrLessEquals(column), reason: 'column gap');
       expect(below.top - first.bottom, moreOrLessEquals(row), reason: 'row gap');
-      // Fixed extent: every cell the same size.
+      // Dynamic full-poster height: every cell is the same rounded size.
+      final expectedHeight = dynamicGridCardHeightForWidth(
+        tileWidth: first.width,
+        subType: subType,
+      );
       for (var id = 1; id <= 6; id++) {
-        expect(_card(tester, id).height, display.gridHeight);
+        expect(_card(tester, id).height, closeTo(expectedHeight, 0.5));
         expect(_card(tester, id).width, moreOrLessEquals(first.width));
       }
       c.dispose();
@@ -100,12 +105,33 @@ void main() {
     });
   }
 
-  test('grid gaps are DailyAL values for each grid card', () {
+  test('grid gaps and dynamic full-poster heights scale by column count', () {
     expect(listGridGaps(DisplaySubType.comfortable), (column: 10.0, row: 7.0, edge: 5.0));
     expect(listGridGaps(DisplaySubType.compact), (column: 12.0, row: 11.0, edge: 6.0));
     expect(listGridGaps(DisplaySubType.cover_only_grid), (column: 12.0, row: 11.0, edge: 6.0));
-    final delegate = listGridDelegate(const ListDisplay(type: DisplayType.grid, gridColumns: 4, gridHeight: 280));
-    expect(delegate.crossAxisCount, 4);
-    expect(delegate.mainAxisExtent, 280);
+    final delegate = listGridDelegate(
+      const ListDisplay(type: DisplayType.grid, subType: DisplaySubType.compact, gridColumns: 4),
+    );
+    const constraints = SliverConstraints(
+      axisDirection: AxisDirection.down,
+      growthDirection: GrowthDirection.forward,
+      userScrollDirection: ScrollDirection.idle,
+      scrollOffset: 0,
+      precedingScrollExtent: 0,
+      overlap: 0,
+      remainingPaintExtent: 800,
+      crossAxisExtent: 388,
+      crossAxisDirection: AxisDirection.right,
+      viewportMainAxisExtent: 800,
+      remainingCacheExtent: 800,
+      cacheOrigin: 0,
+    );
+    final layout = delegate.getLayout(constraints) as SliverGridRegularTileLayout;
+    expect(layout.crossAxisCount, 4);
+    expect(layout.childCrossAxisExtent, closeTo(88.0, 0.01));
+    expect(
+      layout.childMainAxisExtent,
+      dynamicGridCardHeightForWidth(tileWidth: 88.0, subType: DisplaySubType.compact),
+    );
   });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
@@ -35,16 +36,81 @@ EdgeInsets listGridPadding(DisplaySubType subType, {double top = 0}) {
 /// Cards from the end at which the next page of a paged tab is asked.
 const int _nextPageAhead = 30;
 
-/// Fixed-extent grid delegate: every cell is [ListDisplay.gridHeight] tall,
-/// with DailyAL's gaps between columns and rows.
-SliverGridDelegateWithFixedCrossAxisCount listGridDelegate(ListDisplay display) {
-  final gaps = listGridGaps(display.subType);
-  return SliverGridDelegateWithFixedCrossAxisCount(
-    crossAxisCount: display.gridColumns,
-    mainAxisExtent: display.gridHeight,
-    crossAxisSpacing: gaps.column,
-    mainAxisSpacing: gaps.row,
+/// Standard MyAnimeList poster height/width ratio (`225 × 318` ≈ `1 : 1.42`).
+const double gridPosterAspectRatio = 1.42;
+
+/// Rounded full-poster card height for a grid tile of width [tileWidth].
+///
+/// `compact` and `cover_only_grid` show the full poster edge-to-edge;
+/// `comfortable` adds the fixed score/status bar and title block below it so
+/// the poster itself still displays uncropped at any column count.
+double dynamicGridCardHeightForWidth({
+  required double tileWidth,
+  required DisplaySubType subType,
+  TextScaler textScaler = TextScaler.noScaling,
+}) {
+  final posterHeight = (tileWidth * gridPosterAspectRatio).roundToDouble();
+  if (subType == DisplaySubType.comfortable) {
+    final footerHeight =
+        (gridCardBarHeight + gridCardTextBlockHeight(textScaler)).roundToDouble();
+    return posterHeight + footerHeight;
+  }
+  return posterHeight;
+}
+
+/// Dynamic grid delegate that sizes every card from viewport width and column
+/// count so posters display at full uncropped proportions (rounded to whole dp)
+/// with DailyAL's column and row gaps.
+SliverGridDelegate listGridDelegate(
+  ListDisplay display, {
+  TextScaler textScaler = TextScaler.noScaling,
+}) {
+  return _DynamicPosterGridDelegate(
+    crossAxisCount: display.gridColumns.clamp(1, 12),
+    subType: display.subType,
+    textScaler: textScaler,
   );
+}
+
+class _DynamicPosterGridDelegate extends SliverGridDelegate {
+  final int crossAxisCount;
+  final DisplaySubType subType;
+  final TextScaler textScaler;
+
+  const _DynamicPosterGridDelegate({
+    required this.crossAxisCount,
+    required this.subType,
+    required this.textScaler,
+  });
+
+  @override
+  SliverGridLayout getLayout(SliverConstraints constraints) {
+    final gaps = listGridGaps(subType);
+    final usableWidth =
+        (constraints.crossAxisExtent - gaps.column * (crossAxisCount - 1))
+            .clamp(0.0, double.infinity);
+    final tileWidth = usableWidth / crossAxisCount;
+    final tileHeight = dynamicGridCardHeightForWidth(
+      tileWidth: tileWidth,
+      subType: subType,
+      textScaler: textScaler,
+    );
+    return SliverGridRegularTileLayout(
+      crossAxisCount: crossAxisCount,
+      mainAxisStride: tileHeight + gaps.row,
+      crossAxisStride: tileWidth + gaps.column,
+      childMainAxisExtent: tileHeight,
+      childCrossAxisExtent: tileWidth,
+      reverseCrossAxis: axisDirectionIsReversed(constraints.crossAxisDirection),
+    );
+  }
+
+  @override
+  bool shouldRelayout(covariant _DynamicPosterGridDelegate oldDelegate) {
+    return oldDelegate.crossAxisCount != crossAxisCount ||
+        oldDelegate.subType != subType ||
+        oldDelegate.textScaler != textScaler;
+  }
 }
 
 /// The scrollable body of one status tab: lazy slivers, pull to refresh,
@@ -164,7 +230,10 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
       list = SliverPadding(
         padding: listGridPadding(display.subType, top: 4),
         sliver: SliverGrid.builder(
-          gridDelegate: listGridDelegate(display),
+          gridDelegate: listGridDelegate(
+            display,
+            textScaler: MediaQuery.textScalerOf(context),
+          ),
           itemCount: entries.length,
           itemBuilder: (context, i) => near(i, pickable(
             entries[i],
@@ -341,9 +410,17 @@ class _Skeleton extends StatelessWidget {
           primary: false,
           physics: const NeverScrollableScrollPhysics(),
           padding: listGridPadding(display.subType, top: 8),
-          gridDelegate: listGridDelegate(display),
+          gridDelegate: listGridDelegate(
+            display,
+            textScaler: MediaQuery.textScalerOf(context),
+          ),
           itemCount: display.gridColumns * 4,
-          itemBuilder: (_, __) => box(null, display.gridHeight, 10),
+          itemBuilder: (_, __) => DecoratedBox(
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
         ),
       );
     }

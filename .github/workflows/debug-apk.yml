@@ -1,26 +1,17 @@
-name: Debug APK (dev)
+name: Release arm64-v8a APK (dev)
 
 on:
   push:
     branches:
       - dev
   workflow_dispatch:
-    inputs:
-      build_type:
-        description: 'APK build type'
-        required: true
-        default: 'release-arm64'
-        type: choice
-        options:
-          - release-arm64
-          - debug
 
 concurrency:
-  group: debug-apk-${{ github.ref }}-${{ inputs.build_type || 'debug' }}
+  group: release-arm64-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-debug-apk:
+  build-release-arm64-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -56,13 +47,8 @@ jobs:
           API_URL: ${{ secrets.API_URL }}
           API_SECRET: ${{ secrets.API_SECRET }}
           ERROR_REPORT_URL: ${{ secrets.ERROR_REPORT_URL }}
-          BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
         run: |
           mkdir -p assets
-          VARIANT="debug"
-          if [ "$BUILD_TYPE" = "release-arm64" ]; then
-            VARIANT="github"
-          fi
           {
             echo "MAL_CLIENT_ID=$MAL_CLIENT_ID"
             echo "MAL_CLIENT_SECRET=$MAL_CLIENT_SECRET"
@@ -73,7 +59,7 @@ jobs:
             echo "ANIMESCHEDULE_ID=$ANIMESCHEDULE_ID"
             echo "ANIMESCHEDULE_TOKEN=$ANIMESCHEDULE_TOKEN"
             echo "APP_CONFIG_URL=$APP_CONFIG_URL"
-            echo "BUILD_VARIANT=$VARIANT"
+            echo "BUILD_VARIANT=github"
             echo "API_URL=$API_URL"
             echo "API_SECRET=$API_SECRET"
             echo "ERROR_REPORT_URL=$ERROR_REPORT_URL"
@@ -86,7 +72,6 @@ jobs:
         run: bash tools/l10n/build.sh
 
       - name: Prepare Android release signing
-        if: ${{ inputs.build_type == 'release-arm64' }}
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -113,25 +98,11 @@ jobs:
           } > android/key.properties
 
       - name: Build Release arm64-v8a APK
-        if: ${{ inputs.build_type == 'release-arm64' }}
         run: flutter build apk --release --target-platform android-arm64 --split-per-abi
 
       - name: Upload Release arm64-v8a APK artifact
-        if: ${{ inputs.build_type == 'release-arm64' }}
         uses: actions/upload-artifact@v4
         with:
           name: app-arm64-v8a-release-apk
           path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-          retention-days: 14
-
-      - name: Build Debug APK
-        if: ${{ inputs.build_type != 'release-arm64' }}
-        run: flutter build apk --debug
-
-      - name: Upload Debug APK artifact
-        if: ${{ inputs.build_type != 'release-arm64' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 14
