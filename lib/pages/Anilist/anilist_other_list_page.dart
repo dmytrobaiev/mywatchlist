@@ -221,13 +221,8 @@ class _AnilistOtherListPageState extends State<AnilistOtherListPage> {
           child: CustomScrollView(
             key: PageStorageKey<String>('al_other_${widget.username}_$_category'),
             slivers: [
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _HeaderDelegate(
-                  height: _headerHeight,
-                  color: Theme.of(context).colorScheme.surface,
-                  child: _header(context),
-                ),
+              SliverToBoxAdapter(
+                child: _header(context),
               ),
               ..._body(context, controller),
             ],
@@ -236,8 +231,6 @@ class _AnilistOtherListPageState extends State<AnilistOtherListPage> {
       ),
     );
   }
-
-  double get _headerHeight => 52 + 48 + (_compare ? 48 : 0);
 
   Widget _header(BuildContext context) {
     final s = S.of(context);
@@ -437,27 +430,6 @@ class _AnilistOtherListPageState extends State<AnilistOtherListPage> {
       const SliverToBoxAdapter(child: SizedBox(height: 24)),
     ];
   }
-}
-
-class _HeaderDelegate extends SliverPersistentHeaderDelegate {
-  final double height;
-  final Widget child;
-  final Color color;
-
-  const _HeaderDelegate({required this.height, required this.child, required this.color});
-
-  @override
-  double get minExtent => height;
-
-  @override
-  double get maxExtent => height;
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) =>
-      ColoredBox(color: color, child: child);
-
-  @override
-  bool shouldRebuild(_HeaderDelegate old) => true;
 }
 
 /// A status cache that keeps nothing: another user's statuses must never replace the

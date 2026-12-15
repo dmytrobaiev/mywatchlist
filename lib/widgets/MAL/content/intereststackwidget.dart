@@ -112,15 +112,7 @@ class InterestStackCard extends StatelessWidget {
                       ],
                       if (!isHoriz && description != null && description.isNotEmpty) ...[
                         const SizedBox(height: 10),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxHeight: 240.0),
-                          child: Text(
-                            description,
-                            maxLines: 8,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ),
+                        _StackCardDescription(description: description),
                       ],
                     ],
                   ),
@@ -130,6 +122,81 @@ class InterestStackCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _StackCardDescription extends StatefulWidget {
+  final String description;
+
+  const _StackCardDescription({required this.description});
+
+  @override
+  State<_StackCardDescription> createState() => _StackCardDescriptionState();
+}
+
+class _StackCardDescriptionState extends State<_StackCardDescription> {
+  static const int _collapsedLines = 3;
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: widget.description, style: style),
+          maxLines: _collapsedLines,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: constraints.maxWidth);
+        final overflows = painter.didExceedMaxLines;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topLeft,
+              child: Text(
+                widget.description,
+                maxLines: _expanded ? null : _collapsedLines,
+                overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+                style: style,
+              ),
+            ),
+            if (overflows)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _expanded = !_expanded),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _expanded
+                            ? Icons.keyboard_arrow_up
+                            : Icons.keyboard_arrow_down,
+                        size: 18,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        _expanded ? S.current.Social_Show_Less : S.current.Social_Show_More,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -299,7 +366,7 @@ class InterestStackPictures extends StatelessWidget {
                   color: scheme.surfaceContainerLow,
                   child: AppImage(
                     url: front,
-                    fit: BoxFit.contain,
+                    fit: BoxFit.cover,
                     placeholderColor: scheme.surfaceContainerLow,
                   ),
                 ),

@@ -224,12 +224,8 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
           ProfileTabScroll(
         storageKey: 'list_${widget.username}_$_category',
         slivers: [
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _HeaderDelegate(
-              child: _header(context, comparing: _comparing(context)),
-              color: Theme.of(context).colorScheme.surface,
-            ),
+          SliverToBoxAdapter(
+            child: _header(context, comparing: _comparing(context)),
           ),
           ..._body(context, controller, comparing: _comparing(context)),
           if (_selection.active) const SliverToBoxAdapter(child: SizedBox(height: 120)),
@@ -306,7 +302,7 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: _HeaderDelegate.rowHeight,
+          height: 52,
           child: Padding(
             padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
             child: Row(
@@ -382,7 +378,7 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
           ),
         ),
         SizedBox(
-          height: _HeaderDelegate.chipsHeight,
+          height: 48,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -579,30 +575,6 @@ class _CompareButton extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The Anime / Manga switch, the sort, filter and display buttons, then the status chips.
-class _HeaderDelegate extends SliverPersistentHeaderDelegate {
-  static const double rowHeight = 52;
-  static const double chipsHeight = 48;
-
-  final Widget child;
-  final Color color;
-
-  const _HeaderDelegate({required this.child, required this.color});
-
-  @override
-  double get minExtent => rowHeight + chipsHeight;
-
-  @override
-  double get maxExtent => rowHeight + chipsHeight;
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) =>
-      ColoredBox(color: color, child: child);
-
-  @override
-  bool shouldRebuild(_HeaderDelegate oldDelegate) => true;
 }
 
 /// End of the list: asks the next page when it nears the viewport, spinner meanwhile, retry

@@ -147,9 +147,11 @@ void main() {
           ),
         ));
 
-    testWidgets('shows "Rewatched ×N" when N > 0', (tester) async {
+    testWidgets('shows compact "×N" with replay icon and full semantics when N > 0', (tester) async {
       await pumpRow(tester, _anime(1, rewatched: 2));
-      expect(find.text('Rewatched ×2'), findsOneWidget);
+      expect(find.text('×2'), findsOneWidget);
+      expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
+      expect(find.bySemanticsLabel('Rewatched ×2'), findsOneWidget);
     });
 
     testWidgets('shows nothing when never rewatched', (tester) async {
@@ -158,10 +160,11 @@ void main() {
       expect(find.byIcon(Icons.replay_rounded), findsNothing);
     });
 
-    testWidgets('manga says "Reread", grid covers the short form', (tester) async {
+    testWidgets('manga uses compact "×N" with "Reread" semantics', (tester) async {
       await tester.pumpWidget(_app(const RewatchPill(
           entry: ListEntryView(id: 1, category: 'manga', title: 'M', timesRewatched: 3))));
-      expect(find.text('Reread ×3'), findsOneWidget);
+      expect(find.text('×3'), findsOneWidget);
+      expect(find.bySemanticsLabel('Reread ×3'), findsOneWidget);
       await tester.pumpWidget(_app(RewatchPill(entry: _anime(1, rewatched: 3), short: true)));
       expect(find.text('×3'), findsOneWidget);
       expect(find.bySemanticsLabel('Rewatched ×3'), findsOneWidget);
