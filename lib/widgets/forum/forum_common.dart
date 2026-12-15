@@ -466,9 +466,10 @@ class MalHtmlBody extends StatelessWidget {
               );
             }
           } else {
-            imageWidget = GestureDetector(
+            imageWidget = PreviewableImageHero(
+              url: src,
+              placeholderFit: BoxFit.scaleDown,
               behavior: HitTestBehavior.opaque,
-              onTap: () => zoomInImage(context, src),
               child: imageWidget,
             );
           }

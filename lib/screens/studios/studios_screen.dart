@@ -78,12 +78,6 @@ class _StudiosScreenState extends State<StudiosScreen> {
     } catch (_) {}
   }
 
-  /// A long press shows the studio's logo alone, big.
-  void _preview(CompanyHtml studio) {
-    final url = studioLogoLarge(studio.logo);
-    if (url.isNotEmpty) zoomInImage(context, url, false);
-  }
-
   @override
   void dispose() {
     _debounce?.cancel();
@@ -201,7 +195,6 @@ class _StudiosScreenState extends State<StudiosScreen> {
                       studio: studio,
                       compact: columns == 3,
                       onTap: () => _open(studio),
-                      onLongPress: () => _preview(studio),
                     );
                   },
                 ),
@@ -229,7 +222,6 @@ class _StudiosScreenState extends State<StudiosScreen> {
               studio: studio,
               logoSize: _logoSize,
               onTap: () => _open(studio),
-              onLongPress: () => _preview(studio),
             );
           },
         );
@@ -290,13 +282,11 @@ class _StudioTile extends StatelessWidget {
     required this.studio,
     required this.logoSize,
     required this.onTap,
-    required this.onLongPress,
   });
 
   final CompanyHtml studio;
   final double logoSize;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -309,37 +299,47 @@ class _StudioTile extends StatelessWidget {
       if ((studio.favorites ?? 0) > 0) S.current.Srs_Studios_Favorites(numbers.format(studio.favorites)),
     ].join(' · ');
     final radius = BorderRadius.circular(12);
-    return Semantics(
-      button: true,
-      label: S.current.Srs_Studios_Open(studio.name),
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            children: [
-              SizedBox.square(
-                dimension: logoSize,
-                child: AppImage(
-                  url: studio.logo,
-                  width: logoSize,
-                  height: logoSize,
-                  fit: BoxFit.cover,
-                  borderRadius: radius,
-                  placeholderColor: colors.shimmerBase,
-                  errorWidget: (context) => DecoratedBox(
-                    decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: radius),
-                    child: Center(
-                      child: Text(
-                        studio.name.characters.first.toUpperCase(),
-                        style: theme.textTheme.titleLarge?.copyWith(color: scheme.onSecondaryContainer),
+    final largeLogo = studioLogoLarge(studio.logo);
+    return PreviewableImageHero(
+      url: largeLogo.isEmpty ? null : largeLogo,
+      placeholderUrl: studio.logo,
+      showButtons: false,
+      placeholderFit: BoxFit.cover,
+      placeholderSize: Size.square(logoSize),
+      builder: (context, heroTag, openPreview) => Semantics(
+        button: true,
+        label: S.current.Srs_Studios_Open(studio.name),
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: openPreview,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                SizedBox.square(
+                  dimension: logoSize,
+                  child: Hero(
+                    tag: heroTag,
+                    child: AppImage(
+                      url: studio.logo,
+                      width: logoSize,
+                      height: logoSize,
+                      fit: BoxFit.cover,
+                      borderRadius: radius,
+                      placeholderColor: colors.shimmerBase,
+                      errorWidget: (context) => DecoratedBox(
+                        decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: radius),
+                        child: Center(
+                          child: Text(
+                            studio.name.characters.first.toUpperCase(),
+                            style: theme.textTheme.titleLarge?.copyWith(color: scheme.onSecondaryContainer),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -372,7 +372,8 @@ class _StudioTile extends StatelessWidget {
                 ),
               ),
               Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -437,13 +438,11 @@ class _StudioGridTile extends StatelessWidget {
     required this.studio,
     required this.compact,
     required this.onTap,
-    required this.onLongPress,
   });
 
   final CompanyHtml studio;
   final bool compact;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -452,56 +451,65 @@ class _StudioGridTile extends StatelessWidget {
     final colors = AppColors.of(context);
     final numbers = NumberFormat.compact(locale: Localizations.localeOf(context).toString());
     final radius = BorderRadius.circular(14);
-    return Semantics(
-      button: true,
-      label: S.current.Srs_Studios_Open(studio.name),
-      excludeSemantics: true,
-      child: InkWell(
-        borderRadius: radius,
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: 1,
-              child: Container(
-                decoration: BoxDecoration(color: Colors.white, borderRadius: radius),
-                clipBehavior: Clip.antiAlias,
-                padding: EdgeInsets.all(compact ? 6 : 10),
-                child: AppImage(
-                  url: studioLogoLarge(studio.logo),
-                  fit: BoxFit.contain,
-                  placeholderColor: Colors.white,
-                  errorWidget: (context) => ColoredBox(
-                    color: colors.shimmerBase,
-                    child: Center(
-                      child: Text(
-                        studio.name.characters.first.toUpperCase(),
-                        style: theme.textTheme.headlineMedium
-                            ?.copyWith(color: scheme.onSecondaryContainer),
+    final largeLogo = studioLogoLarge(studio.logo);
+    return PreviewableImageHero(
+      url: largeLogo.isEmpty ? null : largeLogo,
+      showButtons: false,
+      placeholderFit: BoxFit.contain,
+      builder: (context, heroTag, openPreview) => Semantics(
+        button: true,
+        label: S.current.Srs_Studios_Open(studio.name),
+        excludeSemantics: true,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          onLongPress: openPreview,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(
+                aspectRatio: 1,
+                child: Container(
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: radius),
+                  clipBehavior: Clip.antiAlias,
+                  padding: EdgeInsets.all(compact ? 6 : 10),
+                  child: Hero(
+                    tag: heroTag,
+                    child: AppImage(
+                      url: largeLogo,
+                      fit: BoxFit.contain,
+                      placeholderColor: Colors.white,
+                      errorWidget: (context) => ColoredBox(
+                        color: colors.shimmerBase,
+                        child: Center(
+                          child: Text(
+                            studio.name.characters.first.toUpperCase(),
+                            style: theme.textTheme.headlineMedium
+                                ?.copyWith(color: scheme.onSecondaryContainer),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              studio.name,
-              maxLines: compact ? 2 : 1,
-              overflow: TextOverflow.ellipsis,
-              style: (compact ? theme.textTheme.labelMedium : theme.textTheme.titleSmall)
-                  ?.copyWith(color: scheme.onSurface),
-            ),
-            if (studio.animeCount != null)
+              const SizedBox(height: 6),
               Text(
-                S.current.Srs_Studios_Anime_Count(numbers.format(studio.animeCount)),
-                maxLines: 1,
+                studio.name,
+                maxLines: compact ? 2 : 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(color: scheme.primary),
+                style: (compact ? theme.textTheme.labelMedium : theme.textTheme.titleSmall)
+                    ?.copyWith(color: scheme.onSurface),
               ),
-          ],
+              if (studio.animeCount != null)
+                Text(
+                  S.current.Srs_Studios_Anime_Count(numbers.format(studio.animeCount)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(color: scheme.primary),
+                ),
+            ],
+          ),
         ),
       ),
     );

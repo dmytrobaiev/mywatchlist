@@ -237,8 +237,9 @@ class BbcodeWidget extends StatelessWidget {
                 );
               }
             } else {
-              imageWidget = GestureDetector(
-                onTap: () => zoomInImage(context, src),
+              imageWidget = PreviewableImageHero(
+                url: src,
+                placeholderProvider: CachedNetworkImageProvider(src),
                 child: imageWidget,
               );
             }

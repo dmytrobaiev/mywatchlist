@@ -146,7 +146,6 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   double _measuredHeaderH = 0;
   double _measuredCoreH = 0;
   double _measuredBodyH = 0;
-  double _measuredFooterH = 0;
 
   void _notifySheetHeights() {
     final controls = widget.sheetControls;
@@ -156,8 +155,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     final expandedBody =
         _measuredBodyH > _measuredCoreH ? _measuredBodyH : _measuredCoreH;
     controls.reportHeights(
-      collapsedHeight: _measuredHeaderH + _measuredCoreH + _measuredFooterH,
-      expandedHeight: _measuredHeaderH + expandedBody + _measuredFooterH,
+      collapsedHeight: _measuredHeaderH + _measuredCoreH,
+      expandedHeight: _measuredHeaderH + expandedBody,
     );
   }
 
@@ -858,8 +857,10 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   Widget _editorColumn(EditableContent content, ListEntry draft) {
     final busy = _saving || _deleting;
+    final bottomInset = _isDraggableSheet ? MediaQuery.paddingOf(context).bottom : 0.0;
+    final coreBottomPad = bottomInset > 18.0 ? bottomInset : 18.0;
     final coreFields = Padding(
-      padding: EdgeInsets.fromLTRB(16, 10, 16, _isDraggableSheet ? 14 : 0),
+      padding: EdgeInsets.fromLTRB(16, 10, 16, _isDraggableSheet ? coreBottomPad : 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -892,8 +893,6 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
     if (_isDraggableSheet) {
       final controls = widget.sheetControls;
-      final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
-      final bottomInset = MediaQuery.paddingOf(context).bottom;
       final dividerColor = Theme.of(context)
           .colorScheme
           .outlineVariant
@@ -944,35 +943,13 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                       child: coreFields,
                     ),
                     _advancedEditor(draft, busy),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (!keyboardOpen)
-            _MeasureSize(
-              onChange: (size) {
-                _measuredFooterH = size.height;
-                _notifySheetHeights();
-              },
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onVerticalDragStart: controls == null
-                    ? null
-                    : (_) => controls.onHeaderDragStart(),
-                onVerticalDragUpdate: controls?.onHeaderDragUpdate,
-                onVerticalDragEnd: controls?.onHeaderDragEnd,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!_isNew) Divider(height: 1, color: dividerColor),
                     _bottomBar(),
                     if (bottomInset > 0) SizedBox(height: bottomInset),
                   ],
                 ),
               ),
             ),
+          ),
         ],
       );
     }
@@ -1182,13 +1159,16 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   Widget _advancedEditor(ListEntry draft, bool busy) {
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: EdgeInsets.only(top: _isDraggableSheet ? 0 : 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Divider(height: 1),
-          if (draft.status == 'completed')
-            EditSection(
+          SmoothCollapse(
+            expanded: draft.status == 'completed',
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeInOutCubic,
+            child: EditSection(
               key: const ValueKey('edit-rewatch-section'),
               title: _isAnime
                   ? S.current.Edit_Rewatch_Section
@@ -1198,6 +1178,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
               onToggle: () => setState(() => _repeatOpen = !_repeatOpen),
               child: _repeatEditor(draft, busy),
             ),
+          ),
           EditSection(
             title: S.current.Dates_Priority,
             icon: Icons.event_note_outlined,

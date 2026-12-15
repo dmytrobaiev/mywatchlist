@@ -67,27 +67,41 @@ class AvatarWidget extends StatelessWidget {
                 ),
     );
 
-    return GestureDetector(
-      onTap: onTap as void Function()?,
-      onLongPress: onLongPress != null
-          ? onLongPress as void Function()?
-          : (url != null
-              ? () => zoomInImage(context, url!, isNetworkImage)
-              : null),
-      // A plain border: avatars repeat in lists, a blurred shadow on each one is re-rasterized
-      // on every scrolled frame (docs/PERFORMANCE.md).
-      child: isCircular
-          ? DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: effectiveBorderColor,
-                  width: borderWidth,
-                ),
+    final decorated = isCircular
+        ? DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: effectiveBorderColor,
+                width: borderWidth,
               ),
-              child: image,
-            )
-          : image,
+            ),
+            child: image,
+          )
+        : image;
+
+    final usesBuiltInPreview = onLongPress == null && url != null;
+    if (!usesBuiltInPreview) {
+      return GestureDetector(
+        onTap: onTap as void Function()?,
+        onLongPress: onLongPress as void Function()?,
+        child: decorated,
+      );
+    }
+
+    final canHero = context.findAncestorWidgetOfExactType<Hero>() == null;
+    final explicitSize = (width != null || height != null)
+        ? Size(width ?? 0, height ?? 0)
+        : null;
+    return PreviewableImageHero(
+      url: url,
+      showButtons: isNetworkImage,
+      placeholderFit: fit ?? BoxFit.cover,
+      placeholderSize: explicitSize,
+      enableHero: canHero,
+      openOnLongPress: true,
+      onTap: onTap as void Function()?,
+      child: decorated,
     );
   }
 

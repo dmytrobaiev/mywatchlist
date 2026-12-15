@@ -103,15 +103,21 @@ class AnilistHtml extends StatelessWidget {
       placeholder: (context) => anilistImagePlaceholder(context, width),
       errorWidget: (_) => const SizedBox.shrink(),
     );
+    final hasLink = link != null && link.isNotEmpty;
     return InlineCustomWidget(
-      child: GestureDetector(
-        onTap: () => link != null && link.isNotEmpty
-            ? openAnilistLink(context, link)
-            : zoomInImage(context, src),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: SizedBox(width: width, child: image),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: hasLink
+            ? GestureDetector(
+                onTap: () => openAnilistLink(context, link),
+                child: SizedBox(width: width, child: image),
+              )
+            : PreviewableImageHero(
+                url: src,
+                placeholderFit: BoxFit.contain,
+                placeholderSize: Size(width, 0),
+                child: SizedBox(width: width, child: image),
+              ),
       ),
     );
   }

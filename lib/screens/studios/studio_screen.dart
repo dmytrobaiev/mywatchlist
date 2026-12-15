@@ -516,29 +516,37 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = logo;
     final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
-    return GestureDetector(
-      onTap: url == null ? null : () => zoomInImage(context, url, false),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const ColoredBox(color: Colors.white),
-          if (url == null)
-            Padding(
-              padding: EdgeInsets.fromLTRB(16, top * 0.6, 16, 16),
-              child: Center(
-                child: Text(
-                  name.characters.first.toUpperCase(),
-                  style: const TextStyle(fontSize: 96, color: Colors.black38),
+    return PreviewableImageHero(
+      url: url,
+      showButtons: false,
+      placeholderFit: BoxFit.cover,
+      builder: (context, heroTag, openPreview) => GestureDetector(
+        onTap: openPreview,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const ColoredBox(color: Colors.white),
+            if (url == null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(16, top * 0.6, 16, 16),
+                child: Center(
+                  child: Text(
+                    name.characters.first.toUpperCase(),
+                    style: const TextStyle(fontSize: 96, color: Colors.black38),
+                  ),
+                ),
+              )
+            else
+              Hero(
+                tag: heroTag,
+                child: Semantics(
+                  image: true,
+                  label: name,
+                  child: AppImage(url: url, fit: BoxFit.cover),
                 ),
               ),
-            )
-          else
-            Semantics(
-              image: true,
-              label: name,
-              child: AppImage(url: url, fit: BoxFit.cover),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
