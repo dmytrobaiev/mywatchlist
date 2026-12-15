@@ -13,7 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeCookies implements WebViewCookies {
   String? jar;
-  _FakeCookies([this.jar]);
 
   @override
   Future<String?> read(String url) async => jar;

@@ -190,7 +190,7 @@ class _MalMessagesButton extends StatelessWidget {
         return _BarButton(
           icon: Icons.mail_outline_rounded,
           tooltip: S.current.Pm_Title,
-          onTap: () => unawaited(AppRoutes.openMessages(context)),
+          onTap: () => unawaited(AppRoutes.openMalMessages(context)),
         );
       },
     );
