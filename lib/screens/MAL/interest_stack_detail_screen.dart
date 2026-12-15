@@ -749,58 +749,78 @@ class _ExpandableDescription extends StatefulWidget {
 }
 
 class _ExpandableDescriptionState extends State<_ExpandableDescription> {
-  static const _characterLimit = 300;
+  static const int _collapsedLines = 3;
   bool _expanded = false;
-
-  bool get _needsExpansion => widget.description.length > _characterLimit;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final text = _expanded || !_needsExpansion
-        ? widget.description
-        : '${widget.description.substring(0, _characterLimit)}...';
+    final style = theme.textTheme.bodyMedium;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          alignment: Alignment.topLeft,
-          child: _buildRichText(context, text, theme),
-        ),
-        if (_needsExpansion)
-          GestureDetector(
-            onTap: () => setState(() => _expanded = !_expanded),
-            child: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    _expanded
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
-                    size: 20,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    _expanded ? S.current.Social_Show_Less : S.current.Social_Show_More,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: widget.description, style: style),
+          maxLines: _collapsedLines,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: constraints.maxWidth);
+        final needsExpansion = painter.didExceedMaxLines;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topLeft,
+              child: _buildRichText(
+                context,
+                widget.description,
+                theme,
+                maxLines: _expanded || !needsExpansion ? null : _collapsedLines,
               ),
             ),
-          ),
-      ],
+            if (needsExpansion)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _expanded = !_expanded),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _expanded
+                            ? Icons.keyboard_arrow_up
+                            : Icons.keyboard_arrow_down,
+                        size: 20,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _expanded ? S.current.Social_Show_Less : S.current.Social_Show_More,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 
   /// Builds a RichText with clickable URLs detected in the text.
-  Widget _buildRichText(BuildContext context, String text, ThemeData theme) {
+  Widget _buildRichText(
+    BuildContext context,
+    String text,
+    ThemeData theme, {
+    int? maxLines,
+  }) {
     final urlRegex = RegExp(
       r'https?://[^\s<>\[\]()]+',
       caseSensitive: false,
@@ -808,7 +828,12 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
     final matches = urlRegex.allMatches(text).toList();
 
     if (matches.isEmpty) {
-      return Text(text, style: theme.textTheme.bodyMedium);
+      return Text(
+        text,
+        style: theme.textTheme.bodyMedium,
+        maxLines: maxLines,
+        overflow: maxLines != null ? TextOverflow.ellipsis : TextOverflow.visible,
+      );
     }
 
     final spans = <InlineSpan>[];
@@ -844,7 +869,11 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
       ));
     }
 
-    return RichText(text: TextSpan(children: spans));
+    return Text.rich(
+      TextSpan(children: spans),
+      maxLines: maxLines,
+      overflow: maxLines != null ? TextOverflow.ellipsis : TextOverflow.visible,
+    );
   }
 }
 

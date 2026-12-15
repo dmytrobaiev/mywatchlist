@@ -1,20 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _FakeCookies implements WebViewCookies {
+  String? jar;
+
+  @override
+  Future<String?> read(String url) async => jar;
+
+  @override
+  Future<void> clear(String url) async => jar = null;
+}
+
+class _FixedAccountBloc extends AccountBloc {
+  _FixedAccountBloc(AccountType tracker) {
+    emit(AccountLoaded(
+      selectedAccountType: tracker,
+      profileImageUrl: null,
+      availableAccounts: const [],
+    ));
+  }
+}
+
 Future<void> _pump(
   WidgetTester tester, {
   Locale? locale,
   bool showSearch = false,
+  bool showMessages = false,
+  MalWebSession? malSession,
+  AccountBloc? accountBloc,
 }) {
   return tester.pumpWidget(BlocProvider(
-    create: (_) => AccountBloc(),
+    create: (_) => accountBloc ?? AccountBloc(),
     child: MaterialApp(
       locale: locale ?? const Locale('en'),
       localizationsDelegates: const [
@@ -25,7 +51,12 @@ Future<void> _pump(
       ],
       supportedLocales: S.delegate.supportedLocales,
       home: Scaffold(
-        body: AppBarHome(showSettings: true, showSearch: showSearch),
+        body: AppBarHome(
+          showSettings: true,
+          showSearch: showSearch,
+          showMessages: showMessages,
+          malSession: malSession,
+        ),
       ),
     ),
   ));
@@ -52,5 +83,36 @@ void main() {
       expect(find.byTooltip(tooltip), findsOneWidget, reason: tooltip);
     }
     await LanguageBloc.apply('en');
+  });
+
+  testWidgets('topbar action icons share 24dp size and show Messages only when MAL session is connected',
+      (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    await LanguageBloc.apply('en');
+    final bloc = _FixedAccountBloc(AccountType.myanimelist);
+    final cookies = _FakeCookies();
+    final session = MalWebSession(cookies: cookies, platformSupported: true);
+    await session.ensureLoaded();
+
+    await _pump(tester, showMessages: true, malSession: session, accountBloc: bloc);
+    await tester.pumpAndSettle();
+
+    // All topbar icons use consistent 24dp sizing (matching Profile's settings button).
+    final settingsIcon = tester.widget<Icon>(find.byIcon(Icons.settings_outlined));
+    final bookmarkIcon = tester.widget<Icon>(find.byIcon(Icons.bookmark_outline_rounded));
+    final calendarIcon = tester.widget<Icon>(find.byIcon(Icons.calendar_today_outlined));
+    expect(settingsIcon.size, 24);
+    expect(bookmarkIcon.size, 24);
+    expect(calendarIcon.size, 24);
+
+    // Disconnected session hides Messages button.
+    expect(find.byIcon(Icons.mail_outline_rounded), findsNothing);
+
+    // Connected MAL web session reveals Messages button with 24dp icon.
+    cookies.jar = 'MALSESSIONID=abc; is_logged_in=1';
+    expect(await session.captureFromWebView(username: 'test'), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.mail_outline_rounded), findsOneWidget);
+    expect(tester.widget<Icon>(find.byIcon(Icons.mail_outline_rounded)).size, 24);
   });
 }

@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/mal_web/notifications_screen.dart' show MalNotificationsScreen;
+import 'package:mywatchlist/services/auth/mal_web_session.dart' show MalWebSession;
 import 'package:mywatchlist/services/notifications/mal_hub.dart' show MalNotificationsHub;
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -28,6 +29,7 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
   final bool showSearch;
   final bool showBookmarks;
   final bool showCalendar;
+  final bool showMessages;
   final bool showSettings;
 
   /// Settings sit before the bell (My List) instead of at the end (home).
@@ -41,6 +43,7 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onBookmarksTap;
   final VoidCallback? onCalendarTap;
   final VoidCallback? onSettingsTap;
+  final MalWebSession? malSession;
 
   const AppBarHome({
     super.key,
@@ -51,6 +54,7 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
     this.showSearch = false,
     this.showBookmarks = true,
     this.showCalendar = true,
+    this.showMessages = false,
     this.showSettings = false,
     this.settingsBeforeNotifications = false,
     this.showNotifications = true,
@@ -60,6 +64,7 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
     this.onBookmarksTap,
     this.onCalendarTap,
     this.onSettingsTap,
+    this.malSession,
   });
 
   @override
@@ -110,7 +115,12 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
   }
 
   Widget _buildActionButtons(BuildContext context, ThemeData theme) {
-    if (!(showSearch || showBookmarks || showCalendar || showSettings || showNotifications)) {
+    if (!(showSearch ||
+        showBookmarks ||
+        showCalendar ||
+        showMessages ||
+        showSettings ||
+        showNotifications)) {
       return const SizedBox.shrink();
     }
     final s = S.current;
@@ -140,6 +150,14 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
             tooltip: s.Hw_Calendar,
             onTap: onCalendarTap ?? () => unawaited(AppRoutes.openCalendar(context)),
           ),
+        if (showMessages)
+          BlocSelector<AccountBloc, AccountState, AccountType>(
+            selector: (state) =>
+                state is AccountLoaded ? state.selectedAccountType : AccountType.none,
+            builder: (context, tracker) => tracker == AccountType.myanimelist
+                ? _MalMessagesButton(session: malSession)
+                : const SizedBox.shrink(),
+          ),
         if (showSettings && settingsBeforeNotifications) settings,
         if (showNotifications)
           BlocSelector<AccountBloc, AccountState, AccountType>(
@@ -157,6 +175,28 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
+class _MalMessagesButton extends StatelessWidget {
+  final MalWebSession? session;
+
+  const _MalMessagesButton({this.session});
+
+  @override
+  Widget build(BuildContext context) {
+    final active = session ?? MalWebSession.instance;
+    return ListenableBuilder(
+      listenable: active,
+      builder: (context, _) {
+        if (!active.isConnected) return const SizedBox.shrink();
+        return _BarButton(
+          icon: Icons.mail_outline_rounded,
+          tooltip: S.current.Pm_Title,
+          onTap: () => unawaited(AppRoutes.openMalMessages(context)),
+        );
+      },
+    );
+  }
+}
+
 class _AnilistBell extends StatelessWidget {
   const _AnilistBell();
 
@@ -166,10 +206,10 @@ class _AnilistBell extends StatelessWidget {
     return IconButtonTheme(
       data: IconButtonThemeData(
         style: IconButton.styleFrom(
-          iconSize: 20,
+          iconSize: 24,
           foregroundColor: theme.colorScheme.onSurface,
-          fixedSize: const Size(44, 40),
-          minimumSize: const Size(44, 40),
+          fixedSize: const Size(42, 44),
+          minimumSize: const Size(42, 44),
           padding: EdgeInsets.zero,
           visualDensity: VisualDensity.compact,
         ),
@@ -189,12 +229,12 @@ class _BarButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      icon: Icon(icon, size: 20),
+      icon: Icon(icon, size: 24),
       tooltip: tooltip,
       onPressed: onTap,
       color: Theme.of(context).colorScheme.onSurface,
       visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints.tightFor(width: 44, height: 40),
+      constraints: const BoxConstraints.tightFor(width: 42, height: 44),
       padding: EdgeInsets.zero,
     );
   }

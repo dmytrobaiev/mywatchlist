@@ -165,6 +165,7 @@ class _MalHomePageState extends State<MalHomePage> {
         transparent: !scrolled,
         backgroundColor: scrolled ? theme.appBarTheme.backgroundColor : Colors.transparent,
         showAvatar: false,
+        showMessages: true,
         showSettings: true,
       ),
       // Not empty: an empty list lets Flutter add its endDrawer button (☰) to the app bar.

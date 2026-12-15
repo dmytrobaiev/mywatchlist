@@ -306,7 +306,7 @@ class MalNotificationsBadge extends StatelessWidget {
 /// The home header's bell: opens the notifications screen, shows the unread count.
 /// Drop-in for the header's action row (same 40 x 40 compact button as its neighbours).
 class MalNotificationsBell extends StatelessWidget {
-  const MalNotificationsBell({super.key, this.onTap, this.iconSize = 20});
+  const MalNotificationsBell({super.key, this.onTap, this.iconSize = 24});
 
   final VoidCallback? onTap;
   final double iconSize;
@@ -319,7 +319,7 @@ class MalNotificationsBell extends StatelessWidget {
       onPressed: onTap ?? () => MalNotificationsScreen.open(context),
       color: Theme.of(context).colorScheme.onSurface,
       visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+      constraints: const BoxConstraints.tightFor(width: 42, height: 44),
       padding: EdgeInsets.zero,
     );
   }

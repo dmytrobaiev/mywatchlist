@@ -285,9 +285,9 @@ class PriorityPill extends StatelessWidget {
   }
 }
 
-/// "Rewatched ×2" / "Reread ×2" when the user went through the title again
-/// ([ListEntryView.timesRewatched] > 0). [short] draws only the replay icon and
-/// "×2" (grid covers), with the full text for screen readers.
+/// Compact replay badge ("↻ ×2") when the user went through the title again
+/// ([ListEntryView.timesRewatched] > 0), with the full "Rewatched ×2" /
+/// "Reread ×2" wording exposed to screen readers.
 class RewatchPill extends StatelessWidget {
   final ListEntryView entry;
   final bool short;
@@ -300,12 +300,12 @@ class RewatchPill extends StatelessWidget {
     final text = entry.isAnime ? S.current.Ltf_Rewatched(count) : S.current.Ltf_Reread(count);
     final role = AppColors.of(context).completed;
     final pill = EntryPill(
-      label: short ? '×$count' : text,
+      label: '×$count',
       icon: Icons.replay_rounded,
       background: role.container,
       foreground: role.onContainer,
     );
-    return short ? Semantics(label: text, excludeSemantics: true, child: pill) : pill;
+    return Semantics(label: text, excludeSemantics: true, child: pill);
   }
 }
 
