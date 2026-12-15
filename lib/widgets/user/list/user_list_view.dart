@@ -8,6 +8,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/widgets/user/list/mal_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/bulk/list_bulk.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
@@ -77,6 +78,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   final ValueNotifier<Set<int>> _busy = ValueNotifier(const {});
   final TextEditingController _search = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+  final RefreshLockController _refreshLock = RefreshLockController();
   Timer? _searchDebounce;
   bool _searching = false;
   bool _ready = false;
@@ -555,37 +557,44 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final view = NestedScrollView(
-      floatHeaderSlivers: true,
-      headerSliverBuilder: (context, innerBoxIsScrolled) => [
-        SliverAppBar(
-          automaticallyImplyLeading: false,
-          pinned: true,
-          floating: true,
-          forceElevated: innerBoxIsScrolled,
-          titleSpacing: 0,
-          toolbarHeight: widget.showToolbar ? kToolbarHeight + 8 : 0,
-          title: widget.showToolbar ? widget.titleBuilder(context, _categorySwitch()) : null,
-          // The home shell's sidebar is an end drawer: without a non-empty
-          // actions list Flutter adds its own ☰ next to the header's avatar.
-          actions: const [SizedBox.shrink()],
-          bottom: PreferredSize(
-            preferredSize: Size.fromHeight(46 + 48 + (_showsTime ? _timeLineHeight : 0)),
-            child: _ready
-                ? _header(theme)
-                : SizedBox(height: 94 + (_showsTime ? _timeLineHeight : 0)),
-          ),
+    final view = RefreshLockScope(
+      controller: _refreshLock,
+      child: NestedScrollView(
+        floatHeaderSlivers: true,
+        physics: RefreshLockScrollPhysics(
+          controller: _refreshLock,
+          parent: const ClampingScrollPhysics(),
         ),
-      ],
-      body: !_ready
-          ? const SizedBox.shrink()
-          : TabBarView(
-              key: ValueKey('tabs-$_category'),
-              controller: _tabs,
-              children: [
-                for (final status in _statuses) _tab(context, status),
-              ],
+        headerSliverBuilder: (context, innerBoxIsScrolled) => [
+          SliverAppBar(
+            automaticallyImplyLeading: false,
+            pinned: true,
+            floating: true,
+            forceElevated: innerBoxIsScrolled,
+            titleSpacing: 0,
+            toolbarHeight: widget.showToolbar ? kToolbarHeight + 8 : 0,
+            title: widget.showToolbar ? widget.titleBuilder(context, _categorySwitch()) : null,
+            // The home shell's sidebar is an end drawer: without a non-empty
+            // actions list Flutter adds its own ☰ next to the header's avatar.
+            actions: const [SizedBox.shrink()],
+            bottom: PreferredSize(
+              preferredSize: Size.fromHeight(46 + 48 + (_showsTime ? _timeLineHeight : 0)),
+              child: _ready
+                  ? _header(theme)
+                  : SizedBox(height: 94 + (_showsTime ? _timeLineHeight : 0)),
             ),
+          ),
+        ],
+        body: !_ready
+            ? const SizedBox.shrink()
+            : TabBarView(
+                key: ValueKey('tabs-$_category'),
+                controller: _tabs,
+                children: [
+                  for (final status in _statuses) _tab(context, status),
+                ],
+              ),
+      ),
     );
     if (!_canSelect) return view;
     return Stack(

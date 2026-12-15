@@ -388,10 +388,9 @@ class SearchService {
     SourceAnswer answer;
     if (official) {
       try {
-        final text = Uri.encodeComponent(query);
         final result = manga
-            ? await MalApi().searchMangaResult(text, limit: mediaPageSize)
-            : await MalApi().searchAnimeResult(text, limit: mediaPageSize);
+            ? await MalApi().searchMangaResult(query, limit: mediaPageSize)
+            : await MalApi().searchAnimeResult(query, limit: mediaPageSize);
         page.paged = result;
         answer = SourceAnswer(MediaSource.malApi, List.of(result.data), hasMore: result.hasNextPage);
       } catch (e) {
@@ -748,11 +747,10 @@ class SearchService {
   Future<List<Anime>> suggest(String category, String query, {int limit = 6}) async {
     final text = query.trim();
     if (text.length < 3) return const [];
-    final encoded = Uri.encodeComponent(text);
-    const fields = ['id', 'title', 'main_picture', 'media_type', 'mean', 'num_list_users'];
+    const fields = ['id', 'title', 'main_picture', 'media_type'];
     final result = category == SearchCategory.manga
-        ? await MalApi().searchMangaResult(encoded, limit: limit, fields: fields)
-        : await MalApi().searchAnimeResult(encoded, limit: limit, fields: fields);
+        ? await MalApi().searchMangaResult(text, limit: limit, fields: fields)
+        : await MalApi().searchAnimeResult(text, limit: limit, fields: fields);
     return result.data;
   }
 }

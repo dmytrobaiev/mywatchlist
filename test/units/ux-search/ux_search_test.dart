@@ -118,4 +118,58 @@ void main() {
     final title = tester.widget<Text>(find.text('Sousou no Frieren'));
     expect(title.style?.fontWeight, isNot(FontWeight.w600));
   });
+
+  testWidgets('search suggestions show only poster, title, and media type',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final suggestions = ValueNotifier(
+      SuggestionState(
+        query: 're:zero',
+        category: SearchCategory.anime,
+        items: [
+          Anime(
+            id: 31240,
+            title: 'Re:Zero kara Hajimeru Isekai Seikatsu',
+            imageUrl: '',
+            score: 8.24,
+            members: 2300000,
+            mediaType: 'tv',
+          ),
+          Anime(
+            id: 74697,
+            title: 'Re:Zero Light Novel',
+            imageUrl: '',
+            score: 8.75,
+            members: 95000,
+            mediaType: 'light_novel',
+          ),
+        ],
+      ),
+    );
+    addTearDown(suggestions.dispose);
+
+    await pumpInApp(
+      tester,
+      SearchHomeView(
+        history: SearchHistory.instance,
+        suggestions: suggestions,
+        onQuery: (_) {},
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Re:Zero kara Hajimeru Isekai Seikatsu'), findsOneWidget);
+    expect(find.text('TV'), findsOneWidget);
+    expect(find.text('Light Novel'), findsOneWidget);
+    expect(find.byType(SearchThumb), findsNWidgets(2));
+    // Score and member count must not appear on suggestions.
+    expect(find.byIcon(Icons.star_rounded), findsNothing);
+    expect(find.textContaining('8.24'), findsNothing);
+    expect(find.textContaining('2.3'), findsNothing);
+    expect(find.textContaining('95K'), findsNothing);
+  });
 }
