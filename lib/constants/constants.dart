@@ -3,6 +3,7 @@
 export 'package:mwl_commons/src/constants/constant.dart' show ContentType;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:intl/intl.dart';
@@ -653,37 +654,260 @@ Widget loadingText(BuildContext context) {
 
 Widget genresWidget(List<Genre> genres, String category, BuildContext context,
     {TextAlign textAlign = TextAlign.center}) {
+  if (genres.isEmpty) return const SizedBox.shrink();
   final scheme = Theme.of(context).colorScheme;
-  Widget genreTag(Genre e) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
-        child: PlainButton(
-          onPressed: () => onGenrePress(e, category, context),
-          padding: const EdgeInsets.symmetric(vertical: 0, horizontal: 5),
-          child: Text(
-            convertGenre(e, category).replaceAll("_", " "),
-            style: const TextStyle(fontSize: 12.0),
-          ),
+  Widget genreTag(Genre e) => TextButton(
+        onPressed: () => onGenrePress(e, category, context),
+        style: TextButton.styleFrom(
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          shape: const StadiumBorder(),
+        ),
+        child: Text(
+          convertGenre(e, category).replaceAll("_", " "),
+          style: const TextStyle(fontSize: 12.0),
         ),
       );
-  return Wrap(
-    alignment: WrapAlignment.center,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    children: [
-      for (var i = 0; i < genres.length; i++) ...[
-        if (i > 0)
-          SizedBox(
-            width: 10.0,
-            child: Center(
-              child: Text(
-                '·',
-                style: TextStyle(color: scheme.primary),
+  Widget dotSeparator() => IgnorePointer(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: SizedBox(
+            width: 3.0,
+            height: 3.0,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                shape: BoxShape.circle,
               ),
             ),
           ),
+        ),
+      );
+  return _GenreTagWrap(
+    textAlign: textAlign,
+    runSpacing: 2.0,
+    children: [
+      for (var i = 0; i < genres.length; i++) ...[
         genreTag(genres[i]),
+        if (i < genres.length - 1) dotSeparator(),
       ],
     ],
   );
+}
+
+class _GenreTagParentData extends ContainerBoxParentData<RenderBox> {
+  bool visible = true;
+}
+
+/// Wraps interleaved `[tag, dot, tag, dot, ..., tag]` children into aligned
+/// rows, placing dots strictly between adjacent tags on the same line and
+/// hiding line-break dots so no row ends with a dangling separator.
+class _GenreTagWrap extends MultiChildRenderObjectWidget {
+  final TextAlign textAlign;
+  final double runSpacing;
+
+  const _GenreTagWrap({
+    required this.textAlign,
+    required this.runSpacing,
+    required super.children,
+  });
+
+  @override
+  _RenderGenreTagWrap createRenderObject(BuildContext context) {
+    return _RenderGenreTagWrap(
+      textAlign: textAlign,
+      runSpacing: runSpacing,
+    );
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderGenreTagWrap renderObject,
+  ) {
+    renderObject
+      ..textAlign = textAlign
+      ..runSpacing = runSpacing;
+  }
+}
+
+class _RenderGenreTagWrap extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _GenreTagParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _GenreTagParentData> {
+  _RenderGenreTagWrap({
+    required TextAlign textAlign,
+    required double runSpacing,
+  })  : _textAlign = textAlign,
+        _runSpacing = runSpacing;
+
+  TextAlign _textAlign;
+  TextAlign get textAlign => _textAlign;
+  set textAlign(TextAlign value) {
+    if (_textAlign == value) return;
+    _textAlign = value;
+    markNeedsLayout();
+  }
+
+  double _runSpacing;
+  double get runSpacing => _runSpacing;
+  set runSpacing(double value) {
+    if (_runSpacing == value) return;
+    _runSpacing = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _GenreTagParentData) {
+      child.parentData = _GenreTagParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final children = <RenderBox>[];
+    var child = firstChild;
+    while (child != null) {
+      children.add(child);
+      child = childAfter(child);
+    }
+    if (children.isEmpty) {
+      size = constraints.smallest;
+      return;
+    }
+
+    final maxWidth = constraints.maxWidth;
+    final childConstraints = BoxConstraints(maxWidth: maxWidth);
+    for (final c in children) {
+      c.layout(childConstraints, parentUsesSize: true);
+      (c.parentData! as _GenreTagParentData)
+        ..visible = false
+        ..offset = Offset.zero;
+    }
+
+    final tagCount = (children.length + 1) ~/ 2;
+    final rows = <List<int>>[];
+    final rowWidths = <double>[];
+    var currentRow = <int>[];
+    var currentWidth = 0.0;
+
+    for (var i = 0; i < tagCount; i++) {
+      final tagW = children[i * 2].size.width;
+      if (currentRow.isEmpty) {
+        currentRow.add(i);
+        currentWidth = tagW;
+      } else {
+        final dotW = children[(i - 1) * 2 + 1].size.width;
+        if (currentWidth + dotW + tagW <= maxWidth) {
+          currentRow.add(i);
+          currentWidth += dotW + tagW;
+        } else {
+          rows.add(currentRow);
+          rowWidths.add(currentWidth);
+          currentRow = [i];
+          currentWidth = tagW;
+        }
+      }
+    }
+    if (currentRow.isNotEmpty) {
+      rows.add(currentRow);
+      rowWidths.add(currentWidth);
+    }
+
+    var widestRow = 0.0;
+    for (final w in rowWidths) {
+      if (w > widestRow) widestRow = w;
+    }
+    final containerWidth = constraints.constrainWidth(widestRow);
+
+    var y = 0.0;
+    for (var r = 0; r < rows.length; r++) {
+      final row = rows[r];
+      final rowW = rowWidths[r];
+      var rowH = 0.0;
+      for (var k = 0; k < row.length; k++) {
+        final tagIdx = row[k];
+        final tagH = children[tagIdx * 2].size.height;
+        if (tagH > rowH) rowH = tagH;
+        if (k < row.length - 1) {
+          final dotH = children[tagIdx * 2 + 1].size.height;
+          if (dotH > rowH) rowH = dotH;
+        }
+      }
+
+      double x;
+      switch (_textAlign) {
+        case TextAlign.center:
+          x = ((containerWidth - rowW) / 2).clamp(0.0, double.infinity);
+        case TextAlign.right:
+        case TextAlign.end:
+          x = (containerWidth - rowW).clamp(0.0, double.infinity);
+        case TextAlign.left:
+        case TextAlign.start:
+        case TextAlign.justify:
+          x = 0.0;
+      }
+
+      for (var k = 0; k < row.length; k++) {
+        final tagIdx = row[k];
+        final tag = children[tagIdx * 2];
+        final tagData = tag.parentData! as _GenreTagParentData;
+        tagData
+          ..visible = true
+          ..offset = Offset(x, y + (rowH - tag.size.height) / 2);
+        x += tag.size.width;
+
+        if (k < row.length - 1) {
+          final dot = children[tagIdx * 2 + 1];
+          final dotData = dot.parentData! as _GenreTagParentData;
+          dotData
+            ..visible = true
+            ..offset = Offset(x, y + (rowH - dot.size.height) / 2);
+          x += dot.size.width;
+        }
+      }
+
+      y += rowH;
+      if (r < rows.length - 1) y += _runSpacing;
+    }
+
+    size = constraints.constrain(Size(containerWidth, y));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    var child = firstChild;
+    while (child != null) {
+      final data = child.parentData! as _GenreTagParentData;
+      if (data.visible) {
+        context.paintChild(child, offset + data.offset);
+      }
+      child = data.nextSibling;
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    var child = lastChild;
+    while (child != null) {
+      final current = child;
+      final data = current.parentData! as _GenreTagParentData;
+      if (data.visible) {
+        final isHit = result.addWithPaintOffset(
+          offset: data.offset,
+          position: position,
+          hitTest: (BoxHitTestResult result, Offset transformed) {
+            return current.hitTest(result, position: transformed);
+          },
+        );
+        if (isHit) return true;
+      }
+      child = data.previousSibling;
+    }
+    return false;
+  }
 }
 
 String convertGenre(Genre g, [String category = "anime"]) {
