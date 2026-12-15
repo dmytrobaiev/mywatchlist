@@ -5,9 +5,18 @@ on:
     branches:
       - dev
   workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'APK build type'
+        required: true
+        default: 'release-arm64'
+        type: choice
+        options:
+          - release-arm64
+          - debug
 
 concurrency:
-  group: debug-apk-${{ github.ref }}
+  group: debug-apk-${{ github.ref }}-${{ inputs.build_type || 'debug' }}
   cancel-in-progress: true
 
 jobs:
@@ -39,24 +48,35 @@ jobs:
           MAL_CLIENT_SECRET: ${{ secrets.MAL_CLIENT_SECRET }}
           ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
           ANILIST_CLIENT_SECRET: ${{ secrets.ANILIST_CLIENT_SECRET }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          SIMKL_CLIENT_SECRET: ${{ secrets.SIMKL_CLIENT_SECRET }}
           ANIMESCHEDULE_ID: ${{ secrets.ANIMESCHEDULE_ID }}
           ANIMESCHEDULE_TOKEN: ${{ secrets.ANIMESCHEDULE_TOKEN }}
           APP_CONFIG_URL: ${{ secrets.APP_CONFIG_URL }}
           API_URL: ${{ secrets.API_URL }}
           API_SECRET: ${{ secrets.API_SECRET }}
+          ERROR_REPORT_URL: ${{ secrets.ERROR_REPORT_URL }}
+          BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
         run: |
           mkdir -p assets
+          VARIANT="debug"
+          if [ "$BUILD_TYPE" = "release-arm64" ]; then
+            VARIANT="github"
+          fi
           {
             echo "MAL_CLIENT_ID=$MAL_CLIENT_ID"
             echo "MAL_CLIENT_SECRET=$MAL_CLIENT_SECRET"
             echo "ANILIST_CLIENT_ID=$ANILIST_CLIENT_ID"
             echo "ANILIST_CLIENT_SECRET=$ANILIST_CLIENT_SECRET"
+            echo "SIMKL_CLIENT_ID=$SIMKL_CLIENT_ID"
+            echo "SIMKL_CLIENT_SECRET=$SIMKL_CLIENT_SECRET"
             echo "ANIMESCHEDULE_ID=$ANIMESCHEDULE_ID"
             echo "ANIMESCHEDULE_TOKEN=$ANIMESCHEDULE_TOKEN"
             echo "APP_CONFIG_URL=$APP_CONFIG_URL"
-            echo "BUILD_VARIANT=debug"
+            echo "BUILD_VARIANT=$VARIANT"
             echo "API_URL=$API_URL"
             echo "API_SECRET=$API_SECRET"
+            echo "ERROR_REPORT_URL=$ERROR_REPORT_URL"
           } > assets/.env
 
       - name: Get Flutter dependencies
@@ -65,10 +85,51 @@ jobs:
       - name: Generate localization files
         run: bash tools/l10n/build.sh
 
+      - name: Prepare Android release signing
+        if: ${{ inputs.build_type == 'release-arm64' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          STORE="$RUNNER_TEMP/release.jks"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$STORE"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set: signing with a throwaway key."
+            KEYSTORE_PASSWORD="mwl-throwaway"
+            KEY_PASSWORD="mwl-throwaway"
+            KEY_ALIAS="throwaway"
+            keytool -genkeypair -keystore "$STORE" -storetype PKCS12 -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=MyWatchList CI" \
+              -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD"
+          fi
+          {
+            echo "storeFile=$STORE"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
+
+      - name: Build Release arm64-v8a APK
+        if: ${{ inputs.build_type == 'release-arm64' }}
+        run: flutter build apk --release --target-platform android-arm64 --split-per-abi
+
+      - name: Upload Release arm64-v8a APK artifact
+        if: ${{ inputs.build_type == 'release-arm64' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-arm64-v8a-release-apk
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          retention-days: 14
+
       - name: Build Debug APK
+        if: ${{ inputs.build_type != 'release-arm64' }}
         run: flutter build apk --debug
 
       - name: Upload Debug APK artifact
+        if: ${{ inputs.build_type != 'release-arm64' }}
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-apk
