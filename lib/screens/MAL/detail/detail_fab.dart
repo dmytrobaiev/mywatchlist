@@ -19,11 +19,11 @@ IconData _statusFabIcon(String? status) => switch (status) {
 /// Edit button: spinner while loading, extended status button when [extended]
 /// is true (displaying status icon, status label, and optional star + score in
 /// master's style), transitioning smoothly into a circular compact status-icon
-/// button when scrolled ([extended] == false), or compact close button when the
-/// edit panel is open. Null when the details failed to load.
+/// button when scrolled ([extended] == false). Null when the details failed to
+/// load.
 Widget? buildDetailFab({
   required DetailData data,
-  required bool editOpen,
+  bool editOpen = false,
   required VoidCallback onPressed,
   bool extended = true,
 }) {
@@ -31,13 +31,6 @@ Widget? buildDetailFab({
   if (content == null) {
     if (data.state == DetailLoadState.failed) return null;
     return FloatingActionButton(onPressed: () {}, child: loadingCenter());
-  }
-  if (editOpen) {
-    return FloatingActionButton(
-      heroTag: 'compact-floating',
-      onPressed: onPressed,
-      child: const Icon(Icons.close),
-    );
   }
   final status = content.myListStatus?.status;
   final statusLabel = status == null ? null : combinedStatusMap[status];

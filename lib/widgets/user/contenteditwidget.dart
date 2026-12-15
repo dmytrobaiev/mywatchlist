@@ -23,6 +23,7 @@ import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
 import 'package:mywatchlist/widgets/user/edit/number_bar.dart' show editEaseOut;
 import 'package:mywatchlist/widgets/user/edit/private_note_field.dart';
+import 'package:mywatchlist/widgets/user/edit/quick_edit_sheet.dart';
 
 /// Kept for backwards compatibility with callers/tests referencing edit fields.
 enum EditField {
@@ -73,6 +74,12 @@ class ContentEditWidget extends StatefulWidget {
   final PrivateNotesStore? notesStore;
   final DateTime Function()? clock;
 
+  /// When provided (by [showQuickEditModalSheet]), the editor renders flush
+  /// inside a Material 3 [DraggableScrollableSheet] using this scroll
+  /// controller and [sheetControls] for 1:1 header/body drag & snap.
+  final ScrollController? scrollController;
+  final QuickEditSheetControls? sheetControls;
+
   const ContentEditWidget({
     super.key,
     required this.id,
@@ -86,6 +93,8 @@ class ContentEditWidget extends StatefulWidget {
     this.service,
     this.notesStore,
     this.clock,
+    this.scrollController,
+    this.sheetControls,
   });
 
   @override
@@ -134,6 +143,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   late String _extrasKey;
 
   bool get _isAnime => widget.category.toLowerCase() == 'anime';
+  bool get _isDraggableSheet => widget.scrollController != null;
   ListEntryService get _service =>
       widget.service ?? const MalListEntryService();
   DateTime get _now => (widget.clock ?? DateTime.now)();
@@ -647,6 +657,9 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   @override
   Widget build(BuildContext context) {
     _syncClaim();
+    if (_isDraggableSheet) {
+      return _body();
+    }
     final scheme = Theme.of(context).colorScheme;
     final sectionBelow =
         _extras.hasSection(_extrasKey) && !_extras.isHosted(_extrasKey);
@@ -669,42 +682,74 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     );
   }
 
+  Widget _wrapNonReadyDraggable(Widget child) {
+    if (!_isDraggableSheet) return child;
+    final controls = widget.sheetControls;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onVerticalDragStart:
+              controls == null ? null : (_) => controls.onHeaderDragStart(),
+          onVerticalDragUpdate: controls?.onHeaderDragUpdate,
+          onVerticalDragEnd: controls?.onHeaderDragEnd,
+          child: _handle(),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            controller: widget.scrollController,
+            child: child,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _body() {
     switch (_phase) {
       case _Phase.loading:
-        return EditSkeleton(
-          key: const ValueKey('edit-loading'),
-          onCancel: _cancel,
+        return _wrapNonReadyDraggable(
+          EditSkeleton(
+            key: const ValueKey('edit-loading'),
+            onCancel: _cancel,
+          ),
         );
       case _Phase.notEditable:
-        return EditMessageView(
-          key: const ValueKey('edit-not-editable'),
-          icon: Icons.switch_account_outlined,
-          message: S.current.Edit_Mal_Only,
-          actionLabel: S.current.Settings_Accounts_Manage,
-          onAction: () async {
-            await AppRoutes.openManageAccounts(context);
-            if (mounted) unawaited(_load().catchError((Object _) {}));
-          },
+        return _wrapNonReadyDraggable(
+          EditMessageView(
+            key: const ValueKey('edit-not-editable'),
+            icon: Icons.switch_account_outlined,
+            message: S.current.Edit_Mal_Only,
+            actionLabel: S.current.Settings_Accounts_Manage,
+            onAction: () async {
+              await AppRoutes.openManageAccounts(context);
+              if (mounted) unawaited(_load().catchError((Object _) {}));
+            },
+          ),
         );
       case _Phase.sessionExpired:
-        return EditMessageView(
-          key: const ValueKey('edit-session-expired'),
-          icon: Icons.lock_clock_outlined,
-          message: S.current.Edit_Session_Expired,
-          actionLabel: S.current.Shell_Sign_In_Again,
-          onAction: () async {
-            await AppRoutes.signInAgain(context, AccountType.myanimelist);
-            if (mounted) unawaited(_load().catchError((Object _) {}));
-          },
-          onRetry: _load,
+        return _wrapNonReadyDraggable(
+          EditMessageView(
+            key: const ValueKey('edit-session-expired'),
+            icon: Icons.lock_clock_outlined,
+            message: S.current.Edit_Session_Expired,
+            actionLabel: S.current.Shell_Sign_In_Again,
+            onAction: () async {
+              await AppRoutes.signInAgain(context, AccountType.myanimelist);
+              if (mounted) unawaited(_load().catchError((Object _) {}));
+            },
+            onRetry: _load,
+          ),
         );
       case _Phase.failed:
-        return EditMessageView(
-          key: const ValueKey('edit-failed'),
-          icon: Icons.cloud_off_outlined,
-          message: S.current.Edit_Load_Failed,
-          onRetry: _load,
+        return _wrapNonReadyDraggable(
+          EditMessageView(
+            key: const ValueKey('edit-failed'),
+            icon: Icons.cloud_off_outlined,
+            message: S.current.Edit_Load_Failed,
+            onRetry: _load,
+          ),
         );
       case _Phase.ready:
         final content = _content!;
@@ -714,6 +759,12 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   }
 
   Widget _editor(EditableContent content, ListEntry draft) {
+    if (_isDraggableSheet) {
+      return KeyedSubtree(
+        key: const ValueKey('edit-form'),
+        child: _editorColumn(content, draft),
+      );
+    }
     return EditSwipeArea(
       key: const ValueKey('edit-form'),
       expanded: _advanced,
@@ -768,6 +819,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
             style: FilledButton.styleFrom(
               backgroundColor: saveBg,
               foregroundColor: saveFg,
+              disabledBackgroundColor: _saving ? saveBg : null,
+              disabledForegroundColor: _saving ? saveFg : null,
               shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
               minimumSize: const Size(76, 40),
@@ -808,7 +861,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                 key: const ValueKey('edit-status-row'),
                 status: draft.status,
                 isAnime: _isAnime,
-                busy: busy,
+                enabled: !busy,
                 onChanged: _changeStatus,
               ),
               const SizedBox(height: 14),
@@ -821,15 +874,57 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
             ],
           ),
         ),
-        SmoothCollapse(
-          expanded: _advanced,
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeInOutCubic,
-          child: _advancedEditor(draft, busy),
-        ),
+        if (_isDraggableSheet)
+          _advancedEditor(draft, busy)
+        else
+          SmoothCollapse(
+            expanded: _advanced,
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeInOutCubic,
+            child: _advancedEditor(draft, busy),
+          ),
         _bottomBar(),
+        if (_isDraggableSheet)
+          SizedBox(height: MediaQuery.paddingOf(context).bottom),
       ],
     );
+
+    if (_isDraggableSheet) {
+      final controls = widget.sheetControls;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onVerticalDragStart:
+                controls == null ? null : (_) => controls.onHeaderDragStart(),
+            onVerticalDragUpdate: controls?.onHeaderDragUpdate,
+            onVerticalDragEnd: controls?.onHeaderDragEnd,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _handle(),
+                _headerBar(),
+                Divider(
+                  height: 1,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .outlineVariant
+                      .withValues(alpha: 0.35),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              controller: widget.scrollController,
+              child: bodyContent,
+            ),
+          ),
+        ],
+      );
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -868,33 +963,43 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   Widget _handle() {
     final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      label: _advanced
-          ? S.current.Edit_Fewer_Options
-          : S.current.Edit_More_Options,
-      child: GestureDetector(
-        key: const ValueKey('edit-handle'),
-        behavior: HitTestBehavior.opaque,
-        onTap: _toggleAdvanced,
-        child: SizedBox(
-          height: 22,
-          child: Center(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              width: _advanced ? 48 : 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: scheme.onSurfaceVariant
-                    .withValues(alpha: _advanced ? 0.5 : 0.38),
-                borderRadius: BorderRadius.circular(2),
+    final controls = widget.sheetControls;
+
+    Widget pill(bool expanded) => Semantics(
+          button: true,
+          label: expanded
+              ? S.current.Edit_Fewer_Options
+              : S.current.Edit_More_Options,
+          child: GestureDetector(
+            key: const ValueKey('edit-handle'),
+            behavior: HitTestBehavior.opaque,
+            onTap: controls != null ? controls.toggleSnap : _toggleAdvanced,
+            child: SizedBox(
+              height: 22,
+              child: Center(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  width: expanded ? 48 : 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurfaceVariant
+                        .withValues(alpha: expanded ? 0.5 : 0.38),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
-    );
+        );
+
+    if (controls != null) {
+      return ValueListenableBuilder<bool>(
+        valueListenable: controls.isExpanded,
+        builder: (_, expanded, __) => pill(expanded),
+      );
+    }
+    return pill(_advanced);
   }
 
   Widget _deleteButton() {
@@ -942,7 +1047,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           suffix: total > 0 ? '/$total' : '/?',
           max: total > 0 ? total : null,
           semanticLabel: S.current.Edit_Episodes_Seen,
-          busy: busy,
+          enabled: !busy,
           onLiveChanged: _liveProgress,
           onChanged: _changeProgress,
         ),
@@ -964,7 +1069,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           suffix: chaptersTotal > 0 ? '/$chaptersTotal' : '/?',
           max: chaptersTotal > 0 ? chaptersTotal : null,
           semanticLabel: S.current.Edit_Chapters_Read,
-          busy: busy,
+          enabled: !busy,
           onLiveChanged: _liveProgress,
           onChanged: _changeProgress,
         ),
@@ -977,7 +1082,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           suffix: volumesTotal > 0 ? '/$volumesTotal' : '/?',
           max: volumesTotal > 0 ? volumesTotal : null,
           semanticLabel: S.current.Edit_Volumes_Read,
-          busy: busy,
+          enabled: !busy,
           onLiveChanged: _liveVolumes,
           onChanged: _changeVolumes,
         ),
@@ -1001,7 +1106,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           max: 10,
           suffix: '/10',
           semanticLabel: S.current.Score,
-          busy: busy,
+          enabled: !busy,
           onLiveChanged: (v) => _changeScore(v, fromTyping: true),
           onChanged: (v) => _changeScore(v),
         ),
@@ -1072,57 +1177,49 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Reference-style pill toggle row ("Show sub-issues" style).
-        Material(
-          color: fill,
-          shape: StadiumBorder(side: border),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: busy
-                ? null
-                : () => _updateDraft(
-                      draft.copyWith(isRepeating: !draft.isRepeating),
-                      syncControllers: false,
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: busy
+              ? null
+              : () => _updateDraft(
+                    draft.copyWith(isRepeating: !draft.isRepeating),
+                    syncControllers: false,
+                  ),
+          child: SizedBox(
+            height: 44,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _isAnime
+                        ? S.current.Edit_Rewatching
+                        : S.current.Edit_Rereading,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
                     ),
-            child: SizedBox(
-              height: 54,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 12, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _isAnime
-                            ? S.current.Edit_Rewatching
-                            : S.current.Edit_Rereading,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    Switch(
-                      value: draft.isRepeating,
-                      activeThumbColor: Colors.white,
-                      activeTrackColor: scheme.primary,
-                      inactiveThumbColor: Colors.white,
-                      inactiveTrackColor:
-                          scheme.onSurfaceVariant.withValues(alpha: 0.28),
-                      trackOutlineColor:
-                          const WidgetStatePropertyAll(Colors.transparent),
-                      onChanged: busy
-                          ? null
-                          : (v) => _updateDraft(
-                                draft.copyWith(isRepeating: v),
-                                syncControllers: false,
-                              ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                Switch(
+                  value: draft.isRepeating,
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: scheme.primary,
+                  inactiveThumbColor: Colors.white,
+                  inactiveTrackColor:
+                      scheme.onSurfaceVariant.withValues(alpha: 0.28),
+                  trackOutlineColor:
+                      const WidgetStatePropertyAll(Colors.transparent),
+                  onChanged: busy
+                      ? null
+                      : (v) => _updateDraft(
+                            draft.copyWith(isRepeating: v),
+                            syncControllers: false,
+                          ),
+                ),
+              ],
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         FieldCaption(
           _isAnime
               ? S.current.Edit_Times_Rewatched
@@ -1134,12 +1231,17 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           controller: _repeatController,
           min: 0,
           suffix: 'Times',
-          busy: busy,
+          enabled: !busy,
           onLiveChanged: (v) => _changeTimesRepeated(v, fromTyping: true),
           onChanged: (v) => _changeTimesRepeated(v),
         ),
         const SizedBox(height: 14),
-        // Reference-style single-row dropdown pill ("Maximum title length   1 line ↕").
+        FieldCaption(
+          _isAnime
+              ? S.current.Edit_Rewatch_Value
+              : S.current.Edit_Reread_Value,
+        ),
+        const SizedBox(height: 4),
         Material(
           color: fill,
           shape: StadiumBorder(side: border),
@@ -1197,30 +1299,25 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                 ),
             ],
             child: SizedBox(
-              height: 54,
+              height: 48,
               child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 16, 0),
+                padding: const EdgeInsetsDirectional.fromSTEB(18, 0, 14, 0),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
-                        _isAnime
-                            ? S.current.Edit_Rewatch_Value
-                            : S.current.Edit_Reread_Value,
+                        repeatValueLabel(currentValue),
                         style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w500,
+                          color: currentValue == 0
+                              ? scheme.onSurfaceVariant
+                              : scheme.onSurface,
+                          fontWeight: currentValue == 0
+                              ? FontWeight.w400
+                              : FontWeight.w500,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Text(
-                      repeatValueLabel(currentValue),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 8),
                     Icon(
                       Icons.unfold_more_rounded,
                       size: 18,
@@ -1247,7 +1344,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                 key: const ValueKey('edit-start-date'),
                 label: S.current.Start_Date,
                 date: draft.startDate,
-                busy: busy,
+                enabled: !busy,
                 onPicked: (d) => _updateDraft(
                   draft.copyWith(startDate: formatApiDate(d)),
                   syncControllers: false,
@@ -1264,7 +1361,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                 key: const ValueKey('edit-finish-date'),
                 label: S.current.Finish_Date,
                 date: draft.finishDate,
-                busy: busy,
+                enabled: !busy,
                 onPicked: (d) => _updateDraft(
                   draft.copyWith(finishDate: formatApiDate(d)),
                   syncControllers: false,
@@ -1354,7 +1451,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           text: tagsToText(draft.tags),
           emptyText: S.current.Edit_Tags_Empty,
           icon: Icons.sell_outlined,
-          busy: busy,
+          enabled: !busy,
           onTap: _editTags,
         ),
         if (_updatedAt case final updated?)

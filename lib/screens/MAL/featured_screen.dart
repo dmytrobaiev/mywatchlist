@@ -502,15 +502,32 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
           if (element.localName == 'img') {
             final src = element.attributes['src'];
             if (src != null && src.isNotEmpty) {
+              final imgWidth = MediaQuery.sizeOf(context).width - 30;
+              final heroTag = 'featured-img-${widget.id}-$src';
+              final placeholder = AppImage.provider(
+                src,
+                logicalWidth: imgWidth,
+                devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+                fit: BoxFit.fitWidth,
+              );
               return GestureDetector(
-                onTap: () => zoomInImage(context, src),
+                onTap: () => zoomInImage(
+                  context,
+                  src,
+                  true,
+                  heroTag,
+                  placeholder,
+                ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: AppImage(
-                    url: src,
-                    width: MediaQuery.sizeOf(context).width - 30,
-                    fit: BoxFit.fitWidth,
-                    errorWidget: (_) => const SizedBox.shrink(),
+                  child: Hero(
+                    tag: heroTag,
+                    child: AppImage(
+                      url: src,
+                      width: imgWidth,
+                      fit: BoxFit.fitWidth,
+                      errorWidget: (_) => const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               );

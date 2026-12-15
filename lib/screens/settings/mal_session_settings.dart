@@ -112,7 +112,7 @@ class _MalSessionSettingsPageState extends State<MalSessionSettingsPage> {
           SettingsActionTile(
             icon: Icons.login,
             title: s.Ms_Connect,
-            onTap: () => MalAuthV2().handleSignIn(context: context),
+            onTap: () => MalAuthV2().handleSignIn(context: context, webSession: true),
           ),
         if (state == MalWebSessionState.connected)
           SettingsActionTile(

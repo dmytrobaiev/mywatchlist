@@ -33,6 +33,7 @@ Future<void> showAccountSwitcherSheet(BuildContext context, {VoidCallback? onSwi
             ),
             Expanded(
               child: AccountsPanel(
+                malSessionEntry: true,
                 onSwitched: (_) {
                   onSwitched?.call();
                   Navigator.of(sheetContext).maybePop();

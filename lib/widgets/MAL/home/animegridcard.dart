@@ -18,6 +18,7 @@ import 'package:mywatchlist/widgets/common/dub_icon.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/common/score_reveal.dart';
 import 'package:mywatchlist/widgets/user/contenteditwidget.dart';
+import 'package:mywatchlist/widgets/user/edit/quick_edit_sheet.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart'
     show listStatusIcon, requestAiringSchedule;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
@@ -1248,30 +1249,19 @@ Future<void> showContentEditSheet(
     if (entry != null) cache.put(node.id, entry, category: category);
   }
 
-  return showModalBottomSheet<void>(
+  return showQuickEditModalSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: false,
-    builder: (sheetContext) => Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-      ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.85,
-        ),
-        child: ContentEditWidget(
-          onDismiss: () => Navigator.of(sheetContext).maybePop(),
-          id: node.id,
-          category: category,
-          onListStatusChange: remember,
-          onDelete: () {
-            cache.remove(node.id, category: category);
-            onDelete?.call();
-          },
-        ),
-      ),
+    builder: (sheetContext, scrollController, controls) => ContentEditWidget(
+      onDismiss: controls.dismiss,
+      scrollController: scrollController,
+      sheetControls: controls,
+      id: node.id,
+      category: category,
+      onListStatusChange: remember,
+      onDelete: () {
+        cache.remove(node.id, category: category);
+        onDelete?.call();
+      },
     ),
   );
 }

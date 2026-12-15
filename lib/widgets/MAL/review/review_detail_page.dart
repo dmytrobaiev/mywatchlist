@@ -71,34 +71,61 @@ class ReviewDetailPage extends StatelessWidget {
                   children: [
                     ReviewScoreBadge(score: review.score, size: 28),
                     const SizedBox(height: 8),
-                    for (final tag in review.tags ?? const <String>[])
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 3),
-                        child: Text(
-                          tag,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
+                    ...() {
+                      String? preliminaryTag;
+                      var hasSpoilerTag = false;
+                      final displayTags = <String>[];
+                      for (final raw in review.tags ?? const <String>[]) {
+                        final trimmed = raw.trim();
+                        final lower = trimmed.toLowerCase();
+                        if (lower.startsWith('preliminary')) {
+                          preliminaryTag ??= trimmed;
+                        } else if (lower.startsWith('spoiler')) {
+                          hasSpoilerTag = true;
+                        } else if (trimmed.isNotEmpty) {
+                          displayTags.add(trimmed);
+                        }
+                      }
+                      final isPreliminary =
+                          review.isPreliminary == true || preliminaryTag != null;
+                      final isSpoiler = review.isSpoiler == true || hasSpoilerTag;
+                      final preliminaryText = (preliminaryTag != null &&
+                              preliminaryTag.toLowerCase() != 'preliminary')
+                          ? preliminaryTag
+                          : S.current.Social_Review_Preliminary;
+                      return <Widget>[
+                        for (final tag in displayTags)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 3),
+                            child: Text(
+                              tag,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant
+                                    .withValues(alpha: 0.75),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        if (review.isPreliminary == true)
-                          ReviewTag(
-                            text: S.current.Social_Review_Preliminary,
-                            color: theme.colorScheme.primary,
-                            large: true,
+                        if (isPreliminary || isSpoiler)
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              if (isPreliminary)
+                                ReviewTag(
+                                  text: preliminaryText,
+                                  color: theme.colorScheme.primary,
+                                  large: true,
+                                ),
+                              if (isSpoiler)
+                                ReviewTag(
+                                  text: S.current.Social_Review_Spoiler,
+                                  color: theme.colorScheme.error,
+                                  large: true,
+                                ),
+                            ],
                           ),
-                        if (review.isSpoiler == true)
-                          ReviewTag(
-                            text: S.current.Social_Review_Spoiler,
-                            color: theme.colorScheme.error,
-                            large: true,
-                          ),
-                      ],
-                    ),
+                      ];
+                    }(),
                   ],
                 ),
               ),

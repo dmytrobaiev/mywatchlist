@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
+import 'package:mywatchlist/screens/seasonal/seasonal_data.dart' show entryFromAnime;
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
-import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
+import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart' show showContentEditSheet;
 import 'package:mywatchlist/widgets/graph/related_groups.dart';
+import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
+import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 
 const Set<String> _mangaMediaTypes = {
   'manga',
@@ -123,18 +128,39 @@ class _RelatedGrid extends StatelessWidget {
       itemBuilder: (context, index) {
         final node = nodes[index];
         final itemCategory = relatedCategoryOf(node, category);
-        return AnimeGridCard(
+        final actions = EntryActions(
+          onOpen: (_) => AppRoutes.push(
+            context,
+            ContentDetailedScreen(node: node, category: itemCategory),
+          ),
+          onEdit: (_) => showContentEditSheet(context, itemCategory, node),
+          onStep: null,
+          canStep: (_) => false,
+          busy: _relatedNoBusy,
+        );
+        final style = EntryCardStyle.fromPreferences(
+          Preferences.general,
+          showStatus: true,
+          showDashWhenNoScore: true,
+        );
+        return ValueListenableBuilder<CachedListStatus?>(
           key: ValueKey('$itemCategory:${node.id}'),
-          node: node,
-          category: itemCategory,
-          aspectRatio: 2 / 3,
-          showCardBar: true,
-          showMemberCount: true,
-          displaySubType: DisplaySubType.compact,
-          onTap: () => AppRoutes.push(context,
-              ContentDetailedScreen(node: node, category: itemCategory)),
+          valueListenable:
+              ListStatusCache.instance.watch(node.id, category: itemCategory),
+          builder: (context, _, __) {
+            final entry = entryFromAnime(node, category: itemCategory);
+            return EntryGridCard(
+              entry: entry,
+              subType: DisplaySubType.compact,
+              actions: actions,
+              style: style,
+              now: DateTime.now(),
+            );
+          },
         );
       },
     );
   }
 }
+
+final ValueNotifier<Set<int>> _relatedNoBusy = ValueNotifier(const {});

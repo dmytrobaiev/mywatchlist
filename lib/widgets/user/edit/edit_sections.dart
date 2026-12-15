@@ -93,6 +93,7 @@ class DateField extends StatelessWidget {
   final String label;
   final String? date;
   final bool busy;
+  final bool enabled;
   final ValueChanged<DateTime> onPicked;
   final VoidCallback? onCleared;
 
@@ -103,6 +104,7 @@ class DateField extends StatelessWidget {
     required this.onPicked,
     this.onCleared,
     this.busy = false,
+    this.enabled = true,
   });
 
   /// Full dates in `d-MMM-yyyy` (e.g. `4-Oct-2026`); partial ones (`2024-03`) untouched.
@@ -123,7 +125,8 @@ class DateField extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final empty = date == null;
-    final canClearInline = !empty && onCleared != null && !busy;
+    final interactive = enabled && !busy;
+    final canClearInline = !empty && onCleared != null && interactive;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -133,7 +136,7 @@ class DateField extends StatelessWidget {
           shape: StadiumBorder(side: editControlBorder(scheme)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: busy ? null : () => _pick(context),
+            onTap: interactive ? () => _pick(context) : null,
             child: SizedBox(
               height: 48,
               child: Padding(
@@ -341,6 +344,7 @@ class TextPreviewTile extends StatelessWidget {
   final String emptyText;
   final IconData icon;
   final bool busy;
+  final bool enabled;
   final VoidCallback onTap;
 
   const TextPreviewTile({
@@ -351,6 +355,7 @@ class TextPreviewTile extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.busy = false,
+    this.enabled = true,
   });
 
   @override
@@ -370,7 +375,7 @@ class TextPreviewTile extends StatelessWidget {
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: busy ? null : onTap,
+            onTap: (enabled && !busy) ? onTap : null,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               child: Row(

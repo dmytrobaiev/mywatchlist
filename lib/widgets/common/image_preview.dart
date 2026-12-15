@@ -581,6 +581,8 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
     final config = createLocalImageConfiguration(context);
 
     // Resolve warm thumbnail first so aspect ratio is known synchronously on frame 1.
+    // Never trigger setState mid-flight (!routeSettled), which would rebuild/reparent
+    // the Hero destination while the overlay shuttle is still animating (causing ghosting).
     final placeholder = widget.placeholderProvider;
     if (placeholder != null && _placeholderStream == null) {
       final stream = placeholder.resolve(config);
@@ -591,7 +593,7 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
           final h = info.image.height;
           if (w > 0 && h > 0) {
             final ratio = w / h;
-            if (sync) {
+            if (sync || !_routeSettled) {
               _aspectRatio ??= ratio;
             } else if (mounted && _aspectRatio == null) {
               setState(() => _aspectRatio = ratio);
@@ -618,11 +620,12 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
           _fullReady = true;
           _resolvedFullSync = true;
           if (ratio != null) _aspectRatio = ratio;
-        } else if (mounted) {
-          setState(() {
-            _fullReady = true;
-            if (ratio != null) _aspectRatio = ratio;
-          });
+        } else {
+          _fullReady = true;
+          if (ratio != null) _aspectRatio = ratio;
+          if (mounted && _routeSettled) {
+            setState(() {});
+          }
         }
       },
       onError: (_, __) {},
@@ -659,9 +662,6 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
     );
     if (widget.heroTag != null) {
       image = Hero(tag: widget.heroTag!, child: image);
-    }
-    if (_aspectRatio != null && _aspectRatio! > 0) {
-      image = AspectRatio(aspectRatio: _aspectRatio!, child: image);
     }
     return Center(
       child: FractionallySizedBox(
