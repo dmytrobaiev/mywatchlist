@@ -609,7 +609,7 @@ class _PosterHeroCoverState extends State<_PosterHeroCover> {
   void _openPreview(BuildContext context) {
     final url = widget.url;
     if (url == null || url.isEmpty) return;
-    final hidden = widget.blurred && !_adultAllowed(context);
+    final hidden = widget.blurred && !_CardImage._adultAllowedNow(context);
     if (hidden) {
       zoomInImage(context, url);
       return;
@@ -629,7 +629,7 @@ class _PosterHeroCoverState extends State<_PosterHeroCover> {
   @override
   Widget build(BuildContext context) {
     final url = widget.url;
-    final hidden = widget.blurred && !_adultAllowed(context);
+    final hidden = widget.blurred && !_CardImage._adultAllowed(context);
     Widget image = _CardImage(
       url: url,
       radius: widget.radius,
@@ -730,6 +730,14 @@ class _CardImage extends StatelessWidget {
   static bool _adultAllowed(BuildContext context) {
     try {
       return context.select((PreferencesBloc b) => b.state.general.nsfw);
+    } on ProviderNotFoundException {
+      return Preferences.general.nsfw;
+    }
+  }
+
+  static bool _adultAllowedNow(BuildContext context) {
+    try {
+      return context.read<PreferencesBloc>().state.general.nsfw;
     } on ProviderNotFoundException {
       return Preferences.general.nsfw;
     }
