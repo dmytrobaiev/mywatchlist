@@ -31,7 +31,7 @@ class DetailCoverCard extends StatelessWidget {
     final urls = data.galleryUrls;
     final radius = BorderRadius.circular(10);
     final effectiveHeroTag =
-        data.heroTag ?? 'detail-cover-${data.category}-${data.id}-${identityHashCode(this)}';
+        data.heroTag ?? 'detail-cover-${data.category}-${data.id}';
     final card = SizedBox(
       height: height,
       child: Stack(

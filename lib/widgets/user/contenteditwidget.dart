@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/constants/constants.dart'
@@ -141,6 +142,24 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   /// Whether this sheet shows the "Other trackers" section itself.
   bool _claimed = false;
   late String _extrasKey;
+
+  double _measuredHeaderH = 0;
+  double _measuredCoreH = 0;
+  double _measuredBodyH = 0;
+  double _measuredFooterH = 0;
+
+  void _notifySheetHeights() {
+    final controls = widget.sheetControls;
+    if (controls == null || _measuredHeaderH <= 0 || _measuredCoreH <= 0) {
+      return;
+    }
+    final expandedBody =
+        _measuredBodyH > _measuredCoreH ? _measuredBodyH : _measuredCoreH;
+    controls.reportHeights(
+      collapsedHeight: _measuredHeaderH + _measuredCoreH + _measuredFooterH,
+      expandedHeight: _measuredHeaderH + expandedBody + _measuredFooterH,
+    );
+  }
 
   bool get _isAnime => widget.category.toLowerCase() == 'anime';
   bool get _isDraggableSheet => widget.scrollController != null;
@@ -839,92 +858,139 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   Widget _editorColumn(EditableContent content, ListEntry draft) {
     final busy = _saving || _deleting;
-    final bodyContent = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FieldCaption(
-                S.current.Status,
-                action: StatusBadge(
-                  status: draft.status,
-                  isRepeating: draft.isRepeating && draft.status == 'completed',
-                  isAnime: _isAnime,
-                ),
-              ),
-              const SizedBox(height: 6),
-              StatusIconRow(
-                key: const ValueKey('edit-status-row'),
-                status: draft.status,
-                isAnime: _isAnime,
-                enabled: !busy,
-                onChanged: _changeStatus,
-              ),
-              const SizedBox(height: 14),
-              if (_isAnime)
-                _animeProgress(content, draft, busy)
-              else
-                _mangaProgress(content, draft, busy),
-              const SizedBox(height: 14),
-              _scoreField(draft, busy),
-            ],
+    final coreFields = Padding(
+      padding: EdgeInsets.fromLTRB(16, 10, 16, _isDraggableSheet ? 14 : 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FieldCaption(
+            S.current.Status,
+            action: StatusBadge(
+              status: draft.status,
+              isRepeating: draft.isRepeating && draft.status == 'completed',
+              isAnime: _isAnime,
+            ),
           ),
-        ),
-        if (_isDraggableSheet)
-          _advancedEditor(draft, busy)
-        else
-          SmoothCollapse(
-            expanded: _advanced,
-            duration: const Duration(milliseconds: 240),
-            curve: Curves.easeInOutCubic,
-            child: _advancedEditor(draft, busy),
+          const SizedBox(height: 6),
+          StatusIconRow(
+            key: const ValueKey('edit-status-row'),
+            status: draft.status,
+            isAnime: _isAnime,
+            enabled: !busy,
+            onChanged: _changeStatus,
           ),
-        _bottomBar(),
-        if (_isDraggableSheet)
-          SizedBox(height: MediaQuery.paddingOf(context).bottom),
-      ],
+          const SizedBox(height: 14),
+          if (_isAnime)
+            _animeProgress(content, draft, busy)
+          else
+            _mangaProgress(content, draft, busy),
+          const SizedBox(height: 14),
+          _scoreField(draft, busy),
+        ],
+      ),
     );
 
     if (_isDraggableSheet) {
       final controls = widget.sheetControls;
+      final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+      final bottomInset = MediaQuery.paddingOf(context).bottom;
+      final dividerColor = Theme.of(context)
+          .colorScheme
+          .outlineVariant
+          .withValues(alpha: 0.35);
+
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onVerticalDragStart:
-                controls == null ? null : (_) => controls.onHeaderDragStart(),
-            onVerticalDragUpdate: controls?.onHeaderDragUpdate,
-            onVerticalDragEnd: controls?.onHeaderDragEnd,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _handle(),
-                _headerBar(),
-                Divider(
-                  height: 1,
-                  color: Theme.of(context)
-                      .colorScheme
-                      .outlineVariant
-                      .withValues(alpha: 0.35),
-                ),
-              ],
+          _MeasureSize(
+            onChange: (size) {
+              _measuredHeaderH = size.height;
+              _notifySheetHeights();
+            },
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onVerticalDragStart:
+                  controls == null ? null : (_) => controls.onHeaderDragStart(),
+              onVerticalDragUpdate: controls?.onHeaderDragUpdate,
+              onVerticalDragEnd: controls?.onHeaderDragEnd,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _handle(),
+                  _headerBar(),
+                  Divider(height: 1, color: dividerColor),
+                ],
+              ),
             ),
           ),
           Expanded(
             child: SingleChildScrollView(
               controller: widget.scrollController,
-              child: bodyContent,
+              child: _MeasureSize(
+                onChange: (size) {
+                  _measuredBodyH = size.height;
+                  _notifySheetHeights();
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _MeasureSize(
+                      onChange: (size) {
+                        _measuredCoreH = size.height;
+                        _notifySheetHeights();
+                      },
+                      child: coreFields,
+                    ),
+                    _advancedEditor(draft, busy),
+                  ],
+                ),
+              ),
             ),
           ),
+          if (!keyboardOpen)
+            _MeasureSize(
+              onChange: (size) {
+                _measuredFooterH = size.height;
+                _notifySheetHeights();
+              },
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onVerticalDragStart: controls == null
+                    ? null
+                    : (_) => controls.onHeaderDragStart(),
+                onVerticalDragUpdate: controls?.onHeaderDragUpdate,
+                onVerticalDragEnd: controls?.onHeaderDragEnd,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!_isNew) Divider(height: 1, color: dividerColor),
+                    _bottomBar(),
+                    if (bottomInset > 0) SizedBox(height: bottomInset),
+                  ],
+                ),
+              ),
+            ),
         ],
       );
     }
+
+    final bodyContent = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        coreFields,
+        SmoothCollapse(
+          expanded: _advanced,
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeInOutCubic,
+          child: _advancedEditor(draft, busy),
+        ),
+        _bottomBar(),
+      ],
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1235,98 +1301,106 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           onLiveChanged: (v) => _changeTimesRepeated(v, fromTyping: true),
           onChanged: (v) => _changeTimesRepeated(v),
         ),
-        const SizedBox(height: 14),
-        FieldCaption(
-          _isAnime
-              ? S.current.Edit_Rewatch_Value
-              : S.current.Edit_Reread_Value,
-        ),
-        const SizedBox(height: 4),
-        Material(
-          color: fill,
-          shape: StadiumBorder(side: border),
-          clipBehavior: Clip.antiAlias,
-          child: PopupMenuButton<int>(
-            key: const ValueKey('edit-repeat-value'),
-            enabled: !busy,
-            initialValue: currentValue,
-            position: PopupMenuPosition.under,
-            offset: const Offset(0, 6),
-            elevation: 8,
-            color: theme.brightness == Brightness.dark
-                ? scheme.surfaceContainerHighest
-                : scheme.surfaceContainerLowest,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            onSelected: (v) {
-              if (v != draft.repeatValue) {
-                _updateDraft(
-                  draft.copyWith(repeatValue: v),
-                  syncControllers: false,
-                );
-              }
-            },
-            itemBuilder: (_) => [
-              for (var i = 0; i <= 5; i++)
-                PopupMenuItem<int>(
-                  value: i,
-                  height: 46,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          repeatValueLabel(i),
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontWeight: i == currentValue
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: i == currentValue
-                                ? scheme.primary
-                                : scheme.onSurface,
-                          ),
-                        ),
-                      ),
-                      if (i == currentValue)
-                        Icon(
-                          Icons.check_rounded,
-                          size: 18,
-                          color: scheme.primary,
-                        ),
-                    ],
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 48,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _isAnime
+                      ? S.current.Edit_Rewatch_Value
+                      : S.current.Edit_Reread_Value,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
-            ],
-            child: SizedBox(
-              height: 48,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(18, 0, 14, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        repeatValueLabel(currentValue),
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: currentValue == 0
-                              ? scheme.onSurfaceVariant
-                              : scheme.onSurface,
-                          fontWeight: currentValue == 0
-                              ? FontWeight.w400
-                              : FontWeight.w500,
+              ),
+              const SizedBox(width: 12),
+              Material(
+                color: fill,
+                shape: StadiumBorder(side: border),
+                clipBehavior: Clip.antiAlias,
+                child: PopupMenuButton<int>(
+                  key: const ValueKey('edit-repeat-value'),
+                  enabled: !busy,
+                  initialValue: currentValue,
+                  position: PopupMenuPosition.under,
+                  offset: const Offset(0, 6),
+                  elevation: 8,
+                  color: theme.brightness == Brightness.dark
+                      ? scheme.surfaceContainerHighest
+                      : scheme.surfaceContainerLowest,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  onSelected: (v) {
+                    if (v != draft.repeatValue) {
+                      _updateDraft(
+                        draft.copyWith(repeatValue: v),
+                        syncControllers: false,
+                      );
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    for (var i = 0; i <= 5; i++)
+                      PopupMenuItem<int>(
+                        value: i,
+                        height: 46,
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                repeatValueLabel(i),
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  fontWeight: i == currentValue
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  color: i == currentValue
+                                      ? scheme.primary
+                                      : scheme.onSurface,
+                                ),
+                              ),
+                            ),
+                            if (i == currentValue)
+                              Icon(
+                                Icons.check_rounded,
+                                size: 18,
+                                color: scheme.primary,
+                              ),
+                          ],
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(
-                      Icons.unfold_more_rounded,
-                      size: 18,
-                      color: scheme.onSurfaceVariant,
-                    ),
                   ],
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(14, 9, 10, 9),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          repeatValueLabel(currentValue),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: currentValue == 0
+                                ? scheme.onSurfaceVariant
+                                : scheme.onSurface,
+                            fontWeight: currentValue == 0
+                                ? FontWeight.w400
+                                : FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.unfold_more_rounded,
+                          size: 18,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ],
@@ -1504,5 +1578,43 @@ class _PrivateNoteSection extends StatelessWidget {
       onToggle: onToggle,
       child: PrivateNoteField(id: id, category: category, store: store),
     );
+  }
+}
+
+/// Reports laid-out size changes after layout so the M3 Quick Edit sheet can
+/// snap snugly to its collapsed (core + delete) and expanded content heights.
+class _MeasureSize extends SingleChildRenderObjectWidget {
+  final ValueChanged<Size> onChange;
+
+  const _MeasureSize({
+    required this.onChange,
+    required super.child,
+  });
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _MeasureSizeRenderObject(onChange);
+
+  @override
+  void updateRenderObject(
+      BuildContext context, _MeasureSizeRenderObject renderObject) {
+    renderObject.onChange = onChange;
+  }
+}
+
+class _MeasureSizeRenderObject extends RenderProxyBox {
+  ValueChanged<Size> onChange;
+  Size? _lastSize;
+
+  _MeasureSizeRenderObject(this.onChange);
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final current = child?.size;
+    if (current != null && _lastSize != current) {
+      _lastSize = current;
+      WidgetsBinding.instance.addPostFrameCallback((_) => onChange(current));
+    }
   }
 }

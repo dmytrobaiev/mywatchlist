@@ -84,8 +84,8 @@ class InterestStackCard extends StatelessWidget {
               crossAxisAlignment: isHoriz ? CrossAxisAlignment.center : CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: isHoriz ? 150 : 130,
-                  height: isHoriz ? 224 : 198,
+                  width: isHoriz ? 150 : 112,
+                  height: isHoriz ? 224 : 160,
                   child: InterestStackPictures(images: images),
                 ),
                 const SizedBox(width: 15),

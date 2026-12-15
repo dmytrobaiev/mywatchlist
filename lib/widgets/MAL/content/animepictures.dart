@@ -6,7 +6,7 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
-class AnimePictures extends StatelessWidget {
+class AnimePictures extends StatefulWidget {
   static const double stripHeight = 220;
   static const double _minStripHeight = 160;
   static const double _horizontalPadding = 15;
@@ -24,24 +24,31 @@ class AnimePictures extends StatelessWidget {
   const AnimePictures({super.key, required this.pictures});
 
   @override
+  State<AnimePictures> createState() => _AnimePicturesState();
+}
+
+class _AnimePicturesState extends State<AnimePictures> {
+  late final Object _heroPrefix = UniqueKey();
+
+  @override
   Widget build(BuildContext context) {
+    final pictures = widget.pictures;
     final scheme = Theme.of(context).colorScheme;
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final height = stripHeightFor(MediaQuery.sizeOf(context).width);
+    final height = AnimePictures.stripHeightFor(MediaQuery.sizeOf(context).width);
     final radius = BorderRadius.circular(10);
 
     final urls = <String>[];
     final heroTags = <Object>[];
     final placeholderProviders = <ImageProvider>[];
     final indexMap = <int, int>{};
-    final prefix = 'anime-picture-${identityHashCode(this)}';
     for (var i = 0; i < pictures.length; i++) {
       final url = pictures[i].large;
       if (url != null && url.isNotEmpty) {
         final idx = urls.length;
         indexMap[i] = idx;
         urls.add(url);
-        heroTags.add('$prefix-$idx');
+        heroTags.add('anime-picture-$_heroPrefix-$idx');
         placeholderProviders.add(
           AppImage.provider(
             url,
@@ -57,7 +64,7 @@ class AnimePictures extends StatelessWidget {
       final url = pictures[index].large;
       final urlIndex = indexMap[index];
       final placeholder = SizedBox(
-        width: _fallbackWidth,
+        width: AnimePictures._fallbackWidth,
         height: height,
         child: ShimmerColor(
           DecoratedBox(
@@ -69,7 +76,7 @@ class AnimePictures extends StatelessWidget {
         ),
       );
       final errorBox = SizedBox(
-        width: _fallbackWidth,
+        width: AnimePictures._fallbackWidth,
         height: height,
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -131,7 +138,7 @@ class AnimePictures extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         itemCount: pictures.length,
         padding: const EdgeInsets.symmetric(
-          horizontal: _horizontalPadding,
+          horizontal: AnimePictures._horizontalPadding,
           vertical: 8,
         ),
         separatorBuilder: (_, __) => const SizedBox(width: 10),
