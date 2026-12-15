@@ -55,6 +55,7 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
   late final TabController _tabController;
   late final PageController _boardsController;
   final _forumApi = MalForumApi();
+  final RefreshLockController _refreshLock = RefreshLockController();
 
   int _discussionIndex = 0;
   Categories? _categories;
@@ -190,49 +191,19 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
               )
             : const SizedBox.shrink(),
       ),
-      body: NestedScrollView(
-        headerSliverBuilder: (_, __) => [
-          if (widget.standalone)
-            SliverAppBar(
-              pinned: true,
-              floating: true,
-              title: Text(S.current.Hw_Tab_Forum),
-              bottom: TabBar(
-                controller: _tabController,
-                tabs: [
-                  Tab(text: S.current.Fc_Tab_Forums),
-                  Tab(text: S.current.Fc_Tab_Clubs),
-                ],
-              ),
-            )
-          else
-            SliverLayoutBuilder(
-              builder: (context, constraints) => SliverAppBar(
-                automaticallyImplyLeading: false,
+      body: RefreshLockScope(
+        controller: _refreshLock,
+        child: NestedScrollView(
+          physics: RefreshLockScrollPhysics(
+            controller: _refreshLock,
+            parent: const ClampingScrollPhysics(),
+          ),
+          headerSliverBuilder: (_, __) => [
+            if (widget.standalone)
+              SliverAppBar(
                 pinned: true,
                 floating: true,
-                expandedHeight: 120,
-                title: Padding(
-                  padding: const EdgeInsets.only(bottom: 5.0),
-                  child: AppBarHome(
-                    transparent: constraints.scrollOffset < 50,
-                    backgroundColor: constraints.scrollOffset >= 50
-                        ? theme.appBarTheme.backgroundColor
-                        : Colors.transparent,
-                    showAvatar: false,
-                    showSettings: true,
-                    onSettingsTap: () => AppRoutes.openSettings(context),
-                    onUiChange: () {
-                      if (mounted) setState(() {});
-                    },
-                  ),
-                ),
-                titleSpacing: 0.0,
-                backgroundColor: constraints.scrollOffset > 20
-                    ? theme.appBarTheme.backgroundColor
-                    : Colors.transparent,
-                toolbarHeight: kToolbarHeight,
-                actions: const [SizedBox.shrink()],
+                title: Text(S.current.Hw_Tab_Forum),
                 bottom: TabBar(
                   controller: _tabController,
                   tabs: [
@@ -240,20 +211,57 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
                     Tab(text: S.current.Fc_Tab_Clubs),
                   ],
                 ),
+              )
+            else
+              SliverLayoutBuilder(
+                builder: (context, constraints) => SliverAppBar(
+                  automaticallyImplyLeading: false,
+                  pinned: true,
+                  floating: true,
+                  expandedHeight: 120,
+                  title: Padding(
+                    padding: const EdgeInsets.only(bottom: 5.0),
+                    child: AppBarHome(
+                      transparent: constraints.scrollOffset < 50,
+                      backgroundColor: constraints.scrollOffset >= 50
+                          ? theme.appBarTheme.backgroundColor
+                          : Colors.transparent,
+                      showAvatar: false,
+                      showSettings: true,
+                      onSettingsTap: () => AppRoutes.openSettings(context),
+                      onUiChange: () {
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                  ),
+                  titleSpacing: 0.0,
+                  backgroundColor: constraints.scrollOffset > 20
+                      ? theme.appBarTheme.backgroundColor
+                      : Colors.transparent,
+                  toolbarHeight: kToolbarHeight,
+                  actions: const [SizedBox.shrink()],
+                  bottom: TabBar(
+                    controller: _tabController,
+                    tabs: [
+                      Tab(text: S.current.Fc_Tab_Forums),
+                      Tab(text: S.current.Fc_Tab_Clubs),
+                    ],
+                  ),
+                ),
               ),
-            ),
-        ],
-        body: TabBarView(
-          controller: _tabController,
-          children: [
-            _KeepAliveWrapper(
-              child: LockedRefreshIndicator(
-                onRefresh: _reload,
-                child: _buildForumContent(),
-              ),
-            ),
-            const _KeepAliveWrapper(child: ClubsTab()),
           ],
+          body: TabBarView(
+            controller: _tabController,
+            children: [
+              _KeepAliveWrapper(
+                child: LockedRefreshIndicator(
+                  onRefresh: _reload,
+                  child: _buildForumContent(),
+                ),
+              ),
+              const _KeepAliveWrapper(child: ClubsTab()),
+            ],
+          ),
         ),
       ),
     );

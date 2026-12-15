@@ -1,22 +1,71 @@
 import 'package:flutter/material.dart';
 
 /// Shared mutable state between [LockedRefreshIndicator] and
-/// [RefreshLockScrollPhysics] so a pull-to-refresh gesture never scrolls the
-/// underlying vertical page.
+/// [RefreshLockScrollPhysics] so pulling past the top edge and reversing
+/// upward retracts the refresh indicator instead of collapsing a floating
+/// header or scrolling the underlying vertical page.
 class RefreshLockController {
   bool pullLocked = false;
-  bool refreshing = false;
-
-  bool get isLocked => pullLocked || refreshing;
 
   void resetPull() {
     pullLocked = false;
   }
 }
 
-/// Vertical scroll physics that prevents the page from scrolling while a
-/// pull-to-refresh gesture is active (both while dragging/retracting the
-/// indicator and while the refresh callback is running).
+/// Provides a shared [RefreshLockController] to descendant
+/// [LockedRefreshIndicator] widgets (for example, inside a [NestedScrollView]
+/// whose outer scroll view uses [RefreshLockScrollPhysics]) and ensures
+/// [RefreshLockController.pullLocked] resets whenever a vertical drag ends.
+class RefreshLockScope extends StatelessWidget {
+  const RefreshLockScope({
+    super.key,
+    required this.controller,
+    required this.child,
+  });
+
+  final RefreshLockController controller;
+  final Widget child;
+
+  static RefreshLockController? maybeOf(BuildContext context) {
+    return context
+        .dependOnInheritedWidgetOfExactType<_RefreshLockInherited>()
+        ?.controller;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _RefreshLockInherited(
+      controller: controller,
+      child: NotificationListener<ScrollEndNotification>(
+        onNotification: (notification) {
+          if (notification.metrics.axis == Axis.vertical) {
+            controller.resetPull();
+          }
+          return false;
+        },
+        child: child,
+      ),
+    );
+  }
+}
+
+class _RefreshLockInherited extends InheritedWidget {
+  const _RefreshLockInherited({
+    required this.controller,
+    required super.child,
+  });
+
+  final RefreshLockController controller;
+
+  @override
+  bool updateShouldNotify(_RefreshLockInherited oldWidget) =>
+      controller != oldWidget.controller;
+}
+
+/// Vertical scroll physics that prevents the page (or a [NestedScrollView]'s
+/// outer header) from scrolling while a pull-to-refresh drag is being pulled
+/// down or retracted back to the top. Once the gesture ends, scrolling works
+/// normally even while the refresh callback is still running.
 class RefreshLockScrollPhysics extends AlwaysScrollableScrollPhysics {
   const RefreshLockScrollPhysics({
     required this.controller,
@@ -34,17 +83,8 @@ class RefreshLockScrollPhysics extends AlwaysScrollableScrollPhysics {
   }
 
   @override
-  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
-    if (position.axis == Axis.vertical && controller.refreshing) return 0.0;
-    return super.applyPhysicsToUserOffset(position, offset);
-  }
-
-  @override
   double applyBoundaryConditions(ScrollMetrics position, double value) {
     if (position.axis == Axis.vertical) {
-      if (controller.refreshing) {
-        return value - position.pixels;
-      }
       // Pulling down past the top starts a reload gesture and clamps content at 0.
       if (value < position.minScrollExtent &&
           position.pixels <= position.minScrollExtent) {
@@ -52,7 +92,7 @@ class RefreshLockScrollPhysics extends AlwaysScrollableScrollPhysics {
         return value - position.minScrollExtent;
       }
       // Reversing upward during the same reload gesture retracts the indicator
-      // via positive overscroll without scrolling the page.
+      // via positive overscroll without scrolling the page or collapsing headers.
       if (controller.pullLocked &&
           position.pixels <= position.minScrollExtent &&
           value > position.minScrollExtent) {
@@ -68,7 +108,7 @@ class RefreshLockScrollPhysics extends AlwaysScrollableScrollPhysics {
     double velocity,
   ) {
     if (position.axis == Axis.vertical &&
-        controller.isLocked &&
+        controller.pullLocked &&
         position.pixels <= position.minScrollExtent) {
       return null;
     }
@@ -113,7 +153,7 @@ class _RefreshLockScrollBehavior extends ScrollBehavior {
 }
 
 /// Drop-in replacement for [RefreshIndicator] that keeps the page from
-/// scrolling while a pull-to-refresh gesture or reload is active.
+/// scrolling while a pull-to-refresh gesture is being pulled or retracted.
 class LockedRefreshIndicator extends StatefulWidget {
   const LockedRefreshIndicator({
     super.key,
@@ -145,33 +185,35 @@ class LockedRefreshIndicator extends StatefulWidget {
 class _LockedRefreshIndicatorState extends State<LockedRefreshIndicator> {
   RefreshLockController? _ownedController;
 
-  RefreshLockController get _controller =>
-      widget.controller ?? (_ownedController ??= RefreshLockController());
-
-  Future<void> _handleRefresh() async {
-    _controller.refreshing = true;
-    try {
-      await widget.onRefresh();
-    } finally {
-      _controller.refreshing = false;
-      _controller.resetPull();
-    }
+  RefreshLockController _resolveController(BuildContext context) {
+    return widget.controller ??
+        RefreshLockScope.maybeOf(context) ??
+        (_ownedController ??= RefreshLockController());
   }
 
-  bool _onScrollNotification(ScrollNotification notification) {
+  Future<void> _handleRefresh(RefreshLockController controller) {
+    controller.resetPull();
+    return widget.onRefresh();
+  }
+
+  bool _onScrollNotification(
+    ScrollNotification notification,
+    RefreshLockController controller,
+  ) {
     if (!widget.notificationPredicate(notification)) return false;
     if (notification.metrics.axis != Axis.vertical) return false;
     if (notification is ScrollEndNotification) {
-      _controller.resetPull();
+      controller.resetPull();
     }
     return false;
   }
 
   @override
   Widget build(BuildContext context) {
+    final controller = _resolveController(context);
     final baseBehavior = ScrollConfiguration.of(context);
     return RefreshIndicator(
-      onRefresh: _handleRefresh,
+      onRefresh: () => _handleRefresh(controller),
       displacement: widget.displacement,
       edgeOffset: widget.edgeOffset,
       notificationPredicate: widget.notificationPredicate,
@@ -179,11 +221,12 @@ class _LockedRefreshIndicatorState extends State<LockedRefreshIndicator> {
       backgroundColor: widget.backgroundColor,
       triggerMode: widget.triggerMode,
       child: NotificationListener<ScrollNotification>(
-        onNotification: _onScrollNotification,
+        onNotification: (notification) =>
+            _onScrollNotification(notification, controller),
         child: ScrollConfiguration(
           behavior: _RefreshLockScrollBehavior(
             base: baseBehavior,
-            controller: _controller,
+            controller: controller,
           ),
           child: widget.child,
         ),

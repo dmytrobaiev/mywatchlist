@@ -127,24 +127,27 @@ class _MalHomePageState extends State<MalHomePage> {
         final theme = Theme.of(context);
         return Scaffold(
           backgroundColor: Colors.transparent,
-          body: NestedScrollView(
-            controller: scrollController,
-            physics: RefreshLockScrollPhysics(
-              controller: _refreshLock,
-              parent: const ClampingScrollPhysics(),
-            ),
-            headerSliverBuilder: (_, __) => [
-              SliverLayoutBuilder(
-                builder: (context, constraints) => _buildAppBar(constraints, theme),
-              )
-            ],
-            body: LockedRefreshIndicator(
-              controller: _refreshLock,
-              onRefresh: _onRefresh,
-              child: homePreferencesState.isLoading
-                  ? loadingError()
-                  : CustomScrollWrapper(
-                      _buildSections(theme, homePreferencesState.preferences)),
+          body: RefreshLockScope(
+            controller: _refreshLock,
+            child: NestedScrollView(
+              controller: scrollController,
+              physics: RefreshLockScrollPhysics(
+                controller: _refreshLock,
+                parent: const ClampingScrollPhysics(),
+              ),
+              headerSliverBuilder: (_, __) => [
+                SliverLayoutBuilder(
+                  builder: (context, constraints) => _buildAppBar(constraints, theme),
+                )
+              ],
+              body: LockedRefreshIndicator(
+                controller: _refreshLock,
+                onRefresh: _onRefresh,
+                child: homePreferencesState.isLoading
+                    ? loadingError()
+                    : CustomScrollWrapper(
+                        _buildSections(theme, homePreferencesState.preferences)),
+              ),
             ),
           ),
         );

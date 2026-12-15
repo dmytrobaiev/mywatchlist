@@ -186,8 +186,10 @@ class _SuggestionsSliver extends StatelessWidget {
               ),
             SliverList.builder(
               itemCount: state.items.length,
-              itemBuilder: (context, index) =>
-                  MediaTile(item: state.items[index], category: state.category, size: MediaTileSize.compact),
+              itemBuilder: (context, index) => _SuggestionTile(
+                item: state.items[index],
+                category: state.category,
+              ),
             ),
             if (!state.loading && state.items.isEmpty && state.specials.isEmpty)
               SliverToBoxAdapter(
@@ -202,6 +204,81 @@ class _SuggestionsSliver extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _SuggestionTile extends StatelessWidget {
+  final Anime item;
+  final String category;
+
+  const _SuggestionTile({required this.item, required this.category});
+
+  String? _mediaTypeLabel() {
+    final raw = item.mediaType?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    return switch (raw.toLowerCase()) {
+      'tv' => 'TV',
+      'ova' => 'OVA',
+      'ona' => 'ONA',
+      'cm' => 'CM',
+      'pv' => 'PV',
+      'tv_special' => 'TV Special',
+      'light_novel' => 'Light Novel',
+      'one_shot' => 'One-shot',
+      _ => raw
+          .split('_')
+          .where((w) => w.isNotEmpty)
+          .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+          .join(' '),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final mediaType = _mediaTypeLabel();
+    return InkWell(
+      onTap: () => openMedia(context, item, category),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        child: Row(
+          children: [
+            SearchThumb(
+              url: item.imageUrl,
+              width: 40,
+              height: 56,
+              radius: 6,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  if (mediaType != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      mediaType,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
