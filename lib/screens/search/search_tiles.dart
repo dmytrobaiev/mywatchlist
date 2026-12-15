@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/widgets/user/list/list_status_pill.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/character_screen.dart';
@@ -155,7 +154,6 @@ class MediaTile extends StatelessWidget {
     final rank = index != null ? index! + 1 : item.rank;
     final isMedia = category == SearchCategory.anime || category == SearchCategory.manga;
     final editable = (showEdit ?? !compact) && isMedia;
-    final showStatusPill = !compact && isMedia;
 
     final meta = Row(
       children: [
@@ -246,11 +244,6 @@ class MediaTile extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(color: muted),
                           ),
-                        ],
-                        // The user's own status and score when it is in their list.
-                        if (showStatusPill) ...[
-                          const SizedBox(height: 6),
-                          ListStatusPill(id: item.id, category: category),
                         ],
                       ],
                     ),

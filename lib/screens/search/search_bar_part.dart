@@ -28,14 +28,30 @@ extension _SearchBar on _GeneralSearchScreenState {
                 ],
               ),
             ),
-            if (!_showPanel && !loadedAll && !_specialQuery) _buildCategoryPills(theme),
-            if (_filters.isNotEmpty && !_specialQuery)
-              _ActiveFilters(
-                filters: _filters,
-                category: _category,
-                onRemove: _removeFilter,
-                onRemoveGenre: _setGenreOff,
-              ),
+            ListenableBuilder(
+              listenable: _scrollChrome,
+              builder: (context, _) {
+                final showCollapsible = _scrollChrome.visible && !_showPanel;
+                return SmoothCollapse(
+                  expanded: showCollapsible,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!loadedAll && !_specialQuery) _buildCategoryPills(theme),
+                      if (_filters.isNotEmpty && !_specialQuery)
+                        _ActiveFilters(
+                          filters: _filters,
+                          category: _category,
+                          onRemove: _removeFilter,
+                          onRemoveGenre: _setGenreOff,
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
             // Hidden under an open panel, as in DailyAL: the panel's category tab replaces them.
             if (loadedAll && !_showPanel)
               TabBar(
@@ -172,6 +188,7 @@ extension _SearchBar on _GeneralSearchScreenState {
       isSelected: _showPanel,
       onPressed: () {
         _focusNode.unfocus();
+        _scrollChrome.show();
         _set(() => _showPanel = !_showPanel);
       },
       icon: Badge(

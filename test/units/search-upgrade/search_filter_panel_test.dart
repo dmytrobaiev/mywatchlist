@@ -84,7 +84,7 @@ void main() {
     final gridSubs = tester.widgetList<RadioListTile<DisplaySubType>>(find.byType(RadioListTile<DisplaySubType>));
     expect(gridSubs.map((t) => t.value),
         [DisplaySubType.comfortable, DisplaySubType.compact, DisplaySubType.cover_only_grid]);
-    expect(find.byType(Slider), findsNWidgets(2));
+    expect(find.byType(Slider), findsOneWidget);
     expect(find.byType(SegmentedButton<DisplayType>), findsNothing);
 
     await tester.tap(find.text(S.current.Srch_Display_List));

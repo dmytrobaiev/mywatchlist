@@ -256,7 +256,10 @@ extension _SearchBody on _GeneralSearchScreenState {
     return SliverPadding(
       padding: listGridPadding(type),
       sliver: SliverGrid.builder(
-        gridDelegate: listGridDelegate(display),
+        gridDelegate: listGridDelegate(
+          display,
+          textScaler: MediaQuery.textScalerOf(context),
+        ),
         itemCount: items.length,
         itemBuilder: (context, index) =>
             _entryCard(items[index], category, grid: true, subType: type),

@@ -91,35 +91,41 @@ class EntryListTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Row(
                   children: [
                     Expanded(
                       child: Row(
                         children: [
-                          if (style.showStatus) ...[
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                  color: entry.status?.colors(context).color,
-                                  shape: BoxShape.circle),
+                          if (entry.status != null) ...[
+                            MyScorePill(
+                              entry: entry,
+                              statusColored: style.colorScoreByStatus,
+                              compact: true,
                             ),
                             const SizedBox(width: 6),
                           ],
                           Flexible(
-                            child: Text(progressText(entry),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant)),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2),
+                                child: Text(
+                                  progressText(entry),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                          if (canShowEntryPlusOne(entry, actions)) ...[
-                            const SizedBox(width: 6),
-                            EntryPlusOnePill(entry: entry, actions: actions),
-                          ],
-                          const SizedBox(width: 8),
-                          MyScore(entry: entry, fontSize: 11),
                           if (entry.timesRewatched > 0) ...[
                             const SizedBox(width: 6),
                             RewatchPill(entry: entry, short: true),
@@ -138,9 +144,9 @@ class EntryListTile extends StatelessWidget {
           EntryDubBadge(entry: entry, radius: 4),
           // The row prints the progress: only the red "+N" badge.
           EntryEpisodeBadges(entry: entry, now: now, showReleased: false),
-          if (actions.onEdit != null) ...[
+          if (actions.onEdit != null || canShowEntryPlusOne(entry, actions)) ...[
             const SizedBox(width: 8),
-            EntryStatusButton(entry: entry, actions: actions, size: 38),
+            EntryCompactSplitAction(entry: entry, actions: actions, height: 36),
           ],
         ],
       ),
@@ -153,14 +159,9 @@ class EntryListTile extends StatelessWidget {
     final airing = spacious ? airingText(entry, now, locale) : null;
     final compactCountdown =
         !spacious && style.showAiringInfo ? airingDurationText(entry, now) : null;
-    final mergeRewatch = style.showStatus &&
-        !entry.repeating &&
-        entry.status == ListEntryStatus.completed &&
-        entry.timesRewatched > 0;
     final badges = <Widget>[
-      if (style.showStatus) StatusPill(entry: entry, includeRewatch: true),
       if (style.showPriority && entry.priority > 0) PriorityPill(priority: entry.priority),
-      if (entry.timesRewatched > 0 && !mergeRewatch) RewatchPill(entry: entry),
+      if (entry.timesRewatched > 0) RewatchPill(entry: entry),
       MeanScore(
         entry: entry,
         showMembers: spacious,
@@ -212,8 +213,13 @@ class EntryListTile extends StatelessWidget {
                 ),
                 Row(
                   children: [
-                    MyScore(entry: entry),
-                    const SizedBox(width: 8),
+                    if (entry.status != null) ...[
+                      MyScorePill(
+                        entry: entry,
+                        statusColored: style.colorScoreByStatus,
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     Expanded(
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,

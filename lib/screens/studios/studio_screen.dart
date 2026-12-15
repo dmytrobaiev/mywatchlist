@@ -489,7 +489,10 @@ class _StudioScreenState extends State<StudioScreen> {
     return SliverPadding(
       padding: listGridPadding(DisplaySubType.comfortable),
       sliver: SliverGrid.builder(
-        gridDelegate: listGridDelegate(display),
+        gridDelegate: listGridDelegate(
+          display,
+          textScaler: MediaQuery.textScalerOf(context),
+        ),
         itemCount: anime.length,
         itemBuilder: (context, i) => _entryCard(
           context,

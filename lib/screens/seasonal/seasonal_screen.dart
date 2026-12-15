@@ -435,7 +435,10 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
           // My List's grid: DailyAL's gaps (#143).
           padding: listGridPadding(display.subType),
           sliver: SliverGrid.builder(
-            gridDelegate: listGridDelegate(display),
+            gridDelegate: listGridDelegate(
+              display,
+              textScaler: MediaQuery.textScalerOf(context),
+            ),
             itemCount: visible.length,
             itemBuilder: (context, i) => EntryGridCard(
               key: ValueKey(visible[i].id),

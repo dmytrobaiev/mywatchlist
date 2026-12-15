@@ -8,7 +8,8 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
-import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
+import 'package:mywatchlist/widgets/common/scroll_chrome.dart';
+import 'package:mywatchlist/widgets/common/smooth_collapse.dart';
 import 'package:mywatchlist/widgets/user/list/mal_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/bulk/list_bulk.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
@@ -78,7 +79,8 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   final ValueNotifier<Set<int>> _busy = ValueNotifier(const {});
   final TextEditingController _search = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
-  final RefreshLockController _refreshLock = RefreshLockController();
+  final ScrollChromeController _scrollChrome = ScrollChromeController();
+  ValueNotifier<bool>? _shellNav;
   Timer? _searchDebounce;
   bool _searching = false;
   bool _ready = false;
@@ -121,10 +123,24 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   @override
   void initState() {
     super.initState();
+    _scrollChrome.addListener(_syncShellNav);
     _tabs.addListener(_onTabChanged);
     DubInfo.instance.addListener(_onDubChanged);
     _cache.addListener(_onCacheChanged);
     _init();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _shellNav = ShellNavVisibilityScope.maybeOf(context);
+  }
+
+  void _syncShellNav() {
+    final nav = _shellNav;
+    if (nav != null && nav.value != _scrollChrome.visible) {
+      nav.value = _scrollChrome.visible;
+    }
   }
 
   /// Drops any entries deleted from outside My List (e.g. Details, Home, Search)
@@ -225,6 +241,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   void _onTabChanged() {
     if (_tabs.indexIsChanging) return;
+    _scrollChrome.show();
     // The picks belong to the tab they were made in.
     _selection.stop();
     final status = _statuses[_tabs.index];
@@ -492,6 +509,9 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   @override
   void dispose() {
+    _scrollChrome.removeListener(_syncShellNav);
+    _scrollChrome.dispose();
+    if (_shellNav != null) _shellNav!.value = true;
     _cache.removeListener(_onCacheChanged);
     DubInfo.instance.removeListener(_onDubChanged);
     _tabs.removeListener(_onTabChanged);
@@ -557,44 +577,72 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final view = RefreshLockScope(
-      controller: _refreshLock,
-      child: NestedScrollView(
-        floatHeaderSlivers: true,
-        physics: RefreshLockScrollPhysics(
-          controller: _refreshLock,
-          parent: const ClampingScrollPhysics(),
-        ),
-        headerSliverBuilder: (context, innerBoxIsScrolled) => [
-          SliverAppBar(
-            automaticallyImplyLeading: false,
-            pinned: true,
-            floating: true,
-            forceElevated: innerBoxIsScrolled,
-            titleSpacing: 0,
-            toolbarHeight: widget.showToolbar ? kToolbarHeight + 8 : 0,
-            title: widget.showToolbar ? widget.titleBuilder(context, _categorySwitch()) : null,
-            // The home shell's sidebar is an end drawer: without a non-empty
-            // actions list Flutter adds its own ☰ next to the header's avatar.
-            actions: const [SizedBox.shrink()],
-            bottom: PreferredSize(
-              preferredSize: Size.fromHeight(46 + 48 + (_showsTime ? _timeLineHeight : 0)),
-              child: _ready
-                  ? _header(theme)
-                  : SizedBox(height: 94 + (_showsTime ? _timeLineHeight : 0)),
+    final headerBg = theme.appBarTheme.backgroundColor ?? theme.colorScheme.surface;
+    final view = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: headerBg,
+          child: SafeArea(
+            bottom: false,
+            child: ListenableBuilder(
+              listenable: _scrollChrome,
+              builder: (context, _) {
+                final showChrome = _scrollChrome.visible;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (widget.showToolbar)
+                      SmoothCollapse(
+                        expanded: showChrome,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        child: SizedBox(
+                          height: kToolbarHeight + 8,
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: widget.titleBuilder(context, _categorySwitch()),
+                          ),
+                        ),
+                      ),
+                    // Status tabs stay pinned while scrolling down.
+                    _ready ? _tabBar() : const SizedBox(height: 46),
+                    if (_ready)
+                      SmoothCollapse(
+                        expanded: showChrome || _searching,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        child: _collapsibleTools(theme),
+                      )
+                    else
+                      SizedBox(height: 48 + (_showsTime ? _timeLineHeight : 0)),
+                    Divider(
+                      height: 1,
+                      thickness: 0.5,
+                      color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
-        ],
-        body: !_ready
-            ? const SizedBox.shrink()
-            : TabBarView(
-                key: ValueKey('tabs-$_category'),
-                controller: _tabs,
-                children: [
-                  for (final status in _statuses) _tab(context, status),
-                ],
-              ),
-      ),
+        ),
+        Expanded(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _scrollChrome.handleNotification,
+            child: !_ready
+                ? const SizedBox.shrink()
+                : TabBarView(
+                    key: ValueKey('tabs-$_category'),
+                    controller: _tabs,
+                    children: [
+                      for (final status in _statuses) _tab(context, status),
+                    ],
+                  ),
+          ),
+        ),
+      ],
     );
     if (!_canSelect) return view;
     return Stack(
@@ -688,28 +736,34 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     if (mounted) _selection.stop();
   }
 
-  Widget _header(ThemeData theme) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          height: 46,
-          child: TabBar(
-            controller: _tabs,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [
-              for (final status in _statuses) Tab(child: _TabLabel(
+  Widget _tabBar() {
+    return SizedBox(
+      height: 46,
+      child: TabBar(
+        controller: _tabs,
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        tabs: [
+          for (final status in _statuses)
+            Tab(
+              child: _TabLabel(
                 key: ValueKey('label-$_category-${status?.name ?? 'all'}'),
                 controller: _controllerFor(_category, status),
                 label: status == null
                     ? S.current.UserList_All
                     : _adapter.statusLabel(status, isAnime: _isAnime),
                 countFromProfile: _profileCount(status),
-              )),
-            ],
-          ),
-        ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _collapsibleTools(ThemeData theme) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
         SizedBox(height: 48, child: _toolbar(theme)),
         if (_showsTime)
           SizedBox(

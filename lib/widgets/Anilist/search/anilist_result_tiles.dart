@@ -257,7 +257,6 @@ class AnilistResultRow extends StatelessWidget {
                       ),
                     ],
                     const Spacer(),
-                    if (item.entry != null) AnilistStatusBadge(entry: item.entry!, anime: m.isAnime),
                   ],
                 ),
               ),

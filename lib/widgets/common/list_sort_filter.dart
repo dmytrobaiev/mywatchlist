@@ -938,16 +938,6 @@ class _DisplayTab extends StatelessWidget {
             label: '${display.gridColumns}',
             onChanged: (v) => onChanged(display.copyWith(gridColumns: v.round())),
           ),
-          Text(S.current.UserList_Grid_Height(display.gridHeight.round()),
-              style: theme.textTheme.titleSmall),
-          Slider(
-            value: display.gridHeight,
-            min: ListDisplay.minGridHeight,
-            max: ListDisplay.maxGridHeight,
-            divisions: 20,
-            label: '${display.gridHeight.round()}',
-            onChanged: (v) => onChanged(display.copyWith(gridHeight: v)),
-          ),
         ],
       ],
     );

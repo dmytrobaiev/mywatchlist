@@ -380,13 +380,20 @@ class _AnilistOtherListPageState extends State<AnilistOtherListPage> {
     }
     final now = DateTime.now();
     final display = c.settings.display;
-    final style = EntryCardStyle.fromPreferences(Preferences.general, showStatus: _status == null);
+    final style = EntryCardStyle.fromPreferences(
+      Preferences.general,
+      showStatus: _status == null,
+      colorScoreByStatus: true,
+    );
     final Widget list;
     if (display.isGrid) {
       list = SliverPadding(
         padding: listGridPadding(display.subType, top: 4),
         sliver: SliverGrid.builder(
-          gridDelegate: listGridDelegate(display),
+          gridDelegate: listGridDelegate(
+            display,
+            textScaler: MediaQuery.textScalerOf(context),
+          ),
           itemCount: entries.length,
           itemBuilder: (context, i) => EntryGridCard(
             key: ValueKey(entries[i].id),

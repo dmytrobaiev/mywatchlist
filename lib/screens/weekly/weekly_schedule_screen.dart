@@ -247,7 +247,10 @@ class _DayList extends StatelessWidget {
             SliverPadding(
               padding: listGridPadding(display.subType, top: 12),
               sliver: SliverGrid.builder(
-                gridDelegate: listGridDelegate(display),
+                gridDelegate: listGridDelegate(
+                  display,
+                  textScaler: MediaQuery.textScalerOf(context),
+                ),
                 itemCount: entries.length,
                 itemBuilder: (context, i) => EntryGridCard(
                   key: ValueKey(entries[i].id),

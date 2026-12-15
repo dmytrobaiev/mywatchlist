@@ -117,7 +117,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1)); // the cache's delayed save
     });
 
-    testWidgets('a result row shows the status of the user\'s list', (tester) async {
+    testWidgets('list result rows omit the status badge pill', (tester) async {
       ListStatusCache.instance.put(5114, const CachedListStatus(status: 'on_hold'));
       await pump(
         tester,
@@ -126,8 +126,7 @@ void main() {
           category: 'anime',
         ),
       );
-      expect(find.byType(ListStatusPill), findsOneWidget);
-      expect(find.text('OH'), findsOneWidget);
+      expect(find.byType(ListStatusPill), findsNothing);
       await tester.pump(const Duration(seconds: 1)); // the cache's delayed save
     });
   });

@@ -48,6 +48,10 @@ class EntryCardStyle {
   /// Show `★ -` when an anime/manga item has no mean score (Search cards).
   final bool showDashWhenNoScore;
 
+  /// Tint the list owner's score pill using their list status color
+  /// (enabled on other-user profile lists where status badges are hidden).
+  final bool colorScoreByStatus;
+
   final double? _scale;
 
   /// Size factor of the list rows: the given one, else the list preferences' card size
@@ -64,6 +68,7 @@ class EntryCardStyle {
     this.showAiringInfo = false,
     this.cardBackground = false,
     this.showDashWhenNoScore = false,
+    this.colorScoreByStatus = false,
     double? scale,
   }) : _scale = scale;
 
@@ -71,6 +76,7 @@ class EntryCardStyle {
     GeneralPreferences general, {
     required bool showStatus,
     bool showDashWhenNoScore = false,
+    bool colorScoreByStatus = false,
     double? scale,
   }) =>
       EntryCardStyle(
@@ -80,6 +86,7 @@ class EntryCardStyle {
         showAiringInfo: general.showAiringInfo,
         cardBackground: general.showAnimeMangaCard,
         showDashWhenNoScore: showDashWhenNoScore,
+        colorScoreByStatus: colorScoreByStatus,
       );
 }
 
@@ -561,6 +568,47 @@ class MyScore extends StatelessWidget {
   }
 }
 
+/// Stadium pill wrapping [MyScore] in list layouts (same visual style as the
+/// episodes pill). When [statusColored] is true (other-user profiles), the pill
+/// takes the list owner's status container/onContainer colors.
+class MyScorePill extends StatelessWidget {
+  final ListEntryView entry;
+  final bool statusColored;
+  final bool compact;
+
+  const MyScorePill({
+    super.key,
+    required this.entry,
+    this.statusColored = false,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (entry.status == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final role = statusColored ? entry.effectiveStatusColors(context) : null;
+    final bg = role?.container ?? scheme.surfaceContainerHigh;
+    final fg = role?.onContainer;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: compact
+            ? const EdgeInsets.symmetric(horizontal: 7, vertical: 2)
+            : const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: MyScore(
+          entry: entry,
+          fontSize: compact ? 11 : 12,
+          color: fg,
+        ),
+      ),
+    );
+  }
+}
+
 /// The tracker's own marks of [entry] ([ListEntryLook.cardBadges], the user's Kitsu
 /// reaction). [short] draws the icons alone (grid covers, compact rows); the full text is
 /// in a tooltip and for screen readers either way.
@@ -885,6 +933,133 @@ class EntryPlusOnePill extends StatelessWidget {
               ),
             ),
           ),
+        );
+      },
+    );
+  }
+}
+
+/// Connected Material 3 split pill for Compact list rows: tonal `+1` on the
+/// leading half (first) and status-colored icon button on the trailing half
+/// (second), separated by a 2 dp gap. Collapses cleanly to a circular
+/// [EntryStatusButton] when `+1` is unavailable.
+class EntryCompactSplitAction extends StatelessWidget {
+  final ListEntryView entry;
+  final EntryActions actions;
+  final double height;
+
+  const EntryCompactSplitAction({
+    super.key,
+    required this.entry,
+    required this.actions,
+    this.height = 36,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final showPlusOne = canShowEntryPlusOne(entry, actions);
+    final canEdit = actions.onEdit != null;
+    if (!showPlusOne && !canEdit) return const SizedBox.shrink();
+    if (!showPlusOne) {
+      return EntryStatusButton(entry: entry, actions: actions, size: height);
+    }
+    if (!canEdit) {
+      return EntryPlusOnePill(entry: entry, actions: actions);
+    }
+
+    final scheme = Theme.of(context).colorScheme;
+    final role = entry.effectiveStatusColors(context);
+    final statusBg = entry.repeating
+        ? (role?.container ?? scheme.surfaceContainerHighest)
+        : (role?.color ?? scheme.surfaceContainerHighest);
+    final statusFg = entry.repeating
+        ? (role?.onContainer ?? scheme.onSurface)
+        : (role?.onColor ?? scheme.onSurface);
+    final icon = listStatusIcon(entry.status, repeating: entry.repeating);
+    final outerR = Radius.circular(height / 2);
+    const innerR = Radius.circular(4);
+
+    return ValueListenableBuilder<Set<int>>(
+      valueListenable: actions.busy,
+      builder: (context, busy, _) {
+        final isBusy = busy.contains(entry.id);
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Tooltip(
+              message: S.current.UserList_Plus_One,
+              child: Material(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadiusDirectional.only(
+                  topStart: outerR,
+                  bottomStart: outerR,
+                  topEnd: innerR,
+                  bottomEnd: innerR,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: isBusy ? null : () => actions.onStep!(entry, 1),
+                  child: SizedBox(
+                    height: height,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 12, end: 10),
+                      child: Center(
+                        child: isBusy
+                            ? SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: scheme.onSurface,
+                                ),
+                              )
+                            : Text(
+                                '+1',
+                                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                      color: scheme.onSurface,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 2),
+            Tooltip(
+              message: S.current.UserList_Edit_Entry,
+              child: Material(
+                color: statusBg,
+                borderRadius: BorderRadiusDirectional.only(
+                  topStart: innerR,
+                  bottomStart: innerR,
+                  topEnd: outerR,
+                  bottomEnd: outerR,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: isBusy ? null : () => actions.onEdit!(entry),
+                  child: SizedBox(
+                    width: height + 2,
+                    height: height,
+                    child: Center(
+                      child: isBusy
+                          ? SizedBox(
+                              width: height * 0.42,
+                              height: height * 0.42,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: statusFg,
+                              ),
+                            )
+                          : Icon(icon, size: height * 0.54, color: statusFg),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         );
       },
     );

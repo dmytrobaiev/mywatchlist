@@ -247,7 +247,7 @@ void main() {
       final rail = find.textContaining('2 behind', findRichText: true);
       expect(rail, findsOneWidget);
       expect(find.textContaining('TV', findRichText: true), findsWidgets);
-      expect(find.textContaining('Watching', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Watching', findRichText: true), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
