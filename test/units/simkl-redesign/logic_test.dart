@@ -115,8 +115,8 @@ void main() {
   });
 
   test('countdowns and durations read in the app language', () {
-    expect(SimklFormat.countdown(now.add(const Duration(days: 2, hours: 4)), now), 'in 2 d 4 h');
-    expect(SimklFormat.countdown(now.add(const Duration(minutes: 70)), now), 'in 1 h 10 min');
+    expect(SimklFormat.countdown(now.add(const Duration(days: 2, hours: 4)), now), 'in 2d 4h');
+    expect(SimklFormat.countdown(now.add(const Duration(minutes: 70)), now), 'in 1h 10m');
     expect(SimklFormat.countdown(now.subtract(const Duration(minutes: 1)), now), isNull);
     expect(SimklFormat.clock(DateTime.utc(2026, 1, 1, 14, 5), zone: TimezonePref.jst), '23:05');
   });

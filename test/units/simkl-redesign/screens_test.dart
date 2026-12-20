@@ -117,7 +117,7 @@ void main() {
       expect(find.text('8'), findsOneWidget);
       expect(find.text('3 / 12'), findsOneWidget);
       expect(find.text('Ep. 4 · The fourth'), findsOneWidget);
-      expect(find.textContaining('in 2 d 4 h'), findsOneWidget);
+      expect(find.textContaining('in 2d 4h'), findsOneWidget);
       await tester.tap(find.byTooltip('Mark Ep. 4 watched'));
       expect(marked, 4);
       expect(find.byTooltip('Mark Ep. 5 watched'), findsNothing, reason: 'not aired yet');

@@ -706,6 +706,9 @@ class EntryGridCard extends StatelessWidget {
     final badgeTop = hasAiring ? 22.0 : 7.0;
     final onEdit = actions.onEdit == null ? null : _edit;
     final showProgressCount = entry.status != null || entry.total > 0;
+    final look = ListEntryLookScope.of(context);
+    final hasExtraBadges =
+        (style.showPriority && entry.priority > 0) || look.cardBadges(entry).isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -728,6 +731,21 @@ class EntryGridCard extends StatelessWidget {
                   ),
                 ),
               ),
+              if (hasExtraBadges)
+                PositionedDirectional(
+                  bottom: 28,
+                  start: 6,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (style.showPriority && entry.priority > 0) ...[
+                        PriorityPill(priority: entry.priority),
+                        const SizedBox(width: 4),
+                      ],
+                      EntryCardBadges(entry: entry, short: true),
+                    ],
+                  ),
+                ),
               PositionedDirectional(
                 start: 0,
                 end: 0,

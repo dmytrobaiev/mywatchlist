@@ -119,7 +119,11 @@ void main() {
     });
 
     testWidgets('EntryGridCard A/B switches between Classic and New Comfortable', (tester) async {
-      final entry = _sampleEntry(progress: 10, total: 12);
+      final entry = _sampleEntry(
+        progress: 10,
+        total: 12,
+        releaseState: ReleaseState.finished,
+      );
       final actions = EntryActions(
         onOpen: (_) {},
         onEdit: (_) {},
@@ -241,16 +245,20 @@ void main() {
     testWidgets('ProgressText accents current progress with w800 weight', (tester) async {
       await tester.pumpWidget(_wrap(ProgressText(entry: _sampleEntry(progress: 10, total: 12))));
       final rich = tester.widget<RichText>(find.byType(RichText));
-      final span = rich.text as TextSpan;
-      expect(span.toPlainText(), '10/12 ep.');
-      final currentSpan = span.children!.first as TextSpan;
-      expect(currentSpan.text, '10');
-      expect(currentSpan.style?.fontWeight, FontWeight.w800);
+      final root = rich.text as TextSpan;
+      expect(root.toPlainText(), '10/12 ep.');
+      final leaves = <TextSpan>[];
+      root.visitChildren((span) {
+        if (span is TextSpan && span.text != null) leaves.add(span);
+        return true;
+      });
+      expect(leaves.first.text, '10');
+      expect(leaves.first.style?.fontWeight, FontWeight.w800);
     });
 
     testWidgets('RewatchPill appears inside cover Stack in Grid (including Compact) and List',
         (tester) async {
-      final entry = _sampleEntry(timesRewatched: 2);
+      final entry = _sampleEntry(timesRewatched: 2, releaseState: ReleaseState.finished);
       final actions = EntryActions(
         onOpen: (_) {},
         onEdit: (_) {},

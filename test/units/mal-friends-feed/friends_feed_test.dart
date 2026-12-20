@@ -63,6 +63,7 @@ void main() {
         HomeSectionPreference(type: SectionType.news).toJson(),
         HomeSectionPreference(type: SectionType.topScore).toJson(),
       ],
+      'airingCalendarAdded': true,
     });
     expect(saved.sections.map((s) => s.type), [SectionType.news, SectionType.friendsActivity, SectionType.topScore]);
 

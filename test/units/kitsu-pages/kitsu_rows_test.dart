@@ -15,6 +15,7 @@ void main() {
         case SectionType.userList:
         case SectionType.forum:
         case SectionType.friendsActivity:
+        case SectionType.airingCalendar:
           expect(query, isNull, reason: type.name);
         default:
           expect(query, isNotNull, reason: type.name);

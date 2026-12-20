@@ -51,12 +51,12 @@ void main() {
     expect(find.text('Monster'), findsOneWidget);
     expect(find.text('All'), findsOneWidget);
     expect(find.text('Watching'), findsWidgets);
-    expect(find.text('3 / 28 ep.'), findsOneWidget);
+    expect(find.text('3/28 ep.'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Add one').first);
     await tester.pumpAndSettle();
     expect(adapter.steps, [(1, 1)]);
-    expect(find.text('4 / 28 ep.'), findsOneWidget);
+    expect(find.text('4/28 ep.'), findsOneWidget);
     expect(cache.entryOf(1)?.progress, 4);
     cache.resetForTest(); // drops the pending (1 day) write
   });
@@ -99,7 +99,7 @@ void main() {
     final adapter = FakeListAdapter([entry(1, title: 'Frieren', progress: 3, total: 28)]);
     await _pump(tester, adapter, cache, locale: const Locale('fr', 'FR'));
     expect(find.text('Tout'), findsOneWidget);
-    expect(find.text('3 / 28 ép.'), findsOneWidget);
+    expect(find.text('3/28 ép.'), findsOneWidget);
     expect(find.text('Dernière mise à jour'), findsOneWidget);
     cache.resetForTest();
   });
