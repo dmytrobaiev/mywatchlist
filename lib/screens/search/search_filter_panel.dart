@@ -17,7 +17,6 @@ import 'package:mywatchlist/widgets/common/list_sort_filter.dart'
         SortDirection,
         filterSheetActiveColor,
         showDraggableFilterModalSheet;
-import 'package:mywatchlist/widgets/common/select/searchable_select.dart' show foldForSearch;
 import 'package:mywatchlist/widgets/common/select/select.dart';
 
 /// How anime and manga results are laid out.
