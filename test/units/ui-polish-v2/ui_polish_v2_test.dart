@@ -113,7 +113,12 @@ void main() {
       );
       expect(
         redesigned,
-        poster + gridCardTextBlockHeight(TextScaler.noScaling, titleMaxLines: 2).roundToDouble(),
+        poster +
+            gridCardTextBlockHeight(
+              TextScaler.noScaling,
+              titleMaxLines: 2,
+              compactSpacing: true,
+            ).roundToDouble(),
       );
     });
 
