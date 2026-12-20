@@ -98,10 +98,9 @@ void main() {
 
     test('facets list the values the entries have', () {
       final facets = {for (final f in facetsFor(list, isAnime: true)) f.key: f};
-      expect(facets[ListFacetKeys.season]!.options.map((o) => o.label),
-          ['Winter', 'Spring', 'Summer', 'Fall']);
       expect(facets[ListFacetKeys.studio]!.options.map((o) => o.value), ['Bones', 'Madhouse', 'MAPPA']);
-      expect(facets[ListFacetKeys.rating]!.options.map((o) => o.value), ['pg_13', 'r']);
+      expect(facets.containsKey(ListFacetKeys.season), isFalse);
+      expect(facets.containsKey(ListFacetKeys.rating), isFalse);
       expect(facets.containsKey(ListFacetKeys.author), isFalse);
       final mangaFacets = facetsFor(manga, isAnime: false).map((f) => f.key);
       expect(mangaFacets, contains(ListFacetKeys.author));

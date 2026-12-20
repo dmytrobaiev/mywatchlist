@@ -55,8 +55,12 @@ double dynamicGridCardHeightForWidth({
   if (subType == DisplaySubType.comfortable) {
     final useNew = newComfortableGrid ?? Preferences.list.newComfortableGrid;
     final barHeight = useNew ? 0.0 : gridCardBarHeight;
-    final footerHeight =
-        (barHeight + gridCardTextBlockHeight(textScaler)).roundToDouble();
+    final footerHeight = (barHeight +
+            gridCardTextBlockHeight(
+              textScaler,
+              titleMaxLines: useNew ? 2 : 1,
+            ))
+        .roundToDouble();
     return posterHeight + footerHeight;
   }
   return posterHeight;

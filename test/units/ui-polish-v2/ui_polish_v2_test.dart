@@ -104,23 +104,22 @@ void main() {
       expect(ListPreferences.fromJson(off.toJson()).newComfortableGrid, isFalse);
     });
 
-    test('dynamicGridCardHeightForWidth omits GridCardBar height when newComfortableGrid is true', () {
-      final classic = dynamicGridCardHeightForWidth(
-        tileWidth: 120,
-        subType: DisplaySubType.comfortable,
-        newComfortableGrid: false,
-      );
+    test('dynamicGridCardHeightForWidth uses 2-line title footer without GridCardBar for newComfortableGrid', () {
+      final poster = (120 * gridPosterAspectRatio).roundToDouble();
       final redesigned = dynamicGridCardHeightForWidth(
         tileWidth: 120,
         subType: DisplaySubType.comfortable,
         newComfortableGrid: true,
       );
-      expect(classic - redesigned, gridCardBarHeight);
+      expect(
+        redesigned,
+        poster + gridCardTextBlockHeight(TextScaler.noScaling, titleMaxLines: 2).roundToDouble(),
+      );
     });
 
     testWidgets('EntryGridCard A/B switches between Classic and New Comfortable', (tester) async {
       final entry = _sampleEntry(
-        progress: 10,
+        progress: 4,
         total: 12,
         releaseState: ReleaseState.finished,
       );
@@ -134,7 +133,7 @@ void main() {
 
       await tester.pumpWidget(_wrap(SizedBox(
         width: 140,
-        height: 260,
+        height: 290,
         child: EntryGridCard(
           entry: entry,
           subType: DisplaySubType.comfortable,
@@ -146,9 +145,14 @@ void main() {
       expect(find.byType(GridCardBar), findsNothing);
       expect(find.byType(GridEditButton), findsOneWidget);
       expect(find.byType(EntryProgressBar), findsOneWidget);
-      expect(find.text('10/12'), findsOneWidget);
-      expect(find.text('Frieren'), findsOneWidget);
+      expect(find.text('4/12'), findsOneWidget);
+      // Title allows up to 2 lines in New Comfortable Grid.
+      final titleWidget = tester.widget<Text>(find.text('Frieren'));
+      expect(titleWidget.maxLines, 2);
       expect(find.text('Action, Drama'), findsOneWidget);
+      // Blue "episodes aired" badge ('12') is hidden; red unseen badge ('+8') stays.
+      expect(find.text('12'), findsNothing);
+      expect(find.text('+8'), findsOneWidget);
 
       await tester.pumpWidget(_wrap(SizedBox(
         width: 140,
@@ -337,11 +341,19 @@ void main() {
       final facets = facetsFor(entries, isAnime: true, now: DateTime.utc(2026, 4, 1));
       final keys = facets.map((f) => f.key).toList();
       expect(keys.indexOf(ListFacetKeys.genre), lessThan(keys.indexOf(ListFacetKeys.year)));
-      expect(keys.indexOf(ListFacetKeys.year), lessThan(keys.indexOf(ListFacetKeys.season)));
-      expect(keys.indexOf(ListFacetKeys.season), lessThan(keys.indexOf(ListFacetKeys.episodes)));
+      expect(keys.indexOf(ListFacetKeys.year), lessThan(keys.indexOf(ListFacetKeys.episodes)));
       expect(keys.indexOf(ListFacetKeys.episodes),
           lessThan(keys.indexOf(ListFacetKeys.episodeLength)));
       expect(keys.indexOf(ListFacetKeys.episodeLength), lessThan(keys.indexOf(ListFacetKeys.score)));
+      // Removed facets are absent.
+      expect(keys, isNot(contains(ListFacetKeys.season)));
+      expect(keys, isNot(contains(ListFacetKeys.source)));
+      expect(keys, isNot(contains(ListFacetKeys.rating)));
+      expect(keys, isNot(contains(ListFacetKeys.repeating)));
+      expect(keys, isNot(contains(ListFacetKeys.unseen)));
+      // Status does not allow negative selection.
+      final statusFacet = facets.where((f) => f.key == ListFacetKeys.release).firstOrNull;
+      expect(statusFacet?.allowExclude ?? false, isFalse);
 
       // Year 1990s filter.
       final fYear = ListFilter.none.setRange(
@@ -404,6 +416,40 @@ void main() {
       await tester.tap(find.text(S.current.UserList_Display));
       await tester.pumpAndSettle();
       expect(find.text(S.current.UserList_Card_Style), findsOneWidget);
+    });
+
+    testWidgets('3+ selections show "N in" for Genres and "Item1, Item2 +1" for Format/Status',
+        (tester) async {
+      final entries = [
+        _sampleEntry(
+          id: 1,
+          mediaType: 'tv',
+          genres: const ['Action', 'Drama', 'Comedy'],
+        ),
+        _sampleEntry(id: 2, mediaType: 'movie', releaseState: ReleaseState.finished),
+        _sampleEntry(id: 3, mediaType: 'ova', releaseState: ReleaseState.notYetReleased),
+      ];
+      final initialFilter = ListFilter.none
+          .toggle(ListFacetKeys.genre, 'Action')
+          .toggle(ListFacetKeys.genre, 'Drama')
+          .toggle(ListFacetKeys.genre, 'Comedy')
+          .toggle(ListFacetKeys.media, 'tv')
+          .toggle(ListFacetKeys.media, 'movie')
+          .toggle(ListFacetKeys.media, 'ova');
+
+      await tester.pumpWidget(_wrap(
+        ListSortFilterSheet(
+          settings: ListViewSettings(sortKey: ListSortKeys.updated, filter: initialFilter),
+          options: ListSortFilterOptions(
+            sorts: standardSortOptions(isAnime: true),
+            facets: facetsFor(entries, isAnime: true),
+            displayTypes: const [],
+          ),
+        ),
+      ));
+
+      expect(find.text('3 in'), findsOneWidget);
+      expect(find.text('TV, Movie +1'), findsOneWidget);
     });
   });
 

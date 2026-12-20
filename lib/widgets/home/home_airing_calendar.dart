@@ -190,7 +190,7 @@ class _HomeAiringCalendarSectionState extends State<HomeAiringCalendarSection> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -267,7 +267,7 @@ class _DaySlot extends StatelessWidget {
               overflow: TextOverflow.clip,
               style: theme.textTheme.labelSmall?.copyWith(
                 fontSize: 11,
-                fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+                fontWeight: isToday ? FontWeight.w600 : FontWeight.w500,
                 color: isToday ? scheme.primary : scheme.onSurfaceVariant,
                 letterSpacing: 0.3,
               ),
@@ -338,7 +338,7 @@ class _DaySlot extends StatelessWidget {
                                       style: theme.textTheme.labelSmall?.copyWith(
                                         fontSize: 9.5,
                                         height: 1.1,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w600,
                                         color: scheme.onSurface,
                                       ),
                                     ),
