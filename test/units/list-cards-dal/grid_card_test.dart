@@ -76,7 +76,7 @@ Future<void> _pumpGrid(
       entry: entries[i],
       subType: subType,
       actions: rec.actions,
-      style: const EntryCardStyle(),
+      style: const EntryCardStyle(newComfortableGrid: false),
       now: DateTime(2026, 10, 27),
     ),
   );
@@ -237,7 +237,7 @@ void main() {
                 entry: _entry(1, progress: 4),
                 subType: DisplaySubType.comfortable,
                 actions: rec.actions,
-                style: const EntryCardStyle(),
+                style: const EntryCardStyle(newComfortableGrid: false),
                 now: DateTime(2026, 10, 27),
                 locale: 'en',
               ),
@@ -246,7 +246,7 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('4 / 12 ep.'), findsOneWidget);
+      expect(find.text('4/12 ep.'), findsOneWidget);
       expect(find.text('+8'), findsOneWidget);
       expect(find.text('12'), findsNothing);
     });

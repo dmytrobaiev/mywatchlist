@@ -219,6 +219,11 @@ class _StudioScreenState extends State<StudioScreen> {
         sorts: StudioFilters.sorts,
         facets: StudioFilters.facets(anime, statusOf: _statusOf),
         displayTypes: const [],
+        matchCount: (f) => StudioFilters.apply(
+          [for (final a in anime) if (_type == null || a.type == _type) a],
+          _settings.copyWith(filter: f),
+          statusOf: _statusOf,
+        ).length,
       ),
     );
     if (picked != null && mounted) setState(() => _settings = picked);

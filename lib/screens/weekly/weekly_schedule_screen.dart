@@ -100,6 +100,7 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen>
       options: ListSortFilterOptions(
         sorts: WeeklyData.sortOptions(),
         facets: WeeklyData.facets(all, listKnown: WeeklyData.listKnown),
+        matchCount: (f) => WeeklyData.apply(all, _settings.copyWith(filter: f)).length,
       ),
     );
     if (result == null || !mounted || result == _settings) return;
@@ -226,8 +227,7 @@ class _DayList extends StatelessWidget {
     );
     final now = DateTime.now();
     final locale = Localizations.localeOf(context).toString();
-    final subType =
-        display.subType == DisplaySubType.custom ? DisplaySubType.comfortable : display.subType;
+    final subType = display.subType;
     return LockedRefreshIndicator(
       onRefresh: onRefresh,
       child: CustomScrollView(
@@ -250,6 +250,7 @@ class _DayList extends StatelessWidget {
                 gridDelegate: listGridDelegate(
                   display,
                   textScaler: MediaQuery.textScalerOf(context),
+                  newComfortableGrid: style.newComfortableGrid,
                 ),
                 itemCount: entries.length,
                 itemBuilder: (context, i) => EntryGridCard(

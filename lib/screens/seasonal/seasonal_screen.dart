@@ -18,6 +18,7 @@ import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
 import 'package:mywatchlist/widgets/user/list/mal_user_list_adapter.dart';
+import 'package:mywatchlist/widgets/user/list/rapid_step_controller.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart' show listGridDelegate, listGridGaps, listGridPadding;
 
@@ -124,6 +125,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
   @override
   void dispose() {
     _tabController.dispose();
+    _stepper.dispose();
     _busy.dispose();
     super.dispose();
   }
@@ -189,6 +191,9 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
       options: ListSortFilterOptions(
         sorts: SeasonalData.sortOptions(),
         facets: SeasonalData.facets(_entries ?? const []),
+        matchCount: _entries == null
+            ? null
+            : (f) => filterEntries(_entries!, f).length,
       ),
     );
     if (result == null || !mounted || result == _settings) return;
@@ -252,40 +257,51 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
 
   // List writes (MyAnimeList) -------------------------------------------------
 
+  late final RapidStepController _stepper = RapidStepController(
+    onCommit: (confirmed, delta) => _adapter.step(confirmed, delta),
+    onOptimistic: (optimistic, {required old}) {
+      if (mounted) _replace(optimistic);
+    },
+    onCommitted: (saved, {required old}) {
+      if (mounted) _replace(saved);
+    },
+    onRollback: (reverted, {required from}) {
+      if (mounted) _replace(reverted);
+    },
+    onError: (e) {
+      if (!mounted) return;
+      final expired = _adapter.isSessionExpired(e);
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(expired
+              ? S.current.UserList_Session_Expired
+              : S.current.Upv2_Update_Progress_Failed),
+          action: expired
+              ? SnackBarAction(
+                  label: S.current.UserList_Sign_In_Again,
+                  onPressed: () => _adapter.signInAgain(context))
+              : null,
+        ));
+    },
+  );
+
   Future<void> _edit(ListEntryView entry) async {
     final result = await _adapter.edit(context, entry);
     if (!mounted) return;
     switch (result) {
       case ListEditUpdated(entry: final saved):
+        _stepper.clearEntry(entry.id);
         _replace(saved);
       case ListEditRemoved():
+        _stepper.clearEntry(entry.id);
         _replace(entry.copyWith(clearStatus: true, score: 0, progress: 0));
       case ListEditUnchanged():
         break;
     }
   }
 
-  Future<void> _step(ListEntryView entry, int delta) async {
-    if (_busy.value.contains(entry.id)) return;
-    _busy.value = {..._busy.value, entry.id};
-    try {
-      final saved = await _adapter.step(entry, delta);
-      if (mounted) _replace(saved);
-    } catch (e) {
-      if (!mounted) return;
-      final expired = _adapter.isSessionExpired(e);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-        content: Text(expired ? S.current.UserList_Session_Expired : S.current.UserList_Update_Failed),
-        action: expired
-            ? SnackBarAction(
-                label: S.current.UserList_Sign_In_Again,
-                onPressed: () => _adapter.signInAgain(context))
-            : null,
-      ));
-    } finally {
-      _busy.value = {..._busy.value}..remove(entry.id);
-    }
-  }
+  void _step(ListEntryView entry, int delta) => _stepper.step(entry, delta);
 
   /// Puts the saved [entry] in place of the old one. The season list is the one held by the
   /// season cache, so a later visit within ten minutes shows the change too.
@@ -438,6 +454,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
             gridDelegate: listGridDelegate(
               display,
               textScaler: MediaQuery.textScalerOf(context),
+              newComfortableGrid: style.newComfortableGrid,
             ),
             itemCount: visible.length,
             itemBuilder: (context, i) => EntryGridCard(
@@ -452,15 +469,12 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
         )
       else
         SliverFixedExtentList.builder(
-          itemExtent: listRowExtent(
-              display.subType == DisplaySubType.custom ? DisplaySubType.comfortable : display.subType),
+          itemExtent: listRowExtent(display.subType),
           itemCount: visible.length,
           itemBuilder: (context, i) => EntryListTile(
             key: ValueKey(visible[i].id),
             entry: visible[i],
-            subType: display.subType == DisplaySubType.custom
-                ? DisplaySubType.comfortable
-                : display.subType,
+            subType: display.subType,
             actions: _actions,
             style: style,
             now: now,
@@ -479,9 +493,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
       ),
     );
     if (!_settings.display.isGrid) {
-      final subType = _settings.display.subType == DisplaySubType.custom
-          ? DisplaySubType.comfortable
-          : _settings.display.subType;
+      final subType = _settings.display.subType;
       return SliverFixedExtentList.builder(
         itemExtent: listRowExtent(subType),
         itemCount: 6,

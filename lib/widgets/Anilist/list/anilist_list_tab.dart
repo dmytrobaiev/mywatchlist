@@ -117,6 +117,7 @@ class _AnilistListTabState extends State<AnilistListTab> with AutomaticKeepAlive
           gridDelegate: listGridDelegate(
             display,
             textScaler: MediaQuery.textScalerOf(context),
+            newComfortableGrid: widget.style.newComfortableGrid,
           ),
           itemCount: entries.length,
           itemBuilder: (context, i) => EntryGridCard(
@@ -255,14 +256,9 @@ class AnilistEntryRow extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  child: Text(
-                    progressText(entry),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  child: ProgressText(
+                    entry: entry,
+                    style: theme.textTheme.labelMedium,
                   ),
                 ),
               ),
@@ -270,10 +266,6 @@ class AnilistEntryRow extends StatelessWidget {
             if (!compact && anilistPercentOf(entry) != null) ...[
               const SizedBox(width: 10),
               _Percent(percent: anilistPercentOf(entry)!),
-            ],
-            if (entry.timesRewatched > 0) ...[
-              const SizedBox(width: 6),
-              RewatchPill(entry: entry, short: true),
             ],
             const SizedBox(width: 6),
             EntryCardBadges(entry: entry, short: true),
@@ -311,7 +303,13 @@ class AnilistEntryRow extends StatelessWidget {
                         height: coverH,
                         borderRadius: BorderRadius.circular(compact ? 6 : 8),
                       ),
-                      PositionedDirectional(top: 3, end: 3, child: EntryDubBadge(entry: entry)),
+                      PositionedDirectional(top: 3, start: 3, child: EntryDubBadge(entry: entry)),
+                      if (entry.timesRewatched > 0)
+                        PositionedDirectional(
+                          top: 3,
+                          end: 3,
+                          child: RewatchPill(entry: entry, compact: compact),
+                        ),
                     ],
                   ),
                 ),

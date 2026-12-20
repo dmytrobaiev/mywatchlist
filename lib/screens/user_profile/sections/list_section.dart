@@ -129,10 +129,7 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
     for (final category in const ['anime', 'manga']) {
       final saved = await store.readView(AccountType.myanimelist, category);
       if (!mounted) return;
-      final display = saved.display.subType == DisplaySubType.custom
-          ? saved.display.copyWith(subType: DisplaySubType.comfortable)
-          : saved.display;
-      _apply(category, _settingsOf(category).copyWith(display: display));
+      _apply(category, _settingsOf(category).copyWith(display: saved.display));
     }
   }
 
@@ -182,6 +179,8 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
       options: ListSortFilterOptions(
         sorts: _adapter.sortOptions(_category),
         facets: facetsFor(_current.loaded, isAnime: _isAnime),
+        matchCount: (f) => filterEntries(_current.loaded, f).length,
+        hasMorePages: _current.hasMore,
       ),
     );
     if (result != null && mounted && result != settings) _apply(_category, result);
@@ -472,6 +471,7 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
           gridDelegate: listGridDelegate(
             display,
             textScaler: MediaQuery.textScalerOf(context),
+            newComfortableGrid: style.newComfortableGrid,
           ),
           itemCount: entries.length,
           itemBuilder: (context, i) => pickable(entries[i], EntryGridCard(
@@ -486,8 +486,7 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
         ),
       );
     } else {
-      final subType =
-          display.subType == DisplaySubType.custom ? DisplaySubType.comfortable : display.subType;
+      final subType = display.subType;
       final locale = Localizations.localeOf(context).toString();
       list = SliverFixedExtentList.builder(
         itemExtent: listRowExtent(subType),

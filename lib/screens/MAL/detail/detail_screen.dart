@@ -78,6 +78,8 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   StreamSubscription<List<TabType>>? _tabPrefSub;
   StreamSubscription<TitleLang>? _titlePrefSub;
   bool _tabSyncScheduled = false;
+  bool _programmaticTabScroll = false;
+  int _tabScrollGen = 0;
   double _lastSyncOffset = double.negativeInfinity;
 
   late TitleLang _titleLang;
@@ -367,37 +369,58 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
     // Tab sync: at most once per frame, after a real move, never while a tab
     // tap is scrolling to its section.
-    if (_tabSyncScheduled || _scroll.isAutoScrolling) return;
+    if (_tabSyncScheduled || _programmaticTabScroll || _scroll.isAutoScrolling) {
+      return;
+    }
     if ((position.pixels - _lastSyncOffset).abs() < 24) return;
     _tabSyncScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _tabSyncScheduled = false;
-      if (!mounted) return;
+      if (!mounted || _programmaticTabScroll || _scroll.isAutoScrolling) return;
       _lastSyncOffset = _scroll.hasClients ? _scroll.offset : 0;
-      final index = _centerTabIndex();
+      final index = _activeTabIndex();
       if (index != null && index != _tabController.index) {
-        _tabController.index = index;
+        _tabController.animateTo(index);
       }
     });
   }
 
-  /// Tab whose section crosses the vertical middle of the list, or null.
-  /// Only built (on-screen or cached) sections have a render box.
-  int? _centerTabIndex() {
+  /// Tab whose section sits right under the pinned header bar, matching the
+  /// [AutoScrollPosition.begin] alignment used by [_scrollToTab].
+  int? _activeTabIndex() {
+    if (_tabTypes.isEmpty || !_scroll.hasClients) return null;
+    final position = _scroll.position;
+    if (position.pixels <= 1) return 0;
     final listBox = _listKey.currentContext?.findRenderObject() as RenderBox?;
     if (listBox == null || !listBox.hasSize) return null;
     final top = listBox.localToGlobal(Offset.zero).dy;
     final bottom = top + listBox.size.height;
-    final center = top + listBox.size.height / 2;
+    final anchor = math.max(top, _pinnedExtent) + 24;
+    int? firstVisible;
+    int? lastVisible;
+    int? lastAboveAnchor;
     for (var i = 0; i < _tabTypes.length; i++) {
       final box = _sectionKeys[_tabTypes[i]]?.currentContext?.findRenderObject()
           as RenderBox?;
       if (box == null || !box.attached || !box.hasSize) continue;
       final itemTop = box.localToGlobal(Offset.zero).dy;
+      final itemBottom = itemTop + box.size.height;
+      if (itemBottom > top && itemTop < bottom) {
+        firstVisible ??= i;
+        lastVisible = i;
+      }
       if (itemTop > bottom) break;
-      if (itemTop <= center && itemTop + box.size.height >= center) return i;
+      if (itemTop <= anchor) {
+        lastAboveAnchor = i;
+        if (itemBottom >= anchor) return i;
+      }
     }
-    return null;
+    if (position.maxScrollExtent > 0 &&
+        position.pixels >= position.maxScrollExtent - 2 &&
+        lastVisible != null) {
+      return lastVisible;
+    }
+    return lastAboveAnchor ?? firstVisible;
   }
 
   // ---- Build -------------------------------------------------------------
@@ -405,16 +428,31 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   String get _title => resolveDetailTitle(_data, _titleLang);
 
   /// Scrolls to the section of tab [index], its top right under the pinned
-  /// bar. A section near the top used to be asked to sit in the middle of
-  /// the viewport, which is impossible while the header is expanded, so the
-  /// page did not move.
+  /// bar. Holds a programmatic-scroll lock across the completion frame so
+  /// `scroll_to_index`'s synchronous `notifyListeners()` cannot race and
+  /// snap the active tab to a neighbouring section.
   Future<void> _scrollToTab(int index) async {
-    await _scroll.scrollToIndex(index, preferPosition: AutoScrollPosition.begin);
-    // The tapped tab stays selected until the user scrolls again.
-    if (!mounted || !_scroll.hasClients) return;
-    _lastSyncOffset = _scroll.offset;
-    if (_tabController.index != index && index < _tabController.length) {
-      _tabController.index = index;
+    if (index < 0 || index >= _tabController.length) return;
+    final gen = ++_tabScrollGen;
+    _programmaticTabScroll = true;
+    if (_tabController.index != index) {
+      _tabController.animateTo(index);
+    }
+    try {
+      await _scroll.scrollToIndex(index, preferPosition: AutoScrollPosition.begin);
+    } finally {
+      if (mounted && gen == _tabScrollGen) {
+        if (_scroll.hasClients) {
+          _lastSyncOffset = _scroll.offset;
+        }
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || gen != _tabScrollGen) return;
+          if (_scroll.hasClients) {
+            _lastSyncOffset = _scroll.offset;
+          }
+          _programmaticTabScroll = false;
+        });
+      }
     }
   }
 

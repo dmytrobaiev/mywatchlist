@@ -128,7 +128,7 @@ void main() {
 
   testWidgets('signed in: +1 writes through the adapter and the row follows', (tester) async {
     final adapter = await pumpSeason(tester, signedIn: true);
-    expect(find.text(S.current.UserList_Progress_Episodes('3', '12')), findsOneWidget);
+    expect(find.text('3/12 ep.'), findsOneWidget);
     // Only the listed entry can step; both can be edited (the unlisted one to add it).
     expect(find.byTooltip(S.current.UserList_Plus_One), findsOneWidget);
     expect(find.byTooltip(S.current.UserList_Edit_Entry), findsNWidgets(2));
@@ -136,7 +136,7 @@ void main() {
     await tester.tap(find.byTooltip(S.current.UserList_Plus_One));
     await tester.pumpAndSettle();
     expect(adapter.steps, [(1, 1)]);
-    expect(find.text(S.current.UserList_Progress_Episodes('4', '12')), findsOneWidget);
+    expect(find.text('4/12 ep.'), findsOneWidget);
   });
 
   testWidgets('tapping another season tab loads it', (tester) async {

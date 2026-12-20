@@ -17,6 +17,7 @@ import 'package:mywatchlist/widgets/MAL/home/friends_activity_row.dart';
 import 'package:mywatchlist/widgets/MAL/home/section_header.dart';
 import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/widgets/common/slivers.dart';
+import 'package:mywatchlist/widgets/home/home_airing_calendar.dart';
 import 'package:mywatchlist/widgets/home/home_chips.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart';
 import 'package:mywatchlist/widgets/home/home_showcase.dart';
@@ -246,6 +247,8 @@ class _MalHomePageState extends State<MalHomePage> {
         return HomeForumSection(section: section, refresh: _refresh);
       case SectionType.friendsActivity:
         return HomeFriendsActivitySection(section: section, refresh: _refresh);
+      case SectionType.airingCalendar:
+        return HomeAiringCalendarSection(section: section, refresh: _refresh);
       case SectionType.seasonNow:
         return _buildSeasonSection(theme, section, title, tileSize);
       default:

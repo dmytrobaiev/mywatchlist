@@ -24,11 +24,16 @@ class ListPreferences extends Equatable {
   /// The sizes offered in the list preferences.
   static const List<double> cardScales = [1.0, 1.15, 1.3, 1.5];
 
+  /// A/B toggle for the redesigned Comfortable grid card (poster progress bar,
+  /// score/members pill, countdown, and dropshadowed episode count).
+  final bool newComfortableGrid;
+
   const ListPreferences({
     this.defaultCategory = ListCategory.none,
     this.defaultAnimeTab = noDefaultTab,
     this.defaultMangaTab = noDefaultTab,
     this.cardScale = 1.0,
+    this.newComfortableGrid = true,
   });
 
   ListPreferences copyWith({
@@ -36,12 +41,14 @@ class ListPreferences extends Equatable {
     String? defaultAnimeTab,
     String? defaultMangaTab,
     double? cardScale,
+    bool? newComfortableGrid,
   }) =>
       ListPreferences(
         defaultCategory: defaultCategory ?? this.defaultCategory,
         defaultAnimeTab: defaultAnimeTab ?? this.defaultAnimeTab,
         defaultMangaTab: defaultMangaTab ?? this.defaultMangaTab,
         cardScale: cardScale ?? this.cardScale,
+        newComfortableGrid: newComfortableGrid ?? this.newComfortableGrid,
       );
 
   Map<String, dynamic> toJson() => {
@@ -49,6 +56,7 @@ class ListPreferences extends Equatable {
         'defaultAnimeTab': defaultAnimeTab,
         'defaultMangaTab': defaultMangaTab,
         'cardScale': cardScale,
+        'newComfortableGrid': newComfortableGrid,
       };
 
   factory ListPreferences.fromJson(Map<String, dynamic> json) {
@@ -58,10 +66,16 @@ class ListPreferences extends Equatable {
       defaultAnimeTab: readString(json, 'defaultAnimeTab', d.defaultAnimeTab),
       defaultMangaTab: readString(json, 'defaultMangaTab', d.defaultMangaTab),
       cardScale: readDouble(json, 'cardScale', d.cardScale).clamp(1.0, 2.0).toDouble(),
+      newComfortableGrid: readBool(json, 'newComfortableGrid', d.newComfortableGrid),
     );
   }
 
   @override
-  List<Object?> get props =>
-      [defaultCategory, defaultAnimeTab, defaultMangaTab, cardScale];
+  List<Object?> get props => [
+        defaultCategory,
+        defaultAnimeTab,
+        defaultMangaTab,
+        cardScale,
+        newComfortableGrid,
+      ];
 }

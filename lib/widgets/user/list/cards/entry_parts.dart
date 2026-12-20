@@ -25,6 +25,10 @@ class EntryActions {
   /// Ids with a write in progress (their buttons show a spinner).
   final ValueListenable<Set<int>> busy;
 
+  /// Shared empty busy-set listenable for read-only / non-busy callers.
+  static final ValueListenable<Set<int>> idleBusy =
+      ValueNotifier<Set<int>>(const <int>{});
+
   const EntryActions({
     required this.onOpen,
     required this.onEdit,
@@ -53,10 +57,15 @@ class EntryCardStyle {
   final bool colorScoreByStatus;
 
   final double? _scale;
+  final bool? _newComfortableGrid;
 
   /// Size factor of the list rows: the given one, else the list preferences' card size
   /// (the same value [listRowExtent] reads, so a row always fits its slot).
   double get scale => _scale ?? Preferences.list.cardScale;
+
+  /// Whether the redesigned Comfortable grid card (A/B test) is active.
+  bool get newComfortableGrid =>
+      _newComfortableGrid ?? Preferences.list.newComfortableGrid;
 
   /// Width factor of a list cover: half of [scale]'s growth, so a larger card gives its text
   /// room too (the cover grows mostly in height and is cropped to fit).
@@ -70,7 +79,9 @@ class EntryCardStyle {
     this.showDashWhenNoScore = false,
     this.colorScoreByStatus = false,
     double? scale,
-  }) : _scale = scale;
+    bool? newComfortableGrid,
+  })  : _scale = scale,
+        _newComfortableGrid = newComfortableGrid;
 
   factory EntryCardStyle.fromPreferences(
     GeneralPreferences general, {
@@ -78,9 +89,11 @@ class EntryCardStyle {
     bool showDashWhenNoScore = false,
     bool colorScoreByStatus = false,
     double? scale,
+    bool? newComfortableGrid,
   }) =>
       EntryCardStyle(
         scale: scale,
+        newComfortableGrid: newComfortableGrid,
         showStatus: showStatus,
         showPriority: general.showPriority,
         showAiringInfo: general.showAiringInfo,
@@ -291,7 +304,14 @@ class PriorityPill extends StatelessWidget {
 class RewatchPill extends StatelessWidget {
   final ListEntryView entry;
   final bool short;
-  const RewatchPill({super.key, required this.entry, this.short = false});
+  final bool compact;
+
+  const RewatchPill({
+    super.key,
+    required this.entry,
+    this.short = false,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -299,12 +319,42 @@ class RewatchPill extends StatelessWidget {
     if (count <= 0) return const SizedBox.shrink();
     final text = entry.isAnime ? S.current.Ltf_Rewatched(count) : S.current.Ltf_Reread(count);
     final role = AppColors.of(context).completed;
-    final pill = EntryPill(
-      label: '×$count',
-      icon: Icons.replay_rounded,
-      background: role.container,
-      foreground: role.onContainer,
-    );
+    final Widget pill;
+    if (compact) {
+      pill = DecoratedBox(
+        decoration: BoxDecoration(
+          color: role.container,
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.replay_rounded, size: 8.5, color: role.onContainer),
+              const SizedBox(width: 1),
+              Text(
+                '×$count',
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 8.5,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                  color: role.onContainer,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else {
+      pill = EntryPill(
+        label: '×$count',
+        icon: Icons.replay_rounded,
+        background: role.container,
+        foreground: role.onContainer,
+      );
+    }
     return Semantics(label: text, excludeSemantics: true, child: pill);
   }
 }
@@ -325,11 +375,16 @@ class EntryEpisodeBadges extends StatefulWidget {
   final DateTime now;
   final bool showReleased;
 
+  /// Set to `false` when an ancestor [AiringScheduleListener] already listens
+  /// to [AiringSchedule.instance], avoiding a duplicate subscription per card.
+  final bool listen;
+
   const EntryEpisodeBadges({
     super.key,
     required this.entry,
     required this.now,
     this.showReleased = true,
+    this.listen = true,
   });
 
   @override
@@ -338,6 +393,7 @@ class EntryEpisodeBadges extends StatefulWidget {
 
 class _EntryEpisodeBadgesState extends State<EntryEpisodeBadges> {
   bool get _usesSchedule =>
+      widget.listen &&
       widget.entry.isAnime &&
       widget.entry.malId != null &&
       widget.entry.releaseState == ReleaseState.releasing;
@@ -673,11 +729,62 @@ String progressText(ListEntryView e) {
   return '$chapters · ${S.current.UserList_Progress_Volumes('${e.progressVolumes}')}';
 }
 
-/// "TV · 24 ep. · 2024" style line: media type and size.
-String mediaLine(ListEntryView e) {
+/// Compact slash progress string (`10/12` or `10/?`) for poster overlays.
+String shortProgressCount(ListEntryView e) {
+  final total = e.total > 0 ? '${e.total}' : '?';
+  return '${e.progress}/$total';
+}
+
+/// Progress badge text with visual emphasis on the current episode/chapter
+/// count (`10`/12 ep.).
+class ProgressText extends StatelessWidget {
+  final ListEntryView entry;
+  final TextStyle? style;
+
+  const ProgressText({super.key, required this.entry, this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final base = style ?? theme.textTheme.labelMedium;
+    final muted = base?.copyWith(
+      color: scheme.onSurfaceVariant,
+      fontWeight: FontWeight.w500,
+    );
+    final accent = base?.copyWith(
+      color: scheme.onSurface,
+      fontWeight: FontWeight.w800,
+    );
+
+    final raw = progressText(entry).replaceAll(' / ', '/');
+    final current = '${entry.progress}';
+    final idx = raw.indexOf(current);
+    if (idx < 0) {
+      return Text(raw, maxLines: 1, overflow: TextOverflow.ellipsis, style: base);
+    }
+    final before = raw.substring(0, idx);
+    final after = raw.substring(idx + current.length);
+    return Text.rich(
+      TextSpan(
+        style: muted,
+        children: [
+          if (before.isNotEmpty) TextSpan(text: before),
+          TextSpan(text: current, style: accent),
+          if (after.isNotEmpty) TextSpan(text: after),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+/// "TV · 24 ep. · 2024" style line: media type, optional total count, and year.
+String mediaLine(ListEntryView e, {bool includeCount = true}) {
   final parts = <String>[
     if (e.mediaType != null) mediaTypeLabel(e.mediaType!),
-    if (e.total > 0)
+    if (includeCount && e.total > 0)
       e.isAnime
           ? S.current.UserList_Episode_Count(e.total)
           : (e.totalVolumes > 0
@@ -821,6 +928,19 @@ bool canShowEntryPlusOne(ListEntryView entry, EntryActions actions) {
   return true;
 }
 
+({Color bg, Color fg}) _statusActionColors(BuildContext context, ListEntryView entry) {
+  final scheme = Theme.of(context).colorScheme;
+  final role = entry.effectiveStatusColors(context);
+  return (
+    bg: entry.repeating
+        ? (role?.container ?? scheme.surfaceContainerHighest)
+        : (role?.color ?? scheme.surfaceContainerHighest),
+    fg: entry.repeating
+        ? (role?.onContainer ?? scheme.onSurface)
+        : (role?.onColor ?? scheme.onSurface),
+  );
+}
+
 /// Standalone circular status-colored edit button (Niro #59) placed at the
 /// trailing edge of list rows.
 class EntryStatusButton extends StatelessWidget {
@@ -838,14 +958,7 @@ class EntryStatusButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (actions.onEdit == null) return const SizedBox.shrink();
-    final scheme = Theme.of(context).colorScheme;
-    final role = entry.effectiveStatusColors(context);
-    final bg = entry.repeating
-        ? (role?.container ?? scheme.surfaceContainerHighest)
-        : (role?.color ?? scheme.surfaceContainerHighest);
-    final fg = entry.repeating
-        ? (role?.onContainer ?? scheme.onSurface)
-        : (role?.onColor ?? scheme.onSurface);
+    final colors = _statusActionColors(context, entry);
     final icon = listStatusIcon(entry.status, repeating: entry.repeating);
 
     return ValueListenableBuilder<Set<int>>(
@@ -855,7 +968,7 @@ class EntryStatusButton extends StatelessWidget {
         return Tooltip(
           message: S.current.UserList_Edit_Entry,
           child: Material(
-            color: bg,
+            color: colors.bg,
             shape: const CircleBorder(),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -870,10 +983,10 @@ class EntryStatusButton extends StatelessWidget {
                           height: size * 0.42,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: fg,
+                            color: colors.fg,
                           ),
                         )
-                      : Icon(icon, size: size * 0.54, color: fg),
+                      : Icon(icon, size: size * 0.54, color: colors.fg),
                 ),
               ),
             ),
@@ -885,6 +998,8 @@ class EntryStatusButton extends StatelessWidget {
 }
 
 /// Inline `+1` pill button placed next to the episode/chapter counter (Niro #59).
+/// Never shows a loading state or disables between taps so users can rapidly
+/// increment multiple episodes in a single second.
 class EntryPlusOnePill extends StatelessWidget {
   final ListEntryView entry;
   final EntryActions actions;
@@ -900,49 +1015,34 @@ class EntryPlusOnePill extends StatelessWidget {
     if (!canShowEntryPlusOne(entry, actions)) return const SizedBox.shrink();
     final onStep = actions.onStep!;
     final scheme = Theme.of(context).colorScheme;
-    return ValueListenableBuilder<Set<int>>(
-      valueListenable: actions.busy,
-      builder: (context, busy, _) {
-        final isBusy = busy.contains(entry.id);
-        return Tooltip(
-          message: S.current.UserList_Plus_One,
-          child: Material(
-            color: scheme.inverseSurface,
-            shape: const StadiumBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: isBusy ? null : () => onStep(entry, 1),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3),
-                child: isBusy
-                    ? SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: scheme.onInverseSurface,
-                        ),
-                      )
-                    : Text(
-                        '+1',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: scheme.onInverseSurface,
-                              fontWeight: FontWeight.w800,
-                            ),
-                      ),
-              ),
+    return Tooltip(
+      message: S.current.UserList_Plus_One,
+      child: Material(
+        color: scheme.inverseSurface,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => onStep(entry, 1),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3),
+            child: Text(
+              '+1',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: scheme.onInverseSurface,
+                    fontWeight: FontWeight.w800,
+                  ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
 
 /// Connected Material 3 split pill for Compact list rows: tonal `+1` on the
-/// leading half (first) and status-colored icon button on the trailing half
-/// (second), separated by a 2 dp gap. Collapses cleanly to a circular
-/// [EntryStatusButton] when `+1` is unavailable.
+/// leading half (always responsive with no loading state) and status-colored
+/// icon button on the trailing half, separated by a 2 dp gap. Collapses cleanly
+/// to a circular [EntryStatusButton] when `+1` is unavailable.
 class EntryCompactSplitAction extends StatelessWidget {
   final ListEntryView entry;
   final EntryActions actions;
@@ -968,69 +1068,54 @@ class EntryCompactSplitAction extends StatelessWidget {
     }
 
     final scheme = Theme.of(context).colorScheme;
-    final role = entry.effectiveStatusColors(context);
-    final statusBg = entry.repeating
-        ? (role?.container ?? scheme.surfaceContainerHighest)
-        : (role?.color ?? scheme.surfaceContainerHighest);
-    final statusFg = entry.repeating
-        ? (role?.onContainer ?? scheme.onSurface)
-        : (role?.onColor ?? scheme.onSurface);
+    final colors = _statusActionColors(context, entry);
     final icon = listStatusIcon(entry.status, repeating: entry.repeating);
     final outerR = Radius.circular(height / 2);
     const innerR = Radius.circular(4);
 
-    return ValueListenableBuilder<Set<int>>(
-      valueListenable: actions.busy,
-      builder: (context, busy, _) {
-        final isBusy = busy.contains(entry.id);
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Tooltip(
-              message: S.current.UserList_Plus_One,
-              child: Material(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadiusDirectional.only(
-                  topStart: outerR,
-                  bottomStart: outerR,
-                  topEnd: innerR,
-                  bottomEnd: innerR,
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: isBusy ? null : () => actions.onStep!(entry, 1),
-                  child: SizedBox(
-                    height: height,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 12, end: 10),
-                      child: Center(
-                        child: isBusy
-                            ? SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: scheme.onSurface,
-                                ),
-                              )
-                            : Text(
-                                '+1',
-                                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                      color: scheme.onSurface,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                              ),
-                      ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Tooltip(
+          message: S.current.UserList_Plus_One,
+          child: Material(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: BorderRadiusDirectional.only(
+              topStart: outerR,
+              bottomStart: outerR,
+              topEnd: innerR,
+              bottomEnd: innerR,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => actions.onStep!(entry, 1),
+              child: SizedBox(
+                height: height,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 12, end: 10),
+                  child: Center(
+                    child: Text(
+                      '+1',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w800,
+                          ),
                     ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 2),
-            Tooltip(
+          ),
+        ),
+        const SizedBox(width: 2),
+        ValueListenableBuilder<Set<int>>(
+          valueListenable: actions.busy,
+          builder: (context, busy, _) {
+            final isBusy = busy.contains(entry.id);
+            return Tooltip(
               message: S.current.UserList_Edit_Entry,
               child: Material(
-                color: statusBg,
+                color: colors.bg,
                 borderRadius: BorderRadiusDirectional.only(
                   topStart: innerR,
                   bottomStart: innerR,
@@ -1050,18 +1135,18 @@ class EntryCompactSplitAction extends StatelessWidget {
                               height: height * 0.42,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: statusFg,
+                                color: colors.fg,
                               ),
                             )
-                          : Icon(icon, size: height * 0.54, color: statusFg),
+                          : Icon(icon, size: height * 0.54, color: colors.fg),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
-        );
-      },
+            );
+          },
+        ),
+      ],
     );
   }
 }

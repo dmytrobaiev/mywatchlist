@@ -1,0 +1,93 @@
+{
+  "@@locale": "en",
+  "Upv2_Update_Progress_Failed": "Couldn't update progress. Try again.",
+  "Upv2_New_Comfortable_Grid": "New comfortable grid",
+  "Upv2_New_Comfortable_Grid_Desc": "Show score, progress bar, countdown, and episode count on the poster",
+  "Upv2_Airing_This_Week": "Airing this week",
+  "Upv2_Filter_Any": "Any",
+  "Upv2_Filter_Sort_By": "Sort by",
+  "Upv2_Filter_My_List_Filters": "My List filters",
+  "Upv2_Filter_Show_Titles": "{count, plural, =1{Show 1 title} other{Show {count} titles}}",
+  "@Upv2_Filter_Show_Titles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Upv2_Filter_Show_Titles_Plus": "Show {count}+ titles",
+  "@Upv2_Filter_Show_Titles_Plus": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Upv2_Filter_Format": "Format",
+  "Upv2_Filter_Status": "Status",
+  "Upv2_Filter_Year": "Year",
+  "Upv2_Filter_Episodes": "Episodes",
+  "Upv2_Filter_Chapters": "Chapters",
+  "Upv2_Filter_Episode_Length": "Episode length",
+  "Upv2_Filter_Score": "Score",
+  "Upv2_Filter_Source": "Source",
+  "Upv2_Filter_Range_To": "{min} to {max}",
+  "@Upv2_Filter_Range_To": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "Upv2_Filter_Range_From": "{min}+",
+  "@Upv2_Filter_Range_From": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "Upv2_Filter_Range_Up_To": "Up to {max}",
+  "@Upv2_Filter_Range_Up_To": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "Upv2_Filter_Genres_Hint": "Titles with all of the genres you include, and none you exclude.",
+  "Upv2_Filter_Before_1990": "Before 1990",
+  "Upv2_Filter_Ep_Short": "Short, under 13",
+  "Upv2_Filter_Ep_One_Cour": "One cour",
+  "Upv2_Filter_Ep_Two_Cours": "Two cours",
+  "Upv2_Filter_Ep_Long": "Long, 50+",
+  "Upv2_Filter_Len_Under_10": "Under 10 min",
+  "Upv2_Filter_Len_About_24": "About 24 min",
+  "Upv2_Filter_Len_Over_40": "Over 40 min",
+  "Upv2_Filter_Min_Unit": "{minutes} min",
+  "@Upv2_Filter_Min_Unit": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "Upv2_Filter_Recent": "Recent",
+  "Upv2_Filter_Oldest": "Oldest",
+  "Upv2_Filter_Highest": "Highest",
+  "Upv2_Filter_Lowest": "Lowest",
+  "Upv2_Filter_A_To_Z": "A to Z",
+  "Upv2_Filter_Z_To_A": "Z to A",
+  "Upv2_Filter_Grid_Cols_Short": "{count} cols",
+  "@Upv2_Filter_Grid_Cols_Short": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Upv2_Filter_Search_Placeholder": "Search…"
+}

@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/select/searchable_select.dart' show foldForSearch;
 import 'package:mywatchlist/widgets/common/select/select_option.dart';
 
@@ -24,12 +26,166 @@ class ListSortOption {
   final SortDirection defaultDirection;
   final IconData? icon;
 
-  const ListSortOption(this.key, this.label,
-      {this.defaultDirection = SortDirection.descending, this.icon});
+  /// Optional concise direction labels shown in the sort direction pill
+  /// (e.g. `Recent` / `Oldest`, `A to Z` / `Z to A`, `Highest` / `Lowest`).
+  final String? ascendingLabel;
+  final String? descendingLabel;
+
+  const ListSortOption(
+    this.key,
+    this.label, {
+    this.defaultDirection = SortDirection.descending,
+    this.icon,
+    this.ascendingLabel,
+    this.descendingLabel,
+  });
+
+  String directionLabel(SortDirection direction) => direction == SortDirection.ascending
+      ? (ascendingLabel ?? S.current.UserList_Ascending)
+      : (descendingLabel ?? S.current.UserList_Descending);
 }
 
-/// A group of filter values (media type, genres…). Each value can be
-/// included and, when [allowExclude], excluded.
+/// A named section of options inside a chip sub-view (e.g. Genres, Themes,
+/// Demographics, Explicit).
+@immutable
+class ListFacetGroup {
+  final String title;
+  final List<SelectOption<String>> options;
+
+  const ListFacetGroup(this.title, this.options);
+}
+
+/// A quick-select preset chip under a range slider facet.
+@immutable
+class ListRangePreset {
+  final String label;
+  final double? min;
+  final double? max;
+
+  const ListRangePreset(this.label, {this.min, this.max});
+
+  ListRangeFilter toFilter() => ListRangeFilter(min: min, max: max);
+}
+
+/// Configuration of a range-slider filter facet (Year, Episodes, Episode
+/// length, Score).
+@immutable
+class ListRangeSpec {
+  final double min;
+  final double max;
+  final int? divisions;
+  final bool isInteger;
+
+  /// When true, dragging the upper thumb to [max] represents an unbounded
+  /// upper limit (`max == null`) so entries exceeding the slider cap still
+  /// match (e.g. 500-episode anime or 120-minute movies).
+  final bool maxOpenEnded;
+  final List<ListRangePreset> presets;
+  final String Function(double value)? formatValue;
+
+  const ListRangeSpec({
+    required this.min,
+    required this.max,
+    this.divisions,
+    this.isInteger = true,
+    this.maxOpenEnded = false,
+    this.presets = const [],
+    this.formatValue,
+  });
+
+  String formatBound(double value, {bool isUpperCap = false}) {
+    if (formatValue != null) {
+      final base = formatValue!(value);
+      return isUpperCap && maxOpenEnded ? '$base+' : base;
+    }
+    final text = isInteger
+        ? value.round().toString()
+        : (value == value.roundToDouble()
+            ? value.round().toString()
+            : value.toStringAsFixed(1));
+    return isUpperCap && maxOpenEnded ? '$text+' : text;
+  }
+
+  String formatRange(ListRangeFilter filter) {
+    if (filter.isEmpty) return S.current.Upv2_Filter_Any;
+    for (final p in presets) {
+      if (filter.matchesPreset(p, this)) return p.label;
+    }
+    final lo = filter.min;
+    final hi = filter.max;
+    if (lo != null && hi != null) {
+      return S.current.Upv2_Filter_Range_To(formatBound(lo), formatBound(hi));
+    }
+    if (lo != null) {
+      return S.current.Upv2_Filter_Range_From(formatBound(lo));
+    }
+    return S.current.Upv2_Filter_Range_Up_To(formatBound(hi!));
+  }
+}
+
+/// Active numeric range for a range facet. `null` bounds mean open-ended.
+@immutable
+class ListRangeFilter {
+  final double? min;
+  final double? max;
+
+  const ListRangeFilter({this.min, this.max});
+
+  bool get isEmpty => min == null && max == null;
+
+  bool matches(num? value) {
+    if (isEmpty) return true;
+    if (value == null) return false;
+    final v = value.toDouble();
+    if (min != null && v < min! - 1e-6) return false;
+    if (max != null && v > max! + 1e-6) return false;
+    return true;
+  }
+
+  bool matchesPreset(ListRangePreset preset, ListRangeSpec spec) {
+    bool same(double? a, double? b) {
+      if (a == null && b == null) return true;
+      if (a == null || b == null) return false;
+      return (a - b).abs() < 1e-6;
+    }
+
+    final normMin = (min != null && (min! - spec.min).abs() < 1e-6) ? null : min;
+    final normMax = (max != null && !spec.maxOpenEnded && (max! - spec.max).abs() < 1e-6)
+        ? null
+        : max;
+    final pMin = (preset.min != null && (preset.min! - spec.min).abs() < 1e-6)
+        ? null
+        : preset.min;
+    final pMax =
+        (preset.max != null && !spec.maxOpenEnded && (preset.max! - spec.max).abs() < 1e-6)
+            ? null
+            : preset.max;
+    return same(normMin, pMin) && same(normMax, pMax);
+  }
+
+  Map<String, dynamic> toJson() => {
+        if (min != null) 'min': min,
+        if (max != null) 'max': max,
+      };
+
+  static ListRangeFilter? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final min = json['min'] is num ? (json['min'] as num).toDouble() : null;
+    final max = json['max'] is num ? (json['max'] as num).toDouble() : null;
+    if (min == null && max == null) return null;
+    return ListRangeFilter(min: min, max: max);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ListRangeFilter && other.min == min && other.max == max;
+
+  @override
+  int get hashCode => Object.hash(min, max);
+}
+
+/// A group of filter values (format, status, genres, year…). Each value can be
+/// included and, when [allowExclude], excluded. Range facets provide [range].
 @immutable
 class ListFilterFacet {
   final String key;
@@ -41,39 +197,65 @@ class ListFilterFacet {
   /// (all of them, e.g. genres).
   final bool matchAll;
 
-  /// Long facets (genres, seasons, studios): the sheet shows only the picked values and a
-  /// "Choose" button opening a searchable list, instead of every value as a chip.
+  /// Long facets (genres, studios, authors): opens an inline sub-view inside
+  /// the same sheet instead of expanding inline as an accordion.
   final bool picker;
+
+  /// Leading icon shown in the grouped filter list.
+  final IconData? icon;
+
+  /// Optional range slider specification (Year, Episodes, Episode length, Score).
+  final ListRangeSpec? range;
+
+  /// Optional section groupings rendered inside a chip sub-view (Genres,
+  /// Themes, Demographics, Explicit).
+  final List<ListFacetGroup>? groups;
+
+  /// Optional info banner displayed at the top of the facet sub-view.
+  final String? hint;
 
   const ListFilterFacet({
     required this.key,
     required this.label,
-    required this.options,
+    this.options = const [],
     this.allowExclude = false,
     this.matchAll = false,
     this.picker = false,
+    this.icon,
+    this.range,
+    this.groups,
+    this.hint,
   });
+
+  bool get isRange => range != null;
 }
 
-/// Filter of a list: per facet key, the included and excluded values.
+/// Filter of a list: per facet key, the included/excluded values and active ranges.
 @immutable
 class ListFilter {
   final Map<String, Set<String>> included;
   final Map<String, Set<String>> excluded;
+  final Map<String, ListRangeFilter> ranges;
 
-  const ListFilter({this.included = const {}, this.excluded = const {}});
+  const ListFilter({
+    this.included = const {},
+    this.excluded = const {},
+    this.ranges = const {},
+  });
 
   static const ListFilter none = ListFilter();
 
   bool get isEmpty => activeCount == 0;
 
-  /// Number of selected values (included or excluded).
+  /// Number of active filter selections (included, excluded, or range).
   int get activeCount =>
       included.values.fold<int>(0, (n, s) => n + s.length) +
-      excluded.values.fold<int>(0, (n, s) => n + s.length);
+      excluded.values.fold<int>(0, (n, s) => n + s.length) +
+      ranges.values.where((r) => !r.isEmpty).length;
 
   Set<String> includedOf(String facet) => included[facet] ?? const {};
   Set<String> excludedOf(String facet) => excluded[facet] ?? const {};
+  ListRangeFilter? rangeOf(String facet) => ranges[facet];
 
   /// Next state of [value] in [facet]: none → included → excluded (when
   /// [allowExclude]) → none.
@@ -92,7 +274,18 @@ class ListFilter {
     }
     inc.removeWhere((_, s) => s.isEmpty);
     exc.removeWhere((_, s) => s.isEmpty);
-    return ListFilter(included: inc, excluded: exc);
+    return ListFilter(included: inc, excluded: exc, ranges: ranges);
+  }
+
+  /// Sets or clears the numeric range for [facet].
+  ListFilter setRange(String facet, ListRangeFilter? range) {
+    final next = {...ranges};
+    if (range == null || range.isEmpty) {
+      next.remove(facet);
+    } else {
+      next[facet] = range;
+    }
+    return ListFilter(included: included, excluded: excluded, ranges: next);
   }
 
   /// The filter without [value] in [facet] (neither included nor excluded).
@@ -103,23 +296,30 @@ class ListFilter {
       return copy..removeWhere((_, s) => s.isEmpty);
     }
 
-    return ListFilter(included: without(included), excluded: without(excluded));
+    return ListFilter(
+      included: without(included),
+      excluded: without(excluded),
+      ranges: ranges,
+    );
   }
 
   /// The filter without [facet].
   ListFilter clearFacet(String facet) => ListFilter(
         included: {...included}..remove(facet),
         excluded: {...excluded}..remove(facet),
+        ranges: {...ranges}..remove(facet),
       );
 
   Map<String, dynamic> toJson() => {
         'in': {for (final e in included.entries) e.key: e.value.toList()},
         'out': {for (final e in excluded.entries) e.key: e.value.toList()},
+        if (ranges.isNotEmpty)
+          'range': {for (final e in ranges.entries) e.key: e.value.toJson()},
       };
 
   static ListFilter fromJson(Object? json) {
     if (json is! Map) return none;
-    Map<String, Set<String>> read(Object? m) {
+    Map<String, Set<String>> readSets(Object? m) {
       if (m is! Map) return const {};
       final result = <String, Set<String>>{};
       m.forEach((k, v) {
@@ -131,19 +331,40 @@ class ListFilter {
       return result;
     }
 
-    return ListFilter(included: read(json['in']), excluded: read(json['out']));
+    Map<String, ListRangeFilter> readRanges(Object? m) {
+      if (m is! Map) return const {};
+      final result = <String, ListRangeFilter>{};
+      m.forEach((k, v) {
+        if (k is String) {
+          final r = ListRangeFilter.fromJson(v);
+          if (r != null) result[k] = r;
+        }
+      });
+      return result;
+    }
+
+    return ListFilter(
+      included: readSets(json['in']),
+      excluded: readSets(json['out']),
+      ranges: readRanges(json['range']),
+    );
   }
 
   @override
   bool operator ==(Object other) =>
       other is ListFilter &&
       _sameSets(other.included, included) &&
-      _sameSets(other.excluded, excluded);
+      _sameSets(other.excluded, excluded) &&
+      mapEquals(other.ranges, ranges);
 
   @override
   int get hashCode => Object.hash(
-        Object.hashAllUnordered(included.entries.map((e) => Object.hash(e.key, Object.hashAllUnordered(e.value)))),
-        Object.hashAllUnordered(excluded.entries.map((e) => Object.hash(e.key, Object.hashAllUnordered(e.value)))),
+        Object.hashAllUnordered(included.entries
+            .map((e) => Object.hash(e.key, Object.hashAllUnordered(e.value)))),
+        Object.hashAllUnordered(excluded.entries
+            .map((e) => Object.hash(e.key, Object.hashAllUnordered(e.value)))),
+        Object.hashAllUnordered(
+            ranges.entries.map((e) => Object.hash(e.key, e.value))),
       );
 
   static bool _sameSets(Map<String, Set<String>> a, Map<String, Set<String>> b) {
@@ -162,12 +383,11 @@ class ListDisplay {
   /// [DisplayType.list_vert] or [DisplayType.grid].
   final DisplayType type;
 
-  /// List: compact, comfortable, spacious or custom ([cardProfileId]).
+  /// List: compact, comfortable or spacious.
   /// Grid: compact, comfortable or cover_only_grid.
   final DisplaySubType subType;
   final int gridColumns;
   final double gridHeight;
-  final String? cardProfileId;
 
   static const int minColumns = 2;
   static const int maxColumns = 6;
@@ -179,7 +399,6 @@ class ListDisplay {
     this.subType = DisplaySubType.comfortable,
     this.gridColumns = 3,
     this.gridHeight = 250,
-    this.cardProfileId,
   });
 
   bool get isGrid => type == DisplayType.grid;
@@ -189,24 +408,19 @@ class ListDisplay {
     DisplaySubType? subType,
     int? gridColumns,
     double? gridHeight,
-    String? cardProfileId,
-    bool clearCardProfile = false,
   }) =>
       ListDisplay(
         type: type ?? this.type,
         subType: subType ?? this.subType,
         gridColumns: gridColumns ?? this.gridColumns,
         gridHeight: gridHeight ?? this.gridHeight,
-        cardProfileId: clearCardProfile ? null : (cardProfileId ?? this.cardProfileId),
       );
 
   /// Same display with a sub type that exists for its type.
   ListDisplay normalized() {
     final allowed = subTypesFor(type);
-    var display = allowed.contains(subType) ? this : copyWith(subType: DisplaySubType.comfortable);
-    if (display.subType != DisplaySubType.custom && display.cardProfileId != null) {
-      display = display.copyWith(clearCardProfile: true);
-    }
+    final display =
+        allowed.contains(subType) ? this : copyWith(subType: DisplaySubType.comfortable);
     return display.copyWith(
       gridColumns: gridColumns.clamp(minColumns, maxColumns),
       gridHeight: gridHeight.clamp(minGridHeight, maxGridHeight),
@@ -219,7 +433,6 @@ class ListDisplay {
           DisplaySubType.comfortable,
           DisplaySubType.compact,
           DisplaySubType.spacious,
-          DisplaySubType.custom,
         ];
 
   Map<String, dynamic> toJson() => {
@@ -227,7 +440,6 @@ class ListDisplay {
         'subType': subType.name,
         'gridColumns': gridColumns,
         'gridHeight': gridHeight,
-        'cardProfileId': cardProfileId,
       };
 
   static ListDisplay fromJson(Object? json, {ListDisplay fallback = const ListDisplay()}) {
@@ -240,14 +452,18 @@ class ListDisplay {
     }
 
     final type = pick(DisplayType.values, json['type'], fallback.type);
+    // Legacy stored `'custom'` card profiles coerce once to `comfortable`.
+    final rawSub = json['subType'];
+    final subType = rawSub == 'custom'
+        ? DisplaySubType.comfortable
+        : pick(DisplaySubType.values, rawSub, fallback.subType);
     return ListDisplay(
       type: type == DisplayType.list_horiz ? DisplayType.list_vert : type,
-      subType: pick(DisplaySubType.values, json['subType'], fallback.subType),
+      subType: subType,
       gridColumns: json['gridColumns'] is int ? json['gridColumns'] as int : fallback.gridColumns,
       gridHeight: json['gridHeight'] is num
           ? (json['gridHeight'] as num).toDouble()
           : fallback.gridHeight,
-      cardProfileId: json['cardProfileId'] is String ? json['cardProfileId'] as String : null,
     ).normalized();
   }
 
@@ -257,11 +473,10 @@ class ListDisplay {
       other.type == type &&
       other.subType == subType &&
       other.gridColumns == gridColumns &&
-      other.gridHeight == gridHeight &&
-      other.cardProfileId == cardProfileId;
+      other.gridHeight == gridHeight;
 
   @override
-  int get hashCode => Object.hash(type, subType, gridColumns, gridHeight, cardProfileId);
+  int get hashCode => Object.hash(type, subType, gridColumns, gridHeight);
 }
 
 /// Sort, filter and display of one list.
@@ -330,613 +545,1205 @@ class ListSortFilterOptions {
   final List<ListSortOption> sorts;
   final List<ListFilterFacet> facets;
 
-  /// Display types the list supports; empty hides the Display tab.
+  /// Display types the list supports; empty hides the Display row.
   final List<DisplayType> displayTypes;
 
-  /// Custom card layouts (id → name) offered in list mode, read each time
-  /// the Display tab builds (so layouts made in the editor show up at once).
-  final List<SelectOption<String>> Function() cardProfiles;
+  /// Optional header title (defaults to "My List filters" / "Filter").
+  final String? title;
 
-  /// Opens the custom card editor; null hides the button.
-  final Future<void> Function(BuildContext context)? onManageCards;
+  /// Optional live count of titles matching [filter] for the sticky CTA
+  /// button ("Show 155 titles").
+  final int Function(ListFilter filter)? matchCount;
+
+  /// True when the list is still paged, appending "+" to the live count.
+  final bool hasMorePages;
 
   const ListSortFilterOptions({
     required this.sorts,
     this.facets = const [],
     this.displayTypes = const [DisplayType.list_vert, DisplayType.grid],
-    this.cardProfiles = _noProfiles,
-    this.onManageCards,
+    this.title,
+    this.matchCount,
+    this.hasMorePages = false,
   });
-
-  static List<SelectOption<String>> _noProfiles() => const [];
 }
 
-/// Tab the sheet opens on.
+/// Initial view the single sheet opens on.
 enum ListSortFilterTab { sort, filter, display }
 
-/// Opens the sort / filter / display sheet (DailyAL `SortFilterPopup`) on a
-/// copy of [settings]; returns the new settings on Apply, null when closed.
+/// Opens the redesigned single draggable sort / filter / display sheet on a
+/// copy of [settings]; returns the new settings on Apply, null when dismissed.
 Future<ListViewSettings?> showListSortFilterSheet(
   BuildContext context, {
   required ListViewSettings settings,
   required ListSortFilterOptions options,
-  ListSortFilterTab initialTab = ListSortFilterTab.sort,
+  ListSortFilterTab initialTab = ListSortFilterTab.filter,
 }) {
   return showModalBottomSheet<ListViewSettings>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
-    builder: (_) => ListSortFilterSheet(
-      settings: settings,
-      options: options,
-      initialTab: initialTab,
+    backgroundColor: Colors.transparent,
+    builder: (_) => DraggableScrollableSheet(
+      initialChildSize: 0.84,
+      minChildSize: 0.45,
+      maxChildSize: 0.95,
+      expand: false,
+      snap: true,
+      snapSizes: const [0.84, 0.95],
+      builder: (context, scrollController) => ListSortFilterSheet(
+        settings: settings,
+        options: options,
+        initialTab: initialTab,
+        scrollController: scrollController,
+      ),
     ),
   );
 }
 
-/// Body of [showListSortFilterSheet]; pops with the applied settings.
+sealed class _SheetView {
+  const _SheetView();
+}
+
+final class _MainView extends _SheetView {
+  const _MainView();
+}
+
+final class _SortView extends _SheetView {
+  const _SortView();
+}
+
+final class _DisplayView extends _SheetView {
+  const _DisplayView();
+}
+
+final class _FacetView extends _SheetView {
+  final ListFilterFacet facet;
+  const _FacetView(this.facet);
+}
+
+/// Body of [showListSortFilterSheet]; all sub-views (Sort, Display, Genres,
+/// Studio/Author) transition inline inside this single sheet with no nested
+/// modals.
 class ListSortFilterSheet extends StatefulWidget {
   final ListViewSettings settings;
   final ListSortFilterOptions options;
   final ListSortFilterTab initialTab;
+  final ScrollController? scrollController;
 
   const ListSortFilterSheet({
     super.key,
     required this.settings,
     required this.options,
-    this.initialTab = ListSortFilterTab.sort,
+    this.initialTab = ListSortFilterTab.filter,
+    this.scrollController,
   });
 
   @override
   State<ListSortFilterSheet> createState() => _ListSortFilterSheetState();
 }
 
-class _ListSortFilterSheetState extends State<ListSortFilterSheet>
-    with SingleTickerProviderStateMixin {
-  late ListViewSettings _value = widget.settings;
-  late final List<ListSortFilterTab> _tabs = [
-    ListSortFilterTab.sort,
-    if (widget.options.facets.isNotEmpty) ListSortFilterTab.filter,
-    if (widget.options.displayTypes.isNotEmpty) ListSortFilterTab.display,
-  ];
-  late final TabController _controller = TabController(
-    length: _tabs.length,
-    vsync: this,
-    initialIndex: _tabs.contains(widget.initialTab) ? _tabs.indexOf(widget.initialTab) : 0,
-  );
+class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
+  late String _sortKey;
+  late SortDirection _direction;
+  late ListFilter _filter;
+  late ListDisplay _display;
+  late _SheetView _view;
+  String? _expandedFacet;
+  final TextEditingController _facetSearch = TextEditingController();
+  String _facetQuery = '';
+
+  bool get _hasDisplay => widget.options.displayTypes.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _sortKey = widget.settings.sortKey;
+    _direction = widget.settings.direction;
+    _filter = widget.settings.filter;
+    _display = widget.settings.display.normalized();
+    _view = switch (widget.initialTab) {
+      ListSortFilterTab.sort => const _SortView(),
+      ListSortFilterTab.display when _hasDisplay => const _DisplayView(),
+      _ => const _MainView(),
+    };
+  }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _facetSearch.dispose();
     super.dispose();
   }
 
-  String _tabLabel(ListSortFilterTab tab) => switch (tab) {
-        ListSortFilterTab.sort => S.current.UserList_Sort,
-        ListSortFilterTab.filter => widget.settings.filter.isEmpty && _value.filter.isEmpty
-            ? S.current.UserList_Filter
-            : S.current.UserList_Filter_Count(_value.filter.activeCount),
-        ListSortFilterTab.display => S.current.UserList_Display,
-      };
+  ListSortOption? get _activeSort {
+    for (final s in widget.options.sorts) {
+      if (s.key == _sortKey) return s;
+    }
+    return widget.options.sorts.isEmpty ? null : widget.options.sorts.first;
+  }
 
-  void _resetCurrent() {
-    final tab = _tabs[_controller.index];
+  bool get _canReset {
+    if (!_filter.isEmpty) return true;
+    final first = widget.options.sorts.isEmpty ? null : widget.options.sorts.first;
+    if (first != null && (_sortKey != first.key || _direction != first.defaultDirection)) {
+      return true;
+    }
+    return false;
+  }
+
+  void _resetAll() {
     setState(() {
-      _value = switch (tab) {
-        ListSortFilterTab.sort => _value.copyWith(
-            sortKey: widget.settings.sortKey, direction: widget.settings.direction),
-        ListSortFilterTab.filter => _value.copyWith(filter: ListFilter.none),
-        ListSortFilterTab.display => _value.copyWith(display: widget.settings.display),
-      };
+      _filter = ListFilter.none;
+      _expandedFacet = null;
+      if (widget.options.sorts.isNotEmpty) {
+        final first = widget.options.sorts.first;
+        _sortKey = first.key;
+        _direction = first.defaultDirection;
+      }
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final height = MediaQuery.sizeOf(context).height;
-    return SizedBox(
-      height: height * 0.72,
-      child: Column(
-        children: [
-          TabBar(
-            controller: _controller,
-            tabs: [for (final t in _tabs) Tab(text: _tabLabel(t))],
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _controller,
-              children: [
-                for (final t in _tabs)
-                  switch (t) {
-                    ListSortFilterTab.sort => _SortTab(
-                        options: widget.options.sorts,
-                        sortKey: _value.sortKey,
-                        direction: _value.direction,
-                        onChanged: (key, dir) =>
-                            setState(() => _value = _value.copyWith(sortKey: key, direction: dir)),
-                      ),
-                    ListSortFilterTab.filter => _FilterTab(
-                        facets: widget.options.facets,
-                        filter: _value.filter,
-                        onChanged: (f) => setState(() => _value = _value.copyWith(filter: f)),
-                      ),
-                    ListSortFilterTab.display => _DisplayTab(
-                        options: widget.options,
-                        display: _value.display,
-                        onChanged: (d) => setState(() => _value = _value.copyWith(display: d)),
-                        onManageCards: widget.options.onManageCards == null
-                            ? null
-                            : () async {
-                                await widget.options.onManageCards!(context);
-                                if (!mounted) return;
-                                // A deleted layout can no longer be the selected one.
-                                final ids = widget.options.cardProfiles().map((p) => p.value);
-                                setState(() {
-                                  final d = _value.display;
-                                  if (d.subType == DisplaySubType.custom &&
-                                      !ids.contains(d.cardProfileId)) {
-                                    _value = _value.copyWith(
-                                        display: d.copyWith(
-                                            subType: DisplaySubType.comfortable,
-                                            clearCardProfile: true));
-                                  }
-                                });
-                              },
-                      ),
-                  },
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Row(
-              children: [
-                TextButton(onPressed: _resetCurrent, child: Text(S.current.UserList_Reset)),
-                const Spacer(),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(S.current.Cancel),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: () => Navigator.of(context).pop(_value.copyWith(
-                    display: _value.display.normalized(),
-                  )),
-                  child: Text(S.current.UserList_Apply),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SortTab extends StatelessWidget {
-  final List<ListSortOption> options;
-  final String sortKey;
-  final SortDirection direction;
-  final void Function(String key, SortDirection direction) onChanged;
-
-  const _SortTab({
-    required this.options,
-    required this.sortKey,
-    required this.direction,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: options.length,
-      itemBuilder: (context, i) {
-        final option = options[i];
-        final selected = option.key == sortKey;
-        final asc = direction == SortDirection.ascending;
-        return ListTile(
-          leading: Icon(
-            selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-            color: selected ? scheme.primary : scheme.onSurfaceVariant,
-          ),
-          title: Text(option.label),
-          selected: selected,
-          trailing: selected
-              ? TextButton.icon(
-                  onPressed: () => onChanged(option.key, direction.flipped),
-                  icon: Icon(asc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                      size: 18),
-                  label: Text(asc ? S.current.UserList_Ascending : S.current.UserList_Descending),
-                )
-              : null,
-          onTap: () => selected
-              ? onChanged(option.key, direction.flipped)
-              : onChanged(option.key, option.defaultDirection),
-        );
-      },
-    );
-  }
-}
-
-class _FilterTab extends StatelessWidget {
-  final List<ListFilterFacet> facets;
-  final ListFilter filter;
-  final ValueChanged<ListFilter> onChanged;
-
-  const _FilterTab({required this.facets, required this.filter, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      itemCount: facets.length + 1,
-      itemBuilder: (context, i) {
-        if (i == 0) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text(S.current.UserList_Filter_Hint,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-          );
-        }
-        final facet = facets[i - 1];
-        final inc = filter.includedOf(facet.key);
-        final exc = filter.excludedOf(facet.key);
-        return Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: Text(facet.label, style: theme.textTheme.titleSmall)),
-                  if (inc.isNotEmpty || exc.isNotEmpty)
-                    TextButton(
-                      onPressed: () => onChanged(filter.clearFacet(facet.key)),
-                      child: Text(S.current.UserList_Clear),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              if (facet.picker)
-                _PickerFacet(facet: facet, filter: filter, onChanged: onChanged)
-              else
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final option in facet.options)
-                      _FacetChip(
-                        label: option.label,
-                        included: inc.contains(option.value),
-                        excluded: exc.contains(option.value),
-                        onTap: () => onChanged(filter.toggle(facet.key, option.value,
-                            allowExclude: facet.allowExclude)),
-                      ),
-                  ],
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// A [ListFilterFacet.picker] facet: its picked values (tap to cycle, × to drop) and a button
-/// opening [FacetPickerSheet].
-class _PickerFacet extends StatelessWidget {
-  final ListFilterFacet facet;
-  final ListFilter filter;
-  final ValueChanged<ListFilter> onChanged;
-
-  const _PickerFacet({required this.facet, required this.filter, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final inc = filter.includedOf(facet.key);
-    final exc = filter.excludedOf(facet.key);
-    final picked = [for (final o in facet.options) if (inc.contains(o.value) || exc.contains(o.value)) o];
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        for (final option in picked)
-          _FacetChip(
-            label: option.label,
-            included: inc.contains(option.value),
-            excluded: exc.contains(option.value),
-            onTap: () => onChanged(filter.toggle(facet.key, option.value, allowExclude: facet.allowExclude)),
-            onDeleted: () => onChanged(filter.remove(facet.key, option.value)),
-          ),
-        ActionChip(
-          key: ValueKey('facet-pick-${facet.key}'),
-          avatar: Icon(picked.isEmpty ? Icons.add_rounded : Icons.edit_rounded, size: 18),
-          label: Text(picked.isEmpty ? S.current.Lfp_Choose : S.current.Srch_Genres_Edit),
-          onPressed: () async {
-            final result = await showModalBottomSheet<ListFilter>(
-              context: context,
-              useRootNavigator: true,
-              isScrollControlled: true,
-              showDragHandle: true,
-              useSafeArea: true,
-              builder: (_) => DraggableScrollableSheet(
-                expand: false,
-                initialChildSize: 0.8,
-                minChildSize: 0.4,
-                maxChildSize: 0.95,
-                builder: (context, controller) =>
-                    FacetPickerSheet(facet: facet, filter: filter, scrollController: controller),
-              ),
-            );
-            if (result != null) onChanged(result);
-          },
-        ),
-      ],
-    );
-  }
-}
-
-/// Every value of [facet], searchable: a tap cycles off → included → excluded (when the facet
-/// allows it) → off. Pops with the edited filter on Done; a swipe down drops the edits.
-class FacetPickerSheet extends StatefulWidget {
-  final ListFilterFacet facet;
-  final ListFilter filter;
-  final ScrollController? scrollController;
-
-  const FacetPickerSheet({super.key, required this.facet, required this.filter, this.scrollController});
-
-  @override
-  State<FacetPickerSheet> createState() => _FacetPickerSheetState();
-}
-
-class _FacetPickerSheetState extends State<FacetPickerSheet> {
-  late ListFilter _filter = widget.filter;
-  late final List<(SelectOption<String>, String)> _rows = [
-    for (final o in widget.facet.options) (o, foldForSearch(o.label)),
-  ];
-  late List<(SelectOption<String>, String)> _visible = _rows;
-
-  void _search(String text) {
-    final needle = foldForSearch(text.trim());
-    setState(() => _visible = needle.isEmpty ? _rows : [for (final r in _rows) if (r.$2.contains(needle)) r]);
+  void _apply() {
+    Navigator.of(context).pop(ListViewSettings(
+      sortKey: _sortKey,
+      direction: _direction,
+      filter: _filter,
+      display: _display.normalized(),
+    ));
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final key = widget.facet.key;
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
-          child: Row(
-            children: [
-              Expanded(child: Text(widget.facet.label, style: theme.textTheme.titleLarge)),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(_filter),
-                child: Text(S.current.Srch_Done),
-              ),
-            ],
-          ),
-        ),
-        if (_rows.length > 8)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: TextField(
-              onChanged: _search,
-              decoration: InputDecoration(
-                hintText: S.current.Kit_Search_Options,
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
-              ),
-            ),
-          ),
-        Expanded(
-          child: ListView.builder(
-            controller: widget.scrollController,
-            padding: const EdgeInsets.only(top: 8, bottom: 24),
-            itemCount: _visible.length,
-            itemBuilder: (context, index) {
-              final option = _visible[index].$1;
-              final included = _filter.includedOf(key).contains(option.value);
-              final excluded = _filter.excludedOf(key).contains(option.value);
-              final (IconData icon, Color color) = included
-                  ? (Icons.check_circle_rounded, scheme.primary)
-                  : excluded
-                      ? (Icons.remove_circle_rounded, scheme.error)
-                      : (Icons.radio_button_unchecked_rounded, scheme.outline);
-              return ListTile(
-                dense: true,
-                leading: Icon(icon, color: color),
-                title: Text(option.label),
-                trailing: included
-                    ? Text(S.current.Srch_Included, style: TextStyle(color: scheme.primary))
-                    : excluded
-                        ? Text(S.current.Srch_Excluded, style: TextStyle(color: scheme.error))
-                        : null,
-                onTap: () => setState(() =>
-                    _filter = _filter.toggle(key, option.value, allowExclude: widget.facet.allowExclude)),
-              );
-            },
-          ),
-        ),
-      ],
-    );
+  void _openView(_SheetView next) {
+    _facetSearch.clear();
+    _facetQuery = '';
+    setState(() => _view = next);
   }
-}
 
-class _FacetChip extends StatelessWidget {
-  final String label;
-  final bool included;
-  final bool excluded;
-  final VoidCallback onTap;
-
-  /// Shows a × that drops the value (picked values of a [ListFilterFacet.picker] facet).
-  final VoidCallback? onDeleted;
-
-  const _FacetChip({
-    required this.label,
-    required this.included,
-    required this.excluded,
-    required this.onTap,
-    this.onDeleted,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return FilterChip(
-      label: Text(label),
-      selected: included || excluded,
-      showCheckmark: false,
-      avatar: included
-          ? Icon(Icons.check_rounded, size: 16, color: scheme.onSecondaryContainer)
-          : excluded
-              ? Icon(Icons.remove_rounded, size: 16, color: scheme.onErrorContainer)
-              : null,
-      selectedColor: excluded ? scheme.errorContainer : scheme.secondaryContainer,
-      labelStyle: TextStyle(
-        color: excluded
-            ? scheme.onErrorContainer
-            : included
-                ? scheme.onSecondaryContainer
-                : null,
-        decoration: excluded ? TextDecoration.lineThrough : null,
-      ),
-      tooltip: excluded
-          ? S.current.UserList_Excluded
-          : included
-              ? S.current.UserList_Included
-              : null,
-      onSelected: (_) => onTap(),
-      onDeleted: onDeleted,
-      deleteIconColor: excluded ? scheme.onErrorContainer : scheme.onSecondaryContainer,
-    );
+  void _goBack() {
+    _facetSearch.clear();
+    _facetQuery = '';
+    setState(() => _view = const _MainView());
   }
-}
-
-class _DisplayTab extends StatelessWidget {
-  final ListSortFilterOptions options;
-  final ListDisplay display;
-  final ValueChanged<ListDisplay> onChanged;
-  final VoidCallback? onManageCards;
-
-  const _DisplayTab({
-    required this.options,
-    required this.display,
-    required this.onChanged,
-    required this.onManageCards,
-  });
 
   String _subTypeLabel(DisplaySubType t) => switch (t) {
         DisplaySubType.comfortable => S.current.UserList_Comfortable,
         DisplaySubType.compact => S.current.UserList_Compact,
         DisplaySubType.spacious => S.current.UserList_Spacious,
         DisplaySubType.cover_only_grid => S.current.UserList_Cover_Only,
-        DisplaySubType.custom => S.current.UserList_Custom_Card,
       };
+
+  String _displaySummary() {
+    final layout = _display.isGrid
+        ? S.current.UserList_Layout_Grid
+        : S.current.UserList_Layout_List;
+    final style = _subTypeLabel(_display.subType);
+    if (_display.isGrid) {
+      return '$layout · $style · ${S.current.Upv2_Filter_Grid_Cols_Short(_display.gridColumns)}';
+    }
+    return '$layout · $style';
+  }
+
+  String _facetSummary(ListFilterFacet facet) {
+    if (facet.range != null) {
+      final active = _filter.rangeOf(facet.key);
+      return active == null || active.isEmpty
+          ? S.current.Upv2_Filter_Any
+          : facet.range!.formatRange(active);
+    }
+    final inc = _filter.includedOf(facet.key);
+    final exc = _filter.excludedOf(facet.key);
+    final total = inc.length + exc.length;
+    if (total == 0) return S.current.Upv2_Filter_Any;
+    final labelMap = {for (final o in facet.options) o.value: o.label};
+    if (total <= 2) {
+      final parts = [
+        for (final v in inc) labelMap[v] ?? v,
+        for (final v in exc) '−${labelMap[v] ?? v}',
+      ];
+      return parts.join(', ');
+    }
+    return '$total';
+  }
+
+  bool _facetIsActive(ListFilterFacet facet) {
+    if (facet.range != null) {
+      final r = _filter.rangeOf(facet.key);
+      return r != null && !r.isEmpty;
+    }
+    return _filter.includedOf(facet.key).isNotEmpty ||
+        _filter.excludedOf(facet.key).isNotEmpty;
+  }
+
+  String _ctaLabel() {
+    final counter = widget.options.matchCount;
+    if (counter == null) return S.current.UserList_Apply;
+    final count = counter(_filter);
+    if (widget.options.hasMorePages && count > 0) {
+      return S.current.Upv2_Filter_Show_Titles_Plus(count);
+    }
+    return S.current.Upv2_Filter_Show_Titles(count);
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final types = options.displayTypes;
-    final subTypes = ListDisplay.subTypesFor(display.type)
-        .where((t) => t != DisplaySubType.custom)
-        .toList();
-    final profiles = options.cardProfiles();
-    final showCustom = !display.isGrid && (profiles.isNotEmpty || onManageCards != null);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      children: [
-        if (types.length > 1) ...[
-          Text(S.current.UserList_Layout, style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          SegmentedButton<DisplayType>(
-            segments: [
-              for (final t in types)
-                ButtonSegment(
-                  value: t,
-                  icon: Icon(t == DisplayType.grid
-                      ? Icons.grid_view_rounded
-                      : Icons.view_agenda_outlined),
-                  label: Text(t == DisplayType.grid
-                      ? S.current.UserList_Layout_Grid
-                      : S.current.UserList_Layout_List),
+    final scheme = theme.colorScheme;
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          const SizedBox(height: 10),
+          Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: scheme.outlineVariant.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
+          _buildHeader(context),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: KeyedSubtree(
+                key: ValueKey(switch (_view) {
+                  _MainView() => 'main',
+                  _SortView() => 'sort',
+                  _DisplayView() => 'display',
+                  _FacetView(facet: final f) => 'facet:${f.key}',
+                }),
+                child: switch (_view) {
+                  _MainView() => _buildMainBody(context),
+                  _SortView() => _buildSortBody(context),
+                  _DisplayView() => _buildDisplayBody(context),
+                  _FacetView(facet: final f) => _buildFacetBody(context, f),
+                },
+              ),
+            ),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              border: Border(
+                top: BorderSide(
+                  color: scheme.outlineVariant.withValues(alpha: 0.25),
                 ),
+              ),
+            ),
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + bottomInset),
+            child: SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.onSurface,
+                  foregroundColor: scheme.surface,
+                  shape: const StadiumBorder(),
+                  textStyle: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: _apply,
+                child: Text(_ctaLabel()),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isMain = _view is _MainView;
+
+    final String titleText = switch (_view) {
+      _MainView() => widget.options.title ??
+          (_hasDisplay
+              ? S.current.Upv2_Filter_My_List_Filters
+              : S.current.UserList_Filter),
+      _SortView() => S.current.Upv2_Filter_Sort_By,
+      _DisplayView() => S.current.UserList_Display,
+      _FacetView(facet: final f) => f.label,
+    };
+
+    Widget? trailing;
+    if (isMain) {
+      trailing = TextButton(
+        onPressed: _canReset ? _resetAll : null,
+        child: Text(S.current.UserList_Reset),
+      );
+    } else if (_view case _FacetView(facet: final f)) {
+      final hasSelection = _facetIsActive(f);
+      trailing = TextButton(
+        onPressed: hasSelection
+            ? () => setState(() => _filter = _filter.clearFacet(f.key))
+            : null,
+        child: Text(S.current.UserList_Clear),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+      child: SizedBox(
+        height: 44,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Material(
+                color: scheme.surfaceContainerHigh,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: isMain ? () => Navigator.of(context).pop() : _goBack,
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Icon(
+                      isMain ? Icons.close_rounded : Icons.chevron_left_rounded,
+                      size: isMain ? 20 : 24,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 72),
+              child: Text(
+                titleText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (trailing != null)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: trailing,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMainBody(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final activeSort = _activeSort;
+
+    return ListView(
+      controller: widget.scrollController,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+      children: [
+        if (activeSort != null)
+          _StandaloneActionCard(
+            child: InkWell(
+              onTap: () => _openView(const _SortView()),
+              borderRadius: BorderRadius.circular(18),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    Icon(Icons.swap_vert_rounded, size: 20, color: scheme.onSurface),
+                    const SizedBox(width: 12),
+                    Text(
+                      S.current.UserList_Sort,
+                      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const Spacer(),
+                    Flexible(
+                      child: Text(
+                        activeSort.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _DirectionPill(
+                      direction: _direction,
+                      label: activeSort.directionLabel(_direction),
+                      onTap: () => setState(() => _direction = _direction.flipped),
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(Icons.chevron_right_rounded,
+                        size: 20, color: scheme.onSurfaceVariant),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (_hasDisplay) ...[
+          const SizedBox(height: 10),
+          _StandaloneActionCard(
+            child: InkWell(
+              onTap: () => _openView(const _DisplayView()),
+              borderRadius: BorderRadius.circular(18),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                child: Row(
+                  children: [
+                    Icon(
+                      _display.isGrid
+                          ? Icons.grid_view_rounded
+                          : Icons.view_agenda_outlined,
+                      size: 20,
+                      color: scheme.onSurface,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      S.current.UserList_Display,
+                      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _displaySummary(),
+                        textAlign: TextAlign.end,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(Icons.chevron_right_rounded,
+                        size: 20, color: scheme.onSurfaceVariant),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+        if (widget.options.facets.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < widget.options.facets.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: 1,
+                        thickness: 1,
+                        indent: 14,
+                        endIndent: 14,
+                        color: scheme.outlineVariant.withValues(alpha: 0.22),
+                      ),
+                    _buildFilterRow(context, widget.options.facets[i]),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildFilterRow(BuildContext context, ListFilterFacet facet) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final active = _facetIsActive(facet);
+    final expanded = !facet.picker && _expandedFacet == facet.key;
+    final summary = _facetSummary(facet);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: () {
+            if (facet.picker) {
+              _openView(_FacetView(facet));
+            } else {
+              setState(() {
+                _expandedFacet = expanded ? null : facet.key;
+              });
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+            child: Row(
+              children: [
+                Icon(
+                  facet.icon ?? Icons.tune_rounded,
+                  size: 20,
+                  color: active ? scheme.onSurface : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  facet.label,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    summary,
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                      color: active ? scheme.onSurface : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  facet.picker
+                      ? Icons.chevron_right_rounded
+                      : (expanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded),
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: expanded
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+                  child: facet.range != null
+                      ? _RangeAccordionBody(
+                          spec: facet.range!,
+                          active: _filter.rangeOf(facet.key),
+                          onChanged: (next) => setState(
+                            () => _filter = _filter.setRange(facet.key, next),
+                          ),
+                        )
+                      : Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final o in facet.options)
+                              _FilterPillChip(
+                                label: o.label,
+                                included: _filter.includedOf(facet.key).contains(o.value),
+                                excluded: _filter.excludedOf(facet.key).contains(o.value),
+                                onTap: () => setState(() {
+                                  _filter = _filter.toggle(
+                                    facet.key,
+                                    o.value,
+                                    allowExclude: facet.allowExclude,
+                                  );
+                                }),
+                              ),
+                          ],
+                        ),
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSortBody(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return ListView.separated(
+      controller: widget.scrollController,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+      itemCount: widget.options.sorts.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 4),
+      itemBuilder: (context, i) {
+        final option = widget.options.sorts[i];
+        final selected = option.key == _sortKey;
+        return Material(
+          color: selected ? scheme.surfaceContainerHigh : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => setState(() {
+              if (selected) {
+                _direction = _direction.flipped;
+              } else {
+                _sortKey = option.key;
+                _direction = option.defaultDirection;
+              }
+            }),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              child: Row(
+                children: [
+                  Icon(
+                    option.icon ?? Icons.sort_rounded,
+                    size: 20,
+                    color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      option.label,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                        color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  if (selected)
+                    _DirectionPill(
+                      direction: _direction,
+                      label: option.directionLabel(_direction),
+                      onTap: () => setState(() => _direction = _direction.flipped),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildDisplayBody(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final subTypes = ListDisplay.subTypesFor(_display.type);
+
+    PreferencesBloc? prefsBloc;
+    bool newComfortable = Preferences.list.newComfortableGrid;
+    try {
+      prefsBloc = context.read<PreferencesBloc>();
+      newComfortable =
+          context.select((PreferencesBloc b) => b.state.list.newComfortableGrid);
+    } on ProviderNotFoundException {
+      prefsBloc = null;
+    }
+
+    return ListView(
+      controller: widget.scrollController,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+      children: [
+        if (widget.options.displayTypes.length > 1) ...[
+          Text(
+            S.current.UserList_Layout,
+            style: theme.textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (var i = 0; i < widget.options.displayTypes.length; i++) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(
+                  child: _LayoutOptionTile(
+                    selected: _display.type == widget.options.displayTypes[i],
+                    icon: widget.options.displayTypes[i] == DisplayType.grid
+                        ? Icons.grid_view_rounded
+                        : Icons.view_agenda_outlined,
+                    label: widget.options.displayTypes[i] == DisplayType.grid
+                        ? S.current.UserList_Layout_Grid
+                        : S.current.UserList_Layout_List,
+                    onTap: () => setState(() {
+                      _display = _display
+                          .copyWith(type: widget.options.displayTypes[i])
+                          .normalized();
+                    }),
+                  ),
+                ),
+              ],
             ],
-            selected: {display.type},
-            onSelectionChanged: (s) => onChanged(
-                display.copyWith(type: s.first, subType: DisplaySubType.comfortable)
-                    .normalized()),
           ),
           const SizedBox(height: 20),
         ],
-        Text(S.current.UserList_Card_Style, style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
+        Text(
+          S.current.UserList_Card_Style,
+          style: theme.textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 10),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             for (final t in subTypes)
-              ChoiceChip(
-                label: Text(_subTypeLabel(t)),
-                selected: display.subType == t,
-                onSelected: (_) => onChanged(display.copyWith(subType: t, clearCardProfile: true)),
+              _FilterPillChip(
+                label: _subTypeLabel(t),
+                included: _display.subType == t,
+                excluded: false,
+                onTap: () => setState(() {
+                  _display = _display.copyWith(subType: t).normalized();
+                }),
               ),
           ],
         ),
-        if (showCustom) ...[
+        if (_display.isGrid && _display.subType == DisplaySubType.comfortable) ...[
+          const SizedBox(height: 16),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: SwitchListTile(
+              title: Text(S.current.Upv2_New_Comfortable_Grid),
+              subtitle: Text(S.current.Upv2_New_Comfortable_Grid_Desc),
+              value: newComfortable,
+              onChanged: prefsBloc == null
+                  ? null
+                  : (v) {
+                      prefsBloc!.add(
+                        ListPreferencesChanged((p) => p.copyWith(newComfortableGrid: v)),
+                      );
+                    },
+            ),
+          ),
+        ],
+        if (_display.isGrid) ...[
           const SizedBox(height: 20),
-          Text(S.current.UserList_Custom_Cards, style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          if (profiles.isEmpty)
-            Text(S.current.UserList_Custom_Cards_Empty,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          Row(
+            children: [
+              Text(
+                S.current.UserList_Grid_Columns(_display.gridColumns),
+                style: theme.textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+          Slider(
+            value: _display.gridColumns.toDouble(),
+            min: ListDisplay.minColumns.toDouble(),
+            max: ListDisplay.maxColumns.toDouble(),
+            divisions: ListDisplay.maxColumns - ListDisplay.minColumns,
+            label: '${_display.gridColumns}',
+            onChanged: (v) => setState(
+              () => _display = _display.copyWith(gridColumns: v.round()),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildFacetBody(BuildContext context, ListFilterFacet facet) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final folded = foldForSearch(_facetQuery);
+    final showSearch = facet.groups == null && facet.options.length > 18;
+
+    bool matches(SelectOption<String> o) =>
+        folded.isEmpty || foldForSearch(o.label).contains(folded);
+
+    return ListView(
+      controller: widget.scrollController,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+      children: [
+        if (facet.hint != null) ...[
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded,
+                      size: 18, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      facet.hint!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+        if (showSearch) ...[
+          TextField(
+            controller: _facetSearch,
+            decoration: InputDecoration(
+              hintText: S.current.Upv2_Filter_Search_Placeholder,
+              prefixIcon: const Icon(Icons.search_rounded, size: 20),
+              suffixIcon: _facetQuery.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      onPressed: () {
+                        _facetSearch.clear();
+                        setState(() => _facetQuery = '');
+                      },
+                    ),
+              filled: true,
+              fillColor: scheme.surfaceContainer,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
+              isDense: true,
+            ),
+            onChanged: (v) => setState(() => _facetQuery = v),
+          ),
+          const SizedBox(height: 14),
+        ],
+        if (facet.groups != null && facet.groups!.isNotEmpty)
+          for (var g = 0; g < facet.groups!.length; g++) ...[
+            if (g > 0) const SizedBox(height: 18),
+            Text(
+              facet.groups![g].title,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final o in facet.groups![g].options)
+                  _FilterPillChip(
+                    label: o.label,
+                    included: _filter.includedOf(facet.key).contains(o.value),
+                    excluded: _filter.excludedOf(facet.key).contains(o.value),
+                    onTap: () => setState(() {
+                      _filter = _filter.toggle(
+                        facet.key,
+                        o.value,
+                        allowExclude: facet.allowExclude,
+                      );
+                    }),
+                  ),
+              ],
+            ),
+          ]
+        else
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final p in profiles)
-                ChoiceChip(
-                  label: Text(p.label),
-                  selected: display.subType == DisplaySubType.custom &&
-                      display.cardProfileId == p.value,
-                  onSelected: (_) => onChanged(display.copyWith(
-                      subType: DisplaySubType.custom, cardProfileId: p.value)),
+              for (final o in facet.options.where(matches))
+                _FilterPillChip(
+                  label: o.label,
+                  included: _filter.includedOf(facet.key).contains(o.value),
+                  excluded: _filter.excludedOf(facet.key).contains(o.value),
+                  onTap: () => setState(() {
+                    _filter = _filter.toggle(
+                      facet.key,
+                      o.value,
+                      allowExclude: facet.allowExclude,
+                    );
+                  }),
                 ),
             ],
           ),
-          if (onManageCards != null)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                onPressed: onManageCards,
-                icon: const Icon(Icons.dashboard_customize_outlined, size: 18),
-                label: Text(S.current.UserList_Manage_Cards),
+      ],
+    );
+  }
+}
+
+class _StandaloneActionCard extends StatelessWidget {
+  final Widget child;
+  const _StandaloneActionCard({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
+}
+
+class _DirectionPill extends StatelessWidget {
+  final SortDirection direction;
+  final String label;
+  final VoidCallback onTap;
+
+  const _DirectionPill({
+    required this.direction,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      color: scheme.onSurface,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                direction == SortDirection.ascending
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded,
+                size: 14,
+                color: scheme.surface,
               ),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: scheme.surface,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LayoutOptionTile extends StatelessWidget {
+  final bool selected;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _LayoutOptionTile({
+    required this.selected,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final bg = selected ? scheme.onSurface : scheme.surfaceContainer;
+    final fg = selected ? scheme.surface : scheme.onSurface;
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: fg),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterPillChip extends StatelessWidget {
+  final String label;
+  final bool included;
+  final bool excluded;
+  final VoidCallback onTap;
+
+  const _FilterPillChip({
+    required this.label,
+    required this.included,
+    required this.excluded,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final Color bg;
+    final Color fg;
+    if (excluded) {
+      bg = scheme.errorContainer;
+      fg = scheme.onErrorContainer;
+    } else if (included) {
+      bg = scheme.onSurface;
+      fg = scheme.surface;
+    } else {
+      bg = scheme.surfaceContainerHigh;
+      fg = scheme.onSurface;
+    }
+
+    return Semantics(
+      button: true,
+      selected: included || excluded,
+      label: excluded
+          ? '$label (${S.current.UserList_Excluded})'
+          : included
+              ? '$label (${S.current.UserList_Included})'
+              : label,
+      child: Material(
+        color: bg,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (excluded) ...[
+                  Icon(Icons.remove_rounded, size: 15, color: fg),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  label,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: fg,
+                    fontWeight: included || excluded ? FontWeight.w700 : FontWeight.w500,
+                    decoration: excluded ? TextDecoration.lineThrough : null,
+                  ),
+                ),
+              ],
             ),
-        ],
-        if (display.isGrid) ...[
-          const SizedBox(height: 20),
-          Text(S.current.UserList_Grid_Columns(display.gridColumns),
-              style: theme.textTheme.titleSmall),
-          Slider(
-            value: display.gridColumns.toDouble(),
-            min: ListDisplay.minColumns.toDouble(),
-            max: ListDisplay.maxColumns.toDouble(),
-            divisions: ListDisplay.maxColumns - ListDisplay.minColumns,
-            label: '${display.gridColumns}',
-            onChanged: (v) => onChanged(display.copyWith(gridColumns: v.round())),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RangeAccordionBody extends StatelessWidget {
+  final ListRangeSpec spec;
+  final ListRangeFilter? active;
+  final ValueChanged<ListRangeFilter?> onChanged;
+
+  const _RangeAccordionBody({
+    required this.spec,
+    required this.active,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final start = (active?.min ?? spec.min).clamp(spec.min, spec.max).toDouble();
+    final end = (active?.max ?? spec.max).clamp(spec.min, spec.max).toDouble();
+    final safeStart = start <= end ? start : end;
+    final safeEnd = end >= safeStart ? end : safeStart;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            activeTrackColor: scheme.onSurface,
+            inactiveTrackColor: scheme.surfaceContainerHighest,
+            thumbColor: scheme.onSurface,
+            overlayColor: scheme.onSurface.withValues(alpha: 0.12),
+            trackHeight: 8,
+            rangeThumbShape: const RoundRangeSliderThumbShape(enabledThumbRadius: 9),
+          ),
+          child: RangeSlider(
+            values: RangeValues(safeStart, safeEnd),
+            min: spec.min,
+            max: spec.max,
+            divisions: spec.divisions,
+            labels: RangeLabels(
+              spec.formatBound(safeStart),
+              spec.formatBound(safeEnd, isUpperCap: (safeEnd - spec.max).abs() < 1e-6),
+            ),
+            onChanged: (values) {
+              double snap(double v) =>
+                  spec.isInteger ? v.roundToDouble() : (v * 2).round() / 2.0;
+              final lo = snap(values.start);
+              final hi = snap(values.end);
+              final isMinDefault = (lo - spec.min).abs() < 1e-6;
+              final isMaxDefault = (hi - spec.max).abs() < 1e-6;
+              if (isMinDefault && isMaxDefault) {
+                onChanged(null);
+              } else {
+                onChanged(ListRangeFilter(
+                  min: isMinDefault ? null : lo,
+                  max: isMaxDefault ? null : hi,
+                ));
+              }
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                spec.formatBound(spec.min),
+                style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              Text(
+                spec.formatBound(spec.max, isUpperCap: true),
+                style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+        if (spec.presets.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final preset in spec.presets)
+                _FilterPillChip(
+                  label: preset.label,
+                  included: active != null && active!.matchesPreset(preset, spec),
+                  excluded: false,
+                  onTap: () {
+                    if (active != null && active!.matchesPreset(preset, spec)) {
+                      onChanged(null);
+                    } else {
+                      onChanged(preset.toFilter());
+                    }
+                  },
+                ),
+            ],
           ),
         ],
       ],

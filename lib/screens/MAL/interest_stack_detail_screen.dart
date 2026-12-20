@@ -750,7 +750,52 @@ class _ExpandableDescription extends StatefulWidget {
 
 class _ExpandableDescriptionState extends State<_ExpandableDescription> {
   static const int _collapsedLines = 3;
+  static final RegExp _urlRegex = RegExp(
+    r'https?://[^\s<>\[\]()]+',
+    caseSensitive: false,
+  );
+
   bool _expanded = false;
+  late List<RegExpMatch> _matches;
+  final List<TapGestureRecognizer> _recognizers = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _rebuildRecognizers();
+  }
+
+  @override
+  void didUpdateWidget(_ExpandableDescription oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.description != widget.description) {
+      _rebuildRecognizers();
+    }
+  }
+
+  void _rebuildRecognizers() {
+    _disposeRecognizers();
+    _matches = _urlRegex.allMatches(widget.description).toList();
+    for (final match in _matches) {
+      final url = match.group(0)!;
+      _recognizers.add(
+        TapGestureRecognizer()..onTap = () => openLink(context, url),
+      );
+    }
+  }
+
+  void _disposeRecognizers() {
+    for (final r in _recognizers) {
+      r.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  @override
+  void dispose() {
+    _disposeRecognizers();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -766,6 +811,7 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
           textScaler: MediaQuery.textScalerOf(context),
         )..layout(maxWidth: constraints.maxWidth);
         final needsExpansion = painter.didExceedMaxLines;
+        painter.dispose();
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -775,7 +821,6 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
               curve: Curves.easeOutCubic,
               alignment: Alignment.topLeft,
               child: _buildRichText(
-                context,
                 widget.description,
                 theme,
                 maxLines: _expanded || !needsExpansion ? null : _collapsedLines,
@@ -814,20 +859,13 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
     );
   }
 
-  /// Builds a RichText with clickable URLs detected in the text.
+  /// Builds a RichText with clickable URLs using cached [TapGestureRecognizer]s.
   Widget _buildRichText(
-    BuildContext context,
     String text,
     ThemeData theme, {
     int? maxLines,
   }) {
-    final urlRegex = RegExp(
-      r'https?://[^\s<>\[\]()]+',
-      caseSensitive: false,
-    );
-    final matches = urlRegex.allMatches(text).toList();
-
-    if (matches.isEmpty) {
+    if (_matches.isEmpty) {
       return Text(
         text,
         style: theme.textTheme.bodyMedium,
@@ -839,15 +877,14 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
     final spans = <InlineSpan>[];
     int lastEnd = 0;
 
-    for (final match in matches) {
-      // Text before the URL
+    for (var i = 0; i < _matches.length; i++) {
+      final match = _matches[i];
       if (match.start > lastEnd) {
         spans.add(TextSpan(
           text: text.substring(lastEnd, match.start),
           style: theme.textTheme.bodyMedium,
         ));
       }
-      // The URL itself (clickable)
       final url = match.group(0)!;
       spans.add(TextSpan(
         text: url,
@@ -855,13 +892,11 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
           color: theme.colorScheme.primary,
           decoration: TextDecoration.underline,
         ),
-        recognizer: TapGestureRecognizer()
-          ..onTap = () => openLink(context, url),
+        recognizer: _recognizers[i],
       ));
       lastEnd = match.end;
     }
 
-    // Remaining text after last URL
     if (lastEnd < text.length) {
       spans.add(TextSpan(
         text: text.substring(lastEnd),
@@ -878,8 +913,6 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
 }
 
 // --- Entry row (unified My List EntryListTile card) ---
-
-final ValueNotifier<Set<int>> _stackNoBusy = ValueNotifier(const {});
 
 /// One entry of a stack rendered with the app-wide [EntryListTile] card style.
 @visibleForTesting
@@ -944,7 +977,7 @@ class StackEntryTile extends StatelessWidget {
           : (_) => showContentEditSheet(context, cacheCategory, node),
       onStep: null,
       canStep: (_) => false,
-      busy: _stackNoBusy,
+      busy: EntryActions.idleBusy,
     );
     final style = EntryCardStyle.fromPreferences(
       Preferences.general,
