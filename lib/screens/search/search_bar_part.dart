@@ -13,7 +13,6 @@ extension _SearchBar on _GeneralSearchScreenState {
   bool get _hasCollapsibleActiveFilters => _filters.isNotEmpty && !_specialQuery;
 
   double get _collapsibleSearchChromeHeight {
-    if (_showPanel) return 0;
     var h = 0.0;
     if (_hasCollapsibleCategoryPills) h += 44.0;
     if (_hasCollapsibleActiveFilters) h += 44.0;
@@ -46,7 +45,7 @@ extension _SearchBar on _GeneralSearchScreenState {
               ),
             ),
             // Hidden under an open panel, as in DailyAL: the panel's category tab replaces them.
-            if (loadedAll && !_showPanel)
+            if (loadedAll)
               TabBar(
                 controller: _tabController,
                 isScrollable: true,
@@ -69,7 +68,7 @@ extension _SearchBar on _GeneralSearchScreenState {
     return ListenableBuilder(
       listenable: _scrollChrome,
       builder: (context, _) {
-        final showCollapsible = _scrollChrome.visible && !_showPanel;
+        final showCollapsible = _scrollChrome.visible;
         return SmoothCollapse(
           expanded: showCollapsible,
           duration: const Duration(milliseconds: 220),
@@ -212,16 +211,21 @@ extension _SearchBar on _GeneralSearchScreenState {
     final count = _specialQuery ? 0 : _filters.activeCount;
     return IconButton(
       tooltip: S.current.Srch_Tab_Filter,
-      isSelected: _showPanel,
-      onPressed: () {
+      onPressed: () async {
         _focusNode.unfocus();
         _scrollChrome.show();
-        _set(() => _showPanel = !_showPanel);
+        final result = await showSearchFilterSheet(
+          context,
+          category: _category,
+          filters: _filters,
+          display: _display,
+        );
+        if (result != null && mounted) _applyPanel(result);
       },
       icon: Badge(
         isLabelVisible: count > 0,
         label: Text('$count'),
-        child: Icon(count > 0 ? Icons.tune_rounded : Icons.tune_outlined),
+        child: Icon(count > 0 ? Icons.filter_alt_rounded : Icons.filter_alt_outlined),
       ),
     );
   }

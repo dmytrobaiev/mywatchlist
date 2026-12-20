@@ -126,7 +126,11 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen>
               icon: Badge(
                 isLabelVisible: filterCount > 0,
                 label: Text('$filterCount'),
-                child: const Icon(Icons.tune_rounded),
+                child: Icon(
+                  filterCount > 0
+                      ? Icons.filter_alt_rounded
+                      : Icons.filter_alt_outlined,
+                ),
               ),
             ),
           const SizedBox(width: 4),

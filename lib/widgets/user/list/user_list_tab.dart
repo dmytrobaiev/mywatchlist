@@ -59,6 +59,7 @@ double dynamicGridCardHeightForWidth({
             gridCardTextBlockHeight(
               textScaler,
               titleMaxLines: useNew ? 2 : 1,
+              compactSpacing: useNew,
             ))
         .roundToDouble();
     return posterHeight + footerHeight;

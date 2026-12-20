@@ -718,7 +718,12 @@ class _AnimeBar extends SliverPersistentHeaderDelegate {
                   icon: Badge(
                     isLabelVisible: filterCount > 0,
                     label: Text('$filterCount'),
-                    child: const Icon(Icons.tune_rounded, size: 18),
+                    child: Icon(
+                      filterCount > 0
+                          ? Icons.filter_alt_rounded
+                          : Icons.filter_alt_outlined,
+                      size: 18,
+                    ),
                   ),
                   label: Text(sortLabel, style: theme.textTheme.labelLarge),
                 ),

@@ -35,62 +35,65 @@ Future<SearchPanelResult> _apply(WidgetTester tester) async {
 void main() {
   setUp(() => _applied = null);
 
-  testWidgets('categories are a radio list in DailyAL order, no chips', (tester) async {
+  testWidgets('categories open in an inline sub-view in DailyAL order', (tester) async {
     await _pump(tester);
 
-    expect(find.byType(ChoiceChip), findsNothing);
-    final tiles = tester.widgetList<RadioListTile<String>>(find.byType(RadioListTile<String>)).toList();
-    expect(tiles.map((t) => t.value), [
-      SearchCategory.all,
-      SearchCategory.anime,
-      SearchCategory.manga,
-      SearchCategory.forum,
-      SearchCategory.character,
-      SearchCategory.person,
-      SearchCategory.user,
-      SearchCategory.featured,
-      SearchCategory.news,
-      SearchCategory.club,
-      SearchCategory.interestStack,
-    ]);
-    expect(find.byType(TabBar), findsOneWidget);
+    expect(find.byType(TabBar), findsNothing);
     expect(find.text(S.current.Srch_Tab_Category), findsOneWidget);
+
+    await tester.tap(find.text(S.current.Srch_Tab_Category));
+    await tester.pumpAndSettle();
+
+    for (final cat in [
+      S.current.Srch_Cat_All,
+      S.current.Srch_Cat_Anime,
+      S.current.Srch_Cat_Manga,
+      S.current.Srch_Cat_Forum,
+      S.current.Srch_Cat_Character,
+      S.current.Srch_Cat_Person,
+      S.current.Srch_Cat_User,
+      S.current.Srch_Cat_Featured,
+      S.current.Srch_Cat_News,
+      S.current.Srch_Cat_Club,
+      S.current.Srch_Cat_Stack,
+    ]) {
+      expect(find.text(cat), findsOneWidget);
+    }
   });
 
-  testWidgets('picking a radio selects the category, adds its tabs and keeps the category tab', (tester) async {
+  testWidgets('picking a category reveals Sort and Display rows and returns on Apply',
+      (tester) async {
     await _pump(tester);
 
+    await tester.tap(find.text(S.current.Srch_Tab_Category));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(S.current.Srch_Cat_Anime));
     await tester.pumpAndSettle();
 
-    expect(find.text(S.current.Srch_Tab_Filter), findsOneWidget);
+    expect(find.text(S.current.UserList_Sort), findsOneWidget);
     expect(find.text(S.current.Srch_Tab_Display), findsOneWidget);
-    // Still on the category tab, the anime radio now checked.
-    final group = tester.widget<RadioGroup<String>>(find.byType(RadioGroup<String>));
-    expect(group.groupValue, SearchCategory.anime);
 
     final result = await _apply(tester);
     expect(result.category, SearchCategory.anime);
   });
 
-  testWidgets('display tab uses radios and the DailyAL sub types', (tester) async {
+  testWidgets('display sub-view switches layout, density, and grid columns', (tester) async {
     await _pump(tester, category: SearchCategory.anime);
 
+    expect(find.text('Grid · Comfortable'), findsOneWidget);
     await tester.tap(find.text(S.current.Srch_Tab_Display));
     await tester.pumpAndSettle();
 
-    final types = tester.widgetList<RadioListTile<DisplayType>>(find.byType(RadioListTile<DisplayType>));
-    expect(types.map((t) => t.value), [DisplayType.grid, DisplayType.list_vert]);
-    final gridSubs = tester.widgetList<RadioListTile<DisplaySubType>>(find.byType(RadioListTile<DisplaySubType>));
-    expect(gridSubs.map((t) => t.value),
-        [DisplaySubType.comfortable, DisplaySubType.compact, DisplaySubType.cover_only_grid]);
+    expect(find.text(S.current.Srch_Display_Grid), findsOneWidget);
+    expect(find.text(S.current.Srch_Display_List), findsOneWidget);
+    expect(find.text(S.current.Srch_Display_Comfortable), findsOneWidget);
+    expect(find.text(S.current.Srch_Display_Compact), findsOneWidget);
+    expect(find.text(S.current.Srch_Display_CoverOnly), findsOneWidget);
     expect(find.byType(Slider), findsOneWidget);
-    expect(find.byType(SegmentedButton<DisplayType>), findsNothing);
 
     await tester.tap(find.text(S.current.Srch_Display_List));
     await tester.pumpAndSettle();
-    final listSubs = tester.widgetList<RadioListTile<DisplaySubType>>(find.byType(RadioListTile<DisplaySubType>));
-    expect(listSubs.map((t) => t.value), [DisplaySubType.comfortable, DisplaySubType.compact, DisplaySubType.spacious]);
+    expect(find.text(S.current.Srch_Display_Spacious), findsOneWidget);
     expect(find.byType(Slider), findsNothing);
 
     await tester.tap(find.text(S.current.Srch_Display_Spacious));

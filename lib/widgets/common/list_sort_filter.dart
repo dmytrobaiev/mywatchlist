@@ -575,17 +575,34 @@ class ListSortFilterOptions {
 /// Initial view the single sheet opens on.
 enum ListSortFilterTab { sort, filter, display }
 
-/// Opens the redesigned single draggable sort / filter / display sheet on a
-/// copy of [settings]; returns the new settings on Apply, null when dismissed.
-/// Uses the same [DraggableScrollableSheet] + 1:1 header drag and snap rules
-/// as Quick Edit (`showQuickEditModalSheet`).
-Future<ListViewSettings?> showListSortFilterSheet(
-  BuildContext context, {
-  required ListViewSettings settings,
-  required ListSortFilterOptions options,
-  ListSortFilterTab initialTab = ListSortFilterTab.filter,
+/// Drag callbacks wired from [showDraggableFilterModalSheet] into a sheet's
+/// pinned header and footer bars so dragging tracks 1:1 with the finger and
+/// shares the same deliberate dismiss threshold as the scrollable body.
+class FilterSheetDragControls {
+  final VoidCallback onDragStart;
+  final ValueChanged<DragUpdateDetails> onDragUpdate;
+  final ValueChanged<DragEndDetails> onDragEnd;
+
+  const FilterSheetDragControls({
+    required this.onDragStart,
+    required this.onDragUpdate,
+    required this.onDragEnd,
+  });
+}
+
+/// Shared modal draggable bottom sheet used by both My List filters and Search
+/// filters: `OverflowBox` pins full sheet height to the top so the sticky CTA
+/// button slides down with the sheet 1:1, and a deliberate drag threshold
+/// prevents accidental dismissal while scrolling.
+Future<T?> showDraggableFilterModalSheet<T>({
+  required BuildContext context,
+  required Widget Function(
+    BuildContext sheetContext,
+    ScrollController scrollController,
+    FilterSheetDragControls dragControls,
+  ) builder,
 }) {
-  return showModalBottomSheet<ListViewSettings>(
+  return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -593,38 +610,63 @@ Future<ListViewSettings?> showListSortFilterSheet(
     enableDrag: false,
     backgroundColor: Colors.transparent,
     elevation: 0,
-    builder: (sheetContext) => _FilterDraggableSheet(
+    builder: (sheetContext) => _DraggableFilterSheetHost(builder: builder),
+  );
+}
+
+/// Opens the redesigned single draggable sort / filter / display sheet on a
+/// copy of [settings]; returns the new settings on Apply, null when dismissed.
+Future<ListViewSettings?> showListSortFilterSheet(
+  BuildContext context, {
+  required ListViewSettings settings,
+  required ListSortFilterOptions options,
+  ListSortFilterTab initialTab = ListSortFilterTab.filter,
+}) {
+  return showDraggableFilterModalSheet<ListViewSettings>(
+    context: context,
+    builder: (sheetContext, scrollController, dragControls) => ListSortFilterSheet(
       settings: settings,
       options: options,
       initialTab: initialTab,
+      scrollController: scrollController,
+      onHeaderDragStart: dragControls.onDragStart,
+      onHeaderDragUpdate: dragControls.onDragUpdate,
+      onHeaderDragEnd: dragControls.onDragEnd,
     ),
   );
 }
 
-class _FilterDraggableSheet extends StatefulWidget {
-  final ListViewSettings settings;
-  final ListSortFilterOptions options;
-  final ListSortFilterTab initialTab;
+class _DraggableFilterSheetHost extends StatefulWidget {
+  final Widget Function(
+    BuildContext sheetContext,
+    ScrollController scrollController,
+    FilterSheetDragControls dragControls,
+  ) builder;
 
-  const _FilterDraggableSheet({
-    required this.settings,
-    required this.options,
-    required this.initialTab,
-  });
+  const _DraggableFilterSheetHost({required this.builder});
 
   @override
-  State<_FilterDraggableSheet> createState() => _FilterDraggableSheetState();
+  State<_DraggableFilterSheetHost> createState() => _DraggableFilterSheetHostState();
 }
 
-class _FilterDraggableSheetState extends State<_FilterDraggableSheet> {
+class _DraggableFilterSheetHostState extends State<_DraggableFilterSheetHost> {
   static const double _sheetSize = 0.85;
   static const double _minSize = 0.0;
 
   final DraggableScrollableController _controller = DraggableScrollableController();
+  late final FilterSheetDragControls _dragControls = FilterSheetDragControls(
+    onDragStart: _onHeaderDragStart,
+    onDragUpdate: _onHeaderDragUpdate,
+    onDragEnd: _onHeaderDragEnd,
+  );
+
   bool _dismissed = false;
+  bool _headerDragging = false;
   double _dragStartSize = _sheetSize;
   double _dragAccumulatedDy = 0.0;
   double _viewportHeight = 800.0;
+  double _bodyVelocity = 0.0;
+  Duration? _lastBodyPointerTime;
 
   @override
   void dispose() {
@@ -647,6 +689,7 @@ class _FilterDraggableSheetState extends State<_FilterDraggableSheet> {
 
   void _onHeaderDragStart() {
     if (!_controller.isAttached) return;
+    _headerDragging = true;
     _dragStartSize = _controller.size;
     _dragAccumulatedDy = 0.0;
   }
@@ -660,20 +703,17 @@ class _FilterDraggableSheetState extends State<_FilterDraggableSheet> {
   }
 
   void _onHeaderDragEnd(DragEndDetails details) {
-    if (!_controller.isAttached) return;
+    _headerDragging = false;
+    _settleAfterDrag(velocity: details.primaryVelocity ?? 0.0);
+  }
+
+  void _settleAfterDrag({required double velocity}) {
+    if (!_controller.isAttached || _dismissed) return;
     final current = _controller.size;
-    final vy = details.primaryVelocity ?? 0.0;
-    final double target;
-    if (vy > 350) {
-      target = _minSize;
-    } else if (vy < -350) {
-      target = _sheetSize;
-    } else {
-      target = (current - _minSize).abs() <= (current - _sheetSize).abs()
-          ? _minSize
-          : _sheetSize;
-    }
-    if (target <= _minSize + 0.01) {
+    final draggedDown = _sheetSize - current;
+    final shouldDismiss =
+        current <= _sheetSize * 0.60 || (velocity > 950 && draggedDown >= 0.08);
+    if (shouldDismiss) {
       unawaited(
         _controller
             .animateTo(
@@ -683,10 +723,10 @@ class _FilterDraggableSheetState extends State<_FilterDraggableSheet> {
             )
             .whenComplete(_dismiss),
       );
-    } else {
+    } else if ((current - _sheetSize).abs() > 0.002) {
       unawaited(
         _controller.animateTo(
-          target,
+          _sheetSize,
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
         ),
@@ -717,44 +757,70 @@ class _FilterDraggableSheetState extends State<_FilterDraggableSheet> {
                   onTap: _dismiss,
                 ),
               ),
-              NotificationListener<DraggableScrollableNotification>(
-                onNotification: _onNotification,
-                child: DraggableScrollableSheet(
-                  controller: _controller,
-                  expand: true,
-                  initialChildSize: _sheetSize,
-                  minChildSize: _minSize,
-                  maxChildSize: _sheetSize,
-                  snap: true,
-                  snapSizes: const [],
-                  snapAnimationDuration: const Duration(milliseconds: 220),
-                  shouldCloseOnMinExtent: true,
-                  builder: (sheetContext, scrollController) {
-                    return Material(
-                      color: scheme.surfaceContainerLow,
-                      elevation: 6,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(28),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: ClipRect(
-                        child: OverflowBox(
-                          alignment: Alignment.topCenter,
-                          minHeight: fullHeight,
-                          maxHeight: fullHeight,
-                          child: ListSortFilterSheet(
-                            settings: widget.settings,
-                            options: widget.options,
-                            initialTab: widget.initialTab,
-                            scrollController: scrollController,
-                            onHeaderDragStart: _onHeaderDragStart,
-                            onHeaderDragUpdate: _onHeaderDragUpdate,
-                            onHeaderDragEnd: _onHeaderDragEnd,
+              Listener(
+                onPointerDown: (_) {
+                  _bodyVelocity = 0.0;
+                  _lastBodyPointerTime = null;
+                },
+                onPointerMove: (e) {
+                  final prev = _lastBodyPointerTime;
+                  if (prev != null) {
+                    final dt = (e.timeStamp - prev).inMicroseconds / 1e6;
+                    if (dt > 0) _bodyVelocity = e.delta.dy / dt;
+                  }
+                  _lastBodyPointerTime = e.timeStamp;
+                },
+                onPointerUp: (_) {
+                  if (!_headerDragging &&
+                      _controller.isAttached &&
+                      _controller.size < _sheetSize - 0.005) {
+                    _settleAfterDrag(velocity: _bodyVelocity);
+                  }
+                  _bodyVelocity = 0.0;
+                  _lastBodyPointerTime = null;
+                },
+                onPointerCancel: (_) {
+                  if (!_headerDragging &&
+                      _controller.isAttached &&
+                      _controller.size < _sheetSize - 0.005) {
+                    _settleAfterDrag(velocity: 0.0);
+                  }
+                  _bodyVelocity = 0.0;
+                  _lastBodyPointerTime = null;
+                },
+                child: NotificationListener<DraggableScrollableNotification>(
+                  onNotification: _onNotification,
+                  child: DraggableScrollableSheet(
+                    controller: _controller,
+                    expand: true,
+                    initialChildSize: _sheetSize,
+                    minChildSize: _minSize,
+                    maxChildSize: _sheetSize,
+                    snap: false,
+                    shouldCloseOnMinExtent: true,
+                    builder: (sheetContext, scrollController) {
+                      return Material(
+                        color: scheme.surfaceContainerLow,
+                        elevation: 6,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(28),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: ClipRect(
+                          child: OverflowBox(
+                            alignment: Alignment.topCenter,
+                            minHeight: fullHeight,
+                            maxHeight: fullHeight,
+                            child: widget.builder(
+                              sheetContext,
+                              scrollController,
+                              _dragControls,
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
             ],
@@ -1187,7 +1253,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                         child: Row(
                           children: [
-                            Icon(Icons.swap_vert_rounded, size: 20, color: scheme.onSurface),
+                            const FilterSheetIcon(icon: Icons.swap_vert_rounded, active: true),
                             const SizedBox(width: 12),
                             Text(
                               S.current.UserList_Sort,
@@ -1202,12 +1268,12 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   fontWeight: FontWeight.w500,
-                                  color: scheme.onSurface,
+                                  color: filterSheetActiveColor(context),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 8),
-                            _DirectionPill(
+                            FilterSheetDirectionPill(
                               direction: _direction,
                               label: activeSort.directionLabel(_direction),
                               onTap: () => setState(() => _direction = _direction.flipped),
@@ -1234,12 +1300,11 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                         child: Row(
                           children: [
-                            Icon(
-                              _display.isGrid
-                                  ? Icons.grid_view_rounded
+                            FilterSheetIcon(
+                              icon: _display.isGrid
+                                  ? Icons.grid_view_outlined
                                   : Icons.view_agenda_outlined,
-                              size: 20,
-                              color: scheme.onSurface,
+                              active: true,
                             ),
                             const SizedBox(width: 12),
                             Text(
@@ -1308,7 +1373,8 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
     final active = _facetIsActive(facet);
     final expanded = !facet.picker && _expandedFacet == facet.key;
     final summary = _facetSummary(facet);
-    final baseIcon = facet.icon ?? Icons.tune_rounded;
+    final baseIcon = facet.icon ?? Icons.filter_alt_outlined;
+    final activeColor = filterSheetActiveColor(context);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1328,13 +1394,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
             child: Row(
               children: [
-                Icon(
-                  active ? _activeIconFor(baseIcon) : baseIcon,
-                  size: active ? 21 : 20,
-                  color: active
-                      ? scheme.primary
-                      : scheme.onSurfaceVariant.withValues(alpha: 0.58),
-                ),
+                FilterSheetIcon(icon: baseIcon, active: active),
                 const SizedBox(width: 12),
                 Text(
                   facet.label,
@@ -1353,7 +1413,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: active ? FontWeight.w500 : FontWeight.w400,
                       color: active
-                          ? scheme.primary
+                          ? activeColor
                           : scheme.onSurfaceVariant.withValues(alpha: 0.72),
                     ),
                   ),
@@ -1367,7 +1427,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                           : Icons.keyboard_arrow_down_rounded),
                   size: 20,
                   color: active
-                      ? scheme.primary
+                      ? activeColor
                       : scheme.onSurfaceVariant.withValues(alpha: 0.72),
                 ),
               ],
@@ -1397,7 +1457,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                           runSpacing: 8,
                           children: [
                             for (final o in facet.options)
-                              _FilterPillChip(
+                              FilterSheetPillChip(
                                 label: o.label,
                                 included: _filter.includedOf(facet.key).contains(o.value),
                                 excluded: _filter.excludedOf(facet.key).contains(o.value),
@@ -1421,6 +1481,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
   Widget _buildSortBody(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final activeColor = filterSheetActiveColor(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
       child: Column(
@@ -1450,25 +1511,19 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                     child: Row(
                       children: [
-                        Icon(
-                          selected ? _activeIconFor(baseIcon) : baseIcon,
-                          size: selected ? 21 : 20,
-                          color: selected
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant.withValues(alpha: 0.62),
-                        ),
+                        FilterSheetIcon(icon: baseIcon, active: selected),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             option.label,
                             style: theme.textTheme.bodyLarge?.copyWith(
                               fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
-                              color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+                              color: selected ? activeColor : scheme.onSurfaceVariant,
                             ),
                           ),
                         ),
                         if (selected)
-                          _DirectionPill(
+                          FilterSheetDirectionPill(
                             direction: _direction,
                             label: option.directionLabel(_direction),
                             onTap: () => setState(() => _direction = _direction.flipped),
@@ -1520,10 +1575,10 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                 for (var i = 0; i < widget.options.displayTypes.length; i++) ...[
                   if (i > 0) const SizedBox(width: 10),
                   Expanded(
-                    child: _LayoutOptionTile(
+                    child: FilterSheetLayoutTile(
                       selected: _display.type == widget.options.displayTypes[i],
                       icon: widget.options.displayTypes[i] == DisplayType.grid
-                          ? Icons.grid_view_rounded
+                          ? Icons.grid_view_outlined
                           : Icons.view_agenda_outlined,
                       label: widget.options.displayTypes[i] == DisplayType.grid
                           ? S.current.UserList_Layout_Grid
@@ -1553,7 +1608,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
             runSpacing: 8,
             children: [
               for (final t in subTypes)
-                _FilterPillChip(
+                FilterSheetPillChip(
                   label: _subTypeLabel(t),
                   included: _display.subType == t,
                   excluded: false,
@@ -1703,7 +1758,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                 runSpacing: 8,
                 children: [
                   for (final o in facet.groups![g].options)
-                    _FilterPillChip(
+                    FilterSheetPillChip(
                       label: o.label,
                       included: _filter.includedOf(facet.key).contains(o.value),
                       excluded: _filter.excludedOf(facet.key).contains(o.value),
@@ -1724,7 +1779,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
               runSpacing: 8,
               children: [
                 for (final o in facet.options.where(matches))
-                  _FilterPillChip(
+                  FilterSheetPillChip(
                     label: o.label,
                     included: _filter.includedOf(facet.key).contains(o.value),
                     excluded: _filter.excludedOf(facet.key).contains(o.value),
@@ -1744,30 +1799,85 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
   }
 }
 
-IconData _activeIconFor(IconData icon) {
-  if (icon == Icons.category_outlined) return Icons.category_rounded;
-  if (icon == Icons.menu_book_outlined) return Icons.menu_book_rounded;
-  if (icon == Icons.calendar_today_outlined) return Icons.calendar_today_rounded;
-  if (icon == Icons.star_outline_rounded) return Icons.star_rounded;
-  if (icon == Icons.flag_outlined) return Icons.flag_rounded;
-  if (icon == Icons.movie_creation_outlined) return Icons.movie_creation_rounded;
-  if (icon == Icons.person_outline_rounded) return Icons.person_rounded;
-  if (icon == Icons.record_voice_over_outlined) return Icons.record_voice_over_rounded;
-  if (icon == Icons.group_outlined) return Icons.group_rounded;
-  if (icon == Icons.how_to_vote_outlined) return Icons.how_to_vote_rounded;
-  if (icon == Icons.upcoming_outlined) return Icons.upcoming_rounded;
-  if (icon == Icons.event_available_outlined) return Icons.event_available_rounded;
-  if (icon == Icons.play_arrow_outlined) return Icons.play_arrow_rounded;
-  if (icon == Icons.mark_unread_chat_alt_outlined) return Icons.mark_unread_chat_alt_rounded;
-  return icon;
+/// Pure white in dark theme and pure black in light theme for active filter
+/// icons and selected summary values.
+Color filterSheetActiveColor(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black;
+
+/// Optically balanced, constant-size leading icon for filter/sort rows.
+/// When [active], keeps the exact same glyph and bounding box while switching
+/// to pure white/black and adding crisp sub-pixel stroke thickening.
+class FilterSheetIcon extends StatelessWidget {
+  final IconData icon;
+  final bool active;
+
+  const FilterSheetIcon({
+    super.key,
+    required this.icon,
+    required this.active,
+  });
+
+  static double _opticalSize(IconData icon) {
+    if (icon == Icons.grid_view_outlined ||
+        icon == Icons.grid_view_rounded ||
+        icon == Icons.view_agenda_outlined) {
+      return 19.0;
+    }
+    if (icon == Icons.tv_rounded ||
+        icon == Icons.movie_creation_outlined ||
+        icon == Icons.schedule_rounded ||
+        icon == Icons.format_list_numbered_rounded ||
+        icon == Icons.record_voice_over_outlined) {
+      return 19.5;
+    }
+    if (icon == Icons.star_outline_rounded ||
+        icon == Icons.person_outline_rounded ||
+        icon == Icons.swap_vert_rounded) {
+      return 21.0;
+    }
+    if (icon == Icons.flag_outlined || icon == Icons.sort_by_alpha_rounded) {
+      return 20.5;
+    }
+    return 20.0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final activeColor = filterSheetActiveColor(context);
+    final color = active
+        ? activeColor
+        : scheme.onSurfaceVariant.withValues(alpha: 0.68);
+    final shadows = active
+        ? [
+            Shadow(offset: const Offset(0.42, 0), color: activeColor),
+            Shadow(offset: const Offset(-0.42, 0), color: activeColor),
+            Shadow(offset: const Offset(0, 0.42), color: activeColor),
+            Shadow(offset: const Offset(0, -0.42), color: activeColor),
+          ]
+        : null;
+    return SizedBox(
+      width: 22,
+      height: 22,
+      child: Center(
+        child: Icon(
+          icon,
+          size: _opticalSize(icon),
+          color: color,
+          shadows: shadows,
+        ),
+      ),
+    );
+  }
 }
 
-class _DirectionPill extends StatelessWidget {
+class FilterSheetDirectionPill extends StatelessWidget {
   final SortDirection direction;
   final String label;
   final VoidCallback onTap;
 
-  const _DirectionPill({
+  const FilterSheetDirectionPill({
+    super.key,
     required this.direction,
     required this.label,
     required this.onTap,
@@ -1811,13 +1921,14 @@ class _DirectionPill extends StatelessWidget {
   }
 }
 
-class _LayoutOptionTile extends StatelessWidget {
+class FilterSheetLayoutTile extends StatelessWidget {
   final bool selected;
   final IconData icon;
   final String label;
   final VoidCallback onTap;
 
-  const _LayoutOptionTile({
+  const FilterSheetLayoutTile({
+    super.key,
     required this.selected,
     required this.icon,
     required this.label,
@@ -1858,13 +1969,14 @@ class _LayoutOptionTile extends StatelessWidget {
   }
 }
 
-class _FilterPillChip extends StatelessWidget {
+class FilterSheetPillChip extends StatelessWidget {
   final String label;
   final bool included;
   final bool excluded;
   final VoidCallback onTap;
 
-  const _FilterPillChip({
+  const FilterSheetPillChip({
+    super.key,
     required this.label,
     required this.included,
     required this.excluded,
@@ -2038,7 +2150,7 @@ class _RangeAccordionBodyState extends State<_RangeAccordionBody> {
             runSpacing: 8,
             children: [
               for (final preset in spec.presets)
-                _FilterPillChip(
+                FilterSheetPillChip(
                   label: preset.label,
                   included: !_dragging && active != null && active.matchesPreset(preset, spec),
                   excluded: false,

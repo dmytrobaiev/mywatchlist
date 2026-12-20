@@ -9,6 +9,7 @@ import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/widgets/MAL/home/section_header.dart';
 import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_cubit.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_logic.dart';
@@ -158,7 +159,6 @@ class _HomeAiringCalendarSectionState extends State<HomeAiringCalendarSection> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).toString();
     final now = widget.nowOverride ?? DateTime.now();
     final localNow = inTimezone(now.toUtc(), Preferences.content.timezone);
@@ -172,42 +172,34 @@ class _HomeAiringCalendarSectionState extends State<HomeAiringCalendarSection> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(15, 10, 15, 14),
+      padding: const EdgeInsets.only(top: 10, bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InkWell(
+          SectionHeader(
+            title: title,
             onTap: () => _openCalendar(),
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var weekday = DateTime.monday; weekday <= DateTime.sunday; weekday++) ...[
-                if (weekday > DateTime.monday) const SizedBox(width: 6),
-                Expanded(
-                  child: _DaySlot(
-                    label: weekdayShort(weekday),
-                    isToday: weekday == todayWeekday,
-                    loading: _loading,
-                    entries: _byWeekday[weekday] ?? const [],
-                    onTap: () => _openCalendar(weekday),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 15),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var weekday = DateTime.monday; weekday <= DateTime.sunday; weekday++) ...[
+                  if (weekday > DateTime.monday) const SizedBox(width: 6),
+                  Expanded(
+                    child: _DaySlot(
+                      label: weekdayShort(weekday),
+                      isToday: weekday == todayWeekday,
+                      loading: _loading,
+                      entries: _byWeekday[weekday] ?? const [],
+                      onTap: () => _openCalendar(weekday),
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ],
       ),

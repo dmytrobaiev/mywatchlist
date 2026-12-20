@@ -77,8 +77,13 @@
   },
   "Upv2_Filter_Recent": "Recent",
   "Upv2_Filter_Oldest": "Oldest",
+  "Upv2_Filter_Newest": "Newest",
   "Upv2_Filter_Highest": "Highest",
   "Upv2_Filter_Lowest": "Lowest",
+  "Upv2_Filter_Most": "Most",
+  "Upv2_Filter_Fewest": "Fewest",
+  "Upv2_Filter_Soonest": "Soonest",
+  "Upv2_Filter_Latest": "Latest",
   "Upv2_Filter_A_To_Z": "A to Z",
   "Upv2_Filter_Z_To_A": "Z to A",
   "Upv2_Filter_Grid_Cols_Short": "{count} cols",
@@ -89,5 +94,6 @@
       }
     }
   },
-  "Upv2_Filter_Search_Placeholder": "Search…"
+  "Upv2_Filter_Search_Placeholder": "Search…",
+  "Upv2_Filter_Search_Title": "Search filters"
 }

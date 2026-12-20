@@ -426,13 +426,20 @@ const double _gridMaxTextScale = 1.3;
 
 /// Height of the text block under a comfortable grid card (title and genres),
 /// so every card of a row has the same height.
-double gridCardTextBlockHeight(TextScaler scaler, {int titleMaxLines = 1}) {
+double gridCardTextBlockHeight(
+  TextScaler scaler, {
+  int titleMaxLines = 1,
+  bool compactSpacing = false,
+}) {
   final s = scaler.clamp(maxScaleFactor: _gridMaxTextScale);
-  return 10 +
+  final topPad = compactSpacing ? 5.0 : 10.0;
+  final gap = compactSpacing ? 3.0 : 5.0;
+  final bottomPad = compactSpacing ? 4.0 : 5.0;
+  return topPad +
       s.scale(14) * _gridLineHeight * titleMaxLines +
-      5 +
+      gap +
       s.scale(9) * _gridLineHeight +
-      5;
+      bottomPad;
 }
 
 const double _gridLineHeight = 1.3;
@@ -543,7 +550,7 @@ class EntryGridCard extends StatelessWidget {
               end: 0,
               child: EntryProgressBar(
                 entry: entry,
-                height: 5,
+                height: 4,
                 borderRadius: BorderRadius.zero,
               ),
             ),
@@ -603,16 +610,21 @@ class EntryGridCard extends StatelessWidget {
     );
   }
 
-  Widget _gridTextBlock(BuildContext context, {int titleMaxLines = 1}) {
+  Widget _gridTextBlock(
+    BuildContext context, {
+    int titleMaxLines = 1,
+    bool compactSpacing = false,
+  }) {
     final theme = Theme.of(context);
     final genres = entry.genres.take(3).join(', ');
     return SizedBox(
       height: gridCardTextBlockHeight(
         MediaQuery.textScalerOf(context),
         titleMaxLines: titleMaxLines,
+        compactSpacing: compactSpacing,
       ),
       child: Padding(
-        padding: const EdgeInsets.only(top: 10),
+        padding: EdgeInsets.only(top: compactSpacing ? 5 : 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -622,7 +634,7 @@ class EntryGridCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14, height: _gridLineHeight),
             ),
-            const SizedBox(height: 5),
+            SizedBox(height: compactSpacing ? 3 : 5),
             Text(
               genres,
               maxLines: 1,
@@ -797,9 +809,9 @@ class EntryGridCard extends StatelessWidget {
                                   color: tokens.onImageScrim,
                                   shadows: const [
                                     Shadow(
-                                      offset: Offset(0, 1),
-                                      blurRadius: 2.5,
-                                      color: Colors.black54,
+                                      offset: Offset(0, 0.5),
+                                      blurRadius: 1.5,
+                                      color: Color(0x4D000000),
                                     ),
                                   ],
                                 ),
@@ -825,7 +837,7 @@ class EntryGridCard extends StatelessWidget {
             ],
           ),
         ),
-        _gridTextBlock(context, titleMaxLines: 2),
+        _gridTextBlock(context, titleMaxLines: 2, compactSpacing: true),
       ],
     );
   }

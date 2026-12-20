@@ -1305,7 +1305,7 @@ class _GalleryState extends State<_Gallery> {
                           width: 196,
                           height: 196,
                           fit: BoxFit.cover,
-                          alignment: Alignment.topCenter,
+                          alignment: Alignment.center,
                           placeholderColor: scheme.surfaceContainerHighest,
                           errorWidget: (_) => ColoredBox(
                             color: scheme.secondaryContainer,
@@ -2064,7 +2064,7 @@ class _VoiceRoleCardState extends State<_VoiceRoleCard> {
                               width: 56,
                               height: 56,
                               fit: BoxFit.cover,
-                              alignment: Alignment.topCenter,
+                              alignment: Alignment.center,
                               placeholderColor: scheme.surfaceContainerHighest,
                               errorWidget: (_) => ColoredBox(
                                 color: scheme.surfaceContainerHighest,
