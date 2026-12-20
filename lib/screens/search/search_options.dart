@@ -82,11 +82,11 @@ abstract final class SearchOptions {
 
   static List<SelectOption<String>> animeOrders() => [
         SelectOption('title', S.current.UserList_Sort_Title),
-        SelectOption('start_date', S.current.UserList_Sort_Release_Date),
-        SelectOption('end_date', S.current.UserList_Sort_End_Date),
+        SelectOption('start_date', S.current.UserList_Sort_Aired_From),
+        SelectOption('end_date', S.current.UserList_Sort_Aired_To),
         SelectOption('episodes', S.current.Srch_Order_Episodes),
-        SelectOption('score', S.current.UserList_Sort_Average_Score),
-        SelectOption('scored_by', S.current.UserList_Sort_Members),
+        SelectOption('score', S.current.UserList_Sort_Mean),
+        SelectOption('scored_by', S.current.UserList_Sort_Scorers),
         SelectOption('rank', S.current.Srch_Order_Rank),
         SelectOption('popularity', S.current.Srch_Order_Popularity),
         SelectOption('members', S.current.Srch_Order_Members),
@@ -95,12 +95,12 @@ abstract final class SearchOptions {
 
   static List<SelectOption<String>> mangaOrders() => [
         SelectOption('title', S.current.UserList_Sort_Title),
-        SelectOption('start_date', S.current.UserList_Sort_Release_Date),
-        SelectOption('end_date', S.current.UserList_Sort_End_Date),
+        SelectOption('start_date', S.current.UserList_Sort_Published_From),
+        SelectOption('end_date', S.current.UserList_Sort_Published_To),
         SelectOption('chapters', S.current.Srch_Order_Chapters),
         SelectOption('volumes', S.current.Srch_Order_Volumes),
-        SelectOption('score', S.current.UserList_Sort_Average_Score),
-        SelectOption('scored_by', S.current.UserList_Sort_Members),
+        SelectOption('score', S.current.UserList_Sort_Mean),
+        SelectOption('scored_by', S.current.UserList_Sort_Scorers),
         SelectOption('rank', S.current.Srch_Order_Rank),
         SelectOption('popularity', S.current.Srch_Order_Popularity),
         SelectOption('members', S.current.Srch_Order_Members),
