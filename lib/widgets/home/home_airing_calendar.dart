@@ -173,7 +173,7 @@ class _HomeAiringCalendarSectionState extends State<HomeAiringCalendarSection> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+      padding: const EdgeInsets.fromLTRB(15, 10, 15, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -182,28 +182,17 @@ class _HomeAiringCalendarSectionState extends State<HomeAiringCalendarSection> {
             borderRadius: BorderRadius.circular(8),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 22,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ],
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -266,15 +255,15 @@ class _DaySlot extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.clip,
               style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 11,
-                fontWeight: isToday ? FontWeight.w600 : FontWeight.w500,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
                 color: isToday ? scheme.primary : scheme.onSurfaceVariant,
                 letterSpacing: 0.3,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             AspectRatio(
-              aspectRatio: 0.68,
+              aspectRatio: 0.65,
               child: loading
                   ? ShimmerColor(
                       DecoratedBox(
@@ -288,8 +277,8 @@ class _DaySlot extends StatelessWidget {
                       ? CustomPaint(
                           painter: _DashedRRectPainter(
                             color: isToday
-                                ? scheme.primary.withValues(alpha: 0.7)
-                                : scheme.outlineVariant.withValues(alpha: 0.6),
+                                ? scheme.primary.withValues(alpha: 0.75)
+                                : scheme.outlineVariant.withValues(alpha: 0.65),
                             radius: 10,
                           ),
                           child: const SizedBox.expand(),
@@ -317,29 +306,29 @@ class _DaySlot extends StatelessWidget {
                             ),
                             if (extraCount > 0)
                               PositionedDirectional(
-                                bottom: -3,
-                                end: -3,
+                                bottom: -2,
+                                end: -2,
                                 child: DecoratedBox(
                                   decoration: BoxDecoration(
-                                    color: scheme.surfaceContainerLowest,
+                                    color: const Color(0xE6141414),
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
-                                      color: scheme.outlineVariant.withValues(alpha: 0.6),
-                                      width: 1,
+                                      color: scheme.surface,
+                                      width: 1.2,
                                     ),
                                   ),
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 5,
-                                      vertical: 1.5,
+                                      horizontal: 5.5,
+                                      vertical: 2,
                                     ),
                                     child: Text(
                                       '+$extraCount',
                                       style: theme.textTheme.labelSmall?.copyWith(
-                                        fontSize: 9.5,
+                                        fontSize: 10,
                                         height: 1.1,
-                                        fontWeight: FontWeight.w600,
-                                        color: scheme.onSurface,
+                                        fontWeight: FontWeight.w500,
+                                        color: Colors.white,
                                       ),
                                     ),
                                   ),

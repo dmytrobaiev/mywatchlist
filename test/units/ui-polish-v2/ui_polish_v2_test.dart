@@ -392,7 +392,10 @@ void main() {
         (tester) async {
       await tester.pumpWidget(_wrap(
         ListSortFilterSheet(
-          settings: const ListViewSettings(sortKey: ListSortKeys.updated),
+          settings: const ListViewSettings(
+            sortKey: ListSortKeys.updated,
+            display: ListDisplay(type: DisplayType.grid, gridColumns: 3),
+          ),
           options: ListSortFilterOptions(
             sorts: standardSortOptions(isAnime: true),
             facets: facetsFor([_sampleEntry()], isAnime: true),
@@ -405,6 +408,8 @@ void main() {
       expect(find.text('Show 9 titles'), findsOneWidget);
       expect(find.text(S.current.UserList_Sort), findsOneWidget);
       expect(find.text(S.current.UserList_Display), findsOneWidget);
+      expect(find.text('Grid · Comfortable'), findsOneWidget);
+      expect(find.textContaining('3 cols'), findsNothing);
 
       await tester.tap(find.text(S.current.UserList_Sort));
       await tester.pumpAndSettle();
@@ -416,6 +421,37 @@ void main() {
       await tester.tap(find.text(S.current.UserList_Display));
       await tester.pumpAndSettle();
       expect(find.text(S.current.UserList_Card_Style), findsOneWidget);
+    });
+
+    testWidgets('Range slider has no tooltips and suppresses preset match while dragging',
+        (tester) async {
+      const spec = ListRangeSpec(
+        min: 1940,
+        max: 2027,
+        divisions: 87,
+        presets: [ListRangePreset('2000s', min: 2000, max: 2009)],
+      );
+      expect(spec.formatRange(const ListRangeFilter(min: 2000, max: 2009)), '2000s');
+      expect(
+        spec.formatRange(const ListRangeFilter(min: 2000, max: 2009), matchPresets: false),
+        '2000 to 2009',
+      );
+
+      await tester.pumpWidget(_wrap(
+        ListSortFilterSheet(
+          settings: const ListViewSettings(sortKey: ListSortKeys.updated),
+          options: ListSortFilterOptions(
+            sorts: standardSortOptions(isAnime: true),
+            facets: facetsFor([_sampleEntry()], isAnime: true),
+            displayTypes: const [],
+          ),
+        ),
+      ));
+
+      await tester.tap(find.text(S.current.Upv2_Filter_Score));
+      await tester.pumpAndSettle();
+      final slider = tester.widget<RangeSlider>(find.byType(RangeSlider));
+      expect(slider.labels, isNull);
     });
 
     testWidgets('3+ selections show "N in" for Genres and "Item1, Item2 +1" for Format/Status',
@@ -504,6 +540,7 @@ void main() {
       )));
 
       expect(find.text('Airing this week'), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
       expect(find.text('+1'), findsOneWidget);
       await tester.tap(find.text('+1'));
       expect(tappedWeekday, DateTime.sunday);

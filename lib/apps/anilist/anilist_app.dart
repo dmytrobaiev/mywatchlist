@@ -60,6 +60,7 @@ class _AnilistAppState extends State<AnilistApp> {
           setState(() => _index = 0);
         },
         child: Scaffold(
+          extendBody: true,
           body: IndexedStack(
             index: _index,
             children: [for (var i = 0; i < AnilistApp.tabs; i++) _built[i] ?? const SizedBox.shrink()],

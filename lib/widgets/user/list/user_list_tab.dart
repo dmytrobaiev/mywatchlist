@@ -142,6 +142,10 @@ class UserListTab extends StatefulWidget {
   /// Selection mode of the list (checks on the cards), null when the list has none.
   final ListSelection? selection;
 
+  /// Top inset reserved for an overlaid collapsing header so content stays fixed
+  /// while chrome collapses and expands.
+  final double topPadding;
+
   const UserListTab({
     super.key,
     required this.controller,
@@ -151,6 +155,7 @@ class UserListTab extends StatefulWidget {
     required this.style,
     this.onClearFilters,
     this.selection,
+    this.topPadding = 0,
   });
 
   @override
@@ -188,9 +193,11 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
     final c = widget.controller;
     final entries = c.entries;
     if (entries.isEmpty) {
-      if (!c.isStarted || c.isLoading) return _Skeleton(display: widget.display);
-      if (c.error != null) {
-        return _MessageView(
+      final Widget emptyChild;
+      if (!c.isStarted || c.isLoading) {
+        emptyChild = _Skeleton(display: widget.display);
+      } else if (c.error != null) {
+        emptyChild = _MessageView(
           icon: widget.adapter.isSessionExpired(c.error!)
               ? Icons.lock_clock_outlined
               : Icons.cloud_off_rounded,
@@ -205,21 +212,26 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
               : (S.current.UserList_Retry, c.refresh),
           onRefresh: c.refresh,
         );
+      } else {
+        final filtered = !c.settings.filter.isEmpty || c.query.trim().isNotEmpty;
+        if (filtered && c.hasMore) {
+          // Whole list still loading for the filter.
+          emptyChild = _Skeleton(display: widget.display);
+        } else {
+          emptyChild = _MessageView(
+            icon: filtered ? Icons.filter_alt_off_outlined : Icons.inbox_outlined,
+            title: filtered ? S.current.UserList_No_Match : S.current.UserList_Empty,
+            message: filtered ? S.current.UserList_No_Match_Hint : S.current.UserList_Empty_Hint,
+            action: filtered && widget.onClearFilters != null
+                ? (S.current.UserList_Clear_Filters, widget.onClearFilters!)
+                : null,
+            onRefresh: c.refresh,
+          );
+        }
       }
-      final filtered = !c.settings.filter.isEmpty || c.query.trim().isNotEmpty;
-      if (filtered && c.hasMore) {
-        // Whole list still loading for the filter.
-        return _Skeleton(display: widget.display);
-      }
-      return _MessageView(
-        icon: filtered ? Icons.filter_alt_off_outlined : Icons.inbox_outlined,
-        title: filtered ? S.current.UserList_No_Match : S.current.UserList_Empty,
-        message: filtered ? S.current.UserList_No_Match_Hint : S.current.UserList_Empty_Hint,
-        action: filtered && widget.onClearFilters != null
-            ? (S.current.UserList_Clear_Filters, widget.onClearFilters!)
-            : null,
-        onRefresh: c.refresh,
-      );
+      return widget.topPadding > 0
+          ? Padding(padding: EdgeInsets.only(top: widget.topPadding), child: emptyChild)
+          : emptyChild;
     }
     final now = DateTime.now();
     final locale = Localizations.localeOf(context).toString();
@@ -288,13 +300,15 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
     final showPicker = c.status == ListEntryStatus.planned &&
         entries.isNotEmpty &&
         !(selection?.active ?? false);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return LockedRefreshIndicator(
       onRefresh: c.refresh,
+      edgeOffset: widget.topPadding,
       child: CustomScrollView(
         key: PageStorageKey('user-list-${c.category}-${c.status?.name ?? 'all'}'),
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          const SliverToBoxAdapter(child: SizedBox(height: 4)),
+          SliverToBoxAdapter(child: SizedBox(height: widget.topPadding + 4)),
           if (showPicker)
             SliverToBoxAdapter(
               child: PlanToWatchBanner(
@@ -310,8 +324,11 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
             ),
           list,
           SliverToBoxAdapter(child: _Footer(controller: c)),
-          // Room for the selection bar over the end of the list.
-          if (selection?.active ?? false) const SliverToBoxAdapter(child: SizedBox(height: 120)),
+          // Room for the selection bar or bottom nav bar over the end of the list.
+          if (selection?.active ?? false)
+            SliverToBoxAdapter(child: SizedBox(height: 120 + bottomInset))
+          else if (bottomInset > 0)
+            SliverToBoxAdapter(child: SizedBox(height: bottomInset)),
         ],
       ),
     );

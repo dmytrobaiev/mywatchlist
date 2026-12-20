@@ -481,6 +481,7 @@ class _HomeScreenState extends State<HomeScreen> {
           goHome: _goHomeTab,
           child: Scaffold(
             key: _scaffoldKey,
+            extendBody: true,
             bottomNavigationBar: CollapsibleNavBar(
               visible: _navVisible,
               child: BottomNavBar(

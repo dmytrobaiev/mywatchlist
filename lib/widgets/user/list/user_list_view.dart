@@ -600,57 +600,16 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final headerBg = theme.appBarTheme.backgroundColor ?? theme.colorScheme.surface;
-    final view = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final topInset = MediaQuery.paddingOf(context).top;
+    final expandedHeaderHeight = topInset +
+        (widget.showToolbar ? kToolbarHeight + 8 : 0) +
+        46 +
+        48 +
+        (_showsTime ? _timeLineHeight : 0) +
+        1;
+    final view = Stack(
       children: [
-        Material(
-          color: headerBg,
-          child: SafeArea(
-            bottom: false,
-            child: ListenableBuilder(
-              listenable: _scrollChrome,
-              builder: (context, _) {
-                final showChrome = _scrollChrome.visible;
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (widget.showToolbar)
-                      SmoothCollapse(
-                        expanded: showChrome,
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        child: SizedBox(
-                          height: kToolbarHeight + 8,
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: widget.titleBuilder(context, _categorySwitch()),
-                          ),
-                        ),
-                      ),
-                    // Status tabs stay pinned while scrolling down.
-                    _ready ? _tabBar() : const SizedBox(height: 46),
-                    if (_ready)
-                      SmoothCollapse(
-                        expanded: showChrome || _searching,
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        child: _collapsibleTools(theme),
-                      )
-                    else
-                      SizedBox(height: 48 + (_showsTime ? _timeLineHeight : 0)),
-                    Divider(
-                      height: 1,
-                      thickness: 0.5,
-                      color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        ),
-        Expanded(
+        Positioned.fill(
           child: NotificationListener<ScrollNotification>(
             onNotification: _scrollChrome.handleNotification,
             child: !_ready
@@ -659,9 +618,62 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
                     key: ValueKey('tabs-$_category'),
                     controller: _tabs,
                     children: [
-                      for (final status in _statuses) _tab(context, status),
+                      for (final status in _statuses)
+                        _tab(context, status, topPadding: expandedHeaderHeight),
                     ],
                   ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Material(
+            color: headerBg,
+            child: SafeArea(
+              bottom: false,
+              child: ListenableBuilder(
+                listenable: _scrollChrome,
+                builder: (context, _) {
+                  final showChrome = _scrollChrome.visible;
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.showToolbar)
+                        SmoothCollapse(
+                          expanded: showChrome,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          child: SizedBox(
+                            height: kToolbarHeight + 8,
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: widget.titleBuilder(context, _categorySwitch()),
+                            ),
+                          ),
+                        ),
+                      // Status tabs stay pinned while scrolling down.
+                      _ready ? _tabBar() : const SizedBox(height: 46),
+                      if (_ready)
+                        SmoothCollapse(
+                          expanded: showChrome || _searching,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          child: _collapsibleTools(theme),
+                        )
+                      else
+                        SizedBox(height: 48 + (_showsTime ? _timeLineHeight : 0)),
+                      Divider(
+                        height: 1,
+                        thickness: 0.5,
+                        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ],
@@ -680,7 +692,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     );
   }
 
-  Widget _tab(BuildContext context, ListEntryStatus? status) {
+  Widget _tab(BuildContext context, ListEntryStatus? status, {double topPadding = 0}) {
     final settings = _current;
     final display = settings.display;
     return UserListTab(
@@ -692,6 +704,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
       style: _style(context, showStatus: status == null),
       onClearFilters: _clearFilters,
       selection: _canSelect ? _selection : null,
+      topPadding: topPadding,
     );
   }
 
@@ -809,12 +822,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   Widget _toolbar(ThemeData theme) {
     final settings = _current;
-    final sort = _adapter
-        .sortOptions(_category)
-        .where((o) => o.key == settings.sortKey)
-        .firstOrNull;
     final filterCount = activeListFilter(settings.filter).activeCount;
-    final asc = settings.direction == SortDirection.ascending;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
@@ -841,18 +849,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
                         border: InputBorder.none,
                       ),
                     )
-                  : Align(
-                      key: const ValueKey('sort'),
-                      alignment: AlignmentDirectional.centerStart,
-                      child: ActionChip(
-                        avatar: Icon(asc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                            size: 16),
-                        label: Text(sort?.label ?? S.current.UserList_Sort,
-                            overflow: TextOverflow.ellipsis),
-                        tooltip: S.current.UserList_Sort,
-                        onPressed: () => _openSheet(ListSortFilterTab.sort),
-                      ),
-                    ),
+                  : const SizedBox.shrink(key: ValueKey('idle')),
             ),
           ),
           if (_canSelect)
@@ -874,11 +871,6 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
               label: Text('$filterCount'),
               child: Icon(filterCount > 0 ? Icons.filter_alt_rounded : Icons.filter_alt_outlined),
             ),
-          ),
-          IconButton(
-            tooltip: S.current.UserList_Display,
-            onPressed: () => _openSheet(ListSortFilterTab.display),
-            icon: Icon(settings.display.isGrid ? Icons.grid_view_rounded : Icons.view_agenda_outlined),
           ),
         ],
       ),
