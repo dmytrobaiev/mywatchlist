@@ -100,7 +100,7 @@ class CastPicture extends StatelessWidget {
             width: width,
             height: height,
             fit: BoxFit.cover,
-            alignment: Alignment.center,
+            alignment: const Alignment(0, -0.5),
             borderRadius: radius,
             placeholderColor: scheme.surfaceContainerHighest,
             errorWidget: placeholder,

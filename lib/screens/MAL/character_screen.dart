@@ -1305,7 +1305,7 @@ class _GalleryState extends State<_Gallery> {
                           width: 196,
                           height: 196,
                           fit: BoxFit.cover,
-                          alignment: Alignment.center,
+                          alignment: const Alignment(0, -0.5),
                           placeholderColor: scheme.surfaceContainerHighest,
                           errorWidget: (_) => ColoredBox(
                             color: scheme.secondaryContainer,
@@ -2045,135 +2045,127 @@ class _VoiceRoleCardState extends State<_VoiceRoleCard> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 0, 12),
-                child: Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: ValueKey('voice-role-avatar-${entry.id}'),
-                    onTap: _openCharacter,
-                    child: SizedBox.square(
-                      dimension: 56,
-                      child: entry.image != null
-                          ? AppImage(
-                              url: entry.image,
-                              width: 56,
-                              height: 56,
-                              fit: BoxFit.cover,
-                              alignment: Alignment.center,
-                              placeholderColor: scheme.surfaceContainerHighest,
-                              errorWidget: (_) => ColoredBox(
+          InkWell(
+            key: ValueKey('voice-role-main-${entry.id}'),
+            onTap: multiSeries
+                ? () => setState(() => _expanded = !_expanded)
+                : (series.isNotEmpty
+                    ? () => _openAnime(series.first)
+                    : _openCharacter),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: ValueKey('voice-role-avatar-${entry.id}'),
+                      onTap: _openCharacter,
+                      child: SizedBox.square(
+                        dimension: 56,
+                        child: entry.image != null
+                            ? AppImage(
+                                url: entry.image,
+                                width: 56,
+                                height: 56,
+                                fit: BoxFit.cover,
+                                alignment: const Alignment(0, -0.5),
+                                placeholderColor: scheme.surfaceContainerHighest,
+                                errorWidget: (_) => ColoredBox(
+                                  color: scheme.surfaceContainerHighest,
+                                  child: Icon(
+                                    Icons.person_rounded,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              )
+                            : ColoredBox(
                                 color: scheme.surfaceContainerHighest,
                                 child: Icon(
                                   Icons.person_rounded,
                                   color: scheme.onSurfaceVariant,
                                 ),
                               ),
-                            )
-                          : ColoredBox(
-                              color: scheme.surfaceContainerHighest,
-                              child: Icon(
-                                Icons.person_rounded,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              Expanded(
-                child: InkWell(
-                  key: ValueKey('voice-role-main-${entry.id}'),
-                  onTap: multiSeries
-                      ? () => setState(() => _expanded = !_expanded)
-                      : (series.isNotEmpty
-                          ? () => _openAnime(series.first)
-                          : _openCharacter),
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
-                    child: Row(
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (roleText.isNotEmpty) ...[
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isMain
-                                        ? scheme.surfaceContainerHighest
-                                        : scheme.surfaceContainerHigh,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    roleText.toUpperCase(),
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.5,
-                                      color: isMain
-                                          ? scheme.onSurface
-                                          : scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                              ],
-                              Text(
-                                entry.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
+                        if (roleText.isNotEmpty) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isMain
+                                  ? scheme.surfaceContainerHighest
+                                  : scheme.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              roleText.toUpperCase(),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.5,
+                                color: isMain
+                                    ? scheme.onSurface
+                                    : scheme.onSurfaceVariant,
                               ),
-                              if (subLabel.isNotEmpty || favLabel != null) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  [
-                                    if (subLabel.isNotEmpty) subLabel,
-                                    if (favLabel != null) '♥ $favLabel',
-                                  ].join(' · '),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ],
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                        ],
+                        Text(
+                          entry.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        if (multiSeries)
-                          AnimatedRotation(
-                            turns: _expanded ? 0.5 : 0.0,
-                            duration: const Duration(milliseconds: 200),
-                            child: Icon(
-                              Icons.keyboard_arrow_down_rounded,
+                        if (subLabel.isNotEmpty || favLabel != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            [
+                              if (subLabel.isNotEmpty) subLabel,
+                              if (favLabel != null) '♥ $favLabel',
+                            ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
-                          )
-                        else
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: scheme.onSurfaceVariant,
                           ),
+                        ],
                       ],
                     ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  if (multiSeries)
+                    AnimatedRotation(
+                      turns: _expanded ? 0.5 : 0.0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    )
+                  else
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                ],
               ),
-            ],
+            ),
           ),
           if (multiSeries)
             SmoothCollapse(

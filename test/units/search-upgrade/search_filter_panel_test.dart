@@ -102,4 +102,27 @@ void main() {
     expect(result.display.type, DisplayType.list_vert);
     expect(result.display.subType, DisplaySubType.spacious);
   });
+
+  testWidgets('anime filters expose Year range slider and Score slider with presets',
+      (tester) async {
+    await _pump(tester, category: SearchCategory.anime);
+
+    await tester.tap(find.text(S.current.Upv2_Filter_Year));
+    await tester.pumpAndSettle();
+    expect(find.byType(RangeSlider), findsOneWidget);
+    await tester.tap(find.text('2010s'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(S.current.Upv2_Filter_Score));
+    await tester.pumpAndSettle();
+    expect(find.byType(Slider), findsOneWidget);
+    await tester.tap(find.text('8+'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, S.current.Srch_Apply_Count(2)));
+    await tester.pump();
+    expect(_applied!.filters.text(FilterKey.startDate), '2010-01-01');
+    expect(_applied!.filters.text(FilterKey.endDate), '2019-12-31');
+    expect(_applied!.filters.integer(FilterKey.score), 8);
+  });
 }

@@ -763,10 +763,17 @@ class EntryGridCard extends StatelessWidget {
                 start: 0,
                 end: 0,
                 bottom: 0,
-                height: 46,
+                height: 36,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    gradient: tokens.bottomScrimGradient,
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.0),
+                        Colors.black.withValues(alpha: 0.34),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -797,9 +804,7 @@ class EntryGridCard extends StatelessWidget {
                           ? Padding(
                               padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 4, 6),
                               child: Text(
-                                entry.status != null
-                                    ? shortProgressCount(entry)
-                                    : '${entry.total}',
+                                _newGridProgressLabel(entry),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -811,7 +816,7 @@ class EntryGridCard extends StatelessWidget {
                                     Shadow(
                                       offset: Offset(0, 0.5),
                                       blurRadius: 1.5,
-                                      color: Color(0x4D000000),
+                                      color: Color(0x38000000),
                                     ),
                                   ],
                                 ),
@@ -840,6 +845,19 @@ class EntryGridCard extends StatelessWidget {
         _gridTextBlock(context, titleMaxLines: 2, compactSpacing: true),
       ],
     );
+  }
+
+  static String _newGridProgressLabel(ListEntryView entry) {
+    if (entry.status != null) {
+      final total = entry.total > 0 ? '${entry.total}' : '?';
+      final raw = entry.isAnime
+          ? S.current.UserList_Progress_Episodes('${entry.progress}', total)
+          : S.current.UserList_Progress_Chapters('${entry.progress}', total);
+      return raw.replaceAll(' / ', '/');
+    }
+    return entry.isAnime
+        ? S.current.UserList_Episode_Count(entry.total)
+        : S.current.UserList_Chapter_Count(entry.total);
   }
 
   /// DailyAL's compact grid card: the title on a scrim at the bottom of the
