@@ -1814,7 +1814,7 @@ class _RangeAccordionBody extends StatelessWidget {
             overlayColor: scheme.onSurface.withValues(alpha: 0.1),
             trackHeight: 3.5,
             rangeTrackShape: const RoundedRectRangeSliderTrackShape(),
-            rangeTickMarkShape: RangeSliderTickMarkShape.noTickMark,
+            rangeTickMarkShape: const RoundRangeSliderTickMarkShape(tickMarkRadius: 0),
             rangeThumbShape: _OutlinedCircleRangeThumbShape(
               radius: 12.5,
               fillColor: scheme.surface,
