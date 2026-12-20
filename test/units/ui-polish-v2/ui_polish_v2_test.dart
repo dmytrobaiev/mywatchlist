@@ -66,7 +66,7 @@ ListEntryView _sampleEntry({
 Widget _wrap(Widget child) => MaterialApp(
       theme: ThemeData(
         useMaterial3: true,
-        extensions: [AppColors.light(ThemeData.light().colorScheme)],
+        extensions: [AppColors.fromScheme(ThemeData.light().colorScheme)],
       ),
       localizationsDelegates: const [S.delegate],
       home: Scaffold(body: child),
