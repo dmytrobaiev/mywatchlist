@@ -62,6 +62,7 @@ class _KitsuAppState extends State<KitsuApp> {
           setState(() => _index = KitsuApp.home);
         },
         child: Scaffold(
+          extendBody: true,
           body: IndexedStack(
             index: _index,
             children: [for (var i = 0; i < KitsuApp.tabs; i++) _built[i] ?? const SizedBox.shrink()],

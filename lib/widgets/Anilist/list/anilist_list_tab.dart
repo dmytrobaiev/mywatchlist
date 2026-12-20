@@ -40,6 +40,10 @@ class AnilistListTab extends StatefulWidget {
   /// Clears the filter and the search (empty state button), null hides it.
   final VoidCallback? onClearFilters;
 
+  /// Top inset reserved for an overlaid collapsing header so content stays fixed
+  /// while chrome collapses and expands.
+  final double topPadding;
+
   const AnilistListTab({
     super.key,
     required this.controller,
@@ -49,6 +53,7 @@ class AnilistListTab extends StatefulWidget {
     required this.style,
     required this.dataOf,
     this.onClearFilters,
+    this.topPadding = 0,
   });
 
   @override
@@ -84,29 +89,40 @@ class _AnilistListTabState extends State<AnilistListTab> with AutomaticKeepAlive
     final entries = c.entries;
     final display = widget.display;
     if (entries.isEmpty) {
-      if (!c.isStarted || c.isLoading) return _Skeleton(display: display);
-      final error = c.error;
-      if (error != null) {
-        final expired = widget.adapter.isSessionExpired(error);
-        return _Message(
-          icon: expired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
-          title: expired ? S.current.UserList_Session_Expired : S.current.UserList_Load_Error,
-          action: expired
-              ? (S.current.UserList_Sign_In_Again, () => widget.adapter.signInAgain(context))
-              : (S.current.UserList_Retry, c.refresh),
-          onRefresh: c.refresh,
-        );
+      final Widget emptyChild;
+      if (!c.isStarted || c.isLoading) {
+        emptyChild = _Skeleton(display: display);
+      } else {
+        final error = c.error;
+        if (error != null) {
+          final expired = widget.adapter.isSessionExpired(error);
+          emptyChild = _Message(
+            icon: expired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+            title: expired ? S.current.UserList_Session_Expired : S.current.UserList_Load_Error,
+            action: expired
+                ? (S.current.UserList_Sign_In_Again, () => widget.adapter.signInAgain(context))
+                : (S.current.UserList_Retry, c.refresh),
+            onRefresh: c.refresh,
+          );
+        } else {
+          final filtered = !c.settings.filter.isEmpty || c.query.trim().isNotEmpty;
+          if (filtered && c.hasMore) {
+            emptyChild = _Skeleton(display: display);
+          } else {
+            emptyChild = _Message(
+              icon: filtered ? Icons.filter_alt_off_outlined : Icons.inbox_outlined,
+              title: filtered ? S.current.UserList_No_Match : S.current.UserList_Empty,
+              action: filtered && widget.onClearFilters != null
+                  ? (S.current.UserList_Clear_Filters, widget.onClearFilters!)
+                  : null,
+              onRefresh: c.refresh,
+            );
+          }
+        }
       }
-      final filtered = !c.settings.filter.isEmpty || c.query.trim().isNotEmpty;
-      if (filtered && c.hasMore) return _Skeleton(display: display);
-      return _Message(
-        icon: filtered ? Icons.filter_alt_off_outlined : Icons.inbox_outlined,
-        title: filtered ? S.current.UserList_No_Match : S.current.UserList_Empty,
-        action: filtered && widget.onClearFilters != null
-            ? (S.current.UserList_Clear_Filters, widget.onClearFilters!)
-            : null,
-        onRefresh: c.refresh,
-      );
+      return widget.topPadding > 0
+          ? Padding(padding: EdgeInsets.only(top: widget.topPadding), child: emptyChild)
+          : emptyChild;
     }
     final now = DateTime.now();
     final Widget list;
@@ -152,15 +168,18 @@ class _AnilistListTabState extends State<AnilistListTab> with AutomaticKeepAlive
         },
       );
     }
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return LockedRefreshIndicator(
       onRefresh: c.refresh,
+      edgeOffset: widget.topPadding,
       child: CustomScrollView(
         key: PageStorageKey('al-list-${c.category}-${c.status?.name ?? 'all'}'),
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          const SliverToBoxAdapter(child: SizedBox(height: 4)),
+          SliverToBoxAdapter(child: SizedBox(height: widget.topPadding + 4)),
           list,
           SliverToBoxAdapter(child: _Footer(controller: c)),
+          if (bottomInset > 0) SliverToBoxAdapter(child: SizedBox(height: bottomInset)),
         ],
       ),
     );

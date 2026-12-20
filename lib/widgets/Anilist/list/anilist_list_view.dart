@@ -567,62 +567,78 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
     final sections = _sections[_category];
     final tabs = _tabs;
     final ready = _ready && sections != null && tabs != null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final topInset = MediaQuery.paddingOf(context).top;
+    final expandedHeaderHeight = topInset +
+        (kToolbarHeight + 8) +
+        46 +
+        48 +
+        (_showsTime ? _timeLineHeight : 0) +
+        1;
+    return Stack(
       children: [
-        Material(
-          color: headerBg,
-          child: SafeArea(
-            bottom: false,
-            child: ListenableBuilder(
-              listenable: _scrollChrome,
-              builder: (context, _) {
-                final showChrome = _scrollChrome.visible;
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SmoothCollapse(
-                      expanded: showChrome,
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                      child: SizedBox(
-                        height: kToolbarHeight + 8,
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: widget.titleBuilder(
-                            context,
-                            _ready ? _categorySwitch() : const SizedBox.shrink(),
+        Positioned.fill(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _scrollChrome.handleNotification,
+            child: ready
+                ? _body(context, sections, tabs, topPadding: expandedHeaderHeight)
+                : Padding(
+                    padding: EdgeInsets.only(top: expandedHeaderHeight),
+                    child: _pending(context),
+                  ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Material(
+            color: headerBg,
+            child: SafeArea(
+              bottom: false,
+              child: ListenableBuilder(
+                listenable: _scrollChrome,
+                builder: (context, _) {
+                  final showChrome = _scrollChrome.visible;
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SmoothCollapse(
+                        expanded: showChrome,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        child: SizedBox(
+                          height: kToolbarHeight + 8,
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: widget.titleBuilder(
+                              context,
+                              _ready ? _categorySwitch() : const SizedBox.shrink(),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    // Status/section tabs stay pinned while scrolling down.
-                    ready ? _tabBar(sections, tabs) : const SizedBox(height: 46),
-                    if (ready)
-                      SmoothCollapse(
-                        expanded: showChrome || _searching,
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        child: _collapsibleTools(theme, sections, tabs),
-                      )
-                    else
-                      SizedBox(height: 48 + (_showsTime ? _timeLineHeight : 0)),
-                    Divider(
-                      height: 1,
-                      thickness: 0.5,
-                      color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
-                    ),
-                  ],
-                );
-              },
+                      // Status/section tabs stay pinned while scrolling down.
+                      ready ? _tabBar(sections, tabs) : const SizedBox(height: 46),
+                      if (ready)
+                        SmoothCollapse(
+                          expanded: showChrome || _searching,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          child: _collapsibleTools(theme, sections, tabs),
+                        )
+                      else
+                        SizedBox(height: 48 + (_showsTime ? _timeLineHeight : 0)),
+                      Divider(
+                        height: 1,
+                        thickness: 0.5,
+                        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
-          ),
-        ),
-        Expanded(
-          child: NotificationListener<ScrollNotification>(
-            onNotification: _scrollChrome.handleNotification,
-            child: ready ? _body(context, sections, tabs) : _pending(context),
           ),
         ),
       ],
@@ -661,7 +677,12 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
     );
   }
 
-  Widget _body(BuildContext context, List<AnilistSection> sections, TabController tabs) {
+  Widget _body(
+    BuildContext context,
+    List<AnilistSection> sections,
+    TabController tabs, {
+    double topPadding = 0,
+  }) {
     final settings = _current;
     final display = settings.display;
     return TabBarView(
@@ -678,6 +699,7 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
             style: _style(context, showStatus: !section.isStatus),
             dataOf: _rowData,
             onClearFilters: _clearFilters,
+            topPadding: topPadding,
           ),
       ],
     );
@@ -738,10 +760,7 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
 
   Widget _toolbar(ThemeData theme) {
     final settings = _current;
-    final sort =
-        _adapter.sortOptions(_category).where((o) => o.key == settings.sortKey).firstOrNull;
     final filterCount = settings.filter.activeCount;
-    final asc = settings.direction == SortDirection.ascending;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
@@ -769,19 +788,7 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
                         border: InputBorder.none,
                       ),
                     )
-                  : Align(
-                      key: const ValueKey('sort'),
-                      alignment: AlignmentDirectional.centerStart,
-                      child: ActionChip(
-                        avatar: Icon(
-                            asc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                            size: 16),
-                        label: Text(sort?.label ?? S.current.UserList_Sort,
-                            overflow: TextOverflow.ellipsis),
-                        tooltip: S.current.UserList_Sort,
-                        onPressed: () => _openSheet(ListSortFilterTab.sort),
-                      ),
-                    ),
+                  : const SizedBox.shrink(key: ValueKey('idle')),
             ),
           ),
           IconButton(
@@ -797,12 +804,6 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
               label: Text('$filterCount'),
               child: Icon(filterCount > 0 ? Icons.filter_alt_rounded : Icons.filter_alt_outlined),
             ),
-          ),
-          IconButton(
-            tooltip: S.current.UserList_Display,
-            onPressed: () => _openSheet(ListSortFilterTab.display),
-            icon: Icon(
-                settings.display.isGrid ? Icons.grid_view_rounded : Icons.view_agenda_outlined),
           ),
         ],
       ),

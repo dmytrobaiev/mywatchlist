@@ -543,7 +543,7 @@ class EntryGridCard extends StatelessWidget {
               end: 0,
               child: EntryProgressBar(
                 entry: entry,
-                height: 3,
+                height: 5,
                 borderRadius: BorderRadius.zero,
               ),
             ),
@@ -798,11 +798,7 @@ class EntryGridCard extends StatelessWidget {
                                   shadows: const [
                                     Shadow(
                                       offset: Offset(0, 1),
-                                      blurRadius: 4,
-                                      color: Colors.black87,
-                                    ),
-                                    Shadow(
-                                      blurRadius: 8,
+                                      blurRadius: 2.5,
                                       color: Colors.black54,
                                     ),
                                   ],

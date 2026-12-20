@@ -2,37 +2,46 @@ part of 'general_search_screen.dart';
 
 /// The body under the bar: history, loading, results, nothing found, failure.
 extension _SearchBody on _GeneralSearchScreenState {
-  Widget _buildBody(BuildContext context) {
+  Widget _buildBody(BuildContext context, {double topPadding = 0}) {
     switch (_stage) {
       case SearchStage.notStarted:
-        return SearchHomeView(
+        final home = SearchHomeView(
           history: _history,
           suggestions: _suggestions,
           onQuery: _searchFrom,
           onFillQuery: _fillFrom,
         );
+        return topPadding > 0
+            ? Padding(padding: EdgeInsets.only(top: topPadding), child: home)
+            : home;
       case SearchStage.started:
-        return const Align(
+        return Align(
           alignment: Alignment.topCenter,
-          child: Padding(padding: EdgeInsets.only(top: 60), child: CircularProgressIndicator()),
+          child: Padding(
+            padding: EdgeInsets.only(top: topPadding + 60),
+            child: const CircularProgressIndicator(),
+          ),
         );
       case SearchStage.loaded:
         final page = _page!;
         if (page.category == SearchCategory.all && _tabController != null) return _buildAllView(page);
-        return _buildSingleView(page);
+        return _buildSingleView(page, topPadding: topPadding);
       case SearchStage.empty:
         final found = _page?.foundUser;
-        return Column(
-          children: [
-            if (found != null) _UserFoundCard(name: found),
-            Expanded(
-              child: _buildMessage(
-                icon: Icons.search_off_rounded,
-                title: S.current.Srch_No_Results,
-                hint: S.current.Srch_No_Results_Hint,
+        return Padding(
+          padding: EdgeInsets.only(top: topPadding),
+          child: Column(
+            children: [
+              if (found != null) _UserFoundCard(name: found),
+              Expanded(
+                child: _buildMessage(
+                  icon: Icons.search_off_rounded,
+                  title: S.current.Srch_No_Results,
+                  hint: S.current.Srch_No_Results_Hint,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       case SearchStage.error:
         final (icon, title, hint) = switch (_failure) {
@@ -40,20 +49,23 @@ extension _SearchBody on _GeneralSearchScreenState {
           SearchFailureKind.tooShort => (Icons.short_text_rounded, S.current.Srs_TooShort_Title, S.current.Srs_TooShort_Hint),
           SearchFailureKind.source => (Icons.cloud_off_rounded, S.current.Srs_Source_Title, S.current.Srs_Source_Hint),
         };
-        return _buildMessage(
-          icon: icon,
-          title: title,
-          hint: hint,
-          action: _failure == SearchFailureKind.tooShort
-              ? null
-              : FilledButton.tonalIcon(
-                  onPressed: () {
-                    JikanClient.instance.resetReachability();
-                    _runSearch(_request?.query ?? _searchController.text);
-                  },
-                  icon: const Icon(Icons.refresh_rounded),
-                  label: Text(S.current.Srch_Retry),
-                ),
+        return Padding(
+          padding: EdgeInsets.only(top: topPadding),
+          child: _buildMessage(
+            icon: icon,
+            title: title,
+            hint: hint,
+            action: _failure == SearchFailureKind.tooShort
+                ? null
+                : FilledButton.tonalIcon(
+                    onPressed: () {
+                      JikanClient.instance.resetReachability();
+                      _runSearch(_request?.query ?? _searchController.text);
+                    },
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: Text(S.current.Srch_Retry),
+                  ),
+          ),
         );
     }
   }
@@ -146,7 +158,7 @@ extension _SearchBody on _GeneralSearchScreenState {
 
   // --- One category ----------------------------------------------------------------------------
 
-  Widget _buildSingleView(SearchPage page) {
+  Widget _buildSingleView(SearchPage page, {double topPadding = 0}) {
     final category = page.category;
     final display = _display;
     final media = SearchCategory.isMedia(category);
@@ -226,6 +238,7 @@ extension _SearchBody on _GeneralSearchScreenState {
       controller: _scrollController,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
+        if (topPadding > 0) SliverToBoxAdapter(child: SizedBox(height: topPadding)),
         if (page.foundUser != null) SliverToBoxAdapter(child: _UserFoundCard(name: page.foundUser!)),
         const SliverToBoxAdapter(child: SizedBox(height: 8)),
         content,

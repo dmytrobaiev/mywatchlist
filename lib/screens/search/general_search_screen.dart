@@ -328,9 +328,16 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
                       if (_showPanel) return false;
                       return _scrollChrome.handleNotification(n);
                     },
-                    child: _buildBody(context),
+                    child: _buildBody(context, topPadding: _collapsibleSearchChromeHeight),
                   ),
                 ),
+                if (!_showPanel)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: _buildCollapsibleSearchChrome(context),
+                  ),
                 if (_showPanel)
                   Positioned.fill(
                     child: SearchFilterPanel(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -106,10 +108,12 @@ class ListRangeSpec {
     return isUpperCap && maxOpenEnded ? '$text+' : text;
   }
 
-  String formatRange(ListRangeFilter filter) {
+  String formatRange(ListRangeFilter filter, {bool matchPresets = true}) {
     if (filter.isEmpty) return S.current.Upv2_Filter_Any;
-    for (final p in presets) {
-      if (filter.matchesPreset(p, this)) return p.label;
+    if (matchPresets) {
+      for (final p in presets) {
+        if (filter.matchesPreset(p, this)) return p.label;
+      }
     }
     final lo = filter.min;
     final hi = filter.max;
@@ -573,6 +577,8 @@ enum ListSortFilterTab { sort, filter, display }
 
 /// Opens the redesigned single draggable sort / filter / display sheet on a
 /// copy of [settings]; returns the new settings on Apply, null when dismissed.
+/// Uses the same [DraggableScrollableSheet] + 1:1 header drag and snap rules
+/// as Quick Edit (`showQuickEditModalSheet`).
 Future<ListViewSettings?> showListSortFilterSheet(
   BuildContext context, {
   required ListViewSettings settings,
@@ -583,20 +589,180 @@ Future<ListViewSettings?> showListSortFilterSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    showDragHandle: false,
     enableDrag: false,
     backgroundColor: Colors.transparent,
-    builder: (sheetContext) {
-      final height = MediaQuery.sizeOf(sheetContext).height * 0.85;
-      return SizedBox(
-        height: height,
-        child: ListSortFilterSheet(
-          settings: settings,
-          options: options,
-          initialTab: initialTab,
+    elevation: 0,
+    builder: (sheetContext) => _FilterDraggableSheet(
+      settings: settings,
+      options: options,
+      initialTab: initialTab,
+    ),
+  );
+}
+
+class _FilterDraggableSheet extends StatefulWidget {
+  final ListViewSettings settings;
+  final ListSortFilterOptions options;
+  final ListSortFilterTab initialTab;
+
+  const _FilterDraggableSheet({
+    required this.settings,
+    required this.options,
+    required this.initialTab,
+  });
+
+  @override
+  State<_FilterDraggableSheet> createState() => _FilterDraggableSheetState();
+}
+
+class _FilterDraggableSheetState extends State<_FilterDraggableSheet> {
+  static const double _sheetSize = 0.85;
+  static const double _minSize = 0.0;
+
+  final DraggableScrollableController _controller = DraggableScrollableController();
+  bool _dismissed = false;
+  double _dragStartSize = _sheetSize;
+  double _dragAccumulatedDy = 0.0;
+  double _viewportHeight = 800.0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _dismiss() {
+    if (_dismissed || !mounted) return;
+    _dismissed = true;
+    Navigator.of(context).pop();
+  }
+
+  bool _onNotification(DraggableScrollableNotification notification) {
+    if (notification.extent <= 0.02) {
+      _dismiss();
+    }
+    return false;
+  }
+
+  void _onHeaderDragStart() {
+    if (!_controller.isAttached) return;
+    _dragStartSize = _controller.size;
+    _dragAccumulatedDy = 0.0;
+  }
+
+  void _onHeaderDragUpdate(DragUpdateDetails details) {
+    if (!_controller.isAttached || _viewportHeight <= 0) return;
+    _dragAccumulatedDy += details.delta.dy;
+    final next =
+        (_dragStartSize - _dragAccumulatedDy / _viewportHeight).clamp(_minSize, _sheetSize);
+    _controller.jumpTo(next);
+  }
+
+  void _onHeaderDragEnd(DragEndDetails details) {
+    if (!_controller.isAttached) return;
+    final current = _controller.size;
+    final vy = details.primaryVelocity ?? 0.0;
+    final double target;
+    if (vy > 350) {
+      target = _minSize;
+    } else if (vy < -350) {
+      target = _sheetSize;
+    } else {
+      target = (current - _minSize).abs() <= (current - _sheetSize).abs()
+          ? _minSize
+          : _sheetSize;
+    }
+    if (target <= _minSize + 0.01) {
+      unawaited(
+        _controller
+            .animateTo(
+              _minSize,
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+            )
+            .whenComplete(_dismiss),
+      );
+    } else {
+      unawaited(
+        _controller.animateTo(
+          target,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
         ),
       );
-    },
-  );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: viewInsets),
+      child: LayoutBuilder(
+        builder: (context, outerConstraints) {
+          if (outerConstraints.maxHeight.isFinite && outerConstraints.maxHeight > 0) {
+            _viewportHeight = outerConstraints.maxHeight;
+          }
+          final fullHeight =
+              (_viewportHeight * _sheetSize).clamp(200.0, double.infinity);
+
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _dismiss,
+                ),
+              ),
+              NotificationListener<DraggableScrollableNotification>(
+                onNotification: _onNotification,
+                child: DraggableScrollableSheet(
+                  controller: _controller,
+                  expand: true,
+                  initialChildSize: _sheetSize,
+                  minChildSize: _minSize,
+                  maxChildSize: _sheetSize,
+                  snap: true,
+                  snapSizes: const [],
+                  snapAnimationDuration: const Duration(milliseconds: 220),
+                  shouldCloseOnMinExtent: true,
+                  builder: (sheetContext, scrollController) {
+                    return Material(
+                      color: scheme.surfaceContainerLow,
+                      elevation: 6,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(28),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: ClipRect(
+                        child: OverflowBox(
+                          alignment: Alignment.topCenter,
+                          minHeight: fullHeight,
+                          maxHeight: fullHeight,
+                          child: ListSortFilterSheet(
+                            settings: widget.settings,
+                            options: widget.options,
+                            initialTab: widget.initialTab,
+                            scrollController: scrollController,
+                            onHeaderDragStart: _onHeaderDragStart,
+                            onHeaderDragUpdate: _onHeaderDragUpdate,
+                            onHeaderDragEnd: _onHeaderDragEnd,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 sealed class _SheetView {
@@ -628,6 +794,9 @@ class ListSortFilterSheet extends StatefulWidget {
   final ListSortFilterOptions options;
   final ListSortFilterTab initialTab;
   final ScrollController? scrollController;
+  final VoidCallback? onHeaderDragStart;
+  final ValueChanged<DragUpdateDetails>? onHeaderDragUpdate;
+  final ValueChanged<DragEndDetails>? onHeaderDragEnd;
 
   const ListSortFilterSheet({
     super.key,
@@ -635,31 +804,25 @@ class ListSortFilterSheet extends StatefulWidget {
     required this.options,
     this.initialTab = ListSortFilterTab.filter,
     this.scrollController,
+    this.onHeaderDragStart,
+    this.onHeaderDragUpdate,
+    this.onHeaderDragEnd,
   });
 
   @override
   State<ListSortFilterSheet> createState() => _ListSortFilterSheetState();
 }
 
-class _ListSortFilterSheetState extends State<ListSortFilterSheet>
-    with SingleTickerProviderStateMixin {
+class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
   late String _sortKey;
   late SortDirection _direction;
   late ListFilter _filter;
   late ListDisplay _display;
   late _SheetView _view;
   String? _expandedFacet;
+  String? _draggingRangeFacet;
   final TextEditingController _facetSearch = TextEditingController();
   String _facetQuery = '';
-
-  late final AnimationController _snapController;
-  Animation<double>? _snapAnim;
-  double _dismissOffset = 0;
-  double _sheetHeight = 600;
-  bool _dismissing = false;
-  bool _bodyDraggingDismiss = false;
-  double _lastBodyVelocity = 0;
-  Duration? _lastPointerTime;
 
   bool get _hasDisplay => widget.options.displayTypes.isNotEmpty;
 
@@ -675,50 +838,12 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
       ListSortFilterTab.display when _hasDisplay => const _DisplayView(),
       _ => const _MainView(),
     };
-    _snapController = AnimationController(vsync: this)
-      ..addListener(() {
-        final anim = _snapAnim;
-        if (anim != null && mounted) {
-          setState(() => _dismissOffset = anim.value);
-        }
-      });
   }
 
   @override
   void dispose() {
-    _snapController.dispose();
     _facetSearch.dispose();
     super.dispose();
-  }
-
-  void _applyDragDelta(double dy) {
-    if (_dismissing) return;
-    _snapController.stop();
-    final next = (_dismissOffset + dy).clamp(0.0, _sheetHeight);
-    if (next != _dismissOffset) {
-      setState(() => _dismissOffset = next);
-    }
-  }
-
-  void _finishDrag({double velocity = 0}) {
-    if (_dismissing || _dismissOffset <= 0) return;
-    final shouldClose = velocity > 550 || _dismissOffset > _sheetHeight * 0.22;
-    if (shouldClose) {
-      _dismissing = true;
-      _snapAnim = Tween<double>(begin: _dismissOffset, end: _sheetHeight)
-          .animate(CurvedAnimation(parent: _snapController, curve: Curves.easeOutCubic));
-      _snapController
-        ..duration = const Duration(milliseconds: 180)
-        ..forward(from: 0).whenComplete(() {
-          if (mounted) Navigator.of(context).pop();
-        });
-    } else {
-      _snapAnim = Tween<double>(begin: _dismissOffset, end: 0)
-          .animate(CurvedAnimation(parent: _snapController, curve: Curves.easeOutCubic));
-      _snapController
-        ..duration = const Duration(milliseconds: 220)
-        ..forward(from: 0);
-    }
   }
 
   ListSortOption? get _activeSort {
@@ -758,15 +883,26 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
     ));
   }
 
+  void _resetScrollTop() {
+    final sc = widget.scrollController;
+    if (sc != null && sc.hasClients) {
+      sc.jumpTo(0);
+    }
+  }
+
   void _openView(_SheetView next) {
     _facetSearch.clear();
     _facetQuery = '';
+    _draggingRangeFacet = null;
+    _resetScrollTop();
     setState(() => _view = next);
   }
 
   void _goBack() {
     _facetSearch.clear();
     _facetQuery = '';
+    _draggingRangeFacet = null;
+    _resetScrollTop();
     setState(() => _view = const _MainView());
   }
 
@@ -782,9 +918,6 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
         ? S.current.UserList_Layout_Grid
         : S.current.UserList_Layout_List;
     final style = _subTypeLabel(_display.subType);
-    if (_display.isGrid) {
-      return '$layout · $style · ${S.current.Upv2_Filter_Grid_Cols_Short(_display.gridColumns)}';
-    }
     return '$layout · $style';
   }
 
@@ -793,7 +926,10 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
       final active = _filter.rangeOf(facet.key);
       return active == null || active.isEmpty
           ? S.current.Upv2_Filter_Any
-          : facet.range!.formatRange(active);
+          : facet.range!.formatRange(
+              active,
+              matchPresets: _draggingRangeFacet != facet.key,
+            );
     }
     final inc = _filter.includedOf(facet.key);
     final exc = _filter.excludedOf(facet.key);
@@ -842,148 +978,105 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
     final scheme = theme.colorScheme;
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxHeight.isFinite && constraints.maxHeight > 0) {
-          _sheetHeight = constraints.maxHeight;
-        }
-        return Transform.translate(
-          offset: Offset(0, _dismissOffset),
-          child: Material(
-            color: scheme.surfaceContainerLow,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            clipBehavior: Clip.antiAlias,
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onVerticalDragStart: widget.onHeaderDragStart == null
+                ? null
+                : (_) => widget.onHeaderDragStart!(),
+            onVerticalDragUpdate: widget.onHeaderDragUpdate,
+            onVerticalDragEnd: widget.onHeaderDragEnd,
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onVerticalDragUpdate: (d) => _applyDragDelta(d.delta.dy),
-                  onVerticalDragEnd: (d) =>
-                      _finishDrag(velocity: d.primaryVelocity ?? 0),
-                  onVerticalDragCancel: () => _finishDrag(),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const SizedBox(height: 10),
-                      Container(
-                        width: 36,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: scheme.outlineVariant.withValues(alpha: 0.7),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                      _buildHeader(context),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Listener(
-                    onPointerMove: (e) {
-                      if (_bodyDraggingDismiss) {
-                        final prev = _lastPointerTime;
-                        if (prev != null) {
-                          final dt = (e.timeStamp - prev).inMicroseconds / 1e6;
-                          if (dt > 0) _lastBodyVelocity = e.delta.dy / dt;
-                        }
-                        _lastPointerTime = e.timeStamp;
-                        if (e.delta.dy < 0 && _dismissOffset <= 0) {
-                          _bodyDraggingDismiss = false;
-                          _lastBodyVelocity = 0;
-                        } else {
-                          _applyDragDelta(e.delta.dy);
-                        }
-                      }
-                    },
-                    onPointerUp: (_) {
-                      if (_bodyDraggingDismiss) {
-                        final v = _lastBodyVelocity;
-                        _bodyDraggingDismiss = false;
-                        _lastBodyVelocity = 0;
-                        _lastPointerTime = null;
-                        _finishDrag(velocity: v);
-                      }
-                    },
-                    onPointerCancel: (_) {
-                      if (_bodyDraggingDismiss) {
-                        _bodyDraggingDismiss = false;
-                        _lastBodyVelocity = 0;
-                        _lastPointerTime = null;
-                        _finishDrag();
-                      }
-                    },
-                    child: NotificationListener<ScrollNotification>(
-                      onNotification: (n) {
-                        if (n is OverscrollNotification &&
-                            n.metrics.axis == Axis.vertical &&
-                            n.overscroll < 0 &&
-                            !_bodyDraggingDismiss) {
-                          _bodyDraggingDismiss = true;
-                          _lastBodyVelocity = 0;
-                          _lastPointerTime = null;
-                          _applyDragDelta(-n.overscroll);
-                        } else if (n is ScrollEndNotification &&
-                            !_bodyDraggingDismiss &&
-                            _dismissOffset > 0) {
-                          _finishDrag();
-                        }
-                        return false;
-                      },
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 240),
-                        reverseDuration: const Duration(milliseconds: 240),
-                        switchInCurve: const Interval(0.45, 1.0, curve: Curves.easeOut),
-                        switchOutCurve: const Interval(0.6, 1.0, curve: Curves.easeIn),
-                        child: KeyedSubtree(
-                          key: ValueKey(switch (_view) {
-                            _MainView() => 'main',
-                            _SortView() => 'sort',
-                            _DisplayView() => 'display',
-                            _FacetView(facet: final f) => 'facet:${f.key}',
-                          }),
-                          child: switch (_view) {
-                            _MainView() => _buildMainBody(context),
-                            _SortView() => _buildSortBody(context),
-                            _DisplayView() => _buildDisplayBody(context),
-                            _FacetView(facet: final f) => _buildFacetBody(context, f),
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                const SizedBox(height: 10),
                 Container(
+                  width: 36,
+                  height: 4,
                   decoration: BoxDecoration(
-                    color: scheme.surfaceContainerLow,
-                    border: Border(
-                      top: BorderSide(
-                        color: scheme.outlineVariant.withValues(alpha: 0.25),
-                      ),
-                    ),
-                  ),
-                  padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + bottomInset),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: scheme.onSurface,
-                        foregroundColor: scheme.surface,
-                        shape: const StadiumBorder(),
-                        textStyle: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      onPressed: _apply,
-                      child: Text(_ctaLabel()),
-                    ),
+                    color: scheme.outlineVariant.withValues(alpha: 0.7),
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
+                _buildHeader(context),
               ],
             ),
           ),
-        );
-      },
+          Expanded(
+            child: SingleChildScrollView(
+              controller: widget.scrollController,
+              physics: const ClampingScrollPhysics(),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 240),
+                reverseDuration: const Duration(milliseconds: 240),
+                switchInCurve: const Interval(0.45, 1.0, curve: Curves.easeOut),
+                switchOutCurve: const Interval(0.6, 1.0, curve: Curves.easeIn),
+                layoutBuilder: (currentChild, previousChildren) => Stack(
+                  alignment: Alignment.topCenter,
+                  children: [
+                    ...previousChildren,
+                    if (currentChild != null) currentChild,
+                  ],
+                ),
+                child: KeyedSubtree(
+                  key: ValueKey(switch (_view) {
+                    _MainView() => 'main',
+                    _SortView() => 'sort',
+                    _DisplayView() => 'display',
+                    _FacetView(facet: final f) => 'facet:${f.key}',
+                  }),
+                  child: switch (_view) {
+                    _MainView() => _buildMainBody(context),
+                    _SortView() => _buildSortBody(context),
+                    _DisplayView() => _buildDisplayBody(context),
+                    _FacetView(facet: final f) => _buildFacetBody(context, f),
+                  },
+                ),
+              ),
+            ),
+          ),
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onVerticalDragStart: widget.onHeaderDragStart == null
+                ? null
+                : (_) => widget.onHeaderDragStart!(),
+            onVerticalDragUpdate: widget.onHeaderDragUpdate,
+            onVerticalDragEnd: widget.onHeaderDragEnd,
+            child: Container(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                border: Border(
+                  top: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.25),
+                  ),
+                ),
+              ),
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + bottomInset),
+              child: SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.onSurface,
+                    foregroundColor: scheme.surface,
+                    shape: const StadiumBorder(),
+                    textStyle: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  onPressed: _apply,
+                  child: Text(_ctaLabel()),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1071,126 +1164,141 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final activeSort = _activeSort;
+    final showTopIsland = activeSort != null || _hasDisplay;
 
-    return ListView(
-      controller: widget.scrollController,
-      physics: const ClampingScrollPhysics(),
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-      children: [
-        if (activeSort != null)
-          _StandaloneActionCard(
-            child: InkWell(
-              onTap: () => _openView(const _SortView()),
-              borderRadius: BorderRadius.circular(18),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                child: Row(
-                  children: [
-                    Icon(Icons.swap_vert_rounded, size: 20, color: scheme.onSurface),
-                    const SizedBox(width: 12),
-                    Text(
-                      S.current.UserList_Sort,
-                      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        activeSort.label,
-                        textAlign: TextAlign.end,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _DirectionPill(
-                      direction: _direction,
-                      label: activeSort.directionLabel(_direction),
-                      onTap: () => setState(() => _direction = _direction.flipped),
-                    ),
-                    const SizedBox(width: 6),
-                    Icon(Icons.chevron_right_rounded,
-                        size: 20, color: scheme.onSurfaceVariant),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        if (_hasDisplay) ...[
-          const SizedBox(height: 10),
-          _StandaloneActionCard(
-            child: InkWell(
-              onTap: () => _openView(const _DisplayView()),
-              borderRadius: BorderRadius.circular(18),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                child: Row(
-                  children: [
-                    Icon(
-                      _display.isGrid
-                          ? Icons.grid_view_rounded
-                          : Icons.view_agenda_outlined,
-                      size: 20,
-                      color: scheme.onSurface,
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      S.current.UserList_Display,
-                      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        _displaySummary(),
-                        textAlign: TextAlign.end,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Icon(Icons.chevron_right_rounded,
-                        size: 20, color: scheme.onSurfaceVariant),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-        if (widget.options.facets.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          DecoratedBox(
-            decoration: BoxDecoration(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showTopIsland)
+            Material(
               color: scheme.surfaceContainer,
               borderRadius: BorderRadius.circular(20),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
+              clipBehavior: Clip.antiAlias,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (var i = 0; i < widget.options.facets.length; i++) ...[
-                    if (i > 0)
-                      Divider(
-                        height: 1,
-                        thickness: 1,
-                        indent: 14,
-                        endIndent: 14,
-                        color: scheme.outlineVariant.withValues(alpha: 0.22),
+                  if (activeSort != null)
+                    InkWell(
+                      onTap: () => _openView(const _SortView()),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                        child: Row(
+                          children: [
+                            Icon(Icons.swap_vert_rounded, size: 20, color: scheme.onSurface),
+                            const SizedBox(width: 12),
+                            Text(
+                              S.current.UserList_Sort,
+                              style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                activeSort.label,
+                                textAlign: TextAlign.end,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                  color: scheme.onSurface,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            _DirectionPill(
+                              direction: _direction,
+                              label: activeSort.directionLabel(_direction),
+                              onTap: () => setState(() => _direction = _direction.flipped),
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(Icons.chevron_right_rounded,
+                                size: 20, color: scheme.onSurfaceVariant),
+                          ],
+                        ),
                       ),
-                    _buildFilterRow(context, widget.options.facets[i]),
-                  ],
+                    ),
+                  if (activeSort != null && _hasDisplay)
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      indent: 14,
+                      endIndent: 14,
+                      color: scheme.outlineVariant.withValues(alpha: 0.22),
+                    ),
+                  if (_hasDisplay)
+                    InkWell(
+                      onTap: () => _openView(const _DisplayView()),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _display.isGrid
+                                  ? Icons.grid_view_rounded
+                                  : Icons.view_agenda_outlined,
+                              size: 20,
+                              color: scheme.onSurface,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              S.current.UserList_Display,
+                              style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                _displaySummary(),
+                                textAlign: TextAlign.end,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(Icons.chevron_right_rounded,
+                                size: 20, color: scheme.onSurfaceVariant),
+                          ],
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
-          ),
+          if (widget.options.facets.isNotEmpty) ...[
+            if (showTopIsland) const SizedBox(height: 12),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < widget.options.facets.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: 1,
+                          thickness: 1,
+                          indent: 14,
+                          endIndent: 14,
+                          color: scheme.outlineVariant.withValues(alpha: 0.22),
+                        ),
+                      _buildFilterRow(context, widget.options.facets[i]),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 
@@ -1200,6 +1308,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
     final active = _facetIsActive(facet);
     final expanded = !facet.picker && _expandedFacet == facet.key;
     final summary = _facetSummary(facet);
+    final baseIcon = facet.icon ?? Icons.tune_rounded;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1220,15 +1329,17 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
             child: Row(
               children: [
                 Icon(
-                  facet.icon ?? Icons.tune_rounded,
-                  size: 20,
-                  color: active ? scheme.onSurface : scheme.onSurfaceVariant,
+                  active ? _activeIconFor(baseIcon) : baseIcon,
+                  size: active ? 21 : 20,
+                  color: active
+                      ? scheme.primary
+                      : scheme.onSurfaceVariant.withValues(alpha: 0.58),
                 ),
                 const SizedBox(width: 12),
                 Text(
                   facet.label,
                   style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w400,
+                    fontWeight: FontWeight.w500,
                     color: scheme.onSurface,
                   ),
                 ),
@@ -1241,7 +1352,9 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: active ? FontWeight.w500 : FontWeight.w400,
-                      color: active ? scheme.onSurface : scheme.onSurfaceVariant,
+                      color: active
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant.withValues(alpha: 0.72),
                     ),
                   ),
                 ),
@@ -1253,7 +1366,9 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
                           ? Icons.keyboard_arrow_up_rounded
                           : Icons.keyboard_arrow_down_rounded),
                   size: 20,
-                  color: scheme.onSurfaceVariant,
+                  color: active
+                      ? scheme.primary
+                      : scheme.onSurfaceVariant.withValues(alpha: 0.72),
                 ),
               ],
             ),
@@ -1270,6 +1385,9 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
                       ? _RangeAccordionBody(
                           spec: facet.range!,
                           active: _filter.rangeOf(facet.key),
+                          onDraggingChanged: (dragging) => setState(() {
+                            _draggingRangeFacet = dragging ? facet.key : null;
+                          }),
                           onChanged: (next) => setState(
                             () => _filter = _filter.setRange(facet.key, next),
                           ),
@@ -1303,59 +1421,67 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
   Widget _buildSortBody(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return ListView.separated(
-      controller: widget.scrollController,
-      physics: const ClampingScrollPhysics(),
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-      itemCount: widget.options.sorts.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 4),
-      itemBuilder: (context, i) {
-        final option = widget.options.sorts[i];
-        final selected = option.key == _sortKey;
-        return Material(
-          color: selected ? scheme.surfaceContainerHigh : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => setState(() {
-              if (selected) {
-                _direction = _direction.flipped;
-              } else {
-                _sortKey = option.key;
-                _direction = option.defaultDirection;
-              }
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < widget.options.sorts.length; i++) ...[
+            if (i > 0) const SizedBox(height: 4),
+            Builder(builder: (context) {
+              final option = widget.options.sorts[i];
+              final selected = option.key == _sortKey;
+              final baseIcon = option.icon ?? Icons.sort_rounded;
+              return Material(
+                color: selected ? scheme.surfaceContainerHigh : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => setState(() {
+                    if (selected) {
+                      _direction = _direction.flipped;
+                    } else {
+                      _sortKey = option.key;
+                      _direction = option.defaultDirection;
+                    }
+                  }),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                    child: Row(
+                      children: [
+                        Icon(
+                          selected ? _activeIconFor(baseIcon) : baseIcon,
+                          size: selected ? 21 : 20,
+                          color: selected
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant.withValues(alpha: 0.62),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            option.label,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+                              color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        if (selected)
+                          _DirectionPill(
+                            direction: _direction,
+                            label: option.directionLabel(_direction),
+                            onTap: () => setState(() => _direction = _direction.flipped),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
             }),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              child: Row(
-                children: [
-                  Icon(
-                    option.icon ?? Icons.sort_rounded,
-                    size: 20,
-                    color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      option.label,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
-                        color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  if (selected)
-                    _DirectionPill(
-                      direction: _direction,
-                      label: option.directionLabel(_direction),
-                      onTap: () => setState(() => _direction = _direction.flipped),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+          ],
+        ],
+      ),
     );
   }
 
@@ -1374,105 +1500,119 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
       prefsBloc = null;
     }
 
-    return ListView(
-      controller: widget.scrollController,
-      physics: const ClampingScrollPhysics(),
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-      children: [
-        if (widget.options.displayTypes.length > 1) ...[
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.options.displayTypes.length > 1) ...[
+            Text(
+              S.current.UserList_Layout,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                for (var i = 0; i < widget.options.displayTypes.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  Expanded(
+                    child: _LayoutOptionTile(
+                      selected: _display.type == widget.options.displayTypes[i],
+                      icon: widget.options.displayTypes[i] == DisplayType.grid
+                          ? Icons.grid_view_rounded
+                          : Icons.view_agenda_outlined,
+                      label: widget.options.displayTypes[i] == DisplayType.grid
+                          ? S.current.UserList_Layout_Grid
+                          : S.current.UserList_Layout_List,
+                      onTap: () => setState(() {
+                        _display = _display
+                            .copyWith(type: widget.options.displayTypes[i])
+                            .normalized();
+                      }),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 20),
+          ],
           Text(
-            S.current.UserList_Layout,
-            style: theme.textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
+            S.current.UserList_Card_Style,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w500,
+            ),
           ),
           const SizedBox(height: 10),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              for (var i = 0; i < widget.options.displayTypes.length; i++) ...[
-                if (i > 0) const SizedBox(width: 10),
-                Expanded(
-                  child: _LayoutOptionTile(
-                    selected: _display.type == widget.options.displayTypes[i],
-                    icon: widget.options.displayTypes[i] == DisplayType.grid
-                        ? Icons.grid_view_rounded
-                        : Icons.view_agenda_outlined,
-                    label: widget.options.displayTypes[i] == DisplayType.grid
-                        ? S.current.UserList_Layout_Grid
-                        : S.current.UserList_Layout_List,
-                    onTap: () => setState(() {
-                      _display = _display
-                          .copyWith(type: widget.options.displayTypes[i])
-                          .normalized();
-                    }),
+              for (final t in subTypes)
+                _FilterPillChip(
+                  label: _subTypeLabel(t),
+                  included: _display.subType == t,
+                  excluded: false,
+                  onTap: () => setState(() {
+                    _display = _display.copyWith(subType: t).normalized();
+                  }),
+                ),
+            ],
+          ),
+          if (_display.isGrid && _display.subType == DisplaySubType.comfortable) ...[
+            const SizedBox(height: 16),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: SwitchListTile(
+                title: Text(
+                  S.current.Upv2_New_Comfortable_Grid,
+                  style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+                ),
+                subtitle: Text(S.current.Upv2_New_Comfortable_Grid_Desc),
+                value: newComfortable,
+                onChanged: prefsBloc == null
+                    ? null
+                    : (v) {
+                        prefsBloc!.add(
+                          ListPreferencesChanged((p) => p.copyWith(newComfortableGrid: v)),
+                        );
+                      },
+              ),
+            ),
+          ],
+          if (_display.isGrid) ...[
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Text(
+                  S.current.UserList_Grid_Columns(_display.gridColumns),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
-            ],
-          ),
-          const SizedBox(height: 20),
-        ],
-        Text(
-          S.current.UserList_Card_Style,
-          style: theme.textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final t in subTypes)
-              _FilterPillChip(
-                label: _subTypeLabel(t),
-                included: _display.subType == t,
-                excluded: false,
-                onTap: () => setState(() {
-                  _display = _display.copyWith(subType: t).normalized();
-                }),
+            ),
+            Slider(
+              value: _display.gridColumns.toDouble(),
+              min: ListDisplay.minColumns.toDouble(),
+              max: ListDisplay.maxColumns.toDouble(),
+              divisions: ListDisplay.maxColumns - ListDisplay.minColumns,
+              label: '${_display.gridColumns}',
+              onChanged: (v) => setState(
+                () => _display = _display.copyWith(gridColumns: v.round()),
               ),
+            ),
           ],
-        ),
-        if (_display.isGrid && _display.subType == DisplaySubType.comfortable) ...[
-          const SizedBox(height: 16),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: SwitchListTile(
-              title: Text(S.current.Upv2_New_Comfortable_Grid),
-              subtitle: Text(S.current.Upv2_New_Comfortable_Grid_Desc),
-              value: newComfortable,
-              onChanged: prefsBloc == null
-                  ? null
-                  : (v) {
-                      prefsBloc!.add(
-                        ListPreferencesChanged((p) => p.copyWith(newComfortableGrid: v)),
-                      );
-                    },
-            ),
-          ),
         ],
-        if (_display.isGrid) ...[
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Text(
-                S.current.UserList_Grid_Columns(_display.gridColumns),
-                style: theme.textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ],
-          ),
-          Slider(
-            value: _display.gridColumns.toDouble(),
-            min: ListDisplay.minColumns.toDouble(),
-            max: ListDisplay.maxColumns.toDouble(),
-            divisions: ListDisplay.maxColumns - ListDisplay.minColumns,
-            label: '${_display.gridColumns}',
-            onChanged: (v) => setState(
-              () => _display = _display.copyWith(gridColumns: v.round()),
-            ),
-          ),
-        ],
-      ],
+      ),
     );
   }
 
@@ -1485,83 +1625,105 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
     bool matches(SelectOption<String> o) =>
         folded.isEmpty || foldForSearch(o.label).contains(folded);
 
-    return ListView(
-      controller: widget.scrollController,
-      physics: const ClampingScrollPhysics(),
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-      children: [
-        if (facet.hint != null) ...[
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.info_outline_rounded,
-                      size: 18, color: scheme.onSurfaceVariant),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      facet.hint!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        height: 1.35,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (facet.hint != null) ...[
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline_rounded,
+                        size: 18, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        facet.hint!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          height: 1.35,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+          if (showSearch) ...[
+            TextField(
+              controller: _facetSearch,
+              decoration: InputDecoration(
+                hintText: S.current.Upv2_Filter_Search_Placeholder,
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                suffixIcon: _facetQuery.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () {
+                          _facetSearch.clear();
+                          setState(() => _facetQuery = '');
+                        },
+                      ),
+                filled: true,
+                fillColor: scheme.surfaceContainer,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+                isDense: true,
+              ),
+              onChanged: (v) => setState(() => _facetQuery = v),
+            ),
+            const SizedBox(height: 14),
+          ],
+          if (facet.groups != null && facet.groups!.isNotEmpty)
+            for (var g = 0; g < facet.groups!.length; g++) ...[
+              if (g > 0) const SizedBox(height: 18),
+              Text(
+                facet.groups![g].title,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final o in facet.groups![g].options)
+                    _FilterPillChip(
+                      label: o.label,
+                      included: _filter.includedOf(facet.key).contains(o.value),
+                      excluded: _filter.excludedOf(facet.key).contains(o.value),
+                      onTap: () => setState(() {
+                        _filter = _filter.toggle(
+                          facet.key,
+                          o.value,
+                          allowExclude: facet.allowExclude,
+                        );
+                      }),
+                    ),
                 ],
               ),
-            ),
-          ),
-          const SizedBox(height: 14),
-        ],
-        if (showSearch) ...[
-          TextField(
-            controller: _facetSearch,
-            decoration: InputDecoration(
-              hintText: S.current.Upv2_Filter_Search_Placeholder,
-              prefixIcon: const Icon(Icons.search_rounded, size: 20),
-              suffixIcon: _facetQuery.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      onPressed: () {
-                        _facetSearch.clear();
-                        setState(() => _facetQuery = '');
-                      },
-                    ),
-              filled: true,
-              fillColor: scheme.surfaceContainer,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-              isDense: true,
-            ),
-            onChanged: (v) => setState(() => _facetQuery = v),
-          ),
-          const SizedBox(height: 14),
-        ],
-        if (facet.groups != null && facet.groups!.isNotEmpty)
-          for (var g = 0; g < facet.groups!.length; g++) ...[
-            if (g > 0) const SizedBox(height: 18),
-            Text(
-              facet.groups![g].title,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 10),
+            ]
+          else
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final o in facet.groups![g].options)
+                for (final o in facet.options.where(matches))
                   _FilterPillChip(
                     label: o.label,
                     included: _filter.includedOf(facet.key).contains(o.value),
@@ -1576,45 +1738,28 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet>
                   ),
               ],
             ),
-          ]
-        else
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final o in facet.options.where(matches))
-                _FilterPillChip(
-                  label: o.label,
-                  included: _filter.includedOf(facet.key).contains(o.value),
-                  excluded: _filter.excludedOf(facet.key).contains(o.value),
-                  onTap: () => setState(() {
-                    _filter = _filter.toggle(
-                      facet.key,
-                      o.value,
-                      allowExclude: facet.allowExclude,
-                    );
-                  }),
-                ),
-            ],
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-class _StandaloneActionCard extends StatelessWidget {
-  final Widget child;
-  const _StandaloneActionCard({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainer,
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: child,
-    );
-  }
+IconData _activeIconFor(IconData icon) {
+  if (icon == Icons.category_outlined) return Icons.category_rounded;
+  if (icon == Icons.menu_book_outlined) return Icons.menu_book_rounded;
+  if (icon == Icons.calendar_today_outlined) return Icons.calendar_today_rounded;
+  if (icon == Icons.star_outline_rounded) return Icons.star_rounded;
+  if (icon == Icons.flag_outlined) return Icons.flag_rounded;
+  if (icon == Icons.movie_creation_outlined) return Icons.movie_creation_rounded;
+  if (icon == Icons.person_outline_rounded) return Icons.person_rounded;
+  if (icon == Icons.record_voice_over_outlined) return Icons.record_voice_over_rounded;
+  if (icon == Icons.group_outlined) return Icons.group_rounded;
+  if (icon == Icons.how_to_vote_outlined) return Icons.how_to_vote_rounded;
+  if (icon == Icons.upcoming_outlined) return Icons.upcoming_rounded;
+  if (icon == Icons.event_available_outlined) return Icons.event_available_rounded;
+  if (icon == Icons.play_arrow_outlined) return Icons.play_arrow_rounded;
+  if (icon == Icons.mark_unread_chat_alt_outlined) return Icons.mark_unread_chat_alt_rounded;
+  return icon;
 }
 
 class _DirectionPill extends StatelessWidget {
@@ -1783,25 +1928,37 @@ class _FilterPillChip extends StatelessWidget {
   }
 }
 
-class _RangeAccordionBody extends StatelessWidget {
+class _RangeAccordionBody extends StatefulWidget {
   final ListRangeSpec spec;
   final ListRangeFilter? active;
   final ValueChanged<ListRangeFilter?> onChanged;
+  final ValueChanged<bool>? onDraggingChanged;
 
   const _RangeAccordionBody({
     required this.spec,
     required this.active,
     required this.onChanged,
+    this.onDraggingChanged,
   });
+
+  @override
+  State<_RangeAccordionBody> createState() => _RangeAccordionBodyState();
+}
+
+class _RangeAccordionBodyState extends State<_RangeAccordionBody> {
+  bool _dragging = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final spec = widget.spec;
+    final active = widget.active;
     final start = (active?.min ?? spec.min).clamp(spec.min, spec.max).toDouble();
     final end = (active?.max ?? spec.max).clamp(spec.min, spec.max).toDouble();
     final safeStart = start <= end ? start : end;
     final safeEnd = end >= safeStart ? end : safeStart;
+    final isDark = theme.brightness == Brightness.dark;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1810,15 +1967,17 @@ class _RangeAccordionBody extends StatelessWidget {
           data: SliderTheme.of(context).copyWith(
             activeTrackColor: scheme.onSurface,
             inactiveTrackColor: scheme.outlineVariant.withValues(alpha: 0.55),
-            thumbColor: scheme.surface,
-            overlayColor: scheme.onSurface.withValues(alpha: 0.1),
+            thumbColor: Colors.white,
+            overlayColor: Colors.transparent,
+            overlayShape: SliderComponentShape.noOverlay,
+            showValueIndicator: ShowValueIndicator.never,
             trackHeight: 3.5,
             rangeTrackShape: const RoundedRectRangeSliderTrackShape(),
             rangeTickMarkShape: const RoundRangeSliderTickMarkShape(tickMarkRadius: 0),
             rangeThumbShape: _OutlinedCircleRangeThumbShape(
               radius: 12.5,
-              fillColor: scheme.surface,
-              borderColor: scheme.outlineVariant,
+              fillColor: Colors.white,
+              borderColor: isDark ? Colors.black38 : scheme.outlineVariant,
             ),
           ),
           child: RangeSlider(
@@ -1826,10 +1985,18 @@ class _RangeAccordionBody extends StatelessWidget {
             min: spec.min,
             max: spec.max,
             divisions: spec.divisions,
-            labels: RangeLabels(
-              spec.formatBound(safeStart),
-              spec.formatBound(safeEnd, isUpperCap: (safeEnd - spec.max).abs() < 1e-6),
-            ),
+            onChangeStart: (_) {
+              if (!_dragging) {
+                setState(() => _dragging = true);
+                widget.onDraggingChanged?.call(true);
+              }
+            },
+            onChangeEnd: (_) {
+              if (_dragging) {
+                setState(() => _dragging = false);
+                widget.onDraggingChanged?.call(false);
+              }
+            },
             onChanged: (values) {
               double snap(double v) =>
                   spec.isInteger ? v.roundToDouble() : (v * 2).round() / 2.0;
@@ -1838,9 +2005,9 @@ class _RangeAccordionBody extends StatelessWidget {
               final isMinDefault = (lo - spec.min).abs() < 1e-6;
               final isMaxDefault = (hi - spec.max).abs() < 1e-6;
               if (isMinDefault && isMaxDefault) {
-                onChanged(null);
+                widget.onChanged(null);
               } else {
-                onChanged(ListRangeFilter(
+                widget.onChanged(ListRangeFilter(
                   min: isMinDefault ? null : lo,
                   max: isMaxDefault ? null : hi,
                 ));
@@ -1873,13 +2040,13 @@ class _RangeAccordionBody extends StatelessWidget {
               for (final preset in spec.presets)
                 _FilterPillChip(
                   label: preset.label,
-                  included: active != null && active!.matchesPreset(preset, spec),
+                  included: !_dragging && active != null && active.matchesPreset(preset, spec),
                   excluded: false,
                   onTap: () {
-                    if (active != null && active!.matchesPreset(preset, spec)) {
-                      onChanged(null);
+                    if (active != null && active.matchesPreset(preset, spec)) {
+                      widget.onChanged(null);
                     } else {
-                      onChanged(preset.toFilter());
+                      widget.onChanged(preset.toFilter());
                     }
                   },
                 ),

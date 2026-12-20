@@ -100,6 +100,8 @@ void main() {
     await _pump(tester, adapter, cache, locale: const Locale('fr', 'FR'));
     expect(find.text('Tout'), findsOneWidget);
     expect(find.text('3/28 ép.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Filtres'));
+    await tester.pumpAndSettle();
     expect(find.text('Dernière mise à jour'), findsOneWidget);
     cache.resetForTest();
   });

@@ -80,6 +80,7 @@ class _SimklAppState extends State<SimklApp> {
           setState(() => _index = home);
         },
         child: Scaffold(
+          extendBody: true,
           body: IndexedStack(
             index: _index,
             children: [for (var i = 0; i < SimklApp.tabs; i++) _built[i] ?? const SizedBox.shrink()],

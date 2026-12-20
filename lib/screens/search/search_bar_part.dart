@@ -3,6 +3,23 @@ part of 'general_search_screen.dart';
 /// The bar on top: back or clear, the search field, quick List/Grid toggle,
 /// the filter button, category pills (excluding All), and active filter chips.
 extension _SearchBar on _GeneralSearchScreenState {
+  bool get _hasCollapsibleCategoryPills {
+    final loadedAll = _category == SearchCategory.all &&
+        _stage == SearchStage.loaded &&
+        _allTabs.isNotEmpty;
+    return !loadedAll && !_specialQuery;
+  }
+
+  bool get _hasCollapsibleActiveFilters => _filters.isNotEmpty && !_specialQuery;
+
+  double get _collapsibleSearchChromeHeight {
+    if (_showPanel) return 0;
+    var h = 0.0;
+    if (_hasCollapsibleCategoryPills) h += 44.0;
+    if (_hasCollapsibleActiveFilters) h += 44.0;
+    return h;
+  }
+
   Widget _buildSearchBar(BuildContext context) {
     final theme = Theme.of(context);
     final hasText = _searchController.text.isNotEmpty;
@@ -28,30 +45,6 @@ extension _SearchBar on _GeneralSearchScreenState {
                 ],
               ),
             ),
-            ListenableBuilder(
-              listenable: _scrollChrome,
-              builder: (context, _) {
-                final showCollapsible = _scrollChrome.visible && !_showPanel;
-                return SmoothCollapse(
-                  expanded: showCollapsible,
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (!loadedAll && !_specialQuery) _buildCategoryPills(theme),
-                      if (_filters.isNotEmpty && !_specialQuery)
-                        _ActiveFilters(
-                          filters: _filters,
-                          category: _category,
-                          onRemove: _removeFilter,
-                          onRemoveGenre: _setGenreOff,
-                        ),
-                    ],
-                  ),
-                );
-              },
-            ),
             // Hidden under an open panel, as in DailyAL: the panel's category tab replaces them.
             if (loadedAll && !_showPanel)
               TabBar(
@@ -62,11 +55,45 @@ extension _SearchBar on _GeneralSearchScreenState {
                   for (final tab in _allTabs) Tab(text: SearchOptions.categoryLabel(tab)),
                 ],
               )
-            else
+            else if (_collapsibleSearchChromeHeight == 0)
               const Divider(height: 1, thickness: 0.5),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildCollapsibleSearchChrome(BuildContext context) {
+    final theme = Theme.of(context);
+    if (_collapsibleSearchChromeHeight == 0) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: _scrollChrome,
+      builder: (context, _) {
+        final showCollapsible = _scrollChrome.visible && !_showPanel;
+        return SmoothCollapse(
+          expanded: showCollapsible,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          child: Material(
+            color: theme.colorScheme.surface,
+            elevation: 1,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_hasCollapsibleCategoryPills) _buildCategoryPills(theme),
+                if (_hasCollapsibleActiveFilters)
+                  _ActiveFilters(
+                    filters: _filters,
+                    category: _category,
+                    onRemove: _removeFilter,
+                    onRemoveGenre: _setGenreOff,
+                  ),
+                const Divider(height: 1, thickness: 0.5),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

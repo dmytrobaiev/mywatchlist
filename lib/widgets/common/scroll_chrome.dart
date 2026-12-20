@@ -110,8 +110,9 @@ class ShellNavVisibilityScope extends InheritedWidget {
       visible != oldWidget.visible;
 }
 
-/// Smoothly collapses and reveals a bottom navigation bar in response to
-/// [visible], animating height down to 0 so content reclaims the space cleanly.
+/// Smoothly slides a bottom navigation bar off-screen in response to [visible]
+/// without changing its layout height, so content inside an `extendBody: true`
+/// [Scaffold] never jumps up or down when navigation collapses or reveals.
 class CollapsibleNavBar extends StatelessWidget {
   final ValueListenable<bool> visible;
   final Widget child;
@@ -128,9 +129,8 @@ class CollapsibleNavBar extends StatelessWidget {
       valueListenable: visible,
       child: child,
       builder: (context, show, nav) => ClipRect(
-        child: AnimatedAlign(
-          alignment: Alignment.topCenter,
-          heightFactor: show ? 1.0 : 0.0,
+        child: AnimatedSlide(
+          offset: show ? Offset.zero : const Offset(0, 1),
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           child: IgnorePointer(

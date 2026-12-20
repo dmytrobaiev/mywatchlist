@@ -188,6 +188,7 @@ class _MalHomePageState extends State<MalHomePage> {
   List<Widget> _buildSections(ThemeData theme, MalHomePreferences preferences) {
     final tileSize = getTileSizeValues(preferences.tileSize);
     final enabledSections = preferences.sections.where((s) => s.enabled).toList();
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return [
       SliverList.builder(
@@ -198,6 +199,7 @@ class _MalHomePageState extends State<MalHomePage> {
           );
         },
       ),
+      if (bottomInset > 0) SliverToBoxAdapter(child: SizedBox(height: bottomInset)),
     ];
   }
 
