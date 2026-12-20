@@ -150,7 +150,7 @@ void main() {
       expect(find.byType(GridCardBar), findsNothing);
       expect(find.byType(GridEditButton), findsOneWidget);
       expect(find.byType(EntryProgressBar), findsOneWidget);
-      expect(find.text('4/12'), findsOneWidget);
+      expect(find.text('4/12 ep.'), findsOneWidget);
       // Title allows up to 2 lines in New Comfortable Grid.
       final titleWidget = tester.widget<Text>(find.text('Frieren'));
       expect(titleWidget.maxLines, 2);
@@ -509,6 +509,31 @@ void main() {
 
       expect(find.text('3 in'), findsOneWidget);
       expect(find.text('TV, Movie +1'), findsOneWidget);
+    });
+
+    testWidgets('FilterSheetIcon uses no stroke shadows and Display value matches Sort color',
+        (tester) async {
+      await tester.pumpWidget(_wrap(
+        ListSortFilterSheet(
+          settings: const ListViewSettings(sortKey: ListSortKeys.updated),
+          options: ListSortFilterOptions(
+            sorts: standardSortOptions(isAnime: true),
+            facets: facetsFor([_sampleEntry()], isAnime: true),
+          ),
+        ),
+      ));
+
+      final sortIcon = tester
+          .widgetList<Icon>(find.descendant(
+            of: find.byType(FilterSheetIcon),
+            matching: find.byType(Icon),
+          ))
+          .first;
+      expect(sortIcon.shadows, isNull);
+
+      final sortValue = tester.widget<Text>(find.text(S.current.UserList_Sort_Updated));
+      final displayValue = tester.widget<Text>(find.text('List · Comfortable'));
+      expect(displayValue.style?.color, sortValue.style?.color);
     });
   });
 

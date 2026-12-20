@@ -99,13 +99,15 @@ class SearchFilters {
   List<int> get genresOut => (_values[FilterKey.genresOut] as List<int>?) ?? const [];
 
   /// How many filters are on; paired keys (`genresIn`/`genresOut`, `season`/`year`,
-  /// `orderBy`/`sort`) each count as one.
+  /// `orderBy`/`sort`, `startDate`/`endDate`, `ageLow`/`ageHigh`) each count as one.
   int get activeCount {
     var count = 0;
     for (final key in _values.keys) {
       if (key == FilterKey.genresOut && _values.containsKey(FilterKey.genresIn)) continue;
       if (key == FilterKey.year && _values.containsKey(FilterKey.season)) continue;
       if (key == FilterKey.sort && _values.containsKey(FilterKey.orderBy)) continue;
+      if (key == FilterKey.endDate && _values.containsKey(FilterKey.startDate)) continue;
+      if (key == FilterKey.ageHigh && _values.containsKey(FilterKey.ageLow)) continue;
       if (key == FilterKey.producerLabel || key == FilterKey.magazineLabel) continue;
       count++;
     }

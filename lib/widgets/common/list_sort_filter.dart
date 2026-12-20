@@ -1320,7 +1320,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   fontWeight: FontWeight.w500,
-                                  color: scheme.onSurfaceVariant,
+                                  color: filterSheetActiveColor(context),
                                 ),
                               ),
                             ),
@@ -1370,9 +1370,9 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
   Widget _buildFilterRow(BuildContext context, ListFilterFacet facet) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final active = _facetIsActive(facet);
     final expanded = !facet.picker && _expandedFacet == facet.key;
     final summary = _facetSummary(facet);
+    final active = _facetIsActive(facet) && summary != S.current.Upv2_Filter_Any;
     final baseIcon = facet.icon ?? Icons.filter_alt_outlined;
     final activeColor = filterSheetActiveColor(context);
 
@@ -1442,7 +1442,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
               ? Padding(
                   padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
                   child: facet.range != null
-                      ? _RangeAccordionBody(
+                      ? FilterRangeAccordion(
                           spec: facet.range!,
                           active: _filter.rangeOf(facet.key),
                           onDraggingChanged: (dragging) => setState(() {
@@ -1805,8 +1805,8 @@ Color filterSheetActiveColor(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black;
 
 /// Optically balanced, constant-size leading icon for filter/sort rows.
-/// When [active], keeps the exact same glyph and bounding box while switching
-/// to pure white/black and adding crisp sub-pixel stroke thickening.
+/// Keeps the exact same glyph, stroke weight, and bounding box in both states,
+/// switching to pure white/black when [active].
 class FilterSheetIcon extends StatelessWidget {
   final IconData icon;
   final bool active;
@@ -1848,14 +1848,6 @@ class FilterSheetIcon extends StatelessWidget {
     final color = active
         ? activeColor
         : scheme.onSurfaceVariant.withValues(alpha: 0.68);
-    final shadows = active
-        ? [
-            Shadow(offset: const Offset(0.42, 0), color: activeColor),
-            Shadow(offset: const Offset(-0.42, 0), color: activeColor),
-            Shadow(offset: const Offset(0, 0.42), color: activeColor),
-            Shadow(offset: const Offset(0, -0.42), color: activeColor),
-          ]
-        : null;
     return SizedBox(
       width: 22,
       height: 22,
@@ -1864,7 +1856,6 @@ class FilterSheetIcon extends StatelessWidget {
           icon,
           size: _opticalSize(icon),
           color: color,
-          shadows: shadows,
         ),
       ),
     );
@@ -2040,13 +2031,16 @@ class FilterSheetPillChip extends StatelessWidget {
   }
 }
 
-class _RangeAccordionBody extends StatefulWidget {
+/// Shared range slider + preset chips body used in both My List filters and
+/// Search filters.
+class FilterRangeAccordion extends StatefulWidget {
   final ListRangeSpec spec;
   final ListRangeFilter? active;
   final ValueChanged<ListRangeFilter?> onChanged;
   final ValueChanged<bool>? onDraggingChanged;
 
-  const _RangeAccordionBody({
+  const FilterRangeAccordion({
+    super.key,
     required this.spec,
     required this.active,
     required this.onChanged,
@@ -2054,10 +2048,10 @@ class _RangeAccordionBody extends StatefulWidget {
   });
 
   @override
-  State<_RangeAccordionBody> createState() => _RangeAccordionBodyState();
+  State<FilterRangeAccordion> createState() => _FilterRangeAccordionState();
 }
 
-class _RangeAccordionBodyState extends State<_RangeAccordionBody> {
+class _FilterRangeAccordionState extends State<FilterRangeAccordion> {
   bool _dragging = false;
 
   @override
@@ -2198,6 +2192,191 @@ class _OutlinedCircleRangeThumbShape extends RangeSliderThumbShape {
     TextDirection? textDirection,
     Thumb? thumb,
     bool? isPressed,
+  }) {
+    final canvas = context.canvas;
+    final fillPaint = Paint()
+      ..color = fillColor
+      ..style = PaintingStyle.fill;
+    final borderPaint = Paint()
+      ..color = borderColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    canvas.drawCircle(center, radius, fillPaint);
+    canvas.drawCircle(center, radius - 0.8, borderPaint);
+  }
+}
+
+/// Quick-select preset chip for [FilterSingleSliderAccordion].
+@immutable
+class FilterSliderPreset {
+  final String label;
+  final double value;
+
+  const FilterSliderPreset(this.label, this.value);
+}
+
+/// Single-thumb slider + preset chips styled identically to
+/// [FilterRangeAccordion] (used by Search's minimum score filter).
+class FilterSingleSliderAccordion extends StatefulWidget {
+  final double min;
+  final double max;
+  final int divisions;
+  final double? activeValue;
+  final String minLabel;
+  final String maxLabel;
+  final List<FilterSliderPreset> presets;
+  final ValueChanged<double?> onChanged;
+  final ValueChanged<bool>? onDraggingChanged;
+
+  const FilterSingleSliderAccordion({
+    super.key,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.activeValue,
+    required this.minLabel,
+    required this.maxLabel,
+    this.presets = const [],
+    required this.onChanged,
+    this.onDraggingChanged,
+  });
+
+  @override
+  State<FilterSingleSliderAccordion> createState() => _FilterSingleSliderAccordionState();
+}
+
+class _FilterSingleSliderAccordionState extends State<FilterSingleSliderAccordion> {
+  bool _dragging = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final current = (widget.activeValue ?? widget.min).clamp(widget.min, widget.max);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            activeTrackColor: scheme.onSurface,
+            inactiveTrackColor: scheme.outlineVariant.withValues(alpha: 0.55),
+            thumbColor: Colors.white,
+            overlayColor: Colors.transparent,
+            overlayShape: SliderComponentShape.noOverlay,
+            showValueIndicator: ShowValueIndicator.never,
+            trackHeight: 3.5,
+            trackShape: const RoundedRectSliderTrackShape(),
+            tickMarkShape: const RoundSliderTickMarkShape(tickMarkRadius: 0),
+            thumbShape: _OutlinedCircleThumbShape(
+              radius: 12.5,
+              fillColor: Colors.white,
+              borderColor: isDark ? Colors.black38 : scheme.outlineVariant,
+            ),
+          ),
+          child: Slider(
+            value: current,
+            min: widget.min,
+            max: widget.max,
+            divisions: widget.divisions,
+            onChangeStart: (_) {
+              if (!_dragging) {
+                setState(() => _dragging = true);
+                widget.onDraggingChanged?.call(true);
+              }
+            },
+            onChangeEnd: (_) {
+              if (_dragging) {
+                setState(() => _dragging = false);
+                widget.onDraggingChanged?.call(false);
+              }
+            },
+            onChanged: (v) {
+              final snapped = v.roundToDouble();
+              if ((snapped - widget.min).abs() < 1e-6) {
+                widget.onChanged(null);
+              } else {
+                widget.onChanged(snapped);
+              }
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                widget.minLabel,
+                style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              Text(
+                widget.maxLabel,
+                style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+        if (widget.presets.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final preset in widget.presets)
+                FilterSheetPillChip(
+                  label: preset.label,
+                  included: !_dragging &&
+                      widget.activeValue != null &&
+                      (widget.activeValue! - preset.value).abs() < 1e-6,
+                  excluded: false,
+                  onTap: () {
+                    if (widget.activeValue != null &&
+                        (widget.activeValue! - preset.value).abs() < 1e-6) {
+                      widget.onChanged(null);
+                    } else {
+                      widget.onChanged(preset.value);
+                    }
+                  },
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _OutlinedCircleThumbShape extends SliderComponentShape {
+  final double radius;
+  final Color fillColor;
+  final Color borderColor;
+
+  const _OutlinedCircleThumbShape({
+    required this.radius,
+    required this.fillColor,
+    required this.borderColor,
+  });
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
+      Size.fromRadius(radius);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
   }) {
     final canvas = context.canvas;
     final fillPaint = Paint()

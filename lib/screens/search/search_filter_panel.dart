@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -9,11 +8,17 @@ import 'package:mywatchlist/screens/search/search_options.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart'
     show
+        FilterRangeAccordion,
         FilterSheetDirectionPill,
         FilterSheetDragControls,
         FilterSheetIcon,
         FilterSheetLayoutTile,
         FilterSheetPillChip,
+        FilterSingleSliderAccordion,
+        FilterSliderPreset,
+        ListRangeFilter,
+        ListRangePreset,
+        ListRangeSpec,
         SortDirection,
         filterSheetActiveColor,
         showDraggableFilterModalSheet;
@@ -194,6 +199,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
   late SearchDisplay _display = widget.display;
   _SearchSheetView _view = const _SearchMainView();
   String? _expandedRow;
+  String? _draggingRangeRow;
   final TextEditingController _pickerSearch = TextEditingController();
   String _pickerQuery = '';
 
@@ -217,6 +223,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
   void _openView(_SearchSheetView next) {
     _pickerSearch.clear();
     _pickerQuery = '';
+    _draggingRangeRow = null;
     _resetScrollTop();
     setState(() => _view = next);
   }
@@ -224,6 +231,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
   void _goBack() {
     _pickerSearch.clear();
     _pickerQuery = '';
+    _draggingRangeRow = null;
     _resetScrollTop();
     setState(() => _view = const _SearchMainView());
   }
@@ -234,6 +242,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
       _category = category;
       _filters = SearchFilters.empty;
       _expandedRow = null;
+      _draggingRangeRow = null;
     });
   }
 
@@ -241,6 +250,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
     setState(() {
       _filters = SearchFilters.empty;
       _expandedRow = null;
+      _draggingRangeRow = null;
     });
   }
 
@@ -631,8 +641,13 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                             ),
                           ],
                           const SizedBox(width: 6),
-                          Icon(Icons.chevron_right_rounded,
-                              size: 20, color: scheme.onSurfaceVariant),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                            color: orderKey != null
+                                ? scheme.onSurfaceVariant
+                                : scheme.onSurfaceVariant.withValues(alpha: 0.72),
+                          ),
                         ],
                       ),
                     ),
@@ -664,7 +679,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.w500,
-                                color: scheme.onSurfaceVariant,
+                                color: activeColor,
                               ),
                             ),
                           ),
@@ -775,28 +790,134 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
       );
     }
 
-    Widget dateRow({
-      required String keyName,
-      required String label,
-      required IconData icon,
-    }) {
-      final raw = f.text(keyName);
+    double? yearFromApiDate(String? raw) {
+      if (raw == null || raw.length < 4) return null;
+      return int.tryParse(raw.substring(0, 4))?.toDouble();
+    }
+
+    Widget yearRow() {
+      final maxYear = (DateTime.now().year + 1).toDouble();
+      final spec = ListRangeSpec(
+        min: 1940,
+        max: maxYear,
+        divisions: (maxYear - 1940).round(),
+        presets: [
+          const ListRangePreset('2020s', min: 2020),
+          const ListRangePreset('2010s', min: 2010, max: 2019),
+          const ListRangePreset('2000s', min: 2000, max: 2009),
+          const ListRangePreset('1990s', min: 1990, max: 1999),
+          ListRangePreset(S.current.Upv2_Filter_Before_1990, max: 1989),
+        ],
+      );
+      final lo = yearFromApiDate(f.text(FilterKey.startDate)) ?? f.integer(FilterKey.year)?.toDouble();
+      final hi = yearFromApiDate(f.text(FilterKey.endDate)) ?? f.integer(FilterKey.year)?.toDouble();
+      final activeRange =
+          (lo == null && hi == null) ? null : ListRangeFilter(min: lo, max: hi);
+      final summary = activeRange == null || activeRange.isEmpty
+          ? S.current.Upv2_Filter_Any
+          : spec.formatRange(activeRange, matchPresets: _draggingRangeRow != 'year');
       return _buildExpandableRow(
         context,
-        rowKey: keyName,
-        icon: icon,
-        label: label,
-        summary: raw ?? S.current.Upv2_Filter_Any,
-        active: raw != null,
-        body: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: SelectDate(
-            date: DateTime.tryParse(raw ?? ''),
-            firstDate: DateTime(1917),
-            lastDate: DateTime(DateTime.now().year + 2, 12, 31),
-            onChanged: (d) => setState(() => _filters = _filters.set(keyName, formatApiDate(d))),
-            onClear: () => setState(() => _filters = _filters.remove(keyName)),
-          ),
+        rowKey: 'year',
+        icon: Icons.calendar_today_outlined,
+        label: S.current.Upv2_Filter_Year,
+        summary: summary,
+        active: activeRange != null && !activeRange.isEmpty,
+        body: FilterRangeAccordion(
+          spec: spec,
+          active: activeRange,
+          onDraggingChanged: (dragging) => setState(() {
+            _draggingRangeRow = dragging ? 'year' : null;
+          }),
+          onChanged: (nextRange) => setState(() {
+            var next = _filters.remove(FilterKey.season).remove(FilterKey.year);
+            next = next.set(
+              FilterKey.startDate,
+              nextRange?.min == null ? null : '${nextRange!.min!.round()}-01-01',
+            );
+            next = next.set(
+              FilterKey.endDate,
+              nextRange?.max == null ? null : '${nextRange!.max!.round()}-12-31',
+            );
+            _filters = next;
+          }),
+        ),
+      );
+    }
+
+    Widget scoreRow() {
+      final score = f.integer(FilterKey.score);
+      final summary = score == null ? S.current.Upv2_Filter_Any : '$score+';
+      return _buildExpandableRow(
+        context,
+        rowKey: FilterKey.score,
+        icon: Icons.star_outline_rounded,
+        label: S.current.Upv2_Filter_Score,
+        summary: summary,
+        active: score != null,
+        body: FilterSingleSliderAccordion(
+          min: 0,
+          max: 9,
+          divisions: 9,
+          activeValue: score?.toDouble(),
+          minLabel: '0',
+          maxLabel: '9+',
+          presets: const [
+            FilterSliderPreset('6+', 6),
+            FilterSliderPreset('7+', 7),
+            FilterSliderPreset('8+', 8),
+            FilterSliderPreset('9+', 9),
+          ],
+          onDraggingChanged: (dragging) => setState(() {
+            _draggingRangeRow = dragging ? FilterKey.score : null;
+          }),
+          onChanged: (v) => setState(() {
+            _filters = v == null
+                ? _filters.remove(FilterKey.score)
+                : _filters.set(FilterKey.score, v.round());
+          }),
+        ),
+      );
+    }
+
+    Widget ageRow() {
+      const spec = ListRangeSpec(
+        min: 13,
+        max: 80,
+        divisions: 67,
+        maxOpenEnded: true,
+        presets: [
+          ListRangePreset('13–17', min: 13, max: 17),
+          ListRangePreset('18–24', min: 18, max: 24),
+          ListRangePreset('25–34', min: 25, max: 34),
+          ListRangePreset('35+', min: 35),
+        ],
+      );
+      final lo = f.integer(FilterKey.ageLow)?.toDouble();
+      final hi = f.integer(FilterKey.ageHigh)?.toDouble();
+      final activeRange =
+          (lo == null && hi == null) ? null : ListRangeFilter(min: lo, max: hi);
+      final summary = activeRange == null || activeRange.isEmpty
+          ? S.current.Upv2_Filter_Any
+          : spec.formatRange(activeRange, matchPresets: _draggingRangeRow != 'age');
+      return _buildExpandableRow(
+        context,
+        rowKey: 'age',
+        icon: Icons.cake_outlined,
+        label: S.current.Alp_Age,
+        summary: summary,
+        active: activeRange != null && !activeRange.isEmpty,
+        body: FilterRangeAccordion(
+          spec: spec,
+          active: activeRange,
+          onDraggingChanged: (dragging) => setState(() {
+            _draggingRangeRow = dragging ? 'age' : null;
+          }),
+          onChanged: (nextRange) => setState(() {
+            var next = _filters.set(FilterKey.ageLow, nextRange?.min?.round());
+            next = next.set(FilterKey.ageHigh, nextRange?.max?.round());
+            _filters = next;
+          }),
         ),
       );
     }
@@ -805,10 +926,9 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
       required String keyName,
       required String label,
       required IconData icon,
-      bool digits = false,
       String? hint,
     }) {
-      final val = digits ? (f.integer(keyName)?.toString() ?? '') : (f.text(keyName) ?? '');
+      final val = f.text(keyName) ?? '';
       return _buildExpandableRow(
         context,
         rowKey: keyName,
@@ -820,9 +940,8 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
           key: ValueKey('text-$_category-$keyName'),
           initial: val,
           hint: hint,
-          digits: digits,
           onChanged: (v) => setState(() {
-            _filters = _filters.set(keyName, digits ? int.tryParse(v) : v.trim());
+            _filters = _filters.set(keyName, v.trim());
           }),
         ),
       );
@@ -856,27 +975,13 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
             icon: Icons.sensors_rounded,
             options: SearchOptions.animeStatuses(),
           ),
+          yearRow(),
+          scoreRow(),
           chipRow<String>(
             keyName: FilterKey.rating,
-            label: S.current.Srch_F_Rated,
+            label: S.current.Ltf_Facet_Rating,
             icon: Icons.verified_user_outlined,
             options: SearchOptions.ratings(),
-          ),
-          chipRow<int>(
-            keyName: FilterKey.score,
-            label: S.current.Srch_F_MinScore,
-            icon: Icons.star_outline_rounded,
-            options: SearchOptions.scores(),
-          ),
-          dateRow(
-            keyName: FilterKey.startDate,
-            label: S.current.Srch_F_Start,
-            icon: Icons.calendar_today_outlined,
-          ),
-          dateRow(
-            keyName: FilterKey.endDate,
-            label: S.current.Srch_F_End,
-            icon: Icons.event_available_outlined,
           ),
           pickerRow<int>(
             keyName: FilterKey.producer,
@@ -907,22 +1012,8 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
             icon: Icons.sensors_rounded,
             options: SearchOptions.mangaStatuses(),
           ),
-          chipRow<int>(
-            keyName: FilterKey.score,
-            label: S.current.Srch_F_MinScore,
-            icon: Icons.star_outline_rounded,
-            options: SearchOptions.scores(),
-          ),
-          dateRow(
-            keyName: FilterKey.startDate,
-            label: S.current.Srch_F_Start,
-            icon: Icons.calendar_today_outlined,
-          ),
-          dateRow(
-            keyName: FilterKey.endDate,
-            label: S.current.Srch_F_End,
-            icon: Icons.event_available_outlined,
-          ),
+          yearRow(),
+          scoreRow(),
           pickerRow<int>(
             keyName: FilterKey.magazine,
             label: S.current.Srch_F_Magazine,
@@ -963,6 +1054,12 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
           ),
         ];
       case SearchCategory.user:
+        final genderOptions = [
+          for (final o in SearchOptions.genders())
+            if (o.value != 0) o,
+        ];
+        final rawGender = f.integer(FilterKey.gender);
+        final selectedGender = (rawGender == null || rawGender == 0) ? null : rawGender;
         return [
           textRow(
             keyName: FilterKey.location,
@@ -970,25 +1067,33 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
             icon: Icons.location_on_outlined,
             hint: S.current.Srch_F_Location_Hint,
           ),
-          textRow(
-            keyName: FilterKey.ageLow,
-            label: S.current.Srch_F_AgeLow,
-            icon: Icons.cake_outlined,
-            digits: true,
-            hint: '18',
-          ),
-          textRow(
-            keyName: FilterKey.ageHigh,
-            label: S.current.Srch_F_AgeHigh,
-            icon: Icons.cake_outlined,
-            digits: true,
-            hint: '24',
-          ),
-          chipRow<int>(
-            keyName: FilterKey.gender,
-            label: S.current.Srch_F_Gender,
+          ageRow(),
+          _buildExpandableRow(
+            context,
+            rowKey: FilterKey.gender,
             icon: Icons.wc_rounded,
-            options: SearchOptions.genders(),
+            label: S.current.Srch_F_Gender,
+            summary: selectedGender == null
+                ? S.current.Upv2_Filter_Any
+                : (labelOf(genderOptions, selectedGender) ?? '$selectedGender'),
+            active: selectedGender != null,
+            body: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final o in genderOptions)
+                  FilterSheetPillChip(
+                    label: o.label,
+                    included: selectedGender == o.value,
+                    excluded: false,
+                    onTap: () => setState(() {
+                      _filters = selectedGender == o.value
+                          ? _filters.remove(FilterKey.gender)
+                          : _filters.set(FilterKey.gender, o.value);
+                    }),
+                  ),
+              ],
+            ),
           ),
         ];
       case SearchCategory.featured:
@@ -1041,13 +1146,14 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final activeColor = filterSheetActiveColor(context);
+    final isActive = active && summary != S.current.Upv2_Filter_Any;
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
         child: Row(
           children: [
-            FilterSheetIcon(icon: icon, active: active),
+            FilterSheetIcon(icon: icon, active: isActive),
             const SizedBox(width: 12),
             Text(
               label,
@@ -1064,8 +1170,8 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: active ? FontWeight.w500 : FontWeight.w400,
-                  color: active ? activeColor : scheme.onSurfaceVariant.withValues(alpha: 0.72),
+                  fontWeight: isActive ? FontWeight.w500 : FontWeight.w400,
+                  color: isActive ? activeColor : scheme.onSurfaceVariant.withValues(alpha: 0.72),
                 ),
               ),
             ),
@@ -1073,7 +1179,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
             Icon(
               Icons.chevron_right_rounded,
               size: 20,
-              color: active ? activeColor : scheme.onSurfaceVariant.withValues(alpha: 0.72),
+              color: isActive ? activeColor : scheme.onSurfaceVariant.withValues(alpha: 0.72),
             ),
           ],
         ),
@@ -1093,6 +1199,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final activeColor = filterSheetActiveColor(context);
+    final isActive = active && summary != S.current.Upv2_Filter_Any;
     final expanded = _expandedRow == rowKey;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1104,7 +1211,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
             child: Row(
               children: [
-                FilterSheetIcon(icon: icon, active: active),
+                FilterSheetIcon(icon: icon, active: isActive),
                 const SizedBox(width: 12),
                 Text(
                   label,
@@ -1121,8 +1228,9 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: active ? FontWeight.w500 : FontWeight.w400,
-                      color: active ? activeColor : scheme.onSurfaceVariant.withValues(alpha: 0.72),
+                      fontWeight: isActive ? FontWeight.w500 : FontWeight.w400,
+                      color:
+                          isActive ? activeColor : scheme.onSurfaceVariant.withValues(alpha: 0.72),
                     ),
                   ),
                 ),
@@ -1132,7 +1240,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                       ? Icons.keyboard_arrow_up_rounded
                       : Icons.keyboard_arrow_down_rounded,
                   size: 20,
-                  color: active ? activeColor : scheme.onSurfaceVariant.withValues(alpha: 0.72),
+                  color: isActive ? activeColor : scheme.onSurfaceVariant.withValues(alpha: 0.72),
                 ),
               ],
             ),
@@ -1342,7 +1450,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
           ),
           const SizedBox(height: 20),
           Text(
-            S.current.Srch_Display_Density,
+            S.current.UserList_Card_Style,
             style: theme.textTheme.labelLarge?.copyWith(
               color: scheme.onSurfaceVariant,
               fontWeight: FontWeight.w500,
@@ -1557,7 +1665,6 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
 class _SearchTextFilter extends StatefulWidget {
   final String initial;
   final String? hint;
-  final bool digits;
   final ValueChanged<String> onChanged;
 
   const _SearchTextFilter({
@@ -1565,7 +1672,6 @@ class _SearchTextFilter extends StatefulWidget {
     required this.initial,
     required this.onChanged,
     this.hint,
-    this.digits = false,
   });
 
   @override
@@ -1586,10 +1692,7 @@ class _SearchTextFilterState extends State<_SearchTextFilter> {
     final scheme = Theme.of(context).colorScheme;
     return TextField(
       controller: _controller,
-      keyboardType: widget.digits ? TextInputType.number : TextInputType.text,
-      inputFormatters: widget.digits
-          ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(3)]
-          : null,
+      keyboardType: TextInputType.text,
       onChanged: widget.onChanged,
       decoration: InputDecoration(
         hintText: widget.hint,
