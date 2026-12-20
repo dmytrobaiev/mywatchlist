@@ -228,13 +228,6 @@ String? _legacySeasonKey(ListEntryView e) {
   return '$year:$season';
 }
 
-String _seasonNameLabel(String season) => switch (season) {
-      'winter' => S.current.Explore_Season_Winter,
-      'spring' => S.current.Explore_Season_Spring,
-      'summer' => S.current.Explore_Season_Summer,
-      _ => S.current.Explore_Season_Fall,
-    };
-
 int? _yearOf(ListEntryView e) {
   if (e.startSeasonYear != null) return e.startSeasonYear;
   final start = e.releaseStart;
@@ -243,19 +236,6 @@ int? _yearOf(ListEntryView e) {
   }
   return null;
 }
-
-/// MAL age ratings, mildest first.
-const List<String> _ratingOrder = ['g', 'pg', 'pg_13', 'r', 'r+', 'rx'];
-
-String _ratingLabel(String rating) => switch (rating) {
-      'g' => S.current.Mi_Rating_G,
-      'pg' => S.current.Mi_Rating_Pg,
-      'pg_13' => S.current.Mi_Rating_Pg_13,
-      'r' => S.current.Mi_Rating_R,
-      'r+' => S.current.Mi_Rating_R_Plus,
-      'rx' => S.current.Mi_Rating_Rx,
-      _ => rating.replaceAll('_', '-').toUpperCase(),
-    };
 
 String? _ratingOf(ListEntryView e) {
   final r = e.ageRating?.trim().toLowerCase();
@@ -266,27 +246,6 @@ String? _sourceOf(ListEntryView e) {
   final s = e.source?.trim().toLowerCase();
   return s == null || s.isEmpty ? null : s;
 }
-
-String _sourceLabel(String source) => switch (source) {
-      'original' => S.current.Mi_Source_Original,
-      'manga' => S.current.Mi_Source_Manga,
-      '4_koma_manga' => S.current.Mi_Source_Four_Koma,
-      'web_manga' => S.current.Mi_Source_Web_Manga,
-      'digital_manga' => S.current.Mi_Source_Digital_Manga,
-      'novel' => S.current.Mi_Source_Novel,
-      'light_novel' => S.current.Mi_Source_Light_Novel,
-      'visual_novel' => S.current.Mi_Source_Visual_Novel,
-      'game' => S.current.Mi_Source_Game,
-      'card_game' => S.current.Mi_Source_Card_Game,
-      'book' => S.current.Mi_Source_Book,
-      'picture_book' => S.current.Mi_Source_Picture_Book,
-      'radio' => S.current.Mi_Source_Radio,
-      'music' => S.current.Mi_Source_Music,
-      'web_novel' => S.current.Mi_Source_Web_Novel,
-      'mixed_media' => S.current.Mi_Source_Mixed_Media,
-      'other' => S.current.Mi_Source_Other,
-      _ => source.replaceAll('_', ' '),
-    };
 
 /// Legacy score buckets (kept for matching older saved list filters).
 String _scoreBucketOf(int score) => score >= 9
@@ -349,9 +308,9 @@ List<ListFacetGroup> _groupGenres(
   ];
 }
 
-/// Filter facets built from the loaded [entries] in the redesigned sheet order:
-/// Genres, Format, Status, Year, Season, Episodes, Episode length, Score,
-/// Priority, Source, Age rating, Studio/Author (+ Rewatching, Unseen, Dub).
+/// Filter facets built from the loaded [entries] in the streamlined sheet order:
+/// Genres, Format, Status, Year, Episodes, Episode length, Score, Priority,
+/// Studio/Author (+ Dub when enabled).
 List<ListFilterFacet> facetsFor(
   Iterable<ListEntryView> entries, {
   required bool isAnime,
@@ -360,11 +319,8 @@ List<ListFilterFacet> facetsFor(
   final media = <String>{};
   final release = <ReleaseState>{};
   final genres = <String>{};
-  final seasons = <String>{};
   final studios = <String>{};
   final authors = <String>{};
-  final ratings = <String>{};
-  final sources = <String>{};
   var hasYear = false;
   var hasEpisodes = false;
   var hasEpisodeLength = false;
@@ -374,14 +330,8 @@ List<ListFilterFacet> facetsFor(
     media.add(e.mediaType ?? 'unknown');
     release.add(e.releaseState);
     genres.addAll(e.genres);
-    final season = _seasonNameOf(e);
-    if (season != null) seasons.add(season);
     studios.addAll(e.studios.where((s) => s.isNotEmpty));
     authors.addAll(e.authors.where((a) => a.isNotEmpty));
-    final rating = _ratingOf(e);
-    if (rating != null) ratings.add(rating);
-    final source = _sourceOf(e);
-    if (source != null) sources.add(source);
     if (_yearOf(e) != null) hasYear = true;
     if (e.total > 0) hasEpisodes = true;
     if (e.episodeSeconds > 0) hasEpisodeLength = true;
@@ -397,14 +347,7 @@ List<ListFilterFacet> facetsFor(
   int byName(String a, String b) => a.toLowerCase().compareTo(b.toLowerCase());
   final sortedStudios = studios.toList()..sort(byName);
   final sortedAuthors = authors.toList()..sort(byName);
-  final sortedSources = sources.toList()
-    ..sort((a, b) => _sourceLabel(a).toLowerCase().compareTo(_sourceLabel(b).toLowerCase()));
-  int rank(String r) {
-    final i = _ratingOrder.indexOf(r);
-    return i < 0 ? _ratingOrder.length : i;
-  }
 
-  final sortedRatings = ratings.toList()..sort((a, b) => rank(a).compareTo(rank(b)));
   final currentYear = (now ?? DateTime.now()).year;
   final maxYear = (currentYear + 1).toDouble();
 
@@ -421,7 +364,7 @@ List<ListFilterFacet> facetsFor(
         matchAll: true,
         picker: true,
       ),
-    if (sortedMedia.length > 1)
+    if (sortedMedia.isNotEmpty)
       ListFilterFacet(
         key: ListFacetKeys.media,
         label: S.current.Upv2_Filter_Format,
@@ -439,7 +382,7 @@ List<ListFilterFacet> facetsFor(
             if (release.contains(r))
               SelectOption(r.name, releaseStateLabel(r, isAnime: isAnime)),
         ],
-        allowExclude: true,
+        allowExclude: false,
       ),
     if (hasYear)
       ListFilterFacet(
@@ -458,16 +401,6 @@ List<ListFilterFacet> facetsFor(
             ListRangePreset(S.current.Upv2_Filter_Before_1990, max: 1989),
           ],
         ),
-      ),
-    if (isAnime && seasons.isNotEmpty)
-      ListFilterFacet(
-        key: ListFacetKeys.season,
-        label: S.current.Ltf_Facet_Season,
-        icon: Icons.ac_unit_rounded,
-        options: [
-          for (final s in _seasonOrder) SelectOption(s, _seasonNameLabel(s)),
-        ],
-        allowExclude: true,
       ),
     if (hasEpisodes)
       ListFilterFacet(
@@ -534,22 +467,6 @@ List<ListFilterFacet> facetsFor(
       icon: Icons.flag_outlined,
       options: [for (final p in const [2, 1, 0]) SelectOption('$p', priorityLabel(p))],
     ),
-    if (sortedSources.isNotEmpty)
-      ListFilterFacet(
-        key: ListFacetKeys.source,
-        label: S.current.Upv2_Filter_Source,
-        icon: Icons.auto_stories_outlined,
-        options: [for (final s in sortedSources) SelectOption(s, _sourceLabel(s))],
-        allowExclude: true,
-      ),
-    if (sortedRatings.isNotEmpty)
-      ListFilterFacet(
-        key: ListFacetKeys.rating,
-        label: S.current.Ltf_Facet_Rating,
-        icon: Icons.shield_outlined,
-        options: [for (final r in sortedRatings) SelectOption(r, _ratingLabel(r))],
-        allowExclude: true,
-      ),
     if (sortedStudios.isNotEmpty)
       ListFilterFacet(
         key: ListFacetKeys.studio,
@@ -567,23 +484,6 @@ List<ListFilterFacet> facetsFor(
         options: [for (final a in sortedAuthors) SelectOption(a, a)],
         allowExclude: true,
         picker: true,
-      ),
-    ListFilterFacet(
-      key: ListFacetKeys.repeating,
-      label: isAnime ? S.current.Edit_Rewatching : S.current.Edit_Rereading,
-      icon: Icons.replay_rounded,
-      options: [
-        SelectOption('yes', isAnime ? S.current.Edit_Rewatching : S.current.Edit_Rereading)
-      ],
-      allowExclude: true,
-    ),
-    if (isAnime)
-      ListFilterFacet(
-        key: ListFacetKeys.unseen,
-        label: S.current.UserList_Facet_Unseen,
-        icon: Icons.fiber_new_rounded,
-        options: [SelectOption('yes', S.current.UserList_Has_Unseen)],
-        allowExclude: true,
       ),
     if (isAnime && DubInfo.instance.enabled)
       ListFilterFacet(

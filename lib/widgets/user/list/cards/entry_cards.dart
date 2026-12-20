@@ -424,11 +424,15 @@ const double gridCardBarHeight = 30;
 /// Text scale allowed in grid cards: past it the cover would shrink too much.
 const double _gridMaxTextScale = 1.3;
 
-/// Height of the text block under the bar of a comfortable grid card (title
-/// and genres, one line each), so every card of a row has the same height.
-double gridCardTextBlockHeight(TextScaler scaler) {
+/// Height of the text block under a comfortable grid card (title and genres),
+/// so every card of a row has the same height.
+double gridCardTextBlockHeight(TextScaler scaler, {int titleMaxLines = 1}) {
   final s = scaler.clamp(maxScaleFactor: _gridMaxTextScale);
-  return 10 + s.scale(14) * _gridLineHeight + 5 + s.scale(9) * _gridLineHeight + 5;
+  return 10 +
+      s.scale(14) * _gridLineHeight * titleMaxLines +
+      5 +
+      s.scale(9) * _gridLineHeight +
+      5;
 }
 
 const double _gridLineHeight = 1.3;
@@ -488,12 +492,15 @@ class EntryGridCard extends StatelessWidget {
   /// Cover with the episode badges, the airing band and the priority flag.
   /// [dubBelow] moves the dub badge down past a badge the caller draws at the top start.
   /// Set [showBottomBadges] to `false` when the caller draws its own bottom-start overlay.
+  /// Set [showReleasedBadge] to `false` when the card already prints watch progress.
   Widget _cover(
     BuildContext context, {
     required BorderRadius rounded,
     List<Widget> extra = const [],
     double dubBelow = 0,
     bool showBottomBadges = true,
+    bool showReleasedBadge = true,
+    bool showTopProgressBar = false,
   }) {
     final locale = Localizations.localeOf(context).toString();
     final airing = style.showAiringInfo ? airingText(entry, now, locale) : null;
@@ -505,86 +512,105 @@ class EntryGridCard extends StatelessWidget {
     final look = ListEntryLookScope.of(context);
     final isOverlayBottom = subType == DisplaySubType.compact ||
         (subType == DisplaySubType.comfortable && style.newComfortableGrid);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        EntryCover(entry: entry, borderRadius: rounded, large: true),
-        ...extra,
-        if (airing != null)
-          PositionedDirectional(
-            top: 0,
-            start: 0,
-            end: 0,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: tokens.imageScrim,
-                borderRadius: BorderRadius.vertical(top: rounded.topLeft),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                child: _AdaptiveGridAiringText(
-                  fullText: airing,
-                  compactText: compactAiring!,
-                  style: TextStyle(fontSize: 10, height: 1.2, color: tokens.onImageScrim),
+    return ClipRRect(
+      borderRadius: rounded,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          EntryCover(entry: entry, borderRadius: BorderRadius.zero, large: true),
+          ...extra,
+          if (airing != null)
+            PositionedDirectional(
+              top: 0,
+              start: 0,
+              end: 0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: tokens.imageScrim),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                  child: _AdaptiveGridAiringText(
+                    fullText: airing,
+                    compactText: compactAiring!,
+                    style: TextStyle(fontSize: 10, height: 1.2, color: tokens.onImageScrim),
+                  ),
                 ),
               ),
             ),
-          ),
-        PositionedDirectional(
-          top: badgeTop,
-          end: 3,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              if (entry.timesRewatched > 0) ...[
-                RewatchPill(entry: entry, short: true),
-                const SizedBox(height: 3),
-              ],
-              EntryEpisodeBadges(entry: entry, now: now, listen: false),
-            ],
-          ),
-        ),
-        PositionedDirectional(
-          top: badgeTop + dubBelow,
-          start: 5,
-          child: EntryDubBadge(entry: entry),
-        ),
-        // Cards with bottom overlays move the other-user mark below the top badges.
-        if (mark != null)
+          if (showTopProgressBar && entry.status != null && progressRatio(entry) != null)
+            PositionedDirectional(
+              top: 0,
+              start: 0,
+              end: 0,
+              child: EntryProgressBar(
+                entry: entry,
+                height: 3,
+                borderRadius: BorderRadius.zero,
+              ),
+            ),
           PositionedDirectional(
-            top: isOverlayBottom ? badgeTop + 24 : null,
-            bottom: isOverlayBottom ? null : 5,
-            end: 5,
-            child: mark!,
-          ),
-        if (showBottomBadges &&
-            !isOverlayBottom &&
-            ((style.showPriority && entry.priority > 0) ||
-                look.cardBadges(entry).isNotEmpty))
-          PositionedDirectional(
-            bottom: 5,
-            start: 5,
-            child: Row(
+            top: badgeTop,
+            end: 3,
+            child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (style.showPriority && entry.priority > 0) ...[
-                  PriorityPill(priority: entry.priority),
-                  const SizedBox(width: 4),
+                if (entry.timesRewatched > 0) ...[
+                  RewatchPill(entry: entry, short: true),
+                  const SizedBox(height: 3),
                 ],
-                EntryCardBadges(entry: entry, short: true),
+                EntryEpisodeBadges(
+                  entry: entry,
+                  now: now,
+                  showReleased: showReleasedBadge,
+                  listen: false,
+                ),
               ],
             ),
           ),
-      ],
+          PositionedDirectional(
+            top: badgeTop + dubBelow,
+            start: 5,
+            child: EntryDubBadge(entry: entry),
+          ),
+          // Cards with bottom overlays move the other-user mark below the top badges.
+          if (mark != null)
+            PositionedDirectional(
+              top: isOverlayBottom ? badgeTop + 24 : null,
+              bottom: isOverlayBottom ? null : 5,
+              end: 5,
+              child: mark!,
+            ),
+          if (showBottomBadges &&
+              !isOverlayBottom &&
+              ((style.showPriority && entry.priority > 0) ||
+                  look.cardBadges(entry).isNotEmpty))
+            PositionedDirectional(
+              bottom: 5,
+              start: 5,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (style.showPriority && entry.priority > 0) ...[
+                    PriorityPill(priority: entry.priority),
+                    const SizedBox(width: 4),
+                  ],
+                  EntryCardBadges(entry: entry, short: true),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
-  Widget _gridTextBlock(BuildContext context) {
+  Widget _gridTextBlock(BuildContext context, {int titleMaxLines = 1}) {
     final theme = Theme.of(context);
     final genres = entry.genres.take(3).join(', ');
     return SizedBox(
-      height: gridCardTextBlockHeight(MediaQuery.textScalerOf(context)),
+      height: gridCardTextBlockHeight(
+        MediaQuery.textScalerOf(context),
+        titleMaxLines: titleMaxLines,
+      ),
       child: Padding(
         padding: const EdgeInsets.only(top: 10),
         child: Column(
@@ -592,7 +618,7 @@ class EntryGridCard extends StatelessWidget {
           children: [
             Text(
               entry.title,
-              maxLines: 1,
+              maxLines: titleMaxLines,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14, height: _gridLineHeight),
             ),
@@ -718,6 +744,8 @@ class EntryGridCard extends StatelessWidget {
             rounded: radius,
             dubBelow: info.text.isNotEmpty ? 24 : 0,
             showBottomBadges: false,
+            showReleasedBadge: false,
+            showTopProgressBar: true,
             extra: [
               PositionedDirectional(
                 start: 0,
@@ -726,7 +754,6 @@ class EntryGridCard extends StatelessWidget {
                 height: 46,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.vertical(bottom: radius.bottomLeft),
                     gradient: tokens.bottomScrimGradient,
                   ),
                 ),
@@ -792,13 +819,6 @@ class EntryGridCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (entry.status != null && progressRatio(entry) != null)
-                PositionedDirectional(
-                  top: 0,
-                  start: 2,
-                  end: 2,
-                  child: EntryProgressBar(entry: entry, height: 2.5),
-                ),
               if (info.text.isNotEmpty)
                 _scoreMembersPill(
                   context,
@@ -809,7 +829,7 @@ class EntryGridCard extends StatelessWidget {
             ],
           ),
         ),
-        _gridTextBlock(context),
+        _gridTextBlock(context, titleMaxLines: 2),
       ],
     );
   }
@@ -830,6 +850,7 @@ class EntryGridCard extends StatelessWidget {
       rounded: radius,
       dubBelow: info.text.isNotEmpty ? 24 : 0,
       showBottomBadges: false,
+      showTopProgressBar: true,
       extra: [
         // Static scrim (no blur) under the title, as DailyAL's fading effect.
         PositionedDirectional(
@@ -839,7 +860,6 @@ class EntryGridCard extends StatelessWidget {
           height: 80,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.vertical(bottom: radius.bottomLeft),
               gradient: tokens.bottomScrimGradient,
             ),
           ),
@@ -867,13 +887,6 @@ class EntryGridCard extends StatelessWidget {
             ],
           ),
         ),
-        if (entry.status != null && progressRatio(entry) != null)
-          PositionedDirectional(
-            top: 0,
-            start: 1.5,
-            end: 1.5,
-            child: EntryProgressBar(entry: entry, height: 2.5),
-          ),
         if (info.text.isNotEmpty)
           _scoreMembersPill(
             context,

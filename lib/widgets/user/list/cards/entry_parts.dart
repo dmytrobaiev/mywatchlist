@@ -897,18 +897,24 @@ DateTime _inTimezone(DateTime utc, DateTime now) => switch (Preferences.content.
 class EntryProgressBar extends StatelessWidget {
   final ListEntryView entry;
   final double height;
-  const EntryProgressBar({super.key, required this.entry, this.height = 3});
+  final BorderRadiusGeometry? borderRadius;
+
+  const EntryProgressBar({
+    super.key,
+    required this.entry,
+    this.height = 3,
+    this.borderRadius,
+  });
 
   @override
   Widget build(BuildContext context) {
     final ratio = progressRatio(entry);
     if (ratio == null || entry.status == null) return SizedBox(height: height);
     final scheme = Theme.of(context).colorScheme;
-    // Rounded by the indicator itself: no clip layer per row.
     return LinearProgressIndicator(
       value: ratio,
       minHeight: height,
-      borderRadius: BorderRadius.circular(height),
+      borderRadius: borderRadius ?? BorderRadius.circular(height),
       backgroundColor: scheme.surfaceContainerHighest,
       color: entry.effectiveStatusColors(context)?.color ?? scheme.primary,
     );

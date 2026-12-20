@@ -248,7 +248,9 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer> {
   late final PageController _pageController;
   late int _index;
   bool _showChrome = true;
-  bool _zoomed = false;
+  final Set<int> _activePointers = <int>{};
+
+  bool get _multiTouch => _activePointers.length >= 2;
 
   @override
   void initState() {
@@ -267,7 +269,6 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer> {
     if (next != _index) {
       setState(() {
         _index = next;
-        _zoomed = false;
       });
     }
   }
@@ -318,34 +319,50 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          PageView.builder(
-            controller: _pageController,
-            physics: urls.length > 1 && !_zoomed
-                ? const BouncingScrollPhysics()
-                : const NeverScrollableScrollPhysics(),
-            onPageChanged: _onPageChanged,
-            itemCount: urls.length,
-            itemBuilder: (context, i) {
-              final url = urls[i];
-              final tag = widget.heroTags != null && i < widget.heroTags!.length
-                  ? widget.heroTags![i]
-                  : null;
-              final placeholder = widget.placeholderProviders != null &&
-                      i < widget.placeholderProviders!.length
-                  ? widget.placeholderProviders![i]
-                  : null;
-              return _ZoomablePreviewPage(
-                url: url,
-                heroTag: tag,
-                placeholderProvider: placeholder,
-                onTap: _toggleChrome,
-                onZoomChanged: (zoomed) {
-                  if (i == _index && zoomed != _zoomed) {
-                    setState(() => _zoomed = zoomed);
-                  }
-                },
-              );
+          Listener(
+            onPointerDown: (e) {
+              final before = _multiTouch;
+              _activePointers.add(e.pointer);
+              if (_multiTouch != before) setState(() {});
             },
+            onPointerUp: (e) {
+              final before = _multiTouch;
+              _activePointers.remove(e.pointer);
+              if (_multiTouch != before) setState(() {});
+            },
+            onPointerCancel: (e) {
+              final before = _multiTouch;
+              _activePointers.remove(e.pointer);
+              if (_multiTouch != before) setState(() {});
+            },
+            child: PhotoViewGestureDetectorScope(
+              axis: Axis.horizontal,
+              child: PageView.builder(
+                controller: _pageController,
+                physics: urls.length > 1 && !_multiTouch
+                    ? const BouncingScrollPhysics()
+                    : const NeverScrollableScrollPhysics(),
+                onPageChanged: _onPageChanged,
+                itemCount: urls.length,
+                itemBuilder: (context, i) {
+                  final url = urls[i];
+                  final tag = widget.heroTags != null && i < widget.heroTags!.length
+                      ? widget.heroTags![i]
+                      : null;
+                  final placeholder = widget.placeholderProviders != null &&
+                          i < widget.placeholderProviders!.length
+                      ? widget.placeholderProviders![i]
+                      : null;
+                  return _ZoomablePreviewPage(
+                    url: url,
+                    heroTag: tag,
+                    placeholderProvider: placeholder,
+                    isCurrent: i == _index,
+                    onTap: _toggleChrome,
+                  );
+                },
+              ),
+            ),
           ),
           Positioned(
             top: 0,
@@ -617,15 +634,15 @@ class _ZoomablePreviewPage extends StatefulWidget {
   final String url;
   final Object? heroTag;
   final ImageProvider? placeholderProvider;
+  final bool isCurrent;
   final VoidCallback onTap;
-  final ValueChanged<bool> onZoomChanged;
 
   const _ZoomablePreviewPage({
     required this.url,
     required this.heroTag,
     required this.placeholderProvider,
+    required this.isCurrent,
     required this.onTap,
-    required this.onZoomChanged,
   });
 
   @override
@@ -634,6 +651,10 @@ class _ZoomablePreviewPage extends StatefulWidget {
 
 class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
   static const double _portraitScale = 0.82;
+
+  final PhotoViewController _photoController = PhotoViewController();
+  final PhotoViewScaleStateController _scaleStateController =
+      PhotoViewScaleStateController();
 
   ImageProvider? _fullProvider;
   ImageStream? _fullStream;
@@ -646,6 +667,16 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
   bool _resolvedFullSync = false;
   Size? _imageSize;
   Animation<double>? _routeAnimation;
+
+  @override
+  void didUpdateWidget(_ZoomablePreviewPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isCurrent && !widget.isCurrent) {
+      // Never memorize zoom across swipes.
+      _photoController.reset();
+      _scaleStateController.reset();
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -738,6 +769,8 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
 
   @override
   void dispose() {
+    _photoController.dispose();
+    _scaleStateController.dispose();
     _routeAnimation?.removeStatusListener(_onRouteStatus);
     _detachFullStream();
     if (_placeholderStream != null && _placeholderListener != null) {
@@ -790,6 +823,8 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
 
           return PhotoView.customChild(
             key: ValueKey('pv-${widget.url}'),
+            controller: _photoController,
+            scaleStateController: _scaleStateController,
             childSize: childSize,
             heroAttributes: widget.heroTag == null
                 ? null
@@ -816,9 +851,6 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
             initialScale: 1.0,
             minScale: 1.0,
             maxScale: 3.5,
-            scaleStateChangedCallback: (state) {
-              widget.onZoomChanged(state != PhotoViewScaleState.initial);
-            },
             child: SizedBox.fromSize(
               size: childSize,
               child: content,

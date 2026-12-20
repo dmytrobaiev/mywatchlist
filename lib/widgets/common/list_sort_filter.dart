@@ -583,21 +583,19 @@ Future<ListViewSettings?> showListSortFilterSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    enableDrag: false,
     backgroundColor: Colors.transparent,
-    builder: (_) => DraggableScrollableSheet(
-      initialChildSize: 0.84,
-      minChildSize: 0.45,
-      maxChildSize: 0.95,
-      expand: false,
-      snap: true,
-      snapSizes: const [0.84, 0.95],
-      builder: (context, scrollController) => ListSortFilterSheet(
-        settings: settings,
-        options: options,
-        initialTab: initialTab,
-        scrollController: scrollController,
-      ),
-    ),
+    builder: (sheetContext) {
+      final height = MediaQuery.sizeOf(sheetContext).height * 0.85;
+      return SizedBox(
+        height: height,
+        child: ListSortFilterSheet(
+          settings: settings,
+          options: options,
+          initialTab: initialTab,
+        ),
+      );
+    },
   );
 }
 
@@ -643,7 +641,8 @@ class ListSortFilterSheet extends StatefulWidget {
   State<ListSortFilterSheet> createState() => _ListSortFilterSheetState();
 }
 
-class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
+class _ListSortFilterSheetState extends State<ListSortFilterSheet>
+    with SingleTickerProviderStateMixin {
   late String _sortKey;
   late SortDirection _direction;
   late ListFilter _filter;
@@ -652,6 +651,15 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
   String? _expandedFacet;
   final TextEditingController _facetSearch = TextEditingController();
   String _facetQuery = '';
+
+  late final AnimationController _snapController;
+  Animation<double>? _snapAnim;
+  double _dismissOffset = 0;
+  double _sheetHeight = 600;
+  bool _dismissing = false;
+  bool _bodyDraggingDismiss = false;
+  double _lastBodyVelocity = 0;
+  Duration? _lastPointerTime;
 
   bool get _hasDisplay => widget.options.displayTypes.isNotEmpty;
 
@@ -667,12 +675,50 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
       ListSortFilterTab.display when _hasDisplay => const _DisplayView(),
       _ => const _MainView(),
     };
+    _snapController = AnimationController(vsync: this)
+      ..addListener(() {
+        final anim = _snapAnim;
+        if (anim != null && mounted) {
+          setState(() => _dismissOffset = anim.value);
+        }
+      });
   }
 
   @override
   void dispose() {
+    _snapController.dispose();
     _facetSearch.dispose();
     super.dispose();
+  }
+
+  void _applyDragDelta(double dy) {
+    if (_dismissing) return;
+    _snapController.stop();
+    final next = (_dismissOffset + dy).clamp(0.0, _sheetHeight);
+    if (next != _dismissOffset) {
+      setState(() => _dismissOffset = next);
+    }
+  }
+
+  void _finishDrag({double velocity = 0}) {
+    if (_dismissing || _dismissOffset <= 0) return;
+    final shouldClose = velocity > 550 || _dismissOffset > _sheetHeight * 0.22;
+    if (shouldClose) {
+      _dismissing = true;
+      _snapAnim = Tween<double>(begin: _dismissOffset, end: _sheetHeight)
+          .animate(CurvedAnimation(parent: _snapController, curve: Curves.easeOutCubic));
+      _snapController
+        ..duration = const Duration(milliseconds: 180)
+        ..forward(from: 0).whenComplete(() {
+          if (mounted) Navigator.of(context).pop();
+        });
+    } else {
+      _snapAnim = Tween<double>(begin: _dismissOffset, end: 0)
+          .animate(CurvedAnimation(parent: _snapController, curve: Curves.easeOutCubic));
+      _snapController
+        ..duration = const Duration(milliseconds: 220)
+        ..forward(from: 0);
+    }
   }
 
   ListSortOption? get _activeSort {
@@ -754,14 +800,21 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
     final total = inc.length + exc.length;
     if (total == 0) return S.current.Upv2_Filter_Any;
     final labelMap = {for (final o in facet.options) o.value: o.label};
+    final parts = [
+      for (final v in inc) labelMap[v] ?? v,
+      for (final v in exc) '−${labelMap[v] ?? v}',
+    ];
     if (total <= 2) {
-      final parts = [
-        for (final v in inc) labelMap[v] ?? v,
-        for (final v in exc) '−${labelMap[v] ?? v}',
-      ];
       return parts.join(', ');
     }
-    return '$total';
+    if (facet.key == 'genre' || facet.matchAll) {
+      if (inc.isNotEmpty && exc.isNotEmpty) {
+        return '${inc.length} in, ${exc.length} out';
+      }
+      if (inc.isNotEmpty) return '${inc.length} in';
+      return '${exc.length} out';
+    }
+    return '${parts[0]}, ${parts[1]} +${total - 2}';
   }
 
   bool _facetIsActive(ListFilterFacet facet) {
@@ -789,72 +842,148 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
     final scheme = theme.colorScheme;
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
-    return Material(
-      color: scheme.surfaceContainerLow,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          const SizedBox(height: 10),
-          Container(
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-              color: scheme.outlineVariant.withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(999),
-            ),
-          ),
-          _buildHeader(context),
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              child: KeyedSubtree(
-                key: ValueKey(switch (_view) {
-                  _MainView() => 'main',
-                  _SortView() => 'sort',
-                  _DisplayView() => 'display',
-                  _FacetView(facet: final f) => 'facet:${f.key}',
-                }),
-                child: switch (_view) {
-                  _MainView() => _buildMainBody(context),
-                  _SortView() => _buildSortBody(context),
-                  _DisplayView() => _buildDisplayBody(context),
-                  _FacetView(facet: final f) => _buildFacetBody(context, f),
-                },
-              ),
-            ),
-          ),
-          Container(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerLow,
-              border: Border(
-                top: BorderSide(
-                  color: scheme.outlineVariant.withValues(alpha: 0.25),
-                ),
-              ),
-            ),
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + bottomInset),
-            child: SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: scheme.onSurface,
-                  foregroundColor: scheme.surface,
-                  shape: const StadiumBorder(),
-                  textStyle: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxHeight.isFinite && constraints.maxHeight > 0) {
+          _sheetHeight = constraints.maxHeight;
+        }
+        return Transform.translate(
+          offset: Offset(0, _dismissOffset),
+          child: Material(
+            color: scheme.surfaceContainerLow,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onVerticalDragUpdate: (d) => _applyDragDelta(d.delta.dy),
+                  onVerticalDragEnd: (d) =>
+                      _finishDrag(velocity: d.primaryVelocity ?? 0),
+                  onVerticalDragCancel: () => _finishDrag(),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(height: 10),
+                      Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: scheme.outlineVariant.withValues(alpha: 0.7),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      _buildHeader(context),
+                    ],
                   ),
                 ),
-                onPressed: _apply,
-                child: Text(_ctaLabel()),
-              ),
+                Expanded(
+                  child: Listener(
+                    onPointerMove: (e) {
+                      if (_bodyDraggingDismiss) {
+                        final prev = _lastPointerTime;
+                        if (prev != null) {
+                          final dt = (e.timeStamp - prev).inMicroseconds / 1e6;
+                          if (dt > 0) _lastBodyVelocity = e.delta.dy / dt;
+                        }
+                        _lastPointerTime = e.timeStamp;
+                        if (e.delta.dy < 0 && _dismissOffset <= 0) {
+                          _bodyDraggingDismiss = false;
+                          _lastBodyVelocity = 0;
+                        } else {
+                          _applyDragDelta(e.delta.dy);
+                        }
+                      }
+                    },
+                    onPointerUp: (_) {
+                      if (_bodyDraggingDismiss) {
+                        final v = _lastBodyVelocity;
+                        _bodyDraggingDismiss = false;
+                        _lastBodyVelocity = 0;
+                        _lastPointerTime = null;
+                        _finishDrag(velocity: v);
+                      }
+                    },
+                    onPointerCancel: (_) {
+                      if (_bodyDraggingDismiss) {
+                        _bodyDraggingDismiss = false;
+                        _lastBodyVelocity = 0;
+                        _lastPointerTime = null;
+                        _finishDrag();
+                      }
+                    },
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: (n) {
+                        if (n is OverscrollNotification &&
+                            n.metrics.axis == Axis.vertical &&
+                            n.overscroll < 0 &&
+                            !_bodyDraggingDismiss) {
+                          _bodyDraggingDismiss = true;
+                          _lastBodyVelocity = 0;
+                          _lastPointerTime = null;
+                          _applyDragDelta(-n.overscroll);
+                        } else if (n is ScrollEndNotification &&
+                            !_bodyDraggingDismiss &&
+                            _dismissOffset > 0) {
+                          _finishDrag();
+                        }
+                        return false;
+                      },
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 240),
+                        reverseDuration: const Duration(milliseconds: 240),
+                        switchInCurve: const Interval(0.45, 1.0, curve: Curves.easeOut),
+                        switchOutCurve: const Interval(0.6, 1.0, curve: Curves.easeIn),
+                        child: KeyedSubtree(
+                          key: ValueKey(switch (_view) {
+                            _MainView() => 'main',
+                            _SortView() => 'sort',
+                            _DisplayView() => 'display',
+                            _FacetView(facet: final f) => 'facet:${f.key}',
+                          }),
+                          child: switch (_view) {
+                            _MainView() => _buildMainBody(context),
+                            _SortView() => _buildSortBody(context),
+                            _DisplayView() => _buildDisplayBody(context),
+                            _FacetView(facet: final f) => _buildFacetBody(context, f),
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLow,
+                    border: Border(
+                      top: BorderSide(
+                        color: scheme.outlineVariant.withValues(alpha: 0.25),
+                      ),
+                    ),
+                  ),
+                  padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + bottomInset),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: scheme.onSurface,
+                        foregroundColor: scheme.surface,
+                        shape: const StadiumBorder(),
+                        textStyle: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      onPressed: _apply,
+                      child: Text(_ctaLabel()),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -923,7 +1052,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
@@ -945,6 +1074,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
 
     return ListView(
       controller: widget.scrollController,
+      physics: const ClampingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
       children: [
         if (activeSort != null)
@@ -960,16 +1090,17 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                     const SizedBox(width: 12),
                     Text(
                       S.current.UserList_Sort,
-                      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
                     ),
-                    const Spacer(),
-                    Flexible(
+                    const SizedBox(width: 12),
+                    Expanded(
                       child: Text(
                         activeSort.label,
+                        textAlign: TextAlign.end,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           color: scheme.onSurface,
                         ),
                       ),
@@ -1008,7 +1139,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                     const SizedBox(width: 12),
                     Text(
                       S.current.UserList_Display,
-                      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1097,7 +1228,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                 Text(
                   facet.label,
                   style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w400,
                     color: scheme.onSurface,
                   ),
                 ),
@@ -1109,7 +1240,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                      fontWeight: active ? FontWeight.w500 : FontWeight.w400,
                       color: active ? scheme.onSurface : scheme.onSurfaceVariant,
                     ),
                   ),
@@ -1174,6 +1305,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
     final scheme = theme.colorScheme;
     return ListView.separated(
       controller: widget.scrollController,
+      physics: const ClampingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
       itemCount: widget.options.sorts.length,
       separatorBuilder: (_, __) => const SizedBox(height: 4),
@@ -1207,7 +1339,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                     child: Text(
                       option.label,
                       style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                        fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
                         color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
                       ),
                     ),
@@ -1244,6 +1376,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
 
     return ListView(
       controller: widget.scrollController,
+      physics: const ClampingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
       children: [
         if (widget.options.displayTypes.length > 1) ...[
@@ -1354,6 +1487,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
 
     return ListView(
       controller: widget.scrollController,
+      physics: const ClampingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
       children: [
         if (facet.hint != null) ...[
@@ -1419,7 +1553,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
               facet.groups![g].title,
               style: theme.textTheme.labelMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
               ),
             ),
             const SizedBox(height: 10),
@@ -1521,7 +1655,7 @@ class _DirectionPill extends StatelessWidget {
                 label,
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: scheme.surface,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
@@ -1568,7 +1702,7 @@ class _LayoutOptionTile extends StatelessWidget {
                 label,
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: fg,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
@@ -1636,7 +1770,7 @@ class _FilterPillChip extends StatelessWidget {
                   label,
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: fg,
-                    fontWeight: included || excluded ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: included || excluded ? FontWeight.w500 : FontWeight.w400,
                     decoration: excluded ? TextDecoration.lineThrough : null,
                   ),
                 ),
@@ -1675,11 +1809,17 @@ class _RangeAccordionBody extends StatelessWidget {
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
             activeTrackColor: scheme.onSurface,
-            inactiveTrackColor: scheme.surfaceContainerHighest,
-            thumbColor: scheme.onSurface,
-            overlayColor: scheme.onSurface.withValues(alpha: 0.12),
-            trackHeight: 8,
-            rangeThumbShape: const RoundRangeSliderThumbShape(enabledThumbRadius: 9),
+            inactiveTrackColor: scheme.outlineVariant.withValues(alpha: 0.55),
+            thumbColor: scheme.surface,
+            overlayColor: scheme.onSurface.withValues(alpha: 0.1),
+            trackHeight: 3.5,
+            rangeTrackShape: const RoundedRectRangeSliderTrackShape(),
+            rangeTickMarkShape: const RoundRangeSliderTickMarkShape(tickMarkRadius: 0),
+            rangeThumbShape: _OutlinedCircleRangeThumbShape(
+              radius: 12.5,
+              fillColor: scheme.surface,
+              borderColor: scheme.outlineVariant,
+            ),
           ),
           child: RangeSlider(
             values: RangeValues(safeStart, safeEnd),
@@ -1748,5 +1888,47 @@ class _RangeAccordionBody extends StatelessWidget {
         ],
       ],
     );
+  }
+}
+
+class _OutlinedCircleRangeThumbShape extends RangeSliderThumbShape {
+  final double radius;
+  final Color fillColor;
+  final Color borderColor;
+
+  const _OutlinedCircleRangeThumbShape({
+    required this.radius,
+    required this.fillColor,
+    required this.borderColor,
+  });
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
+      Size.fromRadius(radius);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    bool isDiscrete = false,
+    bool isEnabled = false,
+    bool? isOnTop,
+    required SliderThemeData sliderTheme,
+    TextDirection? textDirection,
+    Thumb? thumb,
+    bool? isPressed,
+  }) {
+    final canvas = context.canvas;
+    final fillPaint = Paint()
+      ..color = fillColor
+      ..style = PaintingStyle.fill;
+    final borderPaint = Paint()
+      ..color = borderColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    canvas.drawCircle(center, radius, fillPaint);
+    canvas.drawCircle(center, radius - 0.8, borderPaint);
   }
 }
