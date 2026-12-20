@@ -40,6 +40,9 @@ enum SectionType {
 
   /// The latest list updates of the user's MAL friends (MAL's list RSS feeds).
   friendsActivity,
+
+  /// 7-day "Airing this week" poster calendar strip for the user's airing list.
+  airingCalendar,
 }
 
 /// Bounds of the per-section item count (the slider of the home settings). MAL's ranking,
@@ -50,6 +53,7 @@ const int kHomeRowMaxItems = 30;
 /// The order of the kinds in the "section type" picker: anime rows, then manga rows, then the
 /// others (the enum order is the storage order and cannot be regrouped).
 const List<SectionType> kSectionPickerOrder = [
+  SectionType.airingCalendar,
   SectionType.seasonNow,
   SectionType.suggested,
   SectionType.upcoming,
@@ -274,6 +278,8 @@ class HomeSectionPreference {
         return s.Hr_Sec_Manga_Favorites;
       case SectionType.friendsActivity:
         return s.Mn_Tab_Friends;
+      case SectionType.airingCalendar:
+        return s.Upv2_Airing_This_Week;
     }
   }
 
@@ -340,6 +346,8 @@ class HomeSectionPreference {
         return Icons.favorite_border;
       case SectionType.friendsActivity:
         return Icons.people_alt_outlined;
+      case SectionType.airingCalendar:
+        return Icons.calendar_month_rounded;
     }
   }
 }
@@ -357,6 +365,7 @@ class MalHomePreferences {
   // Default section order and settings
   static List<HomeSectionPreference> _getDefaultSections() {
     return [
+      HomeSectionPreference(type: SectionType.airingCalendar, itemCount: 7),
       HomeSectionPreference(type: SectionType.news, itemCount: 10, cacheDurationHours: 8),
       HomeSectionPreference(type: SectionType.friendsActivity, itemCount: 15),
       HomeSectionPreference(type: SectionType.seasonNow, itemCount: 15),
@@ -374,12 +383,17 @@ class MalHomePreferences {
       'sections': sections.map((section) => section.toJson()).toList(),
       'tileSize': tileSize.index,
       _friendsAddedKey: true,
+      _calendarAddedKey: true,
     };
   }
 
   /// Set once the Friends activity row has been offered to a saved layout (#339): it is added
   /// after the news once, and a user who removes it keeps it removed.
   static const String _friendsAddedKey = 'friendsActivityAdded';
+
+  /// Set once the Airing this week calendar strip has been offered to a saved layout:
+  /// added at the top once, and a user who removes it keeps it removed.
+  static const String _calendarAddedKey = 'airingCalendarAdded';
 
   /// [sections] with the Friends activity row after the news (or first), when missing.
   @visibleForTesting
@@ -389,6 +403,16 @@ class MalHomePreferences {
     return [...sections]..insert(news + 1, HomeSectionPreference(type: SectionType.friendsActivity, itemCount: 15));
   }
 
+  /// [sections] with the Airing this week calendar strip at the top, when missing.
+  @visibleForTesting
+  static List<HomeSectionPreference> withCalendarRow(List<HomeSectionPreference> sections) {
+    if (sections.any((s) => s.type == SectionType.airingCalendar)) return sections;
+    return [
+      HomeSectionPreference(type: SectionType.airingCalendar, itemCount: 7),
+      ...sections,
+    ];
+  }
+
   // Create from JSON when loading
   factory MalHomePreferences.fromJson(Map<String, dynamic> json) {
     final saved = [
@@ -396,8 +420,11 @@ class MalHomePreferences {
         if (section is Map<String, dynamic>)
           if (HomeSectionPreference.tryFromJson(section) case final parsed?) parsed,
     ];
+    final withFriends = json[_friendsAddedKey] == true ? saved : withFriendsRow(saved);
+    final withCalendar =
+        json[_calendarAddedKey] == true ? withFriends : withCalendarRow(withFriends);
     return MalHomePreferences(
-      sections: json[_friendsAddedKey] == true ? saved : withFriendsRow(saved),
+      sections: withCalendar,
       tileSize: switch (json['tileSize']) {
         final int i when i >= 0 && i < HomePageTileSize.values.length => HomePageTileSize.values[i],
         _ => HomePageTileSize.l,

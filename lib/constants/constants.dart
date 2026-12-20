@@ -31,7 +31,7 @@ enum AccountType {
 
 enum DisplayType { list_vert, grid, list_horiz }
 
-enum DisplaySubType { compact, comfortable, cover_only_grid, spacious, custom }
+enum DisplaySubType { compact, comfortable, cover_only_grid, spacious }
 
 enum TitleLang { en, ja, ro }
 

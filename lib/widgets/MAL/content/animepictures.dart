@@ -7,16 +7,17 @@ import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
 class AnimePictures extends StatefulWidget {
-  static const double stripHeight = 220;
-  static const double _minStripHeight = 160;
+  static const double stripHeight = 294;
+  static const double _minStripHeight = 214;
+  static const double _maxAspectRatio = 4 / 3;
   static const double _horizontalPadding = 15;
   static const double _fallbackWidth = 155;
 
-  /// Responsive strip height so 16:9 landscape pictures fit inside the screen's
+  /// Responsive strip height so 4:3 carousel tiles fit inside the screen's
   /// horizontal padding (`_horizontalPadding` on both sides) without clipping
   /// at the default scroll position, while wider screens cap at [stripHeight].
   static double stripHeightFor(double screenWidth) =>
-      math.min(stripHeight, (screenWidth - _horizontalPadding * 2) * 9 / 16)
+      math.min(stripHeight, (screenWidth - _horizontalPadding * 2) * 3 / 4)
           .clamp(_minStripHeight, stripHeight)
           .toDouble();
 
@@ -94,20 +95,17 @@ class _AnimePicturesState extends State<AnimePictures> {
 
       final Widget content = (url == null || url.isEmpty)
           ? errorBox
-          : Image(
-              image: AppImage.provider(
+          : _CarouselPictureImage(
+              provider: AppImage.provider(
                 url,
                 logicalHeight: height,
                 devicePixelRatio: dpr,
                 fit: BoxFit.contain,
               ),
               height: height,
-              fit: BoxFit.fitHeight,
-              frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-                if (wasSynchronouslyLoaded || frame != null) return child;
-                return placeholder;
-              },
-              errorBuilder: (_, __, ___) => errorBox,
+              maxAspectRatio: AnimePictures._maxAspectRatio,
+              placeholder: placeholder,
+              errorBox: errorBox,
             );
 
       final tile = ClipRRect(
@@ -144,6 +142,100 @@ class _AnimePicturesState extends State<AnimePictures> {
         separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (context, index) => pictureTile(index),
       ),
+    );
+  }
+}
+
+/// Renders a carousel picture at its natural aspect ratio when portrait/narrow,
+/// and center-crops wide images (such as 16:9) to [maxAspectRatio] (4:3) while
+/// leaving the underlying [provider] uncropped for fullscreen preview.
+class _CarouselPictureImage extends StatefulWidget {
+  final ImageProvider provider;
+  final double height;
+  final double maxAspectRatio;
+  final Widget placeholder;
+  final Widget errorBox;
+
+  const _CarouselPictureImage({
+    required this.provider,
+    required this.height,
+    required this.maxAspectRatio,
+    required this.placeholder,
+    required this.errorBox,
+  });
+
+  @override
+  State<_CarouselPictureImage> createState() => _CarouselPictureImageState();
+}
+
+class _CarouselPictureImageState extends State<_CarouselPictureImage> {
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+  double? _aspectRatio;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(_CarouselPictureImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.provider != widget.provider) {
+      _aspectRatio = null;
+      _resolve();
+    }
+  }
+
+  void _resolve() {
+    final nextStream = widget.provider.resolve(createLocalImageConfiguration(context));
+    if (nextStream.key == _stream?.key) return;
+    _detach();
+    _stream = nextStream;
+    _listener = ImageStreamListener(
+      (info, _) {
+        final h = info.image.height;
+        if (h <= 0) return;
+        final ratio = info.image.width / h;
+        if (_aspectRatio != ratio && mounted) {
+          setState(() => _aspectRatio = ratio);
+        }
+      },
+      onError: (_, __) {},
+    );
+    _stream!.addListener(_listener!);
+  }
+
+  void _detach() {
+    if (_stream != null && _listener != null) {
+      _stream!.removeListener(_listener!);
+    }
+    _stream = null;
+    _listener = null;
+  }
+
+  @override
+  void dispose() {
+    _detach();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = _aspectRatio;
+    final cropWide = ratio != null && ratio > widget.maxAspectRatio + 0.01;
+    final width = cropWide ? widget.height * widget.maxAspectRatio : null;
+    return Image(
+      image: widget.provider,
+      width: width,
+      height: widget.height,
+      fit: cropWide ? BoxFit.cover : BoxFit.fitHeight,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded || frame != null) return child;
+        return widget.placeholder;
+      },
+      errorBuilder: (_, __, ___) => widget.errorBox,
     );
   }
 }

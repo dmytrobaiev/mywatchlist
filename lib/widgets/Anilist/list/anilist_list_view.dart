@@ -18,6 +18,7 @@ import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
 import 'package:mywatchlist/widgets/user/list/list_view_store.dart';
+import 'package:mywatchlist/widgets/user/list/rapid_step_controller.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_controller.dart';
 
@@ -336,6 +337,10 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
       options: ListSortFilterOptions(
         sorts: _adapter.sortOptions(_category),
         facets: facetsFor(visible?.loaded ?? const [], isAnime: _isAnime),
+        matchCount: visible == null
+            ? null
+            : (f) => filterEntries(visible.loaded, f, query: _search.text).length,
+        hasMorePages: visible?.hasMore ?? false,
       ),
     );
     if (result != null && mounted && result != _current) _applySettings(result);
@@ -369,13 +374,47 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
     busy: _busy,
   );
 
+  late final RapidStepController _stepper = RapidStepController(
+    autoCompleteOnTotal: false,
+    onCommit: (confirmed, delta) => _adapter.step(confirmed, delta, complete: false),
+    onOptimistic: (optimistic, {required old}) {
+      if (mounted) _applyChange(optimistic);
+    },
+    onCommitted: (saved, {required old}) {
+      if (mounted) _applyChange(saved);
+    },
+    onRollback: (reverted, {required from}) {
+      if (mounted) _applyChange(reverted);
+    },
+    onError: _showStepError,
+  );
+
+  void _showStepError(Object e) {
+    if (!mounted) return;
+    final expired = _adapter.isSessionExpired(e);
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(expired
+            ? S.current.UserList_Session_Expired
+            : S.current.Upv2_Update_Progress_Failed),
+        action: expired
+            ? SnackBarAction(
+                label: S.current.UserList_Sign_In_Again,
+                onPressed: () => _adapter.signInAgain(context))
+            : null,
+      ));
+  }
+
   Future<void> _edit(ListEntryView entry) async {
     final result = await _adapter.edit(context, entry);
     if (!mounted) return;
     switch (result) {
       case ListEditUpdated(entry: final saved):
+        _stepper.clearEntry(entry.id);
         _applyChange(saved);
       case ListEditRemoved():
+        _stepper.clearEntry(entry.id);
         _removeEverywhere(entry);
       case ListEditUnchanged():
         break;
@@ -383,33 +422,27 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
   }
 
   Future<void> _step(ListEntryView entry, int delta) async {
-    if (_busy.value.contains(entry.id)) return;
-    var complete = true;
     if (_adapter.completesOnStep(entry, delta)) {
       final answer = await _askComplete(entry);
       if (answer == null || !mounted) return;
-      complete = answer;
+      _stepper.clearEntry(entry.id);
+      final optimistic = entry.copyWith(
+        progress: entry.total > 0 ? entry.total : entry.progress + delta,
+        status: answer ? ListEntryStatus.completed : entry.status,
+      );
+      _applyChange(optimistic);
+      try {
+        final saved = await _adapter.step(entry, delta, complete: answer);
+        if (mounted) _applyChange(saved);
+      } catch (e) {
+        if (mounted) {
+          _applyChange(entry);
+          _showStepError(e);
+        }
+      }
+      return;
     }
-    if (_busy.value.contains(entry.id)) return;
-    _busy.value = {..._busy.value, entry.id};
-    try {
-      final saved = await _adapter.step(entry, delta, complete: complete);
-      if (mounted) _applyChange(saved);
-    } catch (e) {
-      if (!mounted) return;
-      final expired = _adapter.isSessionExpired(e);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-        content: Text(
-            expired ? S.current.UserList_Session_Expired : S.current.UserList_Update_Failed),
-        action: expired
-            ? SnackBarAction(
-                label: S.current.UserList_Sign_In_Again,
-                onPressed: () => _adapter.signInAgain(context))
-            : null,
-      ));
-    } finally {
-      _busy.value = {..._busy.value}..remove(entry.id);
-    }
+    _stepper.step(entry, delta);
   }
 
   /// The +1 reaches the last episode: completed (true), only the progress (false), or
@@ -479,6 +512,7 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
     _searchDebounce?.cancel();
     _search.dispose();
     _searchFocus.dispose();
+    _stepper.dispose();
     _busy.dispose();
     for (final map in _tabsOf.values) {
       for (final t in map.values) {
@@ -492,12 +526,20 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
 
   EntryCardStyle _style(BuildContext context, {required bool showStatus}) {
     GeneralPreferences general;
+    bool newComfortableGrid;
     try {
       general = context.select((PreferencesBloc b) => b.state.general);
+      newComfortableGrid =
+          context.select((PreferencesBloc b) => b.state.list.newComfortableGrid);
     } on ProviderNotFoundException {
       general = Preferences.general;
+      newComfortableGrid = Preferences.list.newComfortableGrid;
     }
-    return EntryCardStyle.fromPreferences(general, showStatus: showStatus);
+    return EntryCardStyle.fromPreferences(
+      general,
+      showStatus: showStatus,
+      newComfortableGrid: newComfortableGrid,
+    );
   }
 
   Widget _categorySwitch() => SegmentedButton<String>(

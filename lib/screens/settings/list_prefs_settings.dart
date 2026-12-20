@@ -61,6 +61,7 @@ class ListPreferenceSettingsPage extends StatelessWidget {
           defaultAnimeTab: d.defaultAnimeTab,
           defaultMangaTab: d.defaultMangaTab,
           cardScale: d.cardScale,
+          newComfortableGrid: d.newComfortableGrid,
         )));
   }
 
@@ -114,6 +115,14 @@ class ListPreferenceSettingsPage extends StatelessWidget {
               fallbackLabel: s.Prefs_Card_Size_Normal,
               read: (p) => p.list.cardScale,
               toEvent: (v) => ListPreferencesChanged((p) => p.copyWith(cardScale: v)),
+            ),
+            PrefSwitchTile(
+              icon: Icons.grid_view_rounded,
+              title: s.Upv2_New_Comfortable_Grid,
+              subtitle: s.Upv2_New_Comfortable_Grid_Desc,
+              read: (p) => p.list.newComfortableGrid,
+              toEvent: (v) =>
+                  ListPreferencesChanged((p) => p.copyWith(newComfortableGrid: v)),
             ),
           ],
         ),

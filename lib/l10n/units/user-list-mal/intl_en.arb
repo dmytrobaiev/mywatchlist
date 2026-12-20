@@ -179,7 +179,7 @@
       }
     }
   },
-  "UserList_In_Days_Hours": "in {days} d {hours} h",
+  "UserList_In_Days_Hours": "in {days}d {hours}h",
   "@UserList_In_Days_Hours": {
     "placeholders": {
       "days": {
@@ -190,7 +190,7 @@
       }
     }
   },
-  "UserList_In_Hours_Minutes": "in {hours} h {minutes} min",
+  "UserList_In_Hours_Minutes": "in {hours}h {minutes}m",
   "@UserList_In_Hours_Minutes": {
     "placeholders": {
       "hours": {
@@ -201,7 +201,7 @@
       }
     }
   },
-  "UserList_In_Minutes": "in {minutes} min",
+  "UserList_In_Minutes": "in {minutes}m",
   "@UserList_In_Minutes": {
     "placeholders": {
       "minutes": {

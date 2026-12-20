@@ -18,6 +18,7 @@ import 'package:mywatchlist/widgets/user/list/list_query.dart';
 import 'package:mywatchlist/widgets/user/list/list_view_store.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/list_session.dart';
+import 'package:mywatchlist/widgets/user/list/rapid_step_controller.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_controller.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart';
 
@@ -409,6 +410,8 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
       options: ListSortFilterOptions(
         sorts: _adapter.sortOptions(_category),
         facets: facetsFor(visible.loaded, isAnime: _isAnime),
+        matchCount: (f) => filterEntries(visible.loaded, f, query: _search.text).length,
+        hasMorePages: visible.hasMore,
       ),
     );
     if (result != null && mounted && result != _current) _applySettings(result);
@@ -424,45 +427,54 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     busy: _busy,
   );
 
+  late final RapidStepController _stepper = RapidStepController(
+    onCommit: (confirmed, delta) => _adapter.step(confirmed, delta),
+    onOptimistic: (optimistic, {required old}) {
+      if (mounted) _applyChange(optimistic, old: old);
+    },
+    onCommitted: (saved, {required old}) async {
+      if (!mounted) return;
+      _applyChange(saved, old: old);
+      final followed = await _adapter.afterStep(context, saved, before: old);
+      if (followed != null && mounted) _applyChange(followed, old: saved);
+    },
+    onRollback: (reverted, {required from}) {
+      if (mounted) _applyChange(reverted, old: from);
+    },
+    onError: (e) {
+      if (!mounted) return;
+      final expired = _adapter.isSessionExpired(e);
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(expired
+              ? S.current.UserList_Session_Expired
+              : S.current.Upv2_Update_Progress_Failed),
+          action: expired
+              ? SnackBarAction(
+                  label: S.current.UserList_Sign_In_Again,
+                  onPressed: () => _adapter.signInAgain(context))
+              : null,
+        ));
+    },
+  );
+
   Future<void> _edit(ListEntryView entry) async {
     final result = await _adapter.edit(context, entry);
     if (!mounted) return;
     switch (result) {
       case ListEditUpdated(entry: final saved):
+        _stepper.clearEntry(entry.id);
         _applyChange(saved, old: entry);
       case ListEditRemoved():
+        _stepper.clearEntry(entry.id);
         _removeEverywhere(entry);
       case ListEditUnchanged():
         break;
     }
   }
 
-  Future<void> _step(ListEntryView entry, int delta) async {
-    if (_busy.value.contains(entry.id)) return;
-    _busy.value = {..._busy.value, entry.id};
-    ListEntryView? saved;
-    try {
-      saved = await _adapter.step(entry, delta);
-      if (mounted) _applyChange(saved, old: entry);
-    } catch (e) {
-      if (!mounted) return;
-      final expired = _adapter.isSessionExpired(e);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-        content: Text(expired ? S.current.UserList_Session_Expired : S.current.UserList_Update_Failed),
-        action: expired
-            ? SnackBarAction(
-                label: S.current.UserList_Sign_In_Again,
-                onPressed: () => _adapter.signInAgain(context))
-            : null,
-      ));
-    } finally {
-      _busy.value = {..._busy.value}..remove(entry.id);
-    }
-    // The tracker's follow-up (Kitsu's rating after the last episode), once the row is free.
-    if (saved == null || !mounted) return;
-    final followed = await _adapter.afterStep(context, saved, before: entry);
-    if (followed != null && mounted) _applyChange(followed, old: saved);
-  }
+  void _step(ListEntryView entry, int delta) => _stepper.step(entry, delta);
 
   /// [moveCount] false: the caller reads the counts again.
   void _applyChange(ListEntryView entry, {ListEntryView? old, bool moveCount = true}) {
@@ -521,6 +533,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     _searchFocus.dispose();
     _busy.dispose();
     _selection.dispose();
+    _stepper.dispose();
     for (final map in _controllers.values) {
       for (final c in map.values) {
         c.dispose();
@@ -534,15 +547,24 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   EntryCardStyle _style(BuildContext context, {required bool showStatus}) {
     GeneralPreferences general;
     double scale;
+    bool newComfortableGrid;
     try {
       general = context.select((PreferencesBloc b) => b.state.general);
-      // The card size changes the rows at once, not on the next launch.
+      // The card size and grid A/B switch update immediately without restart.
       scale = context.select((PreferencesBloc b) => b.state.list.cardScale);
+      newComfortableGrid =
+          context.select((PreferencesBloc b) => b.state.list.newComfortableGrid);
     } on ProviderNotFoundException {
       general = Preferences.general;
       scale = Preferences.list.cardScale;
+      newComfortableGrid = Preferences.list.newComfortableGrid;
     }
-    return EntryCardStyle.fromPreferences(general, showStatus: showStatus, scale: scale);
+    return EntryCardStyle.fromPreferences(
+      general,
+      showStatus: showStatus,
+      scale: scale,
+      newComfortableGrid: newComfortableGrid,
+    );
   }
 
   Widget _categorySwitch() {

@@ -8,6 +8,7 @@ import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/mal_user_list_adapter.dart';
+import 'package:mywatchlist/widgets/user/list/rapid_step_controller.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/profile/profile_states.dart';
 
@@ -106,6 +107,7 @@ class _WeeklySectionState extends State<WeeklySection> with AutomaticKeepAliveCl
 
   @override
   void dispose() {
+    _stepper.dispose();
     _busy.dispose();
     super.dispose();
   }
@@ -162,34 +164,43 @@ class _WeeklySectionState extends State<WeeklySection> with AutomaticKeepAliveCl
         ]));
   }
 
+  late final RapidStepController _stepper = RapidStepController(
+    onCommit: (confirmed, delta) => _adapter.step(confirmed, delta),
+    onOptimistic: (optimistic, {required old}) {
+      if (mounted) _replace(optimistic);
+    },
+    onCommitted: (saved, {required old}) {
+      if (mounted) _replace(saved);
+    },
+    onRollback: (reverted, {required from}) {
+      if (mounted) _replace(reverted);
+    },
+    onError: (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(S.current.Upv2_Update_Progress_Failed)),
+        );
+    },
+  );
+
   Future<void> _edit(ListEntryView entry) async {
     final result = await _adapter.edit(context, entry);
     if (!mounted) return;
     switch (result) {
       case ListEditUpdated(entry: final saved):
+        _stepper.clearEntry(entry.id);
         _replace(saved);
       case ListEditRemoved():
+        _stepper.clearEntry(entry.id);
         _replace(entry, remove: true);
       case ListEditUnchanged():
         break;
     }
   }
 
-  Future<void> _step(ListEntryView entry, int delta) async {
-    if (_busy.value.contains(entry.id)) return;
-    _busy.value = {..._busy.value, entry.id};
-    try {
-      final saved = await _adapter.step(entry, delta);
-      if (mounted) _replace(saved);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.maybeOf(context)
-            ?.showSnackBar(SnackBar(content: Text(S.current.UserList_Update_Failed)));
-      }
-    } finally {
-      if (mounted) _busy.value = {..._busy.value}..remove(entry.id);
-    }
-  }
+  void _step(ListEntryView entry, int delta) => _stepper.step(entry, delta);
 
   List<String> _dayNames(BuildContext context) {
     final locale = Localizations.localeOf(context).toString();

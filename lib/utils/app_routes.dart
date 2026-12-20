@@ -133,14 +133,14 @@ abstract final class AppRoutes {
 
   /// Opens the weekly airing calendar (`lib/screens/calendar/calendar_screen.dart`); a Simkl
   /// account gets Simkl's own calendar (`SimklCalendarPage`).
-  static Future<void> openCalendar(BuildContext context) =>
+  static Future<void> openCalendar(BuildContext context, {int? initialWeekday}) =>
       push<void>(
           context,
           switch (_activeTracker(context)) {
             AccountType.simkl => const SimklCalendarPage(),
             AccountType.anilist => const AnilistCalendarPage(),
             AccountType.kitsu => const KitsuCalendarPage(),
-            _ => const CalendarScreen(),
+            _ => CalendarScreen(initialWeekday: initialWeekday),
           });
 
   /// The active tracker's own search: AniList's, Simkl's, Kitsu's search page, or the MAL one.

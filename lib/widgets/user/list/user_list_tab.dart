@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
@@ -48,11 +49,14 @@ double dynamicGridCardHeightForWidth({
   required double tileWidth,
   required DisplaySubType subType,
   TextScaler textScaler = TextScaler.noScaling,
+  bool? newComfortableGrid,
 }) {
   final posterHeight = (tileWidth * gridPosterAspectRatio).roundToDouble();
   if (subType == DisplaySubType.comfortable) {
+    final useNew = newComfortableGrid ?? Preferences.list.newComfortableGrid;
+    final barHeight = useNew ? 0.0 : gridCardBarHeight;
     final footerHeight =
-        (gridCardBarHeight + gridCardTextBlockHeight(textScaler)).roundToDouble();
+        (barHeight + gridCardTextBlockHeight(textScaler)).roundToDouble();
     return posterHeight + footerHeight;
   }
   return posterHeight;
@@ -64,11 +68,13 @@ double dynamicGridCardHeightForWidth({
 SliverGridDelegate listGridDelegate(
   ListDisplay display, {
   TextScaler textScaler = TextScaler.noScaling,
+  bool? newComfortableGrid,
 }) {
   return _DynamicPosterGridDelegate(
     crossAxisCount: display.gridColumns.clamp(1, 12),
     subType: display.subType,
     textScaler: textScaler,
+    newComfortableGrid: newComfortableGrid ?? Preferences.list.newComfortableGrid,
   );
 }
 
@@ -76,11 +82,13 @@ class _DynamicPosterGridDelegate extends SliverGridDelegate {
   final int crossAxisCount;
   final DisplaySubType subType;
   final TextScaler textScaler;
+  final bool newComfortableGrid;
 
   const _DynamicPosterGridDelegate({
     required this.crossAxisCount,
     required this.subType,
     required this.textScaler,
+    required this.newComfortableGrid,
   });
 
   @override
@@ -94,6 +102,7 @@ class _DynamicPosterGridDelegate extends SliverGridDelegate {
       tileWidth: tileWidth,
       subType: subType,
       textScaler: textScaler,
+      newComfortableGrid: newComfortableGrid,
     );
     return SliverGridRegularTileLayout(
       crossAxisCount: crossAxisCount,
@@ -109,7 +118,8 @@ class _DynamicPosterGridDelegate extends SliverGridDelegate {
   bool shouldRelayout(covariant _DynamicPosterGridDelegate oldDelegate) {
     return oldDelegate.crossAxisCount != crossAxisCount ||
         oldDelegate.subType != subType ||
-        oldDelegate.textScaler != textScaler;
+        oldDelegate.textScaler != textScaler ||
+        oldDelegate.newComfortableGrid != newComfortableGrid;
   }
 }
 
@@ -233,6 +243,7 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
           gridDelegate: listGridDelegate(
             display,
             textScaler: MediaQuery.textScalerOf(context),
+            newComfortableGrid: widget.style.newComfortableGrid,
           ),
           itemCount: entries.length,
           itemBuilder: (context, i) => near(i, pickable(
@@ -249,9 +260,7 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
         ),
       );
     } else {
-      final subType = display.subType == DisplaySubType.custom
-          ? DisplaySubType.comfortable
-          : display.subType;
+      final subType = display.subType;
       list = SliverFixedExtentList.builder(
         itemExtent: listRowExtent(subType, scale: widget.style.scale),
         itemCount: entries.length,
@@ -425,8 +434,7 @@ class _Skeleton extends StatelessWidget {
       );
     }
     final compact = display.subType == DisplaySubType.compact;
-    final extent = listRowExtent(
-        display.subType == DisplaySubType.custom ? DisplaySubType.comfortable : display.subType);
+    final extent = listRowExtent(display.subType);
     return ShimmerColor(
       ListView.builder(
         primary: false,

@@ -1,0 +1,458 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType;
+import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/user/preferences/list_preferences.dart';
+import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
+import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
+import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
+import 'package:mywatchlist/widgets/home/home_airing_calendar.dart';
+import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
+import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
+import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/widgets/user/list/list_query.dart';
+import 'package:mywatchlist/widgets/user/list/rapid_step_controller.dart';
+import 'package:mywatchlist/widgets/user/list/user_list_tab.dart';
+
+ListEntryView _sampleEntry({
+  int id = 1,
+  String title = 'Frieren',
+  String category = 'anime',
+  String? mediaType = 'tv',
+  ReleaseState releaseState = ReleaseState.releasing,
+  int total = 12,
+  int progress = 10,
+  double? meanScore = 8.9,
+  int? members = 500000,
+  ListEntryStatus? status = ListEntryStatus.current,
+  int timesRewatched = 0,
+  String? releaseStart = '2024-04-06',
+  String? startSeason = 'spring',
+  int? startSeasonYear = 2024,
+  int episodeSeconds = 1440,
+  String? source = 'manga',
+  List<String> genres = const ['Action', 'Drama'],
+  List<String> studios = const ['Madhouse'],
+  DateTime? nextAiringAt,
+}) =>
+    ListEntryView(
+      id: id,
+      malId: id,
+      category: category,
+      title: title,
+      mediaType: mediaType,
+      releaseState: releaseState,
+      total: total,
+      progress: progress,
+      meanScore: meanScore,
+      members: members,
+      status: status,
+      timesRewatched: timesRewatched,
+      releaseStart: releaseStart,
+      startSeason: startSeason,
+      startSeasonYear: startSeasonYear,
+      episodeSeconds: episodeSeconds,
+      source: source,
+      genres: genres,
+      studios: studios,
+      nextAiringAt: nextAiringAt,
+      nextEpisode: nextAiringAt != null ? 11 : null,
+    );
+
+Widget _wrap(Widget child) => MaterialApp(
+      theme: ThemeData(
+        useMaterial3: true,
+        extensions: [AppColors.light(ThemeData.light().colorScheme)],
+      ),
+      localizationsDelegates: const [S.delegate],
+      home: Scaffold(body: child),
+    );
+
+void main() {
+  setUpAll(() => S.load(const Locale('en')));
+
+  group('Item 1: AnimePictures 4:3 adaptive height', () {
+    test('stripHeightFor adapts to 4:3 width with min 214 and max 294', () {
+      expect(AnimePictures.stripHeightFor(390), closeTo(270, 0.01));
+      expect(AnimePictures.stripHeightFor(280), 214);
+      expect(AnimePictures.stripHeightFor(600), 294);
+    });
+  });
+
+  group('Item 3: Episode countdown without space between value and unit', () {
+    test('formats days+hours, hours+minutes, and minutes cleanly', () {
+      final now = DateTime.utc(2026, 4, 1, 12, 0);
+      final inDays = _sampleEntry(nextAiringAt: now.add(const Duration(days: 6, hours: 5, minutes: 10)));
+      final inHours = _sampleEntry(nextAiringAt: now.add(const Duration(hours: 16, minutes: 16)));
+      final inMins = _sampleEntry(nextAiringAt: now.add(const Duration(minutes: 9)));
+
+      expect(airingCountdownText(inDays, now), 'in 6d 5h');
+      expect(airingCountdownText(inHours, now), 'in 16h 16m');
+      expect(airingCountdownText(inMins, now), 'in 9m');
+    });
+  });
+
+  group('Item 4: New Comfortable Grid & A/B preference', () {
+    test('ListPreferences persists newComfortableGrid (default true)', () {
+      const defaults = ListPreferences();
+      expect(defaults.newComfortableGrid, isTrue);
+      final off = defaults.copyWith(newComfortableGrid: false);
+      expect(ListPreferences.fromJson(off.toJson()).newComfortableGrid, isFalse);
+    });
+
+    test('dynamicGridCardHeightForWidth omits GridCardBar height when newComfortableGrid is true', () {
+      final classic = dynamicGridCardHeightForWidth(
+        tileWidth: 120,
+        subType: DisplaySubType.comfortable,
+        newComfortableGrid: false,
+      );
+      final redesigned = dynamicGridCardHeightForWidth(
+        tileWidth: 120,
+        subType: DisplaySubType.comfortable,
+        newComfortableGrid: true,
+      );
+      expect(classic - redesigned, gridCardBarHeight);
+    });
+
+    testWidgets('EntryGridCard A/B switches between Classic and New Comfortable', (tester) async {
+      final entry = _sampleEntry(progress: 10, total: 12);
+      final actions = EntryActions(
+        onOpen: (_) {},
+        onEdit: (_) {},
+        onStep: null,
+        canStep: (_) => false,
+        busy: EntryActions.idleBusy,
+      );
+
+      await tester.pumpWidget(_wrap(SizedBox(
+        width: 140,
+        height: 260,
+        child: EntryGridCard(
+          entry: entry,
+          subType: DisplaySubType.comfortable,
+          actions: actions,
+          style: const EntryCardStyle(newComfortableGrid: true),
+          now: DateTime.utc(2026, 4, 1),
+        ),
+      )));
+      expect(find.byType(GridCardBar), findsNothing);
+      expect(find.byType(GridEditButton), findsOneWidget);
+      expect(find.byType(EntryProgressBar), findsOneWidget);
+      expect(find.text('10/12'), findsOneWidget);
+      expect(find.text('Frieren'), findsOneWidget);
+      expect(find.text('Action, Drama'), findsOneWidget);
+
+      await tester.pumpWidget(_wrap(SizedBox(
+        width: 140,
+        height: 290,
+        child: EntryGridCard(
+          entry: entry,
+          subType: DisplaySubType.comfortable,
+          actions: actions,
+          style: const EntryCardStyle(newComfortableGrid: false),
+          now: DateTime.utc(2026, 4, 1),
+        ),
+      )));
+      expect(find.byType(GridCardBar), findsOneWidget);
+      expect(find.byType(GridEditButton), findsNothing);
+    });
+  });
+
+  group('Item 5: Rapid +1 optimistic stepping & error rollback', () {
+    test('coalesces rapid taps while first commit is in flight and rolls back on failure', () async {
+      final entry = _sampleEntry(progress: 5, total: 12);
+      final sentDeltas = <int>[];
+      final completers = <Completer<ListEntryView>>[];
+      final optimisticHistory = <int>[];
+      ListEntryView? rolledBack;
+      Object? errorSeen;
+
+      final controller = RapidStepController(
+        onCommit: (confirmed, delta) {
+          sentDeltas.add(delta);
+          final c = Completer<ListEntryView>();
+          completers.add(c);
+          return c.future;
+        },
+        onOptimistic: (opt, {required old}) => optimisticHistory.add(opt.progress),
+        onCommitted: (_, {required old}) {},
+        onRollback: (reverted, {required from}) => rolledBack = reverted,
+        onError: (e) => errorSeen = e,
+      );
+
+      // 4 rapid taps in a row while request #1 is still in flight.
+      controller.step(entry, 1); // 5 -> 6 (sends +1 immediately)
+      controller.step(entry, 1); // 6 -> 7 (queued)
+      controller.step(entry, 1); // 7 -> 8 (coalesced)
+      controller.step(entry, 1); // 8 -> 9 (coalesced)
+
+      expect(optimisticHistory, [6, 7, 8, 9]);
+      expect(sentDeltas, [1]);
+
+      // Complete first request (+1); controller should immediately flush remaining +3.
+      completers.first.complete(entry.copyWith(progress: 6));
+      await Future<void>.delayed(Duration.zero);
+      expect(sentDeltas, [1, 3]);
+
+      // Fail second request; controller rolls back to confirmed (6) and emits error.
+      completers[1].completeError(Exception('network'));
+      await Future<void>.delayed(Duration.zero);
+      expect(rolledBack?.progress, 6);
+      expect(errorSeen, isNotNull);
+
+      controller.dispose();
+    });
+
+    testWidgets('EntryPlusOnePill never disables or shows CircularProgressIndicator when busy',
+        (tester) async {
+      var taps = 0;
+      final busy = ValueNotifier<Set<int>>({1});
+      addTearDown(busy.dispose);
+      final actions = EntryActions(
+        onOpen: (_) {},
+        onEdit: (_) {},
+        onStep: (_, __) => taps++,
+        canStep: (_) => true,
+        busy: busy,
+      );
+
+      await tester.pumpWidget(_wrap(EntryPlusOnePill(entry: _sampleEntry(), actions: actions)));
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('+1'), findsOneWidget);
+
+      await tester.tap(find.text('+1'));
+      await tester.tap(find.text('+1'));
+      await tester.tap(find.text('+1'));
+      expect(taps, 3);
+    });
+  });
+
+  group('Item 6 & 7: List metadata, accented episode badge & Rewatched cover badge', () {
+    test('mediaLine omits episode count when includeCount is false', () {
+      final entry = _sampleEntry(mediaType: 'tv', total: 24, releaseStart: '2024-01-01');
+      expect(mediaLine(entry), 'TV · 24 ep. · 2024');
+      expect(mediaLine(entry, includeCount: false), 'TV · 2024');
+    });
+
+    testWidgets('ProgressText accents current progress with w800 weight', (tester) async {
+      await tester.pumpWidget(_wrap(ProgressText(entry: _sampleEntry(progress: 10, total: 12))));
+      final rich = tester.widget<RichText>(find.byType(RichText));
+      final span = rich.text as TextSpan;
+      expect(span.toPlainText(), '10/12 ep.');
+      final currentSpan = span.children!.first as TextSpan;
+      expect(currentSpan.text, '10');
+      expect(currentSpan.style?.fontWeight, FontWeight.w800);
+    });
+
+    testWidgets('RewatchPill appears inside cover Stack in Grid (including Compact) and List',
+        (tester) async {
+      final entry = _sampleEntry(timesRewatched: 2);
+      final actions = EntryActions(
+        onOpen: (_) {},
+        onEdit: (_) {},
+        onStep: null,
+        canStep: (_) => false,
+        busy: EntryActions.idleBusy,
+      );
+
+      // Compact Grid now displays RewatchPill at top-right of cover.
+      await tester.pumpWidget(_wrap(SizedBox(
+        width: 140,
+        height: 200,
+        child: EntryGridCard(
+          entry: entry,
+          subType: DisplaySubType.compact,
+          actions: actions,
+          style: const EntryCardStyle(),
+          now: DateTime.utc(2026, 4, 1),
+        ),
+      )));
+      expect(find.byType(RewatchPill), findsOneWidget);
+
+      // Comfortable List places RewatchPill inside the cover Stack.
+      await tester.pumpWidget(_wrap(SizedBox(
+        height: listRowExtent(DisplaySubType.comfortable),
+        child: EntryListTile(
+          entry: entry,
+          subType: DisplaySubType.comfortable,
+          actions: actions,
+          style: const EntryCardStyle(),
+          now: DateTime.utc(2026, 4, 1),
+          locale: 'en',
+        ),
+      )));
+      expect(find.byType(RewatchPill), findsOneWidget);
+      // Metadata line omits "12 ep." and only prints "TV · 2024".
+      expect(find.text('TV · 2024'), findsOneWidget);
+    });
+  });
+
+  group('Item 8 & 11: Range filters, 4-season chips, and legacy custom Display coercion', () {
+    test('ListDisplay.fromJson coerces legacy custom subtype to comfortable', () {
+      final display = ListDisplay.fromJson({
+        'type': 'list_vert',
+        'subType': 'custom',
+        'gridColumns': 3,
+      });
+      expect(display.subType, DisplaySubType.comfortable);
+    });
+
+    test('facetsFor builds ordered facets and filters ranges (year, episodes, length, score) + season',
+        () {
+      final entries = [
+        _sampleEntry(
+          id: 1,
+          title: 'Short Classic',
+          startSeason: 'winter',
+          startSeasonYear: 1998,
+          total: 12,
+          episodeSeconds: 1440,
+          meanScore: 8.8,
+          source: 'original',
+        ),
+        _sampleEntry(
+          id: 2,
+          title: 'Long Modern',
+          startSeason: 'fall',
+          startSeasonYear: 2023,
+          total: 64,
+          episodeSeconds: 480,
+          meanScore: 6.5,
+          source: 'manga',
+        ),
+      ];
+
+      final facets = facetsFor(entries, isAnime: true, now: DateTime.utc(2026, 4, 1));
+      final keys = facets.map((f) => f.key).toList();
+      expect(keys.indexOf(ListFacetKeys.genre), lessThan(keys.indexOf(ListFacetKeys.year)));
+      expect(keys.indexOf(ListFacetKeys.year), lessThan(keys.indexOf(ListFacetKeys.season)));
+      expect(keys.indexOf(ListFacetKeys.season), lessThan(keys.indexOf(ListFacetKeys.episodes)));
+      expect(keys.indexOf(ListFacetKeys.episodes),
+          lessThan(keys.indexOf(ListFacetKeys.episodeLength)));
+      expect(keys.indexOf(ListFacetKeys.episodeLength), lessThan(keys.indexOf(ListFacetKeys.score)));
+
+      // Year 1990s filter.
+      final fYear = ListFilter.none.setRange(
+        ListFacetKeys.year,
+        const ListRangeFilter(min: 1990, max: 1999),
+      );
+      expect(filterEntries(entries, fYear).map((e) => e.id), [1]);
+
+      // Season Fall filter.
+      final fSeason = ListFilter.none.toggle(ListFacetKeys.season, 'fall');
+      expect(filterEntries(entries, fSeason).map((e) => e.id), [2]);
+
+      // Episodes Long 50+ filter.
+      final fLong = ListFilter.none.setRange(
+        ListFacetKeys.episodes,
+        const ListRangeFilter(min: 50),
+      );
+      expect(filterEntries(entries, fLong).map((e) => e.id), [2]);
+
+      // Episode length Under 10 min filter.
+      final fShortLen = ListFilter.none.setRange(
+        ListFacetKeys.episodeLength,
+        const ListRangeFilter(max: 10),
+      );
+      expect(filterEntries(entries, fShortLen).map((e) => e.id), [2]);
+
+      // Score 8+ filter.
+      final fScore = ListFilter.none.setRange(
+        ListFacetKeys.score,
+        const ListRangeFilter(min: 8),
+      );
+      expect(filterEntries(entries, fScore).map((e) => e.id), [1]);
+    });
+
+    testWidgets('ListSortFilterSheet navigates inline to Sort and Display and shows live count',
+        (tester) async {
+      await tester.pumpWidget(_wrap(
+        ListSortFilterSheet(
+          settings: const ListViewSettings(sortKey: ListSortKeys.updated),
+          options: ListSortFilterOptions(
+            sorts: standardSortOptions(isAnime: true),
+            facets: facetsFor([_sampleEntry()], isAnime: true),
+            displayTypes: const [DisplayType.list_vert, DisplayType.grid],
+            matchCount: (_) => 9,
+          ),
+        ),
+      ));
+
+      expect(find.text('Show 9 titles'), findsOneWidget);
+      expect(find.text(S.current.UserList_Sort), findsOneWidget);
+      expect(find.text(S.current.UserList_Display), findsOneWidget);
+
+      await tester.tap(find.text(S.current.UserList_Sort));
+      await tester.pumpAndSettle();
+      expect(find.text(S.current.Upv2_Filter_Sort_By), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.chevron_left_rounded));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(S.current.UserList_Display));
+      await tester.pumpAndSettle();
+      expect(find.text(S.current.UserList_Card_Style), findsOneWidget);
+    });
+  });
+
+  group('Item 10: Home Airing this week calendar strip & preferences migration', () {
+    test('MalHomePreferences.withCalendarRow inserts airingCalendar at top once', () {
+      final legacy = MalHomePreferences.fromJson({
+        'sections': [
+          {'type': SectionType.news.index, 'enabled': true, 'itemCount': 10},
+        ],
+        'friendsActivityAdded': true,
+      });
+      expect(legacy.sections.first.type, SectionType.airingCalendar);
+
+      // Once marked added, removing it stays removed.
+      final removed = MalHomePreferences.fromJson({
+        'sections': [
+          {'type': SectionType.news.index, 'enabled': true, 'itemCount': 10},
+        ],
+        'friendsActivityAdded': true,
+        'airingCalendarAdded': true,
+      });
+      expect(removed.sections.any((s) => s.type == SectionType.airingCalendar), isFalse);
+    });
+
+    testWidgets('HomeAiringCalendarSection shows 7 days, +N badge, and taps open weekday',
+        (tester) async {
+      int? tappedWeekday;
+      final sundayEntry1 = CalendarEntry(
+        malId: 101,
+        title: 'Blue Box',
+        imageUrl: '',
+        episode: 35,
+        airingAt: DateTime.utc(2026, 4, 5, 14, 0),
+        listStatus: 'watching',
+      );
+      final sundayEntry2 = CalendarEntry(
+        malId: 102,
+        title: 'Dragon Ball',
+        imageUrl: '',
+        episode: 10,
+        airingAt: DateTime.utc(2026, 4, 5, 16, 0),
+        listStatus: 'watching',
+      );
+
+      await tester.pumpWidget(_wrap(HomeAiringCalendarSection(
+        section: HomeSectionPreference(type: SectionType.airingCalendar, itemCount: 7),
+        nowOverride: DateTime.utc(2026, 4, 5, 10, 0), // Sunday
+        weekOverride: {
+          DateTime.sunday: [sundayEntry1, sundayEntry2],
+        },
+        onOpenCalendar: (day) => tappedWeekday = day,
+      )));
+
+      expect(find.text('Airing this week'), findsOneWidget);
+      expect(find.text('+1'), findsOneWidget);
+      await tester.tap(find.text('+1'));
+      expect(tappedWeekday, DateTime.sunday);
+    });
+  });
+}
