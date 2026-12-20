@@ -159,7 +159,6 @@ class _HomeAiringCalendarSectionState extends State<HomeAiringCalendarSection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final locale = Localizations.localeOf(context).toString();
     final now = widget.nowOverride ?? DateTime.now();
     final localNow = inTimezone(now.toUtc(), Preferences.content.timezone);
