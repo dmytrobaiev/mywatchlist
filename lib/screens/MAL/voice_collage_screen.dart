@@ -307,7 +307,7 @@ class _RoleTile extends StatelessWidget {
         children: [
           Expanded(
             child: image != null
-                ? AppImage(url: image, fit: BoxFit.cover, alignment: Alignment.topCenter)
+                ? AppImage(url: image, fit: BoxFit.cover, alignment: Alignment.center)
                 : const ColoredBox(color: Color(0xFF2A241B)),
           ),
           Column(
@@ -377,7 +377,7 @@ class _ActorTile extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           if (image != null)
-            AppImage(url: image, fit: BoxFit.cover, alignment: Alignment.topCenter)
+            AppImage(url: image, fit: BoxFit.cover, alignment: Alignment.center)
           else
             const ColoredBox(color: Color(0xFF2A241B)),
           Positioned(

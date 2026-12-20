@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType, gotoPage;
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/home_screen.dart' show ShellBackInterceptorScope;
 import 'package:mywatchlist/screens/search/search_catalog.dart';
 import 'package:mywatchlist/screens/search/search_filter_panel.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart';
@@ -182,8 +181,6 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
   final ScrollController _scrollController = ScrollController();
   final ScrollChromeController _scrollChrome = ScrollChromeController();
   ValueNotifier<bool>? _shellNav;
-  ShellBackInterceptorScope? _shellBackScope;
-  VoidCallback? _unregisterShellBack;
   final SearchHistory _history = SearchHistory.instance;
   final ValueNotifier<SuggestionState> _suggestions = ValueNotifier(SuggestionState.idle);
 
@@ -198,7 +195,6 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
   SearchFailureKind _failure = SearchFailureKind.source;
   SearchPage? _page;
   SearchRequest? _request;
-  bool _showPanel = false;
   bool _specialQuery = false;
   bool _specialTagBackspace = false;
   String _lastQueryText = '';
@@ -271,12 +267,6 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
   void didChangeDependencies() {
     super.didChangeDependencies();
     _shellNav = ShellNavVisibilityScope.maybeOf(context);
-    final nextBackScope = ShellBackInterceptorScope.maybeOf(context);
-    if (nextBackScope != _shellBackScope) {
-      _unregisterShellBack?.call();
-      _shellBackScope = nextBackScope;
-      _unregisterShellBack = nextBackScope?.register(_handleShellBack);
-    }
   }
 
   void _syncShellNav() {
@@ -286,18 +276,8 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
     }
   }
 
-  bool _handleShellBack() {
-    if (_showPanel) {
-      _scrollChrome.show();
-      _set(() => _showPanel = false);
-      return true;
-    }
-    return false;
-  }
-
   @override
   void dispose() {
-    _unregisterShellBack?.call();
     _scrollChrome.removeListener(_syncShellNav);
     _scrollChrome.dispose();
     if (_shellNav != null) _shellNav!.value = true;
@@ -314,7 +294,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
 
   @override
   Widget build(BuildContext context) {
-    final scaffold = Scaffold(
+    return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       body: Column(
         children: [
@@ -324,51 +304,21 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
               children: [
                 Positioned.fill(
                   child: NotificationListener<ScrollNotification>(
-                    onNotification: (n) {
-                      if (_showPanel) return false;
-                      return _scrollChrome.handleNotification(n);
-                    },
+                    onNotification: _scrollChrome.handleNotification,
                     child: _buildBody(context, topPadding: _collapsibleSearchChromeHeight),
                   ),
                 ),
-                if (!_showPanel)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: _buildCollapsibleSearchChrome(context),
-                  ),
-                if (_showPanel)
-                  Positioned.fill(
-                    child: SearchFilterPanel(
-                      category: _category,
-                      filters: _filters,
-                      display: _display,
-                      onApply: _applyPanel,
-                      onClose: () {
-                        _scrollChrome.show();
-                        _set(() => _showPanel = false);
-                      },
-                    ),
-                  ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: _buildCollapsibleSearchChrome(context),
+                ),
               ],
             ),
           ),
         ],
       ),
-    );
-    // When embedded inside the home shell tab, ShellBackInterceptorScope
-    // intercepts predictive back so closing Filters never also triggers goHome().
-    if (_shellBackScope != null) return scaffold;
-    return PopScope(
-      canPop: !_showPanel,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _showPanel) {
-          _scrollChrome.show();
-          _set(() => _showPanel = false);
-        }
-      },
-      child: scaffold,
     );
   }
 }

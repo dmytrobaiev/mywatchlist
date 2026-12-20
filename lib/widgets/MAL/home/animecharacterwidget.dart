@@ -100,8 +100,7 @@ class CastPicture extends StatelessWidget {
             width: width,
             height: height,
             fit: BoxFit.cover,
-            // MAL pictures are portraits: keep the face.
-            alignment: Alignment.topCenter,
+            alignment: Alignment.center,
             borderRadius: radius,
             placeholderColor: scheme.surfaceContainerHighest,
             errorWidget: placeholder,

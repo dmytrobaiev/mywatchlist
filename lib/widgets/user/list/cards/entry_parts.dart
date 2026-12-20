@@ -902,7 +902,7 @@ class EntryProgressBar extends StatelessWidget {
   const EntryProgressBar({
     super.key,
     required this.entry,
-    this.height = 4,
+    this.height = 3.5,
     this.borderRadius,
   });
 

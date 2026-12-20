@@ -113,7 +113,12 @@ void main() {
       );
       expect(
         redesigned,
-        poster + gridCardTextBlockHeight(TextScaler.noScaling, titleMaxLines: 2).roundToDouble(),
+        poster +
+            gridCardTextBlockHeight(
+              TextScaler.noScaling,
+              titleMaxLines: 2,
+              compactSpacing: true,
+            ).roundToDouble(),
       );
     });
 
@@ -351,9 +356,27 @@ void main() {
       expect(keys, isNot(contains(ListFacetKeys.rating)));
       expect(keys, isNot(contains(ListFacetKeys.repeating)));
       expect(keys, isNot(contains(ListFacetKeys.unseen)));
-      // Status does not allow negative selection.
+      // Format and Status do not allow negative selection.
+      final formatFacet = facets.firstWhere((f) => f.key == ListFacetKeys.media);
+      expect(formatFacet.allowExclude, isFalse);
       final statusFacet = facets.where((f) => f.key == ListFacetKeys.release).firstOrNull;
       expect(statusFacet?.allowExclude ?? false, isFalse);
+
+      // Renamed Sort by labels & direction pills.
+      final sorts = standardSortOptions(isAnime: true);
+      final byKey = {for (final s in sorts) s.key: s};
+      expect(byKey[ListSortKeys.updated]!.label, 'Updated');
+      expect(byKey[ListSortKeys.score]!.label, 'Your score');
+      expect(byKey[ListSortKeys.progress]!.label, 'Progress');
+      expect(byKey[ListSortKeys.unseen]!.label, 'Unwatched');
+      expect(byKey[ListSortKeys.nextAiring]!.label, 'Next airing');
+      expect(byKey[ListSortKeys.nextAiring]!.ascendingLabel, 'Soonest');
+      expect(byKey[ListSortKeys.nextAiring]!.descendingLabel, 'Latest');
+      expect(byKey[ListSortKeys.mean]!.label, 'Average score');
+      expect(byKey[ListSortKeys.scorers]!.label, 'Scored by');
+      expect(byKey[ListSortKeys.releaseStart]!.label, 'Release date');
+      expect(byKey[ListSortKeys.releaseEnd]!.label, 'End date');
+      expect(byKey[ListSortKeys.listStart]!.label, 'Date started');
 
       // Year 1990s filter.
       final fYear = ListFilter.none.setRange(
@@ -540,7 +563,7 @@ void main() {
       )));
 
       expect(find.text('Airing this week'), findsOneWidget);
-      expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+      expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
       expect(find.text('+1'), findsOneWidget);
       await tester.tap(find.text('+1'));
       expect(tappedWeekday, DateTime.sunday);

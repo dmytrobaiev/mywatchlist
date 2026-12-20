@@ -123,7 +123,6 @@ extension _SearchLogic on _GeneralSearchScreenState {
         _suggestToken++;
         _suggestions.value = SuggestionState.idle;
         _focusNode.unfocus();
-        _set(() => _showPanel = false);
         final target = SeasonalScreen(
           initial: SeasonKey(special.season, special.year),
         );
@@ -163,7 +162,6 @@ extension _SearchLogic on _GeneralSearchScreenState {
     final request = SearchRequest(category: effectiveCategory, query: requestQuery, filters: effectiveFilters);
     final token = ++_searchToken;
     _set(() {
-      _showPanel = false;
       _stage = SearchStage.started;
       _loadMoreStage = SearchStage.notStarted;
       _request = request;
@@ -258,7 +256,6 @@ extension _SearchLogic on _GeneralSearchScreenState {
     if (queryUnchanged && _stage == SearchStage.loaded) {
       _set(() {
         _display = result.display;
-        _showPanel = false;
       });
       return;
     }
@@ -284,7 +281,6 @@ extension _SearchLogic on _GeneralSearchScreenState {
       _category = result.category;
       _filters = result.filters;
       _display = result.display;
-      _showPanel = false;
     });
     final text = _searchController.text;
     if (text.trim().isNotEmpty || _filters.isNotEmpty || SearchCategory.isBrowsable(_category)) {

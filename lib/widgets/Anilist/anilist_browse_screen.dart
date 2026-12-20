@@ -406,7 +406,10 @@ class _FilterBar extends StatelessWidget {
               avatar: Badge(
                 isLabelVisible: count > 0,
                 label: Text('$count'),
-                child: const Icon(Icons.tune_rounded, size: 18),
+                child: Icon(
+                  count > 0 ? Icons.filter_alt_rounded : Icons.filter_alt_outlined,
+                  size: 18,
+                ),
               ),
               label: Text(s.Als_Filters),
               onPressed: onFilters,

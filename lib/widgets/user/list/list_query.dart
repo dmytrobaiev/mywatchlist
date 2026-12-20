@@ -84,8 +84,8 @@ List<ListSortOption> standardSortOptions({required bool isAnime}) => [
           ListSortKeys.unseen,
           S.current.UserList_Sort_Unseen,
           icon: Icons.mark_unread_chat_alt_outlined,
-          descendingLabel: S.current.Upv2_Filter_Highest,
-          ascendingLabel: S.current.Upv2_Filter_Lowest,
+          descendingLabel: S.current.Upv2_Filter_Most,
+          ascendingLabel: S.current.Upv2_Filter_Fewest,
         ),
       if (isAnime)
         ListSortOption(
@@ -93,8 +93,8 @@ List<ListSortOption> standardSortOptions({required bool isAnime}) => [
           S.current.UserList_Sort_Next_Airing,
           defaultDirection: SortDirection.ascending,
           icon: Icons.upcoming_outlined,
-          ascendingLabel: S.current.Upv2_Filter_Recent,
-          descendingLabel: S.current.Upv2_Filter_Oldest,
+          ascendingLabel: S.current.Upv2_Filter_Soonest,
+          descendingLabel: S.current.Upv2_Filter_Latest,
         ),
       ListSortOption(
         ListSortKeys.priority,
@@ -114,15 +114,15 @@ List<ListSortOption> standardSortOptions({required bool isAnime}) => [
         ListSortKeys.members,
         S.current.UserList_Sort_Members,
         icon: Icons.group_outlined,
-        descendingLabel: S.current.Upv2_Filter_Highest,
-        ascendingLabel: S.current.Upv2_Filter_Lowest,
+        descendingLabel: S.current.Upv2_Filter_Most,
+        ascendingLabel: S.current.Upv2_Filter_Fewest,
       ),
       ListSortOption(
         ListSortKeys.scorers,
         S.current.UserList_Sort_Scorers,
         icon: Icons.how_to_vote_outlined,
-        descendingLabel: S.current.Upv2_Filter_Highest,
-        ascendingLabel: S.current.Upv2_Filter_Lowest,
+        descendingLabel: S.current.Upv2_Filter_Most,
+        ascendingLabel: S.current.Upv2_Filter_Fewest,
       ),
       ListSortOption(
         ListSortKeys.popularity,
@@ -135,21 +135,21 @@ List<ListSortOption> standardSortOptions({required bool isAnime}) => [
         ListSortKeys.total,
         isAnime ? S.current.UserList_Sort_Total_Episodes : S.current.UserList_Sort_Total_Chapters,
         icon: Icons.format_list_numbered_rounded,
-        descendingLabel: S.current.Upv2_Filter_Highest,
-        ascendingLabel: S.current.Upv2_Filter_Lowest,
+        descendingLabel: S.current.Upv2_Filter_Most,
+        ascendingLabel: S.current.Upv2_Filter_Fewest,
       ),
       ListSortOption(
         ListSortKeys.releaseStart,
         isAnime ? S.current.UserList_Sort_Aired_From : S.current.UserList_Sort_Published_From,
         icon: Icons.calendar_today_outlined,
-        descendingLabel: S.current.Upv2_Filter_Recent,
+        descendingLabel: S.current.Upv2_Filter_Newest,
         ascendingLabel: S.current.Upv2_Filter_Oldest,
       ),
       ListSortOption(
         ListSortKeys.releaseEnd,
         isAnime ? S.current.UserList_Sort_Aired_To : S.current.UserList_Sort_Published_To,
         icon: Icons.event_available_outlined,
-        descendingLabel: S.current.Upv2_Filter_Recent,
+        descendingLabel: S.current.Upv2_Filter_Newest,
         ascendingLabel: S.current.Upv2_Filter_Oldest,
       ),
       ListSortOption(
@@ -370,7 +370,7 @@ List<ListFilterFacet> facetsFor(
         label: S.current.Upv2_Filter_Format,
         icon: isAnime ? Icons.tv_rounded : Icons.menu_book_outlined,
         options: [for (final m in sortedMedia) SelectOption(m, mediaTypeLabel(m))],
-        allowExclude: true,
+        allowExclude: false,
       ),
     if (release.length > 1)
       ListFilterFacet(

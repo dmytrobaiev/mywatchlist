@@ -32,10 +32,16 @@
   "Upv2_Filter_Min_Unit": "{minutes} min",
   "Upv2_Filter_Recent": "Récent",
   "Upv2_Filter_Oldest": "Ancien",
+  "Upv2_Filter_Newest": "Plus récent",
   "Upv2_Filter_Highest": "Plus haut",
   "Upv2_Filter_Lowest": "Plus bas",
+  "Upv2_Filter_Most": "Plus",
+  "Upv2_Filter_Fewest": "Moins",
+  "Upv2_Filter_Soonest": "Plus tôt",
+  "Upv2_Filter_Latest": "Plus tard",
   "Upv2_Filter_A_To_Z": "A à Z",
   "Upv2_Filter_Z_To_A": "Z à A",
   "Upv2_Filter_Grid_Cols_Short": "{count} col.",
-  "Upv2_Filter_Search_Placeholder": "Rechercher…"
+  "Upv2_Filter_Search_Placeholder": "Rechercher…",
+  "Upv2_Filter_Search_Title": "Filtres de recherche"
 }
