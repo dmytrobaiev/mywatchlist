@@ -77,6 +77,7 @@ class _EpisodesRowState extends State<_EpisodesRow> with AutomaticKeepAliveClien
                 animeId: widget.data.id,
                 episode: page.episodes[i],
                 extras: extras,
+                episodes: page.episodes,
               ),
             );
           },

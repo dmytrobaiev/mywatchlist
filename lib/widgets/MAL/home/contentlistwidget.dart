@@ -48,12 +48,12 @@ class ContentListWidget extends StatelessWidget {
     return category;
   }
 
-  /// Width a card takes in the row: its own width plus the paddings the card
-  /// and the row add around it.
+  /// Width a card takes in the row: its own width plus the card's own
+  /// horizontal padding (no extra outer wrapper gap).
   double _extent(double cardWidth) {
     final compact = displaySubType == DisplaySubType.compact ||
         displaySubType == DisplaySubType.cover_only_grid;
-    return cardWidth + 10 + (compact ? 12 : 10);
+    return cardWidth + (compact ? 12 : 10);
   }
 
   @override
@@ -87,23 +87,20 @@ class ContentListWidget extends StatelessWidget {
           }
           final item = items[index];
           final itemCategory = _categoryForItem(item);
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            child: AnimeGridCard(
-              key: ValueKey('$itemCategory:${item.id}'),
-              node: item,
-              category: itemCategory,
-              showMemberCount: true,
-              showCardBar: showCardBar,
-              width: effectiveWidth,
-              height: effectiveContentHeight,
-              gridHeight: effectiveContentHeight,
-              displaySubType: displaySubType,
-              showTime: showTime,
-              onTap: () => AppRoutes.push(
-                context,
-                ContentDetailedScreen(node: item, category: itemCategory),
-              ),
+          return AnimeGridCard(
+            key: ValueKey('$itemCategory:${item.id}'),
+            node: item,
+            category: itemCategory,
+            showMemberCount: true,
+            showCardBar: showCardBar,
+            width: effectiveWidth,
+            height: effectiveContentHeight,
+            gridHeight: effectiveContentHeight,
+            displaySubType: displaySubType,
+            showTime: showTime,
+            onTap: () => AppRoutes.push(
+              context,
+              ContentDetailedScreen(node: item, category: itemCategory),
             ),
           );
         },

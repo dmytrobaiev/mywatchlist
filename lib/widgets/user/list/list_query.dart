@@ -247,6 +247,27 @@ String? _sourceOf(ListEntryView e) {
   return s == null || s.isEmpty ? null : s;
 }
 
+String _sourceLabel(String source) => switch (source) {
+      'original' => S.current.Mi_Source_Original,
+      'manga' => S.current.Mi_Source_Manga,
+      '4_koma_manga' => S.current.Mi_Source_Four_Koma,
+      'web_manga' => S.current.Mi_Source_Web_Manga,
+      'digital_manga' => S.current.Mi_Source_Digital_Manga,
+      'novel' => S.current.Mi_Source_Novel,
+      'light_novel' => S.current.Mi_Source_Light_Novel,
+      'visual_novel' => S.current.Mi_Source_Visual_Novel,
+      'game' => S.current.Mi_Source_Game,
+      'card_game' => S.current.Mi_Source_Card_Game,
+      'book' => S.current.Mi_Source_Book,
+      'picture_book' => S.current.Mi_Source_Picture_Book,
+      'radio' => S.current.Mi_Source_Radio,
+      'music' => S.current.Mi_Source_Music,
+      'web_novel' => S.current.Mi_Source_Web_Novel,
+      'mixed_media' => S.current.Mi_Source_Mixed_Media,
+      'other' => S.current.Mi_Source_Other,
+      _ => source.replaceAll('_', ' '),
+    };
+
 /// Legacy score buckets (kept for matching older saved list filters).
 String _scoreBucketOf(int score) => score >= 9
     ? '9'
@@ -321,6 +342,7 @@ List<ListFilterFacet> facetsFor(
   final genres = <String>{};
   final studios = <String>{};
   final authors = <String>{};
+  final sources = <String>{};
   var hasYear = false;
   var hasEpisodes = false;
   var hasEpisodeLength = false;
@@ -332,6 +354,8 @@ List<ListFilterFacet> facetsFor(
     genres.addAll(e.genres);
     studios.addAll(e.studios.where((s) => s.isNotEmpty));
     authors.addAll(e.authors.where((a) => a.isNotEmpty));
+    final source = _sourceOf(e);
+    if (source != null) sources.add(source);
     if (_yearOf(e) != null) hasYear = true;
     if (e.total > 0) hasEpisodes = true;
     if (e.episodeSeconds > 0) hasEpisodeLength = true;
@@ -347,6 +371,8 @@ List<ListFilterFacet> facetsFor(
   int byName(String a, String b) => a.toLowerCase().compareTo(b.toLowerCase());
   final sortedStudios = studios.toList()..sort(byName);
   final sortedAuthors = authors.toList()..sort(byName);
+  final sortedSources = sources.toList()
+    ..sort((a, b) => _sourceLabel(a).toLowerCase().compareTo(_sourceLabel(b).toLowerCase()));
 
   final currentYear = (now ?? DateTime.now()).year;
   final maxYear = (currentYear + 1).toDouble();
@@ -467,6 +493,14 @@ List<ListFilterFacet> facetsFor(
       icon: Icons.flag_outlined,
       options: [for (final p in const [2, 1, 0]) SelectOption('$p', priorityLabel(p))],
     ),
+    if (sortedSources.isNotEmpty)
+      ListFilterFacet(
+        key: ListFacetKeys.source,
+        label: S.current.Upv2_Filter_Source,
+        icon: Icons.auto_stories_outlined,
+        options: [for (final s in sortedSources) SelectOption(s, _sourceLabel(s))],
+        allowExclude: true,
+      ),
     if (sortedStudios.isNotEmpty)
       ListFilterFacet(
         key: ListFacetKeys.studio,

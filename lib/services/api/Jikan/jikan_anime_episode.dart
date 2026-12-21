@@ -14,6 +14,7 @@ class AnimeEpisode {
   final bool? filler;
   final bool? recap;
   final String? forumUrl;
+  final String? imageUrl;
 
   AnimeEpisode({
     this.malId,
@@ -29,9 +30,15 @@ class AnimeEpisode {
     this.filler,
     this.recap,
     this.forumUrl,
+    this.imageUrl,
   });
 
   factory AnimeEpisode.fromJson(Map<String, dynamic> json) {
+    final images = json['images'];
+    final jpg = images is Map ? images['jpg'] : null;
+    final rawImage = jpg is Map
+        ? (jpg['image_url'] ?? jpg['large_image_url'])
+        : json['imageUrl'];
     return AnimeEpisode(
       malId: jikanInt(json['malId'] ?? json['mal_id'] ?? json['number']),
       url: json['url'] as String?,
@@ -46,6 +53,7 @@ class AnimeEpisode {
       filler: json['filler'] as bool?,
       recap: json['recap'] as bool?,
       forumUrl: (json['forumUrl'] ?? json['forum_url']) as String?,
+      imageUrl: rawImage is String && rawImage.trim().isNotEmpty ? rawImage.trim() : null,
     );
   }
 }
