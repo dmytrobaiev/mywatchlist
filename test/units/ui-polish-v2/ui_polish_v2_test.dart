@@ -829,7 +829,12 @@ void main() {
         width: 140,
         height: 290,
         child: EntryGridCard(
-          entry: _sampleEntry(score: 9, meanScore: 8.9, members: 500000),
+          entry: _sampleEntry(
+            score: 9,
+            meanScore: 8.9,
+            members: 500000,
+            releaseState: ReleaseState.finished,
+          ),
           subType: DisplaySubType.comfortable,
           actions: actions,
           style: const EntryCardStyle(newComfortableGrid: true),
@@ -843,7 +848,12 @@ void main() {
         width: 140,
         height: 290,
         child: EntryGridCard(
-          entry: _sampleEntry(score: 0, meanScore: 8.9, members: 500000),
+          entry: _sampleEntry(
+            score: 0,
+            meanScore: 8.9,
+            members: 500000,
+            releaseState: ReleaseState.finished,
+          ),
           subType: DisplaySubType.comfortable,
           actions: actions,
           style: const EntryCardStyle(newComfortableGrid: true),
