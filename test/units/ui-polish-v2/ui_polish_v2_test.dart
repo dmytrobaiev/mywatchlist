@@ -716,18 +716,18 @@ void main() {
           },
         ],
       });
-      final pending = EpisodeExtras(videos: videos, pendingMeta: true);
+      final pending = EpisodeExtras.of(const {}, videos, pendingMeta: true);
       expect(pending.hasPictures, isTrue);
       expect(pending.thumbnail(1), isNull);
 
-      final ready = EpisodeExtras(
-        videos: videos,
-        meta: const {
+      final ready = EpisodeExtras.of(
+        const {
           1: MetaEpisode(
             number: 1,
             thumbnail: 'https://meta.example/ep1.jpg',
           ),
         },
+        videos,
         pendingMeta: false,
       );
       expect(ready.thumbnail(1), 'https://meta.example/ep1.jpg');

@@ -744,9 +744,9 @@ class EntryGridCard extends StatelessWidget {
     final badgeTop = hasAiring ? 22.0 : 7.0;
     final onEdit = actions.onEdit == null ? null : _edit;
     final showProgressCount = entry.status != null || entry.total > 0;
-    final hasMyScore = entry.status != null && entry.score > 0;
-    final showTopLeftPill = hasMyScore || info.text.isNotEmpty;
     final look = ListEntryLookScope.of(context);
+    final myScore = entry.status != null ? look.userScore(entry) : null;
+    final showTopLeftPill = myScore != null || info.text.isNotEmpty;
     final hasExtraBadges =
         (style.showPriority && entry.priority > 0) || look.cardBadges(entry).isNotEmpty;
     return Column(
@@ -841,9 +841,10 @@ class EntryGridCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (hasMyScore)
+              if (myScore != null)
                 _myScoreCornerPill(
                   context,
+                  score: myScore,
                   top: badgeTop,
                 )
               else if (info.text.isNotEmpty)
@@ -861,14 +862,17 @@ class EntryGridCard extends StatelessWidget {
     );
   }
 
-  Widget _myScoreCornerPill(BuildContext context, {required double top}) {
+  Widget _myScoreCornerPill(
+    BuildContext context, {
+    required ListScoreText score,
+    required double top,
+  }) {
     final tokens = AppColors.of(context);
-    final scoreText = ListEntryLookScope.of(context).formatScore(entry.score);
     return PositionedDirectional(
       top: top,
       start: 5,
       child: Semantics(
-        label: S.current.UserList_My_Score_Value(entry.score),
+        label: score.spoken ?? S.current.UserList_My_Score_Value(entry.score),
         excludeSemantics: true,
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -883,7 +887,7 @@ class EntryGridCard extends StatelessWidget {
                 Icon(Icons.star_rounded, size: 11, color: tokens.score.container),
                 const SizedBox(width: 2.5),
                 Text(
-                  scoreText,
+                  score.text,
                   style: TextStyle(
                     fontSize: 10,
                     height: 1.15,
