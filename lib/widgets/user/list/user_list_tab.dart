@@ -321,6 +321,7 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
                 onTap: () => showPickForMeSheet(
                   context,
                   entries: pickableEntries,
+                  displayTotal: entries.length,
                   isAnime: c.category == 'anime',
                   onOpen: widget.actions.onOpen,
                 ),

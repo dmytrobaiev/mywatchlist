@@ -195,11 +195,15 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
   bool get _isEnded {
     final v = _controller.value;
     if (!v.isInitialized || _durationSeconds <= 0) return false;
-    return !v.isPlaying && _positionSeconds >= _durationSeconds - 0.25;
+    final pos = v.position.inMilliseconds / 1000.0;
+    return v.isCompleted ||
+        (!v.isPlaying &&
+            (_positionSeconds >= _durationSeconds - 0.35 ||
+                pos >= _durationSeconds - 0.35));
   }
 
   bool get _isBuffering {
-    if (_failed) return false;
+    if (_failed || _isEnded) return false;
     final v = _controller.value;
     return !v.isInitialized || v.isBuffering;
   }
@@ -301,8 +305,9 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
     final pos = value.position.inMilliseconds / 1000.0;
     final loaded = _readBufferedFraction(value);
     final playing = value.isPlaying;
-    final ended =
-        value.isInitialized && !playing && dur > 0 && pos >= dur - 0.25;
+    final ended = value.isInitialized &&
+        (value.isCompleted ||
+            (!playing && dur > 0 && pos >= dur - 0.35));
 
     final playingChanged = playing != _wasPlaying;
     final endedChanged = ended != _wasEnded;
@@ -332,6 +337,17 @@ class _ThemeVideoPlayerState extends State<ThemeVideoPlayer>
           _controlsVisible = true;
         }
       }
+    } else if (endedChanged && ended) {
+      _playPauseAnim.reverse();
+      _stopPositionTick();
+      _hideTimer?.cancel();
+      _pendingSeekTimer?.cancel();
+      _pendingSeekTarget = null;
+      if (_durationSeconds > 0) {
+        _positionSeconds = _durationSeconds;
+        _anchorPosition(_durationSeconds);
+      }
+      _controlsVisible = true;
     }
 
     if (_scrubbingBar) {

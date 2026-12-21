@@ -143,6 +143,7 @@ Future<void> showPickForMeSheet(
   required List<ListEntryView> entries,
   required bool isAnime,
   required void Function(ListEntryView entry) onOpen,
+  int? displayTotal,
   math.Random? random,
 }) async {
   final eligible = pickablePlanEntries(entries);
@@ -153,6 +154,7 @@ Future<void> showPickForMeSheet(
     backgroundColor: Colors.transparent,
     builder: (ctx) => _PickForMeSheet(
       entries: eligible,
+      displayTotal: displayTotal ?? entries.length,
       isAnime: isAnime,
       onOpen: (entry) {
         Navigator.of(ctx).pop();
@@ -165,12 +167,14 @@ Future<void> showPickForMeSheet(
 
 class _PickForMeSheet extends StatefulWidget {
   final List<ListEntryView> entries;
+  final int displayTotal;
   final bool isAnime;
   final void Function(ListEntryView entry) onOpen;
   final math.Random random;
 
   const _PickForMeSheet({
     required this.entries,
+    required this.displayTotal,
     required this.isAnime,
     required this.onOpen,
     required this.random,
@@ -402,7 +406,7 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
         ? 'Rolling through your $listName'
         : 'Picked from your $listName';
     final info = mediaLine(entry);
-    final total = widget.entries.length;
+    final total = math.max(widget.entries.length, widget.displayTotal);
     final rolledCount = (1 + (_rollProgress * math.max(0, total - 1)).round())
         .clamp(1, math.max(1, total));
 

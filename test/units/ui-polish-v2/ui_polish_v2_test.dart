@@ -5,6 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/constants/constants.dart'
     show DisplaySubType, DisplayType, HomePageTileSize, getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/MAL/episodes/episodes_screen.dart'
+    show TenraiEpisodesStore, showEpisodeSheet;
+import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart' show AnimeEpisode;
+import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart' show EpisodeEntry;
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/user/preferences/list_preferences.dart';
 import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
@@ -355,9 +359,9 @@ void main() {
       expect(keys.indexOf(ListFacetKeys.episodes),
           lessThan(keys.indexOf(ListFacetKeys.episodeLength)));
       expect(keys.indexOf(ListFacetKeys.episodeLength), lessThan(keys.indexOf(ListFacetKeys.score)));
-      // Removed facets are absent.
+      // Removed facets are absent; Source is restored.
       expect(keys, isNot(contains(ListFacetKeys.season)));
-      expect(keys, isNot(contains(ListFacetKeys.source)));
+      expect(keys, contains(ListFacetKeys.source));
       expect(keys, isNot(contains(ListFacetKeys.rating)));
       expect(keys, isNot(contains(ListFacetKeys.repeating)));
       expect(keys, isNot(contains(ListFacetKeys.unseen)));
@@ -615,11 +619,81 @@ void main() {
       expect(malReviewTagIds.containsKey('Creative'), isFalse);
     });
 
-    test('Home M tile size is slightly larger than 160x120 / 237', () {
+    test('Home M tile size stays 160x120 / 237', () {
       final m = getTileSizeValues(HomePageTileSize.m);
-      expect(m.contentHeight, 168);
-      expect(m.contentWidth, 126);
-      expect(m.containerHeight, 246);
+      expect(m.contentHeight, 160);
+      expect(m.contentWidth, 120);
+      expect(m.containerHeight, 237);
+    });
+
+    test('Source facet is restored in facetsFor when entries carry a source', () {
+      final entry = _sampleEntry().copyWith();
+      final withSource = ListEntryView(
+        id: entry.id,
+        category: entry.category,
+        title: entry.title,
+        mediaType: entry.mediaType,
+        releaseState: entry.releaseState,
+        source: 'manga',
+      );
+      final facets = facetsFor([withSource], isAnime: true);
+      expect(facets.any((f) => f.key == ListFacetKeys.source), isTrue);
+    });
+
+    testWidgets('Redesigned Episode sheet loads Tenrai details, navigates prev/next, and omits bottom buttons',
+        (tester) async {
+      TenraiEpisodesStore.clearCache();
+      TenraiEpisodesStore.loader = (animeId, page) async => {
+            1: AnimeEpisode.fromJson({
+              'mal_id': 1,
+              'title': "The Journey's End",
+              'title_romanji': 'Bouken no Owari',
+              'duration': 1559,
+              'aired': '2023-09-29T00:00:00+00:00',
+              'score': 4.28,
+              'synopsis': 'Episode 1 synopsis text.',
+            }),
+            2: AnimeEpisode.fromJson({
+              'mal_id': 2,
+              'title': "It Didn't Have to Be Magic...",
+              'title_romanji': 'Betsu ni Mahou ja Nakutatte...',
+              'duration': 1560,
+              'aired': '2023-09-29T00:00:00+00:00',
+              'score': 4.32,
+              'synopsis': 'Episode 2 synopsis text.',
+            }),
+          };
+      addTearDown(() {
+        TenraiEpisodesStore.loader = null;
+        TenraiEpisodesStore.clearCache();
+      });
+
+      const eps = [
+        EpisodeEntry(number: 1, title: "The Journey's End"),
+        EpisodeEntry(number: 2, title: "It Didn't Have to Be Magic..."),
+      ];
+
+      await tester.pumpWidget(_wrap(Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showEpisodeSheet(context, 52991, eps[0], episodes: eps),
+          child: const Text('Open'),
+        ),
+      )));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      expect(find.text("1. The Journey's End"), findsOneWidget);
+      expect(find.text('Bouken no Owari'), findsOneWidget);
+      expect(find.text('Episode 1 synopsis text.'), findsOneWidget);
+      expect(find.text(S.current.Ep_Discussion), findsNothing);
+      expect(find.text(S.current.Ep_Open_Mal), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+      await tester.pumpAndSettle();
+
+      expect(find.text("2. It Didn't Have to Be Magic..."), findsOneWidget);
+      expect(find.text('Betsu ni Mahou ja Nakutatte...'), findsOneWidget);
+      expect(find.text('Episode 2 synopsis text.'), findsOneWidget);
     });
   });
 }

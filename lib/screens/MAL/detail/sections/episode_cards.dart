@@ -52,12 +52,14 @@ class EpisodeCard extends StatelessWidget {
   final int animeId;
   final EpisodeEntry episode;
   final EpisodeExtras extras;
+  final List<EpisodeEntry>? episodes;
 
   const EpisodeCard({
     super.key,
     required this.animeId,
     required this.episode,
     required this.extras,
+    this.episodes,
   });
 
   @override
@@ -71,8 +73,15 @@ class EpisodeCard extends StatelessWidget {
       width: mediaCardWidth,
       child: InkWell(
         borderRadius: _radius,
-        onTap: () => showEpisodeSheet(context, animeId, e, meta: extras.meta[e.number],
-            thumbnail: extras.thumbnail(e.number)),
+        onTap: () => showEpisodeSheet(
+          context,
+          animeId,
+          e,
+          meta: extras.meta[e.number],
+          thumbnail: extras.thumbnail(e.number),
+          episodes: episodes,
+          extras: extras,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

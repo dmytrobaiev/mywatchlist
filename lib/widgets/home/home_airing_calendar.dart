@@ -226,7 +226,7 @@ class _DaySlot extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final todayColor = theme.brightness == Brightness.dark ? Colors.white : Colors.black;
+    const todayColor = Color(0xFF678629);
     final radius = BorderRadius.circular(10);
     final primary = entries.isEmpty ? null : entries.first;
     final extraCount = entries.length > 1 ? entries.length - 1 : 0;
@@ -248,10 +248,8 @@ class _DaySlot extends StatelessWidget {
               overflow: TextOverflow.clip,
               style: theme.textTheme.labelSmall?.copyWith(
                 fontSize: 11.5,
-                fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-                color: isToday
-                    ? todayColor
-                    : scheme.onSurfaceVariant.withValues(alpha: 0.56),
+                fontWeight: FontWeight.w500,
+                color: isToday ? todayColor : scheme.onSurfaceVariant,
                 letterSpacing: 0.3,
               ),
             ),
@@ -271,7 +269,7 @@ class _DaySlot extends StatelessWidget {
                       ? CustomPaint(
                           painter: _DashedRRectPainter(
                             color: isToday
-                                ? todayColor.withValues(alpha: 0.85)
+                                ? todayColor.withValues(alpha: 0.75)
                                 : scheme.outlineVariant.withValues(alpha: 0.65),
                             radius: 10,
                           ),
