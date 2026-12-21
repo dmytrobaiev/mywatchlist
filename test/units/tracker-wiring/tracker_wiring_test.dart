@@ -9,6 +9,7 @@ import 'package:mywatchlist/services/tracker_sync_service.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/user_manager.dart';
+import 'package:mywatchlist/widgets/common/category_toggle.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_view.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
 import 'package:mywatchlist/widgets/user/sync/tracker_entry_editor.dart';
@@ -163,14 +164,14 @@ void main() {
 
     testWidgets('both categories show the switch', (tester) async {
       await pump(tester, const ['anime', 'manga']);
-      expect(find.byType(SegmentedButton<String>), findsOneWidget);
+      expect(find.byType(CategoryToggle<String>), findsOneWidget);
       expect(find.text('Manga'), findsOneWidget);
       cache.resetForTest();
     });
 
     testWidgets('a single category hides the switch', (tester) async {
       await pump(tester, const ['anime']);
-      expect(find.byType(SegmentedButton<String>), findsNothing);
+      expect(find.byType(CategoryToggle<String>), findsNothing);
       cache.resetForTest();
     });
   });

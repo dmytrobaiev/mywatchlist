@@ -127,6 +127,33 @@ enum TenraiReviewSentiment {
   final String value;
 }
 
+enum TenraiReviewReaction {
+  nice('nice'),
+  loveIt('love_it'),
+  funny('funny'),
+  confusing('confusing'),
+  informative('informative'),
+  wellWritten('well_written'),
+  creative('creative');
+
+  const TenraiReviewReaction(this.value);
+  final String value;
+}
+
+enum TenraiReviewOrderBy {
+  score('score'),
+  nice('nice'),
+  loveIt('love_it'),
+  funny('funny'),
+  confusing('confusing'),
+  informative('informative'),
+  wellWritten('well_written'),
+  creative('creative');
+
+  const TenraiReviewOrderBy(this.value);
+  final String value;
+}
+
 enum TenraiReviewSort {
   newest('newest'),
   oldest('oldest'),

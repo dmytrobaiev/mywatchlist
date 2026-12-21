@@ -7,8 +7,8 @@ import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
 class AnimePictures extends StatefulWidget {
-  static const double stripHeight = 294;
-  static const double _minStripHeight = 214;
+  static const double stripHeight = 280;
+  static const double _minStripHeight = 200;
   static const double _maxAspectRatio = 4 / 3;
   static const double _horizontalPadding = 15;
   static const double _fallbackWidth = 155;
@@ -17,7 +17,7 @@ class AnimePictures extends StatefulWidget {
   /// horizontal padding (`_horizontalPadding` on both sides) without clipping
   /// at the default scroll position, while wider screens cap at [stripHeight].
   static double stripHeightFor(double screenWidth) =>
-      math.min(stripHeight, (screenWidth - _horizontalPadding * 2) * 3 / 4)
+      math.min(stripHeight, (screenWidth - _horizontalPadding * 2) * 3 / 4 - 14)
           .clamp(_minStripHeight, stripHeight)
           .toDouble();
 

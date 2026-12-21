@@ -8,6 +8,7 @@ import 'package:mywatchlist/services/api/MAL/web/review_write_api.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_reviews.dart';
+import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_filter_bar.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
@@ -34,30 +35,30 @@ class ReviewsListScreen extends StatefulWidget {
 }
 
 class _ReviewsListScreenState extends State<ReviewsListScreen> {
-  static const double _cardHeight = 400;
+  static const double _cardHeight = 254;
   static const double _loadMoreDistance = 800;
 
-  late final Set<String> _initialTags =
-      widget.isCurrentlyAiring ? const {'Preliminary'} : const {};
   late final ReviewsFeed _feed = ReviewsFeed(
     id: widget.id,
     category: widget.category,
-    initialTags: _initialTags,
   );
   final ScrollController _scroll = ScrollController();
-  late ReviewFilters _filters = ReviewFilters(tags: _initialTags);
+  ReviewFilters _filters = const ReviewFilters();
   List<AnimeReview> _visible = const [];
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    BlockedReviewers.instance.ensureLoaded();
+    BlockedReviewers.instance.addListener(_onFeed);
     _feed.start();
     _feed.addListener(_onFeed);
   }
 
   @override
   void dispose() {
+    BlockedReviewers.instance.removeListener(_onFeed);
     _feed.removeListener(_onFeed);
     _feed.dispose();
     _scroll.removeListener(_onScroll);
@@ -73,7 +74,9 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
     if (position.pixels >= position.maxScrollExtent - _loadMoreDistance) _feed.loadMore();
   }
 
-  List<AnimeReview> _filtered() => _feed.reviews;
+  List<AnimeReview> _filtered() => _feed.reviews
+      .where((r) => !BlockedReviewers.instance.isBlocked(r.user?.username))
+      .toList(growable: false);
 
   void _setFilters(ReviewFilters filters) {
     setState(() {
@@ -188,6 +191,7 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
               if (index == _visible.length) return const ReviewLoadingCard();
               return ReviewItem(
                 review: _visible[index],
+                category: widget.category,
                 onTap: () => showReviewPager(
                   context,
                   reviews: _visible,

@@ -11,6 +11,7 @@ import 'package:mywatchlist/screens/explore/explore_widgets.dart';
 import 'package:mywatchlist/screens/explore/random_picker.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart';
+import 'package:mywatchlist/widgets/common/category_toggle.dart';
 import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
@@ -102,15 +103,17 @@ class _MalExplorePageState extends State<MalExplorePage> {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(kExplorePadding, 14, kExplorePadding, 14),
-            child: SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: [
-                // Text only, like DailyAL's Anime / Manga switch.
-                ButtonSegment(value: 'anime', label: Text(S.current.Explore_Anime)),
-                ButtonSegment(value: 'manga', label: Text(S.current.Explore_Manga)),
-              ],
-              selected: {category},
-              onSelectionChanged: (s) => setState(() => _category = s.first),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: CategoryToggle<String>(
+                fontSize: 19,
+                items: [
+                  CategoryToggleItem(value: 'anime', label: S.current.Explore_Anime),
+                  CategoryToggleItem(value: 'manga', label: S.current.Explore_Manga),
+                ],
+                selected: category,
+                onSelected: (v) => setState(() => _category = v),
+              ),
             ),
           ),
         ),

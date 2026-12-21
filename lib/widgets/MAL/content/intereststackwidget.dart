@@ -239,13 +239,19 @@ class InterestStackAuthor extends StatelessWidget {
 }
 
 /// Decorative layered stack of posters: a rounded front cover with two stepped
-/// receding layers peeking above the top edge (showing tinted cover artwork
-/// when 2–3 distinct images exist, or theme-adapted Mix-style tabs otherwise).
-/// Purely visual (non-interactive).
+/// receding layers peeking above the top edge. By default ([showBackImages] =
+/// false) renders only the single front cover with theme-adapted Mix-style
+/// receding tabs; set [showBackImages] = true on the stack detail page to
+/// render up to 3 distinct cover images. Purely visual (non-interactive).
 class InterestStackPictures extends StatelessWidget {
   final List<String> images;
+  final bool showBackImages;
 
-  const InterestStackPictures({super.key, required this.images});
+  const InterestStackPictures({
+    super.key,
+    required this.images,
+    this.showBackImages = false,
+  });
 
   /// Theme-adapted Mix-style placeholder tab fill for receding [depth] (1 or 2).
   @visibleForTesting
@@ -314,7 +320,7 @@ class InterestStackPictures extends StatelessWidget {
               right: depth * stepX,
               top: (backCount - depth) * stepY,
               bottom: depth * stepY,
-              child: ordered.length > depth
+              child: showBackImages && ordered.length > depth
                   ? DecoratedBox(
                       position: DecorationPosition.foreground,
                       decoration: BoxDecoration(

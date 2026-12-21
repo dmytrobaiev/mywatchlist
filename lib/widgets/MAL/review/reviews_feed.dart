@@ -12,7 +12,9 @@ typedef TenraiReviewsLoader = Future<AnimeReviewsResponse> Function({
   required String category,
   required int page,
   required ReviewSort sort,
-  TenraiReviewSentiment? sentiment,
+  List<TenraiReviewSentiment>? sentiments,
+  List<TenraiReviewReaction>? reactions,
+  TenraiReviewOrderBy? orderBy,
   TenraiTriState? preliminary,
   TenraiTriState? spoilers,
 });
@@ -21,11 +23,13 @@ typedef TenraiReviewsLoader = Future<AnimeReviewsResponse> Function({
 /// all" screen.
 ///
 /// Primary source is Tenrai (`/anime/{id}/reviews` & `/manga/{id}/reviews`,
-/// with native server-side sort, sentiment, preliminary, spoiler filters, and
-/// `last_visible_page`), falling back to MyAnimeList's review pages
-/// ([JikanFallbacks.reviewsQuery]) and `jikan-edge`. Queries using MAL-only
-/// reaction tags (`Well-written`, `Informative`, `Funny`) or
-/// multiple sentiments route to MAL HTML first so filters remain exact.
+/// with native server-side sort, multi-sentiment, reaction, preliminary, and
+/// spoiler filters plus `last_visible_page`), falling back to MyAnimeList's
+/// review pages ([JikanFallbacks.reviewsQuery]) and `jikan-edge`.
+///
+/// By default, `preliminary=true` and `spoilers=true` are sent so small or
+/// currently-airing anime never miss reviews; toggling the `Preliminary` or
+/// `Spoiler` chip narrows to `only`.
 class ReviewsFeed extends ChangeNotifier {
   final int id;
   final String category;
@@ -48,7 +52,9 @@ class ReviewsFeed extends ChangeNotifier {
     required String category,
     required int page,
     required ReviewSort sort,
-    TenraiReviewSentiment? sentiment,
+    List<TenraiReviewSentiment>? sentiments,
+    List<TenraiReviewReaction>? reactions,
+    TenraiReviewOrderBy? orderBy,
     TenraiTriState? preliminary,
     TenraiTriState? spoilers,
   }) {
@@ -60,7 +66,9 @@ class ReviewsFeed extends ChangeNotifier {
     if (category == 'manga') {
       return TenraiApi().getMangaReviews(
         id,
-        sentiment: sentiment,
+        sentiments: sentiments,
+        reactions: reactions,
+        orderBy: orderBy,
         preliminary: preliminary,
         spoilers: spoilers,
         sort: tenraiSort,
@@ -69,7 +77,9 @@ class ReviewsFeed extends ChangeNotifier {
     }
     return TenraiApi().getAnimeReviews(
       id,
-      sentiment: sentiment,
+      sentiments: sentiments,
+      reactions: reactions,
+      orderBy: orderBy,
       preliminary: preliminary,
       spoilers: spoilers,
       sort: tenraiSort,
@@ -173,52 +183,74 @@ class ReviewsFeed extends ChangeNotifier {
     _notify();
   }
 
-  /// Maps [_selectedTags] to Tenrai parameters when fully representable by
-  /// Tenrai's query model; returns `null` when MAL-only reaction tags or
-  /// multiple sentiments are selected.
+  /// Maps [_selectedTags] to native Tenrai query parameters.
+  /// Unselected `preliminary` and `spoilers` default to [TenraiTriState.yes]
+  /// (`true`) so small/airing titles never hide reviews; selecting them narrows
+  /// to [TenraiTriState.only] (`only`).
   ({
-    TenraiReviewSentiment? sentiment,
-    TenraiTriState? preliminary,
-    TenraiTriState? spoilers,
-  })? _tenraiFilterParams() {
-    TenraiReviewSentiment? sentiment;
-    TenraiTriState? preliminary;
-    TenraiTriState? spoilers;
+    List<TenraiReviewSentiment> sentiments,
+    List<TenraiReviewReaction> reactions,
+    TenraiReviewOrderBy? orderBy,
+    TenraiTriState preliminary,
+    TenraiTriState spoilers,
+  }) _tenraiFilterParams() {
+    final sentiments = <TenraiReviewSentiment>[];
+    final reactions = <TenraiReviewReaction>[];
+    var preliminary = TenraiTriState.yes;
+    var spoilers = TenraiTriState.yes;
     for (final raw in _selectedTags) {
       final norm = normalizeReviewTag(raw);
       switch (norm) {
         case 'Recommended':
-          if (sentiment != null) return null;
-          sentiment = TenraiReviewSentiment.recommended;
+          sentiments.add(TenraiReviewSentiment.recommended);
         case 'Mixed Feelings':
-          if (sentiment != null) return null;
-          sentiment = TenraiReviewSentiment.mixedFeelings;
+          sentiments.add(TenraiReviewSentiment.mixedFeelings);
         case 'Not Recommended':
-          if (sentiment != null) return null;
-          sentiment = TenraiReviewSentiment.notRecommended;
+          sentiments.add(TenraiReviewSentiment.notRecommended);
+        case 'Well-written':
+          reactions.add(TenraiReviewReaction.wellWritten);
+        case 'Informative':
+          reactions.add(TenraiReviewReaction.informative);
+        case 'Funny':
+          reactions.add(TenraiReviewReaction.funny);
+        case 'Creative':
+          reactions.add(TenraiReviewReaction.creative);
         case 'Preliminary':
-          preliminary = TenraiTriState.yes;
+          preliminary = TenraiTriState.only;
         case 'Spoiler':
-          spoilers = TenraiTriState.yes;
-        default:
-          // Reaction-tag filters (Well-written, Informative, Funny)
-          // are server-filtered by MAL HTML only.
-          return null;
+          spoilers = TenraiTriState.only;
       }
     }
-    return (sentiment: sentiment, preliminary: preliminary, spoilers: spoilers);
+    TenraiReviewOrderBy? orderBy;
+    if (reactions.length == 1 && _sort == ReviewSort.helpful) {
+      orderBy = switch (reactions.single) {
+        TenraiReviewReaction.wellWritten => TenraiReviewOrderBy.wellWritten,
+        TenraiReviewReaction.informative => TenraiReviewOrderBy.informative,
+        TenraiReviewReaction.funny => TenraiReviewOrderBy.funny,
+        TenraiReviewReaction.creative => TenraiReviewOrderBy.creative,
+        TenraiReviewReaction.nice => TenraiReviewOrderBy.nice,
+        TenraiReviewReaction.loveIt => TenraiReviewOrderBy.loveIt,
+        TenraiReviewReaction.confusing => TenraiReviewOrderBy.confusing,
+      };
+    }
+    return (
+      sentiments: sentiments,
+      reactions: reactions,
+      orderBy: orderBy,
+      preliminary: preliminary,
+      spoilers: spoilers,
+    );
   }
 
   Future<(List<AnimeReview>, bool)> _fetchPage() async {
-    final tenraiParams = _tenraiFilterParams();
-    if (tenraiParams == null) {
-      return _mwlPage();
-    }
+    final p = _tenraiFilterParams();
     try {
       return await _tenraiPage(
-        sentiment: tenraiParams.sentiment,
-        preliminary: tenraiParams.preliminary,
-        spoilers: tenraiParams.spoilers,
+        sentiments: p.sentiments.isEmpty ? null : p.sentiments,
+        reactions: p.reactions.isEmpty ? null : p.reactions,
+        orderBy: p.orderBy,
+        preliminary: p.preliminary,
+        spoilers: p.spoilers,
       );
     } catch (e) {
       if (kDebugMode) debugPrint('Tenrai reviews failed, falling back to MAL HTML: $e');
@@ -232,7 +264,9 @@ class ReviewsFeed extends ChangeNotifier {
   }
 
   Future<(List<AnimeReview>, bool)> _tenraiPage({
-    TenraiReviewSentiment? sentiment,
+    List<TenraiReviewSentiment>? sentiments,
+    List<TenraiReviewReaction>? reactions,
+    TenraiReviewOrderBy? orderBy,
     TenraiTriState? preliminary,
     TenraiTriState? spoilers,
   }) async {
@@ -241,7 +275,9 @@ class ReviewsFeed extends ChangeNotifier {
       category: category,
       page: _page,
       sort: _sort,
-      sentiment: sentiment,
+      sentiments: sentiments,
+      reactions: reactions,
+      orderBy: orderBy,
       preliminary: preliminary,
       spoilers: spoilers,
     );

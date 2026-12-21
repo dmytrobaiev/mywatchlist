@@ -9,6 +9,7 @@ import 'package:mywatchlist/screens/MAL/detail/sections/episode_cards.dart' show
 import 'package:mywatchlist/screens/MAL/episodes/episodes_screen.dart'
     show TenraiEpisodesStore, showEpisodeSheet;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart' show AnimeEpisode;
+import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart' show AnimeReview;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart' show AnimeVideos;
 import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart' show EpisodeEntry;
 import 'package:mywatchlist/services/api/meta/meta_api.dart' show MetaEpisode;
@@ -16,10 +17,14 @@ import 'package:mywatchlist/widgets/common/app_image.dart' show AppImage;
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/user/preferences/list_preferences.dart';
 import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
+import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart' show InterestStackPictures;
+import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
+import 'package:mywatchlist/widgets/MAL/review/review_detail_page.dart' show ReviewDetailPage;
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart'
-    show malReviewAllTags, malReviewTagIds;
+    show formatReviewRelativeTime, malReviewAllTags, malReviewTagIds;
 import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
+import 'package:mywatchlist/widgets/common/category_toggle.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/home/home_airing_calendar.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
@@ -91,10 +96,10 @@ void main() {
   setUpAll(() => S.load(const Locale('en')));
 
   group('Item 1: AnimePictures 4:3 adaptive height', () {
-    test('stripHeightFor adapts to 4:3 width with min 214 and max 294', () {
-      expect(AnimePictures.stripHeightFor(390), closeTo(270, 0.01));
-      expect(AnimePictures.stripHeightFor(280), 214);
-      expect(AnimePictures.stripHeightFor(600), 294);
+    test('stripHeightFor adapts to 4:3 width with min 200 and max 280', () {
+      expect(AnimePictures.stripHeightFor(390), closeTo(256, 0.01));
+      expect(AnimePictures.stripHeightFor(280), 200);
+      expect(AnimePictures.stripHeightFor(600), 280);
     });
   });
 
@@ -620,9 +625,9 @@ void main() {
       expect(pickablePlanEntries(entries).map((e) => e.id).toList(), [1, 3]);
     });
 
-    test('Details review filter tags omit Creative', () {
-      expect(malReviewAllTags, isNot(contains('Creative')));
-      expect(malReviewTagIds.containsKey('Creative'), isFalse);
+    test('Details review filter tags include Creative', () {
+      expect(malReviewAllTags, contains('Creative'));
+      expect(malReviewTagIds['Creative'], 7);
     });
 
     test('Home M tile size stays 160x120 / 237', () {
@@ -861,6 +866,72 @@ void main() {
         ),
       )));
       expect(find.text('8.90 | 500K'), findsOneWidget);
+    });
+  });
+
+  group('Round 9: CategoryToggle, InterestStackPictures, Relative time & BlockedReviewers', () {
+    testWidgets('InterestStackPictures renders 1 image by default and 3 when showBackImages is true',
+        (tester) async {
+      const urls = [
+        'https://example.com/3.jpg',
+        'https://example.com/2.jpg',
+        'https://example.com/1.jpg',
+      ];
+      await tester.pumpWidget(_wrap(const SizedBox(
+        width: 112,
+        height: 160,
+        child: InterestStackPictures(images: urls),
+      )));
+      expect(find.byType(AppImage), findsOneWidget);
+
+      await tester.pumpWidget(_wrap(const SizedBox(
+        width: 112,
+        height: 160,
+        child: InterestStackPictures(images: urls, showBackImages: true),
+      )));
+      expect(find.byType(AppImage), findsNWidgets(3));
+    });
+
+    testWidgets('CategoryToggle switches selection cleanly', (tester) async {
+      var selected = 'anime';
+      await tester.pumpWidget(_wrap(StatefulBuilder(
+        builder: (context, setState) => CategoryToggle<String>(
+          items: const [
+            CategoryToggleItem(value: 'anime', label: 'Anime'),
+            CategoryToggleItem(value: 'manga', label: 'Manga'),
+          ],
+          selected: selected,
+          onSelected: (v) => setState(() => selected = v),
+        ),
+      )));
+      await tester.tap(find.text('Manga'));
+      await tester.pumpAndSettle();
+      expect(selected, 'manga');
+    });
+
+    test('formatReviewRelativeTime formats compact relative durations', () {
+      final now = DateTime.utc(2026, 6, 18, 12, 0);
+      expect(formatReviewRelativeTime('2026-06-18T11:55:00Z', now: now), '5m');
+      expect(formatReviewRelativeTime('2026-06-18T09:00:00Z', now: now), '3h');
+      expect(formatReviewRelativeTime('2026-06-14T12:00:00Z', now: now), '4d');
+      expect(formatReviewRelativeTime('2026-05-15T12:00:00Z', now: now), '1mo');
+      expect(formatReviewRelativeTime('2024-06-18T12:00:00Z', now: now), '2y');
+    });
+
+    test('BlockedReviewers blocks and unblocks case-insensitively', () async {
+      BlockedReviewers.instance.resetForTest();
+      await BlockedReviewers.instance.block('SpamUser');
+      expect(BlockedReviewers.instance.isBlocked('spamuser'), isTrue);
+      await BlockedReviewers.instance.unblock('SPAMUSER');
+      expect(BlockedReviewers.instance.isBlocked('SpamUser'), isFalse);
+      BlockedReviewers.instance.resetForTest();
+    });
+
+    test('ReviewDetailPage.reportUrlFor builds external MAL review report URL', () {
+      expect(
+        ReviewDetailPage.reportUrlFor(AnimeReview(malId: 12345)),
+        'https://myanimelist.net/modules.php?go=report&type=review&id=12345',
+      );
     });
   });
 }

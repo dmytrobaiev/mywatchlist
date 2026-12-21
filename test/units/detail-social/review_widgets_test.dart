@@ -9,12 +9,14 @@ import 'package:mywatchlist/widgets/MAL/review/review_summary.dart';
 
 import '../../helpers/pump_app.dart';
 
-AnimeReview sample() => AnimeReview(
+AnimeReview sample({bool isSpoiler = false}) => AnimeReview(
+      malId: 42,
       score: 8,
       review: 'A very long review text',
-      isSpoiler: true,
+      isSpoiler: isSpoiler,
       isPreliminary: true,
       episodesWatched: 12,
+      tags: const ['Recommended'],
       date: '2024-01-05T10:00:00+00:00',
       reactions: Reactions(nice: 4, loveIt: 9),
       user: User(username: 'bob'),
@@ -23,27 +25,57 @@ AnimeReview sample() => AnimeReview(
 void main() {
   setUpAll(() => S.load(const Locale('en')));
 
-  testWidgets('ReviewItem shows the reviewer, the score, the tags and the text', (tester) async {
+  testWidgets('ReviewItem shows the reviewer, score, recommendation, EP pill, Read more and emoji total',
+      (tester) async {
     var opened = false;
     await pumpInApp(
       tester,
-      SizedBox(width: 300, height: 340, child: ReviewItem(review: sample(), onTap: () => opened = true)),
+      SizedBox(width: 320, height: 240, child: ReviewItem(review: sample(), onTap: () => opened = true)),
     );
     expect(find.text('bob'), findsOneWidget);
     expect(find.text('8'), findsOneWidget);
-    expect(find.text('Spoiler'), findsOneWidget);
-    expect(find.text('Preliminary'), findsOneWidget);
+    expect(find.text('Recommended'), findsOneWidget);
+    expect(find.text('EP 12'), findsOneWidget);
     expect(find.text('A very long review text'), findsOneWidget);
+    expect(find.text('Read more'), findsOneWidget);
+    expect(find.textContaining('13'), findsOneWidget);
     await tester.tap(find.text('A very long review text'));
     expect(opened, isTrue);
   });
 
-  testWidgets('ReviewDetailPage has no scroll view around the page and shows the progress', (tester) async {
+  testWidgets('ReviewItem masks spoiler body until tapped to reveal', (tester) async {
+    await pumpInApp(
+      tester,
+      SizedBox(
+        width: 320,
+        height: 240,
+        child: ReviewItem(review: sample(isSpoiler: true), onTap: () {}),
+      ),
+    );
+    expect(find.text('Spoiler'), findsOneWidget);
+    expect(find.text('Contains spoilers · Tap to reveal'), findsOneWidget);
+    expect(find.text('A very long review text'), findsNothing);
+
+    await tester.tap(find.text('Contains spoilers · Tap to reveal'));
+    await tester.pump();
+    expect(find.text('A very long review text'), findsOneWidget);
+  });
+
+  testWidgets('ReviewDetailPage has options menu (Report, Block, Share), emoji breakdown and progress',
+      (tester) async {
     await pumpInApp(tester, SizedBox(width: 400, height: 700, child: ReviewDetailPage(review: sample())));
+    expect(find.text('Review'), findsOneWidget);
     expect(find.text('12 episodes watched'), findsOneWidget);
-    expect(find.byIcon(Icons.share_outlined), findsOneWidget);
-    // The text is the only scrollable part.
+    expect(find.byIcon(Icons.more_horiz_rounded), findsOneWidget);
+    expect(find.text('❤️ Love it: 9'), findsOneWidget);
+    expect(find.text('👍 Nice: 4'), findsOneWidget);
     expect(find.byType(SingleChildScrollView), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Report'), findsOneWidget);
+    expect(find.text('Block'), findsOneWidget);
+    expect(find.text(S.current.Social_Review_Share), findsOneWidget);
   });
 
   testWidgets('ReviewDetailPage says chapters for a manga', (tester) async {
@@ -51,6 +83,7 @@ void main() {
       tester,
       SizedBox(width: 400, height: 700, child: ReviewDetailPage(review: sample(), category: 'manga')),
     );
+    expect(find.text('CH 12'), findsOneWidget);
     expect(find.text('12 chapters read'), findsOneWidget);
   });
 

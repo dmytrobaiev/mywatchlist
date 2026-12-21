@@ -395,10 +395,29 @@ class TenraiApi {
   }
 
   /// Anime Reviews: `GET /anime/{id}/reviews` (`getAnimeByIdReviews`).
-  Future<AnimeReviewsResponse> getAnimeReviews(int id, {String? username, TenraiReviewSentiment? sentiment, TenraiTriState? preliminary, TenraiTriState? spoilers, TenraiReviewSort? sort, int? page}) async {
+  Future<AnimeReviewsResponse> getAnimeReviews(
+    int id, {
+    String? username,
+    TenraiReviewSentiment? sentiment,
+    List<TenraiReviewSentiment>? sentiments,
+    List<TenraiReviewReaction>? reactions,
+    TenraiReviewOrderBy? orderBy,
+    TenraiTriState? preliminary,
+    TenraiTriState? spoilers,
+    TenraiReviewSort? sort,
+    int? page,
+  }) async {
+    final sentimentParam = sentiments != null && sentiments.isNotEmpty
+        ? sentiments.map((s) => s.value).join(',')
+        : sentiment?.value;
+    final reactionParam = reactions != null && reactions.isNotEmpty
+        ? reactions.map((r) => r.value).join(',')
+        : null;
     final b = await _get('/anime/$id/reviews', {
       if (username != null) 'username': username,
-      if (sentiment != null) 'sentiment': sentiment.value,
+      if (sentimentParam != null) 'sentiment': sentimentParam,
+      if (reactionParam != null) 'reaction': reactionParam,
+      if (orderBy != null) 'order_by': orderBy.value,
       if (preliminary != null) 'preliminary': preliminary.value,
       if (spoilers != null) 'spoilers': spoilers.value,
       if (sort != null) 'sort': sort.value,
@@ -631,10 +650,29 @@ class TenraiApi {
   }
 
   /// Manga Reviews: `GET /manga/{id}/reviews` (`getMangaByIdReviews`).
-  Future<AnimeReviewsResponse> getMangaReviews(int id, {String? username, TenraiReviewSentiment? sentiment, TenraiTriState? preliminary, TenraiTriState? spoilers, TenraiReviewSort? sort, int? page}) async {
+  Future<AnimeReviewsResponse> getMangaReviews(
+    int id, {
+    String? username,
+    TenraiReviewSentiment? sentiment,
+    List<TenraiReviewSentiment>? sentiments,
+    List<TenraiReviewReaction>? reactions,
+    TenraiReviewOrderBy? orderBy,
+    TenraiTriState? preliminary,
+    TenraiTriState? spoilers,
+    TenraiReviewSort? sort,
+    int? page,
+  }) async {
+    final sentimentParam = sentiments != null && sentiments.isNotEmpty
+        ? sentiments.map((s) => s.value).join(',')
+        : sentiment?.value;
+    final reactionParam = reactions != null && reactions.isNotEmpty
+        ? reactions.map((r) => r.value).join(',')
+        : null;
     final b = await _get('/manga/$id/reviews', {
       if (username != null) 'username': username,
-      if (sentiment != null) 'sentiment': sentiment.value,
+      if (sentimentParam != null) 'sentiment': sentimentParam,
+      if (reactionParam != null) 'reaction': reactionParam,
+      if (orderBy != null) 'order_by': orderBy.value,
       if (preliminary != null) 'preliminary': preliminary.value,
       if (spoilers != null) 'spoilers': spoilers.value,
       if (sort != null) 'sort': sort.value,
