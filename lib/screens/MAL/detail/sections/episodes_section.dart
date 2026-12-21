@@ -65,11 +65,19 @@ class _EpisodesRowState extends State<_EpisodesRow> with AutomaticKeepAliveClien
         if (page.episodes.isEmpty) {
           return SectionMessage(icon: Icons.movie_outlined, message: s.Ep_Empty);
         }
+        final cachedMeta = MetaApi.peekMalEpisodes(widget.data.id);
         return FutureBuilder<Map<int, MetaEpisode>>(
           future: _meta,
+          initialData: cachedMeta,
           builder: (context, meta) {
-            final extras = EpisodeExtras.of(meta.data ?? const {}, widget.data.videos,
-                cover: widget.data.coverUrl);
+            final pending =
+                cachedMeta == null && meta.connectionState != ConnectionState.done;
+            final extras = EpisodeExtras.of(
+              meta.data ?? const {},
+              widget.data.videos,
+              cover: widget.data.coverUrl,
+              pendingMeta: pending,
+            );
             return CardRow(
               count: page.episodes.length,
               horizPadding: detailHorizPadding,

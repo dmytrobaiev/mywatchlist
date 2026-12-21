@@ -318,10 +318,6 @@ class _DaySlot extends StatelessWidget {
                                     borderRadius: extraCount < 10
                                         ? null
                                         : BorderRadius.circular(999),
-                                    border: Border.all(
-                                      color: scheme.surface,
-                                      width: 1.2,
-                                    ),
                                   ),
                                   child: Text(
                                     '+$extraCount',

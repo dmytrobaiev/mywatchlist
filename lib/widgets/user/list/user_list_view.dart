@@ -22,7 +22,7 @@ import 'package:mywatchlist/widgets/user/list/rapid_step_controller.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_controller.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart';
 
-const double _timeLineHeight = 24;
+const double _searchRowHeight = 52;
 
 /// The user's anime / manga list of one tracker (DailyAL user page, list
 /// part): category switch, status tabs with counts, search in the list,
@@ -86,7 +86,6 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   final ScrollChromeController _scrollChrome = ScrollChromeController();
   ValueNotifier<bool>? _shellNav;
   Timer? _searchDebounce;
-  bool _searching = false;
   bool _ready = false;
   String _category = 'anime';
   ListPlace _place = const ListPlace();
@@ -118,20 +117,21 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   int _indexOf(ListEntryStatus? status) => status == null ? 0 : _statuses.indexOf(status).clamp(0, _statuses.length);
   /// Watched in episodes (anime, and Simkl's shows and movies), not read.
   bool get _isAnime => _category != 'manga';
-
-  /// Whether the header carries the "time left" line: anime lists of a tracker whose adapter
-  /// fills `ListEntryView.episodeSeconds` ([UserListAdapter.fillsEpisodeLength]).
-  bool get _showsTime => _isAnime && _adapter.fillsEpisodeLength;
   ListViewSettings get _current => _settings[_category] ?? ListViewStore.defaults(_category);
 
   @override
   void initState() {
     super.initState();
     _scrollChrome.addListener(_syncShellNav);
+    _searchFocus.addListener(_onSearchFocusChanged);
     _tabs.addListener(_onTabChanged);
     DubInfo.instance.addListener(_onDubChanged);
     _cache.addListener(_onCacheChanged);
     _init();
+  }
+
+  void _onSearchFocusChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -374,6 +374,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   void _onSearchChanged(String _) {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 250), _applyQuery);
+    setState(() {});
   }
 
   void _applyQuery() {
@@ -383,23 +384,11 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     }
   }
 
-  void _toggleSearch() {
-    setState(() => _searching = !_searching);
-    if (_searching) {
-      _searchFocus.requestFocus();
-    } else {
-      _searchFocus.unfocus();
-      if (_search.text.isNotEmpty) {
-        _search.clear();
-        _applyQuery();
-      }
-    }
-  }
-
   void _clearFilters() {
     if (_search.text.isNotEmpty) {
       _search.clear();
       _applyQuery();
+      setState(() {});
     }
     if (!_current.filter.isEmpty) _applySettings(_current.copyWith(filter: ListFilter.none));
   }
@@ -533,6 +522,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     _tabs.dispose();
     _searchDebounce?.cancel();
     _search.dispose();
+    _searchFocus.removeListener(_onSearchFocusChanged);
     _searchFocus.dispose();
     _busy.dispose();
     _selection.dispose();
@@ -606,9 +596,8 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     final topInset = MediaQuery.paddingOf(context).top;
     final expandedHeaderHeight = topInset +
         (widget.showToolbar ? kToolbarHeight + 8 : 0) +
+        _searchRowHeight +
         46 +
-        48 +
-        (_showsTime ? _timeLineHeight : 0) +
         1;
     final view = Stack(
       children: [
@@ -662,17 +651,18 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
                             ),
                           ),
                         ),
-                      // Status tabs stay pinned while scrolling down.
-                      _ready ? _tabBar() : const SizedBox(height: 46),
                       if (_ready)
                         SmoothCollapse(
-                          expanded: showChrome || _searching,
+                          expanded:
+                              showChrome || _searchFocus.hasFocus || _search.text.isNotEmpty,
                           duration: const Duration(milliseconds: 220),
                           curve: Curves.easeOutCubic,
-                          child: _collapsibleTools(theme),
+                          child: SizedBox(height: _searchRowHeight, child: _searchRow(theme)),
                         )
                       else
-                        SizedBox(height: 48 + (_showsTime ? _timeLineHeight : 0)),
+                        const SizedBox(height: _searchRowHeight),
+                      // Status tabs stay pinned while scrolling down.
+                      _ready ? _tabBar() : const SizedBox(height: 46),
                       Divider(
                         height: 1,
                         thickness: 0.5,
@@ -804,24 +794,6 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     );
   }
 
-  Widget _collapsibleTools(ThemeData theme) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(height: 48, child: _toolbar(theme)),
-        if (_showsTime)
-          SizedBox(
-            height: _timeLineHeight,
-            child: _TimeLine(
-              tabs: _tabs,
-              statuses: _statuses,
-              controllerOf: (status) => _controllerFor(_category, status),
-            ),
-          ),
-      ],
-    );
-  }
-
   int? _profileCount(ListEntryStatus? status) {
     final counts = _counts[_category];
     if (counts == null) return null;
@@ -831,7 +803,6 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   List<Widget> _headerActions(ThemeData theme) => [
         if (_canSelect) _selectTitlesButton(theme),
-        _filtersButton(theme),
       ];
 
   Widget _selectTitlesButton(ThemeData theme) => ListenableBuilder(
@@ -858,39 +829,78 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     );
   }
 
-  Widget _toolbar(ThemeData theme) {
-    final showInlineActions = widget.headerBuilder == null;
+  Widget _searchRow(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    final showInlineSelect = widget.headerBuilder == null && _canSelect;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 8, 6),
       child: Row(
         children: [
-          IconButton(
-            tooltip: _searching ? S.current.UserList_Close_Search : S.current.UserList_Search_In_List,
-            icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded),
-            onPressed: _toggleSearch,
-          ),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              switchInCurve: const Cubic(0.23, 1, 0.32, 1),
-              child: _searching
-                  ? TextField(
+            child: Container(
+              height: 42,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                children: [
+                  Tooltip(
+                    message: S.current.UserList_Search_In_List,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _searchFocus.requestFocus(),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
+                        child: Icon(
+                          Icons.search_rounded,
+                          size: 20,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: TextField(
                       key: const ValueKey('search'),
                       controller: _search,
                       focusNode: _searchFocus,
                       onChanged: _onSearchChanged,
                       textInputAction: TextInputAction.search,
+                      style: theme.textTheme.bodyMedium,
                       decoration: InputDecoration(
-                        hintText: S.current.UserList_Search_Hint,
+                        hintText: S.current.UserList_Search_In_List,
+                        hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                         isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 10),
                         border: InputBorder.none,
                       ),
+                    ),
+                  ),
+                  if (_search.text.isNotEmpty)
+                    IconButton(
+                      tooltip: S.current.UserList_Close_Search,
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                      icon: Icon(Icons.close_rounded, size: 18, color: scheme.onSurfaceVariant),
+                      onPressed: () {
+                        _search.clear();
+                        _applyQuery();
+                        setState(() {});
+                      },
                     )
-                  : const SizedBox.shrink(key: ValueKey('idle')),
+                  else
+                    const SizedBox(width: 12),
+                ],
+              ),
             ),
           ),
-          if (showInlineActions && _canSelect) _selectTitlesButton(theme),
-          if (showInlineActions) _filtersButton(theme),
+          const SizedBox(width: 4),
+          if (showInlineSelect) _selectTitlesButton(theme),
+          _filtersButton(theme),
         ],
       ),
     );
@@ -938,49 +948,6 @@ class _TabLabel extends StatelessWidget {
               ),
             ],
           ],
-        );
-      },
-    );
-  }
-}
-
-/// "Time left: 41 d 3 h" under the toolbar: follows the visible tab and its controller.
-class _TimeLine extends StatelessWidget {
-  final TabController tabs;
-  final List<ListEntryStatus?> statuses;
-  final UserListTabController Function(ListEntryStatus? status) controllerOf;
-
-  const _TimeLine({required this.tabs, required this.statuses, required this.controllerOf});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: tabs,
-      builder: (context, _) {
-        final status = statuses[tabs.index];
-        return ListenableBuilder(
-          listenable: controllerOf(status),
-          builder: (context, _) {
-            final c = controllerOf(status);
-            final summary = c.isStarted
-                ? listTimeSummary(c.entries, status, partial: c.hasMore)
-                : null;
-            if (summary == null) return const SizedBox.shrink();
-            final theme = Theme.of(context);
-            return Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(start: 16, end: 16),
-                child: Text(
-                  summary.label(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
-              ),
-            );
-          },
         );
       },
     );

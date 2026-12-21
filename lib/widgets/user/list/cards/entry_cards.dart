@@ -744,6 +744,8 @@ class EntryGridCard extends StatelessWidget {
     final badgeTop = hasAiring ? 22.0 : 7.0;
     final onEdit = actions.onEdit == null ? null : _edit;
     final showProgressCount = entry.status != null || entry.total > 0;
+    final hasMyScore = entry.status != null && entry.score > 0;
+    final showTopLeftPill = hasMyScore || info.text.isNotEmpty;
     final look = ListEntryLookScope.of(context);
     final hasExtraBadges =
         (style.showPriority && entry.priority > 0) || look.cardBadges(entry).isNotEmpty;
@@ -754,7 +756,7 @@ class EntryGridCard extends StatelessWidget {
           child: _cover(
             context,
             rounded: radius,
-            dubBelow: info.text.isNotEmpty ? 24 : 0,
+            dubBelow: showTopLeftPill ? 24 : 0,
             showBottomBadges: false,
             showReleasedBadge: false,
             showTopProgressBar: true,
@@ -839,7 +841,12 @@ class EntryGridCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (info.text.isNotEmpty)
+              if (hasMyScore)
+                _myScoreCornerPill(
+                  context,
+                  top: badgeTop,
+                )
+              else if (info.text.isNotEmpty)
                 _scoreMembersPill(
                   context,
                   info: info,
@@ -851,6 +858,44 @@ class EntryGridCard extends StatelessWidget {
         ),
         _gridTextBlock(context, titleMaxLines: 2, compactSpacing: true),
       ],
+    );
+  }
+
+  Widget _myScoreCornerPill(BuildContext context, {required double top}) {
+    final tokens = AppColors.of(context);
+    final scoreText = ListEntryLookScope.of(context).formatScore(entry.score);
+    return PositionedDirectional(
+      top: top,
+      start: 5,
+      child: Semantics(
+        label: S.current.UserList_My_Score_Value(entry.score),
+        excludeSemantics: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: tokens.imageScrim,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.star_rounded, size: 11, color: tokens.score.container),
+                const SizedBox(width: 2.5),
+                Text(
+                  scoreText,
+                  style: TextStyle(
+                    fontSize: 10,
+                    height: 1.15,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.onImageScrim,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 

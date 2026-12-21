@@ -210,13 +210,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('a non-MyAnimeList adapter that fills durations gets the line', (tester) async {
+    testWidgets('UserListView no longer renders the time line in the header', (tester) async {
       await pumpList(
           tester,
           _OtherTracker([
             _anime(1, status: ListEntryStatus.completed, progress: 12, rewatched: 1, title: 'Monster'),
           ], fills: true));
-      expect(find.text('Time watched: 9 h 36 min'), findsOneWidget);
+      expect(find.textContaining('Time watched'), findsNothing);
+      expect(find.textContaining('Time left'), findsNothing);
       cache.resetForTest();
     });
 

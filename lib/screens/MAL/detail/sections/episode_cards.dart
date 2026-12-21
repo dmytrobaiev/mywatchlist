@@ -19,14 +19,29 @@ class EpisodeExtras {
   /// The anime's cover, shown (darkened) for an episode without a picture.
   final String? cover;
 
-  const EpisodeExtras({this.meta = const {}, this.jikanThumbs = const {}, this.cover});
+  /// True while `MetaApi.malEpisodes` is still in flight so cards hold a clean
+  /// placeholder instead of flashing Tenrai thumbnails before `meta` resolves.
+  final bool pendingMeta;
+
+  const EpisodeExtras({
+    this.meta = const {},
+    this.jikanThumbs = const {},
+    this.cover,
+    this.pendingMeta = false,
+  });
 
   static const empty = EpisodeExtras();
 
-  factory EpisodeExtras.of(Map<int, MetaEpisode> meta, AnimeVideos? videos, {String? cover}) =>
+  factory EpisodeExtras.of(
+    Map<int, MetaEpisode> meta,
+    AnimeVideos? videos, {
+    String? cover,
+    bool pendingMeta = false,
+  }) =>
       EpisodeExtras(
         meta: meta,
         cover: (cover ?? '').isEmpty ? null : cover,
+        pendingMeta: pendingMeta,
         jikanThumbs: {
           for (final v in videos?.episodes ?? const <EpisodeVideo>[])
             if (v.malId != null && (v.images?.jpg?.imageUrl ?? '').isNotEmpty)
@@ -35,9 +50,10 @@ class EpisodeExtras {
       );
 
   bool get hasPictures =>
-      cover != null || jikanThumbs.isNotEmpty || meta.values.any((e) => e.thumbnail != null);
+      pendingMeta || cover != null || jikanThumbs.isNotEmpty || meta.values.any((e) => e.thumbnail != null);
 
-  String? thumbnail(int number) => meta[number]?.thumbnail ?? jikanThumbs[number];
+  String? thumbnail(int number) =>
+      pendingMeta ? null : (meta[number]?.thumbnail ?? jikanThumbs[number]);
 
   /// MAL's (English) title, unless the app speaks another language the API has a title in.
   String title(EpisodeEntry e) {
@@ -92,6 +108,7 @@ class EpisodeCard extends StatelessWidget {
                 number: e.number,
                 width: mediaCardWidth,
                 height: mediaPictureHeight,
+                loading: extras.pendingMeta,
               ),
               Positioned(left: 6, bottom: 6, child: _Badge(text: '${e.number}')),
               if (e.score != null)

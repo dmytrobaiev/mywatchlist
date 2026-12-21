@@ -85,22 +85,32 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
                   ),
                 ),
               Expanded(
-                child: FutureBuilder<Map<int, MetaEpisode>>(
-                  future: _meta,
-                  builder: (context, meta) {
-                    final extras =
-                        EpisodeExtras.of(meta.data ?? const {}, widget.videos, cover: widget.coverUrl);
-                    return ListView.builder(
-                      itemCount: page.episodes.length,
-                      itemBuilder: (_, i) => EpisodeTile(
-                        animeId: widget.animeId,
-                        episode: page.episodes[i],
-                        extras: extras,
-                        episodes: page.episodes,
-                      ),
-                    );
-                  },
-                ),
+                child: Builder(builder: (context) {
+                  final cachedMeta = MetaApi.peekMalEpisodes(widget.animeId);
+                  return FutureBuilder<Map<int, MetaEpisode>>(
+                    future: _meta,
+                    initialData: cachedMeta,
+                    builder: (context, meta) {
+                      final pending =
+                          cachedMeta == null && meta.connectionState != ConnectionState.done;
+                      final extras = EpisodeExtras.of(
+                        meta.data ?? const {},
+                        widget.videos,
+                        cover: widget.coverUrl,
+                        pendingMeta: pending,
+                      );
+                      return ListView.builder(
+                        itemCount: page.episodes.length,
+                        itemBuilder: (_, i) => EpisodeTile(
+                          animeId: widget.animeId,
+                          episode: page.episodes[i],
+                          extras: extras,
+                          episodes: page.episodes,
+                        ),
+                      );
+                    },
+                  );
+                }),
               ),
             ],
           );
@@ -153,7 +163,9 @@ class EpisodeTile extends StatelessWidget {
               fallbackUrl: extras.cover,
               number: e.number,
               width: 96,
-              height: 54)
+              height: 54,
+              loading: extras.pendingMeta,
+            )
           : SizedBox(width: 36, child: number),
       title: Text(extras.hasPictures ? '${e.number}. ${extras.title(e)}' : extras.title(e),
           maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -217,10 +229,17 @@ String episodeDate(BuildContext context, EpisodeEntry e) {
 /// keyed by `'$animeId:$page'` so stepping between episodes in the sheet is instant.
 abstract final class TenraiEpisodesStore {
   static final Map<String, Future<Map<int, AnimeEpisode>>> _pages = {};
+  static final Map<String, Map<int, AnimeEpisode>> _resolved = {};
 
   /// Replaceable in tests to avoid live network calls.
   @visibleForTesting
   static Future<Map<int, AnimeEpisode>> Function(int animeId, int page)? loader;
+
+  /// Synchronously returns the cached page when already loaded this session.
+  static Map<int, AnimeEpisode>? peekPage(int animeId, int episodeNumber) {
+    final page = ((episodeNumber - 1) ~/ 100) + 1;
+    return _resolved['$animeId:$page'];
+  }
 
   static Future<Map<int, AnimeEpisode>> pageOf(int animeId, int episodeNumber) {
     final page = ((episodeNumber - 1) ~/ 100) + 1;
@@ -230,7 +249,11 @@ abstract final class TenraiEpisodesStore {
     final future = _fetchPage(animeId, page);
     _pages[key] = future;
     future.then((map) {
-      if (map.isEmpty) _pages.remove(key);
+      if (map.isEmpty) {
+        _pages.remove(key);
+      } else {
+        _resolved[key] = map;
+      }
     });
     return future;
   }
@@ -249,7 +272,10 @@ abstract final class TenraiEpisodesStore {
   }
 
   @visibleForTesting
-  static void clearCache() => _pages.clear();
+  static void clearCache() {
+    _pages.clear();
+    _resolved.clear();
+  }
 }
 
 /// Redesigned episode detail modal sheet: top close button + prev/next episode
@@ -307,7 +333,8 @@ class _EpisodeSheet extends StatefulWidget {
 class _EpisodeSheetState extends State<_EpisodeSheet> {
   late final List<EpisodeEntry> _episodes;
   late int _index;
-  final Map<int, Future<({AnimeEpisode? tenrai, String? synopsis})>> _details = {};
+  final ScrollController _scrollController = ScrollController();
+  final Map<int, Future<Map<int, AnimeEpisode>>> _pageFutures = {};
 
   EpisodeEntry get _current => _episodes[_index];
 
@@ -325,36 +352,38 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
     }
   }
 
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
   MetaEpisode? _metaFor(EpisodeEntry ep) =>
       widget.extras?.meta[ep.number] ?? (ep.number == widget.episode.number ? widget.meta : null);
 
-  Future<({AnimeEpisode? tenrai, String? synopsis})> _detailFutureFor(EpisodeEntry ep) {
-    return _details.putIfAbsent(ep.number, () => _loadDetail(ep));
+  Future<Map<int, AnimeEpisode>> _pageFutureFor(EpisodeEntry ep) {
+    final page = ((ep.number - 1) ~/ 100) + 1;
+    return _pageFutures.putIfAbsent(
+      page,
+      () => TenraiEpisodesStore.pageOf(widget.animeId, ep.number),
+    );
   }
 
-  Future<({AnimeEpisode? tenrai, String? synopsis})> _loadDetail(EpisodeEntry ep) async {
-    final pageMap = await TenraiEpisodesStore.pageOf(widget.animeId, ep.number);
-    final tenrai = pageMap[ep.number];
+  void _stepEpisode(int delta) {
+    final next = _index + delta;
+    if (next < 0 || next >= _episodes.length) return;
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+    setState(() => _index = next);
+  }
+
+  String? _resolveSynopsis(EpisodeEntry ep, AnimeEpisode? tenrai) {
     final tenraiSynopsis = tenrai?.synopsis?.trim();
-    if (tenraiSynopsis != null && tenraiSynopsis.isNotEmpty) {
-      return (tenrai: tenrai, synopsis: tenraiSynopsis);
-    }
+    if (tenraiSynopsis != null && tenraiSynopsis.isNotEmpty) return tenraiSynopsis;
     final metaOverview = _metaFor(ep)?.overview?.trim();
-    if (metaOverview != null &&
-        metaOverview.isNotEmpty &&
-        !MetaApi.language.startsWith('en')) {
-      return (tenrai: tenrai, synopsis: metaOverview);
-    }
-    String? scraped;
-    try {
-      scraped = await MalEpisodesPage.loadSynopsis(widget.animeId, ep.number);
-    } catch (_) {
-      scraped = null;
-    }
-    final fallback = (scraped?.trim().isNotEmpty == true)
-        ? scraped!.trim()
-        : (metaOverview?.isNotEmpty == true ? metaOverview : null);
-    return (tenrai: tenrai, synopsis: fallback);
+    if (metaOverview != null && metaOverview.isNotEmpty) return metaOverview;
+    return null;
   }
 
   String _formatFullDate(BuildContext context, EpisodeEntry ep, AnimeEpisode? tenrai) {
@@ -380,6 +409,7 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
     final canPrev = _index > 0;
     final canNext = _index < _episodes.length - 1;
     final pillColor = isDark ? scheme.surfaceContainerHigh : scheme.surfaceContainerLowest;
+    final syncPage = TenraiEpisodesStore.peekPage(widget.animeId, ep.number);
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
@@ -437,7 +467,7 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           InkWell(
-                            onTap: canPrev ? () => setState(() => _index--) : null,
+                            onTap: canPrev ? () => _stepEpisode(-1) : null,
                             child: SizedBox(
                               width: 44,
                               height: 40,
@@ -451,7 +481,7 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
                             ),
                           ),
                           InkWell(
-                            onTap: canNext ? () => setState(() => _index++) : null,
+                            onTap: canNext ? () => _stepEpisode(1) : null,
                             child: SizedBox(
                               width: 44,
                               height: 40,
@@ -471,172 +501,203 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
               ),
             ),
             Flexible(
-              child: FutureBuilder<({AnimeEpisode? tenrai, String? synopsis})>(
-                key: ValueKey('ep-detail-${widget.animeId}-${ep.number}'),
-                future: _detailFutureFor(ep),
-                builder: (context, snap) {
-                  final tenrai = snap.data?.tenrai;
-                  final loading = snap.connectionState != ConnectionState.done;
-                  final meta = _metaFor(ep);
-                  final extras = widget.extras ??
-                      EpisodeExtras(meta: {if (meta != null) ep.number: meta});
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: FutureBuilder<Map<int, AnimeEpisode>>(
+                  future: _pageFutureFor(ep),
+                  initialData: syncPage,
+                  builder: (context, snap) {
+                    final pageMap = snap.data ?? syncPage;
+                    final tenrai = pageMap?[ep.number];
+                    final loading =
+                        syncPage == null && snap.connectionState != ConnectionState.done;
+                    final synopsis = _resolveSynopsis(ep, tenrai);
+                    final meta = _metaFor(ep);
+                    final extras = widget.extras ??
+                        EpisodeExtras(meta: {if (meta != null) ep.number: meta});
 
-                  final rawTitle = tenrai?.title?.trim();
-                  final mainTitle = (rawTitle != null && rawTitle.isNotEmpty)
-                      ? rawTitle
-                      : extras.title(ep);
+                    final rawTitle = tenrai?.title?.trim();
+                    final mainTitle = (rawTitle != null && rawTitle.isNotEmpty)
+                        ? rawTitle
+                        : extras.title(ep);
 
-                  final subtitleCandidates = [
-                    tenrai?.titleRomanji?.trim(),
-                    ep.romaji.trim(),
-                    tenrai?.titleJapanese?.trim(),
-                    ep.japanese.trim(),
-                  ];
-                  String? subtitle;
-                  for (final c in subtitleCandidates) {
-                    if (c != null && c.isNotEmpty && c != mainTitle) {
-                      subtitle = c;
-                      break;
+                    final subtitleCandidates = [
+                      tenrai?.titleRomanji?.trim(),
+                      ep.romaji.trim(),
+                      tenrai?.titleJapanese?.trim(),
+                      ep.japanese.trim(),
+                    ];
+                    String? subtitle;
+                    for (final c in subtitleCandidates) {
+                      if (c != null && c.isNotEmpty && c != mainTitle) {
+                        subtitle = c;
+                        break;
+                      }
                     }
-                  }
 
-                  final thumbUrl = tenrai?.imageUrl ??
-                      widget.extras?.thumbnail(ep.number) ??
-                      (ep.number == widget.episode.number ? widget.thumbnail : null);
-                  final fallbackCover = widget.extras?.cover;
+                    // Prefer meta.mywatchlist.goddivor.dev thumbnails over Tenrai.
+                    final thumbUrl = meta?.thumbnail ??
+                        widget.extras?.thumbnail(ep.number) ??
+                        (ep.number == widget.episode.number ? widget.thumbnail : null) ??
+                        tenrai?.imageUrl;
+                    final fallbackCover = widget.extras?.cover;
 
-                  final date = _formatFullDate(context, ep, tenrai);
-                  final durationSec = tenrai?.duration;
-                  final durationMin =
-                      durationSec != null && durationSec > 0 ? (durationSec / 60).round() : null;
-                  final score = tenrai?.score ?? ep.score;
-                  final isFiller = (tenrai?.filler ?? false) || ep.filler;
-                  final isRecap = (tenrai?.recap ?? false) || ep.recap;
+                    final date = _formatFullDate(context, ep, tenrai);
+                    final durationSec = tenrai?.duration;
+                    final durationMin =
+                        durationSec != null && durationSec > 0 ? (durationSec / 60).round() : null;
+                    final score = tenrai?.score ?? ep.score;
+                    final isFiller = (tenrai?.filler ?? false) || ep.filler;
+                    final isRecap = (tenrai?.recap ?? false) || ep.recap;
 
-                  final metaTextStyle = theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 13.5,
-                  );
+                    final metaTextStyle = theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 13.5,
+                    );
 
-                  final metaPieces = <InlineSpan>[
-                    if (date.isNotEmpty) TextSpan(text: date),
-                    if (durationMin != null)
-                      TextSpan(text: S.current.Upv2_Filter_Min_Unit(durationMin)),
-                    if (score != null)
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.star_rounded,
-                              size: 15,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 2),
-                            Text(score.toStringAsFixed(1), style: metaTextStyle),
-                          ],
-                        ),
-                      ),
-                  ];
-
-                  final separatedMeta = <InlineSpan>[];
-                  for (var i = 0; i < metaPieces.length; i++) {
-                    if (i > 0) separatedMeta.add(const TextSpan(text: ' · '));
-                    separatedMeta.add(metaPieces[i]);
-                  }
-
-                  return SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + bottomInset),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (thumbUrl != null || fallbackCover != null) ...[
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: AspectRatio(
-                              aspectRatio: 16 / 9,
-                              child: thumbUrl != null
-                                  ? AppImage(
-                                      url: thumbUrl,
-                                      fit: BoxFit.cover,
-                                      placeholderColor: scheme.surfaceContainerHighest,
-                                    )
-                                  : EpisodePicture(
-                                      url: null,
-                                      fallbackUrl: fallbackCover,
-                                      number: ep.number,
-                                      width: double.infinity,
-                                      height: double.infinity,
-                                    ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-                        Text(
-                          '${ep.number}. $mainTitle',
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 20,
-                            height: 1.25,
-                          ),
-                        ),
-                        if (subtitle != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            subtitle,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                              fontSize: 15,
-                              height: 1.3,
-                            ),
-                          ),
-                        ],
-                        if (separatedMeta.isNotEmpty || isFiller || isRecap) ...[
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
+                    final metaPieces = <InlineSpan>[
+                      if (date.isNotEmpty) TextSpan(text: date),
+                      if (durationMin != null)
+                        TextSpan(text: S.current.Upv2_Filter_Min_Unit(durationMin)),
+                      if (score != null)
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (separatedMeta.isNotEmpty)
-                                Text.rich(
-                                  TextSpan(style: metaTextStyle, children: separatedMeta),
-                                ),
-                              if (isFiller) _Tag(s.Ep_Filler, colors.warning),
-                              if (isRecap) _Tag(s.Ep_Recap, colors.warning),
+                              Icon(
+                                Icons.star_rounded,
+                                size: 15,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(score.toStringAsFixed(1), style: metaTextStyle),
                             ],
                           ),
-                        ],
-                        const SizedBox(height: 18),
-                        Text(
-                          s.Ep_Synopsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 15.5,
+                        ),
+                    ];
+
+                    final separatedMeta = <InlineSpan>[];
+                    for (var i = 0; i < metaPieces.length; i++) {
+                      if (i > 0) separatedMeta.add(const TextSpan(text: ' · '));
+                      separatedMeta.add(metaPieces[i]);
+                    }
+
+                    return SingleChildScrollView(
+                      controller: _scrollController,
+                      padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + bottomInset),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        switchInCurve: Curves.easeOut,
+                        switchOutCurve: Curves.easeIn,
+                        layoutBuilder: (currentChild, previousChildren) => Stack(
+                          alignment: Alignment.topLeft,
+                          children: [
+                            ...previousChildren,
+                            if (currentChild != null) currentChild,
+                          ],
+                        ),
+                        child: KeyedSubtree(
+                          key: ValueKey('ep-body-${ep.number}'),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (thumbUrl != null || fallbackCover != null) ...[
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: AspectRatio(
+                                    aspectRatio: 16 / 9,
+                                    child: thumbUrl != null
+                                        ? AppImage(
+                                            url: thumbUrl,
+                                            fit: BoxFit.cover,
+                                            placeholderColor: scheme.surfaceContainerHighest,
+                                          )
+                                        : EpisodePicture(
+                                            url: null,
+                                            fallbackUrl: fallbackCover,
+                                            number: ep.number,
+                                            width: double.infinity,
+                                            height: double.infinity,
+                                          ),
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                              ],
+                              Text(
+                                '${ep.number}. $mainTitle',
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 20,
+                                  height: 1.25,
+                                ),
+                              ),
+                              if (subtitle != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  subtitle,
+                                  style: theme.textTheme.bodyLarge?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    fontSize: 15,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ],
+                              if (separatedMeta.isNotEmpty || isFiller || isRecap) ...[
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (separatedMeta.isNotEmpty)
+                                      Text.rich(
+                                        TextSpan(style: metaTextStyle, children: separatedMeta),
+                                      ),
+                                    if (isFiller) _Tag(s.Ep_Filler, colors.warning),
+                                    if (isRecap) _Tag(s.Ep_Recap, colors.warning),
+                                  ],
+                                ),
+                              ],
+                              const SizedBox(height: 18),
+                              Text(
+                                s.Ep_Synopsis,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                  fontSize: 15.5,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(minHeight: 88),
+                                child: loading && synopsis == null
+                                    ? Align(
+                                        alignment: Alignment.topLeft,
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(999),
+                                          child: const LinearProgressIndicator(minHeight: 3),
+                                        ),
+                                      )
+                                    : Text(
+                                        synopsis ?? s.Ep_No_Synopsis,
+                                        style: theme.textTheme.bodyMedium?.copyWith(
+                                          fontSize: 14.5,
+                                          height: 1.48,
+                                          color: synopsis == null
+                                              ? scheme.onSurfaceVariant
+                                              : scheme.onSurface.withValues(alpha: 0.92),
+                                        ),
+                                      ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        if (loading)
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(999),
-                            child: const LinearProgressIndicator(minHeight: 3),
-                          )
-                        else
-                          Text(
-                            snap.data?.synopsis ?? s.Ep_No_Synopsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontSize: 14.5,
-                              height: 1.48,
-                              color: snap.data?.synopsis == null
-                                  ? scheme.onSurfaceVariant
-                                  : scheme.onSurface.withValues(alpha: 0.92),
-                            ),
-                          ),
-                      ],
-                    ),
-                  );
-                },
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ],
