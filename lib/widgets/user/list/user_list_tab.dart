@@ -298,11 +298,11 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
         ),
       );
     }
-    final pickable = c.status == ListEntryStatus.planned
+    final pickableEntries = c.status == ListEntryStatus.planned
         ? pickablePlanEntries(entries)
         : const <ListEntryView>[];
     final showPicker = c.status == ListEntryStatus.planned &&
-        pickable.isNotEmpty &&
+        pickableEntries.isNotEmpty &&
         !(selection?.active ?? false);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return LockedRefreshIndicator(
@@ -316,11 +316,11 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
           if (showPicker)
             SliverToBoxAdapter(
               child: PlanToWatchBanner(
-                entries: pickable,
+                entries: pickableEntries,
                 isAnime: c.category == 'anime',
                 onTap: () => showPickForMeSheet(
                   context,
-                  entries: pickable,
+                  entries: pickableEntries,
                   isAnime: c.category == 'anime',
                   onOpen: widget.actions.onOpen,
                 ),
