@@ -135,7 +135,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
                             children: [
                               Icon(Icons.flag_outlined, size: 19),
                               SizedBox(width: 10),
-                              Text('Report'),
+                              Flexible(child: Text('Report', overflow: TextOverflow.ellipsis)),
                             ],
                           ),
                         ),
@@ -146,7 +146,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
                             children: [
                               Icon(Icons.block_rounded, size: 19),
                               SizedBox(width: 10),
-                              Text('Block'),
+                              Flexible(child: Text('Block', overflow: TextOverflow.ellipsis)),
                             ],
                           ),
                         ),
@@ -157,7 +157,12 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
                             children: [
                               const Icon(Icons.share_outlined, size: 19),
                               const SizedBox(width: 10),
-                              Text(S.current.Social_Review_Share),
+                              Flexible(
+                                child: Text(
+                                  S.current.Social_Review_Share,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                             ],
                           ),
                         ),

@@ -176,18 +176,29 @@ class ReviewUserLockup extends StatelessWidget {
                   ],
                 ],
               ),
-              if (flags.recommendation != null) ...[
+              if (flags.recommendation != null || flags.isSpoiler) ...[
                 const SizedBox(height: 2),
-                Text(
-                  flags.recommendation!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: large ? 12.5 : 12,
-                    fontWeight: FontWeight.w500,
-                    color: recommendationColor(context, flags.recommendation!),
-                    height: 1.2,
-                  ),
+                Row(
+                  children: [
+                    if (flags.recommendation != null)
+                      Flexible(
+                        child: Text(
+                          flags.recommendation!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: large ? 12.5 : 12,
+                            fontWeight: FontWeight.w500,
+                            color: recommendationColor(context, flags.recommendation!),
+                            height: 1.2,
+                          ),
+                        ),
+                      ),
+                    if (flags.isSpoiler) ...[
+                      if (flags.recommendation != null) const SizedBox(width: 6),
+                      ReviewTag(text: S.current.Social_Review_Spoiler, color: scheme.error),
+                    ],
+                  ],
                 ),
               ],
             ],
@@ -197,10 +208,6 @@ class ReviewUserLockup extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (flags.isSpoiler) ...[
-              ReviewTag(text: S.current.Social_Review_Spoiler, color: scheme.error),
-              const SizedBox(width: 5),
-            ],
             if (flags.isPreliminary) ...[
               Semantics(
                 label: S.current.Social_Review_Preliminary,
