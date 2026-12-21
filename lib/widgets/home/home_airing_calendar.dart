@@ -226,6 +226,7 @@ class _DaySlot extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final todayColor = theme.brightness == Brightness.dark ? Colors.white : Colors.black;
     final radius = BorderRadius.circular(10);
     final primary = entries.isEmpty ? null : entries.first;
     final extraCount = entries.length > 1 ? entries.length - 1 : 0;
@@ -247,8 +248,10 @@ class _DaySlot extends StatelessWidget {
               overflow: TextOverflow.clip,
               style: theme.textTheme.labelSmall?.copyWith(
                 fontSize: 11.5,
-                fontWeight: FontWeight.w500,
-                color: isToday ? scheme.primary : scheme.onSurfaceVariant,
+                fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+                color: isToday
+                    ? todayColor
+                    : scheme.onSurfaceVariant.withValues(alpha: 0.56),
                 letterSpacing: 0.3,
               ),
             ),
@@ -268,7 +271,7 @@ class _DaySlot extends StatelessWidget {
                       ? CustomPaint(
                           painter: _DashedRRectPainter(
                             color: isToday
-                                ? scheme.primary.withValues(alpha: 0.75)
+                                ? todayColor.withValues(alpha: 0.85)
                                 : scheme.outlineVariant.withValues(alpha: 0.65),
                             radius: 10,
                           ),
@@ -282,7 +285,7 @@ class _DaySlot extends StatelessWidget {
                               decoration: BoxDecoration(
                                 borderRadius: radius,
                                 border: isToday
-                                    ? Border.all(color: scheme.primary, width: 2)
+                                    ? Border.all(color: todayColor, width: 2)
                                     : null,
                               ),
                               child: ClipRRect(
@@ -299,28 +302,36 @@ class _DaySlot extends StatelessWidget {
                               PositionedDirectional(
                                 bottom: -2,
                                 end: -2,
-                                child: DecoratedBox(
+                                child: Container(
+                                  width: extraCount < 10 ? 20 : null,
+                                  height: 20,
+                                  constraints: extraCount < 10
+                                      ? null
+                                      : const BoxConstraints(minWidth: 20),
+                                  padding: extraCount < 10
+                                      ? EdgeInsets.zero
+                                      : const EdgeInsets.symmetric(horizontal: 5),
+                                  alignment: Alignment.center,
                                   decoration: BoxDecoration(
                                     color: const Color(0xE6141414),
-                                    borderRadius: BorderRadius.circular(999),
+                                    shape: extraCount < 10
+                                        ? BoxShape.circle
+                                        : BoxShape.rectangle,
+                                    borderRadius: extraCount < 10
+                                        ? null
+                                        : BorderRadius.circular(999),
                                     border: Border.all(
                                       color: scheme.surface,
                                       width: 1.2,
                                     ),
                                   ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 5.5,
-                                      vertical: 2,
-                                    ),
-                                    child: Text(
-                                      '+$extraCount',
-                                      style: theme.textTheme.labelSmall?.copyWith(
-                                        fontSize: 10,
-                                        height: 1.1,
-                                        fontWeight: FontWeight.w500,
-                                        color: Colors.white,
-                                      ),
+                                  child: Text(
+                                    '+$extraCount',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      fontSize: 9.5,
+                                      height: 1.0,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
                                     ),
                                   ),
                                 ),

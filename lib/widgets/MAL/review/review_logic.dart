@@ -35,7 +35,6 @@ const Map<String, int> malReviewTagIds = {
   'Well-written': 4,
   'Informative': 5,
   'Funny': 6,
-  'Creative': 7,
 };
 
 /// Every server-supported MAL review tag/flag shown in the filter bar.
@@ -46,7 +45,6 @@ const List<String> malReviewAllTags = [
   'Well-written',
   'Informative',
   'Funny',
-  'Creative',
   'Preliminary',
   'Spoiler',
 ];

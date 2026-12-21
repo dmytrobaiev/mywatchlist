@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType;
+import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType, DisplayType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/user_profile/sections/profile_tab.dart';
 import 'package:mywatchlist/services/api/MAL/user_anime_statistics.dart' show ListStats;
@@ -339,16 +339,6 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
                     onChanged: (v) => setState(() => _compare = v),
                   ),
                 IconButton(
-                  tooltip: s.UserList_Sort,
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                  icon: Icon(settings.direction == SortDirection.ascending
-                      ? Icons.arrow_upward_rounded
-                      : Icons.sort_rounded),
-                  onPressed: () => _openSheet(ListSortFilterTab.sort),
-                ),
-                IconButton(
                   tooltip: s.UserList_Filter,
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
@@ -363,14 +353,26 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
                   ),
                 ),
                 IconButton(
-                  tooltip: s.UserList_Display,
+                  tooltip: settings.display.isGrid
+                      ? s.UserList_Layout_List
+                      : s.UserList_Layout_Grid,
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                  onPressed: () => _openSheet(ListSortFilterTab.display),
+                  onPressed: () {
+                    final nextType = settings.display.isGrid
+                        ? DisplayType.list_vert
+                        : DisplayType.grid;
+                    _apply(
+                      _category,
+                      settings.copyWith(
+                        display: settings.display.copyWith(type: nextType).normalized(),
+                      ),
+                    );
+                  },
                   icon: Icon(settings.display.isGrid
-                      ? Icons.grid_view_rounded
-                      : Icons.view_agenda_outlined),
+                      ? Icons.view_agenda_outlined
+                      : Icons.grid_view_outlined),
                 ),
               ],
             ),
@@ -481,7 +483,6 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
             actions: _actions,
             style: style,
             now: now,
-            mark: mark(entries[i], dense: true),
           )),
         ),
       );

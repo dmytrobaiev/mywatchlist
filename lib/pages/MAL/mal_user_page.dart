@@ -28,15 +28,20 @@ class _MalUserPageState extends State<MalUserPage> {
       AccountManagerSingleton().selectedAcc == AccountType.myanimelist &&
       UserMalV2.instance.status == AuthStatus.AUTHENTICATED;
 
-  Widget _title(BuildContext context, Widget categorySwitch) => AppBarHome(
+  Widget _title(
+    BuildContext context,
+    Widget categorySwitch, [
+    List<Widget> actions = const [],
+  ]) =>
+      AppBarHome(
         titleWidget: categorySwitch,
         showAvatar: false,
         showSearch: false,
         showBookmarks: false,
-        // Calendar, bell, then settings (Settings is always right-most).
-        showCalendar: true,
-        showSettings: true,
-        settingsBeforeNotifications: false,
+        showCalendar: false,
+        showNotifications: false,
+        showSettings: false,
+        trailingActions: actions,
       );
 
   @override
@@ -50,6 +55,7 @@ class _MalUserPageState extends State<MalUserPage> {
                 session: ListSession.instance,
                 adapter: _adapter,
                 titleBuilder: _title,
+                headerBuilder: _title,
               )
             : _SignInPrompt(title: _title(context, const SizedBox.shrink())),
       ),

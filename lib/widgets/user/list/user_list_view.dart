@@ -35,6 +35,8 @@ const double _timeLineHeight = 24;
 class UserListView extends StatefulWidget {
   final UserListAdapter adapter;
   final Widget Function(BuildContext context, Widget categorySwitch) titleBuilder;
+  final Widget Function(BuildContext context, Widget categorySwitch, List<Widget> actions)?
+      headerBuilder;
   final ListViewStore store;
   final ListStatusCache? cache;
 
@@ -58,6 +60,7 @@ class UserListView extends StatefulWidget {
     super.key,
     required this.adapter,
     required this.titleBuilder,
+    this.headerBuilder,
     this.store = const ListViewStore(),
     this.cache,
     this.session,
@@ -649,7 +652,13 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
                             height: kToolbarHeight + 8,
                             child: Align(
                               alignment: AlignmentDirectional.centerStart,
-                              child: widget.titleBuilder(context, _categorySwitch()),
+                              child: widget.headerBuilder != null
+                                  ? widget.headerBuilder!(
+                                      context,
+                                      _categorySwitch(),
+                                      _ready ? _headerActions(theme) : const [],
+                                    )
+                                  : widget.titleBuilder(context, _categorySwitch()),
                             ),
                           ),
                         ),
@@ -820,9 +829,37 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     return counts[status];
   }
 
+  List<Widget> _headerActions(ThemeData theme) => [
+        if (_canSelect) _selectTitlesButton(theme),
+        _filtersButton(theme),
+      ];
+
+  Widget _selectTitlesButton(ThemeData theme) => ListenableBuilder(
+        listenable: _selection,
+        builder: (context, _) => IconButton(
+          tooltip: S.current.Bulk_Select,
+          isSelected: _selection.active,
+          icon: const Icon(Icons.checklist_rounded),
+          selectedIcon: Icon(Icons.checklist_rounded, color: theme.colorScheme.primary),
+          onPressed: () => _selection.active ? _selection.stop() : _selection.start(),
+        ),
+      );
+
+  Widget _filtersButton(ThemeData theme) {
+    final filterCount = activeListFilter(_current.filter).activeCount;
+    return IconButton(
+      tooltip: S.current.UserList_Filter,
+      onPressed: () => _openSheet(ListSortFilterTab.filter),
+      icon: Badge(
+        isLabelVisible: filterCount > 0,
+        label: Text('$filterCount'),
+        child: Icon(filterCount > 0 ? Icons.filter_alt_rounded : Icons.filter_alt_outlined),
+      ),
+    );
+  }
+
   Widget _toolbar(ThemeData theme) {
-    final settings = _current;
-    final filterCount = activeListFilter(settings.filter).activeCount;
+    final showInlineActions = widget.headerBuilder == null;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
@@ -852,26 +889,8 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
                   : const SizedBox.shrink(key: ValueKey('idle')),
             ),
           ),
-          if (_canSelect)
-            ListenableBuilder(
-              listenable: _selection,
-              builder: (context, _) => IconButton(
-                tooltip: S.current.Bulk_Select,
-                isSelected: _selection.active,
-                icon: const Icon(Icons.checklist_rounded),
-                selectedIcon: Icon(Icons.checklist_rounded, color: theme.colorScheme.primary),
-                onPressed: () => _selection.active ? _selection.stop() : _selection.start(),
-              ),
-            ),
-          IconButton(
-            tooltip: S.current.UserList_Filter,
-            onPressed: () => _openSheet(ListSortFilterTab.filter),
-            icon: Badge(
-              isLabelVisible: filterCount > 0,
-              label: Text('$filterCount'),
-              child: Icon(filterCount > 0 ? Icons.filter_alt_rounded : Icons.filter_alt_outlined),
-            ),
-          ),
+          if (showInlineActions && _canSelect) _selectTitlesButton(theme),
+          if (showInlineActions) _filtersButton(theme),
         ],
       ),
     );

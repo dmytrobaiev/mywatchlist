@@ -763,15 +763,17 @@ class EntryGridCard extends StatelessWidget {
                 start: 0,
                 end: 0,
                 bottom: 0,
-                height: 36,
+                height: 44,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
+                      stops: const [0.0, 0.45, 1.0],
                       colors: [
                         Colors.black.withValues(alpha: 0.0),
-                        Colors.black.withValues(alpha: 0.34),
+                        Colors.black.withValues(alpha: 0.22),
+                        Colors.black.withValues(alpha: 0.56),
                       ],
                     ),
                   ),
@@ -814,9 +816,14 @@ class EntryGridCard extends StatelessWidget {
                                   color: tokens.onImageScrim,
                                   shadows: const [
                                     Shadow(
+                                      offset: Offset(0, 1),
+                                      blurRadius: 3.5,
+                                      color: Color(0xB3000000),
+                                    ),
+                                    Shadow(
                                       offset: Offset(0, 0.5),
                                       blurRadius: 1.5,
-                                      color: Color(0x38000000),
+                                      color: Color(0x80000000),
                                     ),
                                   ],
                                 ),

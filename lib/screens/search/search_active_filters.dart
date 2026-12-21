@@ -65,7 +65,14 @@ class _ActiveFilters extends StatelessWidget {
       if (text != null && text.isNotEmpty) out.add((keys ?? [key], text));
     }
 
-    add(FilterKey.type, option(manga ? SearchOptions.mangaTypes() : SearchOptions.animeTypes(), f.text(FilterKey.type)));
+    final typeOptions = manga ? SearchOptions.mangaTypes() : SearchOptions.animeTypes();
+    final selectedTypes = f.types;
+    if (selectedTypes.isNotEmpty) {
+      final typeLabels = [
+        for (final t in selectedTypes) option(typeOptions, t) ?? t,
+      ];
+      add(FilterKey.type, typeLabels.join(', '));
+    }
     add(FilterKey.status,
         option(manga ? SearchOptions.mangaStatuses() : SearchOptions.animeStatuses(), f.text(FilterKey.status)));
     add(FilterKey.rating, option(SearchOptions.ratings(), f.text(FilterKey.rating)));

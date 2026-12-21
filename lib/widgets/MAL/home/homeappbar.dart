@@ -44,6 +44,7 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onCalendarTap;
   final VoidCallback? onSettingsTap;
   final MalWebSession? malSession;
+  final List<Widget> trailingActions;
 
   const AppBarHome({
     super.key,
@@ -65,6 +66,7 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
     this.onCalendarTap,
     this.onSettingsTap,
     this.malSession,
+    this.trailingActions = const [],
   });
 
   @override
@@ -120,7 +122,8 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
         showCalendar ||
         showMessages ||
         showSettings ||
-        showNotifications)) {
+        showNotifications ||
+        trailingActions.isNotEmpty)) {
       return const SizedBox.shrink();
     }
     final s = S.current;
@@ -170,6 +173,7 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
             },
           ),
         if (showSettings && !settingsBeforeNotifications) settings,
+        ...trailingActions,
       ],
     );
   }

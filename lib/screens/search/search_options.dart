@@ -35,7 +35,7 @@ abstract final class SearchOptions {
 
   static List<SelectOption<String>> categories() => [
         for (final category in SearchCategory.values)
-          SelectOption(category, categoryLabel(category)),
+          if (category != SearchCategory.all) SelectOption(category, categoryLabel(category)),
       ];
 
   static List<SelectOption<String>> animeTypes() => [

@@ -24,7 +24,7 @@ typedef TenraiReviewsLoader = Future<AnimeReviewsResponse> Function({
 /// with native server-side sort, sentiment, preliminary, spoiler filters, and
 /// `last_visible_page`), falling back to MyAnimeList's review pages
 /// ([JikanFallbacks.reviewsQuery]) and `jikan-edge`. Queries using MAL-only
-/// reaction tags (`Well-written`, `Informative`, `Funny`, `Creative`) or
+/// reaction tags (`Well-written`, `Informative`, `Funny`) or
 /// multiple sentiments route to MAL HTML first so filters remain exact.
 class ReviewsFeed extends ChangeNotifier {
   final int id;
@@ -201,7 +201,7 @@ class ReviewsFeed extends ChangeNotifier {
         case 'Spoiler':
           spoilers = TenraiTriState.yes;
         default:
-          // Reaction-tag filters (Well-written, Informative, Funny, Creative)
+          // Reaction-tag filters (Well-written, Informative, Funny)
           // are server-filtered by MAL HTML only.
           return null;
       }

@@ -1381,6 +1381,11 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         InkWell(
+          splashFactory: facet.picker ? NoSplash.splashFactory : null,
+          splashColor: facet.picker ? Colors.transparent : null,
+          highlightColor: facet.picker ? Colors.transparent : null,
+          hoverColor: facet.picker ? Colors.transparent : null,
+          focusColor: facet.picker ? Colors.transparent : null,
           onTap: () {
             if (facet.picker) {
               _openView(_FacetView(facet));
@@ -1762,6 +1767,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                       label: o.label,
                       included: _filter.includedOf(facet.key).contains(o.value),
                       excluded: _filter.excludedOf(facet.key).contains(o.value),
+                      showPressHighlight: false,
                       onTap: () => setState(() {
                         _filter = _filter.toggle(
                           facet.key,
@@ -1783,6 +1789,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                     label: o.label,
                     included: _filter.includedOf(facet.key).contains(o.value),
                     excluded: _filter.excludedOf(facet.key).contains(o.value),
+                    showPressHighlight: false,
                     onTap: () => setState(() {
                       _filter = _filter.toggle(
                         facet.key,
@@ -1964,6 +1971,7 @@ class FilterSheetPillChip extends StatelessWidget {
   final String label;
   final bool included;
   final bool excluded;
+  final bool showPressHighlight;
   final VoidCallback onTap;
 
   const FilterSheetPillChip({
@@ -1971,6 +1979,7 @@ class FilterSheetPillChip extends StatelessWidget {
     required this.label,
     required this.included,
     required this.excluded,
+    this.showPressHighlight = true,
     required this.onTap,
   });
 
@@ -2004,6 +2013,11 @@ class FilterSheetPillChip extends StatelessWidget {
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
+          splashFactory: showPressHighlight ? null : NoSplash.splashFactory,
+          splashColor: showPressHighlight ? null : Colors.transparent,
+          highlightColor: showPressHighlight ? null : Colors.transparent,
+          hoverColor: showPressHighlight ? null : Colors.transparent,
+          focusColor: showPressHighlight ? null : Colors.transparent,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
