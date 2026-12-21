@@ -97,7 +97,9 @@ void main() {
         required category,
         required page,
         required sort,
-        sentiment,
+        sentiments,
+        reactions,
+        orderBy,
         preliminary,
         spoilers,
       }) async =>
@@ -120,7 +122,9 @@ void main() {
         required category,
         required page,
         required sort,
-        sentiment,
+        sentiments,
+        reactions,
+        orderBy,
         preliminary,
         spoilers,
       }) async =>
@@ -142,7 +146,9 @@ void main() {
         required category,
         required page,
         required sort,
-        sentiment,
+        sentiments,
+        reactions,
+        orderBy,
         preliminary,
         spoilers,
       }) async =>

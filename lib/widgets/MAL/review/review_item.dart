@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart' show RoundAvatar;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_reactions.dart';
 import 'package:mywatchlist/widgets/MAL/review/user_link.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart' show RoundAvatar;
 import 'package:mywatchlist/widgets/common/score_reveal.dart';
 
-/// The star and the score of a review (DailyAL: plain text beside the star). A hidden score
-/// (preference) is replaced by an eye that reveals it on tap.
+/// The star and the score of a review (used by profile review/update lists).
+/// A hidden score (preference) is replaced by an eye that reveals it on tap.
 class ReviewScoreBadge extends StatelessWidget {
   final int? score;
   final double size;
@@ -29,11 +29,213 @@ class ReviewScoreBadge extends StatelessWidget {
             style: TextStyle(
               fontSize: size,
               fontWeight: FontWeight.bold,
-              color: value > 0 ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant,
+              color: value > 0
+                  ? Theme.of(context).colorScheme.onSurface
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Parsed tag metadata extracted from [AnimeReview].
+({String? recommendation, bool isPreliminary, bool isSpoiler}) parseReviewFlags(
+    AnimeReview review) {
+  String? recommendation;
+  var hasPrelimTag = false;
+  var hasSpoilerTag = false;
+  for (final raw in review.tags ?? const <String>[]) {
+    final trimmed = raw.trim();
+    final lower = trimmed.toLowerCase();
+    if (lower.startsWith('preliminary')) {
+      hasPrelimTag = true;
+    } else if (lower.startsWith('spoiler')) {
+      hasSpoilerTag = true;
+    } else if (lower == 'recommended' ||
+        lower == 'mixed feelings' ||
+        lower == 'not recommended') {
+      recommendation ??= trimmed;
+    }
+  }
+  return (
+    recommendation: recommendation,
+    isPreliminary: review.isPreliminary == true || hasPrelimTag,
+    isSpoiler: review.isSpoiler == true || hasSpoilerTag,
+  );
+}
+
+Color recommendationColor(BuildContext context, String recommendation) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  return switch (recommendation.toLowerCase()) {
+    'recommended' => isDark ? const Color(0xFF56C98C) : const Color(0xFF238654),
+    'mixed feelings' => isDark ? const Color(0xFFF0B94A) : const Color(0xFFB87B14),
+    'not recommended' => isDark ? const Color(0xFFF07280) : const Color(0xFFC43B4B),
+    _ => Theme.of(context).colorScheme.onSurfaceVariant,
+  };
+}
+
+/// Kasagi-style reviewer header lockup used by both [ReviewItem] and
+/// [ReviewDetailPage]:
+/// - Left: avatar + stacked Line 1 (`username` + `★ score`) & Line 2 (`Recommended` text)
+/// - Right: `EP X` / `Preliminary` pill, optional `Spoiler` badge, and relative time (`1mo`)
+class ReviewUserLockup extends StatelessWidget {
+  final AnimeReview review;
+  final String category;
+  final double avatarSize;
+  final bool large;
+
+  const ReviewUserLockup({
+    super.key,
+    required this.review,
+    this.category = 'anime',
+    this.avatarSize = 38,
+    this.large = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final username = review.user?.username;
+    final name =
+        (username == null || username.isEmpty) ? S.current.Social_Review_Anonymous : username;
+    final linkable = isLinkableUser(username);
+    final flags = parseReviewFlags(review);
+    final relTime = formatReviewRelativeTime(review.date);
+    final score = review.score ?? 0;
+    final progress = review.episodesWatched;
+    final prelimLabel = (progress != null && progress > 0)
+        ? (category == 'manga' ? 'CH $progress' : 'EP $progress')
+        : S.current.Social_Review_Preliminary;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Semantics(
+          button: linkable,
+          label: linkable ? S.current.Social_Open_Profile(name) : name,
+          excludeSemantics: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: linkable ? () => openMalUser(context, username) : null,
+            child: RoundAvatar(url: review.user?.images?.jpg?.imageUrl, size: avatarSize),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: linkable ? () => openMalUser(context, username) : null,
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontSize: large ? 15 : 14,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (score > 0) ...[
+                    const SizedBox(width: 6),
+                    ScoreReveal(
+                      iconSize: large ? 14 : 13,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.star_rounded,
+                            size: large ? 15 : 14,
+                            color: const Color(0xFFF5B400),
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            '$score',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontSize: large ? 13.5 : 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurface,
+                              height: 1.15,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              if (flags.recommendation != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  flags.recommendation!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: large ? 12.5 : 12,
+                    fontWeight: FontWeight.w500,
+                    color: recommendationColor(context, flags.recommendation!),
+                    height: 1.2,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (flags.isSpoiler) ...[
+              ReviewTag(text: S.current.Social_Review_Spoiler, color: scheme.error),
+              const SizedBox(width: 5),
+            ],
+            if (flags.isPreliminary) ...[
+              Semantics(
+                label: S.current.Social_Review_Preliminary,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    child: Text(
+                      prelimLabel,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurfaceVariant,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            if (relTime.isNotEmpty)
+              Text(
+                relTime,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 12,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -50,58 +252,18 @@ class ReviewTag extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(large ? 6 : 4),
-        border: large ? Border.all(color: color.withValues(alpha: 0.3)) : null,
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: large ? 8 : 6, vertical: large ? 3 : 2),
+        padding: EdgeInsets.symmetric(horizontal: large ? 8 : 7, vertical: large ? 3 : 2.5),
         child: Text(
           text,
-          style: TextStyle(fontSize: large ? 11 : 10, color: color, fontWeight: FontWeight.w500),
-        ),
-      ),
-    );
-  }
-}
-
-/// Avatar and name of a reviewer; a tap opens the quick user sheet.
-class ReviewerChip extends StatelessWidget {
-  final AnimeReview review;
-  final double avatarSize;
-  final double nameWidth;
-
-  const ReviewerChip({super.key, required this.review, this.avatarSize = 42, this.nameWidth = 64});
-
-  @override
-  Widget build(BuildContext context) {
-    final username = review.user?.username;
-    final name = (username == null || username.isEmpty) ? S.current.Social_Review_Anonymous : username;
-    final linkable = isLinkableUser(username);
-    return Semantics(
-      button: linkable,
-      label: linkable ? S.current.Social_Open_Profile(name) : name,
-      excludeSemantics: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: linkable ? () => openMalUser(context, username) : null,
-        child: Padding(
-          padding: const EdgeInsets.all(2),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              RoundAvatar(url: review.user?.images?.jpg?.imageUrl, size: avatarSize),
-              const SizedBox(height: 4),
-              SizedBox(
-                width: nameWidth,
-                child: Text(
-                  name,
-                  style: Theme.of(context).textTheme.labelSmall,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
+          style: TextStyle(
+            fontSize: large ? 11.5 : 10.5,
+            color: color,
+            fontWeight: FontWeight.w600,
+            height: 1.1,
           ),
         ),
       ),
@@ -109,151 +271,171 @@ class ReviewerChip extends StatelessWidget {
   }
 }
 
-/// One review card, laid out like DailyAL's: score (star) and tags on the
-/// left, the reviewer (round picture, name) on the right, the start of the
-/// text, the reactions in one row, then "Show more…" and the date. A tap on
-/// the card or on "Show more…" opens the full review; a tap on the reviewer
-/// opens their profile. The parent gives the size (320 dp wide in the detail
-/// row, the whole width in the "view all" list).
-class ReviewItem extends StatelessWidget {
+/// Compact emoji reaction cluster (`👍 😂 🤔 5`) used on the card footer and
+/// sheet header.
+class ReviewEmojiSummary extends StatelessWidget {
+  final Reactions? reactions;
+  final bool showPill;
+  final bool useColon;
+
+  const ReviewEmojiSummary({
+    super.key,
+    required this.reactions,
+    this.showPill = false,
+    this.useColon = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final total = totalReactionsCount(reactions);
+    if (total <= 0) return const SizedBox.shrink();
+    final top = sortedReactions(reactions).take(3).toList();
+    final emojis = top.isEmpty ? '👍' : top.map((e) => e.$1.emoji).join(' ');
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final label = useColon ? '$emojis: $total' : '$emojis $total';
+
+    final content = Text(
+      label,
+      maxLines: 1,
+      style: theme.textTheme.labelMedium?.copyWith(
+        fontSize: showPill ? 13 : 12,
+        fontWeight: FontWeight.w500,
+        color: scheme.onSurfaceVariant,
+      ),
+    );
+    if (!showPill) return content;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        child: content,
+      ),
+    );
+  }
+}
+
+/// Compact review card combining Kasagi's header lockup (avatar, username +
+/// `★ score`, recommendation, `EP X` / `Preliminary` pill, relative time) with
+/// Niro's ellipsis body, bottom-left "Read more", and bottom-right emoji total.
+class ReviewItem extends StatefulWidget {
   final AnimeReview review;
   final VoidCallback onTap;
+  final String category;
 
-  const ReviewItem({super.key, required this.review, required this.onTap});
+  const ReviewItem({
+    super.key,
+    required this.review,
+    required this.onTap,
+    this.category = 'anime',
+  });
+
+  @override
+  State<ReviewItem> createState() => _ReviewItemState();
+}
+
+class _ReviewItemState extends State<ReviewItem> {
+  bool _spoilerRevealed = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final locale = Localizations.localeOf(context).toString();
-    final date = formatReviewDate(review.date, locale);
-    final rawTags = review.tags ?? const <String>[];
-    String? preliminaryTag;
-    var hasSpoilerTag = false;
-    final tags = <String>[];
-    for (final raw in rawTags) {
-      final trimmed = raw.trim();
-      final lower = trimmed.toLowerCase();
-      if (lower.startsWith('preliminary')) {
-        preliminaryTag ??= trimmed;
-      } else if (lower.startsWith('spoiler')) {
-        hasSpoilerTag = true;
-      } else if (trimmed.isNotEmpty) {
-        tags.add(trimmed);
-      }
-    }
-    final isPreliminary = review.isPreliminary == true || preliminaryTag != null;
-    final isSpoiler = review.isSpoiler == true || hasSpoilerTag;
-    final preliminaryText = (preliminaryTag != null && preliminaryTag.toLowerCase() != 'preliminary')
-        ? preliminaryTag
-        : S.current.Social_Review_Preliminary;
-    final reactions = sortedReactions(review.reactions);
-    final faded = scheme.onSurfaceVariant;
+    final flags = parseReviewFlags(widget.review);
+    final hideSpoiler = flags.isSpoiler && !_spoilerRevealed;
+    final bodyStyle = theme.textTheme.bodyMedium?.copyWith(
+      fontSize: 13.5,
+      height: 1.45,
+      color: scheme.onSurface.withValues(alpha: 0.92),
+    );
+    final lineHeight = (bodyStyle?.fontSize ?? 13.5) * (bodyStyle?.height ?? 1.45);
 
     return Card(
       margin: const EdgeInsetsDirectional.only(end: 10, bottom: 4, top: 4),
       elevation: 0,
       color: scheme.surfaceContainerLow,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(15, 10, 15, 0),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ReviewScoreBadge(score: review.score),
-                        const SizedBox(height: 10),
-                        for (final tag in tags.take(3))
-                          Text(
-                            tag,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(color: faded),
+        onTap: widget.onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 13, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ReviewUserLockup(review: widget.review, category: widget.category),
+              const SizedBox(height: 11),
+              Expanded(
+                child: hideSpoiler
+                    ? GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _spoilerRevealed = true),
+                        child: Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                        if (isPreliminary || isSpoiler) ...[
-                          const SizedBox(height: 4),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              if (isPreliminary)
-                                ReviewTag(text: preliminaryText, color: scheme.primary),
-                              if (isSpoiler)
-                                ReviewTag(text: S.current.Social_Review_Spoiler, color: scheme.error),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  ReviewerChip(review: review, avatarSize: 40),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(15, 0, 15, 0),
-                child: Text(
-                  review.review?.trim() ?? '',
-                  overflow: TextOverflow.fade,
-                  style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
-                ),
-              ),
-            ),
-            if (reactions.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-                child: SizedBox(
-                  height: 20,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: reactions.length,
-                    itemBuilder: (_, i) {
-                      final (kind, count) = reactions[i];
-                      return Tooltip(
-                        message: kind.label,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 5),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(kind.icon, size: 14, color: faded),
-                              const SizedBox(width: 3),
-                              Text('$count', style: theme.textTheme.labelSmall?.copyWith(color: faded)),
+                              Icon(
+                                Icons.visibility_off_outlined,
+                                size: 20,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Contains spoilers · Tap to reveal',
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                      );
-                    },
-                  ),
-                ),
+                      )
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          final maxLines =
+                              (constraints.maxHeight / lineHeight).floor().clamp(1, 10);
+                          return Text(
+                            widget.review.review?.trim() ?? '',
+                            maxLines: maxLines,
+                            overflow: TextOverflow.ellipsis,
+                            style: bodyStyle,
+                          );
+                        },
+                      ),
               ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(15, 5, 15, 10),
-              child: Row(
+              const SizedBox(height: 10),
+              Row(
                 children: [
                   Semantics(
                     button: true,
                     label: S.current.Dp_Open_Review,
                     excludeSemantics: true,
-                    child: Text(S.current.Dp_Show_More, style: theme.textTheme.labelSmall?.copyWith(color: scheme.primary)),
+                    child: Text(
+                      'Read more',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                   const Spacer(),
-                  if (date.isNotEmpty) Text(date, style: theme.textTheme.labelSmall?.copyWith(color: faded)),
+                  ReviewEmojiSummary(reactions: widget.review.reactions),
                 ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -7,6 +7,7 @@ import 'package:mywatchlist/cache/dub_info.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/widgets/common/category_toggle.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/common/scroll_chrome.dart';
 import 'package:mywatchlist/widgets/common/smooth_collapse.dart';
@@ -123,15 +124,10 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   void initState() {
     super.initState();
     _scrollChrome.addListener(_syncShellNav);
-    _searchFocus.addListener(_onSearchFocusChanged);
     _tabs.addListener(_onTabChanged);
     DubInfo.instance.addListener(_onDubChanged);
     _cache.addListener(_onCacheChanged);
     _init();
-  }
-
-  void _onSearchFocusChanged() {
-    if (mounted) setState(() {});
   }
 
   @override
@@ -245,6 +241,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   void _onTabChanged() {
     if (_tabs.indexIsChanging) return;
+    _searchFocus.unfocus();
     _scrollChrome.show();
     // The picks belong to the tab they were made in.
     _selection.stop();
@@ -347,6 +344,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   void _changeCategory(String category) {
     if (category == _category) return;
+    _searchFocus.unfocus();
     setState(() => _showCategory(category, _initialTabAfterSwitch));
     _place = _place.copyWith(category: category);
     widget.store.writePlace(_adapter.tracker, _place);
@@ -394,6 +392,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   }
 
   Future<void> _openSheet(ListSortFilterTab tab) async {
+    _searchFocus.unfocus();
     final visible = _controllerFor(_category, _statuses[_tabs.index]);
     final result = await showListSortFilterSheet(
       context,
@@ -522,7 +521,6 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     _tabs.dispose();
     _searchDebounce?.cancel();
     _search.dispose();
-    _searchFocus.removeListener(_onSearchFocusChanged);
     _searchFocus.dispose();
     _busy.dispose();
     _selection.dispose();
@@ -562,30 +560,17 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   Widget _categorySwitch() {
     if (widget.categories.length < 2) return const SizedBox.shrink();
-    // One line at any font size: "Manga" never breaks into "Mang / a" in the header.
-    return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.15,
-      child: SegmentedButton<String>(
-      segments: [
+    return CategoryToggle<String>(
+      items: [
         for (final c in widget.categories)
-          ButtonSegment(
+          CategoryToggleItem(
             value: c,
-            label: Text(
-              widget.categoryLabel?.call(c) ??
-                  (c == 'anime' ? S.current.UserList_Anime : S.current.UserList_Manga),
-              maxLines: 1,
-              softWrap: false,
-            ),
+            label: widget.categoryLabel?.call(c) ??
+                (c == 'anime' ? S.current.UserList_Anime : S.current.UserList_Manga),
           ),
       ],
-      selected: {_category},
-      showSelectedIcon: false,
-      style: const ButtonStyle(
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      onSelectionChanged: (s) => _changeCategory(s.first),
-      ),
+      selected: _category,
+      onSelected: _changeCategory,
     );
   }
 
@@ -603,7 +588,12 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
       children: [
         Positioned.fill(
           child: NotificationListener<ScrollNotification>(
-            onNotification: _scrollChrome.handleNotification,
+            onNotification: (n) {
+              if (_searchFocus.hasFocus && n is UserScrollNotification) {
+                _searchFocus.unfocus();
+              }
+              return _scrollChrome.handleNotification(n);
+            },
             child: !_ready
                 ? const SizedBox.shrink()
                 : TabBarView(
@@ -651,14 +641,9 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
                             ),
                           ),
                         ),
+                      // Searchbar + Filter and Status tabs stay pinned; only the top navigation collapses.
                       if (_ready)
-                        SmoothCollapse(
-                          expanded:
-                              showChrome || _searchFocus.hasFocus || _search.text.isNotEmpty,
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutCubic,
-                          child: SizedBox(height: _searchRowHeight, child: _searchRow(theme)),
-                        )
+                        SizedBox(height: _searchRowHeight, child: _searchRow(theme))
                       else
                         const SizedBox(height: _searchRowHeight),
                       // Status tabs stay pinned while scrolling down.
@@ -866,6 +851,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
                       controller: _search,
                       focusNode: _searchFocus,
                       onChanged: _onSearchChanged,
+                      onTapOutside: (_) => _searchFocus.unfocus(),
                       textInputAction: TextInputAction.search,
                       style: theme.textTheme.bodyMedium,
                       decoration: InputDecoration(

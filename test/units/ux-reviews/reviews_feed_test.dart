@@ -44,34 +44,45 @@ void main() {
     expect(feed.hasMore, isFalse);
   });
 
-  test('Preliminary & Spoiler map to TenraiTriState.yes and set hasLoadedOnce on 0 matches',
+  test('Default feed sends preliminary=true & spoilers=true; chips narrow to only and reactions',
       () async {
     TenraiTriState? seenPrelim;
     TenraiTriState? seenSpoiler;
+    List<TenraiReviewReaction>? seenReactions;
+    TenraiReviewOrderBy? seenOrderBy;
     ReviewsFeed.tenraiLoader = ({
       required id,
       required category,
       required page,
       required sort,
-      sentiment,
+      sentiments,
+      reactions,
+      orderBy,
       preliminary,
       spoilers,
     }) async {
       seenPrelim = preliminary;
       seenSpoiler = spoilers;
+      seenReactions = reactions;
+      seenOrderBy = orderBy;
       return AnimeReviewsResponse(
         pagination: Pagination(lastVisiblePage: 1, hasNextPage: false),
         data: const [],
       );
     };
-    final feed = ReviewsFeed(
-      id: 99,
-      initialTags: const {'Preliminary', 'Spoiler'},
-    );
-    await feed.start();
+
+    final unfiltered = ReviewsFeed(id: 99);
+    await unfiltered.start();
     expect(seenPrelim, TenraiTriState.yes);
     expect(seenSpoiler, TenraiTriState.yes);
-    expect(feed.hasLoadedOnce, isTrue);
-    expect(feed.reviews, isEmpty);
+    expect(seenReactions, isNull);
+    expect(unfiltered.hasLoadedOnce, isTrue);
+
+    await unfiltered.setQuery(tags: const {'Preliminary', 'Spoiler', 'Creative'});
+    expect(seenPrelim, TenraiTriState.only);
+    expect(seenSpoiler, TenraiTriState.only);
+    expect(seenReactions, [TenraiReviewReaction.creative]);
+    expect(seenOrderBy, TenraiReviewOrderBy.creative);
+    unfiltered.dispose();
   });
 }

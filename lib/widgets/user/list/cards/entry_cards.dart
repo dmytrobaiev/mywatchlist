@@ -508,6 +508,7 @@ class EntryGridCard extends StatelessWidget {
     bool showBottomBadges = true,
     bool showReleasedBadge = true,
     bool showTopProgressBar = false,
+    bool markTopRight = false,
   }) {
     final locale = Localizations.localeOf(context).toString();
     final airing = style.showAiringInfo ? airingText(entry, now, locale) : null;
@@ -556,11 +557,15 @@ class EntryGridCard extends StatelessWidget {
             ),
           PositionedDirectional(
             top: badgeTop,
-            end: 3,
+            end: markTopRight && mark != null ? 5 : 3,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
+                if (markTopRight && mark != null) ...[
+                  mark!,
+                  const SizedBox(height: 3),
+                ],
                 if (entry.timesRewatched > 0) ...[
                   RewatchPill(entry: entry, short: true),
                   const SizedBox(height: 3),
@@ -580,7 +585,7 @@ class EntryGridCard extends StatelessWidget {
             child: EntryDubBadge(entry: entry),
           ),
           // Cards with bottom overlays move the other-user mark below the top badges.
-          if (mark != null)
+          if (mark != null && !markTopRight)
             PositionedDirectional(
               top: isOverlayBottom ? badgeTop + 24 : null,
               bottom: isOverlayBottom ? null : 5,
@@ -760,6 +765,7 @@ class EntryGridCard extends StatelessWidget {
             showBottomBadges: false,
             showReleasedBadge: false,
             showTopProgressBar: true,
+            markTopRight: true,
             extra: [
               PositionedDirectional(
                 start: 0,

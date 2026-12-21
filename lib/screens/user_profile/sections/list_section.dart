@@ -9,6 +9,7 @@ import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/preferences/preferences_bloc.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/widgets/common/category_toggle.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
@@ -306,18 +307,15 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
             padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
             child: Row(
               children: [
-                SegmentedButton<String>(
-                  segments: [
-                    ButtonSegment(value: 'anime', label: Text(s.UserList_Anime, maxLines: 1, softWrap: false)),
-                    ButtonSegment(value: 'manga', label: Text(s.UserList_Manga, maxLines: 1, softWrap: false)),
+                CategoryToggle<String>(
+                  fontSize: 18,
+                  spacing: 18,
+                  items: [
+                    CategoryToggleItem(value: 'anime', label: s.UserList_Anime),
+                    CategoryToggleItem(value: 'manga', label: s.UserList_Manga),
                   ],
-                  selected: {_category},
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  onSelectionChanged: (v) => _select(category: v.first),
+                  selected: _category,
+                  onSelected: (v) => _select(category: v),
                 ),
                 const Spacer(),
                 if (_canWrite)
@@ -483,6 +481,9 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
             actions: _actions,
             style: style,
             now: now,
+            mark: display.subType == DisplaySubType.comfortable && style.newComfortableGrid
+                ? mark(entries[i], dense: true)
+                : null,
           )),
         ),
       );

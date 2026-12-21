@@ -131,7 +131,7 @@ void main() {
     await tester.pump(const Duration(days: 2));
   });
 
-  testWidgets('other-user profile uses List/Grid toggle without Sort/Display and hides MyListMark in Grid',
+  testWidgets('other-user profile uses List/Grid toggle without Sort/Display and shows MyListMark in New Comfortable Grid',
       (tester) async {
     final mine = ListStatusCache(saveDelay: const Duration(days: 1));
     mine.put(2, const CachedListStatus(status: 'watching', score: 8, progress: 5));
@@ -146,7 +146,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byTooltip(S.current.UserList_Layout_List), findsOneWidget);
-    expect(find.byType(MyListMark), findsNothing);
+    expect(find.byKey(const ValueKey('my-list-anime-2')), findsOneWidget);
     await tester.pump(const Duration(days: 2));
   });
 }

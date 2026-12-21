@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
+import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_detail_page.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_filter_bar.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
@@ -35,21 +36,18 @@ class ShowAnimeReviews extends StatefulWidget {
 }
 
 class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepAliveClientMixin {
-  static const _cardWidth = 320.0;
-  static const _listHeight = 385.0;
+  static const _cardWidth = 324.0;
+  static const _listHeight = 250.0;
   static const _loadMoreDistance = 240.0;
 
   @override
   bool get wantKeepAlive => true;
 
-  late final Set<String> _initialTags =
-      widget.isCurrentlyAiring ? const {'Preliminary'} : const {};
   late final ReviewsFeed _feed = ReviewsFeed(
     id: widget.animeId,
     category: widget.category,
-    initialTags: _initialTags,
   );
-  late ReviewFilters _filters = ReviewFilters(tags: _initialTags);
+  ReviewFilters _filters = const ReviewFilters();
   List<AnimeReview> _visible = const [];
 
   // One controller drives the list, the "near the end" listener and the jump made when the
@@ -60,6 +58,8 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    BlockedReviewers.instance.ensureLoaded();
+    BlockedReviewers.instance.addListener(_onFeed);
     // Started before listening: the feed's synchronous "loading" notice must not call
     // setState inside initState.
     _feed.start();
@@ -68,6 +68,7 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
 
   @override
   void dispose() {
+    BlockedReviewers.instance.removeListener(_onFeed);
     _feed.removeListener(_onFeed);
     _feed.dispose();
     _scroll.removeListener(_onScroll);
@@ -83,7 +84,9 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
     if (position.pixels >= position.maxScrollExtent - _loadMoreDistance) _feed.loadMore();
   }
 
-  List<AnimeReview> _filtered() => _feed.reviews;
+  List<AnimeReview> _filtered() => _feed.reviews
+      .where((r) => !BlockedReviewers.instance.isBlocked(r.user?.username))
+      .toList(growable: false);
 
   void _setFilters(ReviewFilters filters) {
     setState(() {
@@ -166,8 +169,12 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
           controller: _scroll,
           index: index,
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 17),
-            child: ReviewItem(review: _visible[index], onTap: () => _showReview(index)),
+            padding: const EdgeInsets.only(bottom: 12),
+            child: ReviewItem(
+              review: _visible[index],
+              category: widget.category,
+              onTap: () => _showReview(index),
+            ),
           ),
         );
       },
@@ -210,17 +217,47 @@ void showReviewPager(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
+    showDragHandle: false,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
     enableDrag: false,
-    builder: (sheetContext) => SizedBox(
-      height: MediaQuery.sizeOf(sheetContext).height * 0.9,
-      child: PageView.builder(
-        itemCount: reviews.length,
-        controller: controller,
-        onPageChanged: onPageChanged,
-        itemBuilder: (_, i) => ReviewDetailPage(review: reviews[i], category: category),
-      ),
-    ),
+    builder: (sheetContext) {
+      final scheme = Theme.of(sheetContext).colorScheme;
+      return SizedBox(
+        height: MediaQuery.sizeOf(sheetContext).height * 0.88,
+        child: Material(
+          color: scheme.surfaceContainerLow,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              const SizedBox(height: 10),
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.outlineVariant.withValues(alpha: 0.7),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: PageView.builder(
+                  itemCount: reviews.length,
+                  controller: controller,
+                  onPageChanged: onPageChanged,
+                  itemBuilder: (_, i) => ReviewDetailPage(
+                    review: reviews[i],
+                    category: category,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
   ).whenComplete(controller.dispose);
 }
 
@@ -278,28 +315,35 @@ class ReviewLoadingCard extends StatelessWidget {
       margin: const EdgeInsetsDirectional.only(end: 10, bottom: 4, top: 4),
       elevation: 0,
       color: scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ShimmerColor(
         Padding(
-          padding: const EdgeInsets.all(15),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  bar(38, 38, 19),
+                  const SizedBox(width: 10),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [bar(24, 60), const SizedBox(height: 10), bar(10, 90), const SizedBox(height: 4), bar(10, 70)],
+                    children: [bar(13, 110), const SizedBox(height: 6), bar(11, 80)],
                   ),
-                  bar(40, 40, 20),
+                  const Spacer(),
+                  bar(12, 28),
                 ],
               ),
               const SizedBox(height: 14),
-              Expanded(child: bar(double.infinity, double.infinity)),
+              Expanded(child: bar(double.infinity, double.infinity, 8)),
               const SizedBox(height: 10),
-              bar(12, 150),
+              Row(
+                children: [
+                  bar(12, 64),
+                  const Spacer(),
+                  bar(12, 56),
+                ],
+              ),
             ],
           ),
         ),

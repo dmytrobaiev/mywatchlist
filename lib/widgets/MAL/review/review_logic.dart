@@ -35,9 +35,10 @@ const Map<String, int> malReviewTagIds = {
   'Well-written': 4,
   'Informative': 5,
   'Funny': 6,
+  'Creative': 7,
 };
 
-/// Every server-supported MAL review tag/flag shown in the filter bar.
+/// Every server-supported MAL/Tenrai review tag/flag shown in the filter bar.
 const List<String> malReviewAllTags = [
   'Recommended',
   'Mixed Feelings',
@@ -45,6 +46,7 @@ const List<String> malReviewAllTags = [
   'Well-written',
   'Informative',
   'Funny',
+  'Creative',
   'Preliminary',
   'Spoiler',
 ];
@@ -212,6 +214,21 @@ String formatReviewDate(String? iso, String locale) {
   } catch (_) {
     return date.toIso8601String().substring(0, 10);
   }
+}
+
+/// Compact relative time like `5m`, `3h`, `4d`, `2w`, `1mo`, `2y`.
+String formatReviewRelativeTime(String? raw, {DateTime? now}) {
+  final date = parseReviewDate(raw);
+  if (date == null) return '';
+  final ref = (now ?? DateTime.now()).toUtc();
+  final diff = ref.difference(date.toUtc());
+  if (diff.isNegative || diff.inMinutes < 1) return 'now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m';
+  if (diff.inHours < 24) return '${diff.inHours}h';
+  if (diff.inDays < 7) return '${diff.inDays}d';
+  if (diff.inDays < 30) return '${diff.inDays ~/ 7}w';
+  if (diff.inDays < 365) return '${diff.inDays ~/ 30}mo';
+  return '${diff.inDays ~/ 365}y';
 }
 
 /// The fields offered by the share builder for [review]: link, reviewer, score, text.

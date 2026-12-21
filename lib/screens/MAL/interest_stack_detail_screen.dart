@@ -489,7 +489,7 @@ class _InterestStackDetailScreenState extends State<InterestStackDetailScreen> {
               SizedBox(
                 width: 108,
                 height: 152,
-                child: InterestStackPictures(images: images),
+                child: InterestStackPictures(images: images, showBackImages: true),
               ),
             ],
           ),

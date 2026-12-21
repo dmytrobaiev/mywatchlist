@@ -21,24 +21,77 @@ extension _SearchBar on _GeneralSearchScreenState {
 
   Widget _buildSearchBar(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final hasText = _searchController.text.isNotEmpty;
+    final canClear = hasText || _filters.isNotEmpty;
     final loadedAll = _category == SearchCategory.all && _stage == SearchStage.loaded && _allTabs.isNotEmpty;
     final isMedia = SearchCategory.isMedia(_category);
     return Material(
       color: theme.colorScheme.surface,
-      elevation: 1,
+      elevation: 0,
       child: SafeArea(
         bottom: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                widget.showBackButton ? 4 : 14,
+                6,
+                8,
+                6,
+              ),
               child: Row(
                 children: [
-                  _buildLeading(hasText),
-                  if (_specialQuery) _buildSpecialTag(theme),
-                  Expanded(child: _buildField()),
+                  if (widget.showBackButton)
+                    IconButton(
+                      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                      icon: const BackButtonIcon(),
+                      onPressed: () => Navigator.maybePop(context),
+                    ),
+                  Expanded(
+                    child: Container(
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        children: [
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _focusNode.requestFocus(),
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
+                              child: Icon(
+                                Icons.search_rounded,
+                                size: 20,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          if (_specialQuery) _buildSpecialTag(theme),
+                          Expanded(child: _buildField(theme)),
+                          if (canClear)
+                            IconButton(
+                              tooltip: S.current.Srch_Clear,
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                              icon: Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              onPressed: _clearAll,
+                            )
+                          else
+                            const SizedBox(width: 12),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
                   if (isMedia) _buildLayoutToggleButton(theme),
                   _buildFilterButton(theme),
                 ],
@@ -55,7 +108,11 @@ extension _SearchBar on _GeneralSearchScreenState {
                 ],
               )
             else if (_collapsibleSearchChromeHeight == 0)
-              const Divider(height: 1, thickness: 0.5),
+              Divider(
+                height: 1,
+                thickness: 0.5,
+                color: scheme.outlineVariant.withValues(alpha: 0.35),
+              ),
           ],
         ),
       ),
@@ -75,7 +132,7 @@ extension _SearchBar on _GeneralSearchScreenState {
           curve: Curves.easeOutCubic,
           child: Material(
             color: theme.colorScheme.surface,
-            elevation: 1,
+            elevation: 0,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -87,7 +144,11 @@ extension _SearchBar on _GeneralSearchScreenState {
                     onRemove: _removeFilter,
                     onRemoveGenre: _setGenreOff,
                   ),
-                const Divider(height: 1, thickness: 0.5),
+                Divider(
+                  height: 1,
+                  thickness: 0.5,
+                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+                ),
               ],
             ),
           ),
@@ -144,27 +205,6 @@ extension _SearchBar on _GeneralSearchScreenState {
     );
   }
 
-  Widget _buildLeading(bool hasText) {
-    if (hasText || _filters.isNotEmpty) {
-      return IconButton(
-        tooltip: S.current.Srch_Clear,
-        icon: const Icon(Icons.close_rounded),
-        onPressed: _clearAll,
-      );
-    }
-    if (widget.showBackButton) {
-      return IconButton(
-        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-        icon: const BackButtonIcon(),
-        onPressed: () => Navigator.maybePop(context),
-      );
-    }
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 12),
-      child: Icon(Icons.search_rounded),
-    );
-  }
-
   Widget _buildSpecialTag(ThemeData theme) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -184,21 +224,28 @@ extension _SearchBar on _GeneralSearchScreenState {
     );
   }
 
-  Widget _buildField() {
+  Widget _buildField(ThemeData theme) {
+    final scheme = theme.colorScheme;
     return TextField(
       focusNode: _focusNode,
       controller: _searchController,
+      onTapOutside: (_) => _focusNode.unfocus(),
       textInputAction: TextInputAction.search,
       onSubmitted: (value) {
         if (value.trim().isNotEmpty || _filters.isNotEmpty || SearchCategory.isBrowsable(_category)) {
           _runSearch(value);
         }
       },
-      style: TextStyle(fontWeight: _specialQuery ? FontWeight.bold : FontWeight.normal),
+      style: theme.textTheme.bodyMedium?.copyWith(
+        fontWeight: _specialQuery ? FontWeight.bold : FontWeight.normal,
+      ),
       decoration: InputDecoration(
         hintText: _category == SearchCategory.all
             ? S.current.Srch_Hint_All
             : S.current.Srch_Hint_In(SearchOptions.categoryLabel(_category)),
+        hintStyle: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 10),
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
         focusedBorder: InputBorder.none,
