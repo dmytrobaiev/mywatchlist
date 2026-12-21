@@ -7,6 +7,13 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart' show mediaLine;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
+/// Filters Plan to Watch / Plan to Read entries down to released or currently
+/// airing titles, excluding not-yet-aired / not-yet-published items.
+List<ListEntryView> pickablePlanEntries(Iterable<ListEntryView> entries) => [
+      for (final e in entries)
+        if (e.releaseState != ReleaseState.notYetReleased) e,
+    ];
+
 /// Compact pill banner shown at the top of My List Plan to Watch / Plan to Read
 /// tabs, with the stacked covers inside a slightly brighter pill on the right.
 class PlanToWatchBanner extends StatelessWidget {
@@ -25,7 +32,7 @@ class PlanToWatchBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final thumbs = entries
+    final thumbs = pickablePlanEntries(entries)
         .where((e) => (e.imageUrl ?? e.largeImageUrl ?? '').isNotEmpty)
         .take(3)
         .toList();
@@ -138,13 +145,14 @@ Future<void> showPickForMeSheet(
   required void Function(ListEntryView entry) onOpen,
   math.Random? random,
 }) async {
-  if (entries.isEmpty) return;
+  final eligible = pickablePlanEntries(entries);
+  if (eligible.isEmpty) return;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (ctx) => _PickForMeSheet(
-      entries: entries,
+      entries: eligible,
       isAnime: isAnime,
       onOpen: (entry) {
         Navigator.of(ctx).pop();

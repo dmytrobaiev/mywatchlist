@@ -194,8 +194,11 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
     for (final entry in SearchCatalog.magazines) SelectOption(entry.key, entry.value),
   ];
 
-  late String _category = widget.category;
-  late SearchFilters _filters = widget.filters.forCategory(widget.category);
+  late String _category =
+      widget.category == SearchCategory.all ? SearchCategory.anime : widget.category;
+  late SearchFilters _filters = widget.filters.forCategory(
+    widget.category == SearchCategory.all ? SearchCategory.anime : widget.category,
+  );
   late SearchDisplay _display = widget.display;
   _SearchSheetView _view = const _SearchMainView();
   String? _expandedRow;
@@ -205,7 +208,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
 
   bool get _isMedia => SearchCategory.isMedia(_category);
   bool get _isManga => _category == SearchCategory.manga;
-  bool get _canReset => !_filters.isEmpty || _category != SearchCategory.all;
+  bool get _canReset => !_filters.isEmpty;
 
   @override
   void dispose() {
@@ -947,6 +950,43 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
       );
     }
 
+    Widget formatRow({
+      required IconData icon,
+      required List<SelectOption<String>> options,
+    }) {
+      final selected = f.types;
+      final String summary;
+      if (selected.isEmpty) {
+        summary = S.current.Upv2_Filter_Any;
+      } else {
+        final parts = [for (final v in selected) labelOf(options, v) ?? v];
+        summary = parts.length <= 2
+            ? parts.join(', ')
+            : '${parts[0]}, ${parts[1]} +${parts.length - 2}';
+      }
+      return _buildExpandableRow(
+        context,
+        rowKey: FilterKey.type,
+        icon: icon,
+        label: S.current.Upv2_Filter_Format,
+        summary: summary,
+        active: selected.isNotEmpty,
+        body: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final o in options)
+              FilterSheetPillChip(
+                label: o.label,
+                included: selected.contains(o.value),
+                excluded: false,
+                onTap: () => setState(() => _filters = _filters.toggleType(o.value)),
+              ),
+          ],
+        ),
+      );
+    }
+
     Widget genresRow() {
       final active = f.genresIn.isNotEmpty || f.genresOut.isNotEmpty;
       return _buildNavigationRow(
@@ -963,9 +1003,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
       case SearchCategory.anime:
         return [
           genresRow(),
-          chipRow<String>(
-            keyName: FilterKey.type,
-            label: S.current.Upv2_Filter_Format,
+          formatRow(
             icon: Icons.tv_rounded,
             options: SearchOptions.animeTypes(),
           ),
@@ -1000,9 +1038,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
       case SearchCategory.manga:
         return [
           genresRow(),
-          chipRow<String>(
-            keyName: FilterKey.type,
-            label: S.current.Upv2_Filter_Format,
+          formatRow(
             icon: Icons.menu_book_outlined,
             options: SearchOptions.mangaTypes(),
           ),
@@ -1148,6 +1184,11 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
     final activeColor = filterSheetActiveColor(context);
     final isActive = active && summary != S.current.Upv2_Filter_Any;
     return InkWell(
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+      focusColor: Colors.transparent,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
@@ -1582,6 +1623,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                     label: SearchCatalog.genreLabel(id, manga: _isManga),
                     included: _filters.genreState(id) == GenreState.included,
                     excluded: _filters.genreState(id) == GenreState.excluded,
+                    showPressHighlight: false,
                     onTap: () => setState(() => _filters = _filters.cycleGenre(id)),
                   ),
               ],
@@ -1648,6 +1690,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                   label: o.label,
                   included: selected == o.value,
                   excluded: false,
+                  showPressHighlight: false,
                   onTap: () => setState(() {
                     _filters = selected == o.value
                         ? _filters.remove(picker.filterKey)

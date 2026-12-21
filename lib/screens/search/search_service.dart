@@ -457,10 +457,14 @@ class SearchService {
     if (result == null) throw StateError('MyAnimeList search page failed');
     if (result.tooShort) throw const SearchFailure(SearchFailureKind.tooShort);
     final nsfw = Preferences.general.nsfw;
-    final items = [
+    final types = filters.types;
+    var items = [
       for (final row in result.items)
         if (nsfw || row.rated != 'Rx') animeFromMalPage(row),
     ];
+    if (types.length > 1) {
+      items = items.where((a) => types.contains(normalizeMediaType(a.mediaType))).toList();
+    }
     return SourceAnswer(MediaSource.malPage, items, hasMore: result.hasNext);
   }
 
@@ -501,11 +505,13 @@ class SearchService {
     final seasonBounds = filters.seasonDateBounds;
     final startDate = filters.text(FilterKey.startDate) ?? seasonBounds?.start;
     final endDate = filters.text(FilterKey.endDate) ?? seasonBounds?.end;
+    final types = filters.types;
+    final singleType = types.length == 1 ? types.first : null;
     final result = manga
         ? await jikan.getMangaSearchPaged(
             q: text,
             page: pageNumber,
-            type: filters.text(FilterKey.type),
+            type: singleType,
             status: filters.text(FilterKey.status),
             orderBy: filters.text(FilterKey.orderBy),
             sort: sort,
@@ -520,7 +526,7 @@ class SearchService {
         : await jikan.getAnimeSearchPaged(
             q: text,
             page: pageNumber,
-            type: _enumByValue(AnimeSearchQueryType.values, (e) => e.value, filters.text(FilterKey.type)),
+            type: _enumByValue(AnimeSearchQueryType.values, (e) => e.value, singleType),
             status: _enumByValue(AnimeSearchQueryStatus.values, (e) => e.value, filters.text(FilterKey.status)),
             rating: _enumByValue(AnimeSearchQueryRating.values, (e) => e.value, filters.text(FilterKey.rating)),
             orderBy: _enumByValue(AnimeSearchQueryOrderBy.values, (e) => e.value, filters.text(FilterKey.orderBy)),
@@ -537,7 +543,23 @@ class SearchService {
     if (sfw) {
       items = items.where((a) => !a.isAdult).toList();
     }
+    if (types.length > 1) {
+      items = items.where((a) => types.contains(normalizeMediaType(a.mediaType))).toList();
+    }
     return (items: items, hasMore: result.hasNextPage);
+  }
+
+  @visibleForTesting
+  static String normalizeMediaType(String? raw) {
+    if (raw == null) return '';
+    final lower = raw.trim().toLowerCase().replaceAll(RegExp(r'[\s_-]+'), '');
+    return switch (lower) {
+      'tvspecial' => 'tv_special',
+      'doujinshi' => 'doujin',
+      'oneshot' => 'oneshot',
+      'lightnovel' => 'lightnovel',
+      _ => lower,
+    };
   }
 
   static String? _ids(List<int> ids) => ids.isEmpty ? null : ids.join(',');

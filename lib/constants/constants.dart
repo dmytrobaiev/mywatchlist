@@ -1236,10 +1236,10 @@ TileSize getTileSizeValues(HomePageTileSize size) {
       );
     case HomePageTileSize.m:
       return const TileSize(
-        contentHeight: 160,
-        contentWidth: 120,
-        containerHeight: 237,
-        loadingContainerHeight: 200,
+        contentHeight: 168,
+        contentWidth: 126,
+        containerHeight: 246,
+        loadingContainerHeight: 210,
       );
     case HomePageTileSize.l:
       return const TileSize(

@@ -694,56 +694,58 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
                     ),
                   ),
                 ),
-                Row(
-                  children: [
-                    Text('${s.Hw_Set_Items}: ', style: theme.textTheme.bodySmall),
-                    Text('$_itemCount',
-                        style: TextStyle(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.bold,
-                        )),
-                  ],
-                ),
-                Slider(
-                  value: _itemCount.toDouble(),
-                  min: kHomeRowMinItems.toDouble(),
-                  max: kHomeRowMaxItems.toDouble(),
-                  divisions: (kHomeRowMaxItems - kHomeRowMinItems) ~/ 5,
-                  label: '$_itemCount',
-                  onChanged: (value) => setState(() => _itemCount = value.toInt()),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(Icons.cached, size: 16, color: theme.colorScheme.onSurfaceVariant),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(s.Hw_Set_Cache, style: theme.textTheme.bodySmall),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: theme.colorScheme.outline.withValues(alpha: 0.5),
+                if (_type != SectionType.airingCalendar) ...[
+                  Row(
+                    children: [
+                      Text('${s.Hw_Set_Items}: ', style: theme.textTheme.bodySmall),
+                      Text('$_itemCount',
+                          style: TextStyle(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          )),
+                    ],
+                  ),
+                  Slider(
+                    value: _itemCount.toDouble(),
+                    min: kHomeRowMinItems.toDouble(),
+                    max: kHomeRowMaxItems.toDouble(),
+                    divisions: (kHomeRowMaxItems - kHomeRowMinItems) ~/ 5,
+                    label: '$_itemCount',
+                    onChanged: (value) => setState(() => _itemCount = value.toInt()),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(Icons.cached, size: 16, color: theme.colorScheme.onSurfaceVariant),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(s.Hw_Set_Cache, style: theme.textTheme.bodySmall),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: theme.colorScheme.outline.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<int>(
+                            value: _cacheDurationHours,
+                            isDense: true,
+                            items: [
+                              for (final hours in const [1, 2, 4, 8, 12, 24])
+                                DropdownMenuItem(value: hours, child: Text(s.Hw_Set_Hours(hours))),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) setState(() => _cacheDurationHours = value);
+                            },
+                          ),
                         ),
                       ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          value: _cacheDurationHours,
-                          isDense: true,
-                          items: [
-                            for (final hours in const [1, 2, 4, 8, 12, 24])
-                              DropdownMenuItem(value: hours, child: Text(s.Hw_Set_Hours(hours))),
-                          ],
-                          onChanged: (value) {
-                            if (value != null) setState(() => _cacheDurationHours = value);
-                          },
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 24),
                 Row(
                   children: [

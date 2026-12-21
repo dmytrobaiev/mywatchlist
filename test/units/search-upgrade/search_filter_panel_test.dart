@@ -35,8 +35,8 @@ Future<SearchPanelResult> _apply(WidgetTester tester) async {
 void main() {
   setUp(() => _applied = null);
 
-  testWidgets('categories open in an inline sub-view in DailyAL order', (tester) async {
-    await _pump(tester);
+  testWidgets('categories open in an inline sub-view without All', (tester) async {
+    await _pump(tester, category: SearchCategory.anime);
 
     expect(find.byType(TabBar), findsNothing);
     expect(find.text(S.current.Srch_Tab_Category), findsOneWidget);
@@ -44,8 +44,8 @@ void main() {
     await tester.tap(find.text(S.current.Srch_Tab_Category));
     await tester.pumpAndSettle();
 
+    expect(find.text(S.current.Srch_Cat_All), findsNothing);
     for (final cat in [
-      S.current.Srch_Cat_All,
       S.current.Srch_Cat_Anime,
       S.current.Srch_Cat_Manga,
       S.current.Srch_Cat_Forum,
@@ -63,7 +63,7 @@ void main() {
 
   testWidgets('picking a category reveals Sort and Display rows and returns on Apply',
       (tester) async {
-    await _pump(tester);
+    await _pump(tester, category: SearchCategory.forum);
 
     await tester.tap(find.text(S.current.Srch_Tab_Category));
     await tester.pumpAndSettle();
@@ -124,5 +124,23 @@ void main() {
     expect(_applied!.filters.text(FilterKey.startDate), '2010-01-01');
     expect(_applied!.filters.text(FilterKey.endDate), '2019-12-31');
     expect(_applied!.filters.integer(FilterKey.score), 8);
+  });
+
+  testWidgets('anime Format filter supports selecting multiple formats', (tester) async {
+    await _pump(tester, category: SearchCategory.anime);
+
+    await tester.tap(find.text(S.current.Upv2_Filter_Format));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.current.Srch_Type_Tv));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.current.Srch_Type_Movie));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.current.Srch_Type_Ova));
+    await tester.pumpAndSettle();
+
+    expect(find.text('TV, Movie +1'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, S.current.Srch_Apply_Count(1)));
+    await tester.pump();
+    expect(_applied!.filters.types, ['tv', 'movie', 'ova']);
   });
 }

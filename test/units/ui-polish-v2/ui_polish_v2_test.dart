@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType;
+import 'package:mywatchlist/constants/constants.dart'
+    show DisplaySubType, DisplayType, HomePageTileSize, getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/user/preferences/list_preferences.dart';
 import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
+import 'package:mywatchlist/widgets/MAL/review/review_logic.dart'
+    show malReviewAllTags, malReviewTagIds;
 import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
@@ -15,6 +18,8 @@ import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
+import 'package:mywatchlist/widgets/user/list/plan_to_watch_picker.dart'
+    show pickablePlanEntries;
 import 'package:mywatchlist/widgets/user/list/rapid_step_controller.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart';
 
@@ -592,6 +597,29 @@ void main() {
       expect(find.text('+1'), findsOneWidget);
       await tester.tap(find.text('+1'));
       expect(tappedWeekday, DateTime.sunday);
+    });
+  });
+
+  group('Round 6: Pick for me unaired filter, Creative review tag & M tile size', () {
+    test('pickablePlanEntries excludes notYetReleased entries', () {
+      final entries = [
+        _sampleEntry(id: 1, releaseState: ReleaseState.finished),
+        _sampleEntry(id: 2, releaseState: ReleaseState.notYetReleased),
+        _sampleEntry(id: 3, releaseState: ReleaseState.releasing),
+      ];
+      expect(pickablePlanEntries(entries).map((e) => e.id).toList(), [1, 3]);
+    });
+
+    test('Details review filter tags omit Creative', () {
+      expect(malReviewAllTags, isNot(contains('Creative')));
+      expect(malReviewTagIds.containsKey('Creative'), isFalse);
+    });
+
+    test('Home M tile size is slightly larger than 160x120 / 237', () {
+      final m = getTileSizeValues(HomePageTileSize.m);
+      expect(m.contentHeight, 168);
+      expect(m.contentWidth, 126);
+      expect(m.containerHeight, 246);
     });
   });
 }

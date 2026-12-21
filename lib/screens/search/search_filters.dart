@@ -92,8 +92,29 @@ class SearchFilters {
 
   bool has(String key) => _values.containsKey(key);
 
-  String? text(String key) => _values[key] as String?;
-  int? integer(String key) => _values[key] as int?;
+  String? text(String key) => _values[key] is String ? _values[key] as String : null;
+  int? integer(String key) => _values[key] is int ? _values[key] as int : null;
+
+  List<String> get types {
+    final raw = _values[FilterKey.type];
+    if (raw is String && raw.isNotEmpty) return [raw];
+    if (raw is List) return [for (final v in raw) if (v is String && v.isNotEmpty) v];
+    return const [];
+  }
+
+  /// Toggles [value] in the multi-select format filter (`FilterKey.type`).
+  /// Keeps a single selection stored as a `String` for API/preset compatibility.
+  SearchFilters toggleType(String value) {
+    final next = List<String>.of(types);
+    if (next.contains(value)) {
+      next.remove(value);
+    } else {
+      next.add(value);
+    }
+    if (next.isEmpty) return remove(FilterKey.type);
+    if (next.length == 1) return set(FilterKey.type, next.first);
+    return set(FilterKey.type, List<String>.unmodifiable(next));
+  }
 
   List<int> get genresIn => (_values[FilterKey.genresIn] as List<int>?) ?? const [];
   List<int> get genresOut => (_values[FilterKey.genresOut] as List<int>?) ?? const [];
@@ -160,7 +181,8 @@ class SearchFilters {
         if (entry.key != FilterKey.producerLabel &&
             entry.key != FilterKey.magazineLabel &&
             entry.key != FilterKey.season &&
-            entry.key != FilterKey.year)
+            entry.key != FilterKey.year &&
+            !(entry.key == FilterKey.type && entry.value is List))
           entry.key: entry.value,
     };
     final bounds = seasonDateBounds;
