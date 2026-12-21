@@ -140,7 +140,7 @@ void main() {
     expect(find.byTooltip(S.current.UserList_Sort), findsNothing);
     expect(find.byTooltip(S.current.UserList_Display), findsNothing);
     expect(find.byTooltip(S.current.UserList_Layout_Grid), findsOneWidget);
-    expect(find.byType(MyListMark), findsOneWidget);
+    expect(find.byKey(const ValueKey('my-list-anime-2')), findsOneWidget);
 
     await tester.tap(find.byTooltip(S.current.UserList_Layout_Grid));
     await tester.pumpAndSettle();
