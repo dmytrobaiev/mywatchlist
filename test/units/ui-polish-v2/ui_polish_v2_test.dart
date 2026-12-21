@@ -5,10 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/constants/constants.dart'
     show DisplaySubType, DisplayType, HomePageTileSize, getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/MAL/detail/sections/episode_cards.dart' show EpisodeExtras;
 import 'package:mywatchlist/screens/MAL/episodes/episodes_screen.dart'
     show TenraiEpisodesStore, showEpisodeSheet;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart' show AnimeEpisode;
+import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart' show AnimeVideos;
 import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart' show EpisodeEntry;
+import 'package:mywatchlist/services/api/meta/meta_api.dart' show MetaEpisode;
+import 'package:mywatchlist/widgets/common/app_image.dart' show AppImage;
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/user/preferences/list_preferences.dart';
 import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
@@ -35,6 +39,7 @@ ListEntryView _sampleEntry({
   ReleaseState releaseState = ReleaseState.releasing,
   int total = 12,
   int progress = 10,
+  int score = 0,
   double? meanScore = 8.9,
   int? members = 500000,
   ListEntryStatus? status = ListEntryStatus.current,
@@ -57,6 +62,7 @@ ListEntryView _sampleEntry({
       releaseState: releaseState,
       total: total,
       progress: progress,
+      score: score,
       meanScore: meanScore,
       members: members,
       status: status,
@@ -694,6 +700,167 @@ void main() {
       expect(find.text("2. It Didn't Have to Be Magic..."), findsOneWidget);
       expect(find.text('Betsu ni Mahou ja Nakutatte...'), findsOneWidget);
       expect(find.text('Episode 2 synopsis text.'), findsOneWidget);
+    });
+  });
+
+  group('Round 8: Episode sheet meta priority, pendingMeta, Airing pill & Grid My Score', () {
+    test('EpisodeExtras suppresses Tenrai video thumbnails while pendingMeta is true', () {
+      final videos = AnimeVideos.fromJson({
+        'episodes': [
+          {
+            'mal_id': 1,
+            'episode': 'Episode 1',
+            'images': {
+              'jpg': {'image_url': 'https://tenrai.example/ep1.jpg'},
+            },
+          },
+        ],
+      });
+      final pending = EpisodeExtras.of(const {}, videos, pendingMeta: true);
+      expect(pending.hasPictures, isTrue);
+      expect(pending.thumbnail(1), isNull);
+
+      final ready = EpisodeExtras.of(
+        const {
+          1: MetaEpisode(
+            number: 1,
+            thumbnail: 'https://meta.example/ep1.jpg',
+          ),
+        },
+        videos,
+        pendingMeta: false,
+      );
+      expect(ready.thumbnail(1), 'https://meta.example/ep1.jpg');
+    });
+
+    testWidgets(
+        'Episode sheet prefers meta thumbnail, uses w500 Synopsis heading, and falls back to meta overview',
+        (tester) async {
+      TenraiEpisodesStore.clearCache();
+      TenraiEpisodesStore.loader = (animeId, page) async => {
+            1: AnimeEpisode.fromJson({
+              'mal_id': 1,
+              'title': 'First Step',
+              'image_url': 'https://tenrai.example/ep1.jpg',
+              'synopsis': '',
+            }),
+          };
+      addTearDown(() {
+        TenraiEpisodesStore.loader = null;
+        TenraiEpisodesStore.clearCache();
+      });
+
+      const ep = EpisodeEntry(number: 1, title: 'First Step');
+      const meta = MetaEpisode(
+        number: 1,
+        thumbnail: 'https://meta.example/ep1.jpg',
+        overview: 'Fallback overview from meta API.',
+      );
+
+      await tester.pumpWidget(_wrap(Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showEpisodeSheet(
+            context,
+            52991,
+            ep,
+            meta: meta,
+            episodes: const [ep],
+          ),
+          child: const Text('Open'),
+        ),
+      )));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      final img = tester.widget<AppImage>(find.byType(AppImage).first);
+      expect(img.url, 'https://meta.example/ep1.jpg');
+      final heading = tester.widget<Text>(find.text(S.current.Ep_Synopsis));
+      expect(heading.style?.fontWeight, FontWeight.w500);
+      expect(find.text('Fallback overview from meta API.'), findsOneWidget);
+    });
+
+    testWidgets('HomeAiringCalendarSection +N pill has no border', (tester) async {
+      final e1 = CalendarEntry(
+        malId: 101,
+        title: 'Blue Box',
+        imageUrl: '',
+        episode: 1,
+        airingAt: DateTime.utc(2026, 4, 5, 14, 0),
+        listStatus: 'watching',
+      );
+      final e2 = CalendarEntry(
+        malId: 102,
+        title: 'Frieren',
+        imageUrl: '',
+        episode: 2,
+        airingAt: DateTime.utc(2026, 4, 5, 16, 0),
+        listStatus: 'watching',
+      );
+
+      await tester.pumpWidget(_wrap(HomeAiringCalendarSection(
+        section: HomeSectionPreference(type: SectionType.airingCalendar, itemCount: 7),
+        nowOverride: DateTime.utc(2026, 4, 5, 10, 0),
+        weekOverride: {
+          DateTime.sunday: [e1, e2],
+        },
+        onOpenCalendar: (_) {},
+      )));
+
+      final badgeBox = tester.widget<Container>(
+        find.ancestor(of: find.text('+1'), matching: find.byType(Container)).first,
+      );
+      final deco = badgeBox.decoration! as BoxDecoration;
+      expect(deco.shape, BoxShape.circle);
+      expect(deco.border, isNull);
+    });
+
+    testWidgets(
+        'New Comfortable Grid shows My Score pill instead of avg score + members when scored',
+        (tester) async {
+      final actions = EntryActions(
+        onOpen: (_) {},
+        onEdit: (_) {},
+        onStep: null,
+        canStep: (_) => false,
+        busy: EntryActions.idleBusy,
+      );
+
+      await tester.pumpWidget(_wrap(SizedBox(
+        width: 140,
+        height: 290,
+        child: EntryGridCard(
+          entry: _sampleEntry(
+            score: 9,
+            meanScore: 8.9,
+            members: 500000,
+            releaseState: ReleaseState.finished,
+          ),
+          subType: DisplaySubType.comfortable,
+          actions: actions,
+          style: const EntryCardStyle(newComfortableGrid: true),
+          now: DateTime.utc(2026, 4, 1),
+        ),
+      )));
+      expect(find.text('9'), findsOneWidget);
+      expect(find.text('8.90 | 500K'), findsNothing);
+
+      await tester.pumpWidget(_wrap(SizedBox(
+        width: 140,
+        height: 290,
+        child: EntryGridCard(
+          entry: _sampleEntry(
+            score: 0,
+            meanScore: 8.9,
+            members: 500000,
+            releaseState: ReleaseState.finished,
+          ),
+          subType: DisplaySubType.comfortable,
+          actions: actions,
+          style: const EntryCardStyle(newComfortableGrid: true),
+          now: DateTime.utc(2026, 4, 1),
+        ),
+      )));
+      expect(find.text('8.90 | 500K'), findsOneWidget);
     });
   });
 }

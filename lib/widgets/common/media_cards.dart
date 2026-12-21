@@ -18,6 +18,7 @@ class EpisodePicture extends StatelessWidget {
   final int? number;
   final double width;
   final double height;
+  final bool loading;
 
   const EpisodePicture({
     super.key,
@@ -26,11 +27,24 @@ class EpisodePicture extends StatelessWidget {
     required this.width,
     required this.height,
     this.fallbackUrl,
+    this.loading = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    if (loading) {
+      return SizedBox(
+        width: width,
+        height: height,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: _radius,
+          ),
+        ),
+      );
+    }
     final plain = DecoratedBox(
       decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: _radius),
       child: number == null

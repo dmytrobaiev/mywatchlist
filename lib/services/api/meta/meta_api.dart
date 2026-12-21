@@ -310,6 +310,7 @@ class MetaApi {
   static final http.Client _sharedClient = http.Client();
 
   static final Map<String, Future<Map<int, MetaEpisode>>> _episodes = {};
+  static final Map<String, Map<int, MetaEpisode>> _episodesResolved = {};
   static final Map<String, Future<MetaArt>> _art = {};
   static final Map<String, MetaArt> _artResolved = {};
   static final Map<String, Future<List<MetaTheme>?>> _themes = {};
@@ -325,6 +326,11 @@ class MetaApi {
     return lang;
   }
 
+  /// Synchronously returns cached episodes for [malId] when already resolved
+  /// this session, or null when not yet loaded.
+  static Map<int, MetaEpisode>? peekMalEpisodes(int malId) =>
+      _episodesResolved['mal:$malId:$language'];
+
   /// Episodes of a MyAnimeList anime by number; empty when the API knows none.
   static Future<Map<int, MetaEpisode>> malEpisodes(int malId) =>
       episodes('mal', malId);
@@ -339,7 +345,11 @@ class MetaApi {
     _episodes[key] = future;
     // A failure is not kept: the next opening tries again.
     future.then((map) {
-      if (map.isEmpty) _episodes.remove(key);
+      if (map.isEmpty) {
+        _episodes.remove(key);
+      } else {
+        _episodesResolved[key] = map;
+      }
     });
     return future;
   }
@@ -408,6 +418,7 @@ class MetaApi {
   /// Clears in-memory session caches (called by NavigationMemory on idle/sign-out and tests).
   static void clearCache() {
     _episodes.clear();
+    _episodesResolved.clear();
     _art.clear();
     _artResolved.clear();
     _themes.clear();
