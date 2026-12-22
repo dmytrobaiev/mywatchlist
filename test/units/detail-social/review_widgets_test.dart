@@ -7,6 +7,7 @@ import 'package:mywatchlist/widgets/MAL/review/review_detail_page.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_summary.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/pump_app.dart';
 
@@ -26,6 +27,7 @@ AnimeReview sample({bool isSpoiler = false}) => AnimeReview(
 void main() {
   setUpAll(() => S.load(const Locale('en')));
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     BlockedReviewers.instance.resetForTest();
     RevealedReviewSpoilers.instance.resetForTest();
   });

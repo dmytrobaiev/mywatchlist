@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mywatchlist/constants/constants.dart'
     show DisplaySubType, DisplayType, HomePageTileSize, getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -922,6 +923,7 @@ void main() {
     });
 
     test('BlockedReviewers blocks and unblocks case-insensitively', () async {
+      SharedPreferences.setMockInitialValues({});
       BlockedReviewers.instance.resetForTest();
       await BlockedReviewers.instance.block('SpamUser');
       expect(BlockedReviewers.instance.isBlocked('spamuser'), isTrue);

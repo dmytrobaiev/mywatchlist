@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,7 +40,7 @@ class BlockedReviewers extends ChangeNotifier {
     if (clean.isEmpty) return;
     if (!_blocked.add(clean)) return;
     notifyListeners();
-    await _persist();
+    unawaited(_persist());
   }
 
   Future<void> unblock(String username) async {
@@ -46,7 +48,7 @@ class BlockedReviewers extends ChangeNotifier {
     if (clean.isEmpty) return;
     if (!_blocked.remove(clean)) return;
     notifyListeners();
-    await _persist();
+    unawaited(_persist());
   }
 
   Future<void> _persist() async {
