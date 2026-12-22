@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mywatchlist/constants/constants.dart'
     show DisplaySubType, DisplayType, HomePageTileSize, getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -11,6 +12,8 @@ import 'package:mywatchlist/screens/MAL/episodes/episodes_screen.dart'
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart' show AnimeEpisode;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart' show AnimeReview;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart' show AnimeVideos;
+import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart'
+    show CharacterNode, Link;
 import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart' show EpisodeEntry;
 import 'package:mywatchlist/services/api/meta/meta_api.dart' show MetaEpisode;
 import 'package:mywatchlist/widgets/common/app_image.dart' show AppImage;
@@ -18,6 +21,7 @@ import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/user/preferences/list_preferences.dart';
 import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart' show InterestStackPictures;
+import 'package:mywatchlist/widgets/MAL/home/animecharacterwidget.dart' show StaffCrewSection;
 import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_detail_page.dart' show ReviewDetailPage;
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart'
@@ -919,6 +923,7 @@ void main() {
     });
 
     test('BlockedReviewers blocks and unblocks case-insensitively', () async {
+      SharedPreferences.setMockInitialValues({});
       BlockedReviewers.instance.resetForTest();
       await BlockedReviewers.instance.block('SpamUser');
       expect(BlockedReviewers.instance.isBlocked('spamuser'), isTrue);
@@ -932,6 +937,30 @@ void main() {
         ReviewDetailPage.reportUrlFor(AnimeReview(malId: 12345)),
         'https://myanimelist.net/modules.php?go=report&type=review&id=12345',
       );
+    });
+  });
+
+  group('Round 10: Staff crew layout & Display description', () {
+    testWidgets('StaffCrewSection renders circular avatars, bold names, and roles in 2 columns',
+        (tester) async {
+      final staff = [
+        for (var i = 1; i <= 6; i++)
+          CharacterNode(
+            name: Link(name: 'Director $i', url: '/people/$i/dir_$i'),
+            role: 'Director',
+            image: i == 1 ? 'https://cdn.myanimelist.net/images/voiceactors/1.jpg' : '',
+          ),
+      ];
+      await tester.pumpWidget(_wrap(SizedBox(
+        width: 400,
+        child: StaffCrewSection(staffList: staff),
+      )));
+
+      expect(find.text('Director 1'), findsOneWidget);
+      expect(find.text('Director 6'), findsOneWidget);
+      expect(find.byType(ClipOval), findsNWidgets(6));
+      final nameWidget = tester.widget<Text>(find.text('Director 1'));
+      expect(nameWidget.style?.fontWeight, FontWeight.w700);
     });
   });
 }

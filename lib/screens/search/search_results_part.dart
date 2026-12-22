@@ -5,15 +5,13 @@ extension _SearchBody on _GeneralSearchScreenState {
   Widget _buildBody(BuildContext context, {double topPadding = 0}) {
     switch (_stage) {
       case SearchStage.notStarted:
-        final home = SearchHomeView(
+        return SearchHomeView(
           history: _history,
           suggestions: _suggestions,
           onQuery: _searchFrom,
           onFillQuery: _fillFrom,
+          topPadding: topPadding,
         );
-        return topPadding > 0
-            ? Padding(padding: EdgeInsets.only(top: topPadding), child: home)
-            : home;
       case SearchStage.started:
         return Align(
           alignment: Alignment.topCenter,

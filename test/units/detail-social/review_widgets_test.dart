@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
+import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_detail_page.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_summary.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/pump_app.dart';
 
@@ -24,6 +26,20 @@ AnimeReview sample({bool isSpoiler = false}) => AnimeReview(
 
 void main() {
   setUpAll(() => S.load(const Locale('en')));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    BlockedReviewers.instance.resetForTest();
+    RevealedReviewSpoilers.instance.resetForTest();
+  });
+  tearDown(() {
+    BlockedReviewers.instance.resetForTest();
+    RevealedReviewSpoilers.instance.resetForTest();
+  });
+
+  test('compactReviewPreviewText collapses blank lines so ellipsis always shows', () {
+    expect(compactReviewPreviewText('First paragraph.\n\n\nSecond paragraph.'),
+        'First paragraph. Second paragraph.');
+  });
 
   testWidgets('ReviewItem shows the reviewer, score, recommendation, EP pill, Read more and emoji total',
       (tester) async {
@@ -43,13 +59,15 @@ void main() {
     expect(opened, isTrue);
   });
 
-  testWidgets('ReviewItem masks spoiler body until tapped to reveal', (tester) async {
+  testWidgets('ReviewItem masks spoiler body until tapped and shares reveal state with ReviewDetailPage',
+      (tester) async {
+    final spoilerReview = sample(isSpoiler: true);
     await pumpInApp(
       tester,
       SizedBox(
         width: 320,
         height: 240,
-        child: ReviewItem(review: sample(isSpoiler: true), onTap: () {}),
+        child: ReviewItem(review: spoilerReview, onTap: () {}),
       ),
     );
     expect(find.text('Spoiler'), findsOneWidget);
@@ -58,6 +76,30 @@ void main() {
 
     await tester.tap(find.text('Contains spoilers · Tap to reveal'));
     await tester.pump();
+    expect(find.text('A very long review text'), findsOneWidget);
+
+    // Opening full view after revealing in preview should not show the spoiler block again.
+    await pumpInApp(
+      tester,
+      SizedBox(width: 400, height: 700, child: ReviewDetailPage(review: spoilerReview)),
+    );
+    expect(find.text('This review contains spoilers'), findsNothing);
+    expect(find.text('A very long review text'), findsOneWidget);
+  });
+
+  testWidgets('ReviewItem renders a blocked user card with one-tap Unblock', (tester) async {
+    await BlockedReviewers.instance.block('bob');
+    await pumpInApp(
+      tester,
+      SizedBox(width: 320, height: 240, child: ReviewItem(review: sample(), onTap: () {})),
+    );
+    expect(find.text('Blocked user'), findsOneWidget);
+    expect(find.text('Review from bob is hidden'), findsOneWidget);
+    expect(find.text('A very long review text'), findsNothing);
+
+    await tester.tap(find.text('Unblock'));
+    await tester.pump();
+    expect(find.text('Blocked user'), findsNothing);
     expect(find.text('A very long review text'), findsOneWidget);
   });
 

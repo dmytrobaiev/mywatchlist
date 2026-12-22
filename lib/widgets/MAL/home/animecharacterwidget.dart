@@ -121,6 +121,180 @@ class CastPicture extends StatelessWidget {
   }
 }
 
+/// Crew-style Staff section: circular avatars (or clean muted circles when no
+/// portrait exists) beside bold name + muted role, arranged in clean 2-column ×
+/// 3-row horizontal groups matching the reference layout.
+class StaffCrewSection extends StatelessWidget {
+  final List<CharacterNode> staffList;
+  final double horizPadding;
+
+  const StaffCrewSection({
+    super.key,
+    required this.staffList,
+    this.horizPadding = 15,
+  });
+
+  static const int _rowsPerColumn = 3;
+  static const int _itemsPerPage = _rowsPerColumn * 2;
+  static const double _tileHeight = 56;
+  static const double _rowGap = 14;
+  static const double _colGap = 16;
+
+  @override
+  Widget build(BuildContext context) {
+    if (staffList.isEmpty) return const SizedBox.shrink();
+    final columns = <List<CharacterNode>>[];
+    for (var start = 0; start < staffList.length; start += _itemsPerPage) {
+      final end = (start + _itemsPerPage).clamp(0, staffList.length);
+      final chunk = staffList.sublist(start, end);
+      final leftCol = <CharacterNode>[];
+      final rightCol = <CharacterNode>[];
+      for (var i = 0; i < chunk.length; i++) {
+        if (i.isEven) {
+          leftCol.add(chunk[i]);
+        } else {
+          rightCol.add(chunk[i]);
+        }
+      }
+      if (leftCol.isNotEmpty) columns.add(leftCol);
+      if (rightCol.isNotEmpty) columns.add(rightCol);
+    }
+
+    var maxRows = 1;
+    for (final col in columns) {
+      if (col.length > maxRows) maxRows = col.length;
+    }
+    final totalHeight = maxRows * _tileHeight + (maxRows - 1) * _rowGap;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final colWidth = ((screenWidth - horizPadding * 2 - _colGap) / 2).clamp(148.0, 240.0);
+
+    return SizedBox(
+      height: totalHeight,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(horizontal: horizPadding),
+        itemCount: columns.length,
+        separatorBuilder: (_, __) => const SizedBox(width: _colGap),
+        itemBuilder: (context, colIndex) {
+          final col = columns[colIndex];
+          return SizedBox(
+            width: colWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var r = 0; r < col.length; r++) ...[
+                  if (r > 0) const SizedBox(height: _rowGap),
+                  SizedBox(
+                    height: _tileHeight,
+                    child: _StaffCrewTile(node: col[r]),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _StaffCrewTile extends StatelessWidget {
+  final CharacterNode node;
+
+  const _StaffCrewTile({required this.node});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final name = node.name.name;
+    final role = node.role.trim();
+    final id = _extractMalId(node.name.url);
+    final placeholder = DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        shape: BoxShape.circle,
+      ),
+      child: const SizedBox(width: 50, height: 50),
+    );
+    final avatar = ClipOval(
+      child: SizedBox(
+        width: 50,
+        height: 50,
+        child: RoundAvatar.isPlaceholderUrl(node.image)
+            ? placeholder
+            : AppImage(
+                url: node.image,
+                width: 50,
+                height: 50,
+                fit: BoxFit.cover,
+                alignment: const Alignment(0, -0.5),
+                placeholderColor: scheme.surfaceContainerHighest,
+                errorWidget: (_) => placeholder,
+              ),
+      ),
+    );
+
+    return Semantics(
+      button: id != null,
+      label: name.isBlank ? S.current.Res_Unknown : name,
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: id == null
+              ? null
+              : () => gotoPage(
+                    context: context,
+                    newPage: CharacterScreen(id: id, category: 'person'),
+                  ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              avatar,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name.isBlank ? S.current.Res_Unknown : name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurface,
+                        height: 1.2,
+                      ),
+                    ),
+                    if (role.isNotBlank) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        role,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                          color: scheme.onSurfaceVariant,
+                          height: 1.25,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Characters (with their voice actor), manga characters or staff of a
 /// detail page, laid out like DailyAL: pages of three rows (grid, swiped
 /// sideways) or one vertical list. An anime row is the character's portrait,

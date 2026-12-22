@@ -74,9 +74,7 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
     if (position.pixels >= position.maxScrollExtent - _loadMoreDistance) _feed.loadMore();
   }
 
-  List<AnimeReview> _filtered() => _feed.reviews
-      .where((r) => !BlockedReviewers.instance.isBlocked(r.user?.username))
-      .toList(growable: false);
+  List<AnimeReview> _filtered() => _feed.reviews;
 
   void _setFilters(ReviewFilters filters) {
     setState(() {

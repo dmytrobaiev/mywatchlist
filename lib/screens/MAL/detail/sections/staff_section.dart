@@ -9,7 +9,7 @@ DetailSection? staffSection(DetailData data) {
   if (data.isManga || data.staff.isEmpty) return null;
   return DetailSection(
     TabType.Staff,
-    AnimeCharacterWidget(
+    StaffCrewSection(
       staffList: data.staff,
       horizPadding: detailHorizPadding,
     ),

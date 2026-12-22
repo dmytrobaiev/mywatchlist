@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Persisted set of lowercased usernames whose reviews are hidden by the user.
+/// Persisted set of lowercased usernames whose reviews are marked blocked.
 class BlockedReviewers extends ChangeNotifier {
   BlockedReviewers._();
 
@@ -37,7 +40,7 @@ class BlockedReviewers extends ChangeNotifier {
     if (clean.isEmpty) return;
     if (!_blocked.add(clean)) return;
     notifyListeners();
-    await _persist();
+    unawaited(_persist());
   }
 
   Future<void> unblock(String username) async {
@@ -45,7 +48,7 @@ class BlockedReviewers extends ChangeNotifier {
     if (clean.isEmpty) return;
     if (!_blocked.remove(clean)) return;
     notifyListeners();
-    await _persist();
+    unawaited(_persist());
   }
 
   Future<void> _persist() async {
@@ -61,6 +64,36 @@ class BlockedReviewers extends ChangeNotifier {
   void resetForTest() {
     _blocked.clear();
     _loaded = false;
+    notifyListeners();
+  }
+}
+
+/// Session-scoped set of spoiler reviews the user has already tapped to reveal
+/// (shared between compact preview cards and the full review sheet so revealing
+/// once never asks a second time).
+class RevealedReviewSpoilers extends ChangeNotifier {
+  RevealedReviewSpoilers._();
+
+  static final RevealedReviewSpoilers instance = RevealedReviewSpoilers._();
+  final Set<String> _revealed = {};
+
+  static String keyFor(AnimeReview review) {
+    final id = review.malId;
+    if (id != null && id > 0) return 'id:$id';
+    return '${review.user?.username ?? ''}|${review.date ?? ''}|${review.review?.length ?? 0}';
+  }
+
+  bool isRevealed(AnimeReview review) => _revealed.contains(keyFor(review));
+
+  void reveal(AnimeReview review) {
+    if (_revealed.add(keyFor(review))) {
+      notifyListeners();
+    }
+  }
+
+  @visibleForTesting
+  void resetForTest() {
+    _revealed.clear();
     notifyListeners();
   }
 }
