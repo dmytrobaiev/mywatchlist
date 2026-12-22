@@ -45,6 +45,7 @@ class SearchHomeView extends StatelessWidget {
   /// Fills [query] into the search bar without submitting (e.g. long-pressing a tag suggestion).
   final ValueChanged<String>? onFillQuery;
   final ScrollController? controller;
+  final double topPadding;
 
   const SearchHomeView({
     super.key,
@@ -53,6 +54,7 @@ class SearchHomeView extends StatelessWidget {
     required this.onQuery,
     this.onFillQuery,
     this.controller,
+    this.topPadding = 0,
   });
 
   @override
@@ -61,6 +63,7 @@ class SearchHomeView extends StatelessWidget {
       controller: controller,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
+        if (topPadding > 0) SliverToBoxAdapter(child: SizedBox(height: topPadding)),
         _SuggestionsSliver(
           suggestions: suggestions,
           onQuery: onQuery,
