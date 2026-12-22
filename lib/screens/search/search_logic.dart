@@ -31,9 +31,11 @@ extension _SearchLogic on _GeneralSearchScreenState {
       _scheduleSuggestions(stepped);
       return;
     }
-    // When a special `#...` tag is active, reject typing/inserting characters
-    // and shake the search bar until the user deletes or clears the tag.
-    if (_specialQuery && text.isNotEmpty && text != prev) {
+    // Once a special `#...` query has been submitted/sent, reject typing or
+    // inserting characters and shake the search bar until the user deletes or
+    // clears the tag. While composing (`SearchStage.notStarted`), keep editing
+    // unlocked so users can finish typing e.g. `#favorite@manga`.
+    if (_specialQuery && _stage != SearchStage.notStarted && text.isNotEmpty && text != prev) {
       _searchController.value = TextEditingValue(
         text: prev,
         selection: TextSelection.collapsed(offset: prev.length),

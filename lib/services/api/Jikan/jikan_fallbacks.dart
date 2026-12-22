@@ -445,8 +445,8 @@ AnimeReview reviewFromHtml(ReviewHtml html) {
     review: html.reviewText,
     score: int.tryParse(html.overallRating?.trim() ?? ''),
     tags: tags,
-    isPreliminary: tags.any((t) => t.toLowerCase() == 'preliminary'),
-    isSpoiler: false,
+    isPreliminary: tags.any((t) => t.toLowerCase().startsWith('preliminary')),
+    isSpoiler: tags.any((t) => t.toLowerCase().startsWith('spoiler')),
     reactions: Reactions(
       overall: overall,
       nice: count('Nice'),

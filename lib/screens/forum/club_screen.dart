@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
@@ -11,6 +12,7 @@ import 'package:mywatchlist/services/api/MAL/mal_clubs_api.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
 import 'package:mywatchlist/services/api/MAL/models/club/club_data.dart';
 import 'package:mywatchlist/services/api/MAL/models/club/club_html.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
@@ -104,7 +106,7 @@ class _ClubScreenState extends State<ClubScreen> {
 
   String? get _imageUrl => _clubData?.details?.pictureUrl ?? widget.clubHtml.imgUrl;
 
-  List<_Section> _sections() {
+  List<_Section> _sections({required bool hideForums}) {
     final data = _clubData;
     if (data == null) return const [];
     final relations = data.details?.clubRelations;
@@ -112,7 +114,8 @@ class _ClubScreenState extends State<ClubScreen> {
     return [
       _Section(S.current.Fc_Tab_General, _buildGeneral),
       if (data.comments?.isNotEmpty ?? false) _Section(S.current.Fc_Tab_Comments, _buildComments),
-      if (data.forumTopics?.isNotEmpty ?? false) _Section(S.current.Fc_Tab_Forums, _buildForumTopics),
+      if (!hideForums && (data.forumTopics?.isNotEmpty ?? false))
+        _Section(S.current.Fc_Tab_Forums, _buildForumTopics),
       if (staffs.isNotEmpty) _Section(S.current.Fc_Tab_Staff, _buildStaff),
       if (data.members?.isNotEmpty ?? false) _Section(S.current.Fc_Tab_Members, _buildMembers),
       if (relations?.anime?.isNotEmpty ?? false)
@@ -163,7 +166,13 @@ class _ClubScreenState extends State<ClubScreen> {
       );
     }
 
-    final sections = _sections();
+    bool hideForums;
+    try {
+      hideForums = context.select((PreferencesBloc b) => b.state.content.hideForums);
+    } on ProviderNotFoundException {
+      hideForums = Preferences.content.hideForums;
+    }
+    final sections = _sections(hideForums: hideForums);
     final scaffold = Scaffold(
       floatingActionButton: _clubData == null
           ? null

@@ -104,6 +104,7 @@ class ReviewFilterBar extends StatelessWidget {
         tooltip: S.current.Social_Reviews_Sort,
         position: PopupMenuPosition.under,
         offset: const Offset(0, 6),
+        clipBehavior: Clip.antiAlias,
         onSelected: (value) => onChanged(filters.copyWith(sort: value)),
         itemBuilder: (_) => [
           for (final option in ReviewSort.values)

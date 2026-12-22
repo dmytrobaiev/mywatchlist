@@ -161,9 +161,9 @@ class _PlayfulScrollBehavior extends ScrollBehavior {
 /// Ground-zero playful pull-to-refresh container.
 ///
 /// Pulling down at the top edge elastically translates [child] downward while
-/// revealing an animated three-dot spring pill that stretches with tension,
-/// pops with haptic feedback once armed, dances playfully while [onRefresh]
-/// runs, and springs smoothly back when finished or retracted.
+/// revealing a circular badge with the standard refresh icon that winds up with
+/// pull tension, pops with haptic feedback once armed, spins cleanly while
+/// [onRefresh] runs, and springs smoothly back when finished or retracted.
 class LockedRefreshIndicator extends StatefulWidget {
   const LockedRefreshIndicator({
     super.key,
@@ -210,7 +210,7 @@ class _LockedRefreshIndicatorState extends State<LockedRefreshIndicator>
     duration: const Duration(milliseconds: 280),
   )..addListener(_onSettleTick);
 
-  late final AnimationController _waveController = AnimationController(
+  late final AnimationController _spinController = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 850),
   );
@@ -263,14 +263,14 @@ class _LockedRefreshIndicatorState extends State<LockedRefreshIndicator>
       _refreshing = true;
       _armed = false;
     });
-    _waveController.repeat();
+    _spinController.repeat();
     _animateOffsetTo(LockedRefreshIndicator.refreshHoldExtent);
     try {
       await widget.onRefresh();
     } finally {
       if (mounted) {
-        _waveController.stop();
-        _waveController.reset();
+        _spinController.stop();
+        _spinController.reset();
         setState(() => _refreshing = false);
         _animateOffsetTo(0.0);
       }
@@ -337,7 +337,7 @@ class _LockedRefreshIndicatorState extends State<LockedRefreshIndicator>
   @override
   void dispose() {
     _settleController.dispose();
-    _waveController.dispose();
+    _spinController.dispose();
     _armPopController.dispose();
     super.dispose();
   }
@@ -375,7 +375,7 @@ class _LockedRefreshIndicatorState extends State<LockedRefreshIndicator>
                   progress: progress,
                   armed: _armed,
                   refreshing: _refreshing,
-                  wave: _waveController,
+                  spin: _spinController,
                   armPop: _armPopController,
                   accentColor: widget.color,
                   surfaceColor: widget.backgroundColor,
@@ -388,14 +388,14 @@ class _LockedRefreshIndicatorState extends State<LockedRefreshIndicator>
   }
 }
 
-/// Three-dot elastic pill indicator that spreads, stretches, pops when armed,
-/// and performs a staggered bounce wave while refreshing.
+/// Circular elastic refresh badge with the standard refresh icon that winds up
+/// with pull distance, pops playfully when armed, and spins while refreshing.
 class _PlayfulRefreshHeader extends StatelessWidget {
   const _PlayfulRefreshHeader({
     required this.progress,
     required this.armed,
     required this.refreshing,
-    required this.wave,
+    required this.spin,
     required this.armPop,
     this.accentColor,
     this.surfaceColor,
@@ -404,7 +404,7 @@ class _PlayfulRefreshHeader extends StatelessWidget {
   final double progress;
   final bool armed;
   final bool refreshing;
-  final Animation<double> wave;
+  final Animation<double> spin;
   final Animation<double> armPop;
   final Color? accentColor;
   final Color? surfaceColor;
@@ -412,26 +412,26 @@ class _PlayfulRefreshHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = accentColor ?? scheme.primary;
-    final dotColors = [
-      primary,
-      scheme.tertiary,
-      scheme.secondary,
-    ];
-    final pillBg = surfaceColor ?? scheme.surfaceContainerHigh;
+    final bg = surfaceColor ??
+        (armed || refreshing ? scheme.primaryContainer : scheme.surfaceContainerHigh);
+    final iconColor = armed || refreshing ? primary : scheme.onSurfaceVariant;
     final clamped = progress.clamp(0.0, 1.0);
     final overPull = (progress - 1.0).clamp(0.0, 0.4);
     final opacity = Curves.easeOut.transform((progress * 1.4).clamp(0.0, 1.0));
 
     return AnimatedBuilder(
-      animation: Listenable.merge([wave, armPop]),
+      animation: Listenable.merge([spin, armPop]),
       builder: (context, _) {
         final pop = armPop.value == 0.0
             ? 0.0
-            : math.sin(armPop.value * math.pi) * 0.16;
-        final scaleX = (0.72 + 0.28 * clamped + overPull * 0.22) + pop;
-        final scaleY = (0.72 + 0.28 * clamped - overPull * 0.10) + pop;
-        final spread = 4.0 + 4.0 * clamped + overPull * 4.0;
+            : math.sin(armPop.value * math.pi) * 0.18;
+        final scaleX = (0.72 + 0.28 * clamped + overPull * 0.14) + pop;
+        final scaleY = (0.72 + 0.28 * clamped - overPull * 0.08) + pop;
+        final angle = refreshing
+            ? spin.value * 2 * math.pi
+            : (clamped * 0.85 + overPull * 0.55) * 2 * math.pi;
 
         return Center(
           child: Opacity(
@@ -439,31 +439,32 @@ class _PlayfulRefreshHeader extends StatelessWidget {
             child: Transform.scale(
               scaleX: scaleX,
               scaleY: scaleY,
-              child: DecoratedBox(
+              child: Container(
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: armed || refreshing
-                      ? scheme.primaryContainer.withValues(alpha: 0.9)
-                      : pillBg.withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(999),
+                  color: bg,
+                  shape: BoxShape.circle,
                   border: Border.all(
                     color: (armed || refreshing ? primary : scheme.outlineVariant)
                         .withValues(alpha: 0.35),
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: isDark ? 0.32 : 0.10),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < 3; i++) ...[
-                        if (i > 0) SizedBox(width: spread),
-                        _dot(
-                          index: i,
-                          color: dotColors[i],
-                          clamped: clamped,
-                        ),
-                      ],
-                    ],
+                child: Center(
+                  child: Transform.rotate(
+                    angle: angle,
+                    child: Icon(
+                      Icons.refresh_rounded,
+                      size: 22,
+                      color: iconColor,
+                    ),
                   ),
                 ),
               ),
@@ -471,40 +472,6 @@ class _PlayfulRefreshHeader extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-
-  Widget _dot({
-    required int index,
-    required Color color,
-    required double clamped,
-  }) {
-    final double dy;
-    final double dotScale;
-    if (refreshing) {
-      final phase = (wave.value * 2 * math.pi) - index * 0.85;
-      final s = math.sin(phase);
-      dy = -s * 5.0;
-      dotScale = 0.88 + 0.24 * ((s + 1) / 2);
-    } else {
-      // Staggered playful anticipation rise as the user pulls down.
-      final phase = clamped * math.pi + index * 0.6;
-      dy = -math.sin(phase).abs() * (armed ? 3.5 : 2.0) * clamped;
-      dotScale = 0.65 + 0.35 * clamped;
-    }
-    return Transform.translate(
-      offset: Offset(0, dy),
-      child: Transform.scale(
-        scale: dotScale,
-        child: Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-          ),
-        ),
-      ),
     );
   }
 }

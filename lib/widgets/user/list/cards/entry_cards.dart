@@ -1105,10 +1105,10 @@ class GridEditButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (onEdit == null && entry.status == null) return const SizedBox.shrink();
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = AppColors.of(context);
     final role = entry.effectiveStatusColors(context);
-    final background = role?.container ?? scheme.surfaceContainerHighest;
-    final foreground = role?.onContainer ?? scheme.onSurface;
+    final background = role?.container ?? tokens.imageScrim;
+    final foreground = role?.onContainer ?? tokens.onImageScrim;
     final status = entry.status;
     final look = ListEntryLookScope.of(context);
     final label = status == null

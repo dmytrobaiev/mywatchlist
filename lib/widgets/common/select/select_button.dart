@@ -81,9 +81,9 @@ class SelectButton<T> extends StatelessWidget {
     final scheme = theme.colorScheme;
     return PopupMenuButton<T>(
       tooltip: title ?? S.current.Show_Menu,
-      initialValue: selected,
       position: PopupMenuPosition.under,
       offset: const Offset(0, 6),
+      clipBehavior: Clip.antiAlias,
       onSelected: (value) {
         if (value != selected) onChanged(value);
       },
