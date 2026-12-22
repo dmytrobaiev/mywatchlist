@@ -85,6 +85,8 @@
   "Prefs_Private_Notes_Desc": "Show the private notes field when you edit an entry",
   "Prefs_Hide_Score": "Hide scores",
   "Prefs_Hide_Score_Desc": "Scores stay hidden everywhere. Tap one to reveal it for a moment.",
+  "Prefs_Hide_Forums": "Hide forums",
+  "Prefs_Hide_Forums_Desc": "Hide forums everywhere in the app, including detail pages, search, home, and navigation.",
   "Prefs_Global_Seasonal": "Same filter for every season",
   "Prefs_Global_Seasonal_Desc": "Apply the seasonal filters to every season and year",
   "Prefs_Timezone": "Broadcast time zone",

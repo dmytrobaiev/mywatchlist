@@ -119,7 +119,7 @@ void main() {
     await tester.tap(find.text('8+'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(FilledButton, S.current.Srch_Apply_Count(2)));
+    await tester.tap(find.widgetWithText(FilledButton, S.current.Srch_Apply_Count(3)));
     await tester.pump();
     expect(_applied!.filters.text(FilterKey.startDate), '2010-01-01');
     expect(_applied!.filters.text(FilterKey.endDate), '2019-12-31');
@@ -139,7 +139,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('TV, Movie +1'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, S.current.Srch_Apply_Count(1)));
+    await tester.tap(find.widgetWithText(FilledButton, S.current.Srch_Apply_Count(3)));
     await tester.pump();
     expect(_applied!.filters.types, ['tv', 'movie', 'ova']);
   });

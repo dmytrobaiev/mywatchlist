@@ -361,14 +361,13 @@ class ReviewDetailPage extends StatelessWidget {
                             ? LayoutBuilder(
                                 builder: (context, constraints) {
                                   final veilHeight = constraints.maxHeight.isFinite
-                                      ? (constraints.maxHeight - 20).clamp(160.0, double.infinity)
+                                      ? constraints.maxHeight.clamp(160.0, double.infinity)
                                       : 260.0;
                                   return SingleChildScrollView(
                                     physics: scrollPhysics ??
                                         const AlwaysScrollableScrollPhysics(
                                           parent: ClampingScrollPhysics(),
                                         ),
-                                    padding: const EdgeInsets.only(bottom: 20),
                                     child: GestureDetector(
                                       behavior: HitTestBehavior.opaque,
                                       onTap: () => RevealedReviewSpoilers.instance.reveal(review),
@@ -376,13 +375,15 @@ class ReviewDetailPage extends StatelessWidget {
                                         width: double.infinity,
                                         height: veilHeight,
                                         child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(16),
+                                          borderRadius: const BorderRadius.vertical(
+                                            top: Radius.circular(16),
+                                          ),
                                           child: Stack(
                                             fit: StackFit.expand,
                                             alignment: Alignment.center,
                                             children: [
                                               Padding(
-                                                padding: const EdgeInsets.all(14),
+                                                padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
                                                 child: ImageFiltered(
                                                   imageFilter:
                                                       ui.ImageFilter.blur(sigmaX: 7, sigmaY: 7),
@@ -396,6 +397,24 @@ class ReviewDetailPage extends StatelessWidget {
                                               ColoredBox(
                                                 color: scheme.surfaceContainerHighest
                                                     .withValues(alpha: 0.62),
+                                              ),
+                                              DecoratedBox(
+                                                decoration: BoxDecoration(
+                                                  gradient: LinearGradient(
+                                                    begin: Alignment.topCenter,
+                                                    end: Alignment.bottomCenter,
+                                                    stops: const [0.0, 0.55, 0.86, 1.0],
+                                                    colors: [
+                                                      scheme.surfaceContainerLow
+                                                          .withValues(alpha: 0.0),
+                                                      scheme.surfaceContainerLow
+                                                          .withValues(alpha: 0.0),
+                                                      scheme.surfaceContainerLow
+                                                          .withValues(alpha: 0.65),
+                                                      scheme.surfaceContainerLow,
+                                                    ],
+                                                  ),
+                                                ),
                                               ),
                                               Center(
                                                 child: Padding(

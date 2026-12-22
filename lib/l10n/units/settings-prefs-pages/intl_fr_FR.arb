@@ -85,6 +85,8 @@
   "Prefs_Private_Notes_Desc": "Affiche le champ de notes privées quand vous modifiez une entrée",
   "Prefs_Hide_Score": "Masquer les notes",
   "Prefs_Hide_Score_Desc": "Les notes restent masquées partout. Touchez-en une pour la révéler un instant.",
+  "Prefs_Hide_Forums": "Masquer les forums",
+  "Prefs_Hide_Forums_Desc": "Masquer les forums partout dans l’application, y compris sur les fiches, la recherche, l’accueil et la navigation.",
   "Prefs_Global_Seasonal": "Même filtre pour toutes les saisons",
   "Prefs_Global_Seasonal_Desc": "Applique les filtres des saisons à toutes les saisons et années",
   "Prefs_Timezone": "Fuseau horaire de diffusion",

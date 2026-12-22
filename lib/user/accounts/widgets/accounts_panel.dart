@@ -29,9 +29,12 @@ class AccountsPanel extends StatelessWidget {
   /// Show a snackbar naming the account that became active.
   final bool confirmSwitch;
 
-  /// Adds "MyAnimeList website" (the website session page) to the MyAnimeList tile's menu.
-  /// Settings > Accounts turns it on; the switcher and the sign in screens do not.
+  /// Adds "MyAnimeList session" (the session settings page) to the MyAnimeList tile's menu.
+  /// Settings > Accounts and the switcher turn it on; the sign in screens do not.
   final bool malSessionEntry;
+
+  /// Optional scroll physics for the inner list (e.g. sheet drag-to-dismiss physics).
+  final ScrollPhysics? physics;
 
   const AccountsPanel({
     super.key,
@@ -40,6 +43,7 @@ class AccountsPanel extends StatelessWidget {
     this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 24),
     this.confirmSwitch = true,
     this.malSessionEntry = false,
+    this.physics,
   });
 
   void _switch(BuildContext context, AccountType tracker) {
@@ -103,7 +107,7 @@ class AccountsPanel extends StatelessWidget {
               menuEntries: [
                 if (malSessionEntry && hasAccount && tracker == AccountType.myanimelist)
                   AccountMenuEntry(
-                    icon: Icons.language,
+                    icon: Icons.key_outlined,
                     label: S.current.Ms_Settings_Title,
                     onTap: () =>
                         AppRoutes.push<void>(context, const MalSessionSettingsPage()),
@@ -130,6 +134,7 @@ class AccountsPanel extends StatelessWidget {
 
         return ListView(
           padding: padding,
+          physics: physics,
           children: [
             if (header != null) header!,
             if (withAccount.isNotEmpty) ...[

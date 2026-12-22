@@ -70,7 +70,6 @@ extension _SearchBar on _GeneralSearchScreenState {
                               ),
                             ),
                           ),
-                          if (_specialQuery) _buildSpecialTag(theme),
                           Expanded(child: _buildField(theme)),
                           if (canClear)
                             IconButton(
@@ -121,6 +120,7 @@ extension _SearchBar on _GeneralSearchScreenState {
 
   Widget _buildCollapsibleSearchChrome(BuildContext context) {
     final theme = Theme.of(context);
+    final surface = theme.colorScheme.surface;
     if (_collapsibleSearchChromeHeight == 0) return const SizedBox.shrink();
     return ListenableBuilder(
       listenable: _scrollChrome,
@@ -130,9 +130,19 @@ extension _SearchBar on _GeneralSearchScreenState {
           expanded: showCollapsible,
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
-          child: Material(
-            color: theme.colorScheme.surface,
-            elevation: 0,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0.0, 0.55, 1.0],
+                colors: [
+                  surface.withValues(alpha: 0.92),
+                  surface.withValues(alpha: 0.58),
+                  surface.withValues(alpha: 0.0),
+                ],
+              ),
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -144,11 +154,6 @@ extension _SearchBar on _GeneralSearchScreenState {
                     onRemove: _removeFilter,
                     onRemoveGenre: _setGenreOff,
                   ),
-                Divider(
-                  height: 1,
-                  thickness: 0.5,
-                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
-                ),
               ],
             ),
           ),
@@ -159,8 +164,13 @@ extension _SearchBar on _GeneralSearchScreenState {
 
   Widget _buildCategoryPills(ThemeData theme) {
     final scheme = theme.colorScheme;
+    final hideForums = Preferences.content.hideForums;
     final categories = SearchCategory.values
-        .where((cat) => cat != SearchCategory.all)
+        .where(
+          (cat) =>
+              cat != SearchCategory.all &&
+              !(hideForums && cat == SearchCategory.forum),
+        )
         .toList(growable: false);
     return SizedBox(
       height: 44,
@@ -202,25 +212,6 @@ extension _SearchBar on _GeneralSearchScreenState {
       tooltip: _display.isGrid ? S.current.Srch_Display_List : S.current.Srch_Display_Grid,
       onPressed: _toggleDisplayLayout,
       icon: Icon(_display.isGrid ? Icons.view_agenda_outlined : Icons.grid_view_rounded),
-    );
-  }
-
-  Widget _buildSpecialTag(ThemeData theme) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      margin: const EdgeInsets.only(right: 4),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primaryContainer,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        S.current.Srch_Special,
-        style: theme.textTheme.bodySmall?.copyWith(
-          fontStyle: FontStyle.italic,
-          fontWeight: FontWeight.bold,
-          color: theme.colorScheme.onPrimaryContainer,
-        ),
-      ),
     );
   }
 

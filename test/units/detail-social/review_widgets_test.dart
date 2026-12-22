@@ -61,6 +61,16 @@ void main() {
     );
     expect(formatted, 'Line one.\n…');
 
+    // Cutoff landing right before a blank paragraph separator (line 0 non-blank,
+    // line 1 blank) still places ellipsis on its own line.
+    final beforeBlank = formatReviewPreviewForBox(
+      text,
+      style: style,
+      maxWidth: 280,
+      maxLines: 1,
+    );
+    expect(beforeBlank, 'Line one.\n…');
+
     // Non-blank cutoff line stays untouched for standard trailing ellipsis.
     const singleParagraph =
         'One continuous paragraph that is long enough to wrap onto multiple lines and overflow.';

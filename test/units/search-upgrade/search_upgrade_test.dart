@@ -55,7 +55,14 @@ void main() {
       }, category: 'anime');
       expect(filters.genresIn, [1, 36]);
       expect(filters.genresOut, [9]);
-      expect(filters.activeCount, 1);
+      expect(filters.activeCount, 3);
+      final multi = filters
+          .set(FilterKey.season, 'spring')
+          .set(FilterKey.year, 2026)
+          .set(FilterKey.orderBy, 'score')
+          .set(FilterKey.sort, 'desc')
+          .set(FilterKey.type, ['tv', 'movie']);
+      expect(multi.activeCount, 9);
     });
 
     test('a news tag keeps its API key and All means none', () {

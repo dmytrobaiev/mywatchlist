@@ -67,6 +67,7 @@ class CastPicture extends StatelessWidget {
   final CastPictureSide side;
   final VoidCallback? onTap;
   final String? semanticLabel;
+  final bool plainPlaceholder;
 
   const CastPicture({
     super.key,
@@ -76,6 +77,7 @@ class CastPicture extends StatelessWidget {
     this.side = CastPictureSide.all,
     this.onTap,
     this.semanticLabel,
+    this.plainPlaceholder = false,
   });
 
   static const Radius _radius = Radius.circular(8);
@@ -91,7 +93,11 @@ class CastPicture extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final radius = _corners.resolve(Directionality.of(context));
     Widget placeholder(BuildContext _) => Center(
-          child: RoundAvatar(url: null, size: (width < height ? width : height) * 0.7),
+          child: RoundAvatar(
+            url: null,
+            size: (width < height ? width : height) * 0.7,
+            plainPlaceholder: plainPlaceholder,
+          ),
         );
     final picture = RoundAvatar.isPlaceholderUrl(url)
         ? placeholder(context)

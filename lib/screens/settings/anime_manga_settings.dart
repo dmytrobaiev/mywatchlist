@@ -42,6 +42,7 @@ class AnimeMangaSettingsPage extends StatelessWidget {
           showDetailBackground: d.showDetailBackground,
           showPrivateNotes: d.showPrivateNotes,
           hideScore: d.hideScore,
+          hideForums: d.hideForums,
           globalSeasonalFilter: d.globalSeasonalFilter,
           timezone: d.timezone,
           defaultAnimeAddStatus: d.defaultAnimeAddStatus,
@@ -104,6 +105,13 @@ class AnimeMangaSettingsPage extends StatelessWidget {
               subtitle: s.Prefs_Hide_Score_Desc,
               read: (p) => p.content.hideScore,
               toEvent: (v) => ContentPreferencesChanged((p) => p.copyWith(hideScore: v)),
+            ),
+            PrefSwitchTile(
+              icon: Icons.forum_outlined,
+              title: s.Prefs_Hide_Forums,
+              subtitle: s.Prefs_Hide_Forums_Desc,
+              read: (p) => p.content.hideForums,
+              toEvent: (v) => ContentPreferencesChanged((p) => p.copyWith(hideForums: v)),
             ),
             PrefSwitchTile(
               icon: Icons.filter_alt_outlined,

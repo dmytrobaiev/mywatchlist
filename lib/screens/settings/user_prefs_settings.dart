@@ -26,8 +26,9 @@ class UserPrefSettingsPage extends StatelessWidget {
             icon: Icons.explore_outlined),
         SelectOption(StartupPage.userList, S.current.Prefs_Startup_List,
             icon: Icons.view_list_outlined),
-        SelectOption(StartupPage.forum, S.current.Prefs_Startup_Forums,
-            icon: Icons.forum_outlined),
+        if (!Preferences.content.hideForums)
+          SelectOption(StartupPage.forum, S.current.Prefs_Startup_Forums,
+              icon: Icons.forum_outlined),
         SelectOption(StartupPage.profile, S.current.Prefs_Startup_Profile,
             icon: Icons.person_outline),
         SelectOption(StartupPage.calendar, S.current.Prefs_Startup_Calendar,

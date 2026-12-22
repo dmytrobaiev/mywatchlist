@@ -507,6 +507,7 @@ class EntryGridCard extends StatelessWidget {
     double dubBelow = 0,
     bool showBottomBadges = true,
     bool showReleasedBadge = true,
+    bool showEpisodeBadges = true,
     bool showTopProgressBar = false,
     bool markTopRight = false,
   }) {
@@ -570,12 +571,13 @@ class EntryGridCard extends StatelessWidget {
                   RewatchPill(entry: entry, short: true),
                   const SizedBox(height: 3),
                 ],
-                EntryEpisodeBadges(
-                  entry: entry,
-                  now: now,
-                  showReleased: showReleasedBadge,
-                  listen: false,
-                ),
+                if (showEpisodeBadges)
+                  EntryEpisodeBadges(
+                    entry: entry,
+                    now: now,
+                    showReleased: showReleasedBadge,
+                    listen: false,
+                  ),
               ],
             ),
           ),
@@ -761,9 +763,10 @@ class EntryGridCard extends StatelessWidget {
           child: _cover(
             context,
             rounded: radius,
-            dubBelow: showTopLeftPill ? 24 : 0,
+            dubBelow: showTopLeftPill ? 26 : 0,
             showBottomBadges: false,
             showReleasedBadge: false,
+            showEpisodeBadges: mark == null,
             showTopProgressBar: true,
             markTopRight: true,
             extra: [
@@ -886,16 +889,16 @@ class EntryGridCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.star_rounded, size: 11, color: tokens.score.container),
+                Icon(Icons.star_rounded, size: 12, color: tokens.score.container),
                 const SizedBox(width: 2.5),
                 Text(
                   score.text,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     height: 1.15,
                     fontWeight: FontWeight.w700,
                     color: tokens.onImageScrim,
@@ -933,12 +936,18 @@ class EntryGridCard extends StatelessWidget {
     final hasAiring = style.showAiringInfo && airingText(entry, now, locale) != null;
     final badgeTop = hasAiring ? 22.0 : 7.0;
     final onEdit = actions.onEdit == null ? null : _edit;
+    final look = ListEntryLookScope.of(context);
+    final myScore = entry.status != null ? look.userScore(entry) : null;
+    final showTopLeftPill = myScore != null || info.text.isNotEmpty;
     return _cover(
       context,
       rounded: radius,
-      dubBelow: info.text.isNotEmpty ? 24 : 0,
+      dubBelow: showTopLeftPill ? 26 : 0,
       showBottomBadges: false,
+      showReleasedBadge: mark == null,
+      showEpisodeBadges: mark == null,
       showTopProgressBar: true,
+      markTopRight: true,
       extra: [
         // Static scrim (no blur) under the title, as DailyAL's fading effect.
         PositionedDirectional(
@@ -975,7 +984,13 @@ class EntryGridCard extends StatelessWidget {
             ],
           ),
         ),
-        if (info.text.isNotEmpty)
+        if (myScore != null)
+          _myScoreCornerPill(
+            context,
+            score: myScore,
+            top: badgeTop,
+          )
+        else if (info.text.isNotEmpty)
           _scoreMembersPill(
             context,
             info: info,
