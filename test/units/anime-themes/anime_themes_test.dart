@@ -379,7 +379,8 @@ void main() {
       await settle(tester);
       final before = tester.getTopLeft(bar());
       expect(before.dx, lessThan(100), reason: 'bottom left by default');
-      await tester.dragFrom(before + const Offset(28, 200), const Offset(300, -700));
+      // Drag up to the top-right corner without crossing the 25% off-screen dismiss zone.
+      await tester.dragFrom(before + const Offset(28, 200), const Offset(300, -520));
       await settle(tester);
       final after = tester.getTopLeft(bar());
       expect(after.dx, greaterThan(300));
@@ -391,11 +392,11 @@ void main() {
       await ThemePlayer.instance.playFrom([track('OP1'), track('OP2')], 0);
       await settle(tester);
       final before = tester.getTopLeft(bar());
-      // Push ~30% of barHeight (67px) past the bottom edge (>25% dismiss threshold).
+      // Push ~40% of barHeight past the bottom edge (accounting for touch slop).
       final size = tester.view.physicalSize / tester.view.devicePixelRatio;
-      final targetDy = size.height - FloatingThemePlayer.barHeight * 0.7;
+      final targetDy = size.height - FloatingThemePlayer.barHeight * 0.6;
       await tester.dragFrom(
-        before + const Offset(28, 120),
+        before + const Offset(28, 200),
         Offset(0, targetDy - before.dy),
       );
       await settle(tester);
