@@ -10,6 +10,7 @@ import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
 import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/widgets/forum/forum_common.dart';
 import 'package:mywatchlist/widgets/mal_web/chat_tiles.dart';
 import 'package:mywatchlist/widgets/mal_web/message_tiles.dart';
@@ -222,7 +223,7 @@ class _MalMessagesScreenState extends State<MalMessagesScreen> {
     final scheme = Theme.of(context).colorScheme;
     if (_items.isEmpty) {
       if (_loading) return const Center(child: CircularProgressIndicator());
-      return RefreshIndicator(
+      return LockedRefreshIndicator(
         onRefresh: _refresh,
         child: _error != null
             ? MalMessagesStateView(
@@ -236,7 +237,7 @@ class _MalMessagesScreenState extends State<MalMessagesScreen> {
     }
     return Column(
       children: [
-        Expanded(child: RefreshIndicator(
+        Expanded(child: LockedRefreshIndicator(
       onRefresh: _refresh,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),

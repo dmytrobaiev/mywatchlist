@@ -70,11 +70,12 @@ TextRange _metricLineRange(TextPainter painter, TextLineMetricsCompat metric, in
 /// Flutter's `TextOverflow.ellipsis` silently drops `…` when truncation lands
 /// on an empty line or immediately before a blank paragraph separator (`\n\n`).
 /// By laying out without `maxLines`/`ellipsis` we can inspect the true lines:
-/// - If the last visible line (`maxLines - 1`) is blank, we step back to the
-///   last non-empty line and append `\n…` so the ellipsis sits on its own line.
-/// - If the last visible line is non-empty and the very next hidden line
-///   (`maxLines`) is blank (a hard break into an empty line right at the
-///   cutoff), we also append `\n…` so the ellipsis is never silently dropped.
+/// - If the last visible line (`maxLines - 1`) is a **visible** empty line, we
+///   step back to the last non-empty line and append `\n…` so the ellipsis sits
+///   on its own line.
+/// - If the last visible line has text and the very next **invisible** line
+///   (`maxLines`) is empty, we append `…` directly onto the end of that text
+///   line (trimming only if needed to keep it within [maxLines]).
 String formatReviewPreviewForBox(
   String text, {
   required TextStyle style,
@@ -91,7 +92,10 @@ String formatReviewPreviewForBox(
   )..layout(maxWidth: maxWidth);
 
   final metrics = painter.computeLineMetrics();
-  if (metrics.length <= maxLines) return text;
+  if (metrics.length <= maxLines) {
+    painter.dispose();
+    return text;
+  }
 
   bool isBlankLine(int index) {
     final m = metrics[index];
@@ -107,22 +111,65 @@ String formatReviewPreviewForBox(
   final lastLineIndex = maxLines - 1;
   final lastIsBlank = isBlankLine(lastLineIndex);
   final nextIsBlank = !lastIsBlank && isBlankLine(maxLines);
-  if (!lastIsBlank && !nextIsBlank) return text;
-
-  var targetLine = lastIsBlank ? lastLineIndex - 1 : lastLineIndex;
-  while (targetLine >= 0 && isBlankLine(targetLine)) {
-    targetLine--;
+  if (!lastIsBlank && !nextIsBlank) {
+    painter.dispose();
+    return text;
   }
-  if (targetLine < 0) return '…';
 
-  final target = metrics[targetLine];
-  final range = _metricLineRange(
+  if (lastIsBlank) {
+    var targetLine = lastLineIndex - 1;
+    while (targetLine >= 0 && isBlankLine(targetLine)) {
+      targetLine--;
+    }
+    if (targetLine < 0) {
+      painter.dispose();
+      return '…';
+    }
+    final target = metrics[targetLine];
+    final range = _metricLineRange(
+      painter,
+      (baseline: target.baseline, ascent: target.ascent),
+      text.length,
+    );
+    painter.dispose();
+    final prefix = text.substring(0, range.end).trimRight();
+    return prefix.isEmpty ? '…' : '$prefix\n…';
+  }
+
+  // Empty line is invisible (right past maxLines): place `…` inline on the
+  // last visible text line without exceeding maxLines.
+  final lastMetric = metrics[lastLineIndex];
+  final lastRange = _metricLineRange(
     painter,
-    (baseline: target.baseline, ascent: target.ascent),
+    (baseline: lastMetric.baseline, ascent: lastMetric.ascent),
     text.length,
   );
-  final prefix = text.substring(0, range.end).trimRight();
-  return prefix.isEmpty ? '…' : '$prefix\n…';
+  painter.dispose();
+
+  final prefix = text.substring(0, lastRange.end).trimRight();
+  if (prefix.isEmpty) return '…';
+
+  bool fitsInMaxLines(String candidate) {
+    final probe = TextPainter(
+      text: TextSpan(text: candidate, style: style),
+      textDirection: textDirection,
+      textScaler: textScaler,
+    )..layout(maxWidth: maxWidth);
+    final count = probe.computeLineMetrics().length;
+    probe.dispose();
+    return count <= maxLines;
+  }
+
+  if (fitsInMaxLines('$prefix…')) return '$prefix…';
+  final minLen = lastRange.start.clamp(0, prefix.length);
+  var cut = prefix.length - 1;
+  while (cut > minLen) {
+    final candidate = '${prefix.substring(0, cut).trimRight()}…';
+    if (fitsInMaxLines(candidate)) return candidate;
+    cut--;
+  }
+  final fallback = prefix.substring(0, minLen).trimRight();
+  return fallback.isEmpty ? '…' : '$fallback…';
 }
 
 typedef TextLineMetricsCompat = ({double baseline, double ascent});
@@ -572,51 +619,12 @@ class ReviewItem extends StatelessWidget {
                                 textScaler: scaler,
                                 textDirection: Directionality.of(context),
                               );
-                              if (displayText.endsWith('\n…')) {
-                                final prefix =
-                                    displayText.substring(0, displayText.length - 2);
-                                final prefixPainter = TextPainter(
-                                  text: TextSpan(text: prefix, style: resolvedStyle),
-                                  textDirection: Directionality.of(context),
-                                  textScaler: scaler,
-                                )..layout(maxWidth: constraints.maxWidth);
-                                final prefixLines = prefixPainter.computeLineMetrics().length;
-                                if (prefixLines >= maxLines) {
-                                  // Cutoff fell immediately before a blank line:
-                                  // draw the ellipsis on its own line in the gap
-                                  // above "Read more" without overflowing or
-                                  // being clipped by maxLines.
-                                  return Stack(
-                                    clipBehavior: Clip.none,
-                                    children: [
-                                      Text(
-                                        prefix,
-                                        maxLines: maxLines,
-                                        overflow: TextOverflow.clip,
-                                        style: resolvedStyle,
-                                      ),
-                                      PositionedDirectional(
-                                        start: 0,
-                                        top: maxLines * scaledLineHeight - 6,
-                                        child: Text(
-                                          '…',
-                                          style: resolvedStyle.copyWith(height: 1.0),
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                }
-                                return Text(
-                                  displayText,
-                                  maxLines: maxLines,
-                                  overflow: TextOverflow.clip,
-                                  style: resolvedStyle,
-                                );
-                              }
                               return Text(
                                 displayText,
                                 maxLines: maxLines,
-                                overflow: TextOverflow.ellipsis,
+                                overflow: displayText.endsWith('\n…')
+                                    ? TextOverflow.clip
+                                    : TextOverflow.ellipsis,
                                 style: resolvedStyle,
                               );
                             },

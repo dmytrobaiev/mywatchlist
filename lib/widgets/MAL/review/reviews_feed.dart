@@ -291,6 +291,8 @@ class ReviewsFeed extends ChangeNotifier {
     final res = await JikanApi().getAnimeReviews(
       id,
       page: _page,
+      preliminary: true,
+      spoilers: true,
       category: category,
     );
     return (res.data, res.pagination.hasNextPage ?? false);

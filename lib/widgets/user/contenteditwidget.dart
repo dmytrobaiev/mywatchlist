@@ -1330,88 +1330,20 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                 ),
               ),
               const SizedBox(width: 12),
-              Material(
-                color: fill,
-                shape: StadiumBorder(side: border),
-                clipBehavior: Clip.antiAlias,
-                child: PopupMenuButton<int>(
-                  key: const ValueKey('edit-repeat-value'),
-                  enabled: !busy,
-                  initialValue: currentValue,
-                  position: PopupMenuPosition.under,
-                  offset: const Offset(0, 6),
-                  elevation: 8,
-                  color: theme.brightness == Brightness.dark
-                      ? scheme.surfaceContainerHighest
-                      : scheme.surfaceContainerLowest,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  onSelected: (v) {
-                    if (v != draft.repeatValue) {
-                      _updateDraft(
-                        draft.copyWith(repeatValue: v),
-                        syncControllers: false,
-                      );
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    for (var i = 0; i <= 5; i++)
-                      PopupMenuItem<int>(
-                        value: i,
-                        height: 46,
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                repeatValueLabel(i),
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  fontWeight: i == currentValue
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                  color: i == currentValue
-                                      ? scheme.primary
-                                      : scheme.onSurface,
-                                ),
-                              ),
-                            ),
-                            if (i == currentValue)
-                              Icon(
-                                Icons.check_rounded,
-                                size: 18,
-                                color: scheme.primary,
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(14, 9, 10, 9),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          repeatValueLabel(currentValue),
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: currentValue == 0
-                                ? scheme.onSurfaceVariant
-                                : scheme.onSurface,
-                            fontWeight: currentValue == 0
-                                ? FontWeight.w400
-                                : FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          Icons.unfold_more_rounded,
-                          size: 18,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              _RepeatValuePill(
+                key: const ValueKey('edit-repeat-value'),
+                value: currentValue,
+                enabled: !busy,
+                fill: fill,
+                border: border,
+                onSelected: (v) {
+                  if (v != draft.repeatValue) {
+                    _updateDraft(
+                      draft.copyWith(repeatValue: v),
+                      syncControllers: false,
+                    );
+                  }
+                },
               ),
             ],
           ),
@@ -1590,6 +1522,143 @@ class _PrivateNoteSection extends StatelessWidget {
       open: open,
       onToggle: onToggle,
       child: PrivateNoteField(id: id, category: category, store: store),
+    );
+  }
+}
+
+class _RepeatValuePill extends StatelessWidget {
+  final int value;
+  final bool enabled;
+  final Color fill;
+  final BorderSide border;
+  final ValueChanged<int> onSelected;
+
+  const _RepeatValuePill({
+    super.key,
+    required this.value,
+    required this.enabled,
+    required this.fill,
+    required this.border,
+    required this.onSelected,
+  });
+
+  Future<void> _openMenu(BuildContext context) async {
+    final box = context.findRenderObject() as RenderBox?;
+    final overlay =
+        Navigator.of(context).overlay?.context.findRenderObject() as RenderBox?;
+    if (box == null || overlay == null) return;
+
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final viewPadding = MediaQuery.paddingOf(context);
+    const itemHeight = 42.0;
+    const menuPadding = 12.0;
+    const estimatedHeight = 6 * itemHeight + menuPadding;
+    const gap = 6.0;
+
+    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
+    final bottomRight =
+        box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay);
+    final spaceBelow =
+        overlay.size.height - bottomRight.dy - viewPadding.bottom;
+    final openBelow = spaceBelow >= estimatedHeight + gap + 8;
+
+    final double menuTop = openBelow
+        ? bottomRight.dy + gap
+        : (topLeft.dy - gap - estimatedHeight).clamp(
+            viewPadding.top + 8,
+            (overlay.size.height - estimatedHeight - 8)
+                .clamp(viewPadding.top + 8, overlay.size.height),
+          );
+    final rightInset =
+        (overlay.size.width - bottomRight.dx).clamp(8.0, overlay.size.width);
+
+    final picked = await showMenu<int>(
+      context: context,
+      clipBehavior: Clip.antiAlias,
+      constraints: const BoxConstraints(minWidth: 168, maxWidth: 220),
+      color: isDark ? scheme.surfaceContainerHigh : scheme.surfaceContainerLowest,
+      surfaceTintColor: Colors.transparent,
+      elevation: 6,
+      menuPadding: const EdgeInsets.symmetric(vertical: 6),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: scheme.outlineVariant.withValues(alpha: isDark ? 0.35 : 0.45),
+        ),
+      ),
+      position: RelativeRect.fromLTRB(
+        topLeft.dx,
+        menuTop,
+        rightInset,
+        (overlay.size.height - menuTop).clamp(0.0, overlay.size.height),
+      ),
+      items: [
+        for (var i = 0; i <= 5; i++)
+          PopupMenuItem<int>(
+            value: i,
+            height: itemHeight,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    repeatValueLabel(i),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: i == value ? FontWeight.w600 : FontWeight.w400,
+                      color: i == value ? scheme.primary : scheme.onSurface,
+                    ),
+                  ),
+                ),
+                if (i == value) ...[
+                  const SizedBox(width: 10),
+                  Icon(
+                    Icons.check_rounded,
+                    size: 18,
+                    color: scheme.primary,
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+    if (picked != null) onSelected(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      color: fill,
+      shape: StadiumBorder(side: border),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: enabled ? () => _openMenu(context) : null,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 9, 10, 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                repeatValueLabel(value),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: value == 0 ? scheme.onSurfaceVariant : scheme.onSurface,
+                  fontWeight: value == 0 ? FontWeight.w400 : FontWeight.w500,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.unfold_more_rounded,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

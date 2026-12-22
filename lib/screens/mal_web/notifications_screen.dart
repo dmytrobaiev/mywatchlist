@@ -12,6 +12,7 @@ import 'package:mywatchlist/services/notifications/mal_hub_poller.dart';
 import 'package:mywatchlist/services/notifications/mal_hub_texts.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/widgets/mal_web/notification_tiles.dart';
 
 /// Opens a tapped hub notification (`malhub:<id>|<url>`): marks the item read, then opens its
@@ -551,7 +552,7 @@ class _HubTabState extends State<_HubTab> with AutomaticKeepAliveClientMixin {
             ],
           );
         }
-        return RefreshIndicator(onRefresh: _refresh, child: body);
+        return LockedRefreshIndicator(onRefresh: _refresh, child: body);
       },
     );
   }
@@ -655,7 +656,7 @@ class _FriendsTabState extends State<_FriendsTab> with AutomaticKeepAliveClientM
             ],
           );
         }
-        return RefreshIndicator(onRefresh: reload, child: body);
+        return LockedRefreshIndicator(onRefresh: reload, child: body);
       },
     );
   }
