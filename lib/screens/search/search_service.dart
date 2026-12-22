@@ -29,7 +29,6 @@ import 'package:mywatchlist/screens/search/search_articles_parser.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
 
 /// What one search asks for.
 @immutable

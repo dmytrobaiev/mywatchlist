@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/episode_cards.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
