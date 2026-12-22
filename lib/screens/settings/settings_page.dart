@@ -154,14 +154,12 @@ class _SettingsTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final Widget? trailing;
 
   const _SettingsTile({
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.trailing,
   });
 
   @override
@@ -182,8 +180,7 @@ class _SettingsTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
       ),
-      trailing: trailing ??
-          Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+      trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
     );
   }
 }

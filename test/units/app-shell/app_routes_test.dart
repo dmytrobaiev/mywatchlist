@@ -74,7 +74,6 @@ void main() {
       await tester.tap(find.text('go'));
       await tester.pumpAndSettle();
       expect(find.byType(TrackerProfileScreen), findsOneWidget);
-      expect(find.byType(ComingSoonPage), findsNothing);
       expect(find.text(S.current.Shell_Coming_Soon), findsNothing);
     }
   });

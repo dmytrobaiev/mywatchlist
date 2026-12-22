@@ -160,7 +160,8 @@ class AppThemes {
       brightness: brightness,
       isBlack: isBlack,
     );
-    final tokens = AppColors.fromScheme(cs, black: isBlack && brightness == Brightness.dark);
+    final isDark = brightness == Brightness.dark;
+    final tokens = AppColors.fromScheme(cs, black: isBlack && isDark);
     final overlay = systemOverlayStyle(brightness);
     final base = ThemeData(
       useMaterial3: true,
