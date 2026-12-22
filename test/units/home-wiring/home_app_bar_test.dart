@@ -85,7 +85,7 @@ void main() {
     await LanguageBloc.apply('en');
   });
 
-  testWidgets('topbar action icons share 24dp size and show Messages only when MAL session is connected',
+  testWidgets('topbar action icons use optically balanced sizes and show Messages only when MAL session is connected',
       (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     await LanguageBloc.apply('en');
@@ -97,22 +97,22 @@ void main() {
     await _pump(tester, showMessages: true, malSession: session, accountBloc: bloc);
     await tester.pumpAndSettle();
 
-    // All topbar icons use consistent 24dp sizing (matching Profile's settings button).
+    // Topbar icons use optically balanced sizing so square/gear/ribbon glyphs look equal.
     final settingsIcon = tester.widget<Icon>(find.byIcon(Icons.settings_outlined));
     final bookmarkIcon = tester.widget<Icon>(find.byIcon(Icons.bookmark_outline_rounded));
-    final calendarIcon = tester.widget<Icon>(find.byIcon(Icons.calendar_today_outlined));
-    expect(settingsIcon.size, 24);
-    expect(bookmarkIcon.size, 24);
-    expect(calendarIcon.size, 24);
+    final calendarIcon = tester.widget<Icon>(find.byIcon(Icons.calendar_today_rounded));
+    expect(settingsIcon.size, 22.0);
+    expect(bookmarkIcon.size, 23.5);
+    expect(calendarIcon.size, 20.0);
 
     // Disconnected session hides Messages button.
     expect(find.byIcon(Icons.mail_outline_rounded), findsNothing);
 
-    // Connected MAL web session reveals Messages button with 24dp icon.
+    // Connected MAL web session reveals Messages button with optically balanced icon.
     cookies.jar = 'MALSESSIONID=abc; is_logged_in=1';
     expect(await session.captureFromWebView(username: 'test'), isTrue);
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.mail_outline_rounded), findsOneWidget);
-    expect(tester.widget<Icon>(find.byIcon(Icons.mail_outline_rounded)).size, 24);
+    expect(tester.widget<Icon>(find.byIcon(Icons.mail_outline_rounded)).size, 22.0);
   });
 }

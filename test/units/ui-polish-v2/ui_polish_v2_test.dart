@@ -941,7 +941,7 @@ void main() {
   });
 
   group('Round 10: Staff crew layout & Display description', () {
-    testWidgets('StaffCrewSection renders circular avatars, bold names, and roles in 2 columns',
+    testWidgets('StaffCrewSection renders circular avatars, regular names, and light #858585 roles in 2 columns',
         (tester) async {
       final staff = [
         for (var i = 1; i <= 6; i++)
@@ -960,7 +960,11 @@ void main() {
       expect(find.text('Director 6'), findsOneWidget);
       expect(find.byType(ClipOval), findsNWidgets(6));
       final nameWidget = tester.widget<Text>(find.text('Director 1'));
-      expect(nameWidget.style?.fontWeight, FontWeight.w700);
+      expect(nameWidget.style?.fontWeight, FontWeight.w400);
+      expect(nameWidget.style?.fontSize, 12.5);
+      final roleWidget = tester.widget<Text>(find.text('Director').first);
+      expect(roleWidget.style?.fontWeight, FontWeight.w300);
+      expect(roleWidget.style?.color, const Color(0xFF858585));
     });
   });
 }
