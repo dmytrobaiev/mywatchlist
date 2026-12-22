@@ -9,6 +9,7 @@ import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_summary.dart';
 import 'package:mywatchlist/widgets/MAL/review/reviews_feed.dart';
+import 'package:mywatchlist/widgets/common/draggable_reading_sheet.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 
@@ -97,10 +98,11 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
     showReviewPager(
       context,
       reviews: _visible,
+      feed: _feed,
       initialIndex: index,
       category: widget.category,
       onPageChanged: (page) {
-        if (_scroll.hasClients) {
+        if (_scroll.hasClients && page < _visible.length) {
           _scroll.scrollToIndex(page, duration: const Duration(milliseconds: 200));
         }
       },
@@ -201,33 +203,118 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
   }
 }
 
-/// Opens the full reviews in a sheet the user swipes through (DailyAL's
-/// "show more" pager), starting at [initialIndex].
-void showReviewPager(
+/// Opens the full reviews in a draggable single-snap sheet the user swipes
+/// through horizontally, starting at [initialIndex].
+///
+/// The top bar (`×`, `"Review"`, `...`) stays pinned while only the review body
+/// slides horizontally. When [feed] is supplied, swiping near the end of loaded
+/// reviews automatically triggers [ReviewsFeed.loadMore] and appends new pages
+/// live.
+Future<void> showReviewPager(
   BuildContext context, {
   required List<AnimeReview> reviews,
+  ReviewsFeed? feed,
   required int initialIndex,
   required String category,
   ValueChanged<int>? onPageChanged,
 }) {
-  final controller = PageController(initialPage: initialIndex);
-  showModalBottomSheet<void>(
+  return showDraggableReadingSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: false,
-    backgroundColor: Colors.transparent,
-    elevation: 0,
-    enableDrag: false,
-    builder: (sheetContext) {
-      final scheme = Theme.of(sheetContext).colorScheme;
-      return SizedBox(
-        height: MediaQuery.sizeOf(sheetContext).height * 0.88,
-        child: Material(
-          color: scheme.surfaceContainerLow,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          clipBehavior: Clip.antiAlias,
+    heightFraction: 0.88,
+    builder: (sheetContext, controls) => _ReviewPagerSheet(
+      initialReviews: reviews,
+      feed: feed,
+      initialIndex: initialIndex,
+      category: category,
+      controls: controls,
+      onPageChanged: onPageChanged,
+    ),
+  );
+}
+
+class _ReviewPagerSheet extends StatefulWidget {
+  final List<AnimeReview> initialReviews;
+  final ReviewsFeed? feed;
+  final int initialIndex;
+  final String category;
+  final ReadingSheetControls controls;
+  final ValueChanged<int>? onPageChanged;
+
+  const _ReviewPagerSheet({
+    required this.initialReviews,
+    required this.feed,
+    required this.initialIndex,
+    required this.category,
+    required this.controls,
+    this.onPageChanged,
+  });
+
+  @override
+  State<_ReviewPagerSheet> createState() => _ReviewPagerSheetState();
+}
+
+class _ReviewPagerSheetState extends State<_ReviewPagerSheet> {
+  static const int _prefetchThreshold = 3;
+
+  late final PageController _controller;
+  late int _currentIndex;
+
+  List<AnimeReview> get _reviews => widget.feed?.reviews ?? widget.initialReviews;
+  bool get _hasMore => widget.feed?.hasMore ?? false;
+
+  @override
+  void initState() {
+    super.initState();
+    final maxIdx = _reviews.isEmpty ? 0 : _reviews.length - 1;
+    _currentIndex = widget.initialIndex.clamp(0, maxIdx);
+    _controller = PageController(initialPage: _currentIndex);
+    widget.feed?.addListener(_onFeedChanged);
+    _maybePrefetch(_currentIndex);
+  }
+
+  @override
+  void dispose() {
+    widget.feed?.removeListener(_onFeedChanged);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onFeedChanged() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  void _maybePrefetch(int index) {
+    final feed = widget.feed;
+    if (feed == null || feed.loading || !feed.hasMore) return;
+    if (index >= _reviews.length - _prefetchThreshold) {
+      feed.loadMore();
+    }
+  }
+
+  void _handlePageChanged(int index) {
+    setState(() => _currentIndex = index);
+    if (index < _reviews.length) {
+      widget.onPageChanged?.call(index);
+    }
+    _maybePrefetch(index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final reviews = _reviews;
+    final hasMore = _hasMore;
+    final totalPages = reviews.length + (hasMore ? 1 : 0);
+    final activeReview =
+        (_currentIndex >= 0 && _currentIndex < reviews.length) ? reviews[_currentIndex] : null;
+
+    return Column(
+      children: [
+        ReadingSheetDragHeader(
+          controls: widget.controls,
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 10),
               Center(
@@ -240,23 +327,43 @@ void showReviewPager(
                   ),
                 ),
               ),
-              Expanded(
-                child: PageView.builder(
-                  itemCount: reviews.length,
-                  controller: controller,
-                  onPageChanged: onPageChanged,
-                  itemBuilder: (_, i) => ReviewDetailPage(
-                    review: reviews[i],
-                    category: category,
-                  ),
-                ),
+              ReviewSheetTopBar(
+                review: activeReview,
+                onClose: widget.controls.dismiss,
+                currentIndex: _currentIndex,
+                totalCount: reviews.length,
+                hasMore: hasMore,
               ),
             ],
           ),
         ),
-      );
-    },
-  ).whenComplete(controller.dispose);
+        Expanded(
+          child: PageView.builder(
+            controller: _controller,
+            itemCount: totalPages,
+            onPageChanged: _handlePageChanged,
+            itemBuilder: (_, i) {
+              if (i >= reviews.length) {
+                return SingleChildScrollView(
+                  physics: widget.controls.bodyScrollPhysics,
+                  child: const SizedBox(
+                    height: 320,
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                );
+              }
+              return ReviewDetailPage(
+                review: reviews[i],
+                category: widget.category,
+                showTopBar: false,
+                scrollPhysics: widget.controls.bodyScrollPhysics,
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// No review at all, or none left by the filters (with button to clear).

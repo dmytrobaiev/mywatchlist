@@ -41,13 +41,67 @@ class ReviewScoreBadge extends StatelessWidget {
   }
 }
 
-/// Normalizes multi-paragraph review text for compact preview cards by
-/// collapsing line breaks and empty lines into single spaces so Flutter's
-/// `TextOverflow.ellipsis` always renders `...` cleanly instead of stopping
-/// silently on a blank line.
-String compactReviewPreviewText(String? raw) {
+/// Normalizes review text for preview cards while preserving paragraph breaks:
+/// converts CRLF/CR to LF and collapses runs of 3+ blank lines to a single
+/// blank line (`\n\n`).
+String normalizeReviewPreviewText(String? raw) {
   if (raw == null) return '';
-  return raw.trim().replaceAll(RegExp(r'\s*\n+\s*'), ' ');
+  return raw
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\r', '\n')
+      .replaceAll(RegExp(r'\n[ \t]*\n(?:[ \t]*\n)+'), '\n\n')
+      .trim();
+}
+
+/// Formats [text] for a preview box of [maxWidth] and [maxLines].
+///
+/// Flutter's `TextOverflow.ellipsis` silently drops `…` when truncation lands
+/// on an empty line (a blank paragraph separator). When that happens, this
+/// returns the visible lines before the blank line followed by `\n…` so the
+/// ellipsis appears cleanly on its own line.
+String formatReviewPreviewForBox(
+  String text, {
+  required TextStyle style,
+  required double maxWidth,
+  required int maxLines,
+  TextScaler textScaler = TextScaler.noScaling,
+  TextDirection textDirection = TextDirection.ltr,
+}) {
+  if (text.isEmpty || maxLines <= 0 || maxWidth <= 0) return text;
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: style),
+    maxLines: maxLines,
+    ellipsis: '…',
+    textDirection: textDirection,
+    textScaler: textScaler,
+  )..layout(maxWidth: maxWidth);
+
+  if (!painter.didExceedMaxLines) return text;
+
+  final metrics = painter.computeLineMetrics();
+  if (metrics.isEmpty) return text;
+
+  final lastLineIndex = maxLines - 1;
+  final endsOnBlankLine =
+      metrics.length < maxLines || metrics[lastLineIndex].width <= 0.5;
+  if (!endsOnBlankLine) return text;
+
+  // Find the last non-empty visible line before the blank cutoff line.
+  var prevNonEmpty =
+      (metrics.length < maxLines ? metrics.length : lastLineIndex) - 1;
+  while (prevNonEmpty >= 0 && metrics[prevNonEmpty].width <= 0.5) {
+    prevNonEmpty--;
+  }
+  if (prevNonEmpty < 0) return '…';
+
+  final prevMetric = metrics[prevNonEmpty];
+  final pos = painter.getPositionForOffset(
+    Offset(maxWidth, prevMetric.baseline - prevMetric.ascent * 0.2),
+  );
+  final boundary = painter.getLineBoundary(pos);
+  final endOffset = boundary.end.clamp(0, text.length);
+  final prefix = text.substring(0, endOffset).trimRight();
+  return prefix.isEmpty ? '…' : '$prefix\n…';
 }
 
 /// Parsed tag metadata extracted from [AnimeReview].
@@ -428,7 +482,7 @@ class ReviewItem extends StatelessWidget {
           color: scheme.onSurface.withValues(alpha: 0.92),
         );
         final lineHeight = (bodyStyle?.fontSize ?? 13.5) * (bodyStyle?.height ?? 1.45);
-        final previewText = compactReviewPreviewText(review.review);
+        final previewText = normalizeReviewPreviewText(review.review);
 
         return Card(
           margin: const EdgeInsetsDirectional.only(end: 10, bottom: 4, top: 4),
@@ -480,13 +534,26 @@ class ReviewItem extends StatelessWidget {
                           )
                         : LayoutBuilder(
                             builder: (context, constraints) {
+                              final scaler = MediaQuery.textScalerOf(context);
+                              final scaledLineHeight = lineHeight * scaler.scale(1.0);
                               final maxLines =
-                                  (constraints.maxHeight / lineHeight).floor().clamp(1, 10);
-                              return Text(
+                                  (constraints.maxHeight / scaledLineHeight).floor().clamp(1, 10);
+                              final resolvedStyle = bodyStyle ??
+                                  theme.textTheme.bodyMedium ??
+                                  const TextStyle(fontSize: 13.5, height: 1.45);
+                              final displayText = formatReviewPreviewForBox(
                                 previewText,
+                                style: resolvedStyle,
+                                maxWidth: constraints.maxWidth,
+                                maxLines: maxLines,
+                                textScaler: scaler,
+                                textDirection: Directionality.of(context),
+                              );
+                              return Text(
+                                displayText,
                                 maxLines: maxLines,
                                 overflow: TextOverflow.ellipsis,
-                                style: bodyStyle,
+                                style: resolvedStyle,
                               );
                             },
                           ),

@@ -5,6 +5,7 @@ import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'package:mywatchlist/screens/MAL/episodes/episodes_screen.dart' show TenraiEpisodesStore;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 
@@ -190,35 +191,47 @@ class MalEpisodesPage {
     final jikanPageNumber = offset ~/ pageSize + 1;
     if (withoutFlags != null) {
       final extra = await _flags(animeId, jikanPageNumber);
+      if (extra != null && extra.isNotEmpty) {
+        TenraiEpisodesStore.seedPage(animeId, jikanPageNumber, extra);
+      }
       return _keep(key, extra == null ? withoutFlags : _merge(withoutFlags, extra), flags: true);
     }
-    var jikan = flags ? _flags(animeId, jikanPageNumber) : null;
-    EpisodesPage? page;
-    Object? error;
+
+    // Primary: Tenrai / Jikan `/anime/{id}/episodes?page=P` returns titles,
+    // romaji/Japanese, air date, score, replies, filler/recap flags, duration,
+    // and inline synopsis in a single request, and seeds [TenraiEpisodesStore]
+    // so opening an episode sheet makes zero extra calls.
+    Object? apiError;
+    try {
+      final extra = await jikanPage(animeId, jikanPageNumber);
+      if (extra.isNotEmpty) {
+        TenraiEpisodesStore.seedPage(animeId, jikanPageNumber, extra);
+        final page = _fromJikan(extra, offset, lastPage: _jikanLastPage[animeId]);
+        return _keep(key, page, flags: true);
+      }
+    } catch (e) {
+      apiError = e;
+      if (kDebugMode) debugPrint('Tenrai/Jikan episodes failed, falling back to MAL HTML: $e');
+    }
+
+    // Fallback: MyAnimeList's HTML episode table.
     try {
       final body = await fetch(listUrl(animeId, offset));
       final parsed = parseInline
           ? parseEpisodeList(body, offset: offset)
           : await compute(_parseEpisodeListIn, (body, offset));
-      if (parsed.episodes.isNotEmpty) page = parsed;
+      return _keep(key, parsed, flags: false);
     } catch (e) {
-      error = e;
-    }
-    // MAL's page is missing: Jikan's gives the episodes.
-    if (page == null) jikan ??= _flags(animeId, jikanPageNumber);
-    final extra = jikan == null ? null : await jikan;
-    if (page == null) {
-      if (extra != null && extra.isNotEmpty) {
-        page = _fromJikan(extra, offset, lastPage: _jikanLastPage[animeId]);
-      } else if (error != null) {
-        throw error;
-      } else {
-        page = EpisodesPage(episodes: const [], total: 0, offset: offset);
+      if (apiError == null) {
+        // Tenrai succeeded with an empty list and MAL HTML failed: treat as empty.
+        return _keep(
+          key,
+          EpisodesPage(episodes: const [], total: 0, offset: offset),
+          flags: true,
+        );
       }
-    } else if (extra != null) {
-      page = _merge(page, extra);
+      rethrow;
     }
-    return _keep(key, page, flags: jikan != null);
   }
 
   static EpisodesPage _keep(String key, EpisodesPage page, {required bool flags}) {
@@ -261,15 +274,19 @@ class MalEpisodesPage {
     );
   }
 
-  /// A Jikan page of 100 episodes is MAL's page at the same offset. Without Jikan's last page,
-  /// a full page offers the next one.
+  /// A Tenrai/Jikan page of 100 episodes is MAL's page at the same offset.
+  /// Without a known `lastPage`, a full page offers the next one.
   static EpisodesPage _fromJikan(List<AnimeEpisode> jikan, int offset, {int? lastPage}) {
     final last = lastPage != null && lastPage > 0
         ? (lastPage - 1) * pageSize
         : jikan.length >= pageSize
             ? offset + pageSize
             : offset;
+    final int? total = (lastPage != null && offset == (lastPage - 1) * pageSize)
+        ? offset + jikan.length
+        : (lastPage == null && jikan.length < pageSize ? offset + jikan.length : null);
     return EpisodesPage(
+      total: total,
       offset: offset,
       offsets: everyOffset(math.max(last, offset)),
       episodes: [
@@ -281,7 +298,9 @@ class MalEpisodesPage {
               romaji: j.titleRomanji?.trim() ?? '',
               japanese: j.titleJapanese?.trim() ?? '',
               aired: DateTime.tryParse(j.aired ?? '')?.toLocal(),
+              score: j.score != null && j.score! > 0 ? j.score : null,
               topicId: _topicId(j.forumUrl),
+              replies: j.replies ?? 0,
               filler: j.filler ?? false,
               recap: j.recap ?? false,
               url: j.url,

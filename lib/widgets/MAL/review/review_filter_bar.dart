@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/widgets/MAL/review/review_item.dart' show recommendationColor;
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
 
 /// Filters of a review list: sort and MAL-supported tags/flags.
@@ -22,7 +23,8 @@ class ReviewFilters {
   ReviewFilters cleared() => ReviewFilters(sort: sort);
 }
 
-/// Filter row above reviews: sort and one button per MAL tag/flag, in one horizontal strip.
+/// Filter row above reviews: grouped Sort dropdown, optional active clear chip,
+/// Sentiment pills, and Tag/Flag pills in one sleek horizontal M3 capsule strip.
 class ReviewFilterBar extends StatelessWidget {
   final ReviewFilters filters;
   final Map<int, int> distribution;
@@ -39,9 +41,18 @@ class ReviewFilterBar extends StatelessWidget {
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
   });
 
+  static const Set<String> _sentimentTags = {
+    'Recommended',
+    'Mixed Feelings',
+    'Not Recommended',
+  };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final sentiments = [for (final t in tags) if (_sentimentTags.contains(t)) t];
+    final otherTags = [for (final t in tags) if (!_sentimentTags.contains(t)) t];
+
     return Padding(
       padding: padding,
       child: SizedBox(
@@ -50,8 +61,24 @@ class ReviewFilterBar extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           children: [
             _buildSortSelect(theme),
-            for (final tag in tags) _buildTagButton(theme, tag),
+            if (filters.narrowed) _buildClearChip(theme),
+            if (sentiments.isNotEmpty || otherTags.isNotEmpty) _buildDivider(theme),
+            for (final tag in sentiments) _buildTagButton(context, theme, tag, isSentiment: true),
+            if (sentiments.isNotEmpty && otherTags.isNotEmpty) _buildDivider(theme),
+            for (final tag in otherTags) _buildTagButton(context, theme, tag, isSentiment: false),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDivider(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: SizedBox(
+        width: 1,
+        child: ColoredBox(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
         ),
       ),
     );
@@ -59,9 +86,13 @@ class ReviewFilterBar extends StatelessWidget {
 
   Widget _buildSortSelect(ThemeData theme) {
     final sort = filters.sort;
+    final scheme = theme.colorScheme;
+    final isCustomSort = sort != ReviewSort.helpful;
+    final bg = isCustomSort ? scheme.secondaryContainer : scheme.surfaceContainerHigh;
+    final fg = isCustomSort ? scheme.onSecondaryContainer : scheme.onSurface;
     return PopupMenuButton<ReviewSort>(
       tooltip: S.current.Social_Reviews_Sort,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       onSelected: (value) => onChanged(filters.copyWith(sort: value)),
       itemBuilder: (_) => [
         for (final option in ReviewSort.values)
@@ -73,14 +104,14 @@ class ReviewFilterBar extends StatelessWidget {
                 Icon(
                   option.icon,
                   size: 16,
-                  color: option == sort ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+                  color: option == sort ? scheme.primary : scheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 8),
                 Text(
                   option.label,
                   style: TextStyle(
                     fontWeight: option == sort ? FontWeight.w600 : FontWeight.normal,
-                    color: option == sort ? theme.colorScheme.primary : null,
+                    color: option == sort ? scheme.primary : null,
                   ),
                 ),
               ],
@@ -88,26 +119,86 @@ class ReviewFilterBar extends StatelessWidget {
           ),
       ],
       child: _Pill(
-        color: theme.colorScheme.surfaceContainerHighest,
+        color: bg,
+        borderColor: isCustomSort ? Colors.transparent : scheme.outlineVariant.withValues(alpha: 0.5),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(sort.icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(width: 6),
-            Text(sort.label, style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
+            Icon(sort.icon, size: 15, color: fg),
+            const SizedBox(width: 5),
+            Text(
+              sort.label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
+            ),
+            const SizedBox(width: 2),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: fg.withValues(alpha: 0.8)),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildTagButton(ThemeData theme, String tag) {
-    final selected = filters.tags.contains(tag);
-    final foreground = selected ? theme.colorScheme.onPrimaryContainer : theme.colorScheme.onSurfaceVariant;
+  Widget _buildClearChip(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    final count = filters.tags.length;
     return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 8),
+      padding: const EdgeInsetsDirectional.only(start: 6),
       child: _Pill(
-        color: selected ? theme.colorScheme.primaryContainer : theme.colorScheme.surfaceContainerHighest,
+        color: scheme.errorContainer.withValues(alpha: 0.75),
+        onTap: () => onChanged(filters.cleared()),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.close_rounded, size: 14, color: scheme.onErrorContainer),
+            const SizedBox(width: 4),
+            Text(
+              '$count',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onErrorContainer,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTagButton(
+    BuildContext context,
+    ThemeData theme,
+    String tag, {
+    required bool isSentiment,
+  }) {
+    final scheme = theme.colorScheme;
+    final selected = filters.tags.contains(tag);
+    final Color background;
+    final Color foreground;
+    final Color? border;
+    if (selected && isSentiment) {
+      final accent = recommendationColor(context, tag);
+      background = accent.withValues(alpha: 0.16);
+      foreground = accent;
+      border = accent.withValues(alpha: 0.45);
+    } else if (selected) {
+      background = scheme.primaryContainer;
+      foreground = scheme.onPrimaryContainer;
+      border = Colors.transparent;
+    } else {
+      background = scheme.surfaceContainerLow;
+      foreground = scheme.onSurfaceVariant;
+      border = scheme.outlineVariant.withValues(alpha: 0.5);
+    }
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 6),
+      child: _Pill(
+        color: background,
+        borderColor: border,
         onTap: () {
           final next = {...filters.tags};
           selected ? next.remove(tag) : next.add(tag);
@@ -117,14 +208,14 @@ class ReviewFilterBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (selected) ...[
-              Icon(Icons.close, size: 14, color: foreground),
+              Icon(Icons.check_rounded, size: 14, color: foreground),
               const SizedBox(width: 4),
             ],
             Text(
               tag,
               style: TextStyle(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+                fontSize: 12.5,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 color: foreground,
               ),
             ),
@@ -135,25 +226,33 @@ class ReviewFilterBar extends StatelessWidget {
   }
 }
 
-/// Rounded filter button; wraps [child] with the tap area of a Material pill.
+/// Capsule filter button; wraps [child] with the tap area of a Material pill.
 class _Pill extends StatelessWidget {
   final Color color;
+  final Color? borderColor;
   final Widget child;
   final VoidCallback? onTap;
 
-  const _Pill({required this.color, required this.child, this.onTap});
+  const _Pill({required this.color, this.borderColor, required this.child, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 36,
+      height: 34,
       child: Material(
         color: color,
-        borderRadius: BorderRadius.circular(8),
+        shape: StadiumBorder(
+          side: borderColor != null && borderColor != Colors.transparent
+              ? BorderSide(color: borderColor!, width: 1)
+              : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
           onTap: onTap,
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Center(child: child)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Center(child: child),
+          ),
         ),
       ),
     );

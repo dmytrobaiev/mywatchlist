@@ -1325,6 +1325,35 @@ class TenraiApi {
     return TenraiResponse(b);
   }
 
+  /// Recent Reviews (raw envelope including each review's `entry` title/cover):
+  /// `GET /reviews/{anime|manga}`.
+  Future<TenraiResponse> getRecentReviewsRaw(
+    String category, {
+    String? username,
+    TenraiReviewSentiment? sentiment,
+    TenraiTriState? preliminary,
+    TenraiTriState? spoilers,
+    bool? sfw,
+    bool? sfwStrict,
+    TenraiReviewSort? sort,
+    int? page,
+    int? limit,
+  }) async {
+    final seg = category == 'manga' ? 'manga' : 'anime';
+    final b = await _get('/reviews/$seg', {
+      if (username != null) 'username': username,
+      if (sentiment != null) 'sentiment': sentiment.value,
+      if (preliminary != null) 'preliminary': preliminary.value,
+      if (spoilers != null) 'spoilers': spoilers.value,
+      if (sfw != null) 'sfw': sfw.toString(),
+      if (sfwStrict != null) 'sfw-strict': sfwStrict.toString(),
+      if (sort != null) 'sort': sort.value,
+      if (page != null) 'page': page.toString(),
+      if (limit != null) 'limit': limit.toString(),
+    });
+    return TenraiResponse(b);
+  }
+
   /// Recent Anime Reviews: `GET /reviews/anime` (`getReviewsAnime`).
   Future<AnimeReviewsResponse> getRecentAnimeReviews({String? username, TenraiReviewSentiment? sentiment, TenraiTriState? preliminary, TenraiTriState? spoilers, bool? sfw, bool? sfwStrict, TenraiReviewSort? sort, int? page, int? limit}) async {
     final b = await _get('/reviews/anime', {

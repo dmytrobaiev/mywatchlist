@@ -10,6 +10,7 @@ import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/services/api/meta/meta_api.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/widgets/common/draggable_reading_sheet.dart';
 import 'package:mywatchlist/widgets/common/media_cards.dart';
 
 /// Full episode list of an anime, 100 episodes per page (chips switch pages).
@@ -241,6 +242,21 @@ abstract final class TenraiEpisodesStore {
     return _resolved['$animeId:$page'];
   }
 
+  /// Populates the session cache from an already-fetched Tenrai/Jikan episodes
+  /// page (e.g. from `MalEpisodesPage.load`) so opening the episode sheet makes
+  /// zero duplicate network requests.
+  static void seedPage(int animeId, int page, List<AnimeEpisode> episodes) {
+    if (episodes.isEmpty) return;
+    final map = <int, AnimeEpisode>{
+      for (final ep in episodes)
+        if (ep.malId != null) ep.malId!: ep,
+    };
+    if (map.isEmpty) return;
+    final key = '$animeId:$page';
+    _resolved[key] = map;
+    _pages[key] = Future<Map<int, AnimeEpisode>>.value(map);
+  }
+
   static Future<Map<int, AnimeEpisode>> pageOf(int animeId, int episodeNumber) {
     final page = ((episodeNumber - 1) ~/ 100) + 1;
     final key = '$animeId:$page';
@@ -291,20 +307,18 @@ Future<void> showEpisodeSheet(
   List<EpisodeEntry>? episodes,
   EpisodeExtras? extras,
 }) {
-  return showModalBottomSheet<void>(
+  return showDraggableReadingSheet<void>(
     context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
-    showDragHandle: false,
-    backgroundColor: Colors.transparent,
-    elevation: 0,
-    builder: (_) => _EpisodeSheet(
+    heightFraction: 0.86,
+    fitContent: true,
+    builder: (_, controls) => _EpisodeSheet(
       animeId: animeId,
       episode: e,
       meta: meta,
       thumbnail: thumbnail,
       episodes: episodes,
       extras: extras,
+      controls: controls,
     ),
   );
 }
@@ -316,10 +330,12 @@ class _EpisodeSheet extends StatefulWidget {
   final String? thumbnail;
   final List<EpisodeEntry>? episodes;
   final EpisodeExtras? extras;
+  final ReadingSheetControls controls;
 
   const _EpisodeSheet({
     required this.animeId,
     required this.episode,
+    required this.controls,
     this.meta,
     this.thumbnail,
     this.episodes,
@@ -404,103 +420,104 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
     final colors = AppColors.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.86;
     final ep = _current;
     final canPrev = _index > 0;
     final canNext = _index < _episodes.length - 1;
     final pillColor = isDark ? scheme.surfaceContainerHigh : scheme.surfaceContainerLowest;
     final syncPage = TenraiEpisodesStore.peekPage(widget.animeId, ep.number);
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: Material(
-        color: scheme.surfaceContainerLow,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 10),
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: scheme.outlineVariant.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(999),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ReadingSheetDragHeader(
+          controls: widget.controls,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.outlineVariant.withValues(alpha: 0.7),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-              child: Row(
-                children: [
-                  Material(
-                    color: pillColor,
-                    elevation: isDark ? 0 : 1.5,
-                    shadowColor: Colors.black26,
-                    shape: const CircleBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => Navigator.of(context).pop(),
-                      child: SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 20,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  if (_episodes.length > 1)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                child: Row(
+                  children: [
                     Material(
                       color: pillColor,
                       elevation: isDark ? 0 : 1.5,
                       shadowColor: Colors.black26,
-                      shape: const StadiumBorder(),
+                      shape: const CircleBorder(),
                       clipBehavior: Clip.antiAlias,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          InkWell(
-                            onTap: canPrev ? () => _stepEpisode(-1) : null,
-                            child: SizedBox(
-                              width: 44,
-                              height: 40,
-                              child: Icon(
-                                Icons.chevron_left_rounded,
-                                size: 22,
-                                color: canPrev
-                                    ? scheme.onSurface
-                                    : scheme.onSurface.withValues(alpha: 0.3),
-                              ),
-                            ),
+                      child: InkWell(
+                        onTap: widget.controls.dismiss,
+                        child: SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 20,
+                            color: scheme.onSurface,
                           ),
-                          InkWell(
-                            onTap: canNext ? () => _stepEpisode(1) : null,
-                            child: SizedBox(
-                              width: 44,
-                              height: 40,
-                              child: Icon(
-                                Icons.chevron_right_rounded,
-                                size: 22,
-                                color: canNext
-                                    ? scheme.onSurface
-                                    : scheme.onSurface.withValues(alpha: 0.3),
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                ],
+                    const Spacer(),
+                    if (_episodes.length > 1)
+                      Material(
+                        color: pillColor,
+                        elevation: isDark ? 0 : 1.5,
+                        shadowColor: Colors.black26,
+                        shape: const StadiumBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            InkWell(
+                              onTap: canPrev ? () => _stepEpisode(-1) : null,
+                              child: SizedBox(
+                                width: 44,
+                                height: 40,
+                                child: Icon(
+                                  Icons.chevron_left_rounded,
+                                  size: 22,
+                                  color: canPrev
+                                      ? scheme.onSurface
+                                      : scheme.onSurface.withValues(alpha: 0.3),
+                                ),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: canNext ? () => _stepEpisode(1) : null,
+                              child: SizedBox(
+                                width: 44,
+                                height: 40,
+                                child: Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 22,
+                                  color: canNext
+                                      ? scheme.onSurface
+                                      : scheme.onSurface.withValues(alpha: 0.3),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            Flexible(
+            ],
+          ),
+        ),
+        Flexible(
               child: AnimatedSize(
                 duration: const Duration(milliseconds: 240),
                 curve: Curves.easeOutCubic,
@@ -587,6 +604,7 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
 
                     return SingleChildScrollView(
                       controller: _scrollController,
+                      physics: widget.controls.bodyScrollPhysics,
                       padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + bottomInset),
                       child: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 180),
@@ -700,9 +718,7 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
                 ),
               ),
             ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }

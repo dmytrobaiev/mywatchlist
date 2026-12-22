@@ -13,11 +13,13 @@ class TenraiDetailSupplement {
   TenraiDetailSupplement._();
 
   static const int _maxPreviewCast = 12;
+  static const int _maxPreviewStaff = 18;
 
-  /// Fetches `/{category}/{id}/full` plus preview cast/staff via [JikanClient]
-  /// (which routes Tenrai primary → `jikan-edge` fallback through
-  /// `ResponseCache`). Returns `null` if the `/full` call fails so callers can
-  /// fall back to `MwlApi.getAnimeDetailedHtml`.
+  /// Fetches `/{category}/{id}/full`, `/characters`, and (for anime) `/staff`
+  /// **all in parallel** via [JikanClient] (which routes Tenrai primary →
+  /// `jikan-edge` fallback through `TenraiClient`'s cache). Returns `null` if
+  /// the `/full` call fails so callers can fall back to
+  /// `MwlApi.getAnimeDetailedHtml`.
   static Future<Map<String, dynamic>?> fetch({
     required String category,
     required int id,
@@ -28,13 +30,11 @@ class TenraiDetailSupplement {
     final seg = category == 'manga' ? 'manga' : 'anime';
     final useCache = !forceRefresh;
 
-    final full = await _getDataMap(
+    final fullFuture = _getDataMap(
       httpClient,
       Uri.parse('${Constants.jikanV4}/$seg/$id/full'),
       useCache: useCache,
     );
-    if (full == null || full.isEmpty) return null;
-
     final charsFuture = _getDataList(
       httpClient,
       Uri.parse('${Constants.jikanV4}/$seg/$id/characters'),
@@ -47,6 +47,9 @@ class TenraiDetailSupplement {
             useCache: useCache,
           ).catchError((_) => const <Map<String, dynamic>>[])
         : Future<List<Map<String, dynamic>>>.value(const []);
+
+    final full = await fullFuture;
+    if (full == null || full.isEmpty) return null;
 
     final chars = await charsFuture;
     final staff = await staffFuture;
@@ -233,12 +236,14 @@ class TenraiDetailSupplement {
         final name = jikanStr(e['name'] ?? e['title']);
         final id = jikanInt(e['mal_id'] ?? e['malId']);
         final type = (jikanStr(e['type']) ?? 'manga').toLowerCase();
+        final mediaType = jikanStr(e['media_type'] ?? e['mediaType']);
         final url = jikanStr(e['url']) ??
             (id != null ? 'https://myanimelist.net/$type/$id' : '');
         if (name == null || url.isEmpty) continue;
+        final label = mediaType != null ? '$relation ($mediaType)' : relation;
         out.add({
           'image': jikanBestImage(e) ?? '',
-          'relation': relation,
+          'relation': label,
           'animeTitle': {'name': name, 'url': url},
         });
       }
@@ -356,7 +361,7 @@ class TenraiDetailSupplement {
 
   static List<Map<String, dynamic>> _mapStaff(List<Map<String, dynamic>> raw) {
     final out = <Map<String, dynamic>>[];
-    for (final item in raw.take(_maxPreviewCast)) {
+    for (final item in raw.take(_maxPreviewStaff)) {
       final person = jikanMap(item['person']);
       if (person == null) continue;
       final id = jikanInt(person['mal_id'] ?? person['malId']);
