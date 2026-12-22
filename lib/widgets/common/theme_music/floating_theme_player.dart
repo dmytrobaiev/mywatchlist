@@ -67,11 +67,12 @@ class _FloatingThemePlayerState extends State<FloatingThemePlayer> {
     return Offset(x, y);
   }
 
-  /// Whether dragging the bar to [at] moves its center outside the top or bottom
-  /// edge of the screen.
+  /// Whether dragging the bar to [at] pushes at least 25% of it outside the
+  /// top or bottom edge of the screen.
   static bool _inDismissZone(Offset at, Size size, EdgeInsets padding) {
-    final centerY = at.dy + FloatingThemePlayer.barHeight / 2;
-    return centerY < 0 || centerY > size.height;
+    const threshold = FloatingThemePlayer.barHeight * 0.25;
+    return at.dy < -threshold ||
+        at.dy + FloatingThemePlayer.barHeight > size.height + threshold;
   }
 
   /// Whether releasing the bar at [at] should close/stop the player.

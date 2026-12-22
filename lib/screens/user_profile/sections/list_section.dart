@@ -481,7 +481,8 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
             actions: _actions,
             style: style,
             now: now,
-            mark: display.subType == DisplaySubType.comfortable && style.newComfortableGrid
+            mark: display.subType == DisplaySubType.compact ||
+                    (display.subType == DisplaySubType.comfortable && style.newComfortableGrid)
                 ? mark(entries[i], dense: true)
                 : null,
           )),

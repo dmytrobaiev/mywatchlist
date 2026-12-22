@@ -116,7 +116,7 @@ class EpisodeCard extends StatelessWidget {
                   right: 6,
                   top: 6,
                   child: _Badge(
-                    icon: Icon(Icons.star_rounded, size: 14, color: colors.score.color),
+                    icon: Icon(Icons.star_rounded, size: 14, color: colors.score.container),
                     text: e.score!.toStringAsFixed(1),
                   ),
                 ),

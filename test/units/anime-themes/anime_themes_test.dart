@@ -385,5 +385,21 @@ void main() {
       expect(after.dx, greaterThan(300));
       expect(after.dy, lessThan(before.dy));
     });
+
+    testWidgets('dragging 25% of the bar past the edge dismisses the player', (tester) async {
+      await pump(tester);
+      await ThemePlayer.instance.playFrom([track('OP1'), track('OP2')], 0);
+      await settle(tester);
+      final before = tester.getTopLeft(bar());
+      // Push ~30% of barHeight (67px) past the bottom edge (>25% dismiss threshold).
+      final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+      final targetDy = size.height - FloatingThemePlayer.barHeight * 0.7;
+      await tester.dragFrom(
+        before + const Offset(28, 120),
+        Offset(0, targetDy - before.dy),
+      );
+      await settle(tester);
+      expect(ThemePlayer.instance.current, isNull);
+    });
   });
 }

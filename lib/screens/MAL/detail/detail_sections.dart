@@ -127,13 +127,20 @@ abstract final class DetailSections {
   };
 
   /// The user's visible section order for this category (contract pref).
-  static List<TabType> order(DetailData data, [ContentPreferences? prefs]) =>
-      (prefs ?? Preferences.content).visibleTabs(manga: data.isManga);
+  static List<TabType> order(DetailData data, [ContentPreferences? prefs]) {
+    final effective = prefs ?? Preferences.content;
+    return [
+      for (final tab in effective.visibleTabs(manga: data.isManga))
+        if (!(effective.hideForums && tab == TabType.Forums)) tab,
+    ];
+  }
 
   /// Sections to show, in order. [order] defaults to the saved preference.
   static List<DetailSection> build(DetailData data, {List<TabType>? order}) {
+    final hideForums = Preferences.content.hideForums;
     final result = <DetailSection>[];
     for (final type in order ?? DetailSections.order(data)) {
+      if (hideForums && type == TabType.Forums) continue;
       final section = registry[type]?.call(data);
       if (section != null) result.add(section);
     }

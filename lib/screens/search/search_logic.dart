@@ -196,9 +196,11 @@ extension _SearchLogic on _GeneralSearchScreenState {
     _allTabs = const [];
     final all = page.all;
     if (page.category == SearchCategory.all && all != null) {
+      final hideForums = Preferences.content.hideForums;
       final tabs = [
         for (final entry in all.categories.entries)
-          if (entry.value.isNotEmpty) entry.key,
+          if (entry.value.isNotEmpty && !(hideForums && entry.key == SearchCategory.forum))
+            entry.key,
       ];
       if (tabs.isNotEmpty) {
         _allTabs = tabs;

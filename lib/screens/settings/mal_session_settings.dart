@@ -101,7 +101,8 @@ class _MalSessionSettingsPageState extends State<MalSessionSettingsPage> {
       }
     }
     return PrefGroup(
-      title: 'MyAnimeList',
+      title: 'MyAnimeList session',
+      description: 'Connect your session to unlock comments, reactions, and actions that require an active login.',
       children: [
         ListTile(
           leading: Icon(icon, color: tint),

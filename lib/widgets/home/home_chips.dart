@@ -6,6 +6,7 @@ import 'package:mywatchlist/screens/explore/explore_sections.dart' show Rankings
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
 import 'package:mywatchlist/screens/search/search_catalog.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart' show SearchCategory;
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 
 /// Height of the chip row under the home app bar.
@@ -27,8 +28,9 @@ List<HomeChip> homeChips() {
     HomeChip(s.Hw_Chip_Categories,
         (context) => AppRoutes.push<void>(context, const RankingsScreen(isAnime: true))),
     HomeChip(s.Hw_Chip_Genres, showHomeGenres),
-    HomeChip(s.Fc_Tab_Forums,
-        (context) => AppRoutes.push<void>(context, const MalForumPage(initialTab: 0))),
+    if (!Preferences.content.hideForums)
+      HomeChip(s.Fc_Tab_Forums,
+          (context) => AppRoutes.push<void>(context, const MalForumPage(initialTab: 0))),
     HomeChip(s.Fc_Tab_Clubs,
         (context) => AppRoutes.push<void>(context, const MalForumPage(initialTab: 1))),
     HomeChip(

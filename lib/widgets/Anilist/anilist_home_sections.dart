@@ -8,6 +8,7 @@ import 'package:mywatchlist/services/api/Anilist/anilist_feeds_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_browse_screen.dart';
@@ -115,7 +116,7 @@ AnilistMediaQuery? anilistQueryFor(HomeSectionPreference section) {
 /// Whether the AniList home draws [section] at all.
 bool anilistShowsSection(HomeSectionPreference section) =>
     section.type == SectionType.userList ||
-    section.type == SectionType.forum ||
+    (!Preferences.content.hideForums && section.type == SectionType.forum) ||
     anilistQueryFor(section) != null;
 
 /// What the AniList home asks in its one request: the media row of each section (by the
@@ -214,7 +215,9 @@ class AnilistHomeSection extends StatelessWidget {
       case SectionType.userList:
         return Padding(padding: padding, child: _userList(context));
       case SectionType.forum:
-        return Padding(padding: padding, child: _forum(context));
+        return Preferences.content.hideForums
+            ? const SizedBox.shrink()
+            : Padding(padding: padding, child: _forum(context));
       default:
         final query = anilistQueryFor(section);
         if (query == null) return const SizedBox.shrink();

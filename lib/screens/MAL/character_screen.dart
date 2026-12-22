@@ -1076,35 +1076,91 @@ class _Skeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.onSurface;
-    Widget bar(double w, double h) => Container(
+    Widget bar(double w, double h, {double radius = 6}) => Container(
           width: w,
           height: h,
           decoration: BoxDecoration(
             color: color,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(radius),
           ),
         );
     return ShimmerColor(
-      Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            const SizedBox(height: 16),
-            bar(200, 24),
-            const SizedBox(height: 10),
-            bar(120, 16),
-            const SizedBox(height: 24),
-            Container(
-              width: 180,
-              height: 180,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(height: 24),
-            for (var i = 0; i < 5; i++) ...[
+      SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Circular portrait matching _Gallery height & size.
+              SizedBox(
+                height: 220,
+                child: Center(
+                  child: Container(
+                    width: 196,
+                    height: 196,
+                    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              // Name, alternate name, and favorites pill.
+              Center(
+                child: Column(
+                  children: [
+                    bar(190, 24),
+                    const SizedBox(height: 8),
+                    bar(110, 16),
+                    const SizedBox(height: 12),
+                    bar(84, 30, radius: 999),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 28),
+              // Biography heading & lines.
+              bar(120, 20),
+              const SizedBox(height: 12),
               bar(double.infinity, 14),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
+              bar(double.infinity, 14),
+              const SizedBox(height: 8),
+              bar(220, 14),
+              const SizedBox(height: 28),
+              // Appearances / roles heading & card strip.
+              bar(160, 18),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 176,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < 3; i++) ...[
+                      if (i > 0) const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Container(
+                                width: double.infinity,
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            bar(76, 12),
+                            const SizedBox(height: 5),
+                            bar(54, 10),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -1247,19 +1303,12 @@ class _GalleryState extends State<_Gallery> {
           return SizedBox(
             height: 220,
             child: Center(
-              child: ClipOval(
-                child: SizedBox(
-                  width: 196,
-                  height: 196,
-                  child: ColoredBox(
-                    color: scheme.secondaryContainer,
-                    child: Icon(
-                      Icons.person,
-                      size: 64,
-                      color: scheme.onSecondaryContainer,
-                    ),
-                  ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest,
+                  shape: BoxShape.circle,
                 ),
+                child: const SizedBox(width: 196, height: 196),
               ),
             ),
           );

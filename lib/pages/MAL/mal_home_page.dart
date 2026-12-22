@@ -8,6 +8,7 @@ import 'package:mywatchlist/screens/search/search_filters.dart' show SearchCateg
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/requests/requests_bloc.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/MAL/home/contentlistwidget.dart';
@@ -246,7 +247,9 @@ class _MalHomePageState extends State<MalHomePage> {
           refresh: _refresh,
         );
       case SectionType.forum:
-        return HomeForumSection(section: section, refresh: _refresh);
+        return Preferences.content.hideForums
+            ? const SizedBox.shrink()
+            : HomeForumSection(section: section, refresh: _refresh);
       case SectionType.friendsActivity:
         return HomeFriendsActivitySection(section: section, refresh: _refresh);
       case SectionType.airingCalendar:

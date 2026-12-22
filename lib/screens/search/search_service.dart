@@ -11,6 +11,7 @@ import 'package:mywatchlist/screens/search/search_sources.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime.dart' as jikan_model;
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart'
     show jikanBestImage, jikanInt, jikanStr;
 import 'package:mywatchlist/services/api/jikan_source.dart';
@@ -277,7 +278,7 @@ class SearchService {
       case SearchCategory.person:
         await _people(page, query);
       case SearchCategory.forum:
-        await _forum(page, query, filters);
+        if (!Preferences.content.hideForums) await _forum(page, query, filters);
       case SearchCategory.user:
         await _users(page, query, filters);
       case SearchCategory.club:
@@ -396,6 +397,9 @@ class SearchService {
         final list = all.categories[category] ?? [];
         all.categories[category] = [hit, ...list.where((a) => a.id != hit.id)];
       }
+    }
+    if (all != null && Preferences.content.hideForums) {
+      all.categories.remove(SearchCategory.forum);
     }
     page.all = all;
     page.foundUser = await probe;

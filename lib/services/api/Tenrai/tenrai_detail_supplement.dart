@@ -175,6 +175,26 @@ class TenraiDetailSupplement {
     return out;
   }
 
+  static String? _faviconUrlFor(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty) return null;
+    var target = uri;
+    // Unwrap redirect / click-tracking URLs (e.g. JustWatch streaming links) so
+    // the favicon belongs to the actual destination service.
+    for (final param in const ['r', 'url', 'u', 'redirect']) {
+      final nested = target.queryParameters[param];
+      if (nested == null || nested.isEmpty) continue;
+      final parsed = Uri.tryParse(nested);
+      if (parsed != null && parsed.host.isNotEmpty) {
+        target = parsed;
+        break;
+      }
+    }
+    final host = target.host.toLowerCase();
+    if (host.isEmpty) return null;
+    return 'https://www.google.com/s2/favicons?sz=64&domain_url=${Uri.encodeComponent('https://$host')}';
+  }
+
   static List<Map<String, dynamic>> _mapLinks(Object? raw) {
     if (raw is! List) return const [];
     final out = <Map<String, dynamic>>[];
@@ -184,7 +204,12 @@ class TenraiDetailSupplement {
       final name = jikanStr(map['name']);
       final url = jikanStr(map['url']);
       if (name == null || url == null) continue;
-      out.add({'name': name, 'url': url});
+      final icon = _faviconUrlFor(url);
+      out.add({
+        'name': name,
+        'url': url,
+        if (icon != null) 'imageUrl': icon,
+      });
     }
     return out;
   }

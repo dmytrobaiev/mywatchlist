@@ -1,6 +1,7 @@
 import 'package:mywatchlist/enums.dart' show ForumConstants;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/select/select.dart';
 
 /// The choices of the search filters: API value + translated label. Built at each call, so a
@@ -35,7 +36,9 @@ abstract final class SearchOptions {
 
   static List<SelectOption<String>> categories() => [
         for (final category in SearchCategory.values)
-          if (category != SearchCategory.all) SelectOption(category, categoryLabel(category)),
+          if (category != SearchCategory.all &&
+              !(Preferences.content.hideForums && category == SearchCategory.forum))
+            SelectOption(category, categoryLabel(category)),
       ];
 
   static List<SelectOption<String>> animeTypes() => [
