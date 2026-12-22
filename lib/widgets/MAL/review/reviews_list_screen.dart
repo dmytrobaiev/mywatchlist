@@ -87,7 +87,6 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final hasContent = !_feed.isEmpty;
     final showControls = hasContent ||
         _feed.hasLoadedOnce ||
@@ -112,7 +111,7 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
             ],
             bottom: showControls
                 ? PreferredSize(
-                    preferredSize: const Size.fromHeight(46),
+                    preferredSize: const Size.fromHeight(48),
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: ReviewFilterBar(
@@ -120,20 +119,20 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
                         distribution: _feed.distribution,
                         tags: _feed.tags,
                         onChanged: _setFilters,
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                        padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
                       ),
                     ),
                   )
                 : null,
           ),
-          ..._content(theme, hasContent),
+          ..._content(hasContent),
           const SliverToBoxAdapter(child: SizedBox(height: 80)),
         ],
       ),
     );
   }
 
-  List<Widget> _content(ThemeData theme, bool hasContent) {
+  List<Widget> _content(bool hasContent) {
     if (_feed.loading && !hasContent) {
       return [
         SliverPadding(
@@ -170,16 +169,7 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
     }
     final showLoader = _feed.hasMore && _feed.loading;
     return [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Text(
-            S.current.Social_Reviews_Count(_visible.length),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-          ),
-        ),
-      ),
+      const SliverToBoxAdapter(child: SizedBox(height: 8)),
       SliverPadding(
         padding: const EdgeInsetsDirectional.only(start: 10),
         sliver: SliverFixedExtentList(
@@ -193,6 +183,7 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
                 onTap: () => showReviewPager(
                   context,
                   reviews: _visible,
+                  feed: _feed,
                   initialIndex: index,
                   category: widget.category,
                 ),

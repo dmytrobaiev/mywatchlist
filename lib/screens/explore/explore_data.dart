@@ -9,17 +9,24 @@ import 'package:mwl_commons/mwl_commons.dart'
         GenreCategoryList,
         GlobalRecommendationHtml,
         HtmlParsers,
+        ImageSet,
         InterestStack,
+        MalNodeRef,
         PageParsers,
         RankedPersonHtml,
         ReviewHtml;
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/screens/search/data/anime_genres.dart' as anime_genres;
 import 'package:mywatchlist/screens/search/data/manga_genres.dart' as manga_genres;
+import 'package:mywatchlist/services/api/Jikan/jikan_characterfull.dart' show CharacterFull;
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_personfull.dart' show PersonFull;
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_params.dart' show TenraiTriState;
+import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
@@ -340,11 +347,9 @@ class ExploreData {
 
   /// Latest recommendations of the whole community, [limit] at most.
   ///
-  /// MyAnimeList's own feed, read on the device and through mwl-api at once (neither needs
-  /// Jikan, which is unreachable on some networks); Jikan joins after 4 s or as soon as both
-  /// failed. When mwl-api runs in the app it would read the same page from this phone: it
-  /// then only steps in if the device read fails ([backendDelay]). The full list is cached
-  /// once per category, the strip and "View all" share it.
+  /// Primary source is Tenrai (`/recommendations/{anime|manga}`, routed through
+  /// [JikanClient]); MAL HTML (device scrape and `mwl-api`) joins only if Tenrai
+  /// fails or is slow, avoiding unnecessary HTML scrapes on every Explore open.
   static Future<List<CommunityRecommendation>> recommendations(String category,
       {int limit = 25}) async {
     final all = await ExploreCache.instance.load('reco:$category', () async {
@@ -354,12 +359,15 @@ class ExploreData {
               if (CommunityRecommendation.fromHtml(row) case final r?) r,
           ];
       return ExploreSources.firstNonEmpty<CommunityRecommendation>([
-        ExploreSource(() async => fromRows(await ExploreMalPages.recommendations(category))),
+        ExploreSource(() => _jikanRecommendations(category)),
+        ExploreSource(
+          () async => fromRows(await ExploreMalPages.recommendations(category)),
+          delay: const Duration(seconds: 3),
+        ),
         ExploreSource(() async {
           final rows = await MwlApi.i.getGlobalRecommendations(category: category);
           return rows == null ? null : fromRows(rows);
-        }, delay: delay),
-        ExploreSource(() => _jikanRecommendations(category), delay: const Duration(seconds: 4)),
+        }, delay: delay + const Duration(seconds: 3)),
       ]);
     });
     return all.take(limit).toList();
@@ -378,11 +386,97 @@ class ExploreData {
     ];
   }
 
-  /// Latest reviews of [category], MAL page [page].
+  /// Converts Tenrai's `GET /reviews/{anime|manga}` response into [ReviewHtml]
+  /// rows used by the Explore feed.
+  @visibleForTesting
+  static List<ReviewHtml> exploreReviewsFromTenrai(
+    TenraiResponse response, {
+    required String category,
+  }) {
+    final out = <ReviewHtml>[];
+    for (final m in response.items) {
+      final text = jikanStr(m['review'])?.trim() ?? '';
+      if (text.isEmpty) continue;
+      final user = jikanMap(m['user']);
+      final userImg = user != null ? jikanBestImage(user) : null;
+      final entry = jikanMap(m['entry']);
+      MalNodeRef? relatedNode;
+      if (entry != null) {
+        final entryId = jikanInt(entry['mal_id'] ?? entry['malId']);
+        final sizes = jikanImageSizes(entry['images']);
+        relatedNode = MalNodeRef(
+          id: entryId,
+          title: jikanStr(entry['title']),
+          category: category,
+          image: (sizes.medium != null || sizes.large != null)
+              ? ImageSet(medium: sizes.medium, large: sizes.large ?? sizes.medium)
+              : null,
+        );
+      }
+      final rawReactions = jikanMap(m['reactions']);
+      final reactions = <String, int>{};
+      if (rawReactions != null) {
+        void addReaction(String label, String key) {
+          final v = jikanInt(rawReactions[key]) ?? 0;
+          if (v > 0) reactions[label] = v;
+        }
+
+        addReaction('Nice', 'nice');
+        addReaction('Love it', 'love_it');
+        addReaction('Funny', 'funny');
+        addReaction('Confusing', 'confusing');
+        addReaction('Informative', 'informative');
+        addReaction('Well-written', 'well_written');
+        addReaction('Creative', 'creative');
+      }
+      final rawTags = m['tags'];
+      final tags = <String>[
+        if (rawTags is List)
+          for (final t in rawTags)
+            if (t is String && t.trim().isNotEmpty) t.trim(),
+      ];
+      if (m['is_preliminary'] == true &&
+          !tags.any((t) => t.toLowerCase().startsWith('preliminary'))) {
+        tags.add('Preliminary');
+      }
+      if (m['is_spoiler'] == true && !tags.any((t) => t.toLowerCase().startsWith('spoiler'))) {
+        tags.add('Spoiler');
+      }
+      final score = jikanInt(m['score']);
+      final date = jikanStr(m['date']);
+      out.add(ReviewHtml(
+        id: jikanInt(m['mal_id']),
+        username: jikanStr(user?['username']),
+        userPicture: userImg != null ? ImageSet(medium: userImg, large: userImg) : null,
+        timeAdded: date != null ? formatJikanDisplayDate(date) : null,
+        overallRating: (score != null && score > 0) ? '$score' : null,
+        reviewText: text,
+        tags: tags,
+        reactions: reactions,
+        relatedNode: relatedNode,
+      ));
+    }
+    return out;
+  }
+
+  /// Latest reviews of [category], page [page]: Tenrai first, falling back to
+  /// `MwlApi.getReviewList` (MAL HTML).
   static Future<List<ReviewHtml>> reviews(String category, {int page = 1}) {
     return ExploreCache.instance.load(
       'reviews:$category:$page',
       () async {
+        try {
+          final res = await TenraiApi().getRecentReviewsRaw(
+            category,
+            preliminary: TenraiTriState.yes,
+            spoilers: TenraiTriState.yes,
+            page: page,
+          );
+          final parsed = exploreReviewsFromTenrai(res, category: category);
+          if (parsed.isNotEmpty) return parsed;
+        } catch (e) {
+          if (kDebugMode) debugPrint('Tenrai explore reviews failed, falling back to MAL HTML: $e');
+        }
         final list = await MwlApi.i.getReviewList(category: category, page: page);
         return list.where((r) => (r.reviewText ?? '').trim().isNotEmpty).toList();
       },
@@ -408,11 +502,78 @@ class ExploreData {
   static Future<Duration> Function() backendDelay = () async =>
       await MwlApi.i.runsOnDevice ? const Duration(minutes: 1) : Duration.zero;
 
+  static const int _topPeoplePageSize = 25;
+
+  @visibleForTesting
+  static List<RankedPersonHtml> topCharactersFromTenrai(
+    List<CharacterFull> items, {
+    required int page,
+    int pageSize = _topPeoplePageSize,
+  }) {
+    final baseRank = (page - 1) * pageSize;
+    return [
+      for (var i = 0; i < items.length; i++)
+        if (items[i].malId != null)
+          RankedPersonHtml(
+            id: items[i].malId!,
+            rank: baseRank + i + 1,
+            name: items[i].name ?? '',
+            otherName: items[i].nameKanji,
+            image: _imageSetOf(items[i].images?.jpg?.imageUrl),
+            favorites: items[i].favorites,
+          ),
+    ];
+  }
+
+  @visibleForTesting
+  static List<RankedPersonHtml> topPeopleFromTenrai(
+    List<PersonFull> items, {
+    required int page,
+    int pageSize = _topPeoplePageSize,
+  }) {
+    final baseRank = (page - 1) * pageSize;
+    return [
+      for (var i = 0; i < items.length; i++)
+        if (items[i].malId != null)
+          RankedPersonHtml(
+            id: items[i].malId!,
+            rank: baseRank + i + 1,
+            name: items[i].name ?? '',
+            image: _imageSetOf(items[i].images?.jpg?.imageUrl),
+            favorites: items[i].favorites,
+            birthday: items[i].birthday != null && items[i].birthday!.isNotEmpty
+                ? formatJikanDisplayDate(items[i].birthday!)
+                : null,
+          ),
+    ];
+  }
+
+  static ImageSet? _imageSetOf(String? url) =>
+      (url != null && url.isNotEmpty) ? ImageSet(medium: url, large: url) : null;
+
   static Future<List<RankedPersonHtml>> topCharacters({int page = 1}) =>
-      ExploreCache.instance.load('chars:$page', () => MwlApi.i.getTopCharacters(page: page));
+      ExploreCache.instance.load('chars:$page', () async {
+        try {
+          final res = await TenraiApi().getTopCharacters(page: page, limit: _topPeoplePageSize);
+          final parsed = topCharactersFromTenrai(res.data, page: page);
+          if (parsed.isNotEmpty) return parsed;
+        } catch (e) {
+          if (kDebugMode) debugPrint('Tenrai top characters failed, falling back to MAL HTML: $e');
+        }
+        return MwlApi.i.getTopCharacters(page: page);
+      });
 
   static Future<List<RankedPersonHtml>> topPeople({int page = 1}) =>
-      ExploreCache.instance.load('people:$page', () => MwlApi.i.getTopPeople(page: page));
+      ExploreCache.instance.load('people:$page', () async {
+        try {
+          final res = await TenraiApi().getTopPeople(page: page, limit: _topPeoplePageSize);
+          final parsed = topPeopleFromTenrai(res.data, page: page);
+          if (parsed.isNotEmpty) return parsed;
+        } catch (e) {
+          if (kDebugMode) debugPrint('Tenrai top people failed, falling back to MAL HTML: $e');
+        }
+        return MwlApi.i.getTopPeople(page: page);
+      });
 
   /// MAL genre groups of [category], in MAL's order, explicit genres included (the page
   /// decides how to show them with the NSFW preference). Offline: never fails.
@@ -425,11 +586,23 @@ class ExploreData {
     ];
   }
 
-  /// Number of titles of each genre of [category] (mwl-api, cached); empty when unavailable,
-  /// the genres still show without counts.
+  /// Number of titles of each genre of [category]: Tenrai `/genres/{category}`
+  /// first, falling back to `MwlApi.getGenres` (MAL HTML). Empty when unavailable.
   static Future<Map<int, int>> genreCounts(String category) async {
     try {
       return await ExploreCache.instance.load('genre-counts:$category', () async {
+        try {
+          final res = category == 'manga'
+              ? await TenraiApi().getMangaGenres()
+              : await TenraiApi().getAnimeGenres();
+          final counts = <int, int>{
+            for (final g in res.data)
+              if (g.malId != null && (g.count ?? 0) > 0) g.malId!: g.count!,
+          };
+          if (counts.isNotEmpty) return counts;
+        } catch (e) {
+          if (kDebugMode) debugPrint('Tenrai genre counts failed, falling back to MAL HTML: $e');
+        }
         final result = await MwlApi.i
             .getGenres(category: category)
             .timeout(const Duration(seconds: 12));

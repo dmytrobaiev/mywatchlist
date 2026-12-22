@@ -136,9 +136,9 @@ class StaffCrewSection extends StatelessWidget {
 
   static const int _rowsPerColumn = 3;
   static const int _itemsPerPage = _rowsPerColumn * 2;
-  static const double _tileHeight = 56;
-  static const double _rowGap = 14;
-  static const double _colGap = 16;
+  static const double _tileHeight = 44;
+  static const double _rowGap = 12;
+  static const double _colGap = 14;
 
   @override
   Widget build(BuildContext context) {
@@ -166,7 +166,7 @@ class StaffCrewSection extends StatelessWidget {
     }
     final totalHeight = maxRows * _tileHeight + (maxRows - 1) * _rowGap;
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final colWidth = ((screenWidth - horizPadding * 2 - _colGap) / 2).clamp(148.0, 240.0);
+    final colWidth = ((screenWidth - horizPadding * 2 - _colGap) / 2).clamp(140.0, 210.0);
 
     return SizedBox(
       height: totalHeight,
@@ -215,18 +215,18 @@ class _StaffCrewTile extends StatelessWidget {
         color: scheme.surfaceContainerHighest,
         shape: BoxShape.circle,
       ),
-      child: const SizedBox(width: 50, height: 50),
+      child: const SizedBox(width: 40, height: 40),
     );
     final avatar = ClipOval(
       child: SizedBox(
-        width: 50,
-        height: 50,
+        width: 40,
+        height: 40,
         child: RoundAvatar.isPlaceholderUrl(node.image)
             ? placeholder
             : AppImage(
                 url: node.image,
-                width: 50,
-                height: 50,
+                width: 40,
+                height: 40,
                 fit: BoxFit.cover,
                 alignment: const Alignment(0, -0.5),
                 placeholderColor: scheme.surfaceContainerHighest,
@@ -240,7 +240,7 @@ class _StaffCrewTile extends StatelessWidget {
       label: name.isBlank ? S.current.Res_Unknown : name,
       child: Material(
         type: MaterialType.transparency,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: id == null
@@ -253,7 +253,7 @@ class _StaffCrewTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               avatar,
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -264,10 +264,10 @@ class _StaffCrewTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontSize: 14.5,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         color: scheme.onSurface,
-                        height: 1.2,
+                        height: 1.18,
                       ),
                     ),
                     if (role.isNotBlank) ...[
@@ -277,10 +277,10 @@ class _StaffCrewTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 13,
+                          fontSize: 12,
                           fontWeight: FontWeight.w400,
                           color: scheme.onSurfaceVariant,
-                          height: 1.25,
+                          height: 1.2,
                         ),
                       ),
                     ],

@@ -66,6 +66,47 @@ FeaturedArticle? featuredArticleFromTenrai(int id, Map<String, dynamic> data) {
   );
 }
 
+/// Converts Tenrai's `GET /news/{id}` payload into a [FeaturedArticle] with
+/// `category: 'news'`, extracting `topicId` from `forum_url` when present.
+@visibleForTesting
+FeaturedArticle? newsArticleFromTenrai(int id, Map<String, dynamic> data) {
+  if (data.isEmpty) return null;
+  final contentMap = jikanMap(data['content']);
+  final html = jikanStr(contentMap?['html']);
+  if (html == null) return null;
+  final dbEntries = <String, List<RelatedEntry>>{};
+  final relations = jikanMap(data['relations']);
+  if (relations != null) {
+    for (final entry in relations.entries) {
+      if (entry.value is! List) continue;
+      final list = <RelatedEntry>[];
+      for (final raw in entry.value as List) {
+        final m = jikanMap(raw);
+        if (m == null) continue;
+        final relTitle = jikanStr(m['name'] ?? m['title']) ?? '';
+        if (relTitle.isEmpty) continue;
+        list.add(RelatedEntry(id: jikanInt(m['mal_id'] ?? m['id']), title: relTitle));
+      }
+      if (list.isNotEmpty) dbEntries[entry.key] = list;
+    }
+  }
+  final published = jikanStr(data['date'] ?? data['published_at']);
+  final forumUrl = jikanStr(data['forum_url']);
+  final topicMatch = forumUrl != null ? RegExp(r'topicid=(\d+)').firstMatch(forumUrl) : null;
+  final topicId = topicMatch != null ? int.tryParse(topicMatch.group(1)!) : null;
+  return FeaturedArticle(
+    id: jikanInt(data['mal_id']) ?? id,
+    category: 'news',
+    title: jikanStr(data['title']),
+    summary: jikanStr(data['excerpt'] ?? data['summary']),
+    content: html,
+    postedBy: jikanStr(data['author_username']),
+    postedDate: published != null ? formatJikanDisplayDate(published) : null,
+    topicId: topicId,
+    relatedDatabaseEntries: dbEntries,
+  );
+}
+
 class FeaturedScreen extends StatefulWidget {
   final int id;
   final String? featureTitle;
@@ -101,6 +142,14 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
         if (parsed != null) return parsed;
       } catch (e) {
         debugPrint('Tenrai article ${widget.id} failed, falling back to MAL HTML: $e');
+      }
+    } else if (widget.category == 'news') {
+      try {
+        final res = await TenraiApi().getNewsById(widget.id);
+        final parsed = newsArticleFromTenrai(widget.id, res.entry);
+        if (parsed != null) return parsed;
+      } catch (e) {
+        debugPrint('Tenrai news ${widget.id} failed, falling back to MAL HTML: $e');
       }
     }
     final result = await MalScraper().getFeaturedArticle(

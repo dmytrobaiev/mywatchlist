@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:html/parser.dart' as html_parser;
-import 'package:mwl_commons/mwl_commons.dart' show MalSearchPageHtml, MalSearchQuery;
+import 'package:mwl_commons/mwl_commons.dart' show MalSearchPageHtml, MalSearchQuery, Paging;
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/screens/search/search_filters.dart';
 import 'package:mywatchlist/screens/search/search_queries.dart';
@@ -11,6 +11,8 @@ import 'package:mywatchlist/screens/search/search_sources.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime.dart' as jikan_model;
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart'
+    show jikanBestImage, jikanInt, jikanStr;
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
@@ -23,6 +25,8 @@ import 'package:mywatchlist/services/api/MAL/scrapper/anime_news_featured.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/html_parsers.dart';
 import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
 import 'package:mywatchlist/screens/search/search_articles_parser.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 
@@ -138,19 +142,66 @@ class SearchService {
     required int page,
   }) articleFetch = _articleFetch;
 
+  /// Converts Tenrai's `GET /news` or `GET /articles` response into
+  /// [AnimeNewsOrFeaturedResult].
+  @visibleForTesting
+  static AnimeNewsOrFeaturedResult tenraiArticlesToSearchResult(
+    TenraiResponse res, {
+    required int page,
+  }) {
+    final items = <AnimeNewsOrFeaturedItem>[];
+    for (final m in res.items) {
+      final id = jikanInt(m['mal_id']);
+      final title = jikanStr(m['title']) ?? '';
+      if (id == null || title.isEmpty) continue;
+      final tags = (m['tags'] is List)
+          ? [for (final t in m['tags'] as List) if (t is String && t.isNotEmpty) t].join(', ')
+          : '';
+      items.add(AnimeNewsOrFeaturedItem(
+        id: id,
+        title: title,
+        text: jikanStr(m['excerpt'] ?? m['summary']) ?? '',
+        tags: tags,
+        imageUrl: jikanBestImage(m) ?? '',
+        url: jikanStr(m['url']) ?? '',
+      ));
+    }
+    final hasNext = res.pagination?.hasNextPage == true;
+    return AnimeNewsOrFeaturedResult(
+      newsorfeatured: items,
+      paging: Paging(next: hasNext ? 'p=${page + 1}' : null),
+    );
+  }
+
   static Future<AnimeNewsOrFeaturedResult?> _articleFetch({
     required String category,
     required String query,
     String? tag,
     required int page,
-  }) {
+  }) async {
     final news = category == SearchCategory.news;
     final hasTag = tag != null && tag.isNotEmpty;
+    final text = query.isEmpty ? null : query;
+    final key = hasTag ? tag : null;
+
+    try {
+      final res = news
+          ? await TenraiApi().searchNews(q: text, tag: key, page: page)
+          : await TenraiApi().searchArticles(q: text, tag: key, page: page);
+      final mapped = tenraiArticlesToSearchResult(res, page: page);
+      // If a legacy MAL tag slug produced zero hits on page 1, let MAL HTML try.
+      if (!hasTag || mapped.newsorfeatured.isNotEmpty || page > 1) {
+        return mapped;
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('Tenrai ${news ? 'news' : 'articles'} search failed, falling back to MAL HTML: $e');
+      }
+    }
+
     if (query.isEmpty && !hasTag) {
       return _latestArticles(news ? 'news' : 'featured', page);
     }
-    final text = query.isEmpty ? null : query;
-    final key = hasTag ? tag : null;
     return news
         ? MwlApi.i.searchNews(text ?? '', tag: key, page: page)
         : MwlApi.i.searchFeatured(text ?? '', tag: key, page: page);

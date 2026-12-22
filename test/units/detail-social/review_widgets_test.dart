@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
+import 'package:mywatchlist/widgets/MAL/content/show_reviews.dart';
 import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_detail_page.dart';
+import 'package:mywatchlist/widgets/MAL/review/review_filter_bar.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_summary.dart';
+import 'package:mywatchlist/widgets/MAL/review/reviews_feed.dart';
+import 'package:mywatchlist/widgets/MAL/review/reviews_list_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/pump_app.dart';
@@ -34,11 +38,37 @@ void main() {
   tearDown(() {
     BlockedReviewers.instance.resetForTest();
     RevealedReviewSpoilers.instance.resetForTest();
+    ReviewsFeed.resetLoaders();
   });
 
-  test('compactReviewPreviewText collapses blank lines so ellipsis always shows', () {
-    expect(compactReviewPreviewText('First paragraph.\n\n\nSecond paragraph.'),
-        'First paragraph. Second paragraph.');
+  test('normalizeReviewPreviewText preserves paragraph breaks and trims excess blank lines', () {
+    expect(
+      normalizeReviewPreviewText('First paragraph.\n\n\nSecond paragraph.'),
+      'First paragraph.\n\nSecond paragraph.',
+    );
+  });
+
+  test('formatReviewPreviewForBox places ellipsis on its own line when cut off at a blank line', () {
+    const style = TextStyle(fontSize: 14, height: 1.4);
+    const text = 'Short first paragraph.\n\nSecond paragraph that overflows the card.';
+    final formatted = formatReviewPreviewForBox(
+      text,
+      style: style,
+      maxWidth: 280,
+      maxLines: 2,
+    );
+    expect(formatted, 'Short first paragraph.\n…');
+
+    // Non-blank cutoff line stays untouched for standard trailing ellipsis.
+    const singleParagraph =
+        'One continuous paragraph that is long enough to wrap onto multiple lines and overflow.';
+    final normal = formatReviewPreviewForBox(
+      singleParagraph,
+      style: style,
+      maxWidth: 160,
+      maxLines: 2,
+    );
+    expect(normal, singleParagraph);
   });
 
   testWidgets('ReviewItem shows the reviewer, score, recommendation, EP pill, Read more and emoji total',
@@ -127,6 +157,133 @@ void main() {
     );
     expect(find.text('CH 12'), findsOneWidget);
     expect(find.text('12 chapters read'), findsOneWidget);
+  });
+
+  testWidgets('ReviewDetailPage keeps spoiler blur notice centered in visible viewport on long reviews',
+      (tester) async {
+    final longText = List.filled(120, 'This is a long spoiler paragraph about the ending.').join('\n\n');
+    final longSpoiler = AnimeReview(
+      malId: 99,
+      score: 9,
+      review: longText,
+      isSpoiler: true,
+      tags: const ['Recommended', 'Spoiler'],
+      user: User(username: 'alice'),
+    );
+    await pumpInApp(
+      tester,
+      SizedBox(width: 400, height: 600, child: ReviewDetailPage(review: longSpoiler)),
+    );
+    final noticeFinder = find.text('This review contains spoilers');
+    expect(noticeFinder, findsOneWidget);
+    final noticeCenter = tester.getCenter(noticeFinder);
+    expect(noticeCenter.dy, greaterThan(100));
+    expect(noticeCenter.dy, lessThan(580));
+  });
+
+  testWidgets('showReviewPager keeps top bar fixed, paginates feed on swipe, and drags down to dismiss',
+      (tester) async {
+    var requestedPages = <int>[];
+    ReviewsFeed.tenraiLoader = ({
+      required id,
+      required category,
+      required page,
+      required sort,
+      sentiments,
+      reactions,
+      orderBy,
+      preliminary,
+      spoilers,
+    }) async {
+      requestedPages.add(page);
+      if (page == 1) {
+        return AnimeReviewsResponse(
+          data: [
+            AnimeReview(malId: 1, review: 'Review one', user: User(username: 'u1'), score: 8),
+            AnimeReview(malId: 2, review: 'Review two', user: User(username: 'u2'), score: 7),
+          ],
+          pagination: Pagination(hasNextPage: true, lastVisiblePage: 2),
+        );
+      }
+      return AnimeReviewsResponse(
+        data: [
+          AnimeReview(malId: 3, review: 'Review three (page 2)', user: User(username: 'u3'), score: 9),
+        ],
+        pagination: Pagination(hasNextPage: false, lastVisiblePage: 2),
+      );
+    };
+
+    final feed = ReviewsFeed(id: 52991, category: 'anime');
+    await feed.start();
+    expect(feed.reviews, hasLength(2));
+
+    await pumpInApp(
+      tester,
+      Builder(
+        builder: (context) => ElevatedButton(
+          onPressed: () => showReviewPager(
+            context,
+            reviews: feed.reviews,
+            feed: feed,
+            initialIndex: 0,
+            category: 'anime',
+          ),
+          child: const Text('Open pager'),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open pager'));
+    await tester.pumpAndSettle();
+
+    // Opening near end of page 1 prefetches page 2 automatically.
+    expect(requestedPages, containsAll([1, 2]));
+    expect(find.text('Review one'), findsOneWidget);
+
+    final topBarBefore = tester.getTopLeft(find.text('Review'));
+    await tester.drag(find.byType(PageView), const Offset(-380, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Review two'), findsOneWidget);
+    // Pinned top bar does not travel horizontally with the page swipe.
+    expect(tester.getTopLeft(find.text('Review')), topBarBefore);
+
+    // Swipe into page 2 review!
+    await tester.drag(find.byType(PageView), const Offset(-380, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Review three (page 2)'), findsOneWidget);
+
+    // Drag down on pinned header to dismiss.
+    await tester.fling(find.text('Review'), const Offset(0, 320), 900);
+    await tester.pumpAndSettle();
+    expect(find.text('Review three (page 2)'), findsNothing);
+    feed.dispose();
+  });
+
+  testWidgets('ReviewsListScreen hides review count in scroll mode and renders redesigned filter bar',
+      (tester) async {
+    ReviewsFeed.tenraiLoader = ({
+      required id,
+      required category,
+      required page,
+      required sort,
+      sentiments,
+      reactions,
+      orderBy,
+      preliminary,
+      spoilers,
+    }) async =>
+        AnimeReviewsResponse(
+          data: [sample()],
+          pagination: Pagination(hasNextPage: false, lastVisiblePage: 1),
+        );
+
+    await pumpInApp(tester, const ReviewsListScreen(id: 1, category: 'anime'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 reviews'), findsNothing);
+    expect(find.text(S.current.Social_Reviews_Count(1)), findsNothing);
+    expect(find.byType(ReviewFilterBar), findsOneWidget);
+    expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
   });
 
   group('ReviewSummaryEntry', () {

@@ -234,29 +234,44 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   }
 
   Future<void> _loadHtml() async {
-    try {
-      final html = await MwlApi.i.getAnimeDetailedHtml(widget.category, _id);
-      if (!mounted) return;
-      if (html != null) {
-        _data = _data.copyWith(html: html);
-        _refreshSections();
-        return;
-      }
-    } catch (e) {
-      debugPrint('Error loading HTML details for $_id, falling back to Tenrai: $e');
-    }
+    // Interest stack cover fans are only available from MAL HTML; fetch in
+    // parallel so they merge cleanly regardless of which request finishes first.
+    unawaited(_loadInterestStacks());
 
     try {
       final supplement = await TenraiDetailSupplement.fetch(
         category: widget.category,
         id: _id,
       );
-      if (!mounted || supplement == null) return;
-      _data = _data.copyWith(html: supplement);
-      _refreshSections();
-      unawaited(_loadInterestStacks());
+      if (!mounted) return;
+      if (supplement != null) {
+        final merged = Map<String, dynamic>.from(supplement);
+        final existingStacks = _data.html?['interestStacks'];
+        if (existingStacks is List && existingStacks.isNotEmpty) {
+          merged['interestStacks'] = existingStacks;
+        }
+        _data = _data.copyWith(html: merged);
+        _refreshSections();
+        return;
+      }
     } catch (e) {
-      debugPrint('Tenrai detail supplement for $_id failed: $e');
+      debugPrint('Tenrai detail supplement for $_id failed, falling back to HTML: $e');
+    }
+
+    try {
+      final html = await MwlApi.i.getAnimeDetailedHtml(widget.category, _id);
+      if (!mounted || html == null) return;
+      final merged = Map<String, dynamic>.from(html);
+      final existingStacks = _data.html?['interestStacks'];
+      if ((merged['interestStacks'] is! List || (merged['interestStacks'] as List).isEmpty) &&
+          existingStacks is List &&
+          existingStacks.isNotEmpty) {
+        merged['interestStacks'] = existingStacks;
+      }
+      _data = _data.copyWith(html: merged);
+      _refreshSections();
+    } catch (e) {
+      debugPrint('Error loading HTML details for $_id: $e');
     }
   }
 

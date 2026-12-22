@@ -1,15 +1,27 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/MAL/episodes/episodes_screen.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart';
+
+import '../../helpers/pump_app.dart';
 
 void main() {
   final body = File('test/units/mal-episodes/episode_list.html').readAsStringSync();
 
-  setUpAll(() => initializeDateFormatting('en_US'));
-  tearDown(MalEpisodesPage.reset);
+  setUpAll(() async {
+    await initializeDateFormatting('en_US');
+    await S.load(const Locale('en'));
+  });
+  tearDown(() {
+    MalEpisodesPage.reset();
+    TenraiEpisodesStore.clearCache();
+    TenraiEpisodesStore.loader = null;
+  });
 
   test('parses rows of the saved MAL episode page', () {
     final page = parseEpisodeList(body);
@@ -33,29 +45,75 @@ void main() {
     expect(parseEpisodeSynopsis('<h2>Synopsis</h2><div>y</div>'), isNull);
   });
 
-  test('Jikan flags are merged into the MAL page', () async {
+  test('Tenrai/Jikan is primary, preserves score/replies/flags, and seeds TenraiEpisodesStore',
+      () async {
+    var malHtmlCalled = false;
     MalEpisodesPage.parseInline = true;
-    MalEpisodesPage.fetch = (_) async => body;
-    MalEpisodesPage.jikanPage = (a, b) async => [
-          AnimeEpisode(malId: 2, filler: true, recap: false),
-        ];
-    final page = await MalEpisodesPage.load(1);
-    expect(page.episodes[0].filler, isFalse);
-    expect(page.episodes[1].filler, isTrue);
-  });
-
-  test('falls back to Jikan when MAL fails', () async {
-    MalEpisodesPage.parseInline = true;
-    MalEpisodesPage.fetch = (_) async => throw Exception('down');
+    MalEpisodesPage.fetch = (_) async {
+      malHtmlCalled = true;
+      return body;
+    };
     MalEpisodesPage.jikanPage = (a, b) async => [
           AnimeEpisode(
-              malId: 3,
-              title: 'T',
-              aired: '2020-01-02T00:00:00+00:00',
-              forumUrl: 'https://myanimelist.net/forum/?topicid=77'),
+            malId: 1,
+            title: 'Asteroid Blues',
+            score: 4.5,
+            replies: 120,
+            filler: false,
+            recap: false,
+            synopsis: 'Inline Tenrai synopsis',
+            aired: '1998-10-24T00:00:00+00:00',
+            forumUrl: 'https://myanimelist.net/forum/?topicid=29264',
+          ),
+          AnimeEpisode(malId: 2, title: 'Stray Dog Strut', filler: true, recap: false),
         ];
+
+    final page = await MalEpisodesPage.load(1);
+    expect(malHtmlCalled, isFalse);
+    expect(page.episodes, hasLength(2));
+    expect(page.episodes[0].score, 4.5);
+    expect(page.episodes[0].replies, 120);
+    expect(page.episodes[0].topicId, 29264);
+    expect(page.episodes[0].filler, isFalse);
+    expect(page.episodes[1].filler, isTrue);
+
+    // TenraiEpisodesStore is pre-seeded so opening the sheet requires 0 extra calls.
+    final seeded = TenraiEpisodesStore.peekPage(1, 1);
+    expect(seeded?[1]?.synopsis, 'Inline Tenrai synopsis');
+  });
+
+  test('falls back to MAL HTML when Tenrai/Jikan fails', () async {
+    MalEpisodesPage.parseInline = true;
+    MalEpisodesPage.jikanPage = (a, b) async => throw Exception('Tenrai down');
+    MalEpisodesPage.fetch = (_) async => body;
+
     final page = await MalEpisodesPage.load(5);
-    expect(page.episodes.single.number, 3);
-    expect(page.episodes.single.topicId, 77);
+    expect(page.episodes, hasLength(2));
+    expect(page.episodes.first.title, 'Asteroid Blues');
+  });
+
+  testWidgets('showEpisodeSheet supports downward drag on header to dismiss', (tester) async {
+    TenraiEpisodesStore.seedPage(1, 1, [
+      AnimeEpisode(malId: 1, title: 'Pilot', synopsis: 'First episode synopsis'),
+    ]);
+    const ep = EpisodeEntry(number: 1, title: 'Pilot');
+    await pumpInApp(
+      tester,
+      Builder(
+        builder: (context) => ElevatedButton(
+          onPressed: () => showEpisodeSheet(context, 1, ep, episodes: const [ep]),
+          child: const Text('Open ep'),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open ep'));
+    await tester.pumpAndSettle();
+    expect(find.text('1. Pilot'), findsOneWidget);
+    expect(find.text('First episode synopsis'), findsOneWidget);
+
+    await tester.fling(find.byIcon(Icons.close_rounded), const Offset(0, 320), 900);
+    await tester.pumpAndSettle();
+    expect(find.text('1. Pilot'), findsNothing);
   });
 }
