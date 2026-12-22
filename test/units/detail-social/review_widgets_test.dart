@@ -50,14 +50,16 @@ void main() {
 
   test('formatReviewPreviewForBox places ellipsis on its own line when cut off at a blank line', () {
     const style = TextStyle(fontSize: 14, height: 1.4);
-    const text = 'Short first paragraph.\n\nSecond paragraph that overflows the card.';
+    // In Flutter's test Ahem font (1em per glyph), 'Line one.' is 126px wide and
+    // fits on line 0 at maxWidth 280; line 1 is blank, line 2 overflows.
+    const text = 'Line one.\n\nSecond paragraph that overflows the card.';
     final formatted = formatReviewPreviewForBox(
       text,
       style: style,
       maxWidth: 280,
       maxLines: 2,
     );
-    expect(formatted, 'Short first paragraph.\n…');
+    expect(formatted, 'Line one.\n…');
 
     // Non-blank cutoff line stays untouched for standard trailing ellipsis.
     const singleParagraph =

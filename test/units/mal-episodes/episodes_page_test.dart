@@ -1,14 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/episodes/episodes_screen.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart';
-
-import '../../helpers/pump_app.dart';
 
 void main() {
   final body = File('test/units/mal-episodes/episode_list.html').readAsStringSync();
@@ -97,12 +96,22 @@ void main() {
       AnimeEpisode(malId: 1, title: 'Pilot', synopsis: 'First episode synopsis'),
     ]);
     const ep = EpisodeEntry(number: 1, title: 'Pilot');
-    await pumpInApp(
-      tester,
-      Builder(
-        builder: (context) => ElevatedButton(
-          onPressed: () => showEpisodeSheet(context, 1, ep, episodes: const [ep]),
-          child: const Text('Open ep'),
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          S.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: S.delegate.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showEpisodeSheet(context, 1, ep, episodes: const [ep]),
+              child: const Text('Open ep'),
+            ),
+          ),
         ),
       ),
     );

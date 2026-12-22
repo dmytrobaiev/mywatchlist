@@ -102,28 +102,32 @@ void main() {
       };
       MalEpisodesPage.jikanPage = (a, b) async {
         onJikan();
-        return [AnimeEpisode(malId: 2, filler: true, recap: false)];
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        return [
+          AnimeEpisode(malId: 1, title: 'One', filler: false, recap: false),
+          AnimeEpisode(malId: 2, title: 'Two', filler: true, recap: false),
+        ];
       };
     }
 
-    test('the title and the list asked together read MAL once and Jikan once', () async {
+    test('the title and the list asked together read Tenrai/Jikan once and skip MAL HTML', () async {
       var mal = 0, jikan = 0;
       sources(() => mal++, () => jikan++);
       final pages = await Future.wait([
         MalEpisodesPage.load(1, flags: false),
         MalEpisodesPage.load(1),
       ]);
-      expect((mal, jikan), (1, 1));
+      expect((mal, jikan), (0, 1));
       expect(pages[1].episodes[1].filler, isTrue);
       await MalEpisodesPage.load(1);
-      expect((mal, jikan), (1, 1));
+      expect((mal, jikan), (0, 1));
     });
 
     test('the title asked while the list loads joins it', () async {
       var mal = 0, jikan = 0;
       sources(() => mal++, () => jikan++);
       await Future.wait([MalEpisodesPage.load(1), MalEpisodesPage.load(1, flags: false)]);
-      expect((mal, jikan), (1, 1));
+      expect((mal, jikan), (0, 1));
     });
 
     test('a failed title load lets the list load on its own', () async {
@@ -138,7 +142,10 @@ void main() {
       MalEpisodesPage.jikanPage = (a, b) async {
         jikan++;
         if (jikan == 1) throw Exception('Jikan did not answer');
-        return [AnimeEpisode(malId: 2, filler: true, recap: false)];
+        return [
+          AnimeEpisode(malId: 1, title: 'One', filler: false, recap: false),
+          AnimeEpisode(malId: 2, title: 'Two', filler: true, recap: false),
+        ];
       };
       final title = MalEpisodesPage.load(1, flags: false);
       final list = MalEpisodesPage.load(1);
