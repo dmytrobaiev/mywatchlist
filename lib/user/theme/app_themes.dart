@@ -287,8 +287,65 @@ class AppThemes {
         iconColor: cs.secondary,
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: cs.surfaceContainer,
+        color: isDark ? cs.surfaceContainerHigh : cs.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shadowColor: Colors.black.withValues(alpha: isDark ? 0.45 : 0.16),
+        menuPadding: const EdgeInsets.symmetric(vertical: 6),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: cs.outlineVariant.withValues(alpha: isDark ? 0.35 : 0.45),
+          ),
+        ),
+      ),
+      menuTheme: MenuThemeData(
+        style: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(
+            isDark ? cs.surfaceContainerHigh : cs.surfaceContainerLowest,
+          ),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          elevation: const WidgetStatePropertyAll(6),
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 6)),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(
+                color: cs.outlineVariant.withValues(alpha: isDark ? 0.35 : 0.45),
+              ),
+            ),
+          ),
+        ),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: cs.surfaceContainerLow,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.6)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.6)),
+          ),
+        ),
+        menuStyle: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(
+            isDark ? cs.surfaceContainerHigh : cs.surfaceContainerLowest,
+          ),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          elevation: const WidgetStatePropertyAll(6),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(
+                color: cs.outlineVariant.withValues(alpha: isDark ? 0.35 : 0.45),
+              ),
+            ),
+          ),
+        ),
       ),
       drawerTheme: DrawerThemeData(
         backgroundColor: cs.surfaceContainerLow,

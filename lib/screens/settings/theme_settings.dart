@@ -4,6 +4,8 @@ import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/settings/prefs/stats_chart_colors.dart';
+import 'package:mywatchlist/user/preferences/preferences_bloc.dart';
 import 'package:mywatchlist/user/theme/app_themes.dart';
 import 'package:mywatchlist/user/theme/theme_bloc.dart';
 import 'package:mywatchlist/user/theme/theme_event.dart';
@@ -133,12 +135,42 @@ class _ThemeSettingsState extends State<ThemeSettings> {
                 _SectionHeader(icon: Icons.text_fields_rounded, title: S.current.Font_Settings),
                 const SizedBox(height: 12),
                 _FontTile(state: state),
+                if (!widget.isIntroPage && _hasPreferencesBloc(context)) ...[
+                  const SizedBox(height: 28),
+                  _SectionHeader(
+                    icon: Icons.bar_chart_rounded,
+                    title: S.current.Prefs_Stats_Title,
+                    tooltip: S.current.Prefs_Stats_Desc,
+                  ),
+                  const SizedBox(height: 12),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < statsChartStatuses.length; i++)
+                          StatsChartColorTile(index: i),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             );
           },
         ),
       ),
     );
+  }
+
+  static bool _hasPreferencesBloc(BuildContext context) {
+    try {
+      context.read<PreferencesBloc>();
+      return true;
+    } on ProviderNotFoundException {
+      return false;
+    }
   }
 }
 

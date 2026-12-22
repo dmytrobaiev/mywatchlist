@@ -129,6 +129,7 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
     final s = S.current;
     final settings = _BarButton(
       icon: Icons.settings_outlined,
+      iconSize: 22.0,
       tooltip: s.Hw_Settings,
       onTap: onSettingsTap ?? () => unawaited(AppRoutes.openSettings(context)),
     );
@@ -138,18 +139,21 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
         if (showSearch)
           _BarButton(
             icon: Icons.search_rounded,
+            iconSize: 23.0,
             tooltip: s.Hw_Search,
             onTap: onSearchTap ?? () => unawaited(AppRoutes.openSearch(context)),
           ),
         if (showBookmarks)
           _BarButton(
             icon: Icons.bookmark_outline_rounded,
+            iconSize: 23.5,
             tooltip: s.Hw_Bookmarks,
             onTap: onBookmarksTap ?? () => unawaited(AppRoutes.openBookmarks(context)),
           ),
         if (showCalendar)
           _BarButton(
-            icon: Icons.calendar_today_outlined,
+            icon: Icons.calendar_today_rounded,
+            iconSize: 20.0,
             tooltip: s.Hw_Calendar,
             onTap: onCalendarTap ?? () => unawaited(AppRoutes.openCalendar(context)),
           ),
@@ -193,6 +197,7 @@ class _MalMessagesButton extends StatelessWidget {
         if (!active.isConnected) return const SizedBox.shrink();
         return _BarButton(
           icon: Icons.mail_outline_rounded,
+          iconSize: 22,
           tooltip: S.current.Pm_Title,
           onTap: () => unawaited(AppRoutes.openMalMessages(context)),
         );
@@ -210,7 +215,7 @@ class _AnilistBell extends StatelessWidget {
     return IconButtonTheme(
       data: IconButtonThemeData(
         style: IconButton.styleFrom(
-          iconSize: 24,
+          iconSize: 23.5,
           foregroundColor: theme.colorScheme.onSurface,
           fixedSize: const Size(42, 44),
           minimumSize: const Size(42, 44),
@@ -225,15 +230,21 @@ class _AnilistBell extends StatelessWidget {
 
 class _BarButton extends StatelessWidget {
   final IconData icon;
+  final double iconSize;
   final String tooltip;
   final VoidCallback onTap;
 
-  const _BarButton({required this.icon, required this.tooltip, required this.onTap});
+  const _BarButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.iconSize = 23,
+  });
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      icon: Icon(icon, size: 24),
+      icon: Icon(icon, size: iconSize),
       tooltip: tooltip,
       onPressed: onTap,
       color: Theme.of(context).colorScheme.onSurface,

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType, gotoPage;
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
@@ -180,6 +182,10 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final ScrollChromeController _scrollChrome = ScrollChromeController();
+  late final AnimationController _shakeController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 340),
+  );
   ValueNotifier<bool>? _shellNav;
   final SearchHistory _history = SearchHistory.instance;
   final ValueNotifier<SuggestionState> _suggestions = ValueNotifier(SuggestionState.idle);
@@ -210,6 +216,11 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
 
   void _set(VoidCallback fn) {
     if (mounted) setState(fn);
+  }
+
+  void _triggerSpecialShake() {
+    HapticFeedback.lightImpact();
+    _shakeController.forward(from: 0);
   }
 
   @override
@@ -280,6 +291,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
   void dispose() {
     _scrollChrome.removeListener(_syncShellNav);
     _scrollChrome.dispose();
+    _shakeController.dispose();
     if (_shellNav != null) _shellNav!.value = true;
     _suggestTimer?.cancel();
     _searchController.removeListener(_onTextChanged);

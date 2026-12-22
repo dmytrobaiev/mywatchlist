@@ -25,15 +25,11 @@ AppPreferences _customized() {
       allowYoutubePlayer: true,
       showPriority: true,
       autoTranslateSynopsis: true,
-      showOnlyLastQuote: false,
       autoAddStartEndDate: false,
       showAiringInfo: true,
       statsChartColors: [0xFF00FF00, -1, 0xFF0000FF, -1, 0xFFFF0000],
       preferredLinkType: LinkType.resources,
-      detailsExpanded: false,
       defaultDisplayType: DisplayType.grid,
-      userListAnimeSort: 'list_score',
-      userListMangaSort: 'anime_title',
       showDubStatus: true,
       dubLanguage: 'french',
       dubIconStyle: 2,
@@ -57,7 +53,6 @@ AppPreferences _customized() {
     ),
     notifications: NotificationPreferences(
       subscribedAt: DateTime.utc(2026, 10, 27, 8, 30),
-      dailyReleases: false,
       watchingList: false,
       planToWatchList: false,
       largeImage: false,
@@ -73,7 +68,6 @@ void main() {
       final prefs = PreferencesStore(await _prefs()).read();
       expect(prefs, const AppPreferences());
       expect(prefs.general.preferredTitle, TitleLang.ro);
-      expect(prefs.general.showOnlyLastQuote, isTrue);
       expect(prefs.general.autoAddStartEndDate, isTrue);
       expect(prefs.general.preferredLinkType, LinkType.streaming);
       expect(prefs.general.statsChartColors, List.filled(5, themeChartColor));

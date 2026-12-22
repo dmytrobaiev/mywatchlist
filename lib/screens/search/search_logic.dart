@@ -31,6 +31,16 @@ extension _SearchLogic on _GeneralSearchScreenState {
       _scheduleSuggestions(stepped);
       return;
     }
+    // When a special `#...` tag is active, reject typing/inserting characters
+    // and shake the search bar until the user deletes or clears the tag.
+    if (_specialQuery && text.isNotEmpty && text != prev) {
+      _searchController.value = TextEditingValue(
+        text: prev,
+        selection: TextSelection.collapsed(offset: prev.length),
+      );
+      _triggerSpecialShake();
+      return;
+    }
     _lastQueryText = text;
     final special = text.startsWith('#') && SpecialQuery.parse(text.substring(1)) != null;
     if (special) {
@@ -56,14 +66,11 @@ extension _SearchLogic on _GeneralSearchScreenState {
   }
 
   /// Autocomplete: anime and manga titles for three letters or more, after a pause in typing,
-  /// only while no search is showing. When `showTagSuggestions` is enabled in Settings, also
-  /// suggests matching `#...` special tags while typing `#...`.
+  /// only while no search is showing. Also suggests matching `#...` special tags while typing `#...`.
   void _scheduleSuggestions(String text) {
     _suggestTimer?.cancel();
     final query = text.trim();
-    if (_stage == SearchStage.notStarted &&
-        query.startsWith('#') &&
-        Preferences.general.showTagSuggestions) {
+    if (_stage == SearchStage.notStarted && query.startsWith('#')) {
       final specials = SpecialQuery.suggestions(query);
       if (specials.isEmpty) {
         if (_suggestions.value.isActive) _suggestions.value = SuggestionState.idle;
@@ -197,9 +204,12 @@ extension _SearchLogic on _GeneralSearchScreenState {
     final all = page.all;
     if (page.category == SearchCategory.all && all != null) {
       final hideForums = Preferences.content.hideForums;
+      final hideClubs = Preferences.content.hideClubs;
       final tabs = [
         for (final entry in all.categories.entries)
-          if (entry.value.isNotEmpty && !(hideForums && entry.key == SearchCategory.forum))
+          if (entry.value.isNotEmpty &&
+              !(hideForums && entry.key == SearchCategory.forum) &&
+              !(hideClubs && entry.key == SearchCategory.club))
             entry.key,
       ];
       if (tabs.isNotEmpty) {
@@ -356,8 +366,14 @@ extension _SearchLogic on _GeneralSearchScreenState {
 
   /// Runs [query] typed from the history or a shortcut chip.
   void _searchFrom(String query) {
-    _searchController.text = query;
-    _searchController.selection = TextSelection.collapsed(offset: query.length);
+    final isSpecial = query.startsWith('#') && SpecialQuery.parse(query.substring(1)) != null;
+    _lastQueryText = query;
+    _specialQuery = isSpecial;
+    _specialTagBackspace = isSpecial;
+    _searchController.value = TextEditingValue(
+      text: query,
+      selection: TextSelection.collapsed(offset: query.length),
+    );
     _runSearch(query);
   }
 

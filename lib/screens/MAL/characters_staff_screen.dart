@@ -512,7 +512,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
             imageUrl: imageUrl,
             label: name,
             side: CastPictureSide.all,
-            plainPlaceholder: true,
+            rectangularPlaceholder: true,
             onTap: () => _onPersonTap(staffMember.person.malId),
           ),
           SB.w10,
@@ -535,7 +535,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
     required VoidCallback onTap,
     String? label,
     CastPictureSide side = CastPictureSide.start,
-    bool plainPlaceholder = false,
+    bool rectangularPlaceholder = false,
   }) {
     return CastPicture(
       url: imageUrl,
@@ -544,7 +544,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
       side: side,
       onTap: onTap,
       semanticLabel: label,
-      plainPlaceholder: plainPlaceholder,
+      rectangularPlaceholder: rectangularPlaceholder,
     );
   }
 

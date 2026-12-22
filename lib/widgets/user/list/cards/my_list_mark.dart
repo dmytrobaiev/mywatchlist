@@ -16,6 +16,7 @@ class MyListMark extends StatelessWidget {
     this.dense = false,
     this.onImage = false,
     this.cache,
+    this.emptyFallback,
   });
 
   final int id;
@@ -32,6 +33,9 @@ class MyListMark extends StatelessWidget {
   /// The user's statuses (tests give their own).
   final ListStatusCache? cache;
 
+  /// Optional widget shown when the title is not on the signed-in user's list.
+  final Widget? emptyFallback;
+
   static ListEntryStatus? _parseStatus(String? raw) => switch (raw) {
         'watching' || 'reading' => ListEntryStatus.current,
         'completed' => ListEntryStatus.completed,
@@ -47,11 +51,11 @@ class MyListMark extends StatelessWidget {
     return ValueListenableBuilder<CachedListStatus?>(
       valueListenable: source.watch(id, category: category),
       builder: (context, entry, _) {
-        if (entry == null) return const SizedBox.shrink();
+        if (entry == null) return emptyFallback ?? const SizedBox.shrink();
         final value = NodeStatusValue.fromString(entry.status);
         final role = value.role(context);
         final label = value.status;
-        if (role == null || label == null) return const SizedBox.shrink();
+        if (role == null || label == null) return emptyFallback ?? const SizedBox.shrink();
         final statusEnum = _parseStatus(entry.status);
         final s = S.current;
         final full = value.fullLabel ?? label;

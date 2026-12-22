@@ -141,15 +141,18 @@ class EntryListTile extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (mark != null) ...[const SizedBox(width: 6), mark!],
                   ],
                 ),
               ],
             ),
           ),
           EntryDubBadge(entry: entry, radius: 4),
-          // The row prints the progress: only the red "+N" badge.
-          EntryEpisodeBadges(entry: entry, now: now, showReleased: false, listen: false),
+          if (mark != null) ...[
+            const SizedBox(width: 6),
+            mark!,
+          ] else
+            // The row prints the progress: only the red "+N" badge.
+            EntryEpisodeBadges(entry: entry, now: now, showReleased: false, listen: false),
           if (actions.onEdit != null || canShowEntryPlusOne(entry, actions)) ...[
             const SizedBox(width: 8),
             EntryCompactSplitAction(entry: entry, actions: actions, height: 36),

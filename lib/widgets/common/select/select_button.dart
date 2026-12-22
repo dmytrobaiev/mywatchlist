@@ -77,18 +77,49 @@ class SelectButton<T> extends StatelessWidget {
   }
 
   Widget _menu(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return PopupMenuButton<T>(
       tooltip: title ?? S.current.Show_Menu,
       initialValue: selected,
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 6),
       onSelected: (value) {
         if (value != selected) onChanged(value);
       },
       itemBuilder: (_) => [
         for (final option in options)
-          CheckedPopupMenuItem<T>(
+          PopupMenuItem<T>(
             value: option.value,
-            checked: option.value == selected,
-            child: Text(option.label),
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                if (option.icon != null) ...[
+                  Icon(
+                    option.icon,
+                    size: 18,
+                    color: option.value == selected ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Text(
+                    option.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: option.value == selected ? FontWeight.w600 : FontWeight.w400,
+                      color: option.value == selected ? scheme.primary : scheme.onSurface,
+                    ),
+                  ),
+                ),
+                if (option.value == selected) ...[
+                  const SizedBox(width: 10),
+                  Icon(Icons.check_rounded, size: 18, color: scheme.primary),
+                ],
+              ],
+            ),
           ),
       ],
       icon: icon == null ? null : Icon(icon),
@@ -109,7 +140,7 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final face = Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 8, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 10, 8),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -118,16 +149,22 @@ class _Pill extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(color: scheme.onSecondaryContainer),
+              style: Theme.of(context)
+                  .textTheme
+                  .labelLarge
+                  ?.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w500),
             ),
           ),
-          Icon(Icons.arrow_drop_down, color: scheme.onSecondaryContainer),
+          const SizedBox(width: 4),
+          Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: scheme.onSurfaceVariant),
         ],
       ),
     );
     return Material(
-      color: scheme.secondaryContainer,
-      shape: const StadiumBorder(),
+      color: scheme.surfaceContainerHigh,
+      shape: StadiumBorder(
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45)),
+      ),
       clipBehavior: Clip.antiAlias,
       // In menu mode the PopupMenuButton handles the tap.
       child: onTap == null ? face : InkWell(onTap: onTap, child: face),

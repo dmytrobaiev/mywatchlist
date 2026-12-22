@@ -20,7 +20,6 @@ import 'package:mywatchlist/screens/settings/data_source_settings.dart';
 import 'package:mywatchlist/screens/settings/about_settings.dart';
 import 'package:mywatchlist/screens/settings/anime_manga_settings.dart';
 import 'package:mywatchlist/screens/settings/backup_settings.dart';
-import 'package:mywatchlist/screens/settings/download_settings.dart';
 import 'package:mywatchlist/screens/settings/dub_settings.dart';
 import 'package:mywatchlist/screens/settings/language_settings.dart';
 import 'package:mywatchlist/screens/settings/list_prefs_settings.dart';
@@ -104,8 +103,6 @@ abstract final class AppRoutes {
         return const AnimeMangaSettingsPage();
       case SettingsSection.dub:
         return const DubSettingsPage();
-      case SettingsSection.downloads:
-        return const DownloadSettings();
       case SettingsSection.backup:
         return const BackupRestoreSettingsPage();
       case SettingsSection.storage:

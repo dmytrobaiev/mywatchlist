@@ -58,11 +58,12 @@ void main() {
     final start = tester.getCenter(find.text('Item 2'));
     final gesture = await tester.startGesture(start);
 
-    // Pull down past the refresh threshold.
+    // Pull down past the refresh threshold: content interactively shifts down.
     await gesture.moveBy(const Offset(0, 180));
     await tester.pump();
     expect(lock.pullLocked, isTrue);
     expect(outerController.offset, 0.0);
+    expect(tester.getCenter(find.text('Item 2')).dy, greaterThan(start.dy + 40));
 
     // Reverse drag upward to cancel the pull without lifting the finger.
     await gesture.moveBy(const Offset(0, -180));
@@ -75,6 +76,7 @@ void main() {
     expect(lock.pullLocked, isFalse);
     expect(refreshCount, 0);
     expect(outerController.offset, 0.0);
+    expect(tester.getCenter(find.text('Item 2')).dy, closeTo(start.dy, 1.0));
   });
 
   testWidgets('scrolling remains enabled while refresh callback is running',

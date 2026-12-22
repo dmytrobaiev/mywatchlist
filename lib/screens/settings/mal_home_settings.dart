@@ -11,7 +11,9 @@ import 'package:mywatchlist/constants/constants.dart' hide myAnimeStatusMap;
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/seasonal/season_utils.dart';
+import 'package:mywatchlist/screens/settings/home_widgets_settings.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/services/home_widgets/home_widgets.dart';
 import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
@@ -237,6 +239,10 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
         body: CustomScrollView(
           controller: _scrollController,
           slivers: [
+            if (HomeWidgets.instance.platform.isSupported) ...[
+              const SliverToBoxAdapter(child: HomeWidgetsSettingsGroup()),
+              const SliverToBoxAdapter(child: Divider(height: 24)),
+            ],
             SliverToBoxAdapter(child: _buildTileSizeSection(theme)),
             const SliverToBoxAdapter(child: Divider(height: 32)),
             SliverToBoxAdapter(child: _buildSectionsHeader(theme)),
@@ -488,17 +494,23 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
     required List<DropdownMenuItem<T>> items,
     required ValueChanged<T?> onChanged,
   }) {
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: theme.colorScheme.outline.withValues(alpha: 0.5)),
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.55)),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
           value: value,
           isExpanded: true,
+          borderRadius: BorderRadius.circular(18),
+          dropdownColor: isDark ? scheme.surfaceContainerHigh : scheme.surfaceContainerLowest,
+          icon: Icon(Icons.keyboard_arrow_down_rounded, color: scheme.onSurfaceVariant),
           items: items,
           onChanged: onChanged,
         ),
@@ -722,17 +734,27 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
                         child: Text(s.Hw_Set_Cache, style: theme.textTheme.bodySmall),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
+                          color: theme.colorScheme.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: theme.colorScheme.outline.withValues(alpha: 0.5),
+                            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
                           ),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<int>(
                             value: _cacheDurationHours,
                             isDense: true,
+                            borderRadius: BorderRadius.circular(18),
+                            dropdownColor: theme.brightness == Brightness.dark
+                                ? theme.colorScheme.surfaceContainerHigh
+                                : theme.colorScheme.surfaceContainerLowest,
+                            icon: Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 20,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
                             items: [
                               for (final hours in const [1, 2, 4, 8, 12, 24])
                                 DropdownMenuItem(value: hours, child: Text(s.Hw_Set_Hours(hours))),

@@ -50,43 +50,51 @@ extension _SearchBar on _GeneralSearchScreenState {
                       onPressed: () => Navigator.maybePop(context),
                     ),
                   Expanded(
-                    child: Container(
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        children: [
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => _focusNode.requestFocus(),
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
-                              child: Icon(
-                                Icons.search_rounded,
-                                size: 20,
-                                color: scheme.onSurfaceVariant,
+                    child: AnimatedBuilder(
+                      animation: _shakeController,
+                      builder: (context, child) {
+                        final t = _shakeController.value;
+                        final dx = t == 0.0 ? 0.0 : math.sin(t * math.pi * 4) * (1.0 - t) * 7.0;
+                        return Transform.translate(offset: Offset(dx, 0), child: child);
+                      },
+                      child: Container(
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          children: [
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => _focusNode.requestFocus(),
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
+                                child: Icon(
+                                  Icons.search_rounded,
+                                  size: 20,
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
-                          ),
-                          Expanded(child: _buildField(theme)),
-                          if (canClear)
-                            IconButton(
-                              tooltip: S.current.Srch_Clear,
-                              visualDensity: VisualDensity.compact,
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                              icon: Icon(
-                                Icons.close_rounded,
-                                size: 18,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                              onPressed: _clearAll,
-                            )
-                          else
-                            const SizedBox(width: 12),
-                        ],
+                            Expanded(child: _buildField(theme)),
+                            if (canClear)
+                              IconButton(
+                                tooltip: S.current.Srch_Clear,
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                                icon: Icon(
+                                  Icons.close_rounded,
+                                  size: 18,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                onPressed: _clearAll,
+                              )
+                            else
+                              const SizedBox(width: 12),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -165,11 +173,13 @@ extension _SearchBar on _GeneralSearchScreenState {
   Widget _buildCategoryPills(ThemeData theme) {
     final scheme = theme.colorScheme;
     final hideForums = Preferences.content.hideForums;
+    final hideClubs = Preferences.content.hideClubs;
     final categories = SearchCategory.values
         .where(
           (cat) =>
               cat != SearchCategory.all &&
-              !(hideForums && cat == SearchCategory.forum),
+              !(hideForums && cat == SearchCategory.forum) &&
+              !(hideClubs && cat == SearchCategory.club),
         )
         .toList(growable: false);
     return SizedBox(

@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:mwl_commons/mwl_commons.dart' show LinkType;
 import 'package:mywatchlist/constants/constants.dart' show DisplayType, TitleLang;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
-import 'package:mywatchlist/screens/settings/prefs/stats_chart_colors.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/select/select.dart';
 
@@ -40,18 +38,10 @@ class UserPrefSettingsPage extends StatelessWidget {
         SelectOption(DisplayType.list_vert, S.current.Prefs_Display_List,
             icon: Icons.view_agenda_outlined),
         SelectOption(DisplayType.grid, S.current.Prefs_Display_Grid, icon: Icons.grid_view),
-        SelectOption(DisplayType.list_horiz, S.current.Prefs_Display_Horizontal,
-            icon: Icons.view_carousel_outlined),
       ];
 
-  static List<SelectOption<LinkType>> _linkOptions() => [
-        SelectOption(LinkType.streaming, S.current.Prefs_Link_Streaming),
-        SelectOption(LinkType.availableAt, S.current.Prefs_Link_Available_At),
-        SelectOption(LinkType.resources, S.current.Prefs_Link_Resources),
-        SelectOption(LinkType.otherLists, S.current.Prefs_Link_Other_Lists),
-      ];
-
-  /// Puts back the defaults of the options shown here only (dub options keep their values).
+  /// Puts back the defaults of the options shown here only (dub options and chart colors keep
+  /// their values).
   static void _reset(PreferencesBloc bloc) {
     const d = GeneralPreferences();
     bloc.add(GeneralPreferencesChanged((p) => p.copyWith(
@@ -63,14 +53,10 @@ class UserPrefSettingsPage extends StatelessWidget {
           allowYoutubePlayer: d.allowYoutubePlayer,
           showPriority: d.showPriority,
           autoTranslateSynopsis: d.autoTranslateSynopsis,
-          showOnlyLastQuote: d.showOnlyLastQuote,
           autoAddStartEndDate: d.autoAddStartEndDate,
           showAiringInfo: d.showAiringInfo,
-          statsChartColors: d.statsChartColors,
           statsBreakdownChart: d.statsBreakdownChart,
           showMyListOnProfiles: d.showMyListOnProfiles,
-          preferredLinkType: d.preferredLinkType,
-          detailsExpanded: d.detailsExpanded,
         )));
   }
 
@@ -106,7 +92,9 @@ class UserPrefSettingsPage extends StatelessWidget {
               title: s.Prefs_Display_Default,
               subtitle: s.Prefs_Display_Default_Desc,
               options: _displayOptions(),
-              read: (p) => p.general.defaultDisplayType,
+              read: (p) => p.general.defaultDisplayType == DisplayType.grid
+                  ? DisplayType.grid
+                  : DisplayType.list_vert,
               toEvent: (v) =>
                   GeneralPreferencesChanged((p) => p.copyWith(defaultDisplayType: v)),
             ),
@@ -117,6 +105,18 @@ class UserPrefSettingsPage extends StatelessWidget {
               read: (p) => p.general.showAnimeMangaCard,
               toEvent: (v) =>
                   GeneralPreferencesChanged((p) => p.copyWith(showAnimeMangaCard: v)),
+            ),
+            PrefSelectTile<bool>(
+              icon: Icons.donut_large_outlined,
+              title: s.Sbc_Breakdown_View,
+              subtitle: s.Sbc_Breakdown_View_Desc,
+              options: [
+                SelectOption(false, s.Sbc_View_List),
+                SelectOption(true, s.Sbc_View_Chart),
+              ],
+              read: (p) => p.general.statsBreakdownChart,
+              toEvent: (v) =>
+                  GeneralPreferencesChanged((p) => p.copyWith(statsBreakdownChart: v)),
             ),
           ],
         ),
@@ -138,21 +138,6 @@ class UserPrefSettingsPage extends StatelessWidget {
               read: (p) => p.general.autoTranslateSynopsis,
               toEvent: (v) =>
                   GeneralPreferencesChanged((p) => p.copyWith(autoTranslateSynopsis: v)),
-            ),
-            PrefSwitchTile(
-              icon: Icons.unfold_more_rounded,
-              title: s.Prefs_Details_Expanded,
-              subtitle: s.Prefs_Details_Expanded_Desc,
-              read: (p) => p.general.detailsExpanded,
-              toEvent: (v) => GeneralPreferencesChanged((p) => p.copyWith(detailsExpanded: v)),
-            ),
-            PrefSelectTile<LinkType>(
-              icon: Icons.link,
-              title: s.Prefs_Link_Type,
-              subtitle: s.Prefs_Link_Type_Desc,
-              options: _linkOptions(),
-              read: (p) => p.general.preferredLinkType,
-              toEvent: (v) => GeneralPreferencesChanged((p) => p.copyWith(preferredLinkType: v)),
             ),
             PrefSwitchTile(
               icon: Icons.smart_display_outlined,
@@ -192,38 +177,6 @@ class UserPrefSettingsPage extends StatelessWidget {
               toEvent: (v) =>
                   GeneralPreferencesChanged((p) => p.copyWith(autoAddStartEndDate: v)),
             ),
-          ],
-        ),
-        PrefGroup(
-          title: s.Prefs_Sec_App,
-          children: [
-            PrefSwitchTile(
-              icon: Icons.format_quote,
-              title: s.Prefs_Last_Quote,
-              subtitle: s.Prefs_Last_Quote_Desc,
-              read: (p) => p.general.showOnlyLastQuote,
-              toEvent: (v) =>
-                  GeneralPreferencesChanged((p) => p.copyWith(showOnlyLastQuote: v)),
-            ),
-          ],
-        ),
-        PrefGroup(
-          title: s.Prefs_Stats_Title,
-          description: s.Prefs_Stats_Desc,
-          children: [
-            PrefSelectTile<bool>(
-              icon: Icons.donut_large_outlined,
-              title: s.Sbc_Breakdown_View,
-              subtitle: s.Sbc_Breakdown_View_Desc,
-              options: [
-                SelectOption(false, s.Sbc_View_List),
-                SelectOption(true, s.Sbc_View_Chart),
-              ],
-              read: (p) => p.general.statsBreakdownChart,
-              toEvent: (v) =>
-                  GeneralPreferencesChanged((p) => p.copyWith(statsBreakdownChart: v)),
-            ),
-            for (var i = 0; i < statsChartStatuses.length; i++) StatsChartColorTile(index: i),
           ],
         ),
         PrefGroup(

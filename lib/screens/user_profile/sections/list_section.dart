@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType, DisplayType;
+import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/user_profile/sections/profile_tab.dart';
 import 'package:mywatchlist/services/api/MAL/user_anime_statistics.dart' show ListStats;
@@ -219,21 +219,27 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
     final controller = _current;
     return ListenableBuilder(
       listenable: Listenable.merge([controller, _selection]),
-      builder: (context, _) => Stack(
-        children: [
-          ProfileTabScroll(
-        storageKey: 'list_${widget.username}_$_category',
-        slivers: [
-          SliverToBoxAdapter(
-            child: _header(context, comparing: _comparing(context)),
-          ),
-          ..._body(context, controller, comparing: _comparing(context)),
-          if (_selection.active) const SliverToBoxAdapter(child: SizedBox(height: 120)),
-        ],
-      ),
-          if (_selection.active)
-            PositionedDirectional(start: 0, end: 0, bottom: 0, child: _bulkBar(context)),
-        ],
+      builder: (context, _) => PopScope(
+        canPop: !_selection.active,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && _selection.active) _selection.stop();
+        },
+        child: Stack(
+          children: [
+            ProfileTabScroll(
+              storageKey: 'list_${widget.username}_$_category',
+              slivers: [
+                SliverToBoxAdapter(
+                  child: _header(context, comparing: _comparing(context)),
+                ),
+                ..._body(context, controller, comparing: _comparing(context)),
+                if (_selection.active) const SliverToBoxAdapter(child: SizedBox(height: 120)),
+              ],
+            ),
+            if (_selection.active)
+              PositionedDirectional(start: 0, end: 0, bottom: 0, child: _bulkBar(context)),
+          ],
+        ),
       ),
     );
   }
@@ -329,6 +335,7 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
                     selectedIcon: Icon(Icons.checklist_rounded, color: Theme.of(context).colorScheme.primary),
                     onPressed: () => _selection.active ? _selection.stop() : _selection.start(),
                   ),
+                if (_canWrite && comparing) const SizedBox(width: 8),
                 if (comparing)
                   _CompareButton(
                     value: _compare,
@@ -336,6 +343,7 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
                     missing: loaded.length - common,
                     onChanged: (v) => setState(() => _compare = v),
                   ),
+                if (_canWrite || comparing) const SizedBox(width: 8),
                 IconButton(
                   tooltip: s.UserList_Filter,
                   visualDensity: VisualDensity.compact,
@@ -349,28 +357,6 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
                         ? Icons.filter_alt_rounded
                         : Icons.filter_alt_outlined),
                   ),
-                ),
-                IconButton(
-                  tooltip: settings.display.isGrid
-                      ? s.UserList_Layout_List
-                      : s.UserList_Layout_Grid,
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                  onPressed: () {
-                    final nextType = settings.display.isGrid
-                        ? DisplayType.list_vert
-                        : DisplayType.grid;
-                    _apply(
-                      _category,
-                      settings.copyWith(
-                        display: settings.display.copyWith(type: nextType).normalized(),
-                      ),
-                    );
-                  },
-                  icon: Icon(settings.display.isGrid
-                      ? Icons.view_agenda_outlined
-                      : Icons.grid_view_outlined),
                 ),
               ],
             ),
@@ -452,8 +438,15 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
     Widget pickable(ListEntryView e, Widget card) =>
         SelectableEntry(selection: _selection, id: e.id, child: card);
 
-    Widget? mark(ListEntryView e, {bool dense = false}) => comparing
-        ? MyListMark(id: e.id, category: e.category, dense: dense, onImage: dense, cache: _mine)
+    Widget? mark(ListEntryView e, {bool dense = false, Widget? emptyFallback}) => comparing
+        ? MyListMark(
+            id: e.id,
+            category: e.category,
+            dense: dense,
+            onImage: dense && emptyFallback == null,
+            cache: _mine,
+            emptyFallback: emptyFallback,
+          )
         : null;
 
     final now = DateTime.now();
@@ -502,7 +495,18 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
           style: style,
           now: now,
           locale: locale,
-          mark: mark(entries[i], dense: subType == DisplaySubType.compact),
+          mark: mark(
+            entries[i],
+            dense: subType == DisplaySubType.compact,
+            emptyFallback: subType == DisplaySubType.compact
+                ? EntryEpisodeBadges(
+                    entry: entries[i],
+                    now: now,
+                    showReleased: false,
+                    listen: false,
+                  )
+                : null,
+          ),
         )),
       );
     }

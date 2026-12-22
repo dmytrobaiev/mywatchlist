@@ -640,7 +640,6 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                             FilterSheetDirectionPill(
                               direction: _sortDirection,
                               label: _sortDirectionLabel(orderKey, _sortDirection),
-                              onTap: _flipSortDirection,
                             ),
                           ],
                           const SizedBox(width: 6),

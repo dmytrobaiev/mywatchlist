@@ -281,7 +281,7 @@ class SearchService {
       case SearchCategory.user:
         await _users(page, query, filters);
       case SearchCategory.club:
-        await _clubs(page, query);
+        if (!Preferences.content.hideClubs) await _clubs(page, query);
       case SearchCategory.featured:
       case SearchCategory.news:
         await _articles(page, query, filters);
@@ -397,8 +397,13 @@ class SearchService {
         all.categories[category] = [hit, ...list.where((a) => a.id != hit.id)];
       }
     }
-    if (all != null && Preferences.content.hideForums) {
-      all.categories.remove(SearchCategory.forum);
+    if (all != null) {
+      if (Preferences.content.hideForums) {
+        all.categories.remove(SearchCategory.forum);
+      }
+      if (Preferences.content.hideClubs) {
+        all.categories.remove(SearchCategory.club);
+      }
     }
     page.all = all;
     page.foundUser = await probe;

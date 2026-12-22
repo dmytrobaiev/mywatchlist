@@ -749,7 +749,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
             title: ValueListenableBuilder<bool>(
               valueListenable: _showBarTitle,
               builder: (context, show, child) => AnimatedOpacity(
-                opacity: (profile == null || show) ? 1.0 : 0.0,
+                opacity: (profile != null && show) ? 1.0 : 0.0,
                 duration: const Duration(milliseconds: 180),
                 child: child,
               ),
@@ -1308,7 +1308,17 @@ class _GalleryState extends State<_Gallery> {
                   color: scheme.surfaceContainerHighest,
                   shape: BoxShape.circle,
                 ),
-                child: const SizedBox(width: 196, height: 196),
+                child: const SizedBox(
+                  width: 196,
+                  height: 196,
+                  child: Center(
+                    child: Icon(
+                      Icons.person,
+                      size: 64,
+                      color: Colors.black,
+                    ),
+                  ),
+                ),
               ),
             ),
           );

@@ -47,11 +47,16 @@ enum UserProfileTab {
 }
 
 /// The tabs shown on a profile ([isSelf] = the signed-in user's).
-List<UserProfileTab> profileTabsFor({required bool isSelf}) => [
-      for (final tab in UserProfileTab.values)
-        if ((tab != UserProfileTab.list || !isSelf) && (tab != UserProfileTab.weekly || isSelf))
-          tab,
-    ];
+List<UserProfileTab> profileTabsFor({required bool isSelf}) {
+  final hideClubs = Preferences.content.hideClubs;
+  return [
+    for (final tab in UserProfileTab.values)
+      if ((tab != UserProfileTab.list || !isSelf) &&
+          (tab != UserProfileTab.weekly || isSelf) &&
+          !(hideClubs && tab == UserProfileTab.clubs))
+        tab,
+  ];
+}
 
 /// The tab a profile opens on: another user's opens on their list unless a tab other than
 /// the default Stats is asked (DailyAL always opens a user on the list).
@@ -226,10 +231,7 @@ class _ProfileBodyState extends State<_ProfileBody> with SingleTickerProviderSta
     vsync: this,
   );
 
-  /// "Details expanded" off = the header opens collapsed (DailyAL `detailsExpanded`).
-  late final ScrollController _scroll = ScrollController(
-    initialScrollOffset: Preferences.general.detailsExpanded ? 0 : ProfileHeader.bandHeight,
-  );
+  late final ScrollController _scroll = ScrollController();
 
   @override
   void dispose() {

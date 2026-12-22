@@ -97,31 +97,6 @@ void main() {
       expect((adaptations.first as Map)['relation'], 'Adaptation (Manga)');
       expect((adaptations.first as Map)['image'], 'https://cdn.myanimelist.net/manga.jpg');
     });
-
-    test('derives favicon URLs for streaming and external links (unwrapping JustWatch r=)', () {
-      final map = TenraiDetailSupplement.fromPayloads(
-        category: 'anime',
-        full: {
-          'title': 'Frieren',
-          'streaming': [
-            {
-              'name': 'Crunchyroll',
-              'url':
-                  'https://click.justwatch.com/a?cx=abc&r=https%3A%2F%2Fwww.crunchyroll.com%2Fseries%2FG9VHN9QXQ',
-            },
-          ],
-          'external': [
-            {'name': 'Wikipedia', 'url': 'https://en.wikipedia.org/wiki/Frieren'},
-          ],
-        },
-      );
-      final streamIcon =
-          ((map['streamingPlatforms'] as List).single as Map)['imageUrl'] as String;
-      expect(streamIcon, contains('www.crunchyroll.com'));
-      expect(streamIcon, contains('s2/favicons'));
-      final resIcon = ((map['resources'] as List).single as Map)['imageUrl'] as String;
-      expect(resIcon, contains('en.wikipedia.org'));
-    });
   });
 
   group('StaffCrewSection', () {

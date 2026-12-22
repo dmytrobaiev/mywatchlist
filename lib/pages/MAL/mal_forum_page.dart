@@ -6,6 +6,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/forum/forum_topics_screen.dart';
 import 'package:mywatchlist/services/api/MAL/mal_forum_api.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
@@ -52,7 +53,9 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
     _Discussion(() => S.current.Fc_Disc_Db, 6),
   ];
 
-  late final TabController _tabController;
+  late final bool _showForums;
+  late final bool _showClubs;
+  TabController? _tabController;
   late final PageController _boardsController;
   final _forumApi = MalForumApi();
   final RefreshLockController _refreshLock = RefreshLockController();
@@ -74,27 +77,33 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(
-      length: 2,
-      initialIndex: widget.initialTab.clamp(0, 1),
-      vsync: this,
-    );
+    _showForums = !Preferences.content.hideForums;
+    _showClubs = !Preferences.content.hideClubs;
+    if (_showForums && _showClubs) {
+      _tabController = TabController(
+        length: 2,
+        initialIndex: widget.initialTab.clamp(0, 1),
+        vsync: this,
+      );
+    }
     _boardsController = PageController(viewportFraction: 0.89);
     _slots = List.generate(_discussions.length, (_) => _Slot());
-    // What is kept shows on the first frame, without a loading state.
-    _categories = _boardsMemo.peek(_boardsKey);
-    for (var i = 0; i < _discussions.length; i++) {
-      _slots[i].topics = _topicsMemo.peek('${_discussions[i].boardId}')?.data;
+    if (_showForums) {
+      // What is kept shows on the first frame, without a loading state.
+      _categories = _boardsMemo.peek(_boardsKey);
+      for (var i = 0; i < _discussions.length; i++) {
+        _slots[i].topics = _topicsMemo.peek('${_discussions[i].boardId}')?.data;
+      }
+      if (_categories == null) _loadCategories();
+      if (_slots[_discussionIndex].topics == null) _loadDiscussion(_discussionIndex);
     }
-    if (_categories == null) _loadCategories();
-    if (_slots[_discussionIndex].topics == null) _loadDiscussion(_discussionIndex);
   }
 
   static const String _boardsKey = 'boards';
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _tabController?.dispose();
     _boardsController.dispose();
     super.dispose();
   }
@@ -179,18 +188,68 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      backgroundColor: widget.standalone ? theme.scaffoldBackgroundColor : Colors.transparent,
-      floatingActionButton: ListenableBuilder(
-        listenable: _tabController,
-        builder: (context, _) => _tabController.index == 1
+    final both = _showForums && _showClubs;
+    final tabController = _tabController;
+    final standaloneTitle = _showForums && !_showClubs
+        ? S.current.Fc_Tab_Forums
+        : (!_showForums && _showClubs ? S.current.Fc_Tab_Clubs : S.current.Hw_Tab_Forum);
+    final Widget? fab;
+    if (!_showClubs) {
+      fab = null;
+    } else if (!both) {
+      fab = FloatingActionButton.extended(
+        onPressed: () => launchWebView(ForumUrls.createClub(), context: context),
+        icon: const Icon(Icons.add),
+        label: Text(S.current.Fc_Create_Club),
+      );
+    } else {
+      fab = ListenableBuilder(
+        listenable: tabController!,
+        builder: (context, _) => tabController.index == 1
             ? FloatingActionButton.extended(
                 onPressed: () => launchWebView(ForumUrls.createClub(), context: context),
                 icon: const Icon(Icons.add),
                 label: Text(S.current.Fc_Create_Club),
               )
             : const SizedBox.shrink(),
-      ),
+      );
+    }
+    final tabBar = both
+        ? TabBar(
+            controller: tabController,
+            tabs: [
+              Tab(text: S.current.Fc_Tab_Forums),
+              Tab(text: S.current.Fc_Tab_Clubs),
+            ],
+          )
+        : null;
+    final Widget body;
+    if (both) {
+      body = TabBarView(
+        controller: tabController,
+        children: [
+          _KeepAliveWrapper(
+            child: LockedRefreshIndicator(
+              onRefresh: _reload,
+              child: _buildForumContent(),
+            ),
+          ),
+          const _KeepAliveWrapper(child: ClubsTab()),
+        ],
+      );
+    } else if (_showClubs) {
+      body = const _KeepAliveWrapper(child: ClubsTab());
+    } else {
+      body = _KeepAliveWrapper(
+        child: LockedRefreshIndicator(
+          onRefresh: _reload,
+          child: _buildForumContent(),
+        ),
+      );
+    }
+    return Scaffold(
+      backgroundColor: widget.standalone ? theme.scaffoldBackgroundColor : Colors.transparent,
+      floatingActionButton: fab,
       body: RefreshLockScope(
         controller: _refreshLock,
         child: NestedScrollView(
@@ -203,14 +262,8 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
               SliverAppBar(
                 pinned: true,
                 floating: true,
-                title: Text(S.current.Hw_Tab_Forum),
-                bottom: TabBar(
-                  controller: _tabController,
-                  tabs: [
-                    Tab(text: S.current.Fc_Tab_Forums),
-                    Tab(text: S.current.Fc_Tab_Clubs),
-                  ],
-                ),
+                title: Text(standaloneTitle),
+                bottom: tabBar,
               )
             else
               SliverLayoutBuilder(
@@ -218,7 +271,7 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
                   automaticallyImplyLeading: false,
                   pinned: true,
                   floating: true,
-                  expandedHeight: 120,
+                  expandedHeight: both ? 120 : kToolbarHeight,
                   title: Padding(
                     padding: const EdgeInsets.only(bottom: 5.0),
                     child: AppBarHome(
@@ -240,28 +293,11 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
                       : Colors.transparent,
                   toolbarHeight: kToolbarHeight,
                   actions: const [SizedBox.shrink()],
-                  bottom: TabBar(
-                    controller: _tabController,
-                    tabs: [
-                      Tab(text: S.current.Fc_Tab_Forums),
-                      Tab(text: S.current.Fc_Tab_Clubs),
-                    ],
-                  ),
+                  bottom: tabBar,
                 ),
               ),
           ],
-          body: TabBarView(
-            controller: _tabController,
-            children: [
-              _KeepAliveWrapper(
-                child: LockedRefreshIndicator(
-                  onRefresh: _reload,
-                  child: _buildForumContent(),
-                ),
-              ),
-              const _KeepAliveWrapper(child: ClubsTab()),
-            ],
-          ),
+          body: body,
         ),
       ),
     );
