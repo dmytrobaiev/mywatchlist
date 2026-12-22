@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/settings/coming_soon_page.dart';
 import 'package:mywatchlist/screens/home_screen.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -75,7 +74,6 @@ void main() {
       await tester.tap(find.text('go'));
       await tester.pumpAndSettle();
       expect(find.byType(TrackerProfileScreen), findsOneWidget);
-      expect(find.byType(ComingSoonPage), findsNothing);
       expect(find.text(S.current.Shell_Coming_Soon), findsNothing);
     }
   });
@@ -98,7 +96,6 @@ void main() {
       await pumpLauncher(tester, (c) => AppRoutes.openSettingsPage(c, section));
       await tester.tap(find.text('go'));
       await tester.pumpAndSettle();
-      expect(find.byType(ComingSoonPage), findsNothing, reason: section.name);
       expect(find.text(section.title), findsWidgets, reason: section.name);
     }
   });

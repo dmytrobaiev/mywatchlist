@@ -68,6 +68,7 @@ class CastPicture extends StatelessWidget {
   final VoidCallback? onTap;
   final String? semanticLabel;
   final bool plainPlaceholder;
+  final bool rectangularPlaceholder;
 
   const CastPicture({
     super.key,
@@ -78,6 +79,7 @@ class CastPicture extends StatelessWidget {
     this.onTap,
     this.semanticLabel,
     this.plainPlaceholder = false,
+    this.rectangularPlaceholder = false,
   });
 
   static const Radius _radius = Radius.circular(8);
@@ -92,13 +94,30 @@ class CastPicture extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final radius = _corners.resolve(Directionality.of(context));
-    Widget placeholder(BuildContext _) => Center(
-          child: RoundAvatar(
-            url: null,
-            size: (width < height ? width : height) * 0.7,
-            plainPlaceholder: plainPlaceholder,
+    Widget placeholder(BuildContext _) {
+      if (rectangularPlaceholder) {
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: radius,
+          ),
+          child: Center(
+            child: Icon(
+              Icons.person,
+              size: (width < height ? width : height) * 0.5,
+              color: Colors.black,
+            ),
           ),
         );
+      }
+      return Center(
+        child: RoundAvatar(
+          url: null,
+          size: (width < height ? width : height) * 0.7,
+          plainPlaceholder: plainPlaceholder,
+        ),
+      );
+    }
     final picture = RoundAvatar.isPlaceholderUrl(url)
         ? placeholder(context)
         : AppImage(
@@ -117,11 +136,22 @@ class CastPicture extends StatelessWidget {
     return Semantics(
       button: true,
       label: semanticLabel,
-      child: Material(
-        type: MaterialType.transparency,
+      child: ClipRRect(
         borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(onTap: tap, child: sized),
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              picture,
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(onTap: tap),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -270,8 +300,8 @@ class _StaffCrewTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w400,
                         color: scheme.onSurface,
                         height: 1.18,
                       ),
@@ -283,9 +313,9 @@ class _StaffCrewTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w400,
-                          color: scheme.onSurfaceVariant,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w300,
+                          color: const Color(0xFF858585),
                           height: 1.2,
                         ),
                       ),

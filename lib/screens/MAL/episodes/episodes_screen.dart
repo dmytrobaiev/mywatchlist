@@ -208,11 +208,11 @@ class _Tag extends StatelessWidget {
       );
 }
 
-/// Air date in the app's language, else MAL's raw text, else empty.
+/// Air date formatted as `Oct 4, 2026`, else MAL's raw text, else empty.
 String episodeDate(BuildContext context, EpisodeEntry e) {
   final date = e.aired;
   if (date == null) return e.airedText;
-  return DateFormat.yMMMd(Localizations.localeOf(context).toString()).format(date);
+  return DateFormat('MMM d, y', Localizations.localeOf(context).toString()).format(date);
 }
 
 /// Session cache for `GET https://api.tenrai.org/v1/anime/{id}/episodes?page=P`,
@@ -396,7 +396,7 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
     final parsed =
         (tenrai?.aired != null ? DateTime.tryParse(tenrai!.aired!) : null) ?? ep.aired;
     if (parsed != null) {
-      return DateFormat.yMMMMd(locale).format(parsed);
+      return DateFormat('MMM d, y', locale).format(parsed);
     }
     return ep.airedText;
   }

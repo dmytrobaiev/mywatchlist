@@ -12,6 +12,7 @@ import 'package:mywatchlist/apps/kitsu/kitsu_app.dart';
 import 'package:mywatchlist/apps/simkl/simkl_app.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/MAL/mal_explore_page.dart';
+import 'package:mywatchlist/pages/MAL/mal_forum_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_home_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_user_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_user_profile_page.dart';
@@ -261,7 +262,9 @@ class _HomeScreenState extends State<HomeScreen> {
       } else if (widget.pageIndex == null) {
         // Startup pages that are not tabs open on top of the home tab.
         if (startup == StartupPage.calendar) AppRoutes.openCalendar(context);
-        if (startup == StartupPage.search) AppRoutes.openTrackerSearch(context);
+        if (startup == StartupPage.forum && !Preferences.content.hideForums) {
+          AppRoutes.push<void>(context, const MalForumPage());
+        }
       }
       _onUsersChanged();
       if (widget.checkForUpdates) {

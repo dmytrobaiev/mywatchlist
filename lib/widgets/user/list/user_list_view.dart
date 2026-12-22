@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/cache/dub_info.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/home_screen.dart' show ShellBackInterceptorScope;
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/category_toggle.dart';
@@ -93,6 +94,8 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   /// Titles picked to change or remove at once (MAL lists).
   final ListSelection _selection = ListSelection();
+  VoidCallback? _unregisterBack;
+  ShellBackInterceptorScope? _backScope;
 
   /// Selection mode exists for the user's own MAL list (the writes are MAL's).
   bool get _canSelect => _adapter is MalUserListAdapter && (_adapter as MalUserListAdapter).isSelf;
@@ -134,6 +137,21 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   void didChangeDependencies() {
     super.didChangeDependencies();
     _shellNav = ShellNavVisibilityScope.maybeOf(context);
+    final backScope = ShellBackInterceptorScope.maybeOf(context);
+    if (!identical(backScope, _backScope)) {
+      _unregisterBack?.call();
+      _unregisterBack = null;
+      _backScope = backScope;
+      if (backScope != null) {
+        _unregisterBack = backScope.register(_handleBack);
+      }
+    }
+  }
+
+  bool _handleBack() {
+    if (!_selection.active) return false;
+    _selection.stop();
+    return true;
   }
 
   void _syncShellNav() {
@@ -512,6 +530,8 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   @override
   void dispose() {
+    _unregisterBack?.call();
+    _unregisterBack = null;
     _scrollChrome.removeListener(_syncShellNav);
     _scrollChrome.dispose();
     if (_shellNav != null) _shellNav!.value = true;
@@ -663,7 +683,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
       ],
     );
     if (!_canSelect) return view;
-    return Stack(
+    final body = Stack(
       children: [
         view,
         ListenableBuilder(
@@ -673,6 +693,21 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
               : const SizedBox.shrink(),
         ),
       ],
+    );
+    // When hosted inside HomeScreen's ShellBackScope, _handleBack intercepts
+    // predictive back cleanly before ShellBackScope switches back to Home.
+    // Outside ShellBackScope (standalone route), use a local PopScope.
+    if (_backScope != null) return body;
+    return ListenableBuilder(
+      listenable: _selection,
+      builder: (context, child) => PopScope(
+        canPop: !_selection.active,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && _selection.active) _selection.stop();
+        },
+        child: child!,
+      ),
+      child: body,
     );
   }
 
@@ -795,8 +830,15 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
         builder: (context, _) => IconButton(
           tooltip: S.current.Bulk_Select,
           isSelected: _selection.active,
-          icon: const Icon(Icons.checklist_rounded),
-          selectedIcon: Icon(Icons.checklist_rounded, color: theme.colorScheme.primary),
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints.tightFor(width: 42, height: 44),
+          padding: EdgeInsets.zero,
+          icon: const Icon(Icons.checklist_rounded, size: 22.5),
+          selectedIcon: Icon(
+            Icons.checklist_rounded,
+            size: 22.5,
+            color: theme.colorScheme.primary,
+          ),
           onPressed: () => _selection.active ? _selection.stop() : _selection.start(),
         ),
       );

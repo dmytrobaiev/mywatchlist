@@ -45,8 +45,7 @@ class ListPlace {
 ///
 /// SharedPreferences keys: `user_list_view_v1:<tracker>:<category>` and
 /// `user_list_place_v1:<tracker>`. These are screen state, not preferences:
-/// the defaults come from the preferences contract (`userListAnimeSort`,
-/// `userListMangaSort`, `defaultDisplayType`).
+/// the display default comes from `defaultDisplayType`.
 class ListViewStore {
   const ListViewStore();
 
@@ -57,19 +56,12 @@ class ListViewStore {
   /// Settings used before the user changes anything.
   static ListViewSettings defaults(String category) {
     final general = Preferences.general;
-    final sort = category == 'manga' ? general.userListMangaSort : general.userListAnimeSort;
-    final key = switch (sort) {
-      'list_score' => ListSortKeys.score,
-      'anime_title' || 'manga_title' || 'title' => ListSortKeys.title,
-      'anime_start_date' || 'manga_start_date' => ListSortKeys.releaseStart,
-      _ => ListSortKeys.updated,
-    };
     final type = general.defaultDisplayType == DisplayType.grid
         ? DisplayType.grid
         : DisplayType.list_vert;
     return ListViewSettings(
-      sortKey: key,
-      direction: key == ListSortKeys.title ? SortDirection.ascending : SortDirection.descending,
+      sortKey: ListSortKeys.updated,
+      direction: SortDirection.descending,
       display: ListDisplay(type: type),
     );
   }

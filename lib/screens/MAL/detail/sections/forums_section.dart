@@ -8,29 +8,35 @@ import 'package:mywatchlist/screens/forum/club_screen.dart';
 import 'package:mywatchlist/screens/forum/forum_topics_screen.dart';
 import 'package:mywatchlist/services/api/MAL/models/club/club_html.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/title_clubs.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_forum.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
 /// Latest forum topics, then the clubs of the title; the arrow opens the full topic list.
 DetailSection? forumsSection(DetailData data) {
   if (!data.hasContent) return null;
+  final hideForums = Preferences.content.hideForums;
+  final hideClubs = Preferences.content.hideClubs;
+  if (hideForums && hideClubs) return null;
   return DetailSection(
     TabType.Forums,
     Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ShowAnimeForum(animeId: data.id, category: data.category),
-        TitleClubsRow(id: data.id, category: data.category),
+        if (!hideForums) ShowAnimeForum(animeId: data.id, category: data.category),
+        if (!hideClubs) TitleClubsRow(id: data.id, category: data.category),
       ],
     ),
-    onViewAll: (context) => gotoPage(
-      context: context,
-      newPage: ForumTopicsScreen(
-        animeId: data.isAnime ? data.id : null,
-        mangaId: data.isManga ? data.id : null,
-        title: S.current.Forums,
-      ),
-    ),
+    onViewAll: hideForums
+        ? null
+        : (context) => gotoPage(
+              context: context,
+              newPage: ForumTopicsScreen(
+                animeId: data.isAnime ? data.id : null,
+                mangaId: data.isManga ? data.id : null,
+                title: S.current.Forums,
+              ),
+            ),
   );
 }
 

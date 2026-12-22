@@ -45,7 +45,7 @@ void main() {
       // Tap the option itself: in menu mode the label sits under the menu
       // item's pointer handling, so tapping the text misses it.
       await tester.tap(mode == SelectMode.menu
-          ? find.byWidgetPredicate((w) => w is CheckedPopupMenuItem<String> && w.value == 'title')
+          ? find.byWidgetPredicate((w) => w is PopupMenuItem<String> && w.value == 'title')
           : find.text('Title').last);
       await tester.pumpAndSettle();
       expect(find.text('Title'), findsOneWidget);

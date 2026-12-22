@@ -1276,7 +1276,6 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                             FilterSheetDirectionPill(
                               direction: _direction,
                               label: activeSort.directionLabel(_direction),
-                              onTap: () => setState(() => _direction = _direction.flipped),
                             ),
                             const SizedBox(width: 6),
                             Icon(Icons.chevron_right_rounded,
@@ -1872,49 +1871,47 @@ class FilterSheetIcon extends StatelessWidget {
 class FilterSheetDirectionPill extends StatelessWidget {
   final SortDirection direction;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const FilterSheetDirectionPill({
     super.key,
     required this.direction,
     required this.label,
-    required this.onTap,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            direction == SortDirection.ascending
+                ? Icons.arrow_upward_rounded
+                : Icons.arrow_downward_rounded,
+            size: 14,
+            color: scheme.surface,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: scheme.surface,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
     return Material(
       color: scheme.onSurface,
       shape: const StadiumBorder(),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                direction == SortDirection.ascending
-                    ? Icons.arrow_upward_rounded
-                    : Icons.arrow_downward_rounded,
-                size: 14,
-                color: scheme.surface,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.surface,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
     );
   }
 }

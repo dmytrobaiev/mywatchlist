@@ -90,53 +90,71 @@ class ReviewFilterBar extends StatelessWidget {
     final isCustomSort = sort != ReviewSort.helpful;
     final bg = isCustomSort ? scheme.secondaryContainer : scheme.surfaceContainerHigh;
     final fg = isCustomSort ? scheme.onSecondaryContainer : scheme.onSurface;
-    return PopupMenuButton<ReviewSort>(
-      tooltip: S.current.Social_Reviews_Sort,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      onSelected: (value) => onChanged(filters.copyWith(sort: value)),
-      itemBuilder: (_) => [
-        for (final option in ReviewSort.values)
-          PopupMenuItem<ReviewSort>(
-            value: option,
-            height: 40,
-            child: Row(
-              children: [
-                Icon(
-                  option.icon,
-                  size: 16,
-                  color: option == sort ? scheme.primary : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  option.label,
-                  style: TextStyle(
-                    fontWeight: option == sort ? FontWeight.w600 : FontWeight.normal,
-                    color: option == sort ? scheme.primary : null,
+    return Material(
+      color: bg,
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: isCustomSort
+              ? Colors.transparent
+              : scheme.outlineVariant.withValues(alpha: 0.5),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: PopupMenuButton<ReviewSort>(
+        tooltip: S.current.Social_Reviews_Sort,
+        position: PopupMenuPosition.under,
+        offset: const Offset(0, 6),
+        onSelected: (value) => onChanged(filters.copyWith(sort: value)),
+        itemBuilder: (_) => [
+          for (final option in ReviewSort.values)
+            PopupMenuItem<ReviewSort>(
+              value: option,
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Icon(
+                    option.icon,
+                    size: 17,
+                    color: option == sort ? scheme.primary : scheme.onSurfaceVariant,
                   ),
-                ),
-              ],
-            ),
-          ),
-      ],
-      child: _Pill(
-        color: bg,
-        borderColor: isCustomSort ? Colors.transparent : scheme.outlineVariant.withValues(alpha: 0.5),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(sort.icon, size: 15, color: fg),
-            const SizedBox(width: 5),
-            Text(
-              sort.label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: fg,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      option.label,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: option == sort ? FontWeight.w600 : FontWeight.w400,
+                        color: option == sort ? scheme.primary : scheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  if (option == sort) ...[
+                    const SizedBox(width: 10),
+                    Icon(Icons.check_rounded, size: 17, color: scheme.primary),
+                  ],
+                ],
               ),
             ),
-            const SizedBox(width: 2),
-            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: fg.withValues(alpha: 0.8)),
-          ],
+        ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(sort.icon, size: 15, color: fg),
+              const SizedBox(width: 5),
+              Text(
+                sort.label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: fg.withValues(alpha: 0.8)),
+            ],
+          ),
         ),
       ),
     );

@@ -15,7 +15,6 @@ enum SettingsSection {
   listPreferences,
   animeManga,
   dub,
-  downloads,
   backup,
   storage,
   dataSources,
@@ -45,8 +44,6 @@ extension SettingsSectionInfo on SettingsSection {
         return S.current.Anime_Manga_settings;
       case SettingsSection.dub:
         return S.current.Dub_Settings;
-      case SettingsSection.downloads:
-        return S.current.Settings_Downloads;
       case SettingsSection.backup:
         return S.current.Backup_And_Restore;
       case SettingsSection.storage:
@@ -78,8 +75,6 @@ extension SettingsSectionInfo on SettingsSection {
         return S.current.Anime_Manga_settings_desc;
       case SettingsSection.dub:
         return S.current.Dub_Settings_Desc;
-      case SettingsSection.downloads:
-        return S.current.Settings_Downloads_Desc;
       case SettingsSection.backup:
         return S.current.Backup_And_Restore_desc;
       case SettingsSection.storage:
@@ -111,8 +106,6 @@ extension SettingsSectionInfo on SettingsSection {
         return Icons.movie_filter_outlined;
       case SettingsSection.dub:
         return Icons.record_voice_over_outlined;
-      case SettingsSection.downloads:
-        return Icons.download_outlined;
       case SettingsSection.backup:
         return Icons.settings_backup_restore;
       case SettingsSection.storage:
