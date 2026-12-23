@@ -4,7 +4,6 @@ import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/screens/settings/mal_session_settings.dart';
-import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
 import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/user/accounts/account_status.dart';
 import 'package:mywatchlist/user/accounts/widgets/account_tile.dart';
@@ -218,7 +217,7 @@ class _OnboardingMalSessionCardState extends State<_OnboardingMalSessionCard> {
                 : s.Ms_State_Connected_As(session.username!))
             : expired
                 ? s.Ms_Session_Expired
-                : 'Connect your session to unlock comments, reactions, and actions that require an active login.';
+                : 'Connect to your session to unlock features that require an active login.';
 
         return Material(
           color: scheme.surfaceContainerLow,
@@ -266,20 +265,7 @@ class _OnboardingMalSessionCardState extends State<_OnboardingMalSessionCard> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  if (!connected)
-                    FilledButton.tonal(
-                      style: FilledButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      ),
-                      onPressed: () => MalAuthV2().handleSignIn(
-                        context: context,
-                        webSession: true,
-                      ),
-                      child: Text(s.Acc_Connect),
-                    )
-                  else
-                    Icon(Icons.chevron_right_rounded, size: 20, color: scheme.onSurfaceVariant),
+                  Icon(Icons.chevron_right_rounded, size: 20, color: scheme.onSurfaceVariant),
                 ],
               ),
             ),

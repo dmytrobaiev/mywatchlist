@@ -216,32 +216,38 @@ void main() {
     expect(branches.every((b) => b.text(FilterKey.status) != null), isTrue);
   });
 
-  test('SearchFilters supports negative (excluded) tags for Format, Status, Rating, Letter, Studio',
-      () {
+  test('SearchFilters supports negative (excluded) tags for Genres & Studio/Magazine only', () {
     var f = SearchFilters.empty
-        .cycleType('tv')
-        .cycleType('ova')
-        .cycleType('ova')
-        .cycleStatus('upcoming')
-        .cycleStatus('upcoming')
-        .cycleRating('g')
-        .cycleRating('g')
-        .cycleLetter('Z')
-        .cycleLetter('Z')
+        .toggleType('tv')
+        .toggleType('tv')
+        .toggleStatus('upcoming')
+        .toggleStatus('upcoming')
+        .toggleRating('g')
+        .toggleRating('g')
+        .toggleLetter('Z')
+        .toggleLetter('Z')
+        .cycleGenre(1)
+        .cycleGenre(1)
         .cycleProducer(11)
-        .cycleProducer(11);
-    expect(f.types, ['tv']);
-    expect(f.typesOut, ['ova']);
-    expect(f.statusesOut, ['upcoming']);
-    expect(f.ratingsOut, ['g']);
-    expect(f.lettersOut, ['Z']);
+        .cycleProducer(11)
+        .cycleMagazine(83)
+        .cycleMagazine(83);
+    // Format, Status, Rating, and Starts with toggle cleanly on/off (no negative tags).
+    expect(f.types, isEmpty);
+    expect(f.statuses, isEmpty);
+    expect(f.ratings, isEmpty);
+    expect(f.letters, isEmpty);
+    // Genres, Studio, and Magazine support negative (excluded) tags.
+    expect(f.genresOut, [1]);
     expect(f.producersOut, [11]);
-    expect(f.activeCount, 6);
-    expect(f.toApiMap().containsKey(FilterKey.typesOut), isFalse);
+    expect(f.magazinesOut, [83]);
+    expect(f.activeCount, 3);
     expect(f.toApiMap().containsKey(FilterKey.producersOut), isFalse);
+    expect(f.toApiMap().containsKey(FilterKey.magazinesOut), isFalse);
 
     // Third tap clears the excluded tag.
-    f = f.cycleType('ova');
-    expect(f.typesOut, isEmpty);
+    f = f.cycleProducer(11).cycleMagazine(83);
+    expect(f.producersOut, isEmpty);
+    expect(f.magazinesOut, isEmpty);
   });
 }

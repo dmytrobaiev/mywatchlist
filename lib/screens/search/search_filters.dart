@@ -58,10 +58,6 @@ abstract final class FilterKey {
   static const magazine = 'magazines';
   static const genresIn = 'genres_in';
   static const genresOut = 'genres_out';
-  static const typesOut = 'types_out';
-  static const statusesOut = 'statuses_out';
-  static const ratingsOut = 'ratings_out';
-  static const lettersOut = 'letters_out';
   static const producersOut = 'producers_out';
   static const magazinesOut = 'magazines_out';
   static const boardId = 'board_id';
@@ -190,27 +186,16 @@ class SearchFilters {
   }
 
   List<String> get types => textList(FilterKey.type);
-  List<String> get typesOut => textList(FilterKey.typesOut);
   SearchFilters toggleType(String value) => toggleText(FilterKey.type, value);
-  SearchFilters cycleType(String value) => cycleText(FilterKey.type, FilterKey.typesOut, value);
 
   List<String> get statuses => textList(FilterKey.status);
-  List<String> get statusesOut => textList(FilterKey.statusesOut);
   SearchFilters toggleStatus(String value) => toggleText(FilterKey.status, value);
-  SearchFilters cycleStatus(String value) =>
-      cycleText(FilterKey.status, FilterKey.statusesOut, value);
 
   List<String> get ratings => textList(FilterKey.rating);
-  List<String> get ratingsOut => textList(FilterKey.ratingsOut);
   SearchFilters toggleRating(String value) => toggleText(FilterKey.rating, value);
-  SearchFilters cycleRating(String value) =>
-      cycleText(FilterKey.rating, FilterKey.ratingsOut, value);
 
   List<String> get letters => textList(FilterKey.letter);
-  List<String> get lettersOut => textList(FilterKey.lettersOut);
   SearchFilters toggleLetter(String value) => toggleText(FilterKey.letter, value);
-  SearchFilters cycleLetter(String value) =>
-      cycleText(FilterKey.letter, FilterKey.lettersOut, value);
 
   List<int> get producers => intList(FilterKey.producer);
   List<int> get producersOut => intList(FilterKey.producersOut);
@@ -293,10 +278,6 @@ class SearchFilters {
   };
 
   static const Set<String> _clientOnlyExcludeKeys = {
-    FilterKey.typesOut,
-    FilterKey.statusesOut,
-    FilterKey.ratingsOut,
-    FilterKey.lettersOut,
     FilterKey.producersOut,
     FilterKey.magazinesOut,
   };
@@ -458,16 +439,12 @@ class SearchFilters {
       case SearchCategory.anime:
         return {
           FilterKey.type,
-          FilterKey.typesOut,
           FilterKey.status,
-          FilterKey.statusesOut,
           FilterKey.rating,
-          FilterKey.ratingsOut,
           FilterKey.orderBy,
           FilterKey.sort,
           FilterKey.score,
           FilterKey.letter,
-          FilterKey.lettersOut,
           FilterKey.startDate,
           FilterKey.endDate,
           FilterKey.season,
@@ -481,14 +458,11 @@ class SearchFilters {
       case SearchCategory.manga:
         return {
           FilterKey.type,
-          FilterKey.typesOut,
           FilterKey.status,
-          FilterKey.statusesOut,
           FilterKey.orderBy,
           FilterKey.sort,
           FilterKey.score,
           FilterKey.letter,
-          FilterKey.lettersOut,
           FilterKey.startDate,
           FilterKey.endDate,
           FilterKey.magazine,

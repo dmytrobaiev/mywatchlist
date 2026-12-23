@@ -38,6 +38,8 @@ import 'package:mywatchlist/widgets/MAL/review/review_logic.dart'
     show formatReviewRelativeTime, malReviewAllTags, malReviewTagIds;
 import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
+import 'package:mywatchlist/widgets/common/image_preview.dart'
+    show previewDampedDragOffset, previewDragScale;
 import 'package:mywatchlist/widgets/common/category_toggle.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/home/home_airing_calendar.dart';
@@ -1105,6 +1107,68 @@ void main() {
       await tester.tap(find.text('Beta'));
       await tester.pumpAndSettle();
       expect(picked, 'b');
+    });
+  });
+
+  group('Round 11: Unified Comfortable Grid highlight & damped picture drag', () {
+    test('previewDampedDragOffset decreases sensitivity as drag grows and is symmetric', () {
+      const h = 800.0;
+      final d1 = previewDampedDragOffset(50, h);
+      final d2 = previewDampedDragOffset(150, h);
+      final d3 = previewDampedDragOffset(400, h);
+      expect(d1, greaterThan(0));
+      expect(d2, greaterThan(d1));
+      expect(d3, greaterThan(d2));
+      // Diminishing sensitivity: gain per raw pixel strictly decreases.
+      expect(d1 / 50, greaterThan(d2 / 150));
+      expect(d2 / 150, greaterThan(d3 / 400));
+      // Symmetric for upward drags.
+      expect(previewDampedDragOffset(-150, h), closeTo(-d2, 1e-9));
+    });
+
+    test('previewDragScale shrinks smoothly with drag and floors at 70%', () {
+      const h = 800.0;
+      expect(previewDragScale(0, h), 1.0);
+      final s1 = previewDragScale(80, h);
+      final s2 = previewDragScale(240, h);
+      final sHuge = previewDragScale(10000, h);
+      expect(s1, lessThan(1.0));
+      expect(s2, lessThan(s1));
+      expect(s2, greaterThanOrEqualTo(0.70));
+      expect(sHuge, closeTo(0.70, 1e-9));
+    });
+
+    testWidgets('Comfortable Grid (classic & new) uses one unified InkWell across poster and metadata',
+        (tester) async {
+      var opened = 0;
+      final actions = EntryActions(
+        onOpen: (_) => opened++,
+        onEdit: null,
+        onStep: null,
+        canStep: (_) => false,
+        busy: EntryActions.idleBusy,
+      );
+
+      for (final isNew in [false, true]) {
+        opened = 0;
+        await tester.pumpWidget(_wrap(SizedBox(
+          width: 150,
+          height: 270,
+          child: EntryGridCard(
+            entry: _sampleEntry(title: 'Frieren', genres: const ['Adventure', 'Fantasy']),
+            subType: DisplaySubType.comfortable,
+            actions: actions,
+            style: EntryCardStyle(newComfortableGrid: isNew),
+            now: DateTime.utc(2026, 4, 1),
+          ),
+        )));
+
+        // Exactly one card-level InkWell (no separate poster and metadata InkWells).
+        expect(find.byType(InkWell), findsOneWidget);
+        // Tapping the metadata text opens the entry through that single InkWell.
+        await tester.tap(find.text('Frieren'));
+        expect(opened, 1);
+      }
     });
   });
 }

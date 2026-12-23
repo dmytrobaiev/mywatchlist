@@ -1336,6 +1336,13 @@ class _GalleryState extends State<_Gallery> {
             _index,
             heroTags,
             placeholderProviders,
+            (next) {
+              if (!mounted) return;
+              _index = next;
+              if (_controller.hasClients) {
+                _controller.jumpToPage(next);
+              }
+            },
           ),
           child: SizedBox(
             height: 220,
