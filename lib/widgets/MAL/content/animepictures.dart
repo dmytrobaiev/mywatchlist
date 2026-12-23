@@ -40,6 +40,7 @@ class _AnimePicturesState extends State<AnimePictures> {
   ];
   final Map<int, double> _tileWidths = {};
   int _centerSeq = 0;
+  int? _previewPicIndex;
 
   @override
   void didUpdateWidget(AnimePictures oldWidget) {
@@ -193,7 +194,9 @@ class _AnimePicturesState extends State<AnimePictures> {
                   highlightColor: AppColors.imageHighlight,
                   onTap: urlIndex == null
                       ? null
-                      : () => zoomInImageList(
+                      : () {
+                          setState(() => _previewPicIndex = index);
+                          zoomInImageList(
                             context,
                             urls,
                             urlIndex,
@@ -202,19 +205,41 @@ class _AnimePicturesState extends State<AnimePictures> {
                             (nextUrlIdx) {
                               final picIdx = urlToPicIndex[nextUrlIdx];
                               if (picIdx != null) {
+                                if (mounted) {
+                                  setState(() => _previewPicIndex = picIdx);
+                                }
                                 _centerPicture(picIdx, height);
                               }
                             },
-                          ),
+                            () {
+                              if (mounted) {
+                                setState(() => _previewPicIndex = null);
+                              }
+                            },
+                          );
+                        },
                 ),
               ),
             ),
           ],
         ),
       );
+      final isPreviewed = _previewPicIndex == index;
       final wrapped = urlIndex == null
           ? tile
-          : Hero(tag: heroTags[urlIndex], child: tile);
+          : Opacity(
+              opacity: isPreviewed ? 0.0 : 1.0,
+              child: Hero(
+                tag: heroTags[urlIndex],
+                // Keep the opening tile visible once the user swipes away from it,
+                // while hiding whichever tile is currently active in the preview.
+                placeholderBuilder: (context, heroSize, child) =>
+                    _previewPicIndex == index
+                        ? SizedBox.fromSize(size: heroSize)
+                        : child,
+                child: tile,
+              ),
+            );
       return KeyedSubtree(
         key: _tileKeys[index],
         child: wrapped,

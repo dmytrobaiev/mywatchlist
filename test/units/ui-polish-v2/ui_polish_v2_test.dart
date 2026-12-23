@@ -1222,5 +1222,44 @@ void main() {
       expect(heroes, hasLength(1));
       expect(heroes.single.tag, 'tag-1');
     });
+
+    testWidgets('zoomInImageList invokes onClosed after pop animation finishes', (tester) async {
+      var closed = 0;
+      var lastPage = 0;
+      await tester.pumpWidget(_wrap(Builder(
+        builder: (context) => ElevatedButton(
+          onPressed: () => zoomInImageList(
+            context,
+            const [
+              'assets/images/anime-icon.png',
+              'assets/images/anilist-icon.png',
+            ],
+            0,
+            const ['close-tag-0', 'close-tag-1'],
+            null,
+            (next) => lastPage = next,
+            () => closed++,
+          ),
+          child: const Text('Open'),
+        ),
+      )));
+
+      await tester.tap(find.text('Open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      await tester.drag(find.byType(PageView), const Offset(-500, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(lastPage, 1);
+      expect(closed, 0);
+
+      await tester.tap(find.byKey(const ValueKey('preview-close')));
+      await tester.pump();
+      // Not yet fired mid-pop while Hero is still flying back.
+      expect(closed, 0);
+      await tester.pump(const Duration(seconds: 1));
+      expect(closed, 1);
+    });
   });
 }

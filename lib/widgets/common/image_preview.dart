@@ -193,27 +193,28 @@ void zoomInImageList(
   List<Object?>? heroTags,
   List<ImageProvider?>? placeholderProviders,
   ValueChanged<int>? onPageChanged,
+  VoidCallback? onClosed,
 ]) {
   if (urlList.isEmpty) return;
   final initialIndex = index.clamp(0, urlList.length - 1);
   final hasHero = heroTags != null &&
       initialIndex < heroTags.length &&
       heroTags[initialIndex] != null;
-  unawaited(
-    Navigator.of(context, rootNavigator: true).push<void>(
-      _imagePreviewRoute(
-        hasHero: hasHero,
-        builder: (_) => _ImagePreviewViewer(
-          urlList: urlList,
-          initialIndex: initialIndex,
-          heroTags: heroTags,
-          placeholderProviders: placeholderProviders,
-          showButtons: true,
-          onPageChanged: onPageChanged,
-        ),
-      ),
+  final route = _imagePreviewRoute(
+    hasHero: hasHero,
+    builder: (_) => _ImagePreviewViewer(
+      urlList: urlList,
+      initialIndex: initialIndex,
+      heroTags: heroTags,
+      placeholderProviders: placeholderProviders,
+      showButtons: true,
+      onPageChanged: onPageChanged,
     ),
   );
+  if (onClosed != null) {
+    unawaited(route.completed.whenComplete(onClosed));
+  }
+  unawaited(Navigator.of(context, rootNavigator: true).push<void>(route));
 }
 
 PageRouteBuilder<void> _imagePreviewRoute({

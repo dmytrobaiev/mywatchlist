@@ -115,9 +115,9 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Black tap highlight and ripple overlays drawn on top of images/posters
   /// (avoids Material dark theme's washed-out white highlight over artwork;
-  /// composited highlight + splash ≈ 8.4% black when pressed).
-  static const Color imageHighlight = Color(0x0A000000);
-  static const Color imageSplash = Color(0x0C000000);
+  /// ripple peaks ~16% black then settles to ~8.2% resting highlight).
+  static const Color imageHighlight = Color(0x15000000);
+  static const Color imageSplash = Color(0x16000000);
 
   /// Status chips (`container` with high-contrast bold text, same in every mode):
   /// DailyAL hues plus `#BDF164` lime for active Rewatching/Rereading.
