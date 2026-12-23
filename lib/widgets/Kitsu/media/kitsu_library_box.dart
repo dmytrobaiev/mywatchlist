@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuMediaKind;
@@ -211,19 +212,20 @@ class KitsuLibraryBox extends StatelessWidget {
       {required Widget Function(VoidCallback? open) button, bool adding = false}) {
     // Adding: the status picked in the Kitsu settings comes first, marked.
     final preferred = adding ? TrackerAddStatus.of(AccountType.kitsu, anime: _anime) : null;
+    final current = adding ? preferred : my.entry?.status;
     final order = preferred == null ? statuses : [preferred, ...statuses.where((st) => st != preferred)];
-    return MenuAnchor(
-      menuChildren: [
+    return AppPopupMenu<String>(
+      enabled: !my.busy,
+      onSelected: (st) => _status(context, st),
+      itemBuilder: (_) => [
         for (final st in order)
-          MenuItemButton(
-            leadingIcon: preferred == null
-                ? null
-                : Icon(st == preferred ? Icons.check_rounded : null, size: 18),
-            onPressed: () => _status(context, st),
-            child: Text(kitsuStatusLabel(st, isAnime: _anime)),
+          AppMenuItem<String>(
+            value: st,
+            label: kitsuStatusLabel(st, isAnime: _anime),
+            selected: st == current,
           ),
       ],
-      builder: (context, controller, _) => button(my.busy ? null : () => controller.isOpen ? controller.close() : controller.open()),
+      builder: (context, openMenu) => button(openMenu),
     );
   }
 

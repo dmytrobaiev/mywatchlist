@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -1542,91 +1543,6 @@ class _RepeatValuePill extends StatelessWidget {
     required this.onSelected,
   });
 
-  Future<void> _openMenu(BuildContext context) async {
-    final box = context.findRenderObject() as RenderBox?;
-    final overlay =
-        Navigator.of(context).overlay?.context.findRenderObject() as RenderBox?;
-    if (box == null || overlay == null) return;
-
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final viewPadding = MediaQuery.paddingOf(context);
-    const itemHeight = 42.0;
-    const menuPadding = 12.0;
-    const estimatedHeight = 6 * itemHeight + menuPadding;
-    const gap = 6.0;
-
-    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
-    final bottomRight =
-        box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay);
-    final spaceBelow =
-        overlay.size.height - bottomRight.dy - viewPadding.bottom;
-    final openBelow = spaceBelow >= estimatedHeight + gap + 8;
-
-    final double menuTop = openBelow
-        ? bottomRight.dy + gap
-        : (topLeft.dy - gap - estimatedHeight).clamp(
-            viewPadding.top + 8,
-            (overlay.size.height - estimatedHeight - 8)
-                .clamp(viewPadding.top + 8, overlay.size.height),
-          );
-    final rightInset =
-        (overlay.size.width - bottomRight.dx).clamp(8.0, overlay.size.width);
-
-    final picked = await showMenu<int>(
-      context: context,
-      clipBehavior: Clip.antiAlias,
-      constraints: const BoxConstraints(minWidth: 168, maxWidth: 220),
-      color: isDark ? scheme.surfaceContainerHigh : scheme.surfaceContainerLowest,
-      surfaceTintColor: Colors.transparent,
-      elevation: 6,
-      menuPadding: const EdgeInsets.symmetric(vertical: 6),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: isDark ? 0.35 : 0.45),
-        ),
-      ),
-      position: RelativeRect.fromLTRB(
-        topLeft.dx,
-        menuTop,
-        rightInset,
-        (overlay.size.height - menuTop).clamp(0.0, overlay.size.height),
-      ),
-      items: [
-        for (var i = 0; i <= 5; i++)
-          PopupMenuItem<int>(
-            value: i,
-            height: itemHeight,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    repeatValueLabel(i),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: i == value ? FontWeight.w600 : FontWeight.w400,
-                      color: i == value ? scheme.primary : scheme.onSurface,
-                    ),
-                  ),
-                ),
-                if (i == value) ...[
-                  const SizedBox(width: 10),
-                  Icon(
-                    Icons.check_rounded,
-                    size: 18,
-                    color: scheme.primary,
-                  ),
-                ],
-              ],
-            ),
-          ),
-      ],
-    );
-    if (picked != null) onSelected(picked);
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1635,8 +1551,19 @@ class _RepeatValuePill extends StatelessWidget {
       color: fill,
       shape: StadiumBorder(side: border),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: enabled ? () => _openMenu(context) : null,
+      child: AppPopupMenu<int>(
+        enabled: enabled,
+        itemHeight: 42,
+        constraints: const BoxConstraints(minWidth: 168, maxWidth: 220),
+        onSelected: onSelected,
+        itemBuilder: (_) => [
+          for (var i = 0; i <= 5; i++)
+            AppMenuItem<int>(
+              value: i,
+              label: repeatValueLabel(i),
+              selected: i == value,
+            ),
+        ],
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(14, 9, 10, 9),
           child: Row(

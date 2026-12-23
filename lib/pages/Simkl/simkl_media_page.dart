@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/widgets/bookmarks/bookmark_opener.dart' show simklBookmarkId;
 import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
@@ -299,8 +300,9 @@ class _SimklMediaPageState extends State<SimklMediaPage> {
   Widget _menu(BuildContext context) {
     final mal = _kind == SimklKind.anime ? _title?.malId : null;
     final colors = AppColors.of(context);
-    return PopupMenuButton<String>(
-      style: IconButton.styleFrom(backgroundColor: colors.imageScrim, foregroundColor: colors.onImageScrim),
+    return AppPopupMenu<String>(
+      tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+      iconStyle: IconButton.styleFrom(backgroundColor: colors.imageScrim, foregroundColor: colors.onImageScrim),
       onSelected: (v) {
         switch (v) {
           case 'mal':
@@ -311,21 +313,15 @@ class _SimklMediaPageState extends State<SimklMediaPage> {
       },
       itemBuilder: (_) => [
         if (mal != null)
-          PopupMenuItem(
+          AppMenuItem(
             value: 'mal',
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.launch),
-              title: Text(S.current.Smp_Open_On_Mal),
-            ),
+            icon: Icons.launch,
+            label: S.current.Smp_Open_On_Mal,
           ),
-        PopupMenuItem(
+        AppMenuItem(
           value: 'share',
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.share_outlined),
-            title: Text(S.current.Smp_Share),
-          ),
+          icon: Icons.share_outlined,
+          label: S.current.Smp_Share,
         ),
       ],
     );

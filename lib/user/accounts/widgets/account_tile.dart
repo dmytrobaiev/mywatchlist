@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/accounts/account_status.dart';
 import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
@@ -216,33 +217,23 @@ class AccountTile extends StatelessWidget {
   }
 
   Widget _menu(BuildContext context) {
-    return PopupMenuButton<VoidCallback>(
+    return AppPopupMenu<VoidCallback>(
       tooltip: S.current.Acc_Menu_Tooltip,
       icon: const Icon(Icons.more_vert),
       onSelected: (action) => action(),
       itemBuilder: (_) => [
         for (final entry in menuEntries)
-          PopupMenuItem<VoidCallback>(
+          AppMenuItem<VoidCallback>(
             value: entry.onTap,
-            child: Row(
-              children: [
-                Icon(entry.icon, size: 20),
-                const SizedBox(width: 12),
-                Flexible(child: Text(entry.label)),
-              ],
-            ),
+            icon: entry.icon,
+            label: entry.label,
           ),
         if (onSignOut != null)
-          PopupMenuItem<VoidCallback>(
+          AppMenuItem<VoidCallback>(
             value: onSignOut!,
-            child: Row(
-              children: [
-                Icon(Icons.logout_rounded,
-                    size: 20, color: Theme.of(context).colorScheme.error),
-                const SizedBox(width: 12),
-                Text(S.current.Acc_Sign_Out),
-              ],
-            ),
+            icon: Icons.logout_rounded,
+            label: S.current.Acc_Sign_Out,
+            destructive: true,
           ),
       ],
     );

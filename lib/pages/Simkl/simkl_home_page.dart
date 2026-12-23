@@ -104,6 +104,10 @@ class _SimklHomePageState extends State<SimklHomePage> {
                 snap: true,
                 titleSpacing: 0,
                 toolbarHeight: kToolbarHeight,
+                elevation: 0,
+                scrolledUnderElevation: 0,
+                surfaceTintColor: Colors.transparent,
+                backgroundColor: Colors.transparent,
                 title: const AppBarHome(transparent: true, showSettings: true),
               ),
             if (widget.kind == null)

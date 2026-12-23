@@ -295,7 +295,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
 
   Widget _buildCharacterSimpleTile(AnimeCharacter char, bool hasSingleVA) {
     final characterImageUrl = char.character.images?.jpg?.imageUrl;
-    final characterName = char.character.name ?? '?';
+    final characterName = formatPersonName(char.character.name ?? '?');
     final role = castRoleLabel(char.role);
 
     return Padding(
@@ -338,7 +338,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
   /// rows narrower than the others.
   Widget _buildCharacterAccordionTile(AnimeCharacter char) {
     final characterImageUrl = char.character.images?.jpg?.imageUrl;
-    final characterName = char.character.name ?? '?';
+    final characterName = formatPersonName(char.character.name ?? '?');
     final role = castRoleLabel(char.role);
     final voiceActors = char.voiceActors ?? [];
     final scheme = Theme.of(context).colorScheme;
@@ -406,7 +406,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
 
   Widget _buildVACard(VoiceActor va) {
     final imageUrl = va.person?.images?.jpg?.imageUrl;
-    final name = va.person?.name ?? S.current.Res_Unknown;
+    final name = formatPersonName(va.person?.name ?? S.current.Res_Unknown);
     final language = castLanguageLabel(va.language);
 
     return GestureDetector(
@@ -447,7 +447,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
 
   Widget _buildSingleVAWidget(VoiceActor va) {
     final imageUrl = va.person?.images?.jpg?.imageUrl;
-    final name = va.person?.name ?? S.current.Res_Unknown;
+    final name = formatPersonName(va.person?.name ?? S.current.Res_Unknown);
     final language = castLanguageLabel(va.language);
 
     return Row(
@@ -500,7 +500,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
 
   Widget _buildStaffTile(staff_models.AnimeStaff staffMember) {
     final imageUrl = staffMember.person.images?.jpg?.imageUrl;
-    final name = staffMember.person.name ?? S.current.Res_Unknown;
+    final name = formatPersonName(staffMember.person.name ?? S.current.Res_Unknown);
     final positions = staffMember.positions?.join(', ') ?? '';
 
     return Padding(
@@ -535,7 +535,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
     required VoidCallback onTap,
     String? label,
     CastPictureSide side = CastPictureSide.start,
-    bool rectangularPlaceholder = false,
+    bool rectangularPlaceholder = true,
   }) {
     return CastPicture(
       url: imageUrl,

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_forum_page.dart' show AnilistForumPage;
 import 'package:mywatchlist/services/api/Anilist/anilist_media_detail.dart';
@@ -168,22 +169,48 @@ class AnilistLanguageBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
         children: [
-          Text(s.Amp_Voice_Language, style: Theme.of(context).textTheme.labelLarge),
+          Text(s.Amp_Voice_Language, style: theme.textTheme.labelLarge),
           const Spacer(),
-          DropdownButton<String>(
-            value: language,
-            underline: const SizedBox.shrink(),
-            items: [
-              for (final l in anilistVoiceLanguages)
-                DropdownMenuItem(value: l, child: Text(anilistLanguageLabel(l))),
-            ],
-            onChanged: (v) {
-              if (v != null && v != language) onChanged(v);
-            },
+          Material(
+            color: scheme.surfaceContainerHigh,
+            shape: StadiumBorder(
+              side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: AppPopupMenu<String>(
+              tooltip: s.Amp_Voice_Language,
+              onSelected: (v) {
+                if (v != language) onChanged(v);
+              },
+              itemBuilder: (_) => [
+                for (final l in anilistVoiceLanguages)
+                  AppMenuItem(
+                    value: l,
+                    label: anilistLanguageLabel(l),
+                    selected: l == language,
+                  ),
+              ],
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 8, 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      anilistLanguageLabel(language),
+                      style: theme.textTheme.labelLarge?.copyWith(color: scheme.onSurface),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: scheme.onSurfaceVariant),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),

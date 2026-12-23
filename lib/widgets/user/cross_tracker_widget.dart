@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/tracker_sync_service.dart';
@@ -349,23 +350,26 @@ class _TrackerCard extends StatelessWidget {
         else if (entry?.status != null)
           _StatusChip(entry!.status!),
         if (slot.isLinked && slot.phase == SlotPhase.linked && !slot.busy)
-          PopupMenuButton<_Menu>(
-            tooltip: S.current.Sync_Unlink,
-            padding: EdgeInsets.zero,
+          AppPopupMenu<_Menu>(
+            tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+            iconPadding: EdgeInsets.zero,
             icon: const Icon(Icons.more_vert, size: 20),
             onSelected: (m) => switch (m) {
               _Menu.unlink => onUnlink(),
               _Menu.remove => onRemove(),
             },
             itemBuilder: (_) => [
-              PopupMenuItem(
+              AppMenuItem(
                 value: _Menu.unlink,
-                child: Text(S.current.Sync_Unlink),
+                icon: Icons.link_off_rounded,
+                label: S.current.Sync_Unlink,
               ),
               if (entry != null)
-                PopupMenuItem(
+                AppMenuItem(
                   value: _Menu.remove,
-                  child: Text(S.current.Sync_Remove_Title),
+                  icon: Icons.delete_outline_rounded,
+                  label: S.current.Sync_Remove_Title,
+                  destructive: true,
                 ),
             ],
           ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
@@ -99,36 +100,29 @@ class ProfileCommentTile extends StatelessWidget {
             ),
           ),
           if (hasMenu)
-            PopupMenuButton<VoidCallback>(
+            AppPopupMenu<VoidCallback>(
+              tooltip: MaterialLocalizations.of(context).showMenuTooltip,
               icon: Icon(Icons.more_vert, color: scheme.onSurfaceVariant, size: 20),
               onSelected: (action) => action(),
               itemBuilder: (context) => [
                 if (onConversation != null)
-                  PopupMenuItem(
+                  AppMenuItem(
                     value: onConversation,
-                    child: ListTile(
-                      leading: const Icon(Icons.forum_outlined),
-                      title: Text(s.Ms_Comment_Conversation),
-                      contentPadding: EdgeInsets.zero,
-                    ),
+                    icon: Icons.forum_outlined,
+                    label: s.Ms_Comment_Conversation,
                   ),
                 if (onReply != null)
-                  PopupMenuItem(
+                  AppMenuItem(
                     value: onReply,
-                    child: ListTile(
-                      leading: const Icon(Icons.reply_outlined),
-                      title: Text(s.Ms_Comment_Reply),
-                      contentPadding: EdgeInsets.zero,
-                    ),
+                    icon: Icons.reply_outlined,
+                    label: s.Ms_Comment_Reply,
                   ),
                 if (onDelete != null)
-                  PopupMenuItem(
+                  AppMenuItem(
                     value: onDelete,
-                    child: ListTile(
-                      leading: Icon(Icons.delete_outline, color: scheme.error),
-                      title: Text(s.Ms_Comment_Delete, style: TextStyle(color: scheme.error)),
-                      contentPadding: EdgeInsets.zero,
-                    ),
+                    icon: Icons.delete_outline,
+                    label: s.Ms_Comment_Delete,
+                    destructive: true,
                   ),
               ],
             ),

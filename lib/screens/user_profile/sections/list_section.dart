@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/user_profile/sections/profile_tab.dart';
@@ -532,52 +533,36 @@ class _CompareButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final scheme = Theme.of(context).colorScheme;
-    PopupMenuEntry<_Compare> item(_Compare v, IconData icon, String label, int? count) => CheckedPopupMenuItem(
+    AppMenuEntry<_Compare> item(_Compare v, IconData icon, String label, int? count) => AppMenuItem(
           value: v,
-          checked: v == value,
-          child: Row(
-            children: [
-              Icon(icon, size: 20),
-              const SizedBox(width: 12),
-              Flexible(child: Text(count == null ? label : s.Mlp_Count(label, count))),
-            ],
-          ),
+          icon: icon,
+          label: count == null ? label : s.Mlp_Count(label, count),
+          selected: v == value,
         );
     return SizedBox(
       width: 36,
       height: 36,
-      child: PopupMenuButton<_Compare>(
+      child: AppPopupMenu<_Compare>(
         tooltip: s.Mlp_Compare,
-        padding: EdgeInsets.zero,
-        style: IconButton.styleFrom(
+        iconPadding: EdgeInsets.zero,
+        iconStyle: IconButton.styleFrom(
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           padding: EdgeInsets.zero,
         ),
         onSelected: onChanged,
-      icon: Badge(
-        isLabelVisible: value != _Compare.all,
-        smallSize: 8,
-        backgroundColor: scheme.primary,
-        child: Icon(Icons.compare_arrows_rounded, color: value == _Compare.all ? null : scheme.primary),
-      ),
-      itemBuilder: (context) => [
-        PopupMenuItem<_Compare>(
-          enabled: false,
-          height: 36,
-          child: Text(s.Mlp_Compare, style: Theme.of(context).textTheme.labelLarge),
+        icon: Badge(
+          isLabelVisible: value != _Compare.all,
+          smallSize: 8,
+          backgroundColor: scheme.primary,
+          child: Icon(Icons.compare_arrows_rounded, color: value == _Compare.all ? null : scheme.primary),
         ),
-        item(_Compare.all, Icons.list_rounded, s.Mlp_All, null),
-        item(_Compare.common, Icons.person_rounded, s.Mlp_Common, common),
-        item(_Compare.missing, Icons.person_off_outlined, s.Mlp_Missing, missing),
-        PopupMenuItem<_Compare>(
-          enabled: false,
-          height: 32,
-          child: Text(
-            s.Mlp_Loaded_Hint,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ),
-      ],
+        itemBuilder: (context) => [
+          AppMenuHeader(s.Mlp_Compare),
+          item(_Compare.all, Icons.list_rounded, s.Mlp_All, null),
+          item(_Compare.common, Icons.person_rounded, s.Mlp_Common, common),
+          item(_Compare.missing, Icons.person_off_outlined, s.Mlp_Missing, missing),
+          AppMenuHeader(s.Mlp_Loaded_Hint),
+        ],
       ),
     );
   }

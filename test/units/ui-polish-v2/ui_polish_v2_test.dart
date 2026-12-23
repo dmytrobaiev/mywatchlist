@@ -21,7 +21,9 @@ import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/user/preferences/list_preferences.dart';
 import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart' show InterestStackPictures;
-import 'package:mywatchlist/widgets/MAL/home/animecharacterwidget.dart' show StaffCrewSection;
+import 'package:mywatchlist/widgets/MAL/home/animecharacterwidget.dart'
+    show StaffCrewSection, emptyAvatarIconColor, formatPersonName, primaryStaffRole;
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_detail_page.dart' show ReviewDetailPage;
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart'
@@ -941,13 +943,13 @@ void main() {
   });
 
   group('Round 10: Staff crew layout & Display description', () {
-    testWidgets('StaffCrewSection renders circular avatars, regular names, and light #858585 roles in 2 columns',
+    testWidgets('StaffCrewSection renders circular avatars, formatted semibold names, and primary roles in 2 columns',
         (tester) async {
       final staff = [
         for (var i = 1; i <= 6; i++)
           CharacterNode(
-            name: Link(name: 'Director $i', url: '/people/$i/dir_$i'),
-            role: 'Director',
+            name: Link(name: 'Saito, Director $i', url: '/people/$i/dir_$i'),
+            role: 'Director, Episode Director (ep 1)',
             image: i == 1 ? 'https://cdn.myanimelist.net/images/voiceactors/1.jpg' : '',
           ),
       ];
@@ -956,15 +958,69 @@ void main() {
         child: StaffCrewSection(staffList: staff),
       )));
 
-      expect(find.text('Director 1'), findsOneWidget);
-      expect(find.text('Director 6'), findsOneWidget);
+      expect(find.text('Director 1 Saito'), findsOneWidget);
+      expect(find.text('Director 6 Saito'), findsOneWidget);
       expect(find.byType(ClipOval), findsNWidgets(6));
-      final nameWidget = tester.widget<Text>(find.text('Director 1'));
-      expect(nameWidget.style?.fontWeight, FontWeight.w400);
-      expect(nameWidget.style?.fontSize, 12.5);
+      final nameWidget = tester.widget<Text>(find.text('Director 1 Saito'));
+      expect(nameWidget.style?.fontWeight, FontWeight.w600);
+      expect(nameWidget.style?.fontSize, 13.5);
       final roleWidget = tester.widget<Text>(find.text('Director').first);
-      expect(roleWidget.style?.fontWeight, FontWeight.w300);
+      expect(roleWidget.style?.fontWeight, FontWeight.w400);
+      expect(roleWidget.style?.fontSize, 12);
       expect(roleWidget.style?.color, const Color(0xFF858585));
+    });
+
+    test('formatPersonName & primaryStaffRole normalize MAL staff strings', () {
+      expect(formatPersonName('Takezaki, Tadashi'), 'Tadashi Takezaki');
+      expect(formatPersonName('Tadashi Takezaki'), 'Tadashi Takezaki');
+      expect(formatPersonName('Kamiya, Hiroshi'), 'Hiroshi Kamiya');
+      expect(primaryStaffRole('Director, Episode Director (eps 1, 8)'), 'Director');
+      expect(primaryStaffRole('Producer'), 'Producer');
+    });
+
+    testWidgets('emptyAvatarIconColor adapts to light and dark themes', (tester) async {
+      Color? lightColor;
+      Color? darkColor;
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData.light(),
+        home: Builder(builder: (c) {
+          lightColor = emptyAvatarIconColor(c);
+          return const SizedBox.shrink();
+        }),
+      ));
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData.dark(),
+        home: Builder(builder: (c) {
+          darkColor = emptyAvatarIconColor(c);
+          return const SizedBox.shrink();
+        }),
+      ));
+      expect(lightColor, Colors.black);
+      expect(darkColor, Colors.white);
+    });
+
+    testWidgets('AppPopupMenu opens custom trigger and invokes onSelected', (tester) async {
+      String? picked;
+      await tester.pumpWidget(_wrap(Center(
+        child: AppPopupMenu<String>(
+          onSelected: (v) => picked = v,
+          itemBuilder: (_) => const [
+            AppMenuHeader('Sort'),
+            AppMenuItem(value: 'a', label: 'Alpha', selected: true),
+            AppMenuDivider(),
+            AppMenuItem(value: 'b', label: 'Beta', destructive: true),
+          ],
+          child: const Text('Open Menu'),
+        ),
+      )));
+      await tester.tap(find.text('Open Menu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sort'), findsOneWidget);
+      expect(find.text('Alpha'), findsOneWidget);
+      expect(find.text('Beta'), findsOneWidget);
+      await tester.tap(find.text('Beta'));
+      await tester.pumpAndSettle();
+      expect(picked, 'b');
     });
   });
 }

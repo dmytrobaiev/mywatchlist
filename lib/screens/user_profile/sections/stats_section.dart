@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/widgets/common/category_toggle.dart';
 import 'package:mywatchlist/widgets/user/profile/profile_badges.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -544,14 +545,21 @@ class _DistributionCardState extends State<_DistributionCard> {
           icon: Icon(chart ? Icons.format_list_bulleted : Icons.donut_large_outlined),
           onPressed: () => setState(() => _chart = !chart),
         ),
-        PopupMenuButton<bool>(
+        AppPopupMenu<bool>(
           tooltip: _byMean ? s.Prof_Dist_Sort_Mean : s.Prof_Dist_Sort_Count,
           icon: const Icon(Icons.sort),
-          initialValue: _byMean,
           onSelected: (value) => setState(() => _byMean = value),
           itemBuilder: (_) => [
-            PopupMenuItem(value: false, child: Text(s.Prof_Dist_Sort_Count)),
-            PopupMenuItem(value: true, child: Text(s.Prof_Dist_Sort_Mean)),
+            AppMenuItem(
+              value: false,
+              label: s.Prof_Dist_Sort_Count,
+              selected: !_byMean,
+            ),
+            AppMenuItem(
+              value: true,
+              label: s.Prof_Dist_Sort_Mean,
+              selected: _byMean,
+            ),
           ],
         ),
       ],

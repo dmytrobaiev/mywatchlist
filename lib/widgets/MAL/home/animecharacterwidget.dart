@@ -50,6 +50,34 @@ String castLanguageLabel(String? language) {
   };
 }
 
+/// Formats MAL's `"Family, Given"` person/character names into natural
+/// `"Given Family"` order (e.g. `"Ishiyama, Takahiro"` → `"Takahiro Ishiyama"`).
+/// Names without a comma or with multiple commas are returned trimmed as-is.
+String formatPersonName(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return trimmed;
+  final comma = trimmed.indexOf(',');
+  if (comma < 0 || trimmed.indexOf(',', comma + 1) >= 0) return trimmed;
+  final family = trimmed.substring(0, comma).trim();
+  final given = trimmed.substring(comma + 1).trim();
+  if (family.isEmpty || given.isEmpty) return trimmed;
+  return '$given $family';
+}
+
+/// Extracts the primary (first) role from a comma-separated MAL position string
+/// (e.g. `"Director, Episode Director (eps 1, 8)"` → `"Director"`).
+String primaryStaffRole(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return trimmed;
+  final comma = trimmed.indexOf(',');
+  return comma < 0 ? trimmed : trimmed.substring(0, comma).trim();
+}
+
+/// Theme-aware foreground for empty character/person/staff avatar icons:
+/// black on light themes, white on dark/black themes.
+Color emptyAvatarIconColor(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black;
+
 /// Which outer corners of a [CastPicture] are rounded: DailyAL rounds the
 /// side facing the edge of the row (character on the left, voice actor on
 /// the right).
@@ -79,7 +107,7 @@ class CastPicture extends StatelessWidget {
     this.onTap,
     this.semanticLabel,
     this.plainPlaceholder = false,
-    this.rectangularPlaceholder = false,
+    this.rectangularPlaceholder = true,
   });
 
   static const Radius _radius = Radius.circular(8);
@@ -105,7 +133,7 @@ class CastPicture extends StatelessWidget {
             child: Icon(
               Icons.person,
               size: (width < height ? width : height) * 0.5,
-              color: Colors.black,
+              color: emptyAvatarIconColor(context),
             ),
           ),
         );
@@ -172,9 +200,9 @@ class StaffCrewSection extends StatelessWidget {
 
   static const int _rowsPerColumn = 3;
   static const int _itemsPerPage = _rowsPerColumn * 2;
-  static const double _tileHeight = 44;
-  static const double _rowGap = 12;
-  static const double _colGap = 14;
+  static const double _tileHeight = 50;
+  static const double _rowGap = 14;
+  static const double _colGap = 16;
 
   @override
   Widget build(BuildContext context) {
@@ -202,7 +230,7 @@ class StaffCrewSection extends StatelessWidget {
     }
     final totalHeight = maxRows * _tileHeight + (maxRows - 1) * _rowGap;
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final colWidth = ((screenWidth - horizPadding * 2 - _colGap) / 2).clamp(140.0, 210.0);
+    final colWidth = ((screenWidth - horizPadding * 2 - _colGap) / 2).clamp(148.0, 220.0);
 
     return SizedBox(
       height: totalHeight,
@@ -243,26 +271,28 @@ class _StaffCrewTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final name = node.name.name;
-    final role = node.role.trim();
+    final isDark = theme.brightness == Brightness.dark;
+    final name = formatPersonName(node.name.name);
+    final role = primaryStaffRole(node.role);
     final id = _extractMalId(node.name.url);
+    const avatarSize = 48.0;
     final placeholder = DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
         shape: BoxShape.circle,
       ),
-      child: const SizedBox(width: 40, height: 40),
+      child: const SizedBox(width: avatarSize, height: avatarSize),
     );
     final avatar = ClipOval(
       child: SizedBox(
-        width: 40,
-        height: 40,
+        width: avatarSize,
+        height: avatarSize,
         child: RoundAvatar.isPlaceholderUrl(node.image)
             ? placeholder
             : AppImage(
                 url: node.image,
-                width: 40,
-                height: 40,
+                width: avatarSize,
+                height: avatarSize,
                 fit: BoxFit.cover,
                 alignment: const Alignment(0, -0.5),
                 placeholderColor: scheme.surfaceContainerHighest,
@@ -289,7 +319,7 @@ class _StaffCrewTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               avatar,
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -300,10 +330,11 @@ class _StaffCrewTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w400,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.2,
                         color: scheme.onSurface,
-                        height: 1.18,
+                        height: 1.2,
                       ),
                     ),
                     if (role.isNotBlank) ...[
@@ -313,9 +344,10 @@ class _StaffCrewTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w300,
-                          color: const Color(0xFF858585),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w400,
+                          letterSpacing: -0.1,
+                          color: isDark ? const Color(0xFF9E9E9E) : const Color(0xFF858585),
                           height: 1.2,
                         ),
                       ),
@@ -472,7 +504,7 @@ class _SingleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final name = node.name.name;
+    final name = formatPersonName(node.name.name);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AnimeCharacterWidget._rowPadding),
       child: Row(
@@ -528,13 +560,14 @@ class CastNameAndRole extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final align = end ? TextAlign.end : TextAlign.start;
+    final displayName = formatPersonName(name);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: end ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       children: [
         Flexible(
           child: Text(
-            name.isBlank ? S.current.Res_Unknown : name,
+            displayName.isBlank ? S.current.Res_Unknown : displayName,
             maxLines: maxLines,
             overflow: TextOverflow.ellipsis,
             textAlign: align,

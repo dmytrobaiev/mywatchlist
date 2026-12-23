@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -276,12 +277,18 @@ class _ReplyTile extends StatelessWidget {
                   ),
                 ),
                 if (mine)
-                  PopupMenuButton<int>(
+                  AppPopupMenu<int>(
+                    tooltip: MaterialLocalizations.of(context).showMenuTooltip,
                     icon: Icon(Icons.more_vert, size: 20, color: scheme.onSurfaceVariant),
                     onSelected: (v) => v == 0 ? onEdit() : onDelete(),
                     itemBuilder: (_) => [
-                      PopupMenuItem(value: 0, child: Text(s.Edit)),
-                      PopupMenuItem(value: 1, child: Text(s.Delete)),
+                      AppMenuItem(value: 0, icon: Icons.edit_outlined, label: s.Edit),
+                      AppMenuItem(
+                        value: 1,
+                        icon: Icons.delete_outline,
+                        label: s.Delete,
+                        destructive: true,
+                      ),
                     ],
                   ),
               ],

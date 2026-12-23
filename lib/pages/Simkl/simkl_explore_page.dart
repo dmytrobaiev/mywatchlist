@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_search_all_page.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
@@ -543,27 +544,26 @@ class _MenuChip<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return MenuAnchor(
-      style: MenuStyle(
-        maximumSize: WidgetStatePropertyAll(Size(280, MediaQuery.sizeOf(context).height * 0.6)),
+    return AppPopupMenu<T>(
+      constraints: BoxConstraints(
+        minWidth: 168,
+        maxWidth: 280,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.6,
       ),
-      menuChildren: [
+      onSelected: onPick,
+      itemBuilder: (_) => [
         for (final value in values)
-          MenuItemButton(
-            leadingIcon: Icon(
-              value == selected ? Icons.check_rounded : null,
-              size: 20,
-              color: scheme.primary,
-            ),
-            onPressed: () => onPick(value),
-            child: Text(labelOf(value)),
+          AppMenuItem<T>(
+            value: value,
+            label: labelOf(value),
+            selected: value == selected,
           ),
       ],
-      builder: (context, controller, _) => ActionChip(
+      builder: (context, openMenu) => ActionChip(
         label: Text(label),
         avatar: Icon(Icons.arrow_drop_down_rounded, color: scheme.onSurfaceVariant),
         visualDensity: VisualDensity.compact,
-        onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+        onPressed: openMenu,
       ),
     );
   }

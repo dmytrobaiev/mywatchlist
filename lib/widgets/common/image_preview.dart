@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/utils/gallery_saver.dart';
@@ -422,49 +423,27 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer> {
                               color: Colors.white.withValues(alpha: 0.14),
                               shape: const CircleBorder(),
                               clipBehavior: Clip.antiAlias,
-                              child: PopupMenuButton<_PreviewAction>(
+                              child: AppPopupMenu<_PreviewAction>(
                                 key: const ValueKey('preview-options'),
                                 tooltip: MaterialLocalizations.of(context)
                                     .showMenuTooltip,
                                 onSelected: (action) =>
                                     _handleAction(action, currentUrl),
-                                offset: const Offset(0, 48),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
                                 itemBuilder: (_) => [
-                                  PopupMenuItem(
+                                  AppMenuItem(
                                     value: _PreviewAction.share,
-                                    child: Row(
-                                      children: [
-                                        const Icon(Icons.share_outlined,
-                                            size: 20),
-                                        const SizedBox(width: 12),
-                                        Text(S.current.Share),
-                                      ],
-                                    ),
+                                    icon: Icons.share_outlined,
+                                    label: S.current.Share,
                                   ),
-                                  PopupMenuItem(
+                                  AppMenuItem(
                                     value: _PreviewAction.save,
-                                    child: Row(
-                                      children: [
-                                        const Icon(Icons.save_alt_rounded,
-                                            size: 20),
-                                        const SizedBox(width: 12),
-                                        Text(S.current.Save),
-                                      ],
-                                    ),
+                                    icon: Icons.save_alt_rounded,
+                                    label: S.current.Save,
                                   ),
-                                  PopupMenuItem(
+                                  AppMenuItem(
                                     value: _PreviewAction.openInBrowser,
-                                    child: Row(
-                                      children: [
-                                        const Icon(Icons.open_in_new_rounded,
-                                            size: 20),
-                                        const SizedBox(width: 12),
-                                        Text(S.current.Open_In_Browser),
-                                      ],
-                                    ),
+                                    icon: Icons.open_in_new_rounded,
+                                    label: S.current.Open_In_Browser,
                                   ),
                                 ],
                                 child: const SizedBox.square(

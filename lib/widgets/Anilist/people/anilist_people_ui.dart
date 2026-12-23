@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart';
@@ -467,16 +468,21 @@ class AnilistFilterBar extends StatelessWidget {
           if (sort != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: PopupMenuButton<AnilistPeopleSort>(
-                initialValue: sort,
+              child: AppPopupMenu<AnilistPeopleSort>(
+                tooltip: anilistPeopleSortLabel(sort!),
                 onSelected: onSort,
                 itemBuilder: (_) => [
                   for (final value in AnilistPeopleSort.values)
-                    PopupMenuItem(value: value, child: Text(anilistPeopleSortLabel(value))),
+                    AppMenuItem(
+                      value: value,
+                      label: anilistPeopleSortLabel(value),
+                      selected: value == sort,
+                    ),
                 ],
-                child: Chip(
+                builder: (context, openMenu) => ActionChip(
                   avatar: const Icon(Icons.sort, size: 18),
                   label: Text(anilistPeopleSortLabel(sort!)),
+                  onPressed: openMenu,
                 ),
               ),
             ),

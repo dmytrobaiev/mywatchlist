@@ -5,6 +5,7 @@ import 'package:mywatchlist/user/accounts/account_status.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
 import 'package:mywatchlist/user/accounts/widgets/account_tile.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/widgets/common/logout_dialog.dart';
 
 import '../../helpers/pump_app.dart';
@@ -75,7 +76,7 @@ void main() {
   testWidgets('the overflow menu signs out', (tester) async {
     var out = 0;
     await pumpInApp(tester, tile(TrackerStatus.connected, onSignOut: () => out++));
-    await tester.tap(find.byType(PopupMenuButton<VoidCallback>));
+    await tester.tap(find.byType(AppPopupMenu<VoidCallback>));
     await tester.pumpAndSettle();
     await tester.tap(find.text(S.current.Acc_Sign_Out));
     expect(out, 1);

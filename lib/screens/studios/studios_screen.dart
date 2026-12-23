@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/screens/studios/studio_screen.dart';
 import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:intl/intl.dart';
@@ -403,29 +404,29 @@ class _DisplayButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return PopupMenuButton<StudiosDisplay>(
-      key: const ValueKey('studios-display'),
-      tooltip: S.current.Sdv_Display,
-      initialValue: display,
-      onSelected: onChanged,
-      itemBuilder: (_) => [
-        for (final d in StudiosDisplay.values)
-          PopupMenuItem(
-            value: d,
-            child: Row(
-              children: [
-                Icon(_icon(d), size: 20),
-                const SizedBox(width: 12),
-                Text(_label(d)),
-              ],
+    return Material(
+      color: scheme.surfaceContainerHigh,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: AppPopupMenu<StudiosDisplay>(
+        key: const ValueKey('studios-display'),
+        tooltip: S.current.Sdv_Display,
+        shape: const CircleBorder(),
+        onSelected: onChanged,
+        itemBuilder: (_) => [
+          for (final d in StudiosDisplay.values)
+            AppMenuItem(
+              value: d,
+              icon: _icon(d),
+              label: _label(d),
+              selected: d == display,
             ),
-          ),
-      ],
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(color: scheme.surfaceContainerHigh, shape: BoxShape.circle),
-        child: Icon(_icon(display), color: scheme.onSurface),
+        ],
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Icon(_icon(display), color: scheme.onSurface),
+        ),
       ),
     );
   }

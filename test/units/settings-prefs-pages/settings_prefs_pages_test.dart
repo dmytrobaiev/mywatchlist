@@ -7,6 +7,7 @@ import 'package:mywatchlist/screens/settings/anime_manga_settings.dart';
 import 'package:mywatchlist/screens/settings/list_prefs_settings.dart';
 import 'package:mywatchlist/screens/settings/user_prefs_settings.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<PreferencesBloc> _pump(WidgetTester tester, Widget page, {Locale locale = const Locale('en')}) async {
@@ -64,7 +65,7 @@ void main() {
     final bloc = await _pump(tester, const UserPrefSettingsPage());
     bloc.add(GeneralPreferencesChanged((p) => p.copyWith(nsfw: true, dubLanguage: 'french')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<void>));
+    await tester.tap(find.byType(AppPopupMenu<void>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Restore defaults'));
     await tester.pumpAndSettle();
