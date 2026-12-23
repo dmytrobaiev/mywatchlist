@@ -981,16 +981,16 @@ void main() {
     testWidgets('emptyAvatarIconColor adapts to light and dark themes', (tester) async {
       Color? lightColor;
       Color? darkColor;
-      await tester.pumpWidget(MaterialApp(
-        theme: ThemeData.light(),
-        home: Builder(builder: (c) {
+      await tester.pumpWidget(Theme(
+        data: ThemeData.light(),
+        child: Builder(builder: (c) {
           lightColor = emptyAvatarIconColor(c);
           return const SizedBox.shrink();
         }),
       ));
-      await tester.pumpWidget(MaterialApp(
-        theme: ThemeData.dark(),
-        home: Builder(builder: (c) {
+      await tester.pumpWidget(Theme(
+        data: ThemeData.dark(),
+        child: Builder(builder: (c) {
           darkColor = emptyAvatarIconColor(c);
           return const SizedBox.shrink();
         }),

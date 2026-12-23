@@ -113,10 +113,16 @@ void main() {
     await tester.tap(find.text('2010s'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(S.current.Upv2_Filter_Score));
+    final scoreFinder = find.text(S.current.Upv2_Filter_Score);
+    await tester.ensureVisible(scoreFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(scoreFinder);
     await tester.pumpAndSettle();
     expect(find.byType(Slider), findsOneWidget);
-    await tester.tap(find.text('8+'));
+    final preset8 = find.text('8+');
+    await tester.ensureVisible(preset8);
+    await tester.pumpAndSettle();
+    await tester.tap(preset8);
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, S.current.Srch_Apply_Count(3)));
