@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
 import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
@@ -152,10 +153,8 @@ class ReviewSheetTopBar extends StatelessWidget {
                   shadowColor: Colors.black26,
                   shape: const CircleBorder(),
                   clipBehavior: Clip.antiAlias,
-                  child: PopupMenuButton<_ReviewOption>(
+                  child: AppPopupMenu<_ReviewOption>(
                     tooltip: 'Options',
-                    padding: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     onSelected: (option) {
                       switch (option) {
                         case _ReviewOption.report:
@@ -172,50 +171,23 @@ class ReviewSheetTopBar extends StatelessWidget {
                     },
                     itemBuilder: (_) => [
                       if (canReport)
-                        const PopupMenuItem<_ReviewOption>(
+                        const AppMenuItem<_ReviewOption>(
                           value: _ReviewOption.report,
-                          child: Row(
-                            children: [
-                              Icon(Icons.flag_outlined, size: 19),
-                              SizedBox(width: 10),
-                              Flexible(child: Text('Report', overflow: TextOverflow.ellipsis)),
-                            ],
-                          ),
+                          icon: Icons.flag_outlined,
+                          label: 'Report',
                         ),
                       if (canBlock)
-                        PopupMenuItem<_ReviewOption>(
+                        AppMenuItem<_ReviewOption>(
                           value: _ReviewOption.block,
-                          child: Row(
-                            children: [
-                              Icon(
-                                isBlocked ? Icons.check_circle_outline : Icons.block_rounded,
-                                size: 19,
-                              ),
-                              const SizedBox(width: 10),
-                              Flexible(
-                                child: Text(
-                                  isBlocked ? 'Unblock' : 'Block',
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
+                          icon: isBlocked ? Icons.check_circle_outline : Icons.block_rounded,
+                          label: isBlocked ? 'Unblock' : 'Block',
+                          destructive: !isBlocked,
                         ),
                       if (canShare)
-                        PopupMenuItem<_ReviewOption>(
+                        AppMenuItem<_ReviewOption>(
                           value: _ReviewOption.share,
-                          child: Row(
-                            children: [
-                              const Icon(Icons.share_outlined, size: 19),
-                              const SizedBox(width: 10),
-                              Flexible(
-                                child: Text(
-                                  S.current.Social_Review_Share,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
+                          icon: Icons.share_outlined,
+                          label: S.current.Social_Review_Share,
                         ),
                     ],
                     child: SizedBox(

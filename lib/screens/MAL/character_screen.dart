@@ -18,8 +18,11 @@ import 'package:mywatchlist/services/api/MAL/scrapper/character_page.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
+import 'package:mywatchlist/widgets/MAL/home/animecharacterwidget.dart'
+    show emptyAvatarIconColor, formatPersonName;
 import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
@@ -185,9 +188,10 @@ List<_Entry> _entries(
           animeMap?['title'];
     }
     if (id == null || !seen.add(id)) continue;
+    final rawTitle = title is String && title.isNotEmpty ? title : '?';
     out.add(_Entry(
       id,
-      title is String && title.isNotEmpty ? title : '?',
+      key == 'person' || key == 'character' ? formatPersonName(rawTitle) : rawTitle,
       image,
       subtitle is String && subtitle.isNotEmpty ? subtitle : null,
       anime is String && anime.isNotEmpty ? anime : null,
@@ -217,7 +221,7 @@ List<_Entry> _voiceRoleEntries(Object? list) {
     if (nestedChar != null) {
       charId = jikanInt(nestedChar['malId'] ?? nestedChar['mal_id']);
       final rawName = nestedChar['name'];
-      charName = rawName is String && rawName.isNotEmpty ? rawName : '?';
+      charName = rawName is String && rawName.isNotEmpty ? formatPersonName(rawName) : '?';
       charImage = _jpg(
         nestedChar['images'],
         fallbackImageUrl:
@@ -227,7 +231,7 @@ List<_Entry> _voiceRoleEntries(Object? list) {
     } else {
       charId = jikanInt(row['characterId'] ?? row['malId'] ?? row['mal_id']);
       final rawName = row['characterName'] ?? row['name'];
-      charName = rawName is String && rawName.isNotEmpty ? rawName : '?';
+      charName = rawName is String && rawName.isNotEmpty ? formatPersonName(rawName) : '?';
       charImage = _jpg(
         row['images'],
         fallbackImageUrl: jikanStr(
@@ -325,28 +329,17 @@ _Profile _parseProfile((String, bool) args) {
       _map(_map(jsonDecode(body))?['data']) ?? const {}, isCharacter);
 }
 
-/// Normalizes multi-word names to MAL's `Surname, Name` form (e.g.
-/// `"Reina Ueda"` → `"Ueda, Reina"`, `"Lelouch Lamperouge"` → `"Lamperouge, Lelouch"`).
-/// Single-word names or names already containing a comma are preserved as-is.
-String _surnameFirst(String raw) {
-  final trimmed = raw.trim();
-  if (trimmed.isEmpty || trimmed.contains(',')) return trimmed;
-  final parts = trimmed.split(RegExp(r'\s+'));
-  if (parts.length < 2) return trimmed;
-  return '${parts.last}, ${parts.sublist(0, parts.length - 1).join(' ')}';
-}
-
 /// Builds the profile from Jikan's `data` object, or from MyAnimeList's page
 /// parsed into the same shape ([MalCharacterPage]).
 _Profile _profileFromData(Map<String, dynamic> data, bool isCharacter) {
-  final name = _surnameFirst((data['name'] as String?) ?? '');
+  final name = formatPersonName((data['name'] as String?) ?? '');
   String alternate;
   if (isCharacter) {
     alternate = ((data['nameKanji'] ?? data['name_kanji']) as String?) ?? '';
   } else {
     final given = ((data['givenName'] ?? data['given_name']) as String?) ?? '';
     final family = ((data['familyName'] ?? data['family_name']) as String?) ?? '';
-    alternate = [family, given].where((e) => e.isNotEmpty).join(', ');
+    alternate = [family, given].where((e) => e.isNotEmpty).join(' ');
   }
   final sections = isCharacter
       ? [
@@ -1049,17 +1042,16 @@ class _CharacterScreenState extends State<CharacterScreen> {
           _VoiceSort.favorites => S.current.Fch_Sort_Favorites,
           _VoiceSort.title => S.current.Fch_Sort_Title,
         };
-    return PopupMenuButton<_VoiceSort>(
+    return AppPopupMenu<_VoiceSort>(
       tooltip: S.current.Fch_Sort,
       icon: const Icon(Icons.sort),
-      initialValue: _sort,
       onSelected: _setSort,
       itemBuilder: (_) => [
         for (final s in _VoiceSort.values)
-          CheckedPopupMenuItem(
+          AppMenuItem<_VoiceSort>(
             value: s,
-            checked: s == _sort,
-            child: Text(label(s)),
+            label: label(s),
+            selected: s == _sort,
           ),
       ],
     );
@@ -1308,14 +1300,14 @@ class _GalleryState extends State<_Gallery> {
                   color: scheme.surfaceContainerHighest,
                   shape: BoxShape.circle,
                 ),
-                child: const SizedBox(
+                child: SizedBox(
                   width: 196,
                   height: 196,
                   child: Center(
                     child: Icon(
                       Icons.person,
                       size: 64,
-                      color: Colors.black,
+                      color: emptyAvatarIconColor(context),
                     ),
                   ),
                 ),
@@ -1367,11 +1359,11 @@ class _GalleryState extends State<_Gallery> {
                           alignment: const Alignment(0, -0.5),
                           placeholderColor: scheme.surfaceContainerHighest,
                           errorWidget: (_) => ColoredBox(
-                            color: scheme.secondaryContainer,
+                            color: scheme.surfaceContainerHighest,
                             child: Icon(
                               Icons.person,
                               size: 64,
-                              color: scheme.onSecondaryContainer,
+                              color: emptyAvatarIconColor(context),
                             ),
                           ),
                         ),
@@ -1507,7 +1499,24 @@ class _EntryCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final muted = scheme.onSurfaceVariant;
     final Widget picture = _isPerson
-        ? RoundAvatar(url: entry.image, size: 84)
+        ? (RoundAvatar.isPlaceholderUrl(entry.image)
+            ? SizedBox.square(
+                dimension: 84,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.person,
+                      size: 42,
+                      color: emptyAvatarIconColor(context),
+                    ),
+                  ),
+                ),
+              )
+            : RoundAvatar(url: entry.image, size: 84))
         : ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: AppImage(
@@ -2124,7 +2133,7 @@ class _VoiceRoleCardState extends State<_VoiceRoleCard> {
                       onTap: _openCharacter,
                       child: SizedBox.square(
                         dimension: 56,
-                        child: entry.image != null
+                        child: !RoundAvatar.isPlaceholderUrl(entry.image)
                             ? AppImage(
                                 url: entry.image,
                                 width: 56,
@@ -2135,16 +2144,16 @@ class _VoiceRoleCardState extends State<_VoiceRoleCard> {
                                 errorWidget: (_) => ColoredBox(
                                   color: scheme.surfaceContainerHighest,
                                   child: Icon(
-                                    Icons.person_rounded,
-                                    color: scheme.onSurfaceVariant,
+                                    Icons.person,
+                                    color: emptyAvatarIconColor(context),
                                   ),
                                 ),
                               )
                             : ColoredBox(
                                 color: scheme.surfaceContainerHighest,
                                 child: Icon(
-                                  Icons.person_rounded,
-                                  color: scheme.onSurfaceVariant,
+                                  Icons.person,
+                                  color: emptyAvatarIconColor(context),
                                 ),
                               ),
                       ),

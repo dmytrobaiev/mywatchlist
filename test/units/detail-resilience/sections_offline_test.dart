@@ -171,7 +171,7 @@ void main() {
       }
     });
 
-    testWidgets('staff rows use round avatars', (tester) async {
+    testWidgets('staff rows use empty avatar placeholder when picture is missing', (tester) async {
       final staff = [
         CharacterNode(
           image: 'https://cdn.myanimelist.net/images/questionmark_23.gif',
@@ -181,7 +181,8 @@ void main() {
       ];
       await pumpInApp(tester, SizedBox(width: 400, child: AnimeCharacterWidget(staffList: staff, horizPadding: 0)));
       expect(find.text('Director Name'), findsOneWidget);
-      expect(find.byType(RoundAvatar), findsOneWidget);
+      expect(find.byType(CastPicture), findsOneWidget);
+      expect(find.byIcon(Icons.person), findsOneWidget);
     });
   });
 }

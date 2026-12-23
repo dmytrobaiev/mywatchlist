@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -203,7 +204,7 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
             onPressed: _toggleSearch,
           ),
         if (total > 0)
-          PopupMenuButton<Object>(
+          AppPopupMenu<Object>(
             tooltip: S.current.Show_Menu,
             onSelected: (v) {
               if (v is _Sort) {
@@ -213,20 +214,22 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
               }
             },
             itemBuilder: (_) => [
-              CheckedPopupMenuItem<Object>(
+              AppMenuItem<Object>(
                 value: _Sort.recent,
-                checked: _sort == _Sort.recent,
-                child: Text(S.current.Bm_Sort_Recent),
+                label: S.current.Bm_Sort_Recent,
+                selected: _sort == _Sort.recent,
               ),
-              CheckedPopupMenuItem<Object>(
+              AppMenuItem<Object>(
                 value: _Sort.title,
-                checked: _sort == _Sort.title,
-                child: Text(S.current.Bm_Sort_Title),
+                label: S.current.Bm_Sort_Title,
+                selected: _sort == _Sort.title,
               ),
-              const PopupMenuDivider(),
-              PopupMenuItem<Object>(
+              const AppMenuDivider<Object>(),
+              AppMenuItem<Object>(
                 value: 'clear',
-                child: Text(S.current.Bm_Clear_All),
+                icon: Icons.delete_sweep_outlined,
+                label: S.current.Bm_Clear_All,
+                destructive: true,
               ),
             ],
           ),

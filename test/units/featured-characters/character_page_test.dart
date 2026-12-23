@@ -180,7 +180,7 @@ void main() {
       await _settle(tester);
       expect(asked.single.toString(), 'https://myanimelist.net/character/417');
       expect(find.text(S.current.Fch_Load_Failed), findsNothing);
-      expect(find.text('Lamperouge, Lelouch'), findsWidgets);
+      expect(find.text('Lelouch Lamperouge'), findsWidgets);
       expect(find.text('Biography'), findsOneWidget);
       final animeographyFinder =
           find.textContaining(S.current.Fch_Animeography, findRichText: true);
@@ -198,8 +198,8 @@ void main() {
           home: CharacterScreen(id: 118, category: 'person')));
       await _settle(tester);
       expect(asked.single.toString(), 'https://myanimelist.net/people/118');
-      expect(find.text('Kamiya, Hiroshi'), findsWidgets);
-      expect(find.text('神谷, 浩史'), findsOneWidget);
+      expect(find.text('Hiroshi Kamiya'), findsWidgets);
+      expect(find.text('神谷 浩史'), findsOneWidget);
       expect(find.text('Biography'), findsOneWidget);
       expect(find.text('Show more'), findsOneWidget);
       expect(find.textContaining(S.current.Fch_Voice_Roles, findRichText: true), findsOneWidget);

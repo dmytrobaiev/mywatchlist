@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:intl/intl.dart';
@@ -136,7 +137,7 @@ class _CalendarViewState extends State<_CalendarView> {
         actions: [
           BlocSelector<CalendarCubit, CalendarState, TimezonePref>(
             selector: (s) => s.timezone,
-            builder: (context, tz) => PopupMenuButton<TimezonePref>(
+            builder: (context, tz) => AppPopupMenu<TimezonePref>(
               tooltip: S.current.Cal_Timezone,
               icon: const Icon(Icons.public),
               onSelected: _setTimezone,
@@ -146,10 +147,10 @@ class _CalendarViewState extends State<_CalendarView> {
                   (TimezonePref.jst, S.current.Prefs_Timezone_Jst),
                   (TimezonePref.utc, S.current.Prefs_Timezone_Utc),
                 ])
-                  CheckedPopupMenuItem<TimezonePref>(
+                  AppMenuItem<TimezonePref>(
                     value: option.$1,
-                    checked: option.$1 == tz,
-                    child: Text(option.$2),
+                    label: option.$2,
+                    selected: option.$1 == tz,
                   ),
               ],
             ),

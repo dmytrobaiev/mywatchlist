@@ -12,6 +12,7 @@ import 'package:mywatchlist/services/notifications/mal_hub_poller.dart';
 import 'package:mywatchlist/services/notifications/mal_hub_texts.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/widgets/mal_web/notification_tiles.dart';
 
@@ -157,7 +158,8 @@ class _Menu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    return PopupMenuButton<int>(
+    return AppPopupMenu<int>(
+      tooltip: MaterialLocalizations.of(context).showMenuTooltip,
       onSelected: (value) {
         switch (value) {
           case 0:
@@ -170,11 +172,23 @@ class _Menu extends StatelessWidget {
       },
       itemBuilder: (context) => [
         if (poller.notifier.isSupported) ...[
-          CheckedPopupMenuItem(value: 0, checked: poller.pushHub.value, child: Text(s.Mn_Push_Hub)),
-          CheckedPopupMenuItem(value: 1, checked: poller.pushFriends.value, child: Text(s.Pc_Push_Friends)),
-          const PopupMenuDivider(),
+          AppMenuItem(
+            value: 0,
+            label: s.Mn_Push_Hub,
+            selected: poller.pushHub.value,
+          ),
+          AppMenuItem(
+            value: 1,
+            label: s.Pc_Push_Friends,
+            selected: poller.pushFriends.value,
+          ),
+          const AppMenuDivider(),
         ],
-        PopupMenuItem(value: 2, child: Text(s.Mn_Open_Web)),
+        AppMenuItem(
+          value: 2,
+          icon: Icons.open_in_new_rounded,
+          label: s.Mn_Open_Web,
+        ),
       ],
     );
   }

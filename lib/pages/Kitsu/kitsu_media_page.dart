@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:flutter/services.dart';
@@ -212,7 +213,8 @@ class _KitsuMediaPageState extends State<KitsuMediaPage> {
 
   Widget _menu(BuildContext context) {
     final mal = _detail?.malId;
-    return PopupMenuButton<String>(
+    return AppPopupMenu<String>(
+      tooltip: MaterialLocalizations.of(context).showMenuTooltip,
       onSelected: (v) {
         switch (v) {
           case 'mal':
@@ -223,21 +225,15 @@ class _KitsuMediaPageState extends State<KitsuMediaPage> {
       },
       itemBuilder: (_) => [
         if (mal != null)
-          PopupMenuItem(
+          AppMenuItem(
             value: 'mal',
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.launch),
-              title: Text(S.current.Kmp_Open_On_Mal),
-            ),
+            icon: Icons.launch,
+            label: S.current.Kmp_Open_On_Mal,
           ),
-        PopupMenuItem(
+        AppMenuItem(
           value: 'share',
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.share_outlined),
-            title: Text(S.current.Kmp_Share),
-          ),
+          icon: Icons.share_outlined,
+          label: S.current.Kmp_Share,
         ),
       ],
     );

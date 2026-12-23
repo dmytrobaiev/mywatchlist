@@ -158,14 +158,23 @@ class _MalHomePageState extends State<MalHomePage> {
   }
 
   SliverAppBar _buildAppBar(SliverConstraints constraints, ThemeData theme) {
-    final scrolled = constraints.scrollOffset >= 50;
+    final scrolled = constraints.scrollOffset >= kToolbarHeight;
+    final bgOpacity =
+        ((constraints.scrollOffset - kToolbarHeight) / 24.0).clamp(0.0, 1.0);
+    final barBg = theme.appBarTheme.backgroundColor ?? theme.colorScheme.surface;
+    final effectiveBg = bgOpacity <= 0.0
+        ? Colors.transparent
+        : barBg.withValues(alpha: bgOpacity);
     return SliverAppBar(
       automaticallyImplyLeading: false,
       pinned: true,
       floating: true,
-      title: AppBarHome(
-        transparent: !scrolled,
-        backgroundColor: scrolled ? theme.appBarTheme.backgroundColor : Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      title: const AppBarHome(
+        transparent: true,
+        backgroundColor: Colors.transparent,
         showAvatar: false,
         showMessages: true,
         showSettings: true,
@@ -173,14 +182,13 @@ class _MalHomePageState extends State<MalHomePage> {
       // Not empty: an empty list lets Flutter add its endDrawer button (☰) to the app bar.
       actions: const [SizedBox.shrink()],
       titleSpacing: 0.0,
-      backgroundColor:
-          constraints.scrollOffset > 20 ? theme.appBarTheme.backgroundColor : Colors.transparent,
+      backgroundColor: effectiveBg,
       toolbarHeight: kToolbarHeight,
       bottom: PreferredSize(
         preferredSize: const Size(double.infinity, 52),
         child: Padding(
           padding: const EdgeInsets.only(bottom: 10, top: 7.0),
-          child: HomeChipsBar(elevated: constraints.scrollOffset > 0),
+          child: HomeChipsBar(elevated: scrolled),
         ),
       ),
     );

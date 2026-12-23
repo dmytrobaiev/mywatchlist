@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -177,11 +178,16 @@ class _AuthWebViewState extends State<AuthWebView> {
             onPressed: _reload,
           ),
           if (widget.allowBrowser)
-            PopupMenuButton<int>(
+            AppPopupMenu<int>(
+              tooltip: MaterialLocalizations.of(context).showMenuTooltip,
               onSelected: (_) =>
                   Navigator.of(context).pop(const AuthWebViewResult._(useBrowser: true)),
               itemBuilder: (context) => [
-                PopupMenuItem(value: 0, child: Text(s.Ms_Open_In_Browser)),
+                AppMenuItem(
+                  value: 0,
+                  icon: Icons.open_in_browser,
+                  label: s.Ms_Open_In_Browser,
+                ),
               ],
             ),
         ],

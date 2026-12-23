@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/widgets/common/select/select_option.dart';
 import 'package:mywatchlist/widgets/common/select/select_sheet.dart';
 import 'package:mywatchlist/widgets/common/select/top_sheet.dart';
@@ -77,49 +78,18 @@ class SelectButton<T> extends StatelessWidget {
   }
 
   Widget _menu(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return PopupMenuButton<T>(
+    return AppPopupMenu<T>(
       tooltip: title ?? S.current.Show_Menu,
-      position: PopupMenuPosition.under,
-      offset: const Offset(0, 6),
-      clipBehavior: Clip.antiAlias,
       onSelected: (value) {
         if (value != selected) onChanged(value);
       },
       itemBuilder: (_) => [
         for (final option in options)
-          PopupMenuItem<T>(
+          AppMenuItem<T>(
             value: option.value,
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                if (option.icon != null) ...[
-                  Icon(
-                    option.icon,
-                    size: 18,
-                    color: option.value == selected ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  child: Text(
-                    option.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: option.value == selected ? FontWeight.w600 : FontWeight.w400,
-                      color: option.value == selected ? scheme.primary : scheme.onSurface,
-                    ),
-                  ),
-                ),
-                if (option.value == selected) ...[
-                  const SizedBox(width: 10),
-                  Icon(Icons.check_rounded, size: 18, color: scheme.primary),
-                ],
-              ],
-            ),
+            label: option.label,
+            icon: option.icon,
+            selected: option.value == selected,
           ),
       ],
       icon: icon == null ? null : Icon(icon),
@@ -166,7 +136,7 @@ class _Pill extends StatelessWidget {
         side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45)),
       ),
       clipBehavior: Clip.antiAlias,
-      // In menu mode the PopupMenuButton handles the tap.
+      // In menu mode AppPopupMenu handles the tap.
       child: onTap == null ? face : InkWell(onTap: onTap, child: face),
     );
   }

@@ -118,6 +118,9 @@ class _KitsuHomePageState extends State<KitsuHomePage> {
                   snap: true,
                   titleSpacing: 0,
                   toolbarHeight: kToolbarHeight,
+                  elevation: 0,
+                  scrolledUnderElevation: 0,
+                  surfaceTintColor: Colors.transparent,
                   backgroundColor: Colors.transparent,
                   title: widget.embedded
                       ? KitsuTitleRow(title: S.of(context).Kta_Quick_Update_Title)

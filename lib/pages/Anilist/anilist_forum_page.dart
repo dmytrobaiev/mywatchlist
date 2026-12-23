@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/apps/anilist/anilist_top_bar.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
@@ -83,16 +84,28 @@ class _AnilistForumPageState extends State<AnilistForumPage> with SingleTickerPr
     final scheme = Theme.of(context).colorScheme;
     final single = _single;
     final standalone = widget.standalone;
-    final menu = PopupMenuButton<_ForumAction>(
-      icon: Icon(Icons.more_vert, color: scheme.onSurfaceVariant),
-      onSelected: _menu,
-      itemBuilder: (_) => [
-        if (widget.mediaId == null)
-          PopupMenuItem(value: _ForumAction.reviews, child: Text(s.Als_Latest_Reviews)),
-        if (_service.signedIn)
-          PopupMenuItem(value: _ForumAction.newThread, child: Text(s.Als_New_Thread)),
-      ],
-    );
+    final hasMenu = widget.mediaId == null || _service.signedIn;
+    final menu = hasMenu
+        ? AppPopupMenu<_ForumAction>(
+            tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+            icon: Icon(Icons.more_vert, color: scheme.onSurfaceVariant),
+            onSelected: _menu,
+            itemBuilder: (_) => [
+              if (widget.mediaId == null)
+                AppMenuItem(
+                  value: _ForumAction.reviews,
+                  icon: Icons.rate_review_outlined,
+                  label: s.Als_Latest_Reviews,
+                ),
+              if (_service.signedIn)
+                AppMenuItem(
+                  value: _ForumAction.newThread,
+                  icon: Icons.add_comment_outlined,
+                  label: s.Als_New_Thread,
+                ),
+            ],
+          )
+        : const SizedBox.shrink();
     return Scaffold(
       backgroundColor: standalone ? null : Colors.transparent,
       appBar: standalone

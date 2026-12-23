@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
@@ -377,14 +378,28 @@ class AnilistMediaPageState extends State<AnilistMediaPage> with SingleTickerPro
                           color: d.isFavourite ? scheme.error : null),
                       onPressed: _toggleFavourite,
                     ),
-                  PopupMenuButton<String>(
-                    style: buttonStyle,
+                  AppPopupMenu<String>(
+                    tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                    iconStyle: buttonStyle,
                     onSelected: _menu,
                     itemBuilder: (_) => [
-                      PopupMenuItem(value: 'share', child: Text(s.Share)),
-                      PopupMenuItem(value: 'anilist', child: Text(s.Amp_Open_Anilist)),
-                      if (d?.malId != null) PopupMenuItem(value: 'mal', child: Text(s.Amp_Open_Mal)),
-                      PopupMenuItem(value: 'copy', child: Text(s.Amp_Copy_Title)),
+                      AppMenuItem(value: 'share', icon: Icons.share_outlined, label: s.Share),
+                      AppMenuItem(
+                        value: 'anilist',
+                        icon: Icons.open_in_browser,
+                        label: s.Amp_Open_Anilist,
+                      ),
+                      if (d?.malId != null)
+                        AppMenuItem(
+                          value: 'mal',
+                          icon: Icons.open_in_new_rounded,
+                          label: s.Amp_Open_Mal,
+                        ),
+                      AppMenuItem(
+                        value: 'copy',
+                        icon: Icons.copy_rounded,
+                        label: s.Amp_Copy_Title,
+                      ),
                     ],
                   ),
                   const SizedBox(width: 4),

@@ -162,11 +162,11 @@ void main() {
       );
       await pumpInApp(
           tester, DetailSectionFrame(section: section, isFirst: true));
-      expect(find.text(S.current.Forums), findsNothing);
+      expect(find.text(S.current.Dh_Tab_Forums), findsNothing);
 
       await pumpInApp(
           tester, DetailSectionFrame(section: section, isFirst: false));
-      expect(find.text(S.current.Forums), findsOneWidget);
+      expect(find.text(S.current.Dh_Tab_Forums), findsOneWidget);
       await tester.tap(find.byIcon(Icons.arrow_forward));
       expect(opened, 1);
     });

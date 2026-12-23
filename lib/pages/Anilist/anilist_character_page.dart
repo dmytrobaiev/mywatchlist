@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_staff_page.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart';
@@ -163,16 +164,21 @@ class _AnilistCharacterPageState extends State<AnilistCharacterPage> {
           if (anime)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: PopupMenuButton<String>(
-                initialValue: _language,
+              child: AppPopupMenu<String>(
+                tooltip: anilistLanguageLabel(_language),
                 onSelected: (v) => setState(() => _language = v),
                 itemBuilder: (_) => [
                   for (final language in anilistVoiceLanguages)
-                    PopupMenuItem(value: language, child: Text(anilistLanguageLabel(language))),
+                    AppMenuItem(
+                      value: language,
+                      label: anilistLanguageLabel(language),
+                      selected: language == _language,
+                    ),
                 ],
-                child: Chip(
+                builder: (context, openMenu) => ActionChip(
                   avatar: const Icon(Icons.record_voice_over_outlined, size: 18),
                   label: Text(anilistLanguageLabel(_language)),
+                  onPressed: openMenu,
                 ),
               ),
             ),

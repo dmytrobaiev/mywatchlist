@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:flutter/services.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_activity_page.dart';
@@ -147,27 +148,48 @@ class AnilistActivityTile extends StatelessWidget {
     final s = S.of(context);
     final a = activity;
     final signedIn = _service.signedIn;
-    final menu = PopupMenuButton<_ActivityAction>(
+    final menu = AppPopupMenu<_ActivityAction>(
+      tooltip: MaterialLocalizations.of(context).showMenuTooltip,
       icon: Icon(Icons.more_vert, size: 20, color: scheme.onSurfaceVariant),
       onSelected: (action) => _menu(context, action),
       itemBuilder: (context) => [
         if (signedIn)
-          PopupMenuItem(
+          AppMenuItem(
             value: _ActivityAction.subscribe,
-            child: Text(a.isSubscribed ? s.Als_Unsubscribe : s.Als_Subscribe),
+            icon: a.isSubscribed ? Icons.notifications_off_outlined : Icons.notifications_none_rounded,
+            label: a.isSubscribed ? s.Als_Unsubscribe : s.Als_Subscribe,
           ),
         if (_mine && a.kind != AnilistActivityKind.message)
-          PopupMenuItem(
+          AppMenuItem(
             value: _ActivityAction.pin,
-            child: Text(a.isPinned ? s.Als_Unpin : s.Als_Pin),
+            icon: a.isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+            label: a.isPinned ? s.Als_Unpin : s.Als_Pin,
           ),
         if (_mine && a.kind == AnilistActivityKind.text)
-          PopupMenuItem(value: _ActivityAction.edit, child: Text(s.Edit)),
-        if (_mine) PopupMenuItem(value: _ActivityAction.delete, child: Text(s.Delete)),
+          AppMenuItem(value: _ActivityAction.edit, icon: Icons.edit_outlined, label: s.Edit),
+        if (_mine)
+          AppMenuItem(
+            value: _ActivityAction.delete,
+            icon: Icons.delete_outline,
+            label: s.Delete,
+            destructive: true,
+          ),
         if (openable)
-          PopupMenuItem(value: _ActivityAction.open, child: Text(s.Apo_Open_Activity)),
-        PopupMenuItem(value: _ActivityAction.copyLink, child: Text(s.Als_Copy_Link)),
-        PopupMenuItem(value: _ActivityAction.browser, child: Text(s.Open_In_Browser)),
+          AppMenuItem(
+            value: _ActivityAction.open,
+            icon: Icons.open_in_full_rounded,
+            label: s.Apo_Open_Activity,
+          ),
+        AppMenuItem(
+          value: _ActivityAction.copyLink,
+          icon: Icons.link_rounded,
+          label: s.Als_Copy_Link,
+        ),
+        AppMenuItem(
+          value: _ActivityAction.browser,
+          icon: Icons.open_in_browser,
+          label: s.Open_In_Browser,
+        ),
       ],
     );
 

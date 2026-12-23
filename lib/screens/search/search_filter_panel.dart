@@ -556,7 +556,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
         ? S.current.Upv2_Filter_Any
         : (labelOf(_orderOptions, orderKey) ?? orderKey);
 
-    final filterRows = _buildCategoryFilterRows(context);
+    final filterGroups = _buildCategoryFilterGroups(context);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
@@ -696,8 +696,20 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
               ],
             ),
           ),
-          if (filterRows.isNotEmpty) ...[
+          for (final group in filterGroups) ...[
             const SizedBox(height: 12),
+            if (group.label != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 6),
+                child: Text(
+                  group.label!,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ),
             DecoratedBox(
               decoration: BoxDecoration(
                 color: scheme.surfaceContainer,
@@ -708,9 +720,9 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (var i = 0; i < filterRows.length; i++) ...[
+                    for (var i = 0; i < group.rows.length; i++) ...[
                       if (i > 0) divider,
-                      filterRows[i],
+                      group.rows[i],
                     ],
                   ],
                 ),
@@ -722,8 +734,10 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
     );
   }
 
-  List<Widget> _buildCategoryFilterRows(BuildContext context) {
+  List<({String? label, List<Widget> rows})> _buildCategoryFilterGroups(BuildContext context) {
     final f = _filters;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     Widget chipRow<T>({
       required String keyName,
@@ -998,94 +1012,185 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
       );
     }
 
+    Widget letterGridRow() {
+      final options = SearchOptions.letters();
+      final selected = f.text(FilterKey.letter);
+      const columns = 7;
+      final rowCount = (options.length / columns).ceil();
+      return _buildExpandableRow(
+        context,
+        rowKey: FilterKey.letter,
+        icon: Icons.sort_by_alpha_rounded,
+        label: S.current.Srch_F_Letter,
+        summary: selected == null
+            ? S.current.Upv2_Filter_Any
+            : (labelOf(options, selected) ?? selected),
+        active: selected != null,
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var r = 0; r < rowCount; r++) ...[
+              if (r > 0) const SizedBox(height: 6),
+              Row(
+                children: [
+                  for (var c = 0; c < columns; c++) ...[
+                    if (c > 0) const SizedBox(width: 6),
+                    Expanded(
+                      child: () {
+                        final idx = r * columns + c;
+                        if (idx >= options.length) {
+                          return const SizedBox(height: 36);
+                        }
+                        final o = options[idx];
+                        final isSelected = selected == o.value;
+                        return Material(
+                          color: isSelected
+                              ? scheme.primaryContainer
+                              : scheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(10),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => setState(() {
+                              _filters = isSelected
+                                  ? _filters.remove(FilterKey.letter)
+                                  : _filters.set(FilterKey.letter, o.value);
+                            }),
+                            child: SizedBox(
+                              height: 36,
+                              child: Center(
+                                child: Text(
+                                  o.label,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                    color: isSelected
+                                        ? scheme.onPrimaryContainer
+                                        : scheme.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }(),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
     switch (_category) {
       case SearchCategory.anime:
         return [
-          genresRow(),
-          formatRow(
-            icon: Icons.tv_rounded,
-            options: SearchOptions.animeTypes(),
+          (
+            label: S.current.Srch_F_Genres,
+            rows: [
+              genresRow(),
+              formatRow(
+                icon: Icons.tv_rounded,
+                options: SearchOptions.animeTypes(),
+              ),
+              pickerRow<int>(
+                keyName: FilterKey.producer,
+                label: S.current.Srch_F_Studio,
+                icon: Icons.movie_creation_outlined,
+                options: _producerOptions,
+                labelOverride: f.text(FilterKey.producerLabel),
+              ),
+            ],
           ),
-          chipRow<String>(
-            keyName: FilterKey.status,
-            label: S.current.Upv2_Filter_Status,
-            icon: Icons.sensors_rounded,
-            options: SearchOptions.animeStatuses(),
+          (
+            label: '${S.current.Upv2_Filter_Status} & ${S.current.Upv2_Filter_Score}',
+            rows: [
+              chipRow<String>(
+                keyName: FilterKey.status,
+                label: S.current.Upv2_Filter_Status,
+                icon: Icons.sensors_rounded,
+                options: SearchOptions.animeStatuses(),
+              ),
+              yearRow(),
+              scoreRow(),
+              chipRow<String>(
+                keyName: FilterKey.rating,
+                label: S.current.Ltf_Facet_Rating,
+                icon: Icons.verified_user_outlined,
+                options: SearchOptions.ratings(),
+              ),
+            ],
           ),
-          yearRow(),
-          scoreRow(),
-          chipRow<String>(
-            keyName: FilterKey.rating,
-            label: S.current.Ltf_Facet_Rating,
-            icon: Icons.verified_user_outlined,
-            options: SearchOptions.ratings(),
-          ),
-          pickerRow<int>(
-            keyName: FilterKey.producer,
-            label: S.current.Srch_F_Studio,
-            icon: Icons.movie_creation_outlined,
-            options: _producerOptions,
-            labelOverride: f.text(FilterKey.producerLabel),
-          ),
-          chipRow<String>(
-            keyName: FilterKey.letter,
-            label: S.current.Srch_F_Letter,
-            icon: Icons.sort_by_alpha_rounded,
-            options: SearchOptions.letters(),
+          (
+            label: null,
+            rows: [letterGridRow()],
           ),
         ];
       case SearchCategory.manga:
         return [
-          genresRow(),
-          formatRow(
-            icon: Icons.menu_book_outlined,
-            options: SearchOptions.mangaTypes(),
+          (
+            label: S.current.Srch_F_Genres,
+            rows: [
+              genresRow(),
+              formatRow(
+                icon: Icons.menu_book_outlined,
+                options: SearchOptions.mangaTypes(),
+              ),
+              pickerRow<int>(
+                keyName: FilterKey.magazine,
+                label: S.current.Srch_F_Magazine,
+                icon: Icons.auto_stories_outlined,
+                options: _magazineOptions,
+                labelOverride: f.text(FilterKey.magazineLabel),
+              ),
+            ],
           ),
-          chipRow<String>(
-            keyName: FilterKey.status,
-            label: S.current.Upv2_Filter_Status,
-            icon: Icons.sensors_rounded,
-            options: SearchOptions.mangaStatuses(),
+          (
+            label: '${S.current.Upv2_Filter_Status} & ${S.current.Upv2_Filter_Score}',
+            rows: [
+              chipRow<String>(
+                keyName: FilterKey.status,
+                label: S.current.Upv2_Filter_Status,
+                icon: Icons.sensors_rounded,
+                options: SearchOptions.mangaStatuses(),
+              ),
+              yearRow(),
+              scoreRow(),
+            ],
           ),
-          yearRow(),
-          scoreRow(),
-          pickerRow<int>(
-            keyName: FilterKey.magazine,
-            label: S.current.Srch_F_Magazine,
-            icon: Icons.auto_stories_outlined,
-            options: _magazineOptions,
-            labelOverride: f.text(FilterKey.magazineLabel),
-          ),
-          chipRow<String>(
-            keyName: FilterKey.letter,
-            label: S.current.Srch_F_Letter,
-            icon: Icons.sort_by_alpha_rounded,
-            options: SearchOptions.letters(),
+          (
+            label: null,
+            rows: [letterGridRow()],
           ),
         ];
       case SearchCategory.forum:
         return [
-          pickerRow<int>(
-            keyName: FilterKey.boardId,
-            label: S.current.Srch_F_Board,
-            icon: Icons.forum_outlined,
-            options: SearchOptions.boards(),
-          ),
-          pickerRow<int>(
-            keyName: FilterKey.subboardId,
-            label: S.current.Srch_F_SubBoard,
-            icon: Icons.subdirectory_arrow_right_rounded,
-            options: SearchOptions.subBoards(),
-          ),
-          textRow(
-            keyName: FilterKey.topicUser,
-            label: S.current.Srch_F_TopicUser,
-            icon: Icons.person_outline_rounded,
-          ),
-          textRow(
-            keyName: FilterKey.user,
-            label: S.current.Srch_F_Username,
-            icon: Icons.alternate_email_rounded,
+          (
+            label: null,
+            rows: [
+              pickerRow<int>(
+                keyName: FilterKey.boardId,
+                label: S.current.Srch_F_Board,
+                icon: Icons.forum_outlined,
+                options: SearchOptions.boards(),
+              ),
+              pickerRow<int>(
+                keyName: FilterKey.subboardId,
+                label: S.current.Srch_F_SubBoard,
+                icon: Icons.subdirectory_arrow_right_rounded,
+                options: SearchOptions.subBoards(),
+              ),
+              textRow(
+                keyName: FilterKey.topicUser,
+                label: S.current.Srch_F_TopicUser,
+                icon: Icons.person_outline_rounded,
+              ),
+              textRow(
+                keyName: FilterKey.user,
+                label: S.current.Srch_F_Username,
+                icon: Icons.alternate_email_rounded,
+              ),
+            ],
           ),
         ];
       case SearchCategory.user:
@@ -1096,68 +1201,88 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
         final rawGender = f.integer(FilterKey.gender);
         final selectedGender = (rawGender == null || rawGender == 0) ? null : rawGender;
         return [
-          textRow(
-            keyName: FilterKey.location,
-            label: S.current.Srch_F_Location,
-            icon: Icons.location_on_outlined,
-            hint: S.current.Srch_F_Location_Hint,
-          ),
-          ageRow(),
-          _buildExpandableRow(
-            context,
-            rowKey: FilterKey.gender,
-            icon: Icons.wc_rounded,
-            label: S.current.Srch_F_Gender,
-            summary: selectedGender == null
-                ? S.current.Upv2_Filter_Any
-                : (labelOf(genderOptions, selectedGender) ?? '$selectedGender'),
-            active: selectedGender != null,
-            body: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final o in genderOptions)
-                  FilterSheetPillChip(
-                    label: o.label,
-                    included: selectedGender == o.value,
-                    excluded: false,
-                    onTap: () => setState(() {
-                      _filters = selectedGender == o.value
-                          ? _filters.remove(FilterKey.gender)
-                          : _filters.set(FilterKey.gender, o.value);
-                    }),
-                  ),
-              ],
-            ),
+          (
+            label: null,
+            rows: [
+              textRow(
+                keyName: FilterKey.location,
+                label: S.current.Srch_F_Location,
+                icon: Icons.location_on_outlined,
+                hint: S.current.Srch_F_Location_Hint,
+              ),
+              ageRow(),
+              _buildExpandableRow(
+                context,
+                rowKey: FilterKey.gender,
+                icon: Icons.wc_rounded,
+                label: S.current.Srch_F_Gender,
+                summary: selectedGender == null
+                    ? S.current.Upv2_Filter_Any
+                    : (labelOf(genderOptions, selectedGender) ?? '$selectedGender'),
+                active: selectedGender != null,
+                body: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final o in genderOptions)
+                      FilterSheetPillChip(
+                        label: o.label,
+                        included: selectedGender == o.value,
+                        excluded: false,
+                        onTap: () => setState(() {
+                          _filters = selectedGender == o.value
+                              ? _filters.remove(FilterKey.gender)
+                              : _filters.set(FilterKey.gender, o.value);
+                        }),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ];
       case SearchCategory.featured:
         return [
-          pickerRow<String>(
-            keyName: FilterKey.tag,
-            label: S.current.Srch_F_Tag,
-            icon: Icons.label_outline_rounded,
-            options: SearchOptions.featuredTags(),
-            labelOverride: _tagLabel(f),
+          (
+            label: null,
+            rows: [
+              pickerRow<String>(
+                keyName: FilterKey.tag,
+                label: S.current.Srch_F_Tag,
+                icon: Icons.label_outline_rounded,
+                options: SearchOptions.featuredTags(),
+                labelOverride: _tagLabel(f),
+              ),
+            ],
           ),
         ];
       case SearchCategory.news:
         return [
-          pickerRow<String>(
-            keyName: FilterKey.tag,
-            label: S.current.Srch_F_Tag,
-            icon: Icons.label_outline_rounded,
-            options: SearchOptions.newsTags(),
-            labelOverride: _tagLabel(f),
+          (
+            label: null,
+            rows: [
+              pickerRow<String>(
+                keyName: FilterKey.tag,
+                label: S.current.Srch_F_Tag,
+                icon: Icons.label_outline_rounded,
+                options: SearchOptions.newsTags(),
+                labelOverride: _tagLabel(f),
+              ),
+            ],
           ),
         ];
       case SearchCategory.interestStack:
         return [
-          chipRow<String>(
-            keyName: FilterKey.stackType,
-            label: S.current.Srch_F_StackType,
-            icon: Icons.layers_outlined,
-            options: SearchOptions.stackTypes(),
+          (
+            label: null,
+            rows: [
+              chipRow<String>(
+                keyName: FilterKey.stackType,
+                label: S.current.Srch_F_StackType,
+                icon: Icons.layers_outlined,
+                options: SearchOptions.stackTypes(),
+              ),
+            ],
           ),
         ];
       default:

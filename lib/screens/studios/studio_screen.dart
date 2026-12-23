@@ -1,6 +1,7 @@
 import 'dart:ui' as ui show ImageByteFormat;
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle, Uint8List;
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType, gotoPage;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -691,23 +692,18 @@ class _AnimeBar extends SliverPersistentHeaderDelegate {
                 Expanded(
                     child: Text(s.Stp_Anime_Title(count),
                         style: theme.textTheme.titleMedium)),
-                PopupMenuButton<StudioAnimeDisplay>(
+                AppPopupMenu<StudioAnimeDisplay>(
                   key: const ValueKey('studio-display'),
                   tooltip: s.Sdv_Display,
-                  initialValue: display,
                   onSelected: onDisplay,
                   icon: Icon(_displayIcon(display), size: 20),
                   itemBuilder: (_) => [
                     for (final d in StudioAnimeDisplay.values)
-                      PopupMenuItem(
+                      AppMenuItem(
                         value: d,
-                        child: Row(
-                          children: [
-                            Icon(_displayIcon(d), size: 20),
-                            const SizedBox(width: 12),
-                            Text(_displayLabel(d)),
-                          ],
-                        ),
+                        icon: _displayIcon(d),
+                        label: _displayLabel(d),
+                        selected: d == display,
                       ),
                   ],
                 ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart' show recommendationColor;
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
 
@@ -100,41 +101,16 @@ class ReviewFilterBar extends StatelessWidget {
         ),
       ),
       clipBehavior: Clip.antiAlias,
-      child: PopupMenuButton<ReviewSort>(
+      child: AppPopupMenu<ReviewSort>(
         tooltip: S.current.Social_Reviews_Sort,
-        position: PopupMenuPosition.under,
-        offset: const Offset(0, 6),
-        clipBehavior: Clip.antiAlias,
         onSelected: (value) => onChanged(filters.copyWith(sort: value)),
         itemBuilder: (_) => [
           for (final option in ReviewSort.values)
-            PopupMenuItem<ReviewSort>(
+            AppMenuItem<ReviewSort>(
               value: option,
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Icon(
-                    option.icon,
-                    size: 17,
-                    color: option == sort ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      option.label,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: option == sort ? FontWeight.w600 : FontWeight.w400,
-                        color: option == sort ? scheme.primary : scheme.onSurface,
-                      ),
-                    ),
-                  ),
-                  if (option == sort) ...[
-                    const SizedBox(width: 10),
-                    Icon(Icons.check_rounded, size: 17, color: scheme.primary),
-                  ],
-                ],
-              ),
+              label: option.label,
+              icon: option.icon,
+              selected: option == sort,
             ),
         ],
         child: Padding(
