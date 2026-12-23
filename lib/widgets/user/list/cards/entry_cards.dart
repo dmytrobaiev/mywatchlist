@@ -490,11 +490,9 @@ class EntryGridCard extends StatelessWidget {
     return Semantics(
       button: true,
       label: entry.title,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => actions.onOpen(entry),
-        onLongPress: actions.onEdit == null ? null : _edit,
-        child: MediaQuery.withClampedTextScaling(maxScaleFactor: _gridMaxTextScale, child: card),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: _gridMaxTextScale,
+        child: card,
       ),
     );
   }
@@ -503,10 +501,14 @@ class EntryGridCard extends StatelessWidget {
   /// [dubBelow] moves the dub badge down past a badge the caller draws at the top start.
   /// Set [showBottomBadges] to `false` when the caller draws its own bottom-start overlay.
   /// Set [showReleasedBadge] to `false` when the card already prints watch progress.
+  /// Non-interactive overlays go in [extra] (under the tap highlight ripple);
+  /// interactive overlays (e.g. [GridEditButton], score reveal pills) go in
+  /// [interactiveExtra] so they sit above the card's [InkWell].
   Widget _cover(
     BuildContext context, {
     required BorderRadius rounded,
     List<Widget> extra = const [],
+    List<Widget> interactiveExtra = const [],
     double dubBelow = 0,
     bool showBottomBadges = true,
     bool showReleasedBadge = true,
@@ -615,6 +617,18 @@ class EntryGridCard extends StatelessWidget {
                 ],
               ),
             ),
+          // Foreground press/tap highlight visible over the cover and overlays.
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: rounded,
+                onTap: () => actions.onOpen(entry),
+                onLongPress: actions.onEdit == null ? null : _edit,
+              ),
+            ),
+          ),
+          ...interactiveExtra,
         ],
       ),
     );
@@ -627,32 +641,43 @@ class EntryGridCard extends StatelessWidget {
   }) {
     final theme = Theme.of(context);
     final genres = entry.genres.take(3).join(', ');
+    final radius = BorderRadius.circular(8);
     return SizedBox(
       height: gridCardTextBlockHeight(
         MediaQuery.textScalerOf(context),
         titleMaxLines: titleMaxLines,
         compactSpacing: compactSpacing,
       ),
-      child: Padding(
-        padding: EdgeInsets.only(top: compactSpacing ? 5 : 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              entry.title,
-              maxLines: titleMaxLines,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14, height: _gridLineHeight),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: () => actions.onOpen(entry),
+          onLongPress: actions.onEdit == null ? null : _edit,
+          child: Padding(
+            padding: EdgeInsets.only(top: compactSpacing ? 5 : 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entry.title,
+                  maxLines: titleMaxLines,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14, height: _gridLineHeight),
+                ),
+                SizedBox(height: compactSpacing ? 3 : 5),
+                Text(
+                  genres,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 9, height: _gridLineHeight, color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
             ),
-            SizedBox(height: compactSpacing ? 3 : 5),
-            Text(
-              genres,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: 9, height: _gridLineHeight, color: theme.colorScheme.onSurfaceVariant),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -808,49 +833,47 @@ class EntryGridCard extends StatelessWidget {
                     ],
                   ),
                 ),
+              if (showProgressCount)
+                PositionedDirectional(
+                  start: 0,
+                  end: 34,
+                  bottom: 0,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 4, 6),
+                    child: Text(
+                      _newGridProgressLabel(entry),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.15,
+                        fontWeight: FontWeight.w700,
+                        color: tokens.onImageScrim,
+                        shadows: const [
+                          Shadow(
+                            offset: Offset(0, 1),
+                            blurRadius: 3.5,
+                            color: Color(0xB3000000),
+                          ),
+                          Shadow(
+                            offset: Offset(0, 0.5),
+                            blurRadius: 1.5,
+                            color: Color(0x80000000),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+            interactiveExtra: [
               PositionedDirectional(
-                start: 0,
                 end: 0,
                 bottom: 0,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: showProgressCount
-                          ? Padding(
-                              padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 4, 6),
-                              child: Text(
-                                _newGridProgressLabel(entry),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  height: 1.15,
-                                  fontWeight: FontWeight.w700,
-                                  color: tokens.onImageScrim,
-                                  shadows: const [
-                                    Shadow(
-                                      offset: Offset(0, 1),
-                                      blurRadius: 3.5,
-                                      color: Color(0xB3000000),
-                                    ),
-                                    Shadow(
-                                      offset: Offset(0, 0.5),
-                                      blurRadius: 1.5,
-                                      color: Color(0x80000000),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                    GridEditButton(
-                      entry: entry,
-                      onEdit: onEdit,
-                      cornerRadius: gridCardNewRadius,
-                    ),
-                  ],
+                child: GridEditButton(
+                  entry: entry,
+                  onEdit: onEdit,
+                  cornerRadius: gridCardNewRadius,
                 ),
               ),
               if (myScore != null)
@@ -966,26 +989,24 @@ class EntryGridCard extends StatelessWidget {
         ),
         PositionedDirectional(
           start: 0,
+          end: 40,
+          bottom: 0,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(5, 0, 5, 8),
+            child: Text(
+              entry.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14, height: 1.2, color: tokens.onImageScrim),
+            ),
+          ),
+        ),
+      ],
+      interactiveExtra: [
+        PositionedDirectional(
           end: 0,
           bottom: 0,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(5, 0, 5, 8),
-                  child: Text(
-                    entry.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 14, height: 1.2, color: tokens.onImageScrim),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              GridEditButton(entry: entry, onEdit: onEdit),
-            ],
-          ),
+          child: GridEditButton(entry: entry, onEdit: onEdit),
         ),
         if (myScore != null)
           _myScoreCornerPill(

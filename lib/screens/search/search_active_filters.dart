@@ -28,6 +28,10 @@ class _ActiveFilters extends StatelessWidget {
       chips.add(_chip('− ${SearchCatalog.genreLabel(id, manga: manga)}', () => onRemoveGenre(id),
           background: scheme.errorContainer, foreground: scheme.onErrorContainer));
     }
+    for (final entry in _describeExcluded()) {
+      chips.add(_chip(entry.$2, () => onRemove(entry.$1),
+          background: scheme.errorContainer, foreground: scheme.onErrorContainer));
+    }
     for (final entry in _describe()) {
       chips.add(_chip(entry.$2, () => onRemove(entry.$1)));
     }
@@ -53,6 +57,31 @@ class _ActiveFilters extends StatelessWidget {
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       onDeleted: onDeleted,
     );
+  }
+
+  /// (keys to remove, text) for excluded non-genre negative filters.
+  List<(List<String>, String)> _describeExcluded() {
+    final manga = category == SearchCategory.manga;
+    String? option<T>(List<SelectOption<T>> options, T? value) => labelOf(options, value);
+    final f = filters;
+    final out = <(List<String>, String)>[];
+    void add(String key, List<String> labels) {
+      if (labels.isNotEmpty) out.add(([key], '− ${labels.join(', ')}'));
+    }
+
+    final typeOptions = manga ? SearchOptions.mangaTypes() : SearchOptions.animeTypes();
+    add(FilterKey.typesOut, [for (final v in f.typesOut) option(typeOptions, v) ?? v]);
+    final statusOptions = manga ? SearchOptions.mangaStatuses() : SearchOptions.animeStatuses();
+    add(FilterKey.statusesOut, [for (final v in f.statusesOut) option(statusOptions, v) ?? v]);
+    add(FilterKey.ratingsOut, [for (final v in f.ratingsOut) option(SearchOptions.ratings(), v) ?? v]);
+    add(FilterKey.lettersOut, f.lettersOut);
+    add(FilterKey.producersOut, [
+      for (final id in f.producersOut) SearchCatalog.producerName(id) ?? '#$id',
+    ]);
+    add(FilterKey.magazinesOut, [
+      for (final id in f.magazinesOut) SearchCatalog.magazineName(id) ?? '#$id',
+    ]);
+    return out;
   }
 
   /// (keys to remove, text) for every non-genre filter.

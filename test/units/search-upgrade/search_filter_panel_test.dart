@@ -112,6 +112,7 @@ void main() {
     await tester.tap(find.text(S.current.Upv2_Filter_Year));
     await tester.pumpAndSettle();
     expect(find.byType(RangeSlider), findsOneWidget);
+    expect(find.text('1940'), findsNothing);
     await tester.tap(find.text('2010s'));
     await tester.pumpAndSettle();
 
@@ -213,5 +214,34 @@ void main() {
     expect(branches, hasLength(4));
     expect(branches.every((b) => b.integer(FilterKey.producer) != null), isTrue);
     expect(branches.every((b) => b.text(FilterKey.status) != null), isTrue);
+  });
+
+  test('SearchFilters supports negative (excluded) tags for Format, Status, Rating, Letter, Studio',
+      () {
+    var f = SearchFilters.empty
+        .cycleType('tv')
+        .cycleType('ova')
+        .cycleType('ova')
+        .cycleStatus('upcoming')
+        .cycleStatus('upcoming')
+        .cycleRating('g')
+        .cycleRating('g')
+        .cycleLetter('Z')
+        .cycleLetter('Z')
+        .cycleProducer(11)
+        .cycleProducer(11);
+    expect(f.types, ['tv']);
+    expect(f.typesOut, ['ova']);
+    expect(f.statusesOut, ['upcoming']);
+    expect(f.ratingsOut, ['g']);
+    expect(f.lettersOut, ['Z']);
+    expect(f.producersOut, [11]);
+    expect(f.activeCount, 6);
+    expect(f.toApiMap().containsKey(FilterKey.typesOut), isFalse);
+    expect(f.toApiMap().containsKey(FilterKey.producersOut), isFalse);
+
+    // Third tap clears the excluded tag.
+    f = f.cycleType('ova');
+    expect(f.typesOut, isEmpty);
   });
 }

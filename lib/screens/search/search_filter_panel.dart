@@ -149,15 +149,19 @@ final class _SearchGenresView extends _SearchSheetView {
 
 final class _SearchPickerView<T> extends _SearchSheetView {
   final String filterKey;
+  final String? excludeKey;
   final String title;
   final List<SelectOption<T>> options;
   final bool multiSelect;
+  final String? hint;
 
   const _SearchPickerView({
     required this.filterKey,
+    this.excludeKey,
     required this.title,
     required this.options,
     this.multiSelect = false,
+    this.hint,
   });
 }
 
@@ -485,9 +489,16 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
             : null,
         child: Text(S.current.Srch_Clear),
       );
-    } else if (_view case _SearchPickerView(filterKey: final k)) {
+    } else if (_view case _SearchPickerView(filterKey: final k, excludeKey: final ex)) {
+      final hasAny = _filters.has(k) || (ex != null && _filters.has(ex));
       trailing = TextButton(
-        onPressed: _filters.has(k) ? () => setState(() => _filters = _filters.remove(k)) : null,
+        onPressed: hasAny
+            ? () => setState(() {
+                  var next = _filters.remove(k);
+                  if (ex != null) next = next.remove(ex);
+                  _filters = next;
+                })
+            : null,
         child: Text(S.current.Srch_Clear),
       );
     }
@@ -558,7 +569,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
         ? S.current.Upv2_Filter_Any
         : (labelOf(_orderOptions, orderKey) ?? orderKey);
 
-    final filterGroups = _buildCategoryFilterGroups(context);
+    final filterRows = _buildCategoryFilterRows(context);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
@@ -698,20 +709,8 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
               ],
             ),
           ),
-          for (final group in filterGroups) ...[
+          if (filterRows.isNotEmpty) ...[
             const SizedBox(height: 12),
-            if (group.label != null)
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 6),
-                child: Text(
-                  group.label!,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.2,
-                  ),
-                ),
-              ),
             DecoratedBox(
               decoration: BoxDecoration(
                 color: scheme.surfaceContainer,
@@ -722,9 +721,9 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (var i = 0; i < group.rows.length; i++) ...[
+                    for (var i = 0; i < filterRows.length; i++) ...[
                       if (i > 0) divider,
-                      group.rows[i],
+                      filterRows[i],
                     ],
                   ],
                 ),
@@ -736,40 +735,53 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
     );
   }
 
-  List<({String? label, List<Widget> rows})> _buildCategoryFilterGroups(BuildContext context) {
+  List<Widget> _buildCategoryFilterRows(BuildContext context) {
     final f = _filters;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    String formatMultiSummary(List<String> labels) {
-      if (labels.isEmpty) return S.current.Upv2_Filter_Any;
-      return labels.length <= 2
-          ? labels.join(', ')
-          : '${labels[0]}, ${labels[1]} +${labels.length - 2}';
+    String formatMultiSummary(List<String> included, [List<String> excluded = const []]) {
+      final parts = [
+        ...included,
+        for (final label in excluded) '−$label',
+      ];
+      if (parts.isEmpty) return S.current.Upv2_Filter_Any;
+      return parts.length <= 2
+          ? parts.join(', ')
+          : '${parts[0]}, ${parts[1]} +${parts.length - 2}';
     }
 
     Widget chipRow<T>({
       required String keyName,
+      String? excludeKey,
       required String label,
       required IconData icon,
       required List<SelectOption<T>> options,
       bool multiSelect = false,
     }) {
       final isInt = options.isNotEmpty && options.first.value is int;
-      if (multiSelect) {
-        final selectedValues = isInt
+      if (multiSelect || excludeKey != null) {
+        final incValues = isInt
             ? f.intList(keyName).cast<T>()
             : f.textList(keyName).cast<T>();
-        final labels = [
-          for (final v in selectedValues) labelOf(options, v) ?? '$v',
+        final excValues = excludeKey == null
+            ? <T>[]
+            : (isInt
+                ? f.intList(excludeKey).cast<T>()
+                : f.textList(excludeKey).cast<T>());
+        final incLabels = [
+          for (final v in incValues) labelOf(options, v) ?? '$v',
+        ];
+        final excLabels = [
+          for (final v in excValues) labelOf(options, v) ?? '$v',
         ];
         return _buildExpandableRow(
           context,
           rowKey: keyName,
           icon: icon,
           label: label,
-          summary: formatMultiSummary(labels),
-          active: selectedValues.isNotEmpty,
+          summary: formatMultiSummary(incLabels, excLabels),
+          active: incValues.isNotEmpty || excValues.isNotEmpty,
           body: Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -777,12 +789,18 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
               for (final o in options)
                 FilterSheetPillChip(
                   label: o.label,
-                  included: selectedValues.contains(o.value),
-                  excluded: false,
+                  included: incValues.contains(o.value),
+                  excluded: excValues.contains(o.value),
                   onTap: () => setState(() {
-                    _filters = isInt
-                        ? _filters.toggleInt(keyName, o.value as int)
-                        : _filters.toggleText(keyName, o.value as String);
+                    if (excludeKey != null) {
+                      _filters = isInt
+                          ? _filters.cycleInt(keyName, excludeKey, o.value as int)
+                          : _filters.cycleText(keyName, excludeKey, o.value as String);
+                    } else {
+                      _filters = isInt
+                          ? _filters.toggleInt(keyName, o.value as int)
+                          : _filters.toggleText(keyName, o.value as String);
+                    }
                   }),
                 ),
             ],
@@ -822,27 +840,37 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
 
     Widget pickerRow<T>({
       required String keyName,
+      String? excludeKey,
       required String label,
       required IconData icon,
       required List<SelectOption<T>> options,
       String? labelOverride,
       bool multiSelect = false,
+      String? hint,
     }) {
       final isInt = options.isNotEmpty && options.first.value is int;
       final String summary;
       final bool active;
-      if (multiSelect) {
-        final selectedValues = isInt
+      if (multiSelect || excludeKey != null) {
+        final incValues = isInt
             ? f.intList(keyName).cast<T>()
             : f.textList(keyName).cast<T>();
-        active = selectedValues.isNotEmpty;
-        final labels = [
-          for (final v in selectedValues)
+        final excValues = excludeKey == null
+            ? <T>[]
+            : (isInt
+                ? f.intList(excludeKey).cast<T>()
+                : f.textList(excludeKey).cast<T>());
+        active = incValues.isNotEmpty || excValues.isNotEmpty;
+        final incLabels = [
+          for (final v in incValues)
             labelOf(options, v) ??
-                (selectedValues.length == 1 ? labelOverride : null) ??
+                (incValues.length == 1 ? labelOverride : null) ??
                 '$v',
         ];
-        summary = formatMultiSummary(labels);
+        final excLabels = [
+          for (final v in excValues) labelOf(options, v) ?? '$v',
+        ];
+        summary = formatMultiSummary(incLabels, excLabels);
       } else {
         final Object? raw = isInt ? f.integer(keyName) : f.text(keyName);
         final T? selected = raw as T?;
@@ -859,9 +887,11 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
         active: active,
         onTap: () => _openView(_SearchPickerView<T>(
           filterKey: keyName,
+          excludeKey: excludeKey,
           title: label,
           options: options,
-          multiSelect: multiSelect,
+          multiSelect: multiSelect || excludeKey != null,
+          hint: hint,
         )),
       );
     }
@@ -1027,23 +1057,19 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
       required IconData icon,
       required List<SelectOption<String>> options,
     }) {
-      final selected = f.types;
-      final String summary;
-      if (selected.isEmpty) {
-        summary = S.current.Upv2_Filter_Any;
-      } else {
-        final parts = [for (final v in selected) labelOf(options, v) ?? v];
-        summary = parts.length <= 2
-            ? parts.join(', ')
-            : '${parts[0]}, ${parts[1]} +${parts.length - 2}';
-      }
+      final inc = f.types;
+      final exc = f.typesOut;
+      final summary = formatMultiSummary(
+        [for (final v in inc) labelOf(options, v) ?? v],
+        [for (final v in exc) labelOf(options, v) ?? v],
+      );
       return _buildExpandableRow(
         context,
         rowKey: FilterKey.type,
         icon: icon,
         label: S.current.Upv2_Filter_Format,
         summary: summary,
-        active: selected.isNotEmpty,
+        active: inc.isNotEmpty || exc.isNotEmpty,
         body: Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -1051,9 +1077,9 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
             for (final o in options)
               FilterSheetPillChip(
                 label: o.label,
-                included: selected.contains(o.value),
-                excluded: false,
-                onTap: () => setState(() => _filters = _filters.toggleType(o.value)),
+                included: inc.contains(o.value),
+                excluded: exc.contains(o.value),
+                onTap: () => setState(() => _filters = _filters.cycleType(o.value)),
               ),
           ],
         ),
@@ -1074,19 +1100,21 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
 
     Widget letterGridRow() {
       final options = SearchOptions.letters();
-      final selected = f.letters;
+      final inc = f.letters;
+      final exc = f.lettersOut;
       const columns = 7;
       final rowCount = (options.length / columns).ceil();
-      final summary = formatMultiSummary([
-        for (final v in selected) labelOf(options, v) ?? v,
-      ]);
+      final summary = formatMultiSummary(
+        [for (final v in inc) labelOf(options, v) ?? v],
+        [for (final v in exc) labelOf(options, v) ?? v],
+      );
       return _buildExpandableRow(
         context,
         rowKey: FilterKey.letter,
         icon: Icons.sort_by_alpha_rounded,
         label: S.current.Srch_F_Letter,
         summary: summary,
-        active: selected.isNotEmpty,
+        active: inc.isNotEmpty || exc.isNotEmpty,
         body: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1103,16 +1131,27 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                           return const SizedBox(height: 36);
                         }
                         final o = options[idx];
-                        final isSelected = selected.contains(o.value);
+                        final isIncluded = inc.contains(o.value);
+                        final isExcluded = exc.contains(o.value);
+                        final Color bg;
+                        final Color fg;
+                        if (isExcluded) {
+                          bg = scheme.errorContainer;
+                          fg = scheme.onErrorContainer;
+                        } else if (isIncluded) {
+                          bg = scheme.onSurface;
+                          fg = scheme.surface;
+                        } else {
+                          bg = scheme.surfaceContainerHigh;
+                          fg = scheme.onSurface;
+                        }
                         return Material(
-                          color: isSelected
-                              ? scheme.onSurface
-                              : scheme.surfaceContainerHigh,
+                          color: bg,
                           shape: const StadiumBorder(),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
                             onTap: () => setState(() {
-                              _filters = _filters.toggleLetter(o.value);
+                              _filters = _filters.cycleLetter(o.value);
                             }),
                             child: SizedBox(
                               height: 36,
@@ -1120,10 +1159,13 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                                 child: Text(
                                   o.label,
                                   style: theme.textTheme.labelMedium?.copyWith(
-                                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                                    color: isSelected
-                                        ? scheme.surface
-                                        : scheme.onSurface,
+                                    fontWeight: isIncluded || isExcluded
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: fg,
+                                    decoration: isExcluded
+                                        ? TextDecoration.lineThrough
+                                        : null,
                                   ),
                                 ),
                               ),
@@ -1141,120 +1183,98 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
       );
     }
 
+    // Match My List filters sheet's exact order and single-container layout:
+    // Genres → Format → Status → Year → Score → Studio/Magazine → (Age rating) → Starts with.
     switch (_category) {
       case SearchCategory.anime:
         return [
-          (
-            label: S.current.Srch_F_Genres,
-            rows: [
-              genresRow(),
-              formatRow(
-                icon: Icons.tv_rounded,
-                options: SearchOptions.animeTypes(),
-              ),
-              pickerRow<int>(
-                keyName: FilterKey.producer,
-                label: S.current.Srch_F_Studio,
-                icon: Icons.movie_creation_outlined,
-                options: _producerOptions,
-                labelOverride: f.text(FilterKey.producerLabel),
-                multiSelect: true,
-              ),
-            ],
+          genresRow(),
+          formatRow(
+            icon: Icons.tv_rounded,
+            options: SearchOptions.animeTypes(),
           ),
-          (
-            label: '${S.current.Upv2_Filter_Status} & ${S.current.Upv2_Filter_Score}',
-            rows: [
-              chipRow<String>(
-                keyName: FilterKey.status,
-                label: S.current.Upv2_Filter_Status,
-                icon: Icons.sensors_rounded,
-                options: SearchOptions.animeStatuses(),
-                multiSelect: true,
-              ),
-              yearRow(),
-              scoreRow(),
-              chipRow<String>(
-                keyName: FilterKey.rating,
-                label: S.current.Ltf_Facet_Rating,
-                icon: Icons.verified_user_outlined,
-                options: SearchOptions.ratings(),
-                multiSelect: true,
-              ),
-            ],
+          chipRow<String>(
+            keyName: FilterKey.status,
+            excludeKey: FilterKey.statusesOut,
+            label: S.current.Upv2_Filter_Status,
+            icon: Icons.sensors_rounded,
+            options: SearchOptions.animeStatuses(),
+            multiSelect: true,
           ),
-          (
-            label: null,
-            rows: [letterGridRow()],
+          yearRow(),
+          scoreRow(),
+          pickerRow<int>(
+            keyName: FilterKey.producer,
+            excludeKey: FilterKey.producersOut,
+            label: S.current.Srch_F_Studio,
+            icon: Icons.movie_creation_outlined,
+            options: _producerOptions,
+            labelOverride: f.text(FilterKey.producerLabel),
+            multiSelect: true,
+            hint: S.current.Upv2_Filter_Genres_Hint,
           ),
+          chipRow<String>(
+            keyName: FilterKey.rating,
+            excludeKey: FilterKey.ratingsOut,
+            label: S.current.Ltf_Facet_Rating,
+            icon: Icons.verified_user_outlined,
+            options: SearchOptions.ratings(),
+            multiSelect: true,
+          ),
+          letterGridRow(),
         ];
       case SearchCategory.manga:
         return [
-          (
-            label: S.current.Srch_F_Genres,
-            rows: [
-              genresRow(),
-              formatRow(
-                icon: Icons.menu_book_outlined,
-                options: SearchOptions.mangaTypes(),
-              ),
-              pickerRow<int>(
-                keyName: FilterKey.magazine,
-                label: S.current.Srch_F_Magazine,
-                icon: Icons.auto_stories_outlined,
-                options: _magazineOptions,
-                labelOverride: f.text(FilterKey.magazineLabel),
-                multiSelect: true,
-              ),
-            ],
+          genresRow(),
+          formatRow(
+            icon: Icons.menu_book_outlined,
+            options: SearchOptions.mangaTypes(),
           ),
-          (
-            label: '${S.current.Upv2_Filter_Status} & ${S.current.Upv2_Filter_Score}',
-            rows: [
-              chipRow<String>(
-                keyName: FilterKey.status,
-                label: S.current.Upv2_Filter_Status,
-                icon: Icons.sensors_rounded,
-                options: SearchOptions.mangaStatuses(),
-                multiSelect: true,
-              ),
-              yearRow(),
-              scoreRow(),
-            ],
+          chipRow<String>(
+            keyName: FilterKey.status,
+            excludeKey: FilterKey.statusesOut,
+            label: S.current.Upv2_Filter_Status,
+            icon: Icons.sensors_rounded,
+            options: SearchOptions.mangaStatuses(),
+            multiSelect: true,
           ),
-          (
-            label: null,
-            rows: [letterGridRow()],
+          yearRow(),
+          scoreRow(),
+          pickerRow<int>(
+            keyName: FilterKey.magazine,
+            excludeKey: FilterKey.magazinesOut,
+            label: S.current.Srch_F_Magazine,
+            icon: Icons.auto_stories_outlined,
+            options: _magazineOptions,
+            labelOverride: f.text(FilterKey.magazineLabel),
+            multiSelect: true,
+            hint: S.current.Upv2_Filter_Genres_Hint,
           ),
+          letterGridRow(),
         ];
       case SearchCategory.forum:
         return [
-          (
-            label: null,
-            rows: [
-              pickerRow<int>(
-                keyName: FilterKey.boardId,
-                label: S.current.Srch_F_Board,
-                icon: Icons.forum_outlined,
-                options: SearchOptions.boards(),
-              ),
-              pickerRow<int>(
-                keyName: FilterKey.subboardId,
-                label: S.current.Srch_F_SubBoard,
-                icon: Icons.subdirectory_arrow_right_rounded,
-                options: SearchOptions.subBoards(),
-              ),
-              textRow(
-                keyName: FilterKey.topicUser,
-                label: S.current.Srch_F_TopicUser,
-                icon: Icons.person_outline_rounded,
-              ),
-              textRow(
-                keyName: FilterKey.user,
-                label: S.current.Srch_F_Username,
-                icon: Icons.alternate_email_rounded,
-              ),
-            ],
+          pickerRow<int>(
+            keyName: FilterKey.boardId,
+            label: S.current.Srch_F_Board,
+            icon: Icons.forum_outlined,
+            options: SearchOptions.boards(),
+          ),
+          pickerRow<int>(
+            keyName: FilterKey.subboardId,
+            label: S.current.Srch_F_SubBoard,
+            icon: Icons.subdirectory_arrow_right_rounded,
+            options: SearchOptions.subBoards(),
+          ),
+          textRow(
+            keyName: FilterKey.topicUser,
+            label: S.current.Srch_F_TopicUser,
+            icon: Icons.person_outline_rounded,
+          ),
+          textRow(
+            keyName: FilterKey.user,
+            label: S.current.Srch_F_Username,
+            icon: Icons.alternate_email_rounded,
           ),
         ];
       case SearchCategory.user:
@@ -1265,88 +1285,68 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
         final rawGender = f.integer(FilterKey.gender);
         final selectedGender = (rawGender == null || rawGender == 0) ? null : rawGender;
         return [
-          (
-            label: null,
-            rows: [
-              textRow(
-                keyName: FilterKey.location,
-                label: S.current.Srch_F_Location,
-                icon: Icons.location_on_outlined,
-                hint: S.current.Srch_F_Location_Hint,
-              ),
-              ageRow(),
-              _buildExpandableRow(
-                context,
-                rowKey: FilterKey.gender,
-                icon: Icons.wc_rounded,
-                label: S.current.Srch_F_Gender,
-                summary: selectedGender == null
-                    ? S.current.Upv2_Filter_Any
-                    : (labelOf(genderOptions, selectedGender) ?? '$selectedGender'),
-                active: selectedGender != null,
-                body: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final o in genderOptions)
-                      FilterSheetPillChip(
-                        label: o.label,
-                        included: selectedGender == o.value,
-                        excluded: false,
-                        onTap: () => setState(() {
-                          _filters = selectedGender == o.value
-                              ? _filters.remove(FilterKey.gender)
-                              : _filters.set(FilterKey.gender, o.value);
-                        }),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+          textRow(
+            keyName: FilterKey.location,
+            label: S.current.Srch_F_Location,
+            icon: Icons.location_on_outlined,
+            hint: S.current.Srch_F_Location_Hint,
+          ),
+          ageRow(),
+          _buildExpandableRow(
+            context,
+            rowKey: FilterKey.gender,
+            icon: Icons.wc_rounded,
+            label: S.current.Srch_F_Gender,
+            summary: selectedGender == null
+                ? S.current.Upv2_Filter_Any
+                : (labelOf(genderOptions, selectedGender) ?? '$selectedGender'),
+            active: selectedGender != null,
+            body: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final o in genderOptions)
+                  FilterSheetPillChip(
+                    label: o.label,
+                    included: selectedGender == o.value,
+                    excluded: false,
+                    onTap: () => setState(() {
+                      _filters = selectedGender == o.value
+                          ? _filters.remove(FilterKey.gender)
+                          : _filters.set(FilterKey.gender, o.value);
+                    }),
+                  ),
+              ],
+            ),
           ),
         ];
       case SearchCategory.featured:
         return [
-          (
-            label: null,
-            rows: [
-              pickerRow<String>(
-                keyName: FilterKey.tag,
-                label: S.current.Srch_F_Tag,
-                icon: Icons.label_outline_rounded,
-                options: SearchOptions.featuredTags(),
-                labelOverride: _tagLabel(f),
-              ),
-            ],
+          pickerRow<String>(
+            keyName: FilterKey.tag,
+            label: S.current.Srch_F_Tag,
+            icon: Icons.label_outline_rounded,
+            options: SearchOptions.featuredTags(),
+            labelOverride: _tagLabel(f),
           ),
         ];
       case SearchCategory.news:
         return [
-          (
-            label: null,
-            rows: [
-              pickerRow<String>(
-                keyName: FilterKey.tag,
-                label: S.current.Srch_F_Tag,
-                icon: Icons.label_outline_rounded,
-                options: SearchOptions.newsTags(),
-                labelOverride: _tagLabel(f),
-              ),
-            ],
+          pickerRow<String>(
+            keyName: FilterKey.tag,
+            label: S.current.Srch_F_Tag,
+            icon: Icons.label_outline_rounded,
+            options: SearchOptions.newsTags(),
+            labelOverride: _tagLabel(f),
           ),
         ];
       case SearchCategory.interestStack:
         return [
-          (
-            label: null,
-            rows: [
-              chipRow<String>(
-                keyName: FilterKey.stackType,
-                label: S.current.Srch_F_StackType,
-                icon: Icons.layers_outlined,
-                options: SearchOptions.stackTypes(),
-              ),
-            ],
+          chipRow<String>(
+            keyName: FilterKey.stackType,
+            label: S.current.Srch_F_StackType,
+            icon: Icons.layers_outlined,
+            options: SearchOptions.stackTypes(),
           ),
         ];
       default:
@@ -1823,15 +1823,21 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
   }
 
   Widget _buildPickerBody<T>(BuildContext context, _SearchPickerView<T> picker) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final folded = foldForSearch(_pickerQuery);
     final showSearch = picker.options.length > 18;
     final isInt = picker.options.isNotEmpty && picker.options.first.value is int;
-    final List<T> selectedList = picker.multiSelect
+    final List<T> incList = picker.multiSelect
         ? (isInt
             ? _filters.intList(picker.filterKey).cast<T>()
             : _filters.textList(picker.filterKey).cast<T>())
         : const [];
+    final List<T> excList = picker.excludeKey == null
+        ? const []
+        : (isInt
+            ? _filters.intList(picker.excludeKey!).cast<T>()
+            : _filters.textList(picker.excludeKey!).cast<T>());
     final Object? raw = !picker.multiSelect
         ? (isInt ? _filters.integer(picker.filterKey) : _filters.text(picker.filterKey))
         : null;
@@ -1848,6 +1854,35 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (picker.hint != null) ...[
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline_rounded,
+                        size: 18, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        picker.hint!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
           if (showSearch) ...[
             TextField(
               controller: _pickerSearch,
@@ -1883,12 +1918,16 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                 FilterSheetPillChip(
                   label: o.label,
                   included: picker.multiSelect
-                      ? selectedList.contains(o.value)
+                      ? incList.contains(o.value)
                       : selected == o.value,
-                  excluded: false,
+                  excluded: excList.contains(o.value),
                   showPressHighlight: false,
                   onTap: () => setState(() {
-                    if (picker.multiSelect) {
+                    if (picker.excludeKey != null) {
+                      _filters = isInt
+                          ? _filters.cycleInt(picker.filterKey, picker.excludeKey!, o.value as int)
+                          : _filters.cycleText(picker.filterKey, picker.excludeKey!, o.value as String);
+                    } else if (picker.multiSelect) {
                       _filters = isInt
                           ? _filters.toggleInt(picker.filterKey, o.value as int)
                           : _filters.toggleText(picker.filterKey, o.value as String);
