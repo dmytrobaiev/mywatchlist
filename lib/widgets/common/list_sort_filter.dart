@@ -2025,12 +2025,16 @@ class FilterSheetPillChip extends StatelessWidget {
                   Icon(Icons.remove_rounded, size: 15, color: fg),
                   const SizedBox(width: 4),
                 ],
-                Text(
-                  label,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: fg,
-                    fontWeight: included || excluded ? FontWeight.w500 : FontWeight.w400,
-                    decoration: excluded ? TextDecoration.lineThrough : null,
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: fg,
+                      fontWeight: included || excluded ? FontWeight.w500 : FontWeight.w400,
+                      decoration: excluded ? TextDecoration.lineThrough : null,
+                    ),
                   ),
                 ),
               ],

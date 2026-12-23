@@ -156,38 +156,27 @@ void main() {
       (tester) async {
     await _pump(tester, category: SearchCategory.anime);
 
+    Future<void> tapVisible(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
     // Status multi-select
-    await tester.tap(find.text(S.current.Upv2_Filter_Status));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(S.current.Srch_Status_Airing));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(S.current.Srch_Status_Upcoming));
-    await tester.pumpAndSettle();
+    await tapVisible(find.text(S.current.Upv2_Filter_Status));
+    await tapVisible(find.text(S.current.Srch_Status_Airing));
+    await tapVisible(find.text(S.current.Srch_Status_Upcoming));
 
     // Age rating multi-select
-    final ratingRow = find.text(S.current.Ltf_Facet_Rating);
-    await tester.ensureVisible(ratingRow);
-    await tester.pumpAndSettle();
-    await tester.tap(ratingRow);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(S.current.Srch_Rated_G));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(S.current.Srch_Rated_Pg13));
-    await tester.pumpAndSettle();
+    await tapVisible(find.text(S.current.Ltf_Facet_Rating));
+    await tapVisible(find.text(S.current.Srch_Rated_G));
+    await tapVisible(find.text(S.current.Srch_Rated_Pg13));
 
     // Starts with multi-select + unified FilterSheetPillChip monochrome selected color
-    final letterRow = find.text(S.current.Srch_F_Letter);
-    await tester.ensureVisible(letterRow);
-    await tester.pumpAndSettle();
-    await tester.tap(letterRow);
-    await tester.pumpAndSettle();
-    final letterA = find.text('A');
-    await tester.ensureVisible(letterA);
-    await tester.pumpAndSettle();
-    await tester.tap(letterA);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('B'));
-    await tester.pumpAndSettle();
+    await tapVisible(find.text(S.current.Srch_F_Letter));
+    await tapVisible(find.text('A'));
+    await tapVisible(find.text('B'));
 
     final aMaterial = tester.widget<Material>(
       find.ancestor(of: find.text('A'), matching: find.byType(Material)).first,
@@ -197,17 +186,11 @@ void main() {
     expect(aMaterial.shape, const StadiumBorder());
 
     // Studio multi-select via sub-view
-    final studioRow = find.text(S.current.Srch_F_Studio);
-    await tester.ensureVisible(studioRow);
-    await tester.pumpAndSettle();
-    await tester.tap(studioRow);
-    await tester.pumpAndSettle();
+    await tapVisible(find.text(S.current.Srch_F_Studio));
     final studio1 = SearchCatalog.producers[0];
     final studio2 = SearchCatalog.producers[1];
-    await tester.tap(find.text(studio1.value));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(studio2.value));
-    await tester.pumpAndSettle();
+    await tapVisible(find.text(studio1.value));
+    await tapVisible(find.text(studio2.value));
     await tester.tap(find.byIcon(Icons.chevron_left_rounded));
     await tester.pumpAndSettle();
 
