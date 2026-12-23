@@ -1163,11 +1163,17 @@ void main() {
           ),
         )));
 
-        // Exactly one card-level InkWell (no separate poster and metadata InkWells).
-        expect(find.byType(InkWell), findsOneWidget);
-        // Tapping the metadata text opens the entry through that single InkWell.
+        // Exactly one active card-level InkWell (GridCardBar/GridEditButton sit
+        // separately with onEdit == null) and its rect spans the entire card.
+        final activeInkWells = find.byWidgetPredicate(
+          (w) => w is InkWell && w.onTap != null,
+        );
+        expect(activeInkWells, findsOneWidget);
+        expect(tester.getRect(activeInkWells), tester.getRect(find.byType(EntryGridCard)));
+        // Tapping both the poster and metadata opens the entry via that single InkWell.
+        await tester.tapAt(tester.getTopLeft(find.byType(EntryGridCard)) + const Offset(40, 40));
         await tester.tap(find.text('Frieren'));
-        expect(opened, 1);
+        expect(opened, 2);
       }
     });
   });
