@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:mywatchlist/constants/constants.dart' show gotoPage;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/episode_cards.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
+import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart';
+import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/services/api/meta/meta_api.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/draggable_reading_sheet.dart';
@@ -401,6 +406,22 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
     return ep.airedText;
   }
 
+  int? _resolveTopicId(EpisodeEntry ep, AnimeEpisode? tenrai) {
+    if (ep.topicId != null) return ep.topicId;
+    final url = tenrai?.forumUrl;
+    if (url == null || url.isEmpty) return null;
+    final match = RegExp(r'topicid=(\d+)').firstMatch(url);
+    return match == null ? null : int.tryParse(match.group(1)!);
+  }
+
+  bool _hideForums(BuildContext context) {
+    try {
+      return context.select((PreferencesBloc b) => b.state.content.hideForums);
+    } on ProviderNotFoundException {
+      return Preferences.content.hideForums;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
@@ -408,6 +429,7 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
     final scheme = theme.colorScheme;
     final colors = AppColors.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final hideForums = _hideForums(context);
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     final ep = _current;
     final canPrev = _index > 0;
@@ -557,6 +579,7 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
                     final score = tenrai?.score ?? ep.score;
                     final isFiller = (tenrai?.filler ?? false) || ep.filler;
                     final isRecap = (tenrai?.recap ?? false) || ep.recap;
+                    final topicId = _resolveTopicId(ep, tenrai);
 
                     final metaTextStyle = theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
@@ -698,6 +721,68 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
                                         ),
                                       ),
                               ),
+                              if (!hideForums && topicId != null) ...[
+                                const SizedBox(height: 18),
+                                Material(
+                                  color: pillColor,
+                                  elevation: isDark ? 0 : 1.5,
+                                  shadowColor: Colors.black26,
+                                  shape: StadiumBorder(
+                                    side: isDark
+                                        ? BorderSide(
+                                            color: scheme.outlineVariant.withValues(alpha: 0.3),
+                                          )
+                                        : BorderSide.none,
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    onTap: () {
+                                      Navigator.pop(context);
+                                      gotoPage(
+                                        context: context,
+                                        newPage: ForumPostsScreen(
+                                          topic: ForumTopicsData(
+                                            id: topicId,
+                                            title: mainTitle,
+                                            numberOfPosts: ep.replies,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 11,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.forum_outlined,
+                                            size: 18,
+                                            color: scheme.onSurface,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            s.Ep_Discussion,
+                                            style: theme.textTheme.labelLarge?.copyWith(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
+                                              color: scheme.onSurface,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Icon(
+                                            Icons.chevron_right_rounded,
+                                            size: 18,
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),

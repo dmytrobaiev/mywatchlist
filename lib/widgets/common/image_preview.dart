@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/constants/constants.dart';
@@ -245,11 +246,32 @@ class _ImagePreviewViewer extends StatefulWidget {
   State<_ImagePreviewViewer> createState() => _ImagePreviewViewerState();
 }
 
-class _ImagePreviewViewerState extends State<_ImagePreviewViewer> {
+enum _DragAxis { none, horizontal, vertical }
+
+class _ImagePreviewViewerState extends State<_ImagePreviewViewer>
+    with SingleTickerProviderStateMixin {
   late final PageController _pageController;
   late int _index;
   bool _showChrome = true;
   final Set<int> _activePointers = <int>{};
+  bool _currentPageZoomed = false;
+
+  int? _dragPointer;
+  Offset? _dragStartPos;
+  VelocityTracker? _velocityTracker;
+  _DragAxis _dragAxis = _DragAxis.none;
+  double _dragOffsetY = 0.0;
+  double _dragDismissOpacity = 1.0;
+  bool _draggingVertically = false;
+  bool _dismissingByDrag = false;
+
+  late final AnimationController _dragAnimController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  )..addListener(_onDragAnimTick);
+  double _animStartY = 0.0;
+  double _animEndY = 0.0;
+  bool _animFadeOut = false;
 
   bool get _multiTouch => _activePointers.length >= 2;
 
@@ -262,8 +284,141 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer> {
 
   @override
   void dispose() {
+    _dragAnimController.dispose();
     _pageController.dispose();
     super.dispose();
+  }
+
+  void _onDragAnimTick() {
+    final t = Curves.easeOutCubic.transform(_dragAnimController.value);
+    setState(() {
+      _dragOffsetY = _animStartY + (_animEndY - _animStartY) * t;
+      if (_animFadeOut) {
+        _dragDismissOpacity = (1.0 - t).clamp(0.0, 1.0);
+      }
+    });
+  }
+
+  void _snapBackVerticalDrag() {
+    if (_dragOffsetY.abs() < 0.5) {
+      setState(() {
+        _dragOffsetY = 0.0;
+        _draggingVertically = false;
+      });
+      return;
+    }
+    _animStartY = _dragOffsetY;
+    _animEndY = 0.0;
+    _animFadeOut = false;
+    _dragAnimController.duration = const Duration(milliseconds: 200);
+    _dragAnimController.forward(from: 0.0).whenComplete(() {
+      if (mounted) {
+        setState(() {
+          _dragOffsetY = 0.0;
+          _draggingVertically = false;
+        });
+      }
+    });
+  }
+
+  void _dismissWithDrag(double velocityY) {
+    final screenH = MediaQuery.sizeOf(context).height;
+    final dir = _dragOffsetY != 0.0
+        ? _dragOffsetY.sign
+        : (velocityY != 0.0 ? velocityY.sign : 1.0);
+    setState(() {
+      _dismissingByDrag = true;
+      _draggingVertically = false;
+    });
+    _animStartY = _dragOffsetY;
+    _animEndY = _dragOffsetY + dir * (screenH * 0.35);
+    _animFadeOut = true;
+    _dragAnimController.duration = const Duration(milliseconds: 150);
+    _dragAnimController.forward(from: 0.0).whenComplete(() {
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    });
+  }
+
+  void _onPointerDown(PointerDownEvent e) {
+    final beforeMulti = _multiTouch;
+    _activePointers.add(e.pointer);
+    if (_activePointers.length == 1 && !_dismissingByDrag) {
+      if (_dragAnimController.isAnimating) {
+        _dragAnimController.stop();
+      }
+      _dragPointer = e.pointer;
+      _dragStartPos = e.position;
+      _dragAxis = _DragAxis.none;
+      _velocityTracker = VelocityTracker.withKind(e.kind)
+        ..addPosition(e.timeStamp, e.position);
+    } else if (_multiTouch) {
+      _dragPointer = null;
+      _dragStartPos = null;
+      _velocityTracker = null;
+      _dragAxis = _DragAxis.none;
+      if (_draggingVertically || _dragOffsetY != 0.0) {
+        _snapBackVerticalDrag();
+      }
+    }
+    if (_multiTouch != beforeMulti) setState(() {});
+  }
+
+  void _onPointerMove(PointerMoveEvent e) {
+    if (_dismissingByDrag ||
+        _currentPageZoomed ||
+        _multiTouch ||
+        e.pointer != _dragPointer ||
+        _dragStartPos == null) {
+      return;
+    }
+    _velocityTracker?.addPosition(e.timeStamp, e.position);
+    if (_dragAxis == _DragAxis.none) {
+      final dx = (e.position.dx - _dragStartPos!.dx).abs();
+      final dy = (e.position.dy - _dragStartPos!.dy).abs();
+      if (dx > 10 && dx >= dy) {
+        _dragAxis = _DragAxis.horizontal;
+      } else if (dy > 10 && dy > dx * 1.15) {
+        _dragAxis = _DragAxis.vertical;
+        setState(() {
+          _draggingVertically = true;
+          _dragOffsetY = e.position.dy - _dragStartPos!.dy;
+        });
+      }
+    } else if (_dragAxis == _DragAxis.vertical) {
+      setState(() {
+        _dragOffsetY += e.delta.dy;
+      });
+    }
+  }
+
+  void _onPointerEnd(PointerEvent e, {bool cancelled = false}) {
+    final beforeMulti = _multiTouch;
+    _activePointers.remove(e.pointer);
+    if (e.pointer == _dragPointer) {
+      final vy = cancelled
+          ? 0.0
+          : (_velocityTracker?.getVelocity().pixelsPerSecond.dy ?? 0.0);
+      _dragPointer = null;
+      _dragStartPos = null;
+      _velocityTracker = null;
+      if (_dragAxis == _DragAxis.vertical && !_dismissingByDrag) {
+        _dragAxis = _DragAxis.none;
+        final alignedFling =
+            vy.abs() >= 650.0 && (_dragOffsetY == 0.0 || vy.sign == _dragOffsetY.sign);
+        final shouldDismiss = !cancelled &&
+            (_dragOffsetY.abs() >= 110.0 || alignedFling || vy.abs() >= 1000.0);
+        if (shouldDismiss) {
+          _dismissWithDrag(vy);
+        } else {
+          _snapBackVerticalDrag();
+        }
+      } else {
+        _dragAxis = _DragAxis.none;
+      }
+    }
+    if (_multiTouch != beforeMulti) setState(() {});
   }
 
   void _onPageChanged(int next) {
@@ -271,6 +426,16 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer> {
       setState(() {
         _index = next;
       });
+    }
+  }
+
+  void _onZoomChanged(int pageIndex, bool zoomed) {
+    if (pageIndex != _index) return;
+    if (_currentPageZoomed != zoomed) {
+      _currentPageZoomed = zoomed;
+      if (zoomed && (_draggingVertically || _dragOffsetY != 0.0)) {
+        _snapBackVerticalDrag();
+      }
     }
   }
 
@@ -314,54 +479,59 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer> {
     final urls = widget.urlList;
     final currentUrl = urls[_index.clamp(0, urls.length - 1)];
     final canAct = widget.showButtons && _isHttpUrl(currentUrl);
+    final screenH = MediaQuery.sizeOf(context).height;
+    final dragProgress =
+        screenH > 0 ? (_dragOffsetY.abs() / (screenH * 0.45)).clamp(0.0, 1.0) : 0.0;
+    final bgAlpha = ((1.0 - dragProgress * 0.85) * _dragDismissOpacity).clamp(0.0, 1.0);
+    final chromeVisible = _showChrome && !_draggingVertically && !_dismissingByDrag;
 
     return Material(
-      color: Colors.black,
+      color: Colors.black.withValues(alpha: bgAlpha),
       child: Stack(
         fit: StackFit.expand,
         children: [
           Listener(
-            onPointerDown: (e) {
-              final before = _multiTouch;
-              _activePointers.add(e.pointer);
-              if (_multiTouch != before) setState(() {});
-            },
-            onPointerUp: (e) {
-              final before = _multiTouch;
-              _activePointers.remove(e.pointer);
-              if (_multiTouch != before) setState(() {});
-            },
-            onPointerCancel: (e) {
-              final before = _multiTouch;
-              _activePointers.remove(e.pointer);
-              if (_multiTouch != before) setState(() {});
-            },
-            child: PhotoViewGestureDetectorScope(
-              axis: Axis.horizontal,
-              child: PageView.builder(
-                controller: _pageController,
-                physics: urls.length > 1 && !_multiTouch
-                    ? const BouncingScrollPhysics()
-                    : const NeverScrollableScrollPhysics(),
-                onPageChanged: _onPageChanged,
-                itemCount: urls.length,
-                itemBuilder: (context, i) {
-                  final url = urls[i];
-                  final tag = widget.heroTags != null && i < widget.heroTags!.length
-                      ? widget.heroTags![i]
-                      : null;
-                  final placeholder = widget.placeholderProviders != null &&
-                          i < widget.placeholderProviders!.length
-                      ? widget.placeholderProviders![i]
-                      : null;
-                  return _ZoomablePreviewPage(
-                    url: url,
-                    heroTag: tag,
-                    placeholderProvider: placeholder,
-                    isCurrent: i == _index,
-                    onTap: _toggleChrome,
-                  );
-                },
+            onPointerDown: _onPointerDown,
+            onPointerMove: _onPointerMove,
+            onPointerUp: _onPointerEnd,
+            onPointerCancel: (e) => _onPointerEnd(e, cancelled: true),
+            child: Transform.translate(
+              offset: Offset(0, _dragOffsetY),
+              child: Opacity(
+                opacity: _dragDismissOpacity,
+                child: PhotoViewGestureDetectorScope(
+                  axis: Axis.horizontal,
+                  child: PageView.builder(
+                    controller: _pageController,
+                    physics: urls.length > 1 && !_multiTouch && !_draggingVertically
+                        ? const BouncingScrollPhysics()
+                        : const NeverScrollableScrollPhysics(),
+                    onPageChanged: _onPageChanged,
+                    itemCount: urls.length,
+                    itemBuilder: (context, i) {
+                      final url = urls[i];
+                      final tag = !_dismissingByDrag &&
+                              widget.heroTags != null &&
+                              i < widget.heroTags!.length
+                          ? widget.heroTags![i]
+                          : null;
+                      final placeholder = widget.placeholderProviders != null &&
+                              i < widget.placeholderProviders!.length
+                          ? widget.placeholderProviders![i]
+                          : null;
+                      return _ZoomablePreviewPage(
+                        url: url,
+                        pageIndex: i,
+                        pageController: _pageController,
+                        heroTag: tag,
+                        placeholderProvider: placeholder,
+                        isCurrent: i == _index,
+                        onTap: _toggleChrome,
+                        onZoomChanged: (zoomed) => _onZoomChanged(i, zoomed),
+                      );
+                    },
+                  ),
+                ),
               ),
             ),
           ),
@@ -370,9 +540,9 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer> {
             left: 0,
             right: 0,
             child: IgnorePointer(
-              ignoring: !_showChrome,
+              ignoring: !chromeVisible,
               child: AnimatedOpacity(
-                opacity: _showChrome ? 1.0 : 0.0,
+                opacity: chromeVisible ? 1.0 : 0.0,
                 duration: const Duration(milliseconds: 180),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -611,17 +781,23 @@ Center _imageLoader(ImageChunkEvent? event) {
 ///   failures, then swaps to `PhotoView` after the route transition settles.
 class _ZoomablePreviewPage extends StatefulWidget {
   final String url;
+  final int pageIndex;
+  final PageController pageController;
   final Object? heroTag;
   final ImageProvider? placeholderProvider;
   final bool isCurrent;
   final VoidCallback onTap;
+  final ValueChanged<bool> onZoomChanged;
 
   const _ZoomablePreviewPage({
     required this.url,
+    required this.pageIndex,
+    required this.pageController,
     required this.heroTag,
     required this.placeholderProvider,
     required this.isCurrent,
     required this.onTap,
+    required this.onZoomChanged,
   });
 
   @override
@@ -634,6 +810,7 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
   final PhotoViewController _photoController = PhotoViewController();
   final PhotoViewScaleStateController _scaleStateController =
       PhotoViewScaleStateController();
+  StreamSubscription<PhotoViewControllerValue>? _controllerSub;
 
   ImageProvider? _fullProvider;
   ImageStream? _fullStream;
@@ -647,13 +824,43 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
   Size? _imageSize;
   Animation<double>? _routeAnimation;
 
+  bool get _isZoomedNow => (_photoController.scale ?? 1.0) > 1.02;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.pageController.addListener(_onPageScroll);
+    _controllerSub = _photoController.outputStateStream.listen((value) {
+      if (widget.isCurrent) {
+        widget.onZoomChanged((value.scale ?? 1.0) > 1.02);
+      }
+    });
+  }
+
+  void _onPageScroll() {
+    if (!widget.pageController.hasClients) return;
+    final page = widget.pageController.page;
+    if (page == null) return;
+    // Keep pinch-zoom intact while the page is still partially visible; only
+    // reset once it has scrolled completely out of sight.
+    if ((page - widget.pageIndex).abs() >= 0.999) {
+      if (_isZoomedNow ||
+          _scaleStateController.scaleState != PhotoViewScaleState.initial) {
+        _photoController.reset();
+        _scaleStateController.reset();
+      }
+    }
+  }
+
   @override
   void didUpdateWidget(_ZoomablePreviewPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.isCurrent && !widget.isCurrent) {
-      // Never memorize zoom across swipes.
-      _photoController.reset();
-      _scaleStateController.reset();
+    if (oldWidget.pageController != widget.pageController) {
+      oldWidget.pageController.removeListener(_onPageScroll);
+      widget.pageController.addListener(_onPageScroll);
+    }
+    if (!oldWidget.isCurrent && widget.isCurrent) {
+      widget.onZoomChanged(_isZoomedNow);
     }
   }
 
@@ -748,6 +955,8 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
 
   @override
   void dispose() {
+    widget.pageController.removeListener(_onPageScroll);
+    _controllerSub?.cancel();
     _photoController.dispose();
     _scaleStateController.dispose();
     _routeAnimation?.removeStatusListener(_onRouteStatus);

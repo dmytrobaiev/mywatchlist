@@ -59,13 +59,13 @@ void main() {
     final gesture = await tester.startGesture(start);
 
     // Pull down past the refresh threshold: content interactively shifts down
-    // and reveals the standard refresh icon.
+    // and reveals the progressive swipe-refresh glyph.
     await gesture.moveBy(const Offset(0, 180));
     await tester.pump();
     expect(lock.pullLocked, isTrue);
     expect(outerController.offset, 0.0);
     expect(tester.getCenter(find.text('Item 2')).dy, greaterThan(start.dy + 40));
-    expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+    expect(find.byKey(const ValueKey('playful-refresh-icon')), findsOneWidget);
 
     // Reverse drag upward to cancel the pull without lifting the finger.
     await gesture.moveBy(const Offset(0, -180));

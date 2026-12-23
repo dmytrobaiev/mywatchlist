@@ -58,6 +58,12 @@ abstract final class FilterKey {
   static const magazine = 'magazines';
   static const genresIn = 'genres_in';
   static const genresOut = 'genres_out';
+  static const typesOut = 'types_out';
+  static const statusesOut = 'statuses_out';
+  static const ratingsOut = 'ratings_out';
+  static const lettersOut = 'letters_out';
+  static const producersOut = 'producers_out';
+  static const magazinesOut = 'magazines_out';
   static const boardId = 'board_id';
   static const subboardId = 'subboard_id';
   static const topicUser = 'topic_user_name';
@@ -137,23 +143,86 @@ class SearchFilters {
     return set(key, List<int>.unmodifiable(next));
   }
 
+  /// Cycles [value] off → included → excluded → off across [includeKey] and
+  /// [excludeKey] (mirroring My List's negative-tag filter cycling).
+  SearchFilters cycleText(String includeKey, String excludeKey, String value) {
+    final inc = List<String>.of(textList(includeKey));
+    final exc = List<String>.of(textList(excludeKey));
+    final wasInc = inc.remove(value);
+    final wasExc = exc.remove(value);
+    if (!wasInc && !wasExc) {
+      inc.add(value);
+    } else if (wasInc) {
+      exc.add(value);
+    }
+    var next = inc.isEmpty
+        ? remove(includeKey)
+        : (inc.length == 1
+            ? set(includeKey, inc.first)
+            : set(includeKey, List<String>.unmodifiable(inc)));
+    next = exc.isEmpty
+        ? next.remove(excludeKey)
+        : next.set(excludeKey, List<String>.unmodifiable(exc));
+    return next;
+  }
+
+  /// Cycles integer [value] off → included → excluded → off across [includeKey]
+  /// and [excludeKey] (e.g. Studio / Magazine include & exclude).
+  SearchFilters cycleInt(String includeKey, String excludeKey, int value) {
+    final inc = List<int>.of(intList(includeKey));
+    final exc = List<int>.of(intList(excludeKey));
+    final wasInc = inc.remove(value);
+    final wasExc = exc.remove(value);
+    if (!wasInc && !wasExc) {
+      inc.add(value);
+    } else if (wasInc) {
+      exc.add(value);
+    }
+    var next = inc.isEmpty
+        ? remove(includeKey)
+        : (inc.length == 1
+            ? set(includeKey, inc.first)
+            : set(includeKey, List<int>.unmodifiable(inc)));
+    next = exc.isEmpty
+        ? next.remove(excludeKey)
+        : next.set(excludeKey, List<int>.unmodifiable(exc));
+    return next;
+  }
+
   List<String> get types => textList(FilterKey.type);
+  List<String> get typesOut => textList(FilterKey.typesOut);
   SearchFilters toggleType(String value) => toggleText(FilterKey.type, value);
+  SearchFilters cycleType(String value) => cycleText(FilterKey.type, FilterKey.typesOut, value);
 
   List<String> get statuses => textList(FilterKey.status);
+  List<String> get statusesOut => textList(FilterKey.statusesOut);
   SearchFilters toggleStatus(String value) => toggleText(FilterKey.status, value);
+  SearchFilters cycleStatus(String value) =>
+      cycleText(FilterKey.status, FilterKey.statusesOut, value);
 
   List<String> get ratings => textList(FilterKey.rating);
+  List<String> get ratingsOut => textList(FilterKey.ratingsOut);
   SearchFilters toggleRating(String value) => toggleText(FilterKey.rating, value);
+  SearchFilters cycleRating(String value) =>
+      cycleText(FilterKey.rating, FilterKey.ratingsOut, value);
 
   List<String> get letters => textList(FilterKey.letter);
+  List<String> get lettersOut => textList(FilterKey.lettersOut);
   SearchFilters toggleLetter(String value) => toggleText(FilterKey.letter, value);
+  SearchFilters cycleLetter(String value) =>
+      cycleText(FilterKey.letter, FilterKey.lettersOut, value);
 
   List<int> get producers => intList(FilterKey.producer);
+  List<int> get producersOut => intList(FilterKey.producersOut);
   SearchFilters toggleProducer(int value) => toggleInt(FilterKey.producer, value);
+  SearchFilters cycleProducer(int value) =>
+      cycleInt(FilterKey.producer, FilterKey.producersOut, value);
 
   List<int> get magazines => intList(FilterKey.magazine);
+  List<int> get magazinesOut => intList(FilterKey.magazinesOut);
   SearchFilters toggleMagazine(int value) => toggleInt(FilterKey.magazine, value);
+  SearchFilters cycleMagazine(int value) =>
+      cycleInt(FilterKey.magazine, FilterKey.magazinesOut, value);
 
   List<int> get genresIn => (_values[FilterKey.genresIn] as List<int>?) ?? const [];
   List<int> get genresOut => (_values[FilterKey.genresOut] as List<int>?) ?? const [];
@@ -223,6 +292,15 @@ class SearchFilters {
     FilterKey.magazine,
   };
 
+  static const Set<String> _clientOnlyExcludeKeys = {
+    FilterKey.typesOut,
+    FilterKey.statusesOut,
+    FilterKey.ratingsOut,
+    FilterKey.lettersOut,
+    FilterKey.producersOut,
+    FilterKey.magazinesOut,
+  };
+
   /// The API values by key, display labels left out (what MyAnimeList's search page route
   /// takes, see `MalSearchQuery`).
   Map<String, Object?> toApiMap() {
@@ -232,6 +310,7 @@ class SearchFilters {
             entry.key != FilterKey.magazineLabel &&
             entry.key != FilterKey.season &&
             entry.key != FilterKey.year &&
+            !_clientOnlyExcludeKeys.contains(entry.key) &&
             !(_singleValueApiKeys.contains(entry.key) && entry.value is List))
           entry.key: entry.value,
     };
@@ -379,17 +458,22 @@ class SearchFilters {
       case SearchCategory.anime:
         return {
           FilterKey.type,
+          FilterKey.typesOut,
           FilterKey.status,
+          FilterKey.statusesOut,
           FilterKey.rating,
+          FilterKey.ratingsOut,
           FilterKey.orderBy,
           FilterKey.sort,
           FilterKey.score,
           FilterKey.letter,
+          FilterKey.lettersOut,
           FilterKey.startDate,
           FilterKey.endDate,
           FilterKey.season,
           FilterKey.year,
           FilterKey.producer,
+          FilterKey.producersOut,
           FilterKey.producerLabel,
           FilterKey.genresIn,
           FilterKey.genresOut,
@@ -397,14 +481,18 @@ class SearchFilters {
       case SearchCategory.manga:
         return {
           FilterKey.type,
+          FilterKey.typesOut,
           FilterKey.status,
+          FilterKey.statusesOut,
           FilterKey.orderBy,
           FilterKey.sort,
           FilterKey.score,
           FilterKey.letter,
+          FilterKey.lettersOut,
           FilterKey.startDate,
           FilterKey.endDate,
           FilterKey.magazine,
+          FilterKey.magazinesOut,
           FilterKey.magazineLabel,
           FilterKey.genresIn,
           FilterKey.genresOut,

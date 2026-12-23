@@ -212,7 +212,7 @@ class _LockedRefreshIndicatorState extends State<LockedRefreshIndicator>
 
   late final AnimationController _spinController = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 850),
+    duration: const Duration(milliseconds: 1333),
   );
 
   late final AnimationController _armPopController = AnimationController(
@@ -388,8 +388,9 @@ class _LockedRefreshIndicatorState extends State<LockedRefreshIndicator>
   }
 }
 
-/// Circular elastic refresh badge with the standard refresh icon that winds up
-/// with pull distance, pops playfully when armed, and spins while refreshing.
+/// Circular elastic refresh badge with progressive arc-and-arrow drawing while
+/// pulling (matching Android Material SwipeRefreshLayout) transitioning into an
+/// indeterminate Material arc spinner while refreshing.
 class _PlayfulRefreshHeader extends StatelessWidget {
   const _PlayfulRefreshHeader({
     required this.progress,
@@ -413,57 +414,52 @@ class _PlayfulRefreshHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = accentColor ?? scheme.primary;
+    final fullColor = accentColor ?? scheme.onSurface;
+    final mutedColor = scheme.onSurfaceVariant;
     final bg = surfaceColor ??
-        (armed || refreshing ? scheme.primaryContainer : scheme.surfaceContainerHigh);
-    final iconColor = armed || refreshing ? primary : scheme.onSurfaceVariant;
+        (isDark ? scheme.surfaceContainerHigh : scheme.surfaceContainerLow);
     final clamped = progress.clamp(0.0, 1.0);
     final overPull = (progress - 1.0).clamp(0.0, 0.4);
-    final opacity = Curves.easeOut.transform((progress * 1.4).clamp(0.0, 1.0));
+    final badgeOpacity =
+        refreshing ? 1.0 : Curves.easeOut.transform((progress * 1.8).clamp(0.0, 1.0));
 
     return AnimatedBuilder(
       animation: Listenable.merge([spin, armPop]),
       builder: (context, _) {
         final pop = armPop.value == 0.0
             ? 0.0
-            : math.sin(armPop.value * math.pi) * 0.18;
-        final scaleX = (0.72 + 0.28 * clamped + overPull * 0.14) + pop;
-        final scaleY = (0.72 + 0.28 * clamped - overPull * 0.08) + pop;
-        final angle = refreshing
-            ? spin.value * 2 * math.pi
-            : (clamped * 0.85 + overPull * 0.55) * 2 * math.pi;
+            : math.sin(armPop.value * math.pi) * 0.14;
+        final scale = (refreshing ? 1.0 : (0.78 + 0.22 * clamped + overPull * 0.06)) + pop;
 
         return Center(
           child: Opacity(
-            opacity: opacity,
+            opacity: badgeOpacity,
             child: Transform.scale(
-              scaleX: scaleX,
-              scaleY: scaleY,
+              scale: scale,
               child: Container(
-                width: 40,
-                height: 40,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
                   color: bg,
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: (armed || refreshing ? primary : scheme.outlineVariant)
-                        .withValues(alpha: 0.35),
-                  ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.32 : 0.10),
+                      color: Colors.black.withValues(alpha: isDark ? 0.34 : 0.12),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
                   ],
                 ),
                 child: Center(
-                  child: Transform.rotate(
-                    angle: angle,
-                    child: Icon(
-                      Icons.refresh_rounded,
-                      size: 22,
-                      color: iconColor,
+                  child: CustomPaint(
+                    key: const ValueKey('playful-refresh-icon'),
+                    size: const Size.square(24),
+                    painter: _SwipeRefreshArrowPainter(
+                      progress: progress,
+                      refreshing: refreshing,
+                      spinValue: spin.value,
+                      fullColor: fullColor,
+                      mutedColor: mutedColor,
                     ),
                   ),
                 ),
@@ -474,4 +470,100 @@ class _PlayfulRefreshHeader extends StatelessWidget {
       },
     );
   }
+}
+
+class _SwipeRefreshArrowPainter extends CustomPainter {
+  const _SwipeRefreshArrowPainter({
+    required this.progress,
+    required this.refreshing,
+    required this.spinValue,
+    required this.fullColor,
+    required this.mutedColor,
+  });
+
+  final double progress;
+  final bool refreshing;
+  final double spinValue;
+  final Color fullColor;
+  final Color mutedColor;
+
+  static const double _strokeWidth = 2.6;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (math.min(size.width, size.height) - _strokeWidth * 2.4) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    if (refreshing) {
+      final head = const Interval(0.0, 0.5, curve: Curves.fastOutSlowIn)
+          .transform(spinValue);
+      final tail = const Interval(0.5, 1.0, curve: Curves.fastOutSlowIn)
+          .transform(spinValue);
+      final baseRotation = spinValue * 2 * math.pi;
+      final startAngle = baseRotation + tail * 1.5 * math.pi;
+      final sweepAngle =
+          math.max(0.16 * math.pi, (head - tail) * 1.5 * math.pi + 0.16 * math.pi);
+
+      final paint = Paint()
+        ..color = fullColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _strokeWidth
+        ..strokeCap = StrokeCap.butt;
+      canvas.drawArc(rect, startAngle, sweepAngle, false, paint);
+      return;
+    }
+
+    final clamped = progress.clamp(0.0, 1.0);
+    if (clamped <= 0.01) return;
+    final overPull = (progress - 1.0).clamp(0.0, 0.4);
+    final easedOut = Curves.easeOut.transform(clamped);
+    final easedIn = Curves.easeIn.transform(clamped);
+
+    final sweepAngle = (0.10 + 1.48 * easedOut) * math.pi;
+    final startAngle = (-0.12 + 0.48 * clamped + 0.55 * overPull) * math.pi;
+    final alpha = (0.28 + 0.72 * easedIn).clamp(0.0, 1.0);
+    final color = Color.lerp(mutedColor, fullColor, easedIn)!.withValues(alpha: alpha);
+
+    final arcPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _strokeWidth
+      ..strokeCap = StrokeCap.butt;
+    canvas.drawArc(rect, startAngle, sweepAngle, false, arcPaint);
+
+    // Draw the progressive triangular arrowhead at the leading clockwise tip.
+    final tipAngle = startAngle + sweepAngle;
+    final tip = Offset(
+      center.dx + radius * math.cos(tipAngle),
+      center.dy + radius * math.sin(tipAngle),
+    );
+    final arrowScale = 0.42 + 0.58 * easedOut;
+    final halfBase = _strokeWidth * 1.45 * arrowScale;
+    final tipLength = _strokeWidth * 1.65 * arrowScale;
+
+    canvas.save();
+    canvas.translate(tip.dx, tip.dy);
+    canvas.rotate(tipAngle + math.pi / 2);
+    final arrowPath = Path()
+      ..moveTo(-tipLength * 0.15, -halfBase)
+      ..lineTo(tipLength * 0.85, 0)
+      ..lineTo(-tipLength * 0.15, halfBase)
+      ..close();
+    canvas.drawPath(
+      arrowPath,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.fill,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SwipeRefreshArrowPainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.refreshing != refreshing ||
+      oldDelegate.spinValue != spinValue ||
+      oldDelegate.fullColor != fullColor ||
+      oldDelegate.mutedColor != mutedColor;
 }
