@@ -1255,6 +1255,7 @@ class _GalleryState extends State<_Gallery> {
   final PageController _controller = PageController(viewportFraction: 0.55);
   Timer? _timer;
   int _index = 0;
+  int? _previewIndex;
 
   @override
   void initState() {
@@ -1276,7 +1277,7 @@ class _GalleryState extends State<_Gallery> {
     final count = widget.pictures.value.length;
     if (count <= 1) return;
     _timer = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (!mounted || !_controller.hasClients) return;
+      if (!mounted || !_controller.hasClients || _previewIndex != null) return;
       _controller.animateToPage(
         (_index + 1) % count,
         duration: const Duration(milliseconds: 280),
@@ -1330,20 +1331,31 @@ class _GalleryState extends State<_Gallery> {
             ),
         ];
         return GestureDetector(
-          onTap: () => zoomInImageList(
-            context,
-            pictures,
-            _index,
-            heroTags,
-            placeholderProviders,
-            (next) {
-              if (!mounted) return;
-              _index = next;
-              if (_controller.hasClients) {
-                _controller.jumpToPage(next);
-              }
-            },
-          ),
+          onTap: () {
+            setState(() => _previewIndex = _index);
+            zoomInImageList(
+              context,
+              pictures,
+              _index,
+              heroTags,
+              placeholderProviders,
+              (next) {
+                if (!mounted) return;
+                setState(() {
+                  _index = next;
+                  _previewIndex = next;
+                });
+                if (_controller.hasClients) {
+                  _controller.jumpToPage(next);
+                }
+              },
+              () {
+                if (mounted) {
+                  setState(() => _previewIndex = null);
+                }
+              },
+            );
+          },
           child: SizedBox(
             height: 220,
             child: PageView.builder(
@@ -1355,22 +1367,29 @@ class _GalleryState extends State<_Gallery> {
                 child: Center(
                   child: AspectRatio(
                     aspectRatio: 1,
-                    child: Hero(
-                      tag: heroTags[i],
-                      child: ClipOval(
-                        child: AppImage(
-                          url: pictures[i],
-                          width: 196,
-                          height: 196,
-                          fit: BoxFit.cover,
-                          alignment: const Alignment(0, -0.5),
-                          placeholderColor: scheme.surfaceContainerHighest,
-                          errorWidget: (_) => ColoredBox(
-                            color: scheme.surfaceContainerHighest,
-                            child: Icon(
-                              Icons.person,
-                              size: 64,
-                              color: emptyAvatarIconColor(context),
+                    child: Opacity(
+                      opacity: _previewIndex == i ? 0.0 : 1.0,
+                      child: Hero(
+                        tag: heroTags[i],
+                        placeholderBuilder: (context, heroSize, child) =>
+                            _previewIndex == i
+                                ? SizedBox.fromSize(size: heroSize)
+                                : child,
+                        child: ClipOval(
+                          child: AppImage(
+                            url: pictures[i],
+                            width: 196,
+                            height: 196,
+                            fit: BoxFit.cover,
+                            alignment: const Alignment(0, -0.5),
+                            placeholderColor: scheme.surfaceContainerHighest,
+                            errorWidget: (_) => ColoredBox(
+                              color: scheme.surfaceContainerHighest,
+                              child: Icon(
+                                Icons.person,
+                                size: 64,
+                                color: emptyAvatarIconColor(context),
+                              ),
                             ),
                           ),
                         ),

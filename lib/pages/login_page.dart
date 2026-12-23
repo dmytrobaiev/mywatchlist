@@ -103,7 +103,11 @@ class _LoginPageState extends State<LoginPage> {
         child: Scaffold(
           appBar: _addMode ? AppBar(title: Text(S.current.Acc_Add_Account)) : null,
           body: SafeArea(
-            child: AccountsPanel(header: header, confirmSwitch: false),
+            child: AccountsPanel(
+              header: header,
+              confirmSwitch: false,
+              malSessionEntry: true,
+            ),
           ),
         ),
       ),

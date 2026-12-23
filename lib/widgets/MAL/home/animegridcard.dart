@@ -651,6 +651,8 @@ class _PosterHeroCoverState extends State<_PosterHeroCover> {
               type: MaterialType.transparency,
               child: InkWell(
                 borderRadius: widget.radius,
+                splashColor: AppColors.imageSplash,
+                highlightColor: AppColors.imageHighlight,
                 onTap: widget.onTap == null ? null : () => widget.onTap!(),
                 onLongPress: url == null ? null : () => _openPreview(context),
               ),

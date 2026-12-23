@@ -11,7 +11,6 @@ import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
 import 'package:mywatchlist/user/trackers/provider/tracker_actions.dart';
 import 'package:mywatchlist/user/user_manager.dart';
-import 'package:mywatchlist/widgets/common/app_colors.dart';
 
 /// The account list every account screen shares: the signed-in accounts (tap one to make
 /// it active, menu to sign out, "Sign in again" when its session died), then the trackers
@@ -31,13 +30,9 @@ class AccountsPanel extends StatelessWidget {
   /// Show a snackbar naming the account that became active.
   final bool confirmSwitch;
 
-  /// Adds "MyAnimeList session" (the session settings page) to the MyAnimeList tile's menu.
-  /// Settings > Accounts, onboarding, and the switcher turn it on.
+  /// Adds "MyAnimeList session" (the session settings page) to the MyAnimeList tile:
+  /// as a split key action `[Connect | 🔑]` before signing in, and in the overflow menu once connected.
   final bool malSessionEntry;
-
-  /// Shows an inline MAL session card directly beneath the connected MyAnimeList
-  /// tile (used on onboarding right after the user signs in to MAL).
-  final bool showMalSessionCard;
 
   /// Optional scroll physics for the inner list (e.g. sheet drag-to-dismiss physics).
   final ScrollPhysics? physics;
@@ -49,7 +44,6 @@ class AccountsPanel extends StatelessWidget {
     this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 24),
     this.confirmSwitch = true,
     this.malSessionEntry = false,
-    this.showMalSessionCard = false,
     this.physics,
   });
 
@@ -96,6 +90,10 @@ class AccountsPanel extends StatelessWidget {
           final user = users.getUserByTracker(tracker);
           final hasAccount = status == TrackerStatus.connected ||
               status == TrackerStatus.needsSignIn;
+          final showMalSessionKey = malSessionEntry &&
+              tracker == AccountType.myanimelist &&
+              !hasAccount &&
+              MalWebSession.instance.state != MalWebSessionState.unsupported;
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: AccountTile(
@@ -107,6 +105,12 @@ class AccountsPanel extends StatelessWidget {
               isActive: tracker == selected,
               onSelect: () => _switch(context, tracker),
               onConnect: () => TrackerActions.connect(context, tracker),
+              onConnectSecondary: showMalSessionKey
+                  ? () => AppRoutes.push<void>(context, const MalSessionSettingsPage())
+                  : null,
+              connectSecondaryIcon: showMalSessionKey ? Icons.key_outlined : null,
+              connectSecondaryTooltip:
+                  showMalSessionKey ? S.current.Ms_Settings_Title : null,
               onCancel: () => TrackerActions.cancelConnecting(tracker),
               onSignOut: hasAccount
                   ? () => TrackerActions.signOut(context, tracker)
@@ -146,14 +150,7 @@ class AccountsPanel extends StatelessWidget {
             if (header != null) header!,
             if (withAccount.isNotEmpty) ...[
               label(S.current.Acc_Your_Accounts),
-              for (final t in withAccount) ...[
-                tile(t),
-                if (showMalSessionCard && t == AccountType.myanimelist)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 10),
-                    child: _OnboardingMalSessionCard(),
-                  ),
-              ],
+              for (final t in withAccount) tile(t),
             ],
             if (others.isNotEmpty) ...[
               label(withAccount.isEmpty
@@ -162,114 +159,6 @@ class AccountsPanel extends StatelessWidget {
               for (final t in others) tile(t),
             ],
           ],
-        );
-      },
-    );
-  }
-}
-
-/// Inline MAL web-session setup card shown on the onboarding page once the user
-/// has logged into MyAnimeList.
-class _OnboardingMalSessionCard extends StatefulWidget {
-  const _OnboardingMalSessionCard();
-
-  @override
-  State<_OnboardingMalSessionCard> createState() => _OnboardingMalSessionCardState();
-}
-
-class _OnboardingMalSessionCardState extends State<_OnboardingMalSessionCard> {
-  @override
-  void initState() {
-    super.initState();
-    MalWebSession.instance.ensureLoaded();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final session = MalWebSession.instance;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final colors = AppColors.of(context);
-    final s = S.of(context);
-
-    return ListenableBuilder(
-      listenable: session,
-      builder: (context, _) {
-        final state = session.state;
-        if (state == MalWebSessionState.unsupported) {
-          return const SizedBox.shrink();
-        }
-        final connected = state == MalWebSessionState.connected;
-        final expired = state == MalWebSessionState.expired;
-        final icon = connected
-            ? Icons.verified_user_outlined
-            : expired
-                ? Icons.lock_clock_outlined
-                : Icons.key_outlined;
-        final iconColor = connected
-            ? colors.success.color
-            : expired
-                ? colors.danger.color
-                : scheme.primary;
-        final subtitle = connected
-            ? (session.username == null
-                ? s.Ms_State_Connected
-                : s.Ms_State_Connected_As(session.username!))
-            : expired
-                ? s.Ms_Session_Expired
-                : 'Connect to your session to unlock features that require an active login.';
-
-        return Material(
-          color: scheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => AppRoutes.push<void>(context, const MalSessionSettingsPage()),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: iconColor.withValues(alpha: 0.14),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, size: 20, color: iconColor),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          s.Ms_Settings_Title,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Icon(Icons.chevron_right_rounded, size: 20, color: scheme.onSurfaceVariant),
-                ],
-              ),
-            ),
-          ),
         );
       },
     );

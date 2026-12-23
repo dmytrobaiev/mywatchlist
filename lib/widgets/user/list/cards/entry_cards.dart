@@ -625,6 +625,8 @@ class EntryGridCard extends StatelessWidget {
                 type: MaterialType.transparency,
                 child: InkWell(
                   borderRadius: rounded,
+                  splashColor: AppColors.imageSplash,
+                  highlightColor: AppColors.imageHighlight,
                   onTap: () => actions.onOpen(entry),
                   onLongPress: actions.onEdit == null ? null : _edit,
                 ),
@@ -765,6 +767,8 @@ class EntryGridCard extends StatelessWidget {
               type: MaterialType.transparency,
               child: InkWell(
                 borderRadius: cardRadius,
+                splashColor: AppColors.imageSplash,
+                highlightColor: AppColors.imageHighlight,
                 onTap: () => actions.onOpen(entry),
                 onLongPress: actions.onEdit == null ? null : _edit,
               ),
@@ -906,6 +910,8 @@ class EntryGridCard extends StatelessWidget {
               type: MaterialType.transparency,
               child: InkWell(
                 borderRadius: radius,
+                splashColor: AppColors.imageSplash,
+                highlightColor: AppColors.imageHighlight,
                 onTap: () => actions.onOpen(entry),
                 onLongPress: actions.onEdit == null ? null : _edit,
               ),

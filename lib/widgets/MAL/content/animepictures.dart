@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
@@ -38,6 +39,8 @@ class _AnimePicturesState extends State<AnimePictures> {
     for (var i = 0; i < widget.pictures.length; i++) GlobalKey(),
   ];
   final Map<int, double> _tileWidths = {};
+  int _centerSeq = 0;
+  int? _previewPicIndex;
 
   @override
   void didUpdateWidget(AnimePictures oldWidget) {
@@ -59,6 +62,7 @@ class _AnimePicturesState extends State<AnimePictures> {
   void _centerPicture(int picIndex, double height) {
     if (!mounted || !_scrollController.hasClients) return;
     if (picIndex < 0 || picIndex >= _tileKeys.length) return;
+    final seq = ++_centerSeq;
     final listObj = _listKey.currentContext?.findRenderObject();
     if (listObj is! RenderBox || !listObj.hasSize) return;
     final viewportW = listObj.size.width;
@@ -91,7 +95,7 @@ class _AnimePicturesState extends State<AnimePictures> {
     final estimated = (left + selfW / 2 - viewportW / 2).clamp(0.0, maxExtent);
     _scrollController.jumpTo(estimated);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
+      if (!mounted || !_scrollController.hasClients || _centerSeq != seq) return;
       jumpToMountedTile();
     });
   }
@@ -178,31 +182,64 @@ class _AnimePicturesState extends State<AnimePictures> {
 
       final tile = ClipRRect(
         borderRadius: radius,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: urlIndex == null
-                ? null
-                : () => zoomInImageList(
-                      context,
-                      urls,
-                      urlIndex,
-                      heroTags,
-                      placeholderProviders,
-                      (nextUrlIdx) {
-                        final picIdx = urlToPicIndex[nextUrlIdx];
-                        if (picIdx != null) {
-                          _centerPicture(picIdx, height);
-                        }
-                      },
-                    ),
-            child: content,
-          ),
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            content,
+            Positioned.fill(
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  splashColor: AppColors.imageSplash,
+                  highlightColor: AppColors.imageHighlight,
+                  onTap: urlIndex == null
+                      ? null
+                      : () {
+                          setState(() => _previewPicIndex = index);
+                          zoomInImageList(
+                            context,
+                            urls,
+                            urlIndex,
+                            heroTags,
+                            placeholderProviders,
+                            (nextUrlIdx) {
+                              final picIdx = urlToPicIndex[nextUrlIdx];
+                              if (picIdx != null) {
+                                if (mounted) {
+                                  setState(() => _previewPicIndex = picIdx);
+                                }
+                                _centerPicture(picIdx, height);
+                              }
+                            },
+                            () {
+                              if (mounted) {
+                                setState(() => _previewPicIndex = null);
+                              }
+                            },
+                          );
+                        },
+                ),
+              ),
+            ),
+          ],
         ),
       );
+      final isPreviewed = _previewPicIndex == index;
       final wrapped = urlIndex == null
           ? tile
-          : Hero(tag: heroTags[urlIndex], child: tile);
+          : Opacity(
+              opacity: isPreviewed ? 0.0 : 1.0,
+              child: Hero(
+                tag: heroTags[urlIndex],
+                // Keep the opening tile visible once the user swipes away from it,
+                // while hiding whichever tile is currently active in the preview.
+                placeholderBuilder: (context, heroSize, child) =>
+                    _previewPicIndex == index
+                        ? SizedBox.fromSize(size: heroSize)
+                        : child,
+                child: tile,
+              ),
+            );
       return KeyedSubtree(
         key: _tileKeys[index],
         child: wrapped,
