@@ -1172,7 +1172,8 @@ void main() {
         expect(tester.getRect(activeInkWells), tester.getRect(find.byType(EntryGridCard)));
         // Tapping both the poster and metadata opens the entry via that single InkWell.
         await tester.tapAt(tester.getTopLeft(find.byType(EntryGridCard)) + const Offset(40, 40));
-        await tester.tap(find.text('Frieren'));
+        await tester.tapAt(tester.getCenter(find.text('Frieren')));
+        await tester.pump(const Duration(seconds: 1));
         expect(opened, 2);
       }
     });
