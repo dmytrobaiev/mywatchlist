@@ -440,6 +440,8 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer>
   }
 
   void _onPageChanged(int next) {
+    final route = ModalRoute.of(context);
+    if (_dismissingByDrag || (route != null && !route.isCurrent)) return;
     if (next != _index) {
       setState(() {
         _index = next;
@@ -530,7 +532,13 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer>
                     itemCount: urls.length,
                     itemBuilder: (context, i) {
                       final url = urls[i];
-                      final tag = widget.heroTags != null && i < widget.heroTags!.length
+                      final isCurrent = i == _index;
+                      // Only attach a Hero tag to the active page so a fast swipe
+                      // followed by an immediate close never animates the previous
+                      // image alongside the current one.
+                      final tag = isCurrent &&
+                              widget.heroTags != null &&
+                              i < widget.heroTags!.length
                           ? widget.heroTags![i]
                           : null;
                       final placeholder = widget.placeholderProviders != null &&
@@ -543,7 +551,7 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer>
                         pageController: _pageController,
                         heroTag: tag,
                         placeholderProvider: placeholder,
-                        isCurrent: i == _index,
+                        isCurrent: isCurrent,
                         onTap: _toggleChrome,
                         onZoomChanged: (zoomed) => _onZoomChanged(i, zoomed),
                       );

@@ -37,6 +37,8 @@ class DetailCoverCard extends StatelessWidget {
       child: Stack(
         children: [
           InkWell(
+            splashColor: AppColors.imageSplash,
+            highlightColor: AppColors.imageHighlight,
             onTap: () => zoomInImageList(
               context,
               urls,

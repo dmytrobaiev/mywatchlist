@@ -19,7 +19,6 @@ class OnboardingTrackers extends StatelessWidget {
         child: AccountsPanel(
           confirmSwitch: false,
           malSessionEntry: true,
-          showMalSessionCard: true,
           // Room for the intro's page controls laid over the bottom of the page.
           padding: EdgeInsets.fromLTRB(16, 8, 16, fromIntro ? 120 : 24),
           header: Padding(

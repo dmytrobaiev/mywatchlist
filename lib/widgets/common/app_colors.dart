@@ -113,6 +113,11 @@ class AppColors extends ThemeExtension<AppColors> {
   static const Color plannedBase = Color(0xFF795548);
   static const Color rewatchingBase = Color(0xFFBDF164);
 
+  /// Black tap highlight and ripple overlays drawn on top of images/posters
+  /// (avoids Material dark theme's washed-out white highlight over artwork).
+  static const Color imageHighlight = Color(0x26000000);
+  static const Color imageSplash = Color(0x33000000);
+
   /// Status chips (`container` with high-contrast bold text, same in every mode):
   /// DailyAL hues plus `#BDF164` lime for active Rewatching/Rereading.
   static const Map<ListStatusTone, Color> statusChips = {

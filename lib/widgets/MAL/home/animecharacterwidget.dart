@@ -4,6 +4,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/character_screen.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
 /// Extracts the MAL ID from a URL like `/character/12345/...` or `/people/12345/...`
@@ -351,7 +352,11 @@ class CastPicture extends StatelessWidget {
               picture,
               Material(
                 type: MaterialType.transparency,
-                child: InkWell(onTap: tap),
+                child: InkWell(
+                  splashColor: AppColors.imageSplash,
+                  highlightColor: AppColors.imageHighlight,
+                  onTap: tap,
+                ),
               ),
             ],
           ),

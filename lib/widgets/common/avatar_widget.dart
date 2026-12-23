@@ -239,6 +239,8 @@ class AvatarAspect extends StatelessWidget {
         type: MaterialType.transparency,
         borderRadius: radius ?? BorderRadius.circular(28),
         child: InkWell(
+          splashColor: AppColors.imageSplash,
+          highlightColor: AppColors.imageHighlight,
           onTap: onTap == null
               ? null
               : () {

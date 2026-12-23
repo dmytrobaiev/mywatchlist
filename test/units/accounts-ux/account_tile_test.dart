@@ -73,6 +73,33 @@ void main() {
     expect(connects, 1);
   });
 
+  testWidgets('a disconnected tracker with secondary action renders [Connect | key] split button',
+      (tester) async {
+    var connects = 0;
+    var sessions = 0;
+    await pumpInApp(
+      tester,
+      SizedBox(
+        width: 380,
+        child: AccountTile(
+          info: TrackerInfo.myAnimeList,
+          status: TrackerStatus.disconnected,
+          onConnect: () => connects++,
+          onConnectSecondary: () => sessions++,
+          connectSecondaryIcon: Icons.key_outlined,
+          connectSecondaryTooltip: S.current.Ms_Settings_Title,
+        ),
+      ),
+    );
+    expect(find.text(S.current.Acc_Connect), findsOneWidget);
+    expect(find.byIcon(Icons.key_outlined), findsOneWidget);
+    await tester.tap(find.text(S.current.Acc_Connect));
+    await tester.tap(find.byIcon(Icons.key_outlined));
+    await tester.pump(const Duration(seconds: 1));
+    expect(connects, 1);
+    expect(sessions, 1);
+  });
+
   testWidgets('the overflow menu signs out', (tester) async {
     var out = 0;
     await pumpInApp(tester, tile(TrackerStatus.connected, onSignOut: () => out++));

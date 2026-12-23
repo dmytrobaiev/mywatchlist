@@ -39,7 +39,7 @@ import 'package:mywatchlist/widgets/MAL/review/review_logic.dart'
 import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart'
-    show previewDampedDragOffset, previewDragScale;
+    show previewDampedDragOffset, previewDragScale, zoomInImageList;
 import 'package:mywatchlist/widgets/common/category_toggle.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/home/home_airing_calendar.dart';
@@ -1164,11 +1164,15 @@ void main() {
         )));
 
         // Exactly one active card-level InkWell (GridCardBar/GridEditButton sit
-        // separately with onEdit == null) and its rect spans the entire card.
+        // separately with onEdit == null), using black highlight/splash on images,
+        // and its rect spans the entire card.
         final activeInkWells = find.byWidgetPredicate(
           (w) => w is InkWell && w.onTap != null,
         );
         expect(activeInkWells, findsOneWidget);
+        final inkWell = tester.widget<InkWell>(activeInkWells);
+        expect(inkWell.highlightColor, AppColors.imageHighlight);
+        expect(inkWell.splashColor, AppColors.imageSplash);
         expect(tester.getRect(activeInkWells), tester.getRect(find.byType(EntryGridCard)));
         // Tapping both the poster and metadata opens the entry via that single InkWell.
         await tester.tapAt(tester.getTopLeft(find.byType(EntryGridCard)) + const Offset(40, 40));
@@ -1176,6 +1180,47 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         expect(opened, 2);
       }
+    });
+
+    testWidgets('zoomInImageList keeps only the active page Hero mounted while swiping',
+        (tester) async {
+      await tester.pumpWidget(_wrap(Builder(
+        builder: (context) => ElevatedButton(
+          onPressed: () => zoomInImageList(
+            context,
+            const [
+              'assets/images/anime-icon.png',
+              'assets/images/anilist-icon.png',
+              'assets/images/error_image.png',
+            ],
+            0,
+            const ['tag-0', 'tag-1', 'tag-2'],
+          ),
+          child: const Text('Open'),
+        ),
+      )));
+
+      await tester.tap(find.text('Open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      // Initially only page 0 has an active Hero.
+      var heroes = tester.widgetList<Hero>(find.byType(Hero)).toList();
+      expect(heroes, hasLength(1));
+      expect(heroes.single.tag, 'tag-0');
+
+      // Mid-swipe toward page 1 (both page 0 and page 1 mounted in PageView):
+      // still strictly ONE Hero (never both previous and current simultaneously).
+      await tester.drag(find.byType(PageView), const Offset(-500, 0));
+      await tester.pump();
+      heroes = tester.widgetList<Hero>(find.byType(Hero)).toList();
+      expect(heroes, hasLength(1));
+      expect(heroes.single.tag, 'tag-1');
+
+      await tester.pump(const Duration(milliseconds: 400));
+      heroes = tester.widgetList<Hero>(find.byType(Hero)).toList();
+      expect(heroes, hasLength(1));
+      expect(heroes.single.tag, 'tag-1');
     });
   });
 }

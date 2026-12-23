@@ -476,7 +476,11 @@ class ExplorePictureCard extends StatelessWidget {
             Center(child: text),
             Material(
               type: MaterialType.transparency,
-              child: InkWell(onTap: onTap),
+              child: InkWell(
+                splashColor: AppColors.imageSplash,
+                highlightColor: AppColors.imageHighlight,
+                onTap: onTap,
+              ),
             ),
           ],
         ),

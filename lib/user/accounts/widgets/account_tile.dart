@@ -23,6 +23,9 @@ class AccountTile extends StatelessWidget {
   /// Tap on a connected account that is not active. Null = not selectable.
   final VoidCallback? onSelect;
   final VoidCallback? onConnect;
+  final VoidCallback? onConnectSecondary;
+  final IconData? connectSecondaryIcon;
+  final String? connectSecondaryTooltip;
   final VoidCallback? onCancel;
 
   /// Adds the "Sign out" entry of the overflow menu (connected and expired accounts).
@@ -41,6 +44,9 @@ class AccountTile extends StatelessWidget {
     this.isActive = false,
     this.onSelect,
     this.onConnect,
+    this.onConnectSecondary,
+    this.connectSecondaryIcon,
+    this.connectSecondaryTooltip,
     this.onCancel,
     this.onSignOut,
     this.menuEntries = const [],
@@ -202,18 +208,83 @@ class AccountTile extends StatelessWidget {
         ];
       case TrackerStatus.disconnected:
         return [
-          FilledButton.tonal(
-            onPressed: onConnect,
-            style: FilledButton.styleFrom(
-              backgroundColor: info.color.withValues(alpha: 0.18),
-              foregroundColor: colors.onSurface,
-              visualDensity: VisualDensity.compact,
+          if (onConnectSecondary != null)
+            _splitConnectButton(context)
+          else
+            FilledButton.tonal(
+              onPressed: onConnect,
+              style: FilledButton.styleFrom(
+                backgroundColor: info.color.withValues(alpha: 0.18),
+                foregroundColor: colors.onSurface,
+                visualDensity: VisualDensity.compact,
+              ),
+              child: Text(S.current.Acc_Connect),
             ),
-            child: Text(S.current.Acc_Connect),
-          ),
           const SizedBox(width: 8),
         ];
     }
+  }
+
+  Widget _splitConnectButton(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tooltip = connectSecondaryTooltip ?? '';
+    Widget secondary = Semantics(
+      button: true,
+      label: tooltip.isEmpty ? null : tooltip,
+      child: InkWell(
+        onTap: onConnectSecondary,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(9, 0, 11, 0),
+          child: Center(
+            child: Icon(
+              connectSecondaryIcon ?? Icons.key_outlined,
+              size: 18,
+              color: colors.onSurface,
+            ),
+          ),
+        ),
+      ),
+    );
+    if (tooltip.isNotEmpty) {
+      secondary = Tooltip(message: tooltip, child: secondary);
+    }
+    return Material(
+      color: info.color.withValues(alpha: 0.18),
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: 36,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InkWell(
+              onTap: onConnect,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 10, 0),
+                child: Center(
+                  child: Text(
+                    S.current.Acc_Connect,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(
+              height: 18,
+              child: VerticalDivider(
+                width: 1,
+                thickness: 1,
+                color: colors.onSurface.withValues(alpha: 0.18),
+              ),
+            ),
+            secondary,
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _menu(BuildContext context) {
