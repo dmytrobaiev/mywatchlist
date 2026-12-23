@@ -151,11 +151,13 @@ final class _SearchPickerView<T> extends _SearchSheetView {
   final String filterKey;
   final String title;
   final List<SelectOption<T>> options;
+  final bool multiSelect;
 
   const _SearchPickerView({
     required this.filterKey,
     required this.title,
     required this.options,
+    this.multiSelect = false,
   });
 }
 
@@ -739,15 +741,55 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
+    String formatMultiSummary(List<String> labels) {
+      if (labels.isEmpty) return S.current.Upv2_Filter_Any;
+      return labels.length <= 2
+          ? labels.join(', ')
+          : '${labels[0]}, ${labels[1]} +${labels.length - 2}';
+    }
+
     Widget chipRow<T>({
       required String keyName,
       required String label,
       required IconData icon,
       required List<SelectOption<T>> options,
+      bool multiSelect = false,
     }) {
-      final Object? raw = options.isNotEmpty && options.first.value is int
-          ? f.integer(keyName)
-          : f.text(keyName);
+      final isInt = options.isNotEmpty && options.first.value is int;
+      if (multiSelect) {
+        final selectedValues = isInt
+            ? f.intList(keyName).cast<T>()
+            : f.textList(keyName).cast<T>();
+        final labels = [
+          for (final v in selectedValues) labelOf(options, v) ?? '$v',
+        ];
+        return _buildExpandableRow(
+          context,
+          rowKey: keyName,
+          icon: icon,
+          label: label,
+          summary: formatMultiSummary(labels),
+          active: selectedValues.isNotEmpty,
+          body: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final o in options)
+                FilterSheetPillChip(
+                  label: o.label,
+                  included: selectedValues.contains(o.value),
+                  excluded: false,
+                  onTap: () => setState(() {
+                    _filters = isInt
+                        ? _filters.toggleInt(keyName, o.value as int)
+                        : _filters.toggleText(keyName, o.value as String);
+                  }),
+                ),
+            ],
+          ),
+        );
+      }
+      final Object? raw = isInt ? f.integer(keyName) : f.text(keyName);
       final T? selected = raw as T?;
       final summary =
           selected == null ? S.current.Upv2_Filter_Any : (labelOf(options, selected) ?? '$selected');
@@ -784,24 +826,42 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
       required IconData icon,
       required List<SelectOption<T>> options,
       String? labelOverride,
+      bool multiSelect = false,
     }) {
-      final Object? raw = options.isNotEmpty && options.first.value is int
-          ? f.integer(keyName)
-          : f.text(keyName);
-      final T? selected = raw as T?;
-      final summary = selected == null
-          ? S.current.Upv2_Filter_Any
-          : (labelOf(options, selected) ?? labelOverride ?? '$selected');
+      final isInt = options.isNotEmpty && options.first.value is int;
+      final String summary;
+      final bool active;
+      if (multiSelect) {
+        final selectedValues = isInt
+            ? f.intList(keyName).cast<T>()
+            : f.textList(keyName).cast<T>();
+        active = selectedValues.isNotEmpty;
+        final labels = [
+          for (final v in selectedValues)
+            labelOf(options, v) ??
+                (selectedValues.length == 1 ? labelOverride : null) ??
+                '$v',
+        ];
+        summary = formatMultiSummary(labels);
+      } else {
+        final Object? raw = isInt ? f.integer(keyName) : f.text(keyName);
+        final T? selected = raw as T?;
+        active = selected != null;
+        summary = selected == null
+            ? S.current.Upv2_Filter_Any
+            : (labelOf(options, selected) ?? labelOverride ?? '$selected');
+      }
       return _buildNavigationRow(
         context,
         icon: icon,
         label: label,
         summary: summary,
-        active: selected != null,
+        active: active,
         onTap: () => _openView(_SearchPickerView<T>(
           filterKey: keyName,
           title: label,
           options: options,
+          multiSelect: multiSelect,
         )),
       );
     }
@@ -1014,18 +1074,19 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
 
     Widget letterGridRow() {
       final options = SearchOptions.letters();
-      final selected = f.text(FilterKey.letter);
+      final selected = f.letters;
       const columns = 7;
       final rowCount = (options.length / columns).ceil();
+      final summary = formatMultiSummary([
+        for (final v in selected) labelOf(options, v) ?? v,
+      ]);
       return _buildExpandableRow(
         context,
         rowKey: FilterKey.letter,
         icon: Icons.sort_by_alpha_rounded,
         label: S.current.Srch_F_Letter,
-        summary: selected == null
-            ? S.current.Upv2_Filter_Any
-            : (labelOf(options, selected) ?? selected),
-        active: selected != null,
+        summary: summary,
+        active: selected.isNotEmpty,
         body: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1042,18 +1103,16 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                           return const SizedBox(height: 36);
                         }
                         final o = options[idx];
-                        final isSelected = selected == o.value;
+                        final isSelected = selected.contains(o.value);
                         return Material(
                           color: isSelected
-                              ? scheme.primaryContainer
+                              ? scheme.onSurface
                               : scheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(10),
+                          shape: const StadiumBorder(),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
                             onTap: () => setState(() {
-                              _filters = isSelected
-                                  ? _filters.remove(FilterKey.letter)
-                                  : _filters.set(FilterKey.letter, o.value);
+                              _filters = _filters.toggleLetter(o.value);
                             }),
                             child: SizedBox(
                               height: 36,
@@ -1061,9 +1120,9 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                                 child: Text(
                                   o.label,
                                   style: theme.textTheme.labelMedium?.copyWith(
-                                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                                     color: isSelected
-                                        ? scheme.onPrimaryContainer
+                                        ? scheme.surface
                                         : scheme.onSurface,
                                   ),
                                 ),
@@ -1099,6 +1158,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                 icon: Icons.movie_creation_outlined,
                 options: _producerOptions,
                 labelOverride: f.text(FilterKey.producerLabel),
+                multiSelect: true,
               ),
             ],
           ),
@@ -1110,6 +1170,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                 label: S.current.Upv2_Filter_Status,
                 icon: Icons.sensors_rounded,
                 options: SearchOptions.animeStatuses(),
+                multiSelect: true,
               ),
               yearRow(),
               scoreRow(),
@@ -1118,6 +1179,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                 label: S.current.Ltf_Facet_Rating,
                 icon: Icons.verified_user_outlined,
                 options: SearchOptions.ratings(),
+                multiSelect: true,
               ),
             ],
           ),
@@ -1142,6 +1204,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                 icon: Icons.auto_stories_outlined,
                 options: _magazineOptions,
                 labelOverride: f.text(FilterKey.magazineLabel),
+                multiSelect: true,
               ),
             ],
           ),
@@ -1153,6 +1216,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                 label: S.current.Upv2_Filter_Status,
                 icon: Icons.sensors_rounded,
                 options: SearchOptions.mangaStatuses(),
+                multiSelect: true,
               ),
               yearRow(),
               scoreRow(),
@@ -1762,9 +1826,15 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
     final scheme = Theme.of(context).colorScheme;
     final folded = foldForSearch(_pickerQuery);
     final showSearch = picker.options.length > 18;
-    final Object? raw = picker.options.isNotEmpty && picker.options.first.value is int
-        ? _filters.integer(picker.filterKey)
-        : _filters.text(picker.filterKey);
+    final isInt = picker.options.isNotEmpty && picker.options.first.value is int;
+    final List<T> selectedList = picker.multiSelect
+        ? (isInt
+            ? _filters.intList(picker.filterKey).cast<T>()
+            : _filters.textList(picker.filterKey).cast<T>())
+        : const [];
+    final Object? raw = !picker.multiSelect
+        ? (isInt ? _filters.integer(picker.filterKey) : _filters.text(picker.filterKey))
+        : null;
     final T? selected = raw as T?;
 
     final visible = [
@@ -1812,13 +1882,21 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
               for (final o in visible)
                 FilterSheetPillChip(
                   label: o.label,
-                  included: selected == o.value,
+                  included: picker.multiSelect
+                      ? selectedList.contains(o.value)
+                      : selected == o.value,
                   excluded: false,
                   showPressHighlight: false,
                   onTap: () => setState(() {
-                    _filters = selected == o.value
-                        ? _filters.remove(picker.filterKey)
-                        : _filters.set(picker.filterKey, o.value);
+                    if (picker.multiSelect) {
+                      _filters = isInt
+                          ? _filters.toggleInt(picker.filterKey, o.value as int)
+                          : _filters.toggleText(picker.filterKey, o.value as String);
+                    } else {
+                      _filters = selected == o.value
+                          ? _filters.remove(picker.filterKey)
+                          : _filters.set(picker.filterKey, o.value);
+                    }
                   }),
                 ),
             ],

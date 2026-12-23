@@ -64,13 +64,189 @@ String formatPersonName(String raw) {
   return '$given $family';
 }
 
-/// Extracts the primary (first) role from a comma-separated MAL position string
-/// (e.g. `"Director, Episode Director (eps 1, 8)"` → `"Director"`).
+/// Splits a comma-separated MAL staff position string into individual roles
+/// without splitting on commas inside parentheses (e.g. `(eps 1, 8)`).
+List<String> _splitStaffRoles(String raw) {
+  final out = <String>[];
+  var depth = 0;
+  var start = 0;
+  for (var i = 0; i < raw.length; i++) {
+    final code = raw.codeUnitAt(i);
+    if (code == 40) {
+      depth++;
+    } else if (code == 41 && depth > 0) {
+      depth--;
+    } else if (code == 44 && depth == 0) {
+      final part = raw.substring(start, i).trim();
+      if (part.isNotEmpty) out.add(part);
+      start = i + 1;
+    }
+  }
+  final tail = raw.substring(start).trim();
+  if (tail.isNotEmpty) out.add(tail);
+  return out;
+}
+
+int _singleRoleSeniority(String token) {
+  final base = token
+      .replaceAll(RegExp(r'\s*\([^)]*\)'), '')
+      .trim()
+      .toLowerCase();
+  if (base.isEmpty) return 15;
+
+  // Tier 0: Top creative director
+  if (base == 'director' ||
+      base == 'chief director' ||
+      base == 'general director' ||
+      base == 'supervising director') {
+    return 0;
+  }
+  // Tier 1: Original creator / story source
+  if (base == 'original creator' ||
+      base == 'original story' ||
+      base == 'creator') {
+    return 1;
+  }
+  // Tier 2: Executive / chief production leadership
+  if (base == 'executive producer' ||
+      base == 'chief producer' ||
+      base == 'planning' ||
+      base == 'planning producer') {
+    return 2;
+  }
+  // Tier 3: Series / assistant / co-director
+  if (base == 'series director' ||
+      base == 'assistant director' ||
+      base == 'co-director' ||
+      base == 'unit director' ||
+      base == 'sub-director') {
+    return 3;
+  }
+  // Tier 4: Head writer / series composition
+  if (base == 'series composition' || base == 'head writer') {
+    return 4;
+  }
+  // Tier 5: Character design
+  if (base == 'character design' ||
+      base == 'original character design' ||
+      base == 'sub character design' ||
+      base == 'chief character design') {
+    return 5;
+  }
+  // Tier 6: Chief animation director
+  if (base == 'chief animation director' || base == 'supervising animation director') {
+    return 6;
+  }
+  // Tier 7: Composer / music
+  if (base == 'music' || base == 'music composition' || base == 'music producer') {
+    return 7;
+  }
+  // Tier 8: Producer
+  if (base == 'producer' ||
+      base == 'animation producer' ||
+      base == 'line producer' ||
+      base == 'creative producer') {
+    return 8;
+  }
+  // Tier 9: Department heads (art, sound, photography, CG, color, editing)
+  if (base == 'sound director' ||
+      base == 'art director' ||
+      base == 'chief art director' ||
+      base == 'director of photography' ||
+      base == 'photography' ||
+      base == 'color design' ||
+      base == 'color setting' ||
+      base == 'cgi director' ||
+      base == '3d director' ||
+      base == 'editing') {
+    return 9;
+  }
+  // Tier 10: Associate / assistant producers
+  if (base.contains('producer')) {
+    return 10;
+  }
+  // Tier 11: Script, storyboard, episode direction
+  if (base == 'script' ||
+      base == 'screenplay' ||
+      base == 'scenario' ||
+      base == 'storyboard' ||
+      base == 'episode director' ||
+      base == 'chief episode director') {
+    return 11;
+  }
+  // Tier 12: Animation & design directors
+  if (base == 'animation director' ||
+      base == 'action director' ||
+      base == 'effect director' ||
+      base == 'mechanical design' ||
+      base == 'mecha design' ||
+      base == 'monster design' ||
+      base == 'prop design' ||
+      base == 'art design' ||
+      base == 'setting') {
+    return 12;
+  }
+  // Tier 13: Theme songs
+  if (base.startsWith('theme song') || base.startsWith('inserted song')) {
+    return 13;
+  }
+  // Tier 14: Production & animation craft
+  if (base.contains('animation') ||
+      base.contains('background') ||
+      base.contains('sound') ||
+      base.contains('layout') ||
+      base.contains('paint') ||
+      base.contains('production') ||
+      base.contains('recording')) {
+    return 14;
+  }
+  return 15;
+}
+
+/// Seniority rank for a MAL staff role string (lower = more senior).
+/// When a person holds multiple comma-separated positions, returns their most
+/// senior position's rank.
+int staffRoleSeniority(String raw) {
+  final roles = _splitStaffRoles(raw);
+  if (roles.isEmpty) return 15;
+  var best = 15;
+  for (final role in roles) {
+    final rank = _singleRoleSeniority(role);
+    if (rank < best) best = rank;
+  }
+  return best;
+}
+
+/// Returns a new list of [items] stably sorted by staff role seniority
+/// (most senior first, preserving original order within the same tier).
+List<T> sortStaffBySeniority<T>(List<T> items, String Function(T) roleOf) {
+  if (items.length <= 1) return List<T>.of(items);
+  final indexed = [
+    for (var i = 0; i < items.length; i++)
+      (item: items[i], rank: staffRoleSeniority(roleOf(items[i])), index: i),
+  ];
+  indexed.sort((a, b) {
+    final cmp = a.rank.compareTo(b.rank);
+    return cmp != 0 ? cmp : a.index.compareTo(b.index);
+  });
+  return [for (final entry in indexed) entry.item];
+}
+
+/// Extracts the most senior primary role from a comma-separated MAL position
+/// string (e.g. `"Episode Director (eps 1, 8), Director"` → `"Director"`).
 String primaryStaffRole(String raw) {
-  final trimmed = raw.trim();
-  if (trimmed.isEmpty) return trimmed;
-  final comma = trimmed.indexOf(',');
-  return comma < 0 ? trimmed : trimmed.substring(0, comma).trim();
+  final roles = _splitStaffRoles(raw);
+  if (roles.isEmpty) return raw.trim();
+  var bestRole = roles.first;
+  var bestRank = _singleRoleSeniority(bestRole);
+  for (var i = 1; i < roles.length; i++) {
+    final rank = _singleRoleSeniority(roles[i]);
+    if (rank < bestRank) {
+      bestRank = rank;
+      bestRole = roles[i];
+    }
+  }
+  return bestRole;
 }
 
 /// Theme-aware foreground for empty character/person/staff avatar icons:
@@ -207,10 +383,11 @@ class StaffCrewSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (staffList.isEmpty) return const SizedBox.shrink();
+    final ordered = sortStaffBySeniority(staffList, (n) => n.role);
     final columns = <List<CharacterNode>>[];
-    for (var start = 0; start < staffList.length; start += _itemsPerPage) {
-      final end = (start + _itemsPerPage).clamp(0, staffList.length);
-      final chunk = staffList.sublist(start, end);
+    for (var start = 0; start < ordered.length; start += _itemsPerPage) {
+      final end = (start + _itemsPerPage).clamp(0, ordered.length);
+      final chunk = ordered.sublist(start, end);
       final leftCol = <CharacterNode>[];
       final rightCol = <CharacterNode>[];
       for (var i = 0; i < chunk.length; i++) {
@@ -330,9 +507,9 @@ class _StaffCrewTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.2,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: -0.15,
                         color: scheme.onSurface,
                         height: 1.2,
                       ),
