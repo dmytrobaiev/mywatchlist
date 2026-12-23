@@ -166,12 +166,33 @@ void zoomInImage(
   );
 }
 
+/// Computes the damped vertical offset for picture drag-to-dismiss:
+/// sensitivity starts ~1:1 near zero and smoothly decreases the further you drag.
+@visibleForTesting
+double previewDampedDragOffset(double rawY, double viewportHeight) {
+  if (rawY == 0.0 || viewportHeight <= 0.0) return 0.0;
+  final maxVisual = viewportHeight * 0.36;
+  final k = viewportHeight * 0.38;
+  return rawY.sign * maxVisual * (1.0 - exp(-rawY.abs() / k));
+}
+
+/// Computes the picture's scale during drag-to-dismiss: shrinks smoothly as
+/// drag distance grows, with a hard 70% (`0.70`) minimum size limit.
+@visibleForTesting
+double previewDragScale(double rawAbs, double viewportHeight) {
+  if (rawAbs <= 0.0 || viewportHeight <= 0.0) return 1.0;
+  final k = viewportHeight * 0.32;
+  final shrink = 0.30 * (1.0 - exp(-rawAbs / k));
+  return (1.0 - shrink).clamp(0.70, 1.0);
+}
+
 void zoomInImageList(
   BuildContext context,
   List<String> urlList, [
   int index = 0,
   List<Object?>? heroTags,
   List<ImageProvider?>? placeholderProviders,
+  ValueChanged<int>? onPageChanged,
 ]) {
   if (urlList.isEmpty) return;
   final initialIndex = index.clamp(0, urlList.length - 1);
@@ -188,6 +209,7 @@ void zoomInImageList(
           heroTags: heroTags,
           placeholderProviders: placeholderProviders,
           showButtons: true,
+          onPageChanged: onPageChanged,
         ),
       ),
     ),
@@ -233,6 +255,7 @@ class _ImagePreviewViewer extends StatefulWidget {
   final List<Object?>? heroTags;
   final List<ImageProvider?>? placeholderProviders;
   final bool showButtons;
+  final ValueChanged<int>? onPageChanged;
 
   const _ImagePreviewViewer({
     required this.urlList,
@@ -240,6 +263,7 @@ class _ImagePreviewViewer extends StatefulWidget {
     this.heroTags,
     this.placeholderProviders,
     this.showButtons = true,
+    this.onPageChanged,
   });
 
   @override
@@ -260,18 +284,18 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer>
   Offset? _dragStartPos;
   VelocityTracker? _velocityTracker;
   _DragAxis _dragAxis = _DragAxis.none;
+  double _rawDragY = 0.0;
   double _dragOffsetY = 0.0;
-  double _dragDismissOpacity = 1.0;
+  double _dragScale = 1.0;
   bool _draggingVertically = false;
   bool _dismissingByDrag = false;
 
   late final AnimationController _dragAnimController = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 200),
+    duration: const Duration(milliseconds: 220),
   )..addListener(_onDragAnimTick);
   double _animStartY = 0.0;
-  double _animEndY = 0.0;
-  bool _animFadeOut = false;
+  double _animStartScale = 1.0;
 
   bool get _multiTouch => _activePointers.length >= 2;
 
@@ -292,52 +316,51 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer>
   void _onDragAnimTick() {
     final t = Curves.easeOutCubic.transform(_dragAnimController.value);
     setState(() {
-      _dragOffsetY = _animStartY + (_animEndY - _animStartY) * t;
-      if (_animFadeOut) {
-        _dragDismissOpacity = (1.0 - t).clamp(0.0, 1.0);
-      }
+      _dragOffsetY = _animStartY * (1.0 - t);
+      _dragScale = _animStartScale + (1.0 - _animStartScale) * t;
     });
   }
 
   void _snapBackVerticalDrag() {
-    if (_dragOffsetY.abs() < 0.5) {
+    _rawDragY = 0.0;
+    if (_dragOffsetY.abs() < 0.5 && (1.0 - _dragScale).abs() < 0.002) {
       setState(() {
         _dragOffsetY = 0.0;
+        _dragScale = 1.0;
         _draggingVertically = false;
       });
       return;
     }
     _animStartY = _dragOffsetY;
-    _animEndY = 0.0;
-    _animFadeOut = false;
-    _dragAnimController.duration = const Duration(milliseconds: 200);
+    _animStartScale = _dragScale;
     _dragAnimController.forward(from: 0.0).whenComplete(() {
       if (mounted) {
         setState(() {
           _dragOffsetY = 0.0;
+          _dragScale = 1.0;
           _draggingVertically = false;
         });
       }
     });
   }
 
-  void _dismissWithDrag(double velocityY) {
-    final screenH = MediaQuery.sizeOf(context).height;
-    final dir = _dragOffsetY != 0.0
-        ? _dragOffsetY.sign
-        : (velocityY != 0.0 ? velocityY.sign : 1.0);
+  void _dismissWithDrag() {
+    // Freeze the image at its exact release offset & scale and pop immediately
+    // so Flutter's Hero/route transition animates straight from the release point.
     setState(() {
       _dismissingByDrag = true;
       _draggingVertically = false;
     });
-    _animStartY = _dragOffsetY;
-    _animEndY = _dragOffsetY + dir * (screenH * 0.35);
-    _animFadeOut = true;
-    _dragAnimController.duration = const Duration(milliseconds: 150);
-    _dragAnimController.forward(from: 0.0).whenComplete(() {
-      if (mounted) {
-        Navigator.of(context).pop();
-      }
+    Navigator.of(context).pop();
+  }
+
+  void _updateVerticalDrag(double rawY) {
+    final screenH = MediaQuery.sizeOf(context).height;
+    _rawDragY = rawY;
+    setState(() {
+      _draggingVertically = true;
+      _dragOffsetY = previewDampedDragOffset(rawY, screenH);
+      _dragScale = previewDragScale(rawY.abs(), screenH);
     });
   }
 
@@ -381,15 +404,10 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer>
         _dragAxis = _DragAxis.horizontal;
       } else if (dy > 10 && dy > dx * 1.15) {
         _dragAxis = _DragAxis.vertical;
-        setState(() {
-          _draggingVertically = true;
-          _dragOffsetY = e.position.dy - _dragStartPos!.dy;
-        });
+        _updateVerticalDrag(e.position.dy - _dragStartPos!.dy);
       }
     } else if (_dragAxis == _DragAxis.vertical) {
-      setState(() {
-        _dragOffsetY += e.delta.dy;
-      });
+      _updateVerticalDrag(_rawDragY + e.delta.dy);
     }
   }
 
@@ -406,11 +424,11 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer>
       if (_dragAxis == _DragAxis.vertical && !_dismissingByDrag) {
         _dragAxis = _DragAxis.none;
         final alignedFling =
-            vy.abs() >= 650.0 && (_dragOffsetY == 0.0 || vy.sign == _dragOffsetY.sign);
+            vy.abs() >= 650.0 && (_rawDragY == 0.0 || vy.sign == _rawDragY.sign);
         final shouldDismiss = !cancelled &&
-            (_dragOffsetY.abs() >= 110.0 || alignedFling || vy.abs() >= 1000.0);
+            (_rawDragY.abs() >= 115.0 || alignedFling || vy.abs() >= 1000.0);
         if (shouldDismiss) {
-          _dismissWithDrag(vy);
+          _dismissWithDrag();
         } else {
           _snapBackVerticalDrag();
         }
@@ -426,6 +444,7 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer>
       setState(() {
         _index = next;
       });
+      widget.onPageChanged?.call(next);
     }
   }
 
@@ -481,8 +500,8 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer>
     final canAct = widget.showButtons && _isHttpUrl(currentUrl);
     final screenH = MediaQuery.sizeOf(context).height;
     final dragProgress =
-        screenH > 0 ? (_dragOffsetY.abs() / (screenH * 0.45)).clamp(0.0, 1.0) : 0.0;
-    final bgAlpha = ((1.0 - dragProgress * 0.85) * _dragDismissOpacity).clamp(0.0, 1.0);
+        screenH > 0 ? (_dragOffsetY.abs() / (screenH * 0.34)).clamp(0.0, 1.0) : 0.0;
+    final bgAlpha = (1.0 - dragProgress * 0.82).clamp(0.18, 1.0);
     final chromeVisible = _showChrome && !_draggingVertically && !_dismissingByDrag;
 
     return Material(
@@ -497,8 +516,9 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer>
             onPointerCancel: (e) => _onPointerEnd(e, cancelled: true),
             child: Transform.translate(
               offset: Offset(0, _dragOffsetY),
-              child: Opacity(
-                opacity: _dragDismissOpacity,
+              child: Transform.scale(
+                scale: _dragScale,
+                alignment: Alignment.center,
                 child: PhotoViewGestureDetectorScope(
                   axis: Axis.horizontal,
                   child: PageView.builder(
@@ -510,9 +530,7 @@ class _ImagePreviewViewerState extends State<_ImagePreviewViewer>
                     itemCount: urls.length,
                     itemBuilder: (context, i) {
                       final url = urls[i];
-                      final tag = !_dismissingByDrag &&
-                              widget.heroTags != null &&
-                              i < widget.heroTags!.length
+                      final tag = widget.heroTags != null && i < widget.heroTags!.length
                           ? widget.heroTags![i]
                           : null;
                       final placeholder = widget.placeholderProviders != null &&

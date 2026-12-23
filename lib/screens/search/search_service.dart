@@ -585,23 +585,17 @@ class SearchService {
     if (result.tooShort) throw const SearchFailure(SearchFailureKind.tooShort);
     final nsfw = Preferences.general.nsfw;
     final types = filters.types;
-    final typesOut = filters.typesOut;
     final ratings = filters.ratings;
-    final ratingsOut = filters.ratingsOut;
     final letters = filters.letters;
-    final lettersOut = filters.lettersOut;
     var items = <Anime>[];
     for (final row in result.items) {
       if (!nsfw && row.rated == 'Rx') continue;
       final normRating = normalizeRating(row.rated);
       if (ratings.length > 1 && !ratings.contains(normRating)) continue;
-      if (ratingsOut.isNotEmpty && ratingsOut.contains(normRating)) continue;
       final anime = animeFromMalPage(row);
       final normType = normalizeMediaType(anime.mediaType);
       if (types.length > 1 && !types.contains(normType)) continue;
-      if (typesOut.isNotEmpty && typesOut.contains(normType)) continue;
       if (letters.length > 1 && !_matchesAnyLetter(anime.title, letters)) continue;
-      if (lettersOut.isNotEmpty && _matchesAnyLetter(anime.title, lettersOut)) continue;
       items.add(anime);
     }
     return SourceAnswer(MediaSource.malPage, items, hasMore: result.hasNext);
@@ -725,17 +719,12 @@ class SearchService {
             startDate: startDate,
             endDate: endDate,
           );
-    final typesOut = filters.typesOut;
-    final statusesOut = filters.statusesOut;
-    final ratingsOut = filters.ratingsOut;
-    final lettersOut = filters.lettersOut;
     final producersOut = filters.producersOut;
     final magazinesOut = filters.magazinesOut;
     final items = <Anime>[];
     for (final raw in result.data) {
       final normRating = normalizeRating(raw.rating);
       if (ratings.length > 1 && !ratings.contains(normRating)) continue;
-      if (ratingsOut.isNotEmpty && ratingsOut.contains(normRating)) continue;
       if (producersOut.isNotEmpty) {
         final rawIds = {
           for (final p in raw.studios ?? const []) if (p.malId != null) p.malId!,
@@ -753,12 +742,9 @@ class SearchService {
       if (sfw && anime.isAdult) continue;
       final normType = normalizeMediaType(anime.mediaType);
       if (types.length > 1 && !types.contains(normType)) continue;
-      if (typesOut.isNotEmpty && typesOut.contains(normType)) continue;
       final normStatus = normalizeStatus(anime.status);
       if (statuses.length > 1 && !statuses.contains(normStatus)) continue;
-      if (statusesOut.isNotEmpty && statusesOut.contains(normStatus)) continue;
       if (letters.length > 1 && !_matchesAnyLetter(anime.title, letters)) continue;
-      if (lettersOut.isNotEmpty && _matchesAnyLetter(anime.title, lettersOut)) continue;
       items.add(anime);
     }
     return (items: items, hasMore: result.hasNextPage);

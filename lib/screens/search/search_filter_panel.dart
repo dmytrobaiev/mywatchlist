@@ -1057,19 +1057,17 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
       required IconData icon,
       required List<SelectOption<String>> options,
     }) {
-      final inc = f.types;
-      final exc = f.typesOut;
-      final summary = formatMultiSummary(
-        [for (final v in inc) labelOf(options, v) ?? v],
-        [for (final v in exc) labelOf(options, v) ?? v],
-      );
+      final selected = f.types;
+      final summary = formatMultiSummary([
+        for (final v in selected) labelOf(options, v) ?? v,
+      ]);
       return _buildExpandableRow(
         context,
         rowKey: FilterKey.type,
         icon: icon,
         label: S.current.Upv2_Filter_Format,
         summary: summary,
-        active: inc.isNotEmpty || exc.isNotEmpty,
+        active: selected.isNotEmpty,
         body: Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -1077,9 +1075,9 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
             for (final o in options)
               FilterSheetPillChip(
                 label: o.label,
-                included: inc.contains(o.value),
-                excluded: exc.contains(o.value),
-                onTap: () => setState(() => _filters = _filters.cycleType(o.value)),
+                included: selected.contains(o.value),
+                excluded: false,
+                onTap: () => setState(() => _filters = _filters.toggleType(o.value)),
               ),
           ],
         ),
@@ -1100,21 +1098,19 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
 
     Widget letterGridRow() {
       final options = SearchOptions.letters();
-      final inc = f.letters;
-      final exc = f.lettersOut;
+      final selected = f.letters;
       const columns = 7;
       final rowCount = (options.length / columns).ceil();
-      final summary = formatMultiSummary(
-        [for (final v in inc) labelOf(options, v) ?? v],
-        [for (final v in exc) labelOf(options, v) ?? v],
-      );
+      final summary = formatMultiSummary([
+        for (final v in selected) labelOf(options, v) ?? v,
+      ]);
       return _buildExpandableRow(
         context,
         rowKey: FilterKey.letter,
         icon: Icons.sort_by_alpha_rounded,
         label: S.current.Srch_F_Letter,
         summary: summary,
-        active: inc.isNotEmpty || exc.isNotEmpty,
+        active: selected.isNotEmpty,
         body: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1131,27 +1127,16 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                           return const SizedBox(height: 36);
                         }
                         final o = options[idx];
-                        final isIncluded = inc.contains(o.value);
-                        final isExcluded = exc.contains(o.value);
-                        final Color bg;
-                        final Color fg;
-                        if (isExcluded) {
-                          bg = scheme.errorContainer;
-                          fg = scheme.onErrorContainer;
-                        } else if (isIncluded) {
-                          bg = scheme.onSurface;
-                          fg = scheme.surface;
-                        } else {
-                          bg = scheme.surfaceContainerHigh;
-                          fg = scheme.onSurface;
-                        }
+                        final isSelected = selected.contains(o.value);
                         return Material(
-                          color: bg,
+                          color: isSelected
+                              ? scheme.onSurface
+                              : scheme.surfaceContainerHigh,
                           shape: const StadiumBorder(),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
                             onTap: () => setState(() {
-                              _filters = _filters.cycleLetter(o.value);
+                              _filters = _filters.toggleLetter(o.value);
                             }),
                             child: SizedBox(
                               height: 36,
@@ -1159,13 +1144,12 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                                 child: Text(
                                   o.label,
                                   style: theme.textTheme.labelMedium?.copyWith(
-                                    fontWeight: isIncluded || isExcluded
+                                    fontWeight: isSelected
                                         ? FontWeight.w600
                                         : FontWeight.w500,
-                                    color: fg,
-                                    decoration: isExcluded
-                                        ? TextDecoration.lineThrough
-                                        : null,
+                                    color: isSelected
+                                        ? scheme.surface
+                                        : scheme.onSurface,
                                   ),
                                 ),
                               ),
@@ -1195,7 +1179,6 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
           ),
           chipRow<String>(
             keyName: FilterKey.status,
-            excludeKey: FilterKey.statusesOut,
             label: S.current.Upv2_Filter_Status,
             icon: Icons.sensors_rounded,
             options: SearchOptions.animeStatuses(),
@@ -1215,7 +1198,6 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
           ),
           chipRow<String>(
             keyName: FilterKey.rating,
-            excludeKey: FilterKey.ratingsOut,
             label: S.current.Ltf_Facet_Rating,
             icon: Icons.verified_user_outlined,
             options: SearchOptions.ratings(),
@@ -1232,7 +1214,6 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
           ),
           chipRow<String>(
             keyName: FilterKey.status,
-            excludeKey: FilterKey.statusesOut,
             label: S.current.Upv2_Filter_Status,
             icon: Icons.sensors_rounded,
             options: SearchOptions.mangaStatuses(),

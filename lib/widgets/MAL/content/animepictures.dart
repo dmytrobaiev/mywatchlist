@@ -29,7 +29,72 @@ class AnimePictures extends StatefulWidget {
 }
 
 class _AnimePicturesState extends State<AnimePictures> {
+  static const double _separatorWidth = 10;
+
   late final Object _heroPrefix = UniqueKey();
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _listKey = GlobalKey();
+  late List<GlobalKey> _tileKeys = [
+    for (var i = 0; i < widget.pictures.length; i++) GlobalKey(),
+  ];
+  final Map<int, double> _tileWidths = {};
+
+  @override
+  void didUpdateWidget(AnimePictures oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pictures.length != widget.pictures.length) {
+      _tileKeys = [
+        for (var i = 0; i < widget.pictures.length; i++) GlobalKey(),
+      ];
+      _tileWidths.clear();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _centerPicture(int picIndex, double height) {
+    if (!mounted || !_scrollController.hasClients) return;
+    if (picIndex < 0 || picIndex >= _tileKeys.length) return;
+    final listObj = _listKey.currentContext?.findRenderObject();
+    if (listObj is! RenderBox || !listObj.hasSize) return;
+    final viewportW = listObj.size.width;
+    final maxExtent = _scrollController.position.maxScrollExtent;
+
+    bool jumpToMountedTile() {
+      final ctx = _tileKeys[picIndex].currentContext;
+      if (ctx == null || !ctx.mounted) return false;
+      final tileObj = ctx.findRenderObject();
+      if (tileObj is! RenderBox || !tileObj.hasSize) return false;
+      final topLeft = tileObj.localToGlobal(Offset.zero, ancestor: listObj);
+      final centerInScroll =
+          _scrollController.offset + topLeft.dx + tileObj.size.width / 2;
+      final target = (centerInScroll - viewportW / 2).clamp(0.0, maxExtent);
+      _scrollController.jumpTo(target);
+      return true;
+    }
+
+    if (jumpToMountedTile()) return;
+
+    // Tile is currently off-screen: estimate its scroll center to mount it, then
+    // refine with its exact RenderBox center on the next frame so the tile (and
+    // its Hero) sits dead-center in the carousel before close/drag-dismiss.
+    final fallbackW = height * 0.72;
+    var left = AnimePictures._horizontalPadding;
+    for (var i = 0; i < picIndex; i++) {
+      left += (_tileWidths[i] ?? fallbackW) + _separatorWidth;
+    }
+    final selfW = _tileWidths[picIndex] ?? fallbackW;
+    final estimated = (left + selfW / 2 - viewportW / 2).clamp(0.0, maxExtent);
+    _scrollController.jumpTo(estimated);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      jumpToMountedTile();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,11 +108,13 @@ class _AnimePicturesState extends State<AnimePictures> {
     final heroTags = <Object>[];
     final placeholderProviders = <ImageProvider>[];
     final indexMap = <int, int>{};
+    final urlToPicIndex = <int, int>{};
     for (var i = 0; i < pictures.length; i++) {
       final url = pictures[i].large;
       if (url != null && url.isNotEmpty) {
         final idx = urls.length;
         indexMap[i] = idx;
+        urlToPicIndex[idx] = i;
         urls.add(url);
         heroTags.add('anime-picture-$_heroPrefix-$idx');
         placeholderProviders.add(
@@ -106,6 +173,7 @@ class _AnimePicturesState extends State<AnimePictures> {
               maxAspectRatio: AnimePictures._maxAspectRatio,
               placeholder: placeholder,
               errorBox: errorBox,
+              onWidthResolved: (w) => _tileWidths[index] = w,
             );
 
       final tile = ClipRRect(
@@ -121,25 +189,38 @@ class _AnimePicturesState extends State<AnimePictures> {
                       urlIndex,
                       heroTags,
                       placeholderProviders,
+                      (nextUrlIdx) {
+                        final picIdx = urlToPicIndex[nextUrlIdx];
+                        if (picIdx != null) {
+                          _centerPicture(picIdx, height);
+                        }
+                      },
                     ),
             child: content,
           ),
         ),
       );
-      if (urlIndex == null) return tile;
-      return Hero(tag: heroTags[urlIndex], child: tile);
+      final wrapped = urlIndex == null
+          ? tile
+          : Hero(tag: heroTags[urlIndex], child: tile);
+      return KeyedSubtree(
+        key: _tileKeys[index],
+        child: wrapped,
+      );
     }
 
     return SizedBox(
+      key: _listKey,
       height: height + 16,
       child: ListView.separated(
+        controller: _scrollController,
         scrollDirection: Axis.horizontal,
         itemCount: pictures.length,
         padding: const EdgeInsets.symmetric(
           horizontal: AnimePictures._horizontalPadding,
           vertical: 8,
         ),
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        separatorBuilder: (_, __) => const SizedBox(width: _separatorWidth),
         itemBuilder: (context, index) => pictureTile(index),
       ),
     );
@@ -155,6 +236,7 @@ class _CarouselPictureImage extends StatefulWidget {
   final double maxAspectRatio;
   final Widget placeholder;
   final Widget errorBox;
+  final ValueChanged<double>? onWidthResolved;
 
   const _CarouselPictureImage({
     required this.provider,
@@ -162,6 +244,7 @@ class _CarouselPictureImage extends StatefulWidget {
     required this.maxAspectRatio,
     required this.placeholder,
     required this.errorBox,
+    this.onWidthResolved,
   });
 
   @override
@@ -198,6 +281,9 @@ class _CarouselPictureImageState extends State<_CarouselPictureImage> {
         final h = info.image.height;
         if (h <= 0) return;
         final ratio = info.image.width / h;
+        final resolvedWidth =
+            widget.height * math.min(ratio, widget.maxAspectRatio);
+        widget.onWidthResolved?.call(resolvedWidth);
         if (_aspectRatio != ratio && mounted) {
           setState(() => _aspectRatio = ratio);
         }
