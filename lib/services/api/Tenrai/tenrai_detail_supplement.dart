@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
+import 'package:mywatchlist/widgets/MAL/home/animecharacterwidget.dart'
+    show sortStaffBySeniority;
 
 /// Builds the detail-page supplemental map (`DetailData.html`) from Tenrai /
 /// `jikan-edge` endpoints (`/{anime|manga}/{id}/full`, `/characters`, and
@@ -360,8 +362,8 @@ class TenraiDetailSupplement {
   }
 
   static List<Map<String, dynamic>> _mapStaff(List<Map<String, dynamic>> raw) {
-    final out = <Map<String, dynamic>>[];
-    for (final item in raw.take(_maxPreviewStaff)) {
+    final mapped = <Map<String, dynamic>>[];
+    for (final item in raw) {
       final person = jikanMap(item['person']);
       if (person == null) continue;
       final id = jikanInt(person['mal_id'] ?? person['malId']);
@@ -373,12 +375,13 @@ class TenraiDetailSupplement {
       final role = positions is List
           ? positions.whereType<String>().join(', ')
           : (jikanStr(positions) ?? '');
-      out.add({
+      mapped.add({
         'image': jikanBestImage(person) ?? '',
         'name': {'name': name, 'url': url},
         'role': role,
       });
     }
-    return out;
+    final sorted = sortStaffBySeniority(mapped, (e) => (e['role'] as String?) ?? '');
+    return sorted.take(_maxPreviewStaff).toList();
   }
 }

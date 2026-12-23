@@ -21,8 +21,16 @@ import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/user/preferences/list_preferences.dart';
 import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart' show InterestStackPictures;
+import 'package:mywatchlist/screens/user_profile/user_profile_view.dart'
+    show ProfileTabStrip, UserProfileTab;
 import 'package:mywatchlist/widgets/MAL/home/animecharacterwidget.dart'
-    show StaffCrewSection, emptyAvatarIconColor, formatPersonName, primaryStaffRole;
+    show
+        StaffCrewSection,
+        emptyAvatarIconColor,
+        formatPersonName,
+        primaryStaffRole,
+        sortStaffBySeniority,
+        staffRoleSeniority;
 import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_detail_page.dart' show ReviewDetailPage;
@@ -943,15 +951,39 @@ void main() {
   });
 
   group('Round 10: Staff crew layout & Display description', () {
-    testWidgets('StaffCrewSection renders circular avatars, formatted semibold names, and primary roles in 2 columns',
+    testWidgets('StaffCrewSection renders circular avatars, formatted medium names, primary roles, and sorts by seniority',
         (tester) async {
       final staff = [
-        for (var i = 1; i <= 6; i++)
-          CharacterNode(
-            name: Link(name: 'Saito, Director $i', url: '/people/$i/dir_$i'),
-            role: 'Director, Episode Director (ep 1)',
-            image: i == 1 ? 'https://cdn.myanimelist.net/images/voiceactors/1.jpg' : '',
-          ),
+        CharacterNode(
+          name: Link(name: 'Yamada, Assistant', url: '/people/10/a'),
+          role: 'Assistant Producer',
+          image: '',
+        ),
+        CharacterNode(
+          name: Link(name: 'Tanaka, Producer', url: '/people/11/p'),
+          role: 'Producer',
+          image: '',
+        ),
+        CharacterNode(
+          name: Link(name: 'Saito, Director 1', url: '/people/1/dir_1'),
+          role: 'Episode Director (eps 1, 8), Director',
+          image: 'https://cdn.myanimelist.net/images/voiceactors/1.jpg',
+        ),
+        CharacterNode(
+          name: Link(name: 'Call, Composer', url: '/people/12/m'),
+          role: 'Music',
+          image: '',
+        ),
+        CharacterNode(
+          name: Link(name: 'Suzuki, Writer', url: '/people/13/w'),
+          role: 'Series Composition',
+          image: '',
+        ),
+        CharacterNode(
+          name: Link(name: 'Nagasawa, Designer', url: '/people/14/d'),
+          role: 'Character Design',
+          image: '',
+        ),
       ];
       await tester.pumpWidget(_wrap(SizedBox(
         width: 400,
@@ -959,23 +991,75 @@ void main() {
       )));
 
       expect(find.text('Director 1 Saito'), findsOneWidget);
-      expect(find.text('Director 6 Saito'), findsOneWidget);
+      expect(find.text('Assistant Yamada'), findsOneWidget);
       expect(find.byType(ClipOval), findsNWidgets(6));
       final nameWidget = tester.widget<Text>(find.text('Director 1 Saito'));
-      expect(nameWidget.style?.fontWeight, FontWeight.w600);
-      expect(nameWidget.style?.fontSize, 13.5);
+      expect(nameWidget.style?.fontWeight, FontWeight.w500);
+      expect(nameWidget.style?.fontSize, 13);
       final roleWidget = tester.widget<Text>(find.text('Director').first);
       expect(roleWidget.style?.fontWeight, FontWeight.w400);
       expect(roleWidget.style?.fontSize, 12);
       expect(roleWidget.style?.color, const Color(0xFF858585));
+
+      // Verify Director is placed at the very top-left (before Producer / Assistant Producer).
+      final dirTop = tester.getTopLeft(find.text('Director 1 Saito')).dy;
+      final asstTop = tester.getTopLeft(find.text('Assistant Yamada')).dy;
+      expect(dirTop, lessThan(asstTop));
     });
 
-    test('formatPersonName & primaryStaffRole normalize MAL staff strings', () {
+    test('formatPersonName, primaryStaffRole & staffRoleSeniority order roles cleanly', () {
       expect(formatPersonName('Takezaki, Tadashi'), 'Tadashi Takezaki');
       expect(formatPersonName('Tadashi Takezaki'), 'Tadashi Takezaki');
       expect(formatPersonName('Kamiya, Hiroshi'), 'Hiroshi Kamiya');
       expect(primaryStaffRole('Director, Episode Director (eps 1, 8)'), 'Director');
+      expect(primaryStaffRole('Episode Director (eps 1, 8), Director'), 'Director');
       expect(primaryStaffRole('Producer'), 'Producer');
+
+      expect(staffRoleSeniority('Director'), lessThan(staffRoleSeniority('Original Creator')));
+      expect(staffRoleSeniority('Original Creator'), lessThan(staffRoleSeniority('Executive Producer')));
+      expect(staffRoleSeniority('Series Composition'), lessThan(staffRoleSeniority('Producer')));
+      expect(staffRoleSeniority('Producer'), lessThan(staffRoleSeniority('Assistant Producer')));
+      expect(staffRoleSeniority('Assistant Producer'), lessThan(staffRoleSeniority('Key Animation')));
+
+      final sorted = sortStaffBySeniority(
+        const ['Key Animation', 'Producer', 'Director', 'Music', 'Original Creator'],
+        (r) => r,
+      );
+      expect(sorted, ['Director', 'Original Creator', 'Music', 'Producer', 'Key Animation']);
+    });
+
+    testWidgets('ProfileTabStrip syncs pill expansion in real time with TabController offset',
+        (tester) async {
+      late TabController controller;
+      const tabs = [UserProfileTab.stats, UserProfileTab.friends, UserProfileTab.about];
+      await tester.pumpWidget(_wrap(
+        DefaultTabController(
+          length: tabs.length,
+          child: Builder(builder: (context) {
+            controller = DefaultTabController.of(context);
+            return ProfileTabStrip(controller: controller, tabs: tabs);
+          }),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      // Initially only Stats label is expanded.
+      expect(find.text(S.current.Prof_Tab_Stats), findsOneWidget);
+      expect(find.text(S.current.Prof_Tab_Friends), findsNothing);
+
+      // Mid-gesture swipe (offset = 0.5, index still 0): BOTH tabs immediately show progress.
+      controller.offset = 0.5;
+      await tester.pump();
+      expect(find.text(S.current.Prof_Tab_Stats), findsOneWidget);
+      expect(find.text(S.current.Prof_Tab_Friends), findsOneWidget);
+      final statsAlign = tester.widget<Align>(
+        find.ancestor(of: find.text(S.current.Prof_Tab_Stats), matching: find.byType(Align)).first,
+      );
+      final friendsAlign = tester.widget<Align>(
+        find.ancestor(of: find.text(S.current.Prof_Tab_Friends), matching: find.byType(Align)).first,
+      );
+      expect(statsAlign.widthFactor, closeTo(0.5, 0.01));
+      expect(friendsAlign.widthFactor, closeTo(0.5, 0.01));
     });
 
     testWidgets('emptyAvatarIconColor adapts to light and dark themes', (tester) async {

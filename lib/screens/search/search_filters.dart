@@ -95,26 +95,65 @@ class SearchFilters {
   String? text(String key) => _values[key] is String ? _values[key] as String : null;
   int? integer(String key) => _values[key] is int ? _values[key] as int : null;
 
-  List<String> get types {
-    final raw = _values[FilterKey.type];
+  List<String> textList(String key) {
+    final raw = _values[key];
     if (raw is String && raw.isNotEmpty) return [raw];
     if (raw is List) return [for (final v in raw) if (v is String && v.isNotEmpty) v];
     return const [];
   }
 
-  /// Toggles [value] in the multi-select format filter (`FilterKey.type`).
+  List<int> intList(String key) {
+    final raw = _values[key];
+    if (raw is int) return [raw];
+    if (raw is List) return [for (final v in raw) if (v is int) v];
+    return const [];
+  }
+
+  /// Toggles [value] in a multi-select string filter.
   /// Keeps a single selection stored as a `String` for API/preset compatibility.
-  SearchFilters toggleType(String value) {
-    final next = List<String>.of(types);
+  SearchFilters toggleText(String key, String value) {
+    final next = List<String>.of(textList(key));
     if (next.contains(value)) {
       next.remove(value);
     } else {
       next.add(value);
     }
-    if (next.isEmpty) return remove(FilterKey.type);
-    if (next.length == 1) return set(FilterKey.type, next.first);
-    return set(FilterKey.type, List<String>.unmodifiable(next));
+    if (next.isEmpty) return remove(key);
+    if (next.length == 1) return set(key, next.first);
+    return set(key, List<String>.unmodifiable(next));
   }
+
+  /// Toggles [value] in a multi-select integer filter.
+  /// Keeps a single selection stored as an `int` for API/preset compatibility.
+  SearchFilters toggleInt(String key, int value) {
+    final next = List<int>.of(intList(key));
+    if (next.contains(value)) {
+      next.remove(value);
+    } else {
+      next.add(value);
+    }
+    if (next.isEmpty) return remove(key);
+    if (next.length == 1) return set(key, next.first);
+    return set(key, List<int>.unmodifiable(next));
+  }
+
+  List<String> get types => textList(FilterKey.type);
+  SearchFilters toggleType(String value) => toggleText(FilterKey.type, value);
+
+  List<String> get statuses => textList(FilterKey.status);
+  SearchFilters toggleStatus(String value) => toggleText(FilterKey.status, value);
+
+  List<String> get ratings => textList(FilterKey.rating);
+  SearchFilters toggleRating(String value) => toggleText(FilterKey.rating, value);
+
+  List<String> get letters => textList(FilterKey.letter);
+  SearchFilters toggleLetter(String value) => toggleText(FilterKey.letter, value);
+
+  List<int> get producers => intList(FilterKey.producer);
+  SearchFilters toggleProducer(int value) => toggleInt(FilterKey.producer, value);
+
+  List<int> get magazines => intList(FilterKey.magazine);
+  SearchFilters toggleMagazine(int value) => toggleInt(FilterKey.magazine, value);
 
   List<int> get genresIn => (_values[FilterKey.genresIn] as List<int>?) ?? const [];
   List<int> get genresOut => (_values[FilterKey.genresOut] as List<int>?) ?? const [];
@@ -175,6 +214,15 @@ class SearchFilters {
     };
   }
 
+  static const Set<String> _singleValueApiKeys = {
+    FilterKey.type,
+    FilterKey.status,
+    FilterKey.rating,
+    FilterKey.letter,
+    FilterKey.producer,
+    FilterKey.magazine,
+  };
+
   /// The API values by key, display labels left out (what MyAnimeList's search page route
   /// takes, see `MalSearchQuery`).
   Map<String, Object?> toApiMap() {
@@ -184,7 +232,7 @@ class SearchFilters {
             entry.key != FilterKey.magazineLabel &&
             entry.key != FilterKey.season &&
             entry.key != FilterKey.year &&
-            !(entry.key == FilterKey.type && entry.value is List))
+            !(_singleValueApiKeys.contains(entry.key) && entry.value is List))
           entry.key: entry.value,
     };
     final bounds = seasonDateBounds;
@@ -376,8 +424,21 @@ class SearchFilters {
   }
 
   @override
-  bool operator ==(Object other) =>
-      other is SearchFilters && mapEquals(_values, other._values);
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! SearchFilters || _values.length != other._values.length) return false;
+    for (final entry in _values.entries) {
+      if (!other._values.containsKey(entry.key)) return false;
+      final a = entry.value;
+      final b = other._values[entry.key];
+      if (a is List && b is List) {
+        if (!listEquals(a, b)) return false;
+      } else if (a != b) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   @override
   int get hashCode => Object.hashAllUnordered(_values.entries.map((e) =>

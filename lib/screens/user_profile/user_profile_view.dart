@@ -432,8 +432,9 @@ class _CollapsedTitle extends StatelessWidget {
     };
 
 /// DailyAL's profile tab strip: one icon per tab, the selected one widened into a tonal
-/// pill with its label, so every tab fits on a phone. Scrolls when the screen is narrower
-/// still, keeping the selected tab in view. Rebuilds alone when the tab changes.
+/// pill with its label, so every tab fits on a phone. Driven directly by
+/// [TabController.animation] so swipe gestures expand/collapse pills and track horizontal
+/// scroll 1:1 in real time with zero settle delay.
 class ProfileTabStrip extends StatefulWidget implements PreferredSizeWidget {
   final TabController controller;
   final List<UserProfileTab> tabs;
@@ -448,49 +449,89 @@ class ProfileTabStrip extends StatefulWidget implements PreferredSizeWidget {
 }
 
 class _ProfileTabStripState extends State<ProfileTabStrip> {
+  final GlobalKey _stripKey = GlobalKey();
+  final ScrollController _stripScroll = ScrollController();
   late List<GlobalKey> _keys = [for (final _ in widget.tabs) GlobalKey()];
-  late int _index = widget.controller.index;
+  bool _scrollSyncScheduled = false;
+  bool _userScrollingStrip = false;
+
+  Animation<double>? get _animation => widget.controller.animation;
 
   @override
   void initState() {
     super.initState();
-    widget.controller.addListener(_onTab);
+    _animation?.addListener(_onAnimationTick);
+    _scheduleScrollSync();
   }
 
   @override
   void didUpdateWidget(ProfileTabStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      oldWidget.controller.removeListener(_onTab);
-      widget.controller.addListener(_onTab);
-      _index = widget.controller.index;
+      oldWidget.controller.animation?.removeListener(_onAnimationTick);
+      _animation?.addListener(_onAnimationTick);
+      _scheduleScrollSync();
     }
     if (oldWidget.tabs.length != widget.tabs.length) {
       _keys = [for (final _ in widget.tabs) GlobalKey()];
+      _scheduleScrollSync();
     }
   }
 
   @override
   void dispose() {
-    widget.controller.removeListener(_onTab);
+    _animation?.removeListener(_onAnimationTick);
+    _stripScroll.dispose();
     super.dispose();
   }
 
-  void _onTab() {
-    final index = widget.controller.index;
-    if (index == _index) return;
-    setState(() => _index = index);
+  void _onAnimationTick() {
+    if (_userScrollingStrip) return;
+    _scheduleScrollSync();
+  }
+
+  void _scheduleScrollSync() {
+    if (_scrollSyncScheduled) return;
+    _scrollSyncScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _keys[index].currentContext;
-      if (target != null && target.mounted) {
-        Scrollable.ensureVisible(
-          target,
-          alignment: 0.5,
-          duration: const Duration(milliseconds: 220),
-          curve: const Cubic(0.23, 1, 0.32, 1),
-        );
-      }
+      _scrollSyncScheduled = false;
+      _syncScroll();
     });
+  }
+
+  double? _tabCenterInScrollSpace(int index, RenderBox stripBox) {
+    if (index < 0 || index >= _keys.length) return null;
+    final ctx = _keys[index].currentContext;
+    if (ctx == null || !ctx.mounted) return null;
+    final render = ctx.findRenderObject();
+    if (render is! RenderBox || !render.hasSize) return null;
+    final topLeft = render.localToGlobal(Offset.zero, ancestor: stripBox);
+    return _stripScroll.offset + topLeft.dx + render.size.width / 2;
+  }
+
+  void _syncScroll() {
+    if (!mounted || !_stripScroll.hasClients || _userScrollingStrip || widget.tabs.isEmpty) {
+      return;
+    }
+    final stripObj = _stripKey.currentContext?.findRenderObject();
+    if (stripObj is! RenderBox || !stripObj.hasSize) return;
+    final maxIdx = widget.tabs.length - 1;
+    final value = (_animation?.value ?? widget.controller.index.toDouble())
+        .clamp(0.0, maxIdx.toDouble());
+    final leftIdx = value.floor();
+    final rightIdx = value.ceil();
+    final frac = value - leftIdx;
+    final leftCenter = _tabCenterInScrollSpace(leftIdx, stripObj);
+    final rightCenter = _tabCenterInScrollSpace(rightIdx, stripObj);
+    if (leftCenter == null && rightCenter == null) return;
+    final targetCenter = leftCenter != null && rightCenter != null
+        ? leftCenter + (rightCenter - leftCenter) * frac
+        : (leftCenter ?? rightCenter!);
+    final desired = (targetCenter - stripObj.size.width / 2)
+        .clamp(0.0, _stripScroll.position.maxScrollExtent);
+    if ((desired - _stripScroll.offset).abs() > 0.5) {
+      _stripScroll.jumpTo(desired);
+    }
   }
 
   @override
@@ -498,27 +539,45 @@ class _ProfileTabStripState extends State<ProfileTabStrip> {
     final s = S.of(context);
     final cs = Theme.of(context).colorScheme;
     final labelStyle = Theme.of(context).textTheme.labelLarge;
+    final anim = _animation;
     return SizedBox(
+      key: _stripKey,
       height: 48,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Row(
-          children: [
-            for (final (i, tab) in widget.tabs.indexed)
-              Padding(
-                key: _keys[i],
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: _StripButton(
-                  icon: profileTabLook(tab, s).$2,
-                  label: profileTabLook(tab, s).$1,
-                  selected: i == _index,
-                  colors: cs,
-                  labelStyle: labelStyle,
-                  onTap: () => widget.controller.animateTo(i),
-                ),
-              ),
-          ],
+      child: NotificationListener<UserScrollNotification>(
+        onNotification: (n) {
+          _userScrollingStrip = n.direction.index != 0;
+          return false;
+        },
+        child: SingleChildScrollView(
+          controller: _stripScroll,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: AnimatedBuilder(
+            animation: anim ?? widget.controller,
+            builder: (context, _) {
+              final value = anim?.value ?? widget.controller.index.toDouble();
+              return Row(
+                children: [
+                  for (final (i, tab) in widget.tabs.indexed)
+                    Padding(
+                      key: _keys[i],
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: _StripButton(
+                        icon: profileTabLook(tab, s).$2,
+                        label: profileTabLook(tab, s).$1,
+                        progress: (1.0 - (value - i).abs()).clamp(0.0, 1.0),
+                        colors: cs,
+                        labelStyle: labelStyle,
+                        onTap: () {
+                          _userScrollingStrip = false;
+                          widget.controller.animateTo(i);
+                        },
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -528,7 +587,7 @@ class _ProfileTabStripState extends State<ProfileTabStrip> {
 class _StripButton extends StatelessWidget {
   final IconData icon;
   final String label;
-  final bool selected;
+  final double progress;
   final ColorScheme colors;
   final TextStyle? labelStyle;
   final VoidCallback onTap;
@@ -536,7 +595,7 @@ class _StripButton extends StatelessWidget {
   const _StripButton({
     required this.icon,
     required this.label,
-    required this.selected,
+    required this.progress,
     required this.colors,
     required this.labelStyle,
     required this.onTap,
@@ -544,7 +603,11 @@ class _StripButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = selected ? colors.onSecondaryContainer : colors.onSurfaceVariant;
+    final t = progress.clamp(0.0, 1.0);
+    final selected = t >= 0.5;
+    final foreground = Color.lerp(colors.onSurfaceVariant, colors.onSecondaryContainer, t)!;
+    final background = Color.lerp(Colors.transparent, colors.secondaryContainer, t)!;
+    final horizPad = 10.0 + 4.0 * t;
     const radius = BorderRadius.all(Radius.circular(18));
     return Semantics(
       selected: selected,
@@ -554,27 +617,37 @@ class _StripButton extends StatelessWidget {
       child: Tooltip(
         message: label,
         child: Material(
-          color: selected ? colors.secondaryContainer : Colors.transparent,
+          color: background,
           borderRadius: radius,
           child: InkWell(
             borderRadius: radius,
             onTap: onTap,
-            child: AnimatedSize(
-              duration: const Duration(milliseconds: 200),
-              curve: const Cubic(0.23, 1, 0.32, 1),
-              alignment: AlignmentDirectional.centerStart,
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: selected ? 14 : 10, vertical: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 20, color: foreground),
-                    if (selected) ...[
-                      const SizedBox(width: 8),
-                      Text(label, maxLines: 1, style: labelStyle?.copyWith(color: foreground)),
-                    ],
-                  ],
-                ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: horizPad, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 20, color: foreground),
+                  if (t > 0.001)
+                    ClipRect(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        widthFactor: t,
+                        child: Opacity(
+                          opacity: t,
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 8),
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              softWrap: false,
+                              style: labelStyle?.copyWith(color: foreground),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

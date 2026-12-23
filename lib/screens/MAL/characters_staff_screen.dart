@@ -97,10 +97,14 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
         if (roleOrder != 0) return roleOrder;
         return (b.favorites ?? 0).compareTo(a.favorites ?? 0);
       });
+      final sortedStaff = sortStaffBySeniority(
+        staff,
+        (s) => (s.positions ?? const <String>[]).join(', '),
+      );
       if (!mounted) return;
       setState(() {
         _characters = characters;
-        _staff = staff;
+        _staff = sortedStaff;
         _isLoading = false;
       });
     } catch (e) {

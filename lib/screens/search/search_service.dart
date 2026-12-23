@@ -500,8 +500,76 @@ class SearchService {
     ]);
   }
 
+  /// Expands multi-select filters (`producers`, `magazines`, `letters`,
+  /// `ratings`, `statuses`, `types`) into single-value sub-queries so APIs
+  /// that accept only one value per parameter still return full OR-unioned
+  /// results across all selected options.
+  @visibleForTesting
+  static List<SearchFilters> expandMultiSelectBranches(SearchFilters filters) {
+    final axes = <(String key, List<Object> values)>[
+      if (filters.producers.length > 1) (FilterKey.producer, filters.producers),
+      if (filters.magazines.length > 1) (FilterKey.magazine, filters.magazines),
+      if (filters.letters.length > 1) (FilterKey.letter, filters.letters),
+      if (filters.ratings.length > 1) (FilterKey.rating, filters.ratings),
+      if (filters.statuses.length > 1) (FilterKey.status, filters.statuses),
+    ];
+    if (axes.isEmpty) return [filters];
+    var branches = <SearchFilters>[filters];
+    for (final (key, values) in axes) {
+      if (branches.length > 1 && branches.length * values.length > 6) {
+        // Keep fan-out bounded; remaining multi-select filters are post-filtered.
+        break;
+      }
+      branches = [
+        for (final base in branches)
+          for (final v in values) base.set(key, v),
+      ];
+    }
+    return branches;
+  }
+
   /// One page of MyAnimeList's own search page; throws when it failed.
   Future<SourceAnswer> _malPageOf(
+    String category,
+    String query,
+    SearchFilters filters,
+    int pageNumber,
+  ) async {
+    final branches = expandMultiSelectBranches(filters);
+    if (branches.length == 1) {
+      return _malSinglePageOf(category, query, branches.first, pageNumber);
+    }
+    final merged = <Anime>[];
+    final seen = <int>{};
+    var anyMore = false;
+    var successes = 0;
+    Object? lastError;
+    for (var start = 0; start < branches.length; start += 4) {
+      final chunk = branches.sublist(start, (start + 4).clamp(0, branches.length));
+      final results = await Future.wait([
+        for (final branch in chunk)
+          _malSinglePageOf(category, query, branch, pageNumber)
+              .then<SourceAnswer?>((r) => r)
+              .catchError((Object e) {
+            lastError = e;
+            return null;
+          }),
+      ]);
+      for (final res in results) {
+        if (res == null) continue;
+        successes++;
+        if (res.hasMore) anyMore = true;
+        for (final item in res.items) {
+          if (seen.add(item.id)) merged.add(item);
+        }
+      }
+    }
+    if (successes == 0 && lastError != null) throw lastError!;
+    _sortMergedResults(merged, filters);
+    return SourceAnswer(MediaSource.malPage, merged, hasMore: anyMore);
+  }
+
+  Future<SourceAnswer> _malSinglePageOf(
     String category,
     String query,
     SearchFilters filters,
@@ -517,12 +585,16 @@ class SearchService {
     if (result.tooShort) throw const SearchFailure(SearchFailureKind.tooShort);
     final nsfw = Preferences.general.nsfw;
     final types = filters.types;
-    var items = [
-      for (final row in result.items)
-        if (nsfw || row.rated != 'Rx') animeFromMalPage(row),
-    ];
-    if (types.length > 1) {
-      items = items.where((a) => types.contains(normalizeMediaType(a.mediaType))).toList();
+    final ratings = filters.ratings;
+    final letters = filters.letters;
+    var items = <Anime>[];
+    for (final row in result.items) {
+      if (!nsfw && row.rated == 'Rx') continue;
+      if (ratings.length > 1 && !ratings.contains(normalizeRating(row.rated))) continue;
+      final anime = animeFromMalPage(row);
+      if (types.length > 1 && !types.contains(normalizeMediaType(anime.mediaType))) continue;
+      if (letters.length > 1 && !_matchesAnyLetter(anime.title, letters)) continue;
+      items.add(anime);
     }
     return SourceAnswer(MediaSource.malPage, items, hasMore: result.hasNext);
   }
@@ -549,16 +621,57 @@ class SearchService {
     final source = JikanClient.instance.source ?? JikanSource.instance;
     await source.ready;
     if (source.active == DataSource.jikan &&
-        (filters.genresOut.isNotEmpty || filters.integer(FilterKey.producer) != null)) {
+        (filters.genresOut.isNotEmpty || filters.producers.isNotEmpty)) {
       throw UnsupportedError('jikan-edge does not support genres_exclude or producers');
     }
+    final branches = expandMultiSelectBranches(filters);
+    if (branches.length == 1) {
+      return _jikanSinglePageOf(category, query, branches.first, pageNumber);
+    }
+    final merged = <Anime>[];
+    final seen = <int>{};
+    var anyMore = false;
+    var successes = 0;
+    Object? lastError;
+    for (var start = 0; start < branches.length; start += 4) {
+      final chunk = branches.sublist(start, (start + 4).clamp(0, branches.length));
+      final results = await Future.wait([
+        for (final branch in chunk)
+          _jikanSinglePageOf(category, query, branch, pageNumber)
+              .then<({List<Anime> items, bool hasMore})?>((r) => r)
+              .catchError((Object e) {
+            lastError = e;
+            return null;
+          }),
+      ]);
+      for (final res in results) {
+        if (res == null) continue;
+        successes++;
+        if (res.hasMore) anyMore = true;
+        for (final item in res.items) {
+          if (seen.add(item.id)) merged.add(item);
+        }
+      }
+    }
+    if (successes == 0 && lastError != null) throw lastError!;
+    _sortMergedResults(merged, filters);
+    return (items: merged, hasMore: anyMore);
+  }
+
+  Future<({List<Anime> items, bool hasMore})> _jikanSinglePageOf(
+    String category,
+    String query,
+    SearchFilters filters,
+    int pageNumber,
+  ) async {
     final jikan = JikanApi();
     final manga = category == SearchCategory.manga;
     final text = query.isEmpty ? null : query;
     final minScore = filters.integer(FilterKey.score)?.toDouble();
     final genres = _ids(filters.genresIn);
     final genresExclude = _ids(filters.genresOut);
-    final producers = filters.integer(FilterKey.producer)?.toString();
+    final producers = filters.producers.length == 1 ? filters.producers.first.toString() : null;
+    final magazines = filters.magazines.length == 1 ? filters.magazines.first.toString() : null;
     final sfw = !Preferences.general.nsfw;
     final sort = filters.text(FilterKey.sort);
     final seasonBounds = filters.seasonDateBounds;
@@ -566,19 +679,25 @@ class SearchService {
     final endDate = filters.text(FilterKey.endDate) ?? seasonBounds?.end;
     final types = filters.types;
     final singleType = types.length == 1 ? types.first : null;
+    final statuses = filters.statuses;
+    final singleStatus = statuses.length == 1 ? statuses.first : null;
+    final ratings = filters.ratings;
+    final singleRating = ratings.length == 1 ? ratings.first : null;
+    final letters = filters.letters;
+    final singleLetter = letters.length == 1 ? letters.first : null;
     final result = manga
         ? await jikan.getMangaSearchPaged(
             q: text,
             page: pageNumber,
             type: singleType,
-            status: filters.text(FilterKey.status),
+            status: singleStatus,
             orderBy: filters.text(FilterKey.orderBy),
             sort: sort,
             minScore: minScore,
-            letter: filters.text(FilterKey.letter),
+            letter: singleLetter,
             genres: genres,
             genresExclude: genresExclude,
-            magazines: filters.integer(FilterKey.magazine)?.toString(),
+            magazines: magazines,
             startDate: startDate,
             endDate: endDate,
           )
@@ -586,26 +705,85 @@ class SearchService {
             q: text,
             page: pageNumber,
             type: _enumByValue(AnimeSearchQueryType.values, (e) => e.value, singleType),
-            status: _enumByValue(AnimeSearchQueryStatus.values, (e) => e.value, filters.text(FilterKey.status)),
-            rating: _enumByValue(AnimeSearchQueryRating.values, (e) => e.value, filters.text(FilterKey.rating)),
+            status: _enumByValue(AnimeSearchQueryStatus.values, (e) => e.value, singleStatus),
+            rating: _enumByValue(AnimeSearchQueryRating.values, (e) => e.value, singleRating),
             orderBy: _enumByValue(AnimeSearchQueryOrderBy.values, (e) => e.value, filters.text(FilterKey.orderBy)),
             sort: _enumByValue(SearchQuerySort.values, (e) => e.value, sort),
             minScore: minScore,
-            letter: filters.text(FilterKey.letter),
+            letter: singleLetter,
             genres: genres,
             genresExclude: genresExclude,
             producers: producers,
             startDate: startDate,
             endDate: endDate,
           );
-    var items = result.data.map(jikanToAnime).toList();
-    if (sfw) {
-      items = items.where((a) => !a.isAdult).toList();
-    }
-    if (types.length > 1) {
-      items = items.where((a) => types.contains(normalizeMediaType(a.mediaType))).toList();
+    final items = <Anime>[];
+    for (final raw in result.data) {
+      if (ratings.length > 1 && !ratings.contains(normalizeRating(raw.rating))) continue;
+      final anime = jikanToAnime(raw);
+      if (sfw && anime.isAdult) continue;
+      if (types.length > 1 && !types.contains(normalizeMediaType(anime.mediaType))) continue;
+      if (statuses.length > 1 && !statuses.contains(normalizeStatus(anime.status))) continue;
+      if (letters.length > 1 && !_matchesAnyLetter(anime.title, letters)) continue;
+      items.add(anime);
     }
     return (items: items, hasMore: result.hasNextPage);
+  }
+
+  static void _sortMergedResults(List<Anime> items, SearchFilters filters) {
+    final orderBy = filters.text(FilterKey.orderBy);
+    final asc = filters.text(FilterKey.sort) == 'asc';
+    int dir(int cmp) => asc ? cmp : -cmp;
+    items.sort((a, b) {
+      return switch (orderBy) {
+        'title' => dir(a.title.toLowerCase().compareTo(b.title.toLowerCase())),
+        'members' => dir(a.members.compareTo(b.members)),
+        'popularity' => dir((a.popularity ?? 1 << 30).compareTo(b.popularity ?? 1 << 30)),
+        'rank' => dir((a.rank ?? 1 << 30).compareTo(b.rank ?? 1 << 30)),
+        'start_date' => dir((a.startDate ?? '').compareTo(b.startDate ?? '')),
+        'end_date' => dir((a.endDate ?? '').compareTo(b.endDate ?? '')),
+        'episodes' => dir((a.numEpisodes ?? 0).compareTo(b.numEpisodes ?? 0)),
+        'score' => dir(a.score.compareTo(b.score)),
+        _ => b.score.compareTo(a.score),
+      };
+    });
+  }
+
+  @visibleForTesting
+  static String normalizeStatus(String? raw) {
+    if (raw == null) return '';
+    final lower = raw.trim().toLowerCase();
+    if (lower.contains('airing') && !lower.contains('finished')) return 'airing';
+    if (lower.contains('finished') || lower == 'complete') return 'complete';
+    if (lower.contains('not yet') || lower == 'upcoming') return 'upcoming';
+    if (lower.contains('publishing')) return 'publishing';
+    if (lower.contains('hiatus')) return 'hiatus';
+    if (lower.contains('discontinued')) return 'discontinued';
+    return lower;
+  }
+
+  @visibleForTesting
+  static String normalizeRating(String? raw) {
+    if (raw == null) return '';
+    final lower = raw.trim().toLowerCase();
+    if (lower.startsWith('pg-13') || lower.startsWith('pg13')) return 'pg13';
+    if (lower.startsWith('pg')) return 'pg';
+    if (lower.startsWith('g')) return 'g';
+    if (lower.startsWith('r+') || lower.startsWith('rplus')) return 'r';
+    if (lower.startsWith('rx')) return 'rx';
+    if (lower.startsWith('r')) return 'r17';
+    return lower;
+  }
+
+  static bool _matchesAnyLetter(String title, List<String> letters) {
+    final trimmed = title.trimLeft();
+    if (trimmed.isEmpty) return false;
+    final first = trimmed[0].toUpperCase();
+    final isAlpha = first.codeUnitAt(0) >= 65 && first.codeUnitAt(0) <= 90;
+    for (final letter in letters) {
+      if (letter == '.' ? !isAlpha : first == letter.toUpperCase()) return true;
+    }
+    return false;
   }
 
   @visibleForTesting

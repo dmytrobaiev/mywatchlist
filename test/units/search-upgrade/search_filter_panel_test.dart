@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/search/search_catalog.dart';
 import 'package:mywatchlist/screens/search/search_filter_panel.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart';
+import 'package:mywatchlist/screens/search/search_service.dart';
 
 SearchPanelResult? _applied;
 
@@ -148,5 +150,68 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, S.current.Srch_Apply_Count(3)));
     await tester.pump();
     expect(_applied!.filters.types, ['tv', 'movie', 'ova']);
+  });
+
+  testWidgets('Status, Age rating, Studio, and Starts with support multi-select and unified letter chip style',
+      (tester) async {
+    await _pump(tester, category: SearchCategory.anime);
+
+    Future<void> tapVisible(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    // Status multi-select
+    await tapVisible(find.text(S.current.Upv2_Filter_Status));
+    await tapVisible(find.text(S.current.Srch_Status_Airing));
+    await tapVisible(find.text(S.current.Srch_Status_Upcoming));
+
+    // Age rating multi-select
+    await tapVisible(find.text(S.current.Ltf_Facet_Rating));
+    await tapVisible(find.text(S.current.Srch_Rated_G));
+    await tapVisible(find.text(S.current.Srch_Rated_Pg13));
+
+    // Starts with multi-select + unified FilterSheetPillChip monochrome selected color
+    await tapVisible(find.text(S.current.Srch_F_Letter));
+    await tapVisible(find.text('A'));
+    await tapVisible(find.text('B'));
+
+    final aMaterial = tester.widget<Material>(
+      find.ancestor(of: find.text('A'), matching: find.byType(Material)).first,
+    );
+    final scheme = Theme.of(tester.element(find.text('A'))).colorScheme;
+    expect(aMaterial.color, scheme.onSurface);
+    expect(aMaterial.shape, const StadiumBorder());
+
+    // Studio multi-select via sub-view
+    await tapVisible(find.text(S.current.Srch_F_Studio));
+    final studio1 = SearchCatalog.producers[0];
+    final studio2 = SearchCatalog.producers[1];
+    await tapVisible(find.text(studio1.value));
+    await tapVisible(find.text(studio2.value));
+    await tester.tap(find.byIcon(Icons.chevron_left_rounded));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, S.current.Srch_Apply_Count(8)));
+    await tester.pump();
+    expect(_applied!.filters.statuses, ['airing', 'upcoming']);
+    expect(_applied!.filters.ratings, ['g', 'pg13']);
+    expect(_applied!.filters.letters, ['A', 'B']);
+    expect(_applied!.filters.producers, [studio1.key, studio2.key]);
+    expect(_applied!.filters.activeCount, 8);
+  });
+
+  test('expandMultiSelectBranches expands multi-select filters into single-value API queries', () {
+    final f = SearchFilters.empty
+        .toggleProducer(11)
+        .toggleProducer(569)
+        .toggleStatus('airing')
+        .toggleStatus('upcoming');
+    final branches = SearchService.expandMultiSelectBranches(f);
+    expect(branches, hasLength(4));
+    expect(branches.every((b) => b.integer(FilterKey.producer) != null), isTrue);
+    expect(branches.every((b) => b.text(FilterKey.status) != null), isTrue);
   });
 }
