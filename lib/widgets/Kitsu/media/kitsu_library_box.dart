@@ -214,12 +214,12 @@ class KitsuLibraryBox extends StatelessWidget {
     final preferred = adding ? TrackerAddStatus.of(AccountType.kitsu, anime: _anime) : null;
     final current = adding ? preferred : my.entry?.status;
     final order = preferred == null ? statuses : [preferred, ...statuses.where((st) => st != preferred)];
-    return AppPopupMenu<String>(
+    return AppPopupMenu<ListEntryStatus>(
       enabled: !my.busy,
       onSelected: (st) => _status(context, st),
       itemBuilder: (_) => [
         for (final st in order)
-          AppMenuItem<String>(
+          AppMenuItem<ListEntryStatus>(
             value: st,
             label: kitsuStatusLabel(st, isAnime: _anime),
             selected: st == current,

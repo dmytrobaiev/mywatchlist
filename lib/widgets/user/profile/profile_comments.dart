@@ -107,19 +107,19 @@ class ProfileCommentTile extends StatelessWidget {
               itemBuilder: (context) => [
                 if (onConversation != null)
                   AppMenuItem(
-                    value: onConversation,
+                    value: onConversation!,
                     icon: Icons.forum_outlined,
                     label: s.Ms_Comment_Conversation,
                   ),
                 if (onReply != null)
                   AppMenuItem(
-                    value: onReply,
+                    value: onReply!,
                     icon: Icons.reply_outlined,
                     label: s.Ms_Comment_Reply,
                   ),
                 if (onDelete != null)
                   AppMenuItem(
-                    value: onDelete,
+                    value: onDelete!,
                     icon: Icons.delete_outline,
                     label: s.Ms_Comment_Delete,
                     destructive: true,
