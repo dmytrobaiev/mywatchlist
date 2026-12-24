@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
@@ -1257,13 +1258,16 @@ void main() {
       expect(closed, 0);
 
       await tester.tap(find.byKey(const ValueKey('preview-close')));
+      // maybePop() resolves asynchronously before starting the reverse ticker.
+      await tester.pump();
       await tester.pump();
       // Not yet fired mid-pop while Hero is still flying back.
+      await tester.pump(const Duration(milliseconds: 110));
       expect(closed, 0);
       // Fires right as the 220ms reverse animation hits dismissed (same frame
       // the Hero lands), not waiting for route disposal, and only once even
       // after route.completed settles.
-      await tester.pump(const Duration(milliseconds: 220));
+      await tester.pump(const Duration(milliseconds: 110));
       expect(closed, 1);
       await tester.pump(const Duration(seconds: 1));
       expect(closed, 1);
@@ -1319,7 +1323,20 @@ void main() {
     }) async {
       final dpr = tester.view.devicePixelRatio;
       final stripHeight = AnimePictures.stripHeightFor(surfaceSize.width);
-      final img = await createTestImage(width: width, height: height, cache: false);
+      final img = (await tester.runAsync(() async {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        canvas.drawRect(
+          Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+          Paint()..color = const Color(0xFF4488CC),
+        );
+        final picture = recorder.endRecording();
+        try {
+          return await picture.toImage(width, height);
+        } finally {
+          picture.dispose();
+        }
+      }))!;
 
       for (final provider in [
         AppImage.provider(
@@ -1455,6 +1472,7 @@ void main() {
       // Close preview: after the 220ms reverse animation lands, both tiles are
       // immediately visible again (no post-flight blank frame).
       await tester.tap(find.byKey(const ValueKey('preview-close')));
+      await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 220));
       expect(tileVisibilities().map((v) => v.visible).toList(), [true, true]);
