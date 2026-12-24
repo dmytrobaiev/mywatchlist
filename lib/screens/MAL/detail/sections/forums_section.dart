@@ -20,13 +20,19 @@ DetailSection? forumsSection(DetailData data) {
   if (hideForums && hideClubs) return null;
   return DetailSection(
     TabType.Forums,
-    Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (!hideForums) ShowAnimeForum(animeId: data.id, category: data.category),
-        if (!hideClubs) TitleClubsRow(id: data.id, category: data.category),
-      ],
-    ),
+    hideForums
+        ? TitleClubsRow(
+            id: data.id,
+            category: data.category,
+            showHeader: false,
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ShowAnimeForum(animeId: data.id, category: data.category),
+              if (!hideClubs) TitleClubsRow(id: data.id, category: data.category),
+            ],
+          ),
     onViewAll: hideForums
         ? null
         : (context) => gotoPage(
@@ -44,10 +50,20 @@ DetailSection? forumsSection(DetailData data) {
 /// horizontal strip of cards that open the club. Nothing is drawn while loading, when the
 /// title has no club or when the page cannot be read (no caption, no error line).
 class TitleClubsRow extends StatefulWidget {
-  const TitleClubsRow({super.key, required this.id, this.category = 'anime', this.fetch});
+  const TitleClubsRow({
+    super.key,
+    required this.id,
+    this.category = 'anime',
+    this.showHeader = true,
+    this.fetch,
+  });
 
   final int id;
   final String category;
+
+  /// Whether to render the bold "Clubs" subheader above the strip. Hidden when
+  /// the parent detail section already uses "Clubs" as its header.
+  final bool showHeader;
 
   /// Test hook: replaces [TitleClubs.fetch].
   final Future<List<ClubHtml>> Function(int id, String category)? fetch;
@@ -83,6 +99,19 @@ class _TitleClubsRowState extends State<TitleClubsRow> {
   Widget build(BuildContext context) {
     if (_clubs.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
+    final list = SizedBox(
+      height: 64,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(
+          horizontal: widget.showHeader ? 4 : detailHorizPadding,
+        ),
+        itemCount: _clubs.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, i) => _ClubCard(club: _clubs[i]),
+      ),
+    );
+    if (!widget.showHeader) return list;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -91,16 +120,7 @@ class _TitleClubsRowState extends State<TitleClubsRow> {
           child: Text(S.current.Clubs,
               style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
         ),
-        SizedBox(
-          height: 64,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            itemCount: _clubs.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, i) => _ClubCard(club: _clubs[i]),
-          ),
-        ),
+        list,
       ],
     );
   }
