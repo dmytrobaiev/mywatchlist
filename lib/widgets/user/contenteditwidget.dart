@@ -11,6 +11,7 @@ import 'package:mywatchlist/constants/constants.dart'
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
+import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/private_notes/private_notes_store.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -62,6 +63,17 @@ class ContentEditWidget extends StatefulWidget {
   /// Called after each successful write with the tracker's answer
   /// (`MyAnimeListStatus` or `MyMangaListStatus` for MAL).
   final ValueChanged<dynamic>? onListStatusChange;
+
+  /// Called immediately on optimistic modal saves with the optimistic status
+  /// object and the in-flight remote commit future (so callers such as My List
+  /// can reconcile on success or roll back on error).
+  final void Function(Object optimisticStatus, Future<EntryUpdate> commit)?
+      onOptimisticSave;
+
+  /// Called when an optimistic background save fails so callers can roll back
+  /// optimistic UI state.
+  final VoidCallback? onSaveRollback;
+
   final VoidCallback? onDelete;
 
   /// Closes the sheet or panel holding the editor.
@@ -89,6 +101,8 @@ class ContentEditWidget extends StatefulWidget {
     required this.category,
     this.onUpdate,
     this.onListStatusChange,
+    this.onOptimisticSave,
+    this.onSaveRollback,
     this.onDelete,
     this.onDismiss,
     this.initial,
@@ -119,6 +133,13 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   bool _saving = false;
   bool _deleting = false;
   int _generation = 0;
+
+  // Remembers completed vs. rewatching progress when toggling the Rewatching
+  // switch back and forth within a single edit session.
+  int? _savedCompletedProgress;
+  int? _savedCompletedVolumes;
+  int? _savedRepeatProgress;
+  int? _savedRepeatVolumes;
 
   final TextEditingController _progressController = TextEditingController();
   final TextEditingController _volumesController = TextEditingController();
@@ -232,6 +253,10 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       if (_claimed) _extras.release(_extrasKey);
       _claimed = false;
       _userEdited = false;
+      _savedCompletedProgress = null;
+      _savedCompletedVolumes = null;
+      _savedRepeatProgress = null;
+      _savedRepeatVolumes = null;
       _extrasKey = EditExtras.keyOf(widget.id, widget.category);
       _load();
     }
@@ -400,6 +425,31 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       next = next.copyWith(isRepeating: false);
     }
     _updateDraft(next);
+  }
+
+  void _toggleRepeating(bool repeating) {
+    final content = _content;
+    final draft = _draft;
+    if (content == null || draft == null || repeating == draft.isRepeating) {
+      return;
+    }
+    if (repeating) {
+      _savedCompletedProgress = draft.progress;
+      _savedCompletedVolumes = draft.volumes;
+    } else {
+      _savedRepeatProgress = draft.progress;
+      _savedRepeatVolumes = draft.volumes;
+    }
+    final patch = planRepeatToggle(
+      content: content,
+      entry: draft,
+      repeating: repeating,
+      savedRepeatProgress: _savedRepeatProgress,
+      savedRepeatVolumes: _savedRepeatVolumes,
+      savedCompletedProgress: _savedCompletedProgress,
+      savedCompletedVolumes: _savedCompletedVolumes,
+    );
+    _updateDraft(applyEntryPatch(draft, patch));
   }
 
   void _changeProgress(int value) {
@@ -573,6 +623,74 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     final patch = diffEntries(_entry, finalDraft, isAnime: _isAnime);
     if (!_isNew && patch.isEmpty) {
       _closeSheet();
+      return;
+    }
+
+    // Modal Quick Edit sheets close immediately with an optimistic update and
+    // commit in the background, rolling back with a toast on failure.
+    final isModal = _isDraggableSheet ||
+        widget.onDismiss != null ||
+        ModalRoute.of(context) is PopupRoute;
+    if (isModal) {
+      final previousEntry = _entry;
+      final isAnime = _isAnime;
+      final category = isAnime ? 'anime' : 'manga';
+      final id = widget.id;
+      final service = _service;
+      final readsMal = _readsMal;
+      final onListStatusChange = widget.onListStatusChange;
+      final onOptimisticSave = widget.onOptimisticSave;
+      final onSaveRollback = widget.onSaveRollback;
+      final onUpdate = widget.onUpdate;
+      final optimisticStatus =
+          finalDraft.toStatusModel(isAnime: isAnime, updatedAt: _now);
+      final previousCached = readsMal
+          ? ListStatusCache.instance.entryOf(id, category: category)
+          : null;
+
+      if (readsMal && finalDraft.status.isNotEmpty) {
+        ListStatusCache.instance.put(
+          id,
+          CachedListStatus(
+            status: finalDraft.status,
+            score: finalDraft.score,
+            progress: finalDraft.progress,
+            repeating: finalDraft.isRepeating,
+          ),
+          category: category,
+        );
+      }
+
+      final commit = service.update(
+        id,
+        isAnime: isAnime,
+        patch: patch,
+        previous: previousEntry,
+      );
+      onOptimisticSave?.call(optimisticStatus, commit);
+      onListStatusChange?.call(optimisticStatus);
+      _closeSheet();
+
+      unawaited(commit.then((result) {
+        onListStatusChange?.call(result.status);
+        onUpdate?.call(true);
+      }).catchError((Object e) {
+        debugPrint('ContentEditWidget optimistic save: $e');
+        if (readsMal) {
+          if (previousCached != null) {
+            ListStatusCache.instance.put(id, previousCached, category: category);
+          } else {
+            ListStatusCache.instance.remove(id, category: category);
+          }
+        }
+        onSaveRollback?.call();
+        showToast(
+          e is MalSessionExpired
+              ? S.current.Edit_Session_Expired
+              : S.current.Couldnt_Update,
+        );
+        onUpdate?.call(false);
+      }));
       return;
     }
 
@@ -849,7 +967,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
             child: _saving
                 ? SmallSpinner(color: saveFg)
                 : Text(
-                    S.current.Edit_Save,
+                    _isNew ? S.current.Add : S.current.Edit_Save,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
           ),
@@ -1259,12 +1377,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       children: [
         InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: busy
-              ? null
-              : () => _updateDraft(
-                    draft.copyWith(isRepeating: !draft.isRepeating),
-                    syncControllers: false,
-                  ),
+          onTap: busy ? null : () => _toggleRepeating(!draft.isRepeating),
           child: SizedBox(
             height: 44,
             child: Row(
@@ -1288,12 +1401,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                       scheme.onSurfaceVariant.withValues(alpha: 0.28),
                   trackOutlineColor:
                       const WidgetStatePropertyAll(Colors.transparent),
-                  onChanged: busy
-                      ? null
-                      : (v) => _updateDraft(
-                            draft.copyWith(isRepeating: v),
-                            syncControllers: false,
-                          ),
+                  onChanged: busy ? null : _toggleRepeating,
                 ),
               ],
             ),

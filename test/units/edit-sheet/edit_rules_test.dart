@@ -191,6 +191,52 @@ void main() {
           now: _now);
       expect(plan.patch!.status, isNull);
     });
+
+    test('rewatching toggle resets episodes to 0 and restores total when turned off', () {
+      const completed = ListEntry(status: 'completed', progress: 12, timesRepeated: 1);
+      final on = planRepeatToggle(content: anime, entry: completed, repeating: true);
+      expect(on.isRepeating, isTrue);
+      expect(on.progress, 0);
+
+      final midRewatch = applyEntryPatch(completed, on).copyWith(progress: 4);
+      final off = planRepeatToggle(
+        content: anime,
+        entry: midRewatch,
+        repeating: false,
+        savedCompletedProgress: 12,
+      );
+      expect(off.isRepeating, isFalse);
+      expect(off.progress, 12);
+
+      // Toggling back on in the same session remembers saved rewatch progress.
+      final backOn = planRepeatToggle(
+        content: anime,
+        entry: completed,
+        repeating: true,
+        savedRepeatProgress: 4,
+      );
+      expect(backOn.isRepeating, isTrue);
+      expect(backOn.progress, 4);
+    });
+
+    test('reaching total episodes while rewatching finishes rewatch and increments count', () {
+      const rewatching = ListEntry(
+        status: 'completed',
+        progress: 11,
+        isRepeating: true,
+        timesRepeated: 1,
+      );
+      final plan = planProgressChange(
+        content: anime,
+        entry: rewatching,
+        progress: 12,
+        autoDates: true,
+        now: _now,
+      );
+      expect(plan.patch!.progress, 12);
+      expect(plan.patch!.isRepeating, isFalse);
+      expect(plan.patch!.timesRepeated, 2);
+    });
   });
 
   group('add to list', () {

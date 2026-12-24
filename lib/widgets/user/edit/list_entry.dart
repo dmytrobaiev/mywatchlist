@@ -160,6 +160,42 @@ class ListEntry {
     );
   }
 
+  /// Builds an optimistic MAL status object (`MyAnimeListStatus` or
+  /// `MyMangaListStatus`) matching what `ListEntryService.update` returns.
+  Object toStatusModel({required bool isAnime, DateTime? updatedAt}) {
+    if (isAnime) {
+      return anime_status.MyAnimeListStatus(
+        status: status.isEmpty ? null : status,
+        score: score,
+        numEpisodesWatched: progress,
+        isRewatching: isRepeating,
+        updatedAt: updatedAt,
+        startDate: startDate,
+        finishDate: finishDate,
+        priority: priority,
+        numTimesRewatched: timesRepeated,
+        rewatchValue: repeatValue,
+        tags: tags,
+        comments: comments,
+      );
+    }
+    return manga_status.MyMangaListStatus(
+      status: status.isEmpty ? null : status,
+      score: score,
+      numChaptersRead: progress,
+      numVolumesRead: volumes,
+      isRereading: isRepeating,
+      updatedAt: updatedAt,
+      startDate: startDate,
+      finishDate: finishDate,
+      priority: priority,
+      numTimesReread: timesRepeated,
+      rereadValue: repeatValue,
+      tags: tags,
+      comments: comments,
+    );
+  }
+
   static int _int(Object? v) => v is int ? v : (v is num ? v.toInt() : 0);
 
   static String? _date(Object? v) {

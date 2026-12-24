@@ -322,6 +322,7 @@ class MalUserListAdapter extends UserListAdapter {
   @override
   Future<ListEditResult> edit(BuildContext context, ListEntryView entry) async {
     Object? last;
+    Future<EntryUpdate>? pendingCommit;
     var removed = false;
     await showQuickEditModalSheet<void>(
       context: context,
@@ -333,23 +334,40 @@ class MalUserListAdapter extends UserListAdapter {
         category: entry.category,
         initial: _editableOf(entry),
         service: _entryService,
-        onListStatusChange: (status) {
+        onOptimisticSave: (status, commit) {
           last = status;
+          pendingCommit = commit;
           removed = false;
+        },
+        onListStatusChange: (status) {
+          if (pendingCommit == null) {
+            last = status;
+            removed = false;
+          }
         },
         onDelete: () {
           removed = true;
           last = null;
+          pendingCommit = null;
         },
       ),
     );
     if (removed) return const ListEditRemoved();
     final status = last;
+    final commitFuture = pendingCommit?.then(
+      (update) => applyEntry(entry, update.entry, _clock()),
+    );
     if (status is anime_status.MyAnimeListStatus) {
-      return ListEditUpdated(applyEntry(entry, ListEntry.fromAnimeStatus(status, previous: _entryOf(entry)), _clock()));
+      return ListEditUpdated(
+        applyEntry(entry, ListEntry.fromAnimeStatus(status, previous: _entryOf(entry)), _clock()),
+        commit: commitFuture,
+      );
     }
     if (status is manga_status.MyMangaListStatus) {
-      return ListEditUpdated(applyEntry(entry, ListEntry.fromMangaStatus(status, previous: _entryOf(entry)), _clock()));
+      return ListEditUpdated(
+        applyEntry(entry, ListEntry.fromMangaStatus(status, previous: _entryOf(entry)), _clock()),
+        commit: commitFuture,
+      );
     }
     return const ListEditUnchanged();
   }

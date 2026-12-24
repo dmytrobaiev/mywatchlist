@@ -37,9 +37,13 @@ class ListEditUnchanged extends ListEditResult {
 }
 
 /// The entry was saved; [entry] is its new state.
+///
+/// When saved optimistically, [commit] resolves to the server-confirmed entry
+/// (or throws on failure so the list can roll back to the previous state).
 class ListEditUpdated extends ListEditResult {
   final ListEntryView entry;
-  const ListEditUpdated(this.entry);
+  final Future<ListEntryView>? commit;
+  const ListEditUpdated(this.entry, {this.commit});
 }
 
 /// The entry was removed from the list.

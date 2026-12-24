@@ -49,11 +49,15 @@ class RapidStepController {
     if (nextProgress == base.progress) return;
 
     var nextStatus = base.status;
-    if (autoCompleteOnTotal &&
-        base.total > 0 &&
-        nextProgress >= base.total &&
-        !base.repeating) {
-      nextStatus = ListEntryStatus.completed;
+    var nextRepeating = base.repeating;
+    var nextTimesRewatched = base.timesRewatched;
+    if (autoCompleteOnTotal && base.total > 0 && nextProgress >= base.total) {
+      if (base.repeating) {
+        nextRepeating = false;
+        nextTimesRewatched = base.timesRewatched + 1;
+      } else {
+        nextStatus = ListEntryStatus.completed;
+      }
     } else if (nextStatus == null || nextStatus == ListEntryStatus.planned) {
       nextStatus = ListEntryStatus.current;
     }
@@ -61,6 +65,8 @@ class RapidStepController {
     final next = base.copyWith(
       progress: nextProgress,
       status: nextStatus,
+      repeating: nextRepeating,
+      timesRewatched: nextTimesRewatched,
       updatedAt: DateTime.now().toUtc(),
     );
     state.optimistic = next;

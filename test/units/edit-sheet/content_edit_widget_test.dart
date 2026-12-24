@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -23,6 +25,7 @@ class _FakeService implements ListEntryService {
   bool editable = true;
   Object? loadError;
   Object? updateError;
+  Completer<void>? updateGate;
   int loads = 0;
   final patches = <EntryPatch>[];
 
@@ -42,6 +45,7 @@ class _FakeService implements ListEntryService {
       required EntryPatch patch,
       ListEntry? previous}) async {
     patches.add(patch);
+    if (updateGate != null) await updateGate!.future;
     if (updateError != null) throw updateError!;
     final p = previous ?? ListEntry(status: patch.status ?? '');
     final entry = ListEntry(
@@ -225,6 +229,8 @@ void main() {
     await _pump(tester, service, prefs: prefs);
 
     expect(find.text('Add to List'), findsNothing);
+    expect(find.text('Add'), findsOneWidget);
+    expect(find.text('Save'), findsNothing);
     expect(find.byKey(const ValueKey('edit-delete')), findsNothing);
     expect(find.text('Plan to watch'), findsOneWidget);
 
@@ -232,6 +238,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.patches.single.status, 'plan_to_watch');
     expect(find.text('Plan to watch'), findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
   });
 
   testWidgets('score can be typed directly and Cancel discards edits',
@@ -427,5 +434,89 @@ void main() {
       expect(find.text(english), findsNothing, reason: english);
     }
     await S.load(const Locale('en'));
+  });
+
+  testWidgets('rewatching badge omits icon and toggling resets/restores episodes',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    final service = _FakeService(completedAnimeJson(), isAnime: true);
+    await _pump(tester, service);
+    await _openAdvanced(tester);
+    await tester.tap(find.text('Rewatch'));
+    await tester.pumpAndSettle();
+
+    // Toggling Rewatching ON resets episodes from 64 to 0 and shows text-only Rewatching badge.
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(find.text('Rewatching'), findsWidgets);
+    expect(find.byIcon(Icons.replay_rounded), findsNothing);
+    final epField = tester.widget<TextField>(find.descendant(
+      of: find.byKey(const ValueKey('edit-progress')),
+      matching: find.byType(TextField),
+    ));
+    expect(epField.controller!.text, '0');
+
+    // Toggling Rewatching OFF restores the completed 64 episodes.
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(epField.controller!.text, '64');
+  });
+
+  testWidgets('modal Quick Edit saves optimistically and rolls back on failure',
+      (tester) async {
+    await S.load(const Locale('en'));
+    final gate = Completer<void>();
+    final service = _FakeService(completedAnimeJson(), isAnime: true)
+      ..updateGate = gate
+      ..updateError = Exception('offline');
+    var dismissed = 0;
+    var rolledBack = 0;
+    Object? optimisticStatus;
+
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: const [
+        S.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: S.delegate.supportedLocales,
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ContentEditWidget(
+            id: 5114,
+            category: 'anime',
+            service: service,
+            clock: () => _now,
+            onDismiss: () => dismissed++,
+            onListStatusChange: (s) => optimisticStatus = s,
+            onSaveRollback: () => rolledBack++,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.descendant(
+      of: find.byKey(const ValueKey('edit-score')),
+      matching: find.byTooltip('Decrease'),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await tester.pump();
+
+    // Sheet dismissed immediately without waiting for network commit.
+    expect(dismissed, 1);
+    expect(optimisticStatus, isNotNull);
+    expect(rolledBack, 0);
+
+    // Network commit fails -> rollback callback fires cleanly.
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(rolledBack, 1);
   });
 }

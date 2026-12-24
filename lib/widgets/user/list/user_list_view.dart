@@ -470,11 +470,23 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   Future<void> _edit(ListEntryView entry) async {
     final result = await _adapter.edit(context, entry);
-    if (!mounted) return;
+    if (!mounted) {
+      if (result is ListEditUpdated) result.commit?.ignore();
+      return;
+    }
     switch (result) {
-      case ListEditUpdated(entry: final saved):
+      case ListEditUpdated(entry: final saved, commit: final commit):
         _stepper.clearEntry(entry.id);
         _applyChange(saved, old: entry);
+        if (commit != null) {
+          unawaited(commit.then((confirmed) {
+            if (!mounted) return;
+            _applyChange(confirmed, old: saved);
+          }).catchError((Object _) {
+            if (!mounted) return;
+            _applyChange(entry, old: saved);
+          }));
+        }
       case ListEditRemoved():
         _stepper.clearEntry(entry.id);
         _removeEverywhere(entry);

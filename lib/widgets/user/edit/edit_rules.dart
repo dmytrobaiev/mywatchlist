@@ -213,8 +213,13 @@ ProgressPlan planProgressChange({
     return const ProgressPlan.refuse(ProgressError.overMaximum);
   }
   String? status;
+  bool? isRepeating;
+  int? timesRepeated;
   final completes = total > 0 && progress == total;
-  if (completes && entry.status != 'completed') {
+  if (completes && entry.isRepeating) {
+    isRepeating = false;
+    timesRepeated = entry.timesRepeated + 1;
+  } else if (completes && entry.status != 'completed') {
     status = 'completed';
   } else if (!completes && progress > 0 && _isPlanned(entry.status)) {
     status = activeStatus(content.isAnime);
@@ -226,13 +231,17 @@ ProgressPlan planProgressChange({
     if (completes && entry.finishDate == null) finish = _today(now);
   }
   int? volumes;
-  if (status == 'completed' && !content.isAnime && content.numVolumes > 0) {
+  if ((status == 'completed' || (completes && entry.isRepeating)) &&
+      !content.isAnime &&
+      content.numVolumes > 0) {
     volumes = content.numVolumes;
   }
   return ProgressPlan.send(EntryPatch(
     progress: progress,
     status: status,
     volumes: volumes,
+    isRepeating: isRepeating,
+    timesRepeated: timesRepeated,
     startDate: start,
     finishDate: finish,
   ));
@@ -248,6 +257,52 @@ ProgressPlan planVolumesChange({
     return const ProgressPlan.refuse(ProgressError.overMaximum);
   }
   return ProgressPlan.send(EntryPatch(volumes: volumes));
+}
+
+/// Patch for toggling Rewatching (anime) or Rereading (manga) on a completed
+/// entry.
+///
+/// On MAL, rewatching/rereading tracks its own progress in `num_episodes_watched`
+/// / `num_chapters_read` (`0` up to the total): turning it on resets progress
+/// (and manga volumes) to `0` (or [savedRepeatProgress] when toggling back on
+/// within the same edit session), and turning it off restores the completed
+/// total (or [savedCompletedProgress] when total is unknown).
+EntryPatch planRepeatToggle({
+  required EditableContent content,
+  required ListEntry entry,
+  required bool repeating,
+  int? savedRepeatProgress,
+  int? savedRepeatVolumes,
+  int? savedCompletedProgress,
+  int? savedCompletedVolumes,
+}) {
+  if (repeating) {
+    final total = content.progressTotal;
+    final rawProgress = savedRepeatProgress ?? 0;
+    final nextProgress = total > 0 ? rawProgress.clamp(0, total) : rawProgress;
+    int? nextVolumes;
+    if (!content.isAnime) {
+      final rawVol = savedRepeatVolumes ?? 0;
+      nextVolumes =
+          content.numVolumes > 0 ? rawVol.clamp(0, content.numVolumes) : rawVol;
+    }
+    return EntryPatch(
+      isRepeating: true,
+      progress: nextProgress,
+      volumes: nextVolumes,
+    );
+  }
+  final restoredProgress = savedCompletedProgress ??
+      (content.progressTotal > 0 ? content.progressTotal : entry.progress);
+  final restoredVolumes = !content.isAnime
+      ? (savedCompletedVolumes ??
+          (content.numVolumes > 0 ? content.numVolumes : entry.volumes))
+      : null;
+  return EntryPatch(
+    isRepeating: false,
+    progress: restoredProgress,
+    volumes: restoredVolumes,
+  );
 }
 
 /// Patch for adding the content with the default status of the preferences.

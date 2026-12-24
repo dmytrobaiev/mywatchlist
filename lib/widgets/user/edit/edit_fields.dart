@@ -59,7 +59,8 @@ Color editControlFill(ColorScheme scheme) => Color.alphaBlend(
 BorderSide editControlBorder(ColorScheme scheme) =>
     BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.35));
 
-/// Coloured stadium pill showing the current status name in its status system colour.
+/// Coloured stadium pill showing the current status name in its status system colour,
+/// smoothly animating colour, size, and label transitions.
 class StatusBadge extends StatelessWidget {
   final String? status;
   final bool isRepeating;
@@ -73,52 +74,61 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Color bg;
+    final Color fg;
+    final String label;
     if (isRepeating) {
       final role = AppColors.of(context).rewatching;
-      final label =
-          isAnime ? S.current.Edit_Rewatching : S.current.Edit_Rereading;
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: ShapeDecoration(
-          color: role.container,
-          shape: const StadiumBorder(),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.replay_rounded, size: 13, color: role.onContainer),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: role.onContainer,
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-          ],
-        ),
-      );
+      bg = role.container;
+      fg = role.onContainer;
+      label = isAnime ? S.current.Edit_Rewatching : S.current.Edit_Rereading;
+    } else {
+      final color = statusColor(context, status);
+      bg = color.withValues(alpha: 0.16);
+      fg = color;
+      label = statusLabel(status);
     }
-    final color = statusColor(context, status);
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: ShapeDecoration(
-        color: color.withValues(alpha: 0.16),
+        color: bg,
         shape: const StadiumBorder(),
       ),
-      child: Text(
-        statusLabel(status),
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.18),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
             ),
+          ),
+          child: Text(
+            label,
+            key: ValueKey(label),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ),
       ),
     );
   }
 }
 
 /// Coloured stadium pill showing the score word (`Not Scored` .. `Masterpiece`),
-/// tinted according to [score].
+/// tinted according to [score] with smooth colour and label transitions.
 class ScoreBadge extends StatelessWidget {
   final int score;
   const ScoreBadge({super.key, required this.score});
@@ -128,7 +138,10 @@ class ScoreBadge extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final scored = score > 0;
     final color = scoreBadgeColor(context, score);
-    return Container(
+    final label = scoreLabel(score);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: ShapeDecoration(
         color: scored
@@ -138,12 +151,32 @@ class ScoreBadge extends StatelessWidget {
           side: scored ? BorderSide.none : editControlBorder(scheme),
         ),
       ),
-      child: Text(
-        scoreLabel(score),
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: scored ? color : scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.18),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
             ),
+          ),
+          child: Text(
+            label,
+            key: ValueKey(score),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: scored ? color : scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ),
       ),
     );
   }

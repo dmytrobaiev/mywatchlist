@@ -47,6 +47,7 @@ class DetailEditPanel extends StatelessWidget {
   final LiveListStatus? live;
   final ValueChanged<bool> onUpdate;
   final ValueChanged<LiveListStatus> onLiveStatus;
+  final VoidCallback? onSaveRollback;
   final VoidCallback onDelete;
 
   /// Closes the panel (a swipe down on the editor's handle).
@@ -64,6 +65,7 @@ class DetailEditPanel extends StatelessWidget {
     required this.live,
     required this.onUpdate,
     required this.onLiveStatus,
+    this.onSaveRollback,
     required this.onDelete,
     this.onClose,
     this.scrollController,
@@ -83,6 +85,7 @@ class DetailEditPanel extends StatelessWidget {
         final value = LiveListStatus.from(status);
         if (value != null) onLiveStatus(value);
       },
+      onSaveRollback: onSaveRollback,
       onDelete: onDelete,
       onDismiss: onClose,
       scrollController: scrollController,

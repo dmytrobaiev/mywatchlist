@@ -527,6 +527,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   Future<void> _openEditSheet() async {
     if (!_data.hasContent || _showContentEdit) return;
     setState(() => _showContentEdit = true);
+    final previousLive = _liveStatus;
     try {
       await showQuickEditModalSheet<void>(
         context: context,
@@ -541,6 +542,9 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
           },
           onLiveStatus: (live) {
             if (mounted) setState(() => _liveStatus = live);
+          },
+          onSaveRollback: () {
+            if (mounted) setState(() => _liveStatus = previousLive);
           },
           onDelete: () {
             DetailMemory.instance.evict(widget.category, _id);
