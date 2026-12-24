@@ -1264,10 +1264,10 @@ void main() {
       // Not yet fired mid-pop while Hero is still flying back.
       await tester.pump(const Duration(milliseconds: 110));
       expect(closed, 0);
-      // Fires right as the 220ms reverse animation hits dismissed (same frame
-      // the Hero lands), not waiting for route disposal, and only once even
-      // after route.completed settles.
-      await tester.pump(const Duration(milliseconds: 110));
+      // Fires on the frame the 220ms reverse animation finishes (isDone uses
+      // strict time > duration, so >220ms), and only once even after
+      // route.completed settles.
+      await tester.pump(const Duration(milliseconds: 130));
       expect(closed, 1);
       await tester.pump(const Duration(seconds: 1));
       expect(closed, 1);
@@ -1469,12 +1469,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       expect(tileVisibilities().map((v) => v.visible).toList(), [true, false]);
 
-      // Close preview: after the 220ms reverse animation lands, both tiles are
-      // immediately visible again (no post-flight blank frame).
+      // Close preview: on the frame the 220ms reverse animation lands, both
+      // tiles are immediately visible again (no post-flight blank frame).
       await tester.tap(find.byKey(const ValueKey('preview-close')));
       await tester.pump();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 220));
+      await tester.pump(const Duration(milliseconds: 240));
       expect(tileVisibilities().map((v) => v.visible).toList(), [true, true]);
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(PageView), findsNothing);
