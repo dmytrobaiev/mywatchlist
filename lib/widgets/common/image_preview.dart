@@ -186,6 +186,9 @@ double previewDragScale(double rawAbs, double viewportHeight) {
   return (1.0 - shrink).clamp(0.70, 1.0);
 }
 
+/// Opens the preview on [urlList]. [onClosed] runs once the closing transition
+/// ends, in the same frame as the Hero flight lands, so the source can restore
+/// its thumbnail without a blank frame.
 void zoomInImageList(
   BuildContext context,
   List<String> urlList, [
@@ -211,10 +214,24 @@ void zoomInImageList(
       onPageChanged: onPageChanged,
     ),
   );
-  if (onClosed != null) {
-    unawaited(route.completed.whenComplete(onClosed));
-  }
   unawaited(Navigator.of(context, rootNavigator: true).push<void>(route));
+  if (onClosed != null) _notifyClosed(route, onClosed);
+}
+
+void _notifyClosed(PageRoute<void> route, VoidCallback onClosed) {
+  var notified = false;
+  void notify() {
+    if (notified) return;
+    notified = true;
+    onClosed();
+  }
+
+  // `route.completed` alone is too late: it waits for the route to be disposed.
+  route.animation!.addStatusListener((status) {
+    if (status == AnimationStatus.dismissed) notify();
+  });
+  // For a route removed without a closing transition.
+  unawaited(route.completed.whenComplete(notify));
 }
 
 PageRouteBuilder<void> _imagePreviewRoute({
@@ -782,7 +799,7 @@ Future<String> _getPathToDownload() async {
   return tempDir.path;
 }
 
-Center _imageLoader(ImageChunkEvent? event) {
+Center _imageLoader() {
   return Center(
     child: Builder(
       builder: (context) => ShimmerColor(
@@ -928,16 +945,10 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
       _placeholderStream = stream;
       _placeholderListener = ImageStreamListener(
         (info, sync) {
-          final w = info.image.width.toDouble();
-          final h = info.image.height.toDouble();
-          if (w > 0 && h > 0) {
-            final size = Size(w, h);
-            if (sync || !_routeSettled) {
-              _imageSize ??= size;
-            } else if (mounted && _imageSize == null) {
-              setState(() => _imageSize = size);
-            }
-          }
+          final size = _takeSize(info);
+          if (_imageSize != null) return;
+          _imageSize = size;
+          if (!sync && _routeSettled && mounted) setState(() {});
         },
         onError: (_, __) {},
       );
@@ -952,24 +963,25 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
     _fullStream = stream;
     _fullListener = ImageStreamListener(
       (info, sync) {
-        final w = info.image.width.toDouble();
-        final h = info.image.height.toDouble();
-        final size = (w > 0 && h > 0) ? Size(w, h) : null;
-        if (sync) {
-          _fullReady = true;
-          _resolvedFullSync = true;
-          if (size != null) _imageSize = size;
-        } else {
-          _fullReady = true;
-          if (size != null) _imageSize = size;
-          if (mounted && _routeSettled) {
-            setState(() {});
-          }
-        }
+        _imageSize = _takeSize(info);
+        _fullReady = true;
+        _resolvedFullSync |= sync;
+        // Mid-flight the placeholder stays; [_onRouteStatus] rebuilds after it.
+        if (!sync && _routeSettled && mounted) setState(() {});
       },
       onError: (_, __) {},
     );
     stream.addListener(_fullListener!);
+  }
+
+  /// Reads the pixel size and releases the listener's copy of the image.
+  static Size _takeSize(ImageInfo info) {
+    final size = Size(
+      info.image.width.toDouble(),
+      info.image.height.toDouble(),
+    );
+    info.dispose();
+    return size;
   }
 
   void _detachFullStream() {
@@ -1016,7 +1028,7 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
     final useFull = _resolvedFullSync ||
         (_fullReady && _routeSettled) ||
         widget.placeholderProvider == null;
-    final activeProvider = useFull ? _fullProvider : widget.placeholderProvider;
+    final provider = useFull ? _fullProvider! : widget.placeholderProvider!;
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -1024,17 +1036,15 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final childSize = _displaySizeFor(constraints.biggest);
-          final Widget content = activeProvider == null
-              ? _imageLoader(null)
-              : Image(
-                  image: activeProvider,
-                  fit: BoxFit.contain,
-                  gaplessPlayback: true,
-                  frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-                    if (wasSynchronouslyLoaded || frame != null) return child;
-                    return _imageLoader(null);
-                  },
-                );
+          final content = Image(
+            image: provider,
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              if (wasSynchronouslyLoaded || frame != null) return child;
+              return _imageLoader();
+            },
+          );
 
           return PhotoView.customChild(
             key: ValueKey('pv-${widget.url}'),
@@ -1045,22 +1055,11 @@ class _ZoomablePreviewPageState extends State<_ZoomablePreviewPage> {
                 ? null
                 : PhotoViewHeroAttributes(
                     tag: widget.heroTag!,
-                    flightShuttleBuilder: (
-                      flightContext,
-                      animation,
-                      flightDirection,
-                      fromHeroContext,
-                      toHeroContext,
-                    ) {
-                      if (activeProvider == null) {
-                        return (toHeroContext.widget as Hero).child;
-                      }
-                      return Image(
-                        image: activeProvider,
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
-                      );
-                    },
+                    flightShuttleBuilder: (_, __, ___, ____, _____) => Image(
+                      image: provider,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                    ),
                   ),
             backgroundDecoration: const BoxDecoration(color: Colors.transparent),
             initialScale: 1.0,
