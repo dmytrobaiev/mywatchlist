@@ -7,9 +7,11 @@ import 'package:mywatchlist/screens/MAL/detail/detail_error.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart';
 import 'package:mywatchlist/screens/MAL/detail/header/detail_title.dart';
 import 'package:mywatchlist/screens/MAL/detail/section_frame.dart';
+import 'package:mywatchlist/screens/MAL/detail/sections/forums_section.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/pump_app.dart';
 
@@ -110,6 +112,37 @@ void main() {
       expect(
           detailTabLabel(TabType.Interest_Stacks), S.current.Interest_Stacks);
       expect(detailTabLabel(TabType.ScoreStats), S.current.Score_Stats);
+      expect(detailTabLabel(TabType.Forums), S.current.Forums);
+    });
+
+    test('Forums section label and clubs subheader follow hideForums preference',
+        () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+      final sp = await SharedPreferences.getInstance();
+      final bloc = PreferencesBloc(store: PreferencesStore(sp));
+      addTearDown(() async {
+        await bloc.close();
+        Preferences.reset();
+      });
+
+      final data = _data(content: _content());
+      expect(detailTabLabel(TabType.Forums), S.current.Forums);
+      final withForums = forumsSection(data)!;
+      expect(withForums.title, S.current.Forums);
+      expect(withForums.onViewAll, isNotNull);
+
+      bloc.add(ContentPreferencesChanged((p) => p.copyWith(hideForums: true)));
+      await bloc.stream.first;
+
+      expect(detailTabLabel(TabType.Forums), S.current.Clubs);
+      final clubsOnly = forumsSection(data)!;
+      expect(clubsOnly.title, S.current.Clubs);
+      expect(clubsOnly.onViewAll, isNull);
+      expect(
+        clubsOnly.child,
+        isA<TitleClubsRow>().having((r) => r.showHeader, 'showHeader', isFalse),
+      );
     });
   });
 
@@ -162,11 +195,11 @@ void main() {
       );
       await pumpInApp(
           tester, DetailSectionFrame(section: section, isFirst: true));
-      expect(find.text(S.current.Dh_Tab_Forums), findsNothing);
+      expect(find.text(S.current.Forums), findsNothing);
 
       await pumpInApp(
           tester, DetailSectionFrame(section: section, isFirst: false));
-      expect(find.text(S.current.Dh_Tab_Forums), findsOneWidget);
+      expect(find.text(S.current.Forums), findsOneWidget);
       await tester.tap(find.byIcon(Icons.arrow_forward));
       expect(opened, 1);
     });

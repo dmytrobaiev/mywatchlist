@@ -89,11 +89,7 @@ String detailTabLabel(TabType type) {
     TabType.Interest_Stacks => s.Dh_Tab_Interest_Stacks,
     TabType.Characters => s.Dh_Tab_Characters,
     TabType.Staff => s.Dh_Tab_Staff,
-    TabType.Forums => Preferences.content.hideForums && !Preferences.content.hideClubs
-        ? s.Clubs
-        : (!Preferences.content.hideForums && Preferences.content.hideClubs
-            ? s.Forums
-            : s.Dh_Tab_Forums),
+    TabType.Forums => Preferences.content.hideForums ? s.Clubs : s.Forums,
     TabType.Pictures => s.Dh_Tab_Pictures,
     TabType.Related_Anime => s.Dh_Tab_Related_Anime,
     TabType.News => s.Dh_Tab_News,

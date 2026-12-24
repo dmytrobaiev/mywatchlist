@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +13,7 @@ import 'package:mywatchlist/screens/MAL/episodes/episodes_screen.dart'
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart' show AnimeEpisode;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart' show AnimeReview;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart' show AnimeVideos;
+import 'package:mywatchlist/services/api/MAL/mal_anime.dart' show Picture;
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart'
     show CharacterNode, Link;
 import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart' show EpisodeEntry;
@@ -1258,8 +1260,206 @@ void main() {
       await tester.pump();
       // Not yet fired mid-pop while Hero is still flying back.
       expect(closed, 0);
+      // Fires right as the 220ms reverse animation hits dismissed (same frame
+      // the Hero lands), not waiting for route disposal, and only once even
+      // after route.completed settles.
+      await tester.pump(const Duration(milliseconds: 220));
+      expect(closed, 1);
       await tester.pump(const Duration(seconds: 1));
       expect(closed, 1);
+    });
+
+    testWidgets('zoomInImageList invokes onClosed once when route is removed without animation',
+        (tester) async {
+      var closed = 0;
+      late BuildContext hostContext;
+      await tester.pumpWidget(_wrap(Builder(
+        builder: (context) {
+          hostContext = context;
+          return ElevatedButton(
+            onPressed: () => zoomInImageList(
+              context,
+              const ['assets/images/anime-icon.png'],
+              0,
+              const ['remove-tag-0'],
+              null,
+              null,
+              () => closed++,
+            ),
+            child: const Text('Open'),
+          );
+        },
+      )));
+
+      await tester.tap(find.text('Open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(closed, 0);
+
+      // Remove the top preview route directly (no reverse animation).
+      final nav = Navigator.of(hostContext, rootNavigator: true);
+      Route<dynamic>? previewRoute;
+      nav.popUntil((route) {
+        previewRoute = route;
+        return true;
+      });
+      nav.removeRoute(previewRoute!);
+      await tester.pump();
+      expect(closed, 1);
+      await tester.pump(const Duration(seconds: 1));
+      expect(closed, 1);
+    });
+
+    Future<void> seedCachedPicture(
+      WidgetTester tester,
+      String url, {
+      required int width,
+      required int height,
+      required Size surfaceSize,
+    }) async {
+      final dpr = tester.view.devicePixelRatio;
+      final stripHeight = AnimePictures.stripHeightFor(surfaceSize.width);
+      final img = await createTestImage(width: width, height: height, cache: false);
+
+      for (final provider in [
+        AppImage.provider(
+          url,
+          logicalHeight: stripHeight,
+          devicePixelRatio: dpr,
+          fit: BoxFit.contain,
+        ),
+        AppImage.provider(
+          url,
+          logicalWidth: surfaceSize.width * 2,
+          logicalHeight: surfaceSize.height * 2,
+          devicePixelRatio: dpr,
+          fit: BoxFit.contain,
+        ),
+      ]) {
+        final key = await provider.obtainKey(ImageConfiguration.empty);
+        PaintingBinding.instance.imageCache.putIfAbsent(
+          key,
+          () => OneFrameImageStreamCompleter(
+            SynchronousFuture(ImageInfo(image: img.clone())),
+          ),
+        );
+      }
+      img.dispose();
+    }
+
+    testWidgets('AnimePictures filters empty URLs and caps wide tiles at 4:3 while keeping portrait ratio',
+        (tester) async {
+      const surface = Size(600, 800);
+      await tester.binding.setSurfaceSize(surface);
+      addTearDown(() async {
+        PaintingBinding.instance.imageCache.clear();
+        PaintingBinding.instance.imageCache.clearLiveImages();
+        await tester.binding.setSurfaceSize(null);
+      });
+
+      const portraitUrl = 'https://example.test/portrait.jpg';
+      const wideUrl = 'https://example.test/wide.jpg';
+      await seedCachedPicture(tester, portraitUrl, width: 200, height: 400, surfaceSize: surface);
+      await seedCachedPicture(tester, wideUrl, width: 800, height: 400, surfaceSize: surface);
+
+      await tester.pumpWidget(_wrap(AnimePictures(
+        pictures: [
+          Picture(large: null),
+          Picture(large: ''),
+          Picture(large: portraitUrl),
+          Picture(large: wideUrl),
+        ],
+      )));
+      await tester.pump();
+
+      final tiles = find.descendant(
+        of: find.byType(AnimePictures),
+        matching: find.byType(ClipRRect),
+      );
+      expect(tiles, findsNWidgets(2));
+
+      final stripHeight = AnimePictures.stripHeightFor(surface.width);
+      final portraitSize = tester.getSize(tiles.at(0));
+      final wideSize = tester.getSize(tiles.at(1));
+      expect(portraitSize.height, closeTo(stripHeight, 0.5));
+      expect(portraitSize.width, closeTo(stripHeight * 0.5, 1.0));
+      expect(wideSize.height, closeTo(stripHeight, 0.5));
+      expect(wideSize.width, closeTo(stripHeight * (4 / 3), 1.0));
+    });
+
+    testWidgets('AnimePictures avoids tap/close blank frames and swaps hidden tile on swipe',
+        (tester) async {
+      const surface = Size(600, 800);
+      await tester.binding.setSurfaceSize(surface);
+      addTearDown(() async {
+        PaintingBinding.instance.imageCache.clear();
+        PaintingBinding.instance.imageCache.clearLiveImages();
+        await tester.binding.setSurfaceSize(null);
+      });
+
+      const url0 = 'https://example.test/pic-0.jpg';
+      const url1 = 'https://example.test/pic-1.jpg';
+      await seedCachedPicture(tester, url0, width: 200, height: 400, surfaceSize: surface);
+      await seedCachedPicture(tester, url1, width: 200, height: 400, surfaceSize: surface);
+
+      await tester.pumpWidget(_wrap(AnimePictures(
+        pictures: [
+          Picture(large: url0),
+          Picture(large: url1),
+        ],
+      )));
+      await tester.pump();
+
+      List<Visibility> tileVisibilities() => tester
+          .widgetList<Visibility>(
+            find.descendant(
+              of: find.byType(AnimePictures),
+              matching: find.byType(Visibility),
+            ),
+          )
+          .toList();
+
+      // Before tap: both tiles visible.
+      expect(tileVisibilities().map((v) => v.visible).toList(), [true, true]);
+
+      // Tap tile 0: on the very first frame before the Hero flight takes over,
+      // the Hero child's Visibility stays visible so tile 0 never flashes blank.
+      final firstTile = find
+          .descendant(
+            of: find.byType(AnimePictures),
+            matching: find.byType(ClipRRect),
+          )
+          .first;
+      await tester.tap(firstTile);
+      await tester.pump();
+      expect(
+        tester.widget<Hero>(find.descendant(
+          of: find.byType(AnimePictures),
+          matching: find.byType(Hero),
+        ).first).child,
+        isA<Visibility>().having((v) => v.visible, 'visible', isTrue),
+      );
+
+      // Once open: Hero placeholder hides tile 0 while tile 1 remains visible.
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(PageView), findsOneWidget);
+      expect(tileVisibilities().map((v) => v.visible).toList(), [false, true]);
+
+      // Swipe preview to page 1: tile 0's placeholder becomes visible again and
+      // tile 1 is hidden instead.
+      await tester.drag(find.byType(PageView), const Offset(-500, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(tileVisibilities().map((v) => v.visible).toList(), [true, false]);
+
+      // Close preview: after the 220ms reverse animation lands, both tiles are
+      // immediately visible again (no post-flight blank frame).
+      await tester.tap(find.byKey(const ValueKey('preview-close')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 220));
+      expect(tileVisibilities().map((v) => v.visible).toList(), [true, true]);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(PageView), findsNothing);
     });
   });
 }
