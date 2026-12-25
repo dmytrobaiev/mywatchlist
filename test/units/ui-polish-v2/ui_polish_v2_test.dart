@@ -21,6 +21,7 @@ import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart' show E
 import 'package:mywatchlist/services/api/meta/meta_api.dart' show MetaEpisode;
 import 'package:mywatchlist/widgets/common/app_image.dart' show AppImage;
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/user/preferences/content_preferences.dart' show TimezonePref;
 import 'package:mywatchlist/user/preferences/list_preferences.dart';
 import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart' show InterestStackPictures;
@@ -632,6 +633,46 @@ void main() {
       await tester.tap(find.text('+1'));
       expect(tappedWeekday, DateTime.sunday);
     });
+
+    test('groupAiringForCalendarWeek excludes next-week premieres from past weekdays of this week', () {
+      // Saturday Dec 26, 2026 00:08 UTC -> current Mon..Sun week is Dec 21..Dec 27.
+      final now = DateTime.utc(2026, 12, 26, 0, 8);
+      final sundayShow = CalendarEntry(
+        malId: 1,
+        title: 'Ao no Hako Season 2',
+        imageUrl: '',
+        episode: 12,
+        airingAt: DateTime.utc(2026, 12, 27, 7, 30), // Sunday this week
+        listStatus: 'watching',
+      );
+      final nextFridayPremiere = CalendarEntry(
+        malId: 2,
+        title: 'Zombie no Afureta Sekai de Ore dake ga Osowarenai',
+        imageUrl: '',
+        episode: 1,
+        airingAt: DateTime.utc(2027, 1, 1, 16, 0), // Friday NEXT week
+        listStatus: 'plan_to_watch',
+      );
+      final ongoingFridayShow = CalendarEntry(
+        malId: 3,
+        title: 'Ongoing Friday Show',
+        imageUrl: '',
+        episode: 5,
+        airingAt: DateTime.utc(2027, 1, 1, 15, 0), // Ep 5 next Fri -> Ep 4 aired Fri Dec 25
+        listStatus: 'watching',
+      );
+
+      final grouped = groupAiringForCalendarWeek(
+        [sundayShow, nextFridayPremiere, ongoingFridayShow],
+        now: now,
+        pref: TimezonePref.utc,
+      );
+
+      expect(grouped[DateTime.sunday]?.map((e) => e.malId), [1]);
+      // Next Friday's Ep 1 premiere is NOT in this week's Friday slot.
+      expect(grouped[DateTime.friday]?.map((e) => e.malId), [3]);
+      expect(grouped[DateTime.friday]?.single.episode, 4);
+    });
   });
 
   group('Round 6: Pick for me unaired filter, Creative review tag & M tile size', () {
@@ -911,7 +952,8 @@ void main() {
       expect(find.byType(AppImage), findsNWidgets(3));
     });
 
-    testWidgets('CategoryToggle switches selection cleanly', (tester) async {
+    testWidgets('CategoryToggle switches selection cleanly in underlined and editorial styles',
+        (tester) async {
       var selected = 'anime';
       await tester.pumpWidget(_wrap(StatefulBuilder(
         builder: (context, setState) => CategoryToggle<String>(
@@ -926,6 +968,22 @@ void main() {
       await tester.tap(find.text('Manga'));
       await tester.pumpAndSettle();
       expect(selected, 'manga');
+
+      var editorialSelected = 'anime';
+      await tester.pumpWidget(_wrap(StatefulBuilder(
+        builder: (context, setState) => CategoryToggle<String>(
+          style: CategoryToggleStyle.editorial,
+          items: const [
+            CategoryToggleItem(value: 'anime', label: 'Anime'),
+            CategoryToggleItem(value: 'manga', label: 'Manga'),
+          ],
+          selected: editorialSelected,
+          onSelected: (v) => setState(() => editorialSelected = v),
+        ),
+      )));
+      await tester.tap(find.text('Manga'));
+      await tester.pumpAndSettle();
+      expect(editorialSelected, 'manga');
     });
 
     test('formatReviewRelativeTime formats compact relative durations', () {

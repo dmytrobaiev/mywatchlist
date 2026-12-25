@@ -14,6 +14,7 @@ import 'package:mywatchlist/services/api/Jikan/jikan_json.dart'
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_stack_hydrator.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
@@ -169,6 +170,10 @@ class _InterestStackDetailScreenState extends State<InterestStackDetailScreen> {
   Future<Map<String, dynamic>?> _loadTenrai(int stackId) async {
     final override = widget.tenraiLoader;
     if (override != null) return override(stackId);
+    final cached = TenraiStackCoverHydrator.instance.peekDetail(stackId);
+    if (cached != null && cached.isNotEmpty) {
+      return stackDetailFromTenrai(cached);
+    }
     final res = await TenraiApi().getStackById(stackId);
     return stackDetailFromTenrai(res.entry);
   }

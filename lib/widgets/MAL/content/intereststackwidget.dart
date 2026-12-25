@@ -3,6 +3,7 @@ import 'package:mywatchlist/constants/constants.dart' show DisplayType, gotoPage
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/interest_stack_detail_screen.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_stack_hydrator.dart';
 import 'package:mywatchlist/widgets/MAL/review/user_link.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
@@ -17,18 +18,7 @@ class InterestStackContentList extends StatelessWidget {
   static BorderRadius radius = BorderRadius.circular(12.0);
   final EdgeInsetsGeometry? padding;
   final bool shrinkWrap;
-
-  /// Optional cover URL of the current detail page title; appended as a 3rd
-  /// poster in horizontal fans when MAL only includes 2 posters and none of
-  /// the stack's existing posters match [fallbackCoverUrl] or
-  /// [fallbackExcludeUrls].
-  final String? fallbackCoverUrl;
-
-  /// Additional artwork URLs (e.g. alternate key visuals from MAL `pictures`)
-  /// belonging to the same title as [fallbackCoverUrl]; if any stack poster
-  /// matches one of these canonically, [fallbackCoverUrl] is skipped to avoid
-  /// showing the same title twice.
-  final List<String> fallbackExcludeUrls;
+  final TenraiStackCoverHydrator? hydrator;
 
   const InterestStackContentList({
     super.key,
@@ -37,8 +27,7 @@ class InterestStackContentList extends StatelessWidget {
     this.shrinkWrap = false,
     this.padding,
     this.type = DisplayType.list_horiz,
-    this.fallbackCoverUrl,
-    this.fallbackExcludeUrls = const <String>[],
+    this.hydrator,
   });
 
   bool get isHoriz => type == DisplayType.list_horiz;
@@ -56,8 +45,7 @@ class InterestStackContentList extends StatelessWidget {
           itemBuilder: (context, index) => InterestStackCard(
             stack: interestStacks[index],
             isHoriz: true,
-            fallbackCoverUrl: fallbackCoverUrl,
-            fallbackExcludeUrls: fallbackExcludeUrls,
+            hydrator: hydrator,
           ),
         ),
       );
@@ -68,8 +56,11 @@ class InterestStackContentList extends StatelessWidget {
       physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
       padding: padding ?? const EdgeInsets.symmetric(vertical: 20, horizontal: 5),
       itemCount: interestStacks.length,
-      itemBuilder: (context, index) =>
-          InterestStackCard(stack: interestStacks[index], isHoriz: false),
+      itemBuilder: (context, index) => InterestStackCard(
+        stack: interestStacks[index],
+        isHoriz: false,
+        hydrator: hydrator,
+      ),
     );
   }
 }
@@ -80,27 +71,104 @@ class InterestStackContentList extends StatelessWidget {
 ///   metadata row.
 /// - Vertical (`isHoriz == false`, "View all" list): side-by-side layered cover,
 ///   title, clickable author, entries/restacks, date, and expandable description.
-class InterestStackCard extends StatelessWidget {
+///
+/// When [stack.imageUrls] is empty (as returned by Tenrai's stack list endpoints),
+/// lazily hydrates up to 3 real entry posters from `GET /v1/stacks/{id}` via
+/// [TenraiStackCoverHydrator] as the card mounts / scrolls into view.
+class InterestStackCard extends StatefulWidget {
   final InterestStack stack;
   final bool isHoriz;
-  final String? fallbackCoverUrl;
-  final List<String> fallbackExcludeUrls;
+  final TenraiStackCoverHydrator? hydrator;
 
   const InterestStackCard({
     super.key,
     required this.stack,
     this.isHoriz = false,
-    this.fallbackCoverUrl,
-    this.fallbackExcludeUrls = const <String>[],
+    this.hydrator,
   });
 
   @override
+  State<InterestStackCard> createState() => _InterestStackCardState();
+}
+
+class _InterestStackCardState extends State<InterestStackCard> {
+  List<String>? _hydratedCovers;
+  bool _hydrating = false;
+
+  TenraiStackCoverHydrator get _hydrator =>
+      widget.hydrator ?? TenraiStackCoverHydrator.instance;
+
+  List<String> get _effectiveImages {
+    final supplied = widget.stack.imageUrls;
+    if (supplied != null && supplied.any((s) => s.trim().isNotEmpty)) {
+      return supplied;
+    }
+    return _hydratedCovers ?? const <String>[];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _maybeHydrate();
+  }
+
+  @override
+  void didUpdateWidget(covariant InterestStackCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.stack.url != widget.stack.url ||
+        oldWidget.hydrator != widget.hydrator) {
+      _hydratedCovers = null;
+      _hydrating = false;
+      _maybeHydrate();
+    }
+  }
+
+  void _maybeHydrate() {
+    final supplied = widget.stack.imageUrls;
+    if (supplied != null && supplied.any((s) => s.trim().isNotEmpty)) return;
+    final stackId = extractStackIdFromUrl(widget.stack.url);
+    if (stackId == null) return;
+    final cached = _hydrator.peekCovers(stackId);
+    if (cached != null) {
+      _hydratedCovers = cached;
+      return;
+    }
+    _hydrating = true;
+    _hydrator.hydrate(stackId).then((covers) {
+      if (!mounted) return;
+      if (extractStackIdFromUrl(widget.stack.url) != stackId) return;
+      setState(() {
+        _hydratedCovers = covers;
+        _hydrating = false;
+      });
+    });
+  }
+
+  InterestStack get _stackWithCovers {
+    final images = _effectiveImages;
+    if (identical(images, widget.stack.imageUrls) || images.isEmpty) {
+      return widget.stack;
+    }
+    return InterestStack(
+      url: widget.stack.url,
+      title: widget.stack.title,
+      imageUrls: images,
+      username: widget.stack.username,
+      entries: widget.stack.entries,
+      reStacks: widget.stack.reStacks,
+      description: widget.stack.description,
+      updatedAt: widget.stack.updatedAt,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (isHoriz) return _buildHorizontal(context);
+    if (widget.isHoriz) return _buildHorizontal(context);
     return _buildVertical(context);
   }
 
   Widget _buildHorizontal(BuildContext context) {
+    final stack = widget.stack;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final radius = InterestStackContentList.radius;
@@ -109,7 +177,8 @@ class InterestStackCard extends StatelessWidget {
     final linkable = hasUser && isLinkableUser(username);
     final entriesText = S.current.Social_Stack_Entries(stack.entries ?? 0);
     final metaStyle = theme.textTheme.bodySmall?.copyWith(
-      fontSize: 12.5,
+      fontSize: 11,
+      fontWeight: FontWeight.w400,
       color: scheme.onSurfaceVariant,
     );
 
@@ -122,7 +191,7 @@ class InterestStackCard extends StatelessWidget {
         child: InkWell(
           onTap: () => gotoPage(
             context: context,
-            newPage: InterestStackDetailScreen(stack: stack),
+            newPage: InterestStackDetailScreen(stack: _stackWithCovers),
           ),
           borderRadius: radius,
           child: Column(
@@ -130,40 +199,39 @@ class InterestStackCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               InterestStackPosterFan(
-                images: stack.imageUrls ?? const <String>[],
-                fallbackCoverUrl: fallbackCoverUrl,
-                fallbackExcludeUrls: fallbackExcludeUrls,
+                images: _effectiveImages,
+                placeholderLayers: _hydrating ? 3 : 1,
               ),
               const SizedBox(height: 10),
               Text(
                 stack.title?.trim() ?? '',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w400,
                   height: 1.25,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 5),
               Row(
                 children: [
                   if (hasUser) ...[
                     Container(
-                      width: 20,
-                      height: 20,
+                      width: 16,
+                      height: 16,
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(5),
                       ),
                       alignment: Alignment.center,
                       child: Icon(
                         Icons.person_rounded,
-                        size: 13,
+                        size: 11,
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 5),
                     Flexible(
                       child: linkable
                           ? GestureDetector(
@@ -201,9 +269,10 @@ class InterestStackCard extends StatelessWidget {
   }
 
   Widget _buildVertical(BuildContext context) {
+    final stack = widget.stack;
     final theme = Theme.of(context);
     final radius = InterestStackContentList.radius;
-    final images = List<String>.from((stack.imageUrls ?? const <String>[]).reversed);
+    final images = List<String>.from(_effectiveImages.reversed);
     final updatedAt = stack.updatedAt;
     final description = stack.description;
     final secondary = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
@@ -214,7 +283,7 @@ class InterestStackCard extends StatelessWidget {
         borderRadius: radius,
         type: MaterialType.transparency,
         child: InkWell(
-          onTap: () => gotoPage(context: context, newPage: InterestStackDetailScreen(stack: stack)),
+          onTap: () => gotoPage(context: context, newPage: InterestStackDetailScreen(stack: _stackWithCovers)),
           borderRadius: radius,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -264,10 +333,8 @@ class InterestStackCard extends StatelessWidget {
 /// Overlapping horizontal fan of posters for Interest Stack carousel cards:
 /// renders up to 4 distinct posters fanned left-to-right (frontmost on the left,
 /// upright front stack with a playfully tilted trailing poster when 2 or more
-/// posters are present), or a single upright placeholder when no images exist.
-/// When fewer than 3 posters are present and [fallbackCoverUrl] does not match
-/// any existing poster (canonically against [fallbackCoverUrl] and
-/// [fallbackExcludeUrls]), [fallbackCoverUrl] is appended as a trailing poster.
+/// posters are present), or [placeholderLayers] themed receding card backs while
+/// covers are hydrating / absent.
 class InterestStackPosterFan extends StatelessWidget {
   static const double defaultWidth = 228;
   static const double defaultHeight = 152;
@@ -300,16 +367,14 @@ class InterestStackPosterFan extends StatelessWidget {
   }
 
   final List<String> images;
-  final String? fallbackCoverUrl;
-  final List<String> fallbackExcludeUrls;
+  final int placeholderLayers;
   final double width;
   final double height;
 
   const InterestStackPosterFan({
     super.key,
     required this.images,
-    this.fallbackCoverUrl,
-    this.fallbackExcludeUrls = const <String>[],
+    this.placeholderLayers = 1,
     this.width = defaultWidth,
     this.height = defaultHeight,
   });
@@ -326,19 +391,9 @@ class InterestStackPosterFan extends StatelessWidget {
         ordered.add(url);
       }
     }
-    final extra = fallbackCoverUrl?.trim();
-    if (ordered.length < 3 && extra != null && extra.isNotEmpty) {
-      final excludeKeys = <String>{
-        canonicalPosterKey(extra),
-        for (final raw in fallbackExcludeUrls)
-          if (raw.trim().isNotEmpty) canonicalPosterKey(raw),
-      }..remove('');
-      if (!seenKeys.any(excludeKeys.contains)) {
-        ordered.add(extra);
-      }
-    }
     final shown = ordered.take(4).toList();
-    final layerCount = shown.isEmpty ? 1 : shown.length;
+    final layerCount =
+        shown.isEmpty ? placeholderLayers.clamp(1, 3) : shown.length;
     final stepX = layerCount == 4 ? 38.0 : layerCount == 2 ? 70.0 : 50.0;
     const radius = BorderRadius.all(Radius.circular(12));
     final border = Border.all(color: scheme.surface, width: 1.5);

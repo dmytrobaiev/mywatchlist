@@ -81,7 +81,11 @@ void main() {
         );
 
         expect(find.byType(StatusPill), findsNothing, reason: subType.name);
-        expect(find.byType(MyScorePill), findsOneWidget, reason: subType.name);
+        if (subType == DisplaySubType.compact) {
+          expect(find.byType(MyScorePill), findsNothing, reason: subType.name);
+        } else {
+          expect(find.byType(MyScorePill), findsOneWidget, reason: subType.name);
+        }
         expect(find.text('9'), findsOneWidget, reason: subType.name);
       }
     });
@@ -115,10 +119,13 @@ void main() {
       expect((pill.decoration as BoxDecoration).color, expectedBg);
     });
 
-    testWidgets('compact list combines +1 (first) with status button (second)', (tester) async {
+    testWidgets('compact list shows prominent +1, inline user score, mean rating, and opens edit on long press',
+        (tester) async {
       final busy = ValueNotifier<Set<int>>(const {});
       addTearDown(busy.dispose);
-      final entry = _entry(status: ListEntryStatus.current, progress: 3, total: 12);
+      var stepped = 0;
+      var edited = false;
+      final entry = _entry(status: ListEntryStatus.current, progress: 3, total: 12, score: 8);
 
       await pumpInApp(
         tester,
@@ -128,7 +135,13 @@ void main() {
           child: EntryListTile(
             entry: entry,
             subType: DisplaySubType.compact,
-            actions: _actions(canStep: true, busy: busy),
+            actions: EntryActions(
+              onOpen: (_) {},
+              onEdit: (_) => edited = true,
+              onStep: (_, d) => stepped += d,
+              canStep: (_) => true,
+              busy: busy,
+            ),
             style: const EntryCardStyle(showStatus: true),
             now: DateTime(2026, 12, 15),
             locale: 'en',
@@ -136,10 +149,44 @@ void main() {
         ),
       );
 
-      expect(find.byType(EntryCompactSplitAction), findsOneWidget);
-      final plusRect = tester.getRect(find.text('+1'));
-      final statusRect = tester.getRect(find.byIcon(Icons.play_arrow_rounded));
-      expect(plusRect.right, lessThan(statusRect.left));
+      expect(find.byType(EntryCompactSplitAction), findsNothing);
+      expect(find.text('+1'), findsOneWidget);
+      expect(find.byIcon(Icons.person_rounded), findsOneWidget);
+      expect(find.text('8'), findsOneWidget);
+      expect(find.text('9.20'), findsOneWidget);
+
+      await tester.tap(find.text('+1'));
+      await tester.pump();
+      expect(stepped, 1);
+
+      await tester.longPress(find.text('Sousou no Frieren'));
+      await tester.pump();
+      expect(edited, isTrue);
+
+      // Completed row hides +1 while keeping inline score.
+      final completed = _entry(
+        status: ListEntryStatus.completed,
+        progress: 12,
+        total: 12,
+        score: 10,
+      );
+      await pumpInApp(
+        tester,
+        SizedBox(
+          width: 390,
+          height: listRowExtent(DisplaySubType.compact),
+          child: EntryListTile(
+            entry: completed,
+            subType: DisplaySubType.compact,
+            actions: _actions(canStep: false, busy: busy),
+            style: const EntryCardStyle(showStatus: true),
+            now: DateTime(2026, 12, 15),
+            locale: 'en',
+          ),
+        ),
+      );
+      expect(find.text('+1'), findsNothing);
+      expect(find.text('10'), findsOneWidget);
     });
   });
 
@@ -226,6 +273,32 @@ void main() {
       await widgetsAppState.didPopRoute();
       await tester.pumpAndSettle();
       expect(goHomeCalls, 1);
+    });
+
+    testWidgets('Special # query page replaces searchbar with title + back button', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: GeneralSearchScreen(
+            searchQuery: '#airing',
+            category: SearchCategory.anime,
+            showBackButton: false,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Searchbar TextField is hidden on #special pages; localized title & BackButtonIcon appear.
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text(S.current.Top_Airing_Anime), findsOneWidget);
+      expect(find.byType(BackButtonIcon), findsOneWidget);
+
+      // Inside Search tab (showBackButton: false), tapping Back clears back to Search home.
+      await tester.tap(find.byType(BackButtonIcon));
+      await tester.pumpAndSettle();
+      // Drain the 3s offline-check timer started by the rejected network call.
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.byType(TextField), findsOneWidget);
     });
   });
 }

@@ -18,6 +18,7 @@ import 'package:mwl_commons/mwl_commons.dart'
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/screens/search/data/anime_genres.dart' as anime_genres;
 import 'package:mywatchlist/screens/search/data/manga_genres.dart' as manga_genres;
+import 'package:mywatchlist/services/api/Jikan/jikan_api.dart' show GenreCategory;
 import 'package:mywatchlist/services/api/Jikan/jikan_characterfull.dart' show CharacterFull;
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
@@ -27,6 +28,7 @@ import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_params.dart' show TenraiTriState;
 import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_stack_hydrator.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
@@ -483,16 +485,18 @@ class ExploreData {
     );
   }
 
-  /// Newest interest stacks of [category], page [page]: MAL's listing read on the device and
-  /// through mwl-api at once (mwl-api waits [backendDelay]), the first with rows wins.
+  /// Newest interest stacks of [category], page [page], from Tenrai only
+  /// (`GET /v1/stacks`); each card lazily hydrates its posters via `/stacks/{id}`.
   static Future<List<InterestStack>> interestStacks(String category, {int page = 1}) {
     return ExploreCache.instance.load(
       'stacks:$category:$page',
-      () async => ExploreSources.firstNonEmpty<InterestStack>([
-        ExploreSource(() => ExploreMalPages.interestStacks(category, page)),
-        ExploreSource(() => MwlApi.i.getInterestStackList(stackType: category, page: page),
-            delay: await backendDelay()),
-      ]),
+      () async {
+        final res = await TenraiApi().searchStacks(
+          stackType: category == 'manga' ? GenreCategory.manga : GenreCategory.anime,
+          page: page,
+        );
+        return interestStacksFromTenrai(res);
+      },
     );
   }
 

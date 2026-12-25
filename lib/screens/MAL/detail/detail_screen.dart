@@ -20,7 +20,9 @@ import 'package:mywatchlist/screens/MAL/detail/section_frame.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/featured_section.dart' show FeaturedArticles;
 import 'package:mywatchlist/screens/search/search_history.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_detail_supplement.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_stack_hydrator.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_memory.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
@@ -280,23 +282,14 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
           merged[key] = list;
         }
       }
-      final htmlStacks = html['interestStacks'];
-      final curStacks = merged['interestStacks'];
-      if ((curStacks is! List || curStacks.isEmpty) &&
-          htmlStacks is List &&
-          htmlStacks.isNotEmpty) {
-        merged['interestStacks'] = htmlStacks;
-      }
       _data = _data.copyWith(html: merged);
       _refreshSections();
       return;
     }
 
-    final merged = Map<String, dynamic>.from(html);
+    final merged = Map<String, dynamic>.from(html)..remove('interestStacks');
     final existingStacks = _data.html?['interestStacks'];
-    if ((merged['interestStacks'] is! List || (merged['interestStacks'] as List).isEmpty) &&
-        existingStacks is List &&
-        existingStacks.isNotEmpty) {
+    if (existingStacks is List && existingStacks.isNotEmpty) {
       merged['interestStacks'] = existingStacks;
     }
     _data = _data.copyWith(html: merged);
@@ -305,17 +298,17 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
   Future<void> _loadInterestStacks() async {
     try {
-      final stacks = await MwlApi.i.getInterestStacksForContent(
-        category: widget.category,
-        categoryId: _id,
-      );
+      final res = widget.category == 'manga'
+          ? await TenraiApi().getMangaStacks(_id)
+          : await TenraiApi().getAnimeStacks(_id);
+      final stacks = interestStacksFromTenrai(res);
       if (!mounted || stacks.isEmpty) return;
       final merged = Map<String, dynamic>.from(_data.html ?? const {});
       merged['interestStacks'] = [for (final s in stacks) s.toJson()];
       _data = _data.copyWith(html: merged);
       _refreshSections();
     } catch (e) {
-      debugPrint('Error loading interest stacks for $_id: $e');
+      debugPrint('Error loading Tenrai interest stacks for $_id: $e');
     }
   }
 

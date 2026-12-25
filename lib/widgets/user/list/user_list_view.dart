@@ -593,6 +593,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   Widget _categorySwitch() {
     if (widget.categories.length < 2) return const SizedBox.shrink();
     return CategoryToggle<String>(
+      style: CategoryToggleStyle.editorial,
       items: [
         for (final c in widget.categories)
           CategoryToggleItem(

@@ -13,7 +13,7 @@ import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 /// [scale] (by default the card size of the list preferences, 1 = built-in size).
 double listRowExtent(DisplaySubType subType, {double? scale}) =>
     switch (subType) {
-      DisplaySubType.compact => 64.0,
+      DisplaySubType.compact => 88.0,
       DisplaySubType.spacious => 176.0,
       _ => 128.0,
     } *
@@ -47,8 +47,17 @@ class EntryListTile extends StatelessWidget {
       AiringScheduleListener(entry: entry, builder: _build);
 
   Widget _build(BuildContext context) {
+    if (subType == DisplaySubType.compact) {
+      return Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () => actions.onOpen(entry),
+          onLongPress: actions.onEdit == null ? null : () => actions.onEdit!(entry),
+          child: _compact(context),
+        ),
+      );
+    }
     final body = switch (subType) {
-      DisplaySubType.compact => _compact(context),
       DisplaySubType.spacious => _rich(context, spacious: true),
       _ => _rich(context, spacious: false),
     };
@@ -72,93 +81,215 @@ class EntryListTile extends StatelessWidget {
 
   Widget _compact(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 36 * style.coverWidthScale,
-            height: 48 * style.scale,
-            child: Stack(
+    final scheme = theme.colorScheme;
+    final look = ListEntryLookScope.of(context);
+    final userScore = entry.status == null ? null : look.userScore(entry);
+    final mean = look.meanScore(entry);
+    final showMean = mean != null || style.showDashWhenNoScore;
+    final countdown = airingDurationText(entry, now);
+    final showPlusOne = canShowEntryPlusOne(entry, actions);
+    final statusColor = entry.effectiveStatusColors(context)?.color;
+    final scoreIconColor = style.colorScoreByStatus
+        ? (statusColor ?? scheme.primary)
+        : scheme.primary;
+    final scoreTextColor = style.colorScoreByStatus
+        ? (statusColor ?? scheme.primary)
+        : scheme.onSurface;
+    final coverW = 48.0 * style.coverWidthScale;
+    final coverH = 68.0 * style.scale;
+
+    return Column(
+      children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                EntryCover(
-                  entry: entry,
-                  width: 36 * style.coverWidthScale,
-                  height: 48 * style.scale,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                if (entry.timesRewatched > 0)
-                  PositionedDirectional(
-                    top: 2,
-                    end: 2,
-                    child: RewatchPill(entry: entry, compact: true),
+                SizedBox(
+                  width: coverW,
+                  height: coverH,
+                  child: Stack(
+                    children: [
+                      EntryCover(
+                        entry: entry,
+                        width: coverW,
+                        height: coverH,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      if (entry.timesRewatched > 0)
+                        PositionedDirectional(
+                          top: 2,
+                          end: 2,
+                          child: RewatchPill(entry: entry, compact: true),
+                        ),
+                      if (mark == null)
+                        PositionedDirectional(
+                          bottom: 2,
+                          end: 2,
+                          child: EntryEpisodeBadges(
+                            entry: entry,
+                            now: now,
+                            showReleased: false,
+                            listen: false,
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(entry.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 3),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Row(
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          if (entry.status != null) ...[
-                            MyScorePill(
-                              entry: entry,
-                              statusColored: style.colorScoreByStatus,
-                              compact: true,
+                          Expanded(
+                            child: Text(
+                              entry.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(height: 1.2),
                             ),
-                            const SizedBox(width: 6),
-                          ],
-                          Flexible(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.surfaceContainerHigh,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 7, vertical: 2),
-                                child: ProgressText(
-                                  entry: entry,
-                                  style: theme.textTheme.labelSmall,
+                          ),
+                          if (userScore != null) ...[
+                            const SizedBox(width: 8),
+                            Semantics(
+                              label: userScore.spoken ?? userScore.text,
+                              excludeSemantics: true,
+                              child: ScoreReveal(
+                                iconSize: 13,
+                                iconColor: scoreIconColor,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      userScore.icon ?? Icons.person_rounded,
+                                      size: 13.5,
+                                      color: scoreIconColor,
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      userScore.text,
+                                      maxLines: 1,
+                                      style: theme.textTheme.labelMedium?.copyWith(
+                                        color: scoreTextColor,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: ProgressText(
+                              entry: entry,
+                              style: theme.textTheme.labelMedium,
+                            ),
                           ),
                           const SizedBox(width: 6),
+                          EntryDubBadge(entry: entry, radius: 4),
                           EntryCardBadges(entry: entry, short: true),
                         ],
                       ),
-                    ),
-                  ],
+                      if (showMean || countdown != null) ...[
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            if (showMean)
+                              MeanScore(
+                                entry: entry,
+                                fontSize: 12,
+                                dashWhenUnknown: style.showDashWhenNoScore,
+                              ),
+                            if (showMean && countdown != null)
+                              Text(
+                                ' · ',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  height: 1.2,
+                                ),
+                              ),
+                            if (countdown != null)
+                              Flexible(
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.schedule_rounded,
+                                      size: 12,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Flexible(
+                                      child: Text(
+                                        countdown,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                          height: 1.2,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
+                if (mark != null) ...[
+                  const SizedBox(width: 10),
+                  mark!,
+                ] else if (showPlusOne) ...[
+                  const SizedBox(width: 12),
+                  Tooltip(
+                    message: S.current.UserList_Plus_One,
+                    child: Material(
+                      color: scheme.primary,
+                      borderRadius: BorderRadius.circular(10),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => actions.onStep!(entry, 1),
+                        child: SizedBox(
+                          width: 48,
+                          height: 40,
+                          child: Center(
+                            child: Text(
+                              '+1',
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: scheme.onPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-          EntryDubBadge(entry: entry, radius: 4),
-          if (mark != null) ...[
-            const SizedBox(width: 6),
-            mark!,
-          ] else
-            // The row prints the progress: only the red "+N" badge.
-            EntryEpisodeBadges(entry: entry, now: now, showReleased: false, listen: false),
-          if (actions.onEdit != null || canShowEntryPlusOne(entry, actions)) ...[
-            const SizedBox(width: 8),
-            EntryCompactSplitAction(entry: entry, actions: actions, height: 36),
-          ],
-        ],
-      ),
+        ),
+        Divider(
+          height: 1,
+          thickness: 0.6,
+          indent: 16,
+          endIndent: 16,
+          color: scheme.outlineVariant.withValues(alpha: 0.35),
+        ),
+      ],
     );
   }
 

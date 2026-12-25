@@ -24,14 +24,7 @@ DetailSection? interestStacksSection(DetailData data) {
     TabType.Interest_Stacks,
     InterestStackContentList(
       horizPadding: detailHorizPadding,
-      interestStacks: data.interestStacks,
-      fallbackCoverUrl: data.coverUrl,
-      fallbackExcludeUrls: [
-        ...data.galleryUrls,
-        if (data.content?.mainPicture?.medium case final m? when m.isNotEmpty) m,
-        ...?data.content?.pictures?.map((e) => e.medium).whereType<String>(),
-        if (data.html?['mainPicture'] case final String p when p.isNotEmpty) p,
-      ],
+      interestStacks: data.interestStacks.take(8).toList(),
     ),
     onViewAll: openAll,
   );

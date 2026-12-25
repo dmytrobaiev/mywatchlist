@@ -19,6 +19,11 @@ extension _SearchBar on _GeneralSearchScreenState {
     return h;
   }
 
+  bool get _isSpecialPage =>
+      _specialQuery &&
+      (_stage != SearchStage.notStarted ||
+          (widget.searchQuery?.trim().startsWith('#') ?? false));
+
   Widget _buildSearchBar(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -34,76 +39,105 @@ extension _SearchBar on _GeneralSearchScreenState {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(
-                widget.showBackButton ? 4 : 14,
-                6,
-                8,
-                6,
-              ),
-              child: Row(
-                children: [
-                  if (widget.showBackButton)
+            if (_isSpecialPage)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(4, 6, 8, 6),
+                child: Row(
+                  children: [
                     IconButton(
                       tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                       icon: const BackButtonIcon(),
-                      onPressed: () => Navigator.maybePop(context),
+                      onPressed: widget.showBackButton
+                          ? () => Navigator.maybePop(context)
+                          : _clearAll,
                     ),
-                  Expanded(
-                    child: AnimatedBuilder(
-                      animation: _shakeController,
-                      builder: (context, child) {
-                        final t = _shakeController.value;
-                        final dx = t == 0.0 ? 0.0 : math.sin(t * math.pi * 4) * (1.0 - t) * 7.0;
-                        return Transform.translate(offset: Offset(dx, 0), child: child);
-                      },
-                      child: Container(
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          children: [
-                            GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => _focusNode.requestFocus(),
-                              child: Padding(
-                                padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
-                                child: Icon(
-                                  Icons.search_rounded,
-                                  size: 20,
-                                  color: scheme.onSurfaceVariant,
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        SpecialQuery.displayTitle(_searchController.text, S.current) ??
+                            _searchController.text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    if (isMedia) _buildLayoutToggleButton(theme),
+                    _buildFilterButton(theme),
+                  ],
+                ),
+              )
+            else
+              Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  widget.showBackButton ? 4 : 14,
+                  6,
+                  8,
+                  6,
+                ),
+                child: Row(
+                  children: [
+                    if (widget.showBackButton)
+                      IconButton(
+                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                        icon: const BackButtonIcon(),
+                        onPressed: () => Navigator.maybePop(context),
+                      ),
+                    Expanded(
+                      child: AnimatedBuilder(
+                        animation: _shakeController,
+                        builder: (context, child) {
+                          final t = _shakeController.value;
+                          final dx = t == 0.0 ? 0.0 : math.sin(t * math.pi * 4) * (1.0 - t) * 7.0;
+                          return Transform.translate(offset: Offset(dx, 0), child: child);
+                        },
+                        child: Container(
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            children: [
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => _focusNode.requestFocus(),
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
+                                  child: Icon(
+                                    Icons.search_rounded,
+                                    size: 20,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
-                            ),
-                            Expanded(child: _buildField(theme)),
-                            if (canClear)
-                              IconButton(
-                                tooltip: S.current.Srch_Clear,
-                                visualDensity: VisualDensity.compact,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                                icon: Icon(
-                                  Icons.close_rounded,
-                                  size: 18,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                                onPressed: _clearAll,
-                              )
-                            else
-                              const SizedBox(width: 12),
-                          ],
+                              Expanded(child: _buildField(theme)),
+                              if (canClear)
+                                IconButton(
+                                  tooltip: S.current.Srch_Clear,
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                                  icon: Icon(
+                                    Icons.close_rounded,
+                                    size: 18,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                  onPressed: _clearAll,
+                                )
+                              else
+                                const SizedBox(width: 12),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  if (isMedia) _buildLayoutToggleButton(theme),
-                  _buildFilterButton(theme),
-                ],
+                    const SizedBox(width: 4),
+                    if (isMedia) _buildLayoutToggleButton(theme),
+                    _buildFilterButton(theme),
+                  ],
+                ),
               ),
-            ),
             // Hidden under an open panel, as in DailyAL: the panel's category tab replaces them.
             if (loadedAll)
               TabBar(

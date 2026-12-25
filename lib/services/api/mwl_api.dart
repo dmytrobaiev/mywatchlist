@@ -192,31 +192,6 @@ class MwlApi {
   static Map<String, dynamic>? _mapOf(dynamic data) =>
       data is Map ? Map<String, dynamic>.from(data) : null;
 
-  /// GET request to the Rust API (MWL API URL).
-  Future<dynamic> _apiGet(String endpoint) async {
-    final apiUrl = Constants.apiUrl;
-    if (apiUrl.isEmpty) return null;
-
-    try {
-      final response = await http.get(
-        Uri.parse(buildEndpointUrl(apiUrl, endpoint)),
-        headers: {
-          'Authorization': 'Bearer ${Constants.apiSecret}',
-          'Content-Type': 'application/json',
-        },
-      ).timeout(const Duration(seconds: 15));
-
-      if (response.statusCode == 200 && response.body.isNotEmpty) {
-        return await decodeJson(response.body);
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('MwlApi: Rust API error: $e');
-      }
-    }
-    return null;
-  }
-
   // ---------------------------------------------------------------------------
   // Content endpoints (Dart backend)
   // ---------------------------------------------------------------------------
@@ -1062,12 +1037,6 @@ class MwlApi {
   // ---------------------------------------------------------------------------
   // Rust API endpoints
   // ---------------------------------------------------------------------------
-
-  /// Fetch anime relation graph from Rust API.
-  Future<Map<String, dynamic>?> getAnimeGraph(int id) async {
-    final result = await _apiGet('/anime/$id/related');
-    return result as Map<String, dynamic>?;
-  }
 
   /// Get AI-generated review summary from Rust API.
   Future<Map<String, dynamic>?> getReviewsSummary(

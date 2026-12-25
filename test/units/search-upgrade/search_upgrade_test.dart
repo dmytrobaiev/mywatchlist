@@ -1,5 +1,7 @@
+import 'dart:ui' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/enums.dart';
+import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/search/search_catalog.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart';
 import 'package:mywatchlist/screens/search/search_queries.dart';
@@ -102,6 +104,16 @@ void main() {
       expect(SpecialQuery.parse('bypopularity@manga'), isA<MangaRankingQuery>());
       expect(SpecialQuery.parse('nonsense'), isNull);
       expect(SpecialQuery.parse(SpecialQuery.mangaRanking(MangaRanking.manhwa).substring(1)), isA<MangaRankingQuery>());
+    });
+
+    test('special query display titles resolve to readable labels', () async {
+      final s = await S.load(const Locale('en'));
+      expect(SpecialQuery.displayTitle('#airing', s), s.Top_Airing_Anime);
+      expect(SpecialQuery.displayTitle('#bypopularity', s), s.Most_Popular_Anime);
+      expect(SpecialQuery.displayTitle('#favorite@manga', s), s.Top_Favorite_Manga);
+      expect(SpecialQuery.displayTitle('#suggested@anime', s), s.suggested_anime);
+      expect(SpecialQuery.displayTitle('#spring@2026', s), 'Spring 2026');
+      expect(SpecialQuery.displayTitle('frieren', s), isNull);
     });
 
     test('id and user name detection', () {

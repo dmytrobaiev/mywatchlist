@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType, gotoPage;
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/home_screen.dart' show ShellBackInterceptorScope;
 import 'package:mywatchlist/screens/search/search_catalog.dart';
 import 'package:mywatchlist/screens/search/search_filter_panel.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart';
@@ -187,6 +188,8 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
     duration: const Duration(milliseconds: 340),
   );
   ValueNotifier<bool>? _shellNav;
+  ShellBackInterceptorScope? _backScope;
+  VoidCallback? _unregisterBack;
   final SearchHistory _history = SearchHistory.instance;
   final ValueNotifier<SuggestionState> _suggestions = ValueNotifier(SuggestionState.idle);
 
@@ -278,6 +281,21 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
   void didChangeDependencies() {
     super.didChangeDependencies();
     _shellNav = ShellNavVisibilityScope.maybeOf(context);
+    final backScope = ShellBackInterceptorScope.maybeOf(context);
+    if (!identical(backScope, _backScope)) {
+      _unregisterBack?.call();
+      _unregisterBack = null;
+      _backScope = backScope;
+      if (backScope != null) {
+        _unregisterBack = backScope.register(_handleShellBack);
+      }
+    }
+  }
+
+  bool _handleShellBack() {
+    if (widget.showBackButton || !_isSpecialPage) return false;
+    _clearAll();
+    return true;
   }
 
   void _syncShellNav() {
@@ -289,6 +307,8 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
 
   @override
   void dispose() {
+    _unregisterBack?.call();
+    _unregisterBack = null;
     _scrollChrome.removeListener(_syncShellNav);
     _scrollChrome.dispose();
     _shakeController.dispose();

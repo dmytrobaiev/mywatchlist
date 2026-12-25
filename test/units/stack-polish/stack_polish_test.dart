@@ -5,6 +5,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/interest_stack_detail_screen.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart' show InterestStack;
+import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
+import 'package:mywatchlist/services/api/Tenrai/tenrai_stack_hydrator.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart' show EntryListTile;
@@ -188,118 +190,137 @@ void main() {
     expect(find.byKey(const ValueKey('interest-stack-fan-last')), findsOneWidget);
   });
 
-  group('InterestStackPosterFan duplicate-safe fallback cover', () {
-    test('canonicalPosterKey normalizes MAL CDN size suffixes, extensions, resize paths, and queries', () {
-      const expected = 'images/anime/1990/160267';
-      expect(
-        InterestStackPosterFan.canonicalPosterKey('https://cdn.myanimelist.net/images/anime/1990/160267.jpg'),
-        expected,
-      );
-      expect(
-        InterestStackPosterFan.canonicalPosterKey('https://cdn.myanimelist.net/images/anime/1990/160267l.jpg'),
-        expected,
-      );
-      expect(
-        InterestStackPosterFan.canonicalPosterKey('https://cdn.myanimelist.net/images/anime/1990/160267l.webp'),
-        expected,
-      );
-      expect(
-        InterestStackPosterFan.canonicalPosterKey(
-          'https://cdn.myanimelist.net/r/100x140/images/anime/1990/160267t.webp?s=abc123',
-        ),
-        expected,
-      );
-      expect(
-        InterestStackPosterFan.canonicalPosterKey('https://example.com/custom.jpg'),
-        'https://example.com/custom.jpg',
-      );
+  group('TenraiStackCoverHydrator lazy cover hydration', () {
+    test('extractStackIdFromUrl and extractStackCoversFromTenraiDetail parse Tenrai payloads', () {
+      expect(extractStackIdFromUrl('/stacks/60123'), 60123);
+      expect(extractStackIdFromUrl('https://myanimelist.net/stacks/42?foo=bar'), 42);
+      expect(extractStackIdFromUrl(''), isNull);
+
+      final covers = extractStackCoversFromTenraiDetail({
+        'entries': [
+          {
+            'images': {
+              'jpg': {'large_image_url': 'https://cdn.myanimelist.net/images/anime/1/100l.jpg'},
+            },
+          },
+          {
+            'images': {
+              'jpg': {'large_image_url': 'https://cdn.myanimelist.net/images/anime/1/100l.jpg'},
+            },
+          },
+          {
+            'images': {
+              'jpg': {'image_url': 'https://cdn.myanimelist.net/images/anime/2/200.jpg'},
+            },
+          },
+          {
+            'images': {
+              'webp': {'large_image_url': 'https://cdn.myanimelist.net/images/anime/3/300l.webp'},
+            },
+          },
+          {
+            'images': {
+              'jpg': {'image_url': 'https://cdn.myanimelist.net/images/anime/4/400.jpg'},
+            },
+          },
+        ],
+      });
+      expect(covers, [
+        'https://cdn.myanimelist.net/images/anime/1/100l.jpg',
+        'https://cdn.myanimelist.net/images/anime/2/200.jpg',
+        'https://cdn.myanimelist.net/images/anime/3/300l.webp',
+      ]);
     });
 
-    testWidgets('appends fallback when distinct, skips on MAL variant or alternate visual conflict', (tester) async {
-      await S.load(const Locale('en'));
-      Widget wrap(Widget child) => MaterialApp(
-            localizationsDelegates: const [
-              S.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
+    test('hydrator deduplicates concurrent calls and caches covers & raw details', () async {
+      var calls = 0;
+      final hydrator = TenraiStackCoverHydrator(
+        loader: (id) async {
+          calls++;
+          return {
+            'mal_id': id,
+            'title': 'Fall Picks',
+            'entries': [
+              {'images': {'jpg': {'image_url': 'https://example.com/1.jpg'}}},
+              {'images': {'jpg': {'image_url': 'https://example.com/2.jpg'}}},
+              {'images': {'jpg': {'image_url': 'https://example.com/3.jpg'}}},
             ],
-            supportedLocales: S.delegate.supportedLocales,
-            home: Scaffold(body: child),
-          );
+          };
+        },
+      );
 
-      const mainCover = 'https://cdn.myanimelist.net/images/anime/1990/160267l.jpg';
-      const oldVisual = 'https://cdn.myanimelist.net/images/anime/1976/156319l.jpg';
+      final results = await Future.wait([
+        hydrator.hydrate(99),
+        hydrator.hydrate(99),
+      ]);
+      expect(calls, 1);
+      expect(results[0], hasLength(3));
+      expect(results[1], results[0]);
+      expect(hydrator.peekCovers(99), hasLength(3));
+      expect(hydrator.peekDetail(99)?['title'], 'Fall Picks');
 
-      // Distinct 2-image stack gets the fallback 3rd poster.
-      await tester.pumpWidget(wrap(
-        InterestStackContentList(
-          horizPadding: 15,
-          interestStacks: [
-            InterestStack(
-              title: 'Distinct Stack',
-              username: 'curator',
-              entries: 8,
-              imageUrls: const [
-                'https://cdn.myanimelist.net/images/anime/1028/160277.jpg',
-                'https://cdn.myanimelist.net/images/anime/1857/160133.webp',
-              ],
-            ),
+      // interestStacksFromTenrai picks up already-cached covers synchronously.
+      final parsed = interestStacksFromTenrai(
+        const TenraiResponse({
+          'data': [
+            {
+              'mal_id': 99,
+              'title': 'Fall Picks',
+              'author_username': 'curator',
+              'entry_count': 12,
+            },
           ],
-          fallbackCoverUrl: mainCover,
-          fallbackExcludeUrls: const [mainCover, oldVisual],
+        }),
+        hydrator: hydrator,
+      );
+      expect(parsed.single.imageUrls, hasLength(3));
+    });
+
+    testWidgets('InterestStackCard lazily hydrates 3 posters from TenraiStackCoverHydrator',
+        (tester) async {
+      await S.load(const Locale('en'));
+      final original = TenraiStackCoverHydrator.instance;
+      var fetchCount = 0;
+      TenraiStackCoverHydrator.instance = TenraiStackCoverHydrator(
+        loader: (id) async {
+          fetchCount++;
+          return {
+            'mal_id': id,
+            'entries': [
+              {'images': {'jpg': {'image_url': 'https://example.com/a.jpg'}}},
+              {'images': {'jpg': {'image_url': 'https://example.com/b.jpg'}}},
+              {'images': {'jpg': {'image_url': 'https://example.com/c.jpg'}}},
+            ],
+          };
+        },
+      );
+      addTearDown(() => TenraiStackCoverHydrator.instance = original);
+
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: const [
+          S.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: S.delegate.supportedLocales,
+        home: Scaffold(
+          body: InterestStackCard(
+            stack: InterestStack(
+              url: '/stacks/777',
+              title: 'Tenrai Stack',
+              username: 'curator',
+              entries: 10,
+              imageUrls: const [],
+            ),
+            isHoriz: true,
+          ),
         ),
       ));
-      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(fetchCount, 1);
       expect(find.byType(AppImage), findsNWidgets(3));
-      expect(find.byKey(const ValueKey('interest-stack-fan-last')), findsOneWidget);
-
-      // Same MAL artwork with different suffix/extension (.webp vs l.jpg) skips fallback (stays 2 posters).
-      await tester.pumpWidget(wrap(
-        InterestStackContentList(
-          horizPadding: 15,
-          interestStacks: [
-            InterestStack(
-              title: 'Same Cover Variant Stack',
-              username: 'curator',
-              entries: 41,
-              imageUrls: const [
-                'https://cdn.myanimelist.net/images/anime/1198/154288.webp',
-                'https://cdn.myanimelist.net/images/anime/1990/160267.webp',
-              ],
-            ),
-          ],
-          fallbackCoverUrl: mainCover,
-          fallbackExcludeUrls: const [mainCover, oldVisual],
-        ),
-      ));
-      await tester.pump();
-      expect(find.byType(AppImage), findsNWidgets(2));
-      expect(find.byKey(const ValueKey('interest-stack-fan-back-2')), findsNothing);
-      expect(find.byKey(const ValueKey('interest-stack-fan-last')), findsOneWidget);
-
-      // Older alternate key visual of the same title in fallbackExcludeUrls skips fallback (stays 2 posters).
-      await tester.pumpWidget(wrap(
-        InterestStackContentList(
-          horizPadding: 15,
-          interestStacks: [
-            InterestStack(
-              title: 'Alternate Visual Stack',
-              username: 'curator',
-              entries: 36,
-              imageUrls: const [
-                'https://cdn.myanimelist.net/images/anime/1976/156319.jpg',
-                'https://cdn.myanimelist.net/images/anime/1028/160277.jpg',
-              ],
-            ),
-          ],
-          fallbackCoverUrl: mainCover,
-          fallbackExcludeUrls: const [mainCover, oldVisual],
-        ),
-      ));
-      await tester.pump();
-      expect(find.byType(AppImage), findsNWidgets(2));
-      expect(find.byKey(const ValueKey('interest-stack-fan-back-2')), findsNothing);
       expect(find.byKey(const ValueKey('interest-stack-fan-last')), findsOneWidget);
     });
   });

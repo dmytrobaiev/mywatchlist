@@ -403,7 +403,7 @@ class _StacksStrip extends StatelessWidget {
       // (each card already has 5 px on its sides).
       builder: (context, list) => InterestStackContentList(
         horizPadding: 0,
-        interestStacks: list,
+        interestStacks: list.take(8).toList(),
         padding: const EdgeInsets.symmetric(horizontal: kExplorePadding - 5),
       ),
     );

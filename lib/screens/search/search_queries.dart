@@ -1,4 +1,5 @@
 import 'package:mywatchlist/enums.dart';
+import 'package:mywatchlist/generated/l10n.dart';
 
 /// What a `#…` query asks for. Special queries are what the "Anime / Manga categories" chips, the
 /// season picker and the home sections type into the search field.
@@ -53,6 +54,25 @@ sealed class SpecialQuery {
   static String season(SeasonType season, int year) => '#${seasonMap[season]}@$year';
 
   static String suggested(String category) => '#suggested@$category';
+
+  /// Localized display title for a `#...` special query page header.
+  static String? displayTitle(String rawQuery, S s) {
+    final trimmed = rawQuery.trim();
+    if (!trimmed.startsWith('#')) return null;
+    final parsed = parse(trimmed.substring(1));
+    if (parsed == null) return null;
+    return switch (parsed) {
+      RankingQuery(:final type) => desiredTopAnimeOrderSS(s)[type],
+      MangaRankingQuery(:final type) => desiredMangaRankingMapSS(s)[type],
+      SuggestedQuery(:final category) =>
+        category == 'manga' ? s.Hw_Sec_Suggested : s.suggested_anime,
+      SeasonQuery(:final season, :final year) => () {
+          final name = seasonMap[season] ?? '';
+          if (name.isEmpty) return '$year';
+          return '${name[0].toUpperCase()}${name.substring(1)} $year';
+        }(),
+    };
+  }
 
   /// Computes the next query string when backspacing an active `#...` special
   /// tag. Two-part tags like `#favorite@manga` strip `@manga` first (leaving

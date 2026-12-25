@@ -18,6 +18,50 @@ import 'package:mywatchlist/widgets/calendar/current_season.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
+/// Groups [entries] by weekday (`DateTime.monday`..`DateTime.sunday`) strictly
+/// within the current calendar week containing [now] in [pref] (Monday 00:00
+/// inclusive through next Monday 00:00 exclusive).
+///
+/// Unlike [buildWeek] (a rolling 7-day window starting from today), this ensures
+/// an episode airing next week (e.g. a Friday premiere 6 days from Saturday)
+/// never bleeds into the current week's already-passed weekday slot.
+Map<int, List<CalendarEntry>> groupAiringForCalendarWeek(
+  List<CalendarEntry> entries, {
+  required DateTime now,
+  required TimezonePref pref,
+  String? filter = CalendarFilter.watchingOrPlanned,
+  bool listKnown = true,
+}) {
+  final localNow = inTimezone(now, pref);
+  final monday = DateTime.utc(
+    localNow.year,
+    localNow.month,
+    localNow.day - (localNow.weekday - DateTime.monday),
+  );
+  final nextMonday = DateTime.utc(monday.year, monday.month, monday.day + 7);
+  final grouped = <int, List<CalendarEntry>>{};
+
+  for (final entry in withPreviousEpisodes(entries, now: now)) {
+    if (!matchesFilter(entry, filter, listKnown: listKnown)) continue;
+    final shown = inTimezone(entry.airingAt, pref);
+    final day = DateTime.utc(shown.year, shown.month, shown.day);
+    if (day.isBefore(monday) || !day.isBefore(nextMonday)) continue;
+    grouped.putIfAbsent(day.weekday, () => []).add(entry);
+  }
+
+  for (final list in grouped.values) {
+    // Prefer Watching entries before Plan to Watch so the cover thumbnail
+    // represents an actively watched show whenever present.
+    list.sort((a, b) {
+      final wa = a.listStatus == CalendarFilter.watching ? 0 : 1;
+      final wb = b.listStatus == CalendarFilter.watching ? 0 : 1;
+      if (wa != wb) return wa.compareTo(wb);
+      return a.airingAt.compareTo(b.airingAt);
+    });
+  }
+  return grouped;
+}
+
 /// Home page "Airing this week" 7-day calendar strip (Monday..Sunday):
 /// shows each weekday header (today highlighted), a dashed empty slot on days
 /// without airing user-list shows, or the primary airing anime's poster with a
@@ -115,27 +159,13 @@ class _HomeAiringCalendarSectionState extends State<HomeAiringCalendarSection> {
 
       final now = widget.nowOverride ?? DateTime.now();
       final tz = Preferences.content.timezone;
-      final days = buildWeek(
-        withPreviousEpisodes(entries, now: now),
+      final grouped = groupAiringForCalendarWeek(
+        entries,
         now: now,
         pref: tz,
         filter: CalendarFilter.watchingOrPlanned,
         listKnown: true,
       );
-
-      final grouped = <int, List<CalendarEntry>>{};
-      for (final day in days) {
-        if (day.entries.isEmpty) continue;
-        // Prefer Watching entries before Plan to Watch so the cover thumbnail
-        // represents an actively watched show whenever present.
-        final sorted = [...day.entries]..sort((a, b) {
-            final wa = a.listStatus == CalendarFilter.watching ? 0 : 1;
-            final wb = b.listStatus == CalendarFilter.watching ? 0 : 1;
-            if (wa != wb) return wa.compareTo(wb);
-            return a.airingAt.compareTo(b.airingAt);
-          });
-        grouped[day.date.weekday] = sorted;
-      }
 
       if (!mounted || gen != _loadGen) return;
       setState(() {

@@ -2,9 +2,10 @@ import 'package:mywatchlist/constants/constants.dart' show TabType, nullOrEmpty;
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/widgets/MAL/content/relatedanimewidget.dart';
+import 'package:mywatchlist/widgets/relations/relations_summary_card.dart';
 
-/// Related anime and manga in one row.
+/// Compact "Related" summary card powered by AniList's relation graph, with a
+/// graceful fallback to MAL's direct related titles when AniList has no match.
 DetailSection? relatedSection(DetailData data) {
   final content = data.content;
   if (nullOrEmpty(content?.relatedAnime) &&
@@ -22,20 +23,13 @@ DetailSection? relatedSection(DetailData data) {
   final title = data.node?.title ?? content?.title;
   return DetailSection(
     TabType.Related,
-    RelatedAnimeWidget(
-      relatedAnimeList: related,
+    RelationsSummaryCard(
+      id: data.id,
+      category: data.category,
+      title: title,
       horizPadding: detailHorizPadding,
-      id: data.id,
-      // Anime and manga pages both open the relation graph of their own kind.
-      category: data.category,
-      title: title,
+      fallbackRelated: related,
     ),
-    // The grid and graph buttons sit in the title row, where other sections have their arrow.
-    trailing: RelatedActions(
-      relatedAnimeList: related,
-      category: data.category,
-      id: data.id,
-      title: title,
-    ),
+    skipTitle: true,
   );
 }

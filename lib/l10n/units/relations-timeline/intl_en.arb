@@ -1,0 +1,99 @@
+{
+  "@@locale": "en",
+  "Rel_Watch_Order": "Watch order",
+  "Rel_Read_Order": "Reading order",
+  "Rel_Entries_Count": "{count, plural, =1{1 entry} other{{count} entries}}",
+  "@Rel_Entries_Count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Rel_Main_Progress": "{done} of {total} main entries",
+  "@Rel_Main_Progress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "Rel_Eps_Progress": "{done} / {total} eps",
+  "@Rel_Eps_Progress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "Rel_Ch_Progress": "{done} / {total} ch",
+  "@Rel_Ch_Progress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "Rel_Now_Of": "NOW · {index} OF {total}",
+  "@Rel_Now_Of": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "Rel_Up_Next": "Up next",
+  "Rel_Detours_Count": "{count, plural, =1{1 detour} other{{count} detours}}",
+  "@Rel_Detours_Count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Rel_Today_Label": "Today · {date}",
+  "@Rel_Today_Label": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "Rel_Coming_Up": "COMING UP",
+  "Rel_Tba": "TBA",
+  "Rel_Side_Story": "SIDE STORY",
+  "Rel_Spin_Off": "SPIN-OFF",
+  "Rel_Alternative": "ALTERNATIVE",
+  "Rel_Recap": "RECAP",
+  "Rel_Compilation": "COMPILATION",
+  "Rel_Character": "CHARACTER",
+  "Rel_Other": "OTHER",
+  "Rel_Ep_Short": "{count, plural, =1{1 ep} other{{count} eps}}",
+  "@Rel_Ep_Short": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Rel_Ch_Short": "{count, plural, =1{1 ch} other{{count} ch}}",
+  "@Rel_Ch_Short": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
+}
