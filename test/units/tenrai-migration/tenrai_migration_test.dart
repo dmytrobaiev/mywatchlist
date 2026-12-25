@@ -100,7 +100,7 @@ void main() {
   });
 
   group('StaffCrewSection', () {
-    testWidgets('renders 18 staff in compact 2x3 pages', (tester) async {
+    testWidgets('renders 18 staff in snapping 2x3 PageView pages', (tester) async {
       final nodes = [
         for (var i = 1; i <= 18; i++)
           CharacterNode(
@@ -113,8 +113,19 @@ void main() {
         tester,
         SizedBox(width: 400, child: StaffCrewSection(staffList: nodes)),
       );
+      final pageView = tester.widget<PageView>(find.byType(PageView));
+      expect(pageView.padEnds, isFalse);
+      expect(pageView.controller?.viewportFraction, closeTo(0.95, 0.001));
       expect(find.text('Creator 1'), findsOneWidget);
       expect(find.text('Creator 6'), findsOneWidget);
+      final page1Left = tester.getTopLeft(find.text('Creator 1')).dx;
+
+      await tester.drag(find.byType(PageView), const Offset(-320, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Creator 7'), findsOneWidget);
+      expect(find.text('Creator 12'), findsOneWidget);
+      // Page 2 snaps with the same left padding as Page 1 (not flush against x=0).
+      expect(tester.getTopLeft(find.text('Creator 7')).dx, closeTo(page1Left, 0.5));
     });
   });
 

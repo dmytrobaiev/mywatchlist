@@ -83,12 +83,14 @@ void main() {
     expect(normal, singleParagraph);
   });
 
-  testWidgets('ReviewItem shows the reviewer, score, recommendation, EP pill, Read more and emoji total',
+  testWidgets('ReviewItem shows the reviewer, score top-right, recommendation, EP pill, Read more and footer emoji + time',
       (tester) async {
     var opened = false;
+    final review = sample();
+    final relTime = formatReviewRelativeTime(review.date);
     await pumpInApp(
       tester,
-      SizedBox(width: 320, height: 240, child: ReviewItem(review: sample(), onTap: () => opened = true)),
+      SizedBox(width: 320, height: 240, child: ReviewItem(review: review, onTap: () => opened = true)),
     );
     expect(find.text('bob'), findsOneWidget);
     expect(find.text('8'), findsOneWidget);
@@ -97,6 +99,20 @@ void main() {
     expect(find.text('A very long review text'), findsOneWidget);
     expect(find.text('Read more'), findsOneWidget);
     expect(find.textContaining('13'), findsOneWidget);
+    expect(find.text(relTime), findsOneWidget);
+
+    // Score sits top-right (same row as username, right of username).
+    final nameRect = tester.getRect(find.text('bob'));
+    final scoreRect = tester.getRect(find.text('8'));
+    expect(scoreRect.left, greaterThan(nameRect.right));
+    expect((scoreRect.center.dy - nameRect.center.dy).abs(), lessThan(8));
+
+    // Relative time sits bottom-right on the footer row next to emoji summary.
+    final readMoreRect = tester.getRect(find.text('Read more'));
+    final timeRect = tester.getRect(find.text(relTime));
+    expect(timeRect.left, greaterThan(readMoreRect.right));
+    expect((timeRect.center.dy - readMoreRect.center.dy).abs(), lessThan(8));
+
     await tester.tap(find.text('A very long review text'));
     expect(opened, isTrue);
   });
@@ -145,15 +161,24 @@ void main() {
     expect(find.text('A very long review text'), findsOneWidget);
   });
 
-  testWidgets('ReviewDetailPage has options menu (Report, Block, Share), emoji breakdown and progress',
+  testWidgets('ReviewDetailPage has options menu (Report, Block, Share), emoji breakdown, relative time and progress',
       (tester) async {
-    await pumpInApp(tester, SizedBox(width: 400, height: 700, child: ReviewDetailPage(review: sample())));
+    final review = sample();
+    final relTime = formatReviewRelativeTime(review.date);
+    await pumpInApp(tester, SizedBox(width: 400, height: 700, child: ReviewDetailPage(review: review)));
     expect(find.text('Review'), findsOneWidget);
     expect(find.text('12 episodes watched'), findsOneWidget);
     expect(find.byIcon(Icons.more_horiz_rounded), findsOneWidget);
     expect(find.text('❤️ Love it: 9'), findsOneWidget);
     expect(find.text('👍 Nice: 4'), findsOneWidget);
     expect(find.byType(SingleChildScrollView), findsOneWidget);
+    expect(find.byType(Divider), findsOneWidget);
+
+    // Relative time sits right of the reaction summary pill (below header lockup).
+    final pillRect = tester.getRect(find.textContaining(': 13'));
+    final timeRect = tester.getRect(find.text(relTime));
+    expect(timeRect.left, greaterThan(pillRect.right));
+    expect((timeRect.center.dy - pillRect.center.dy).abs(), lessThan(8));
 
     await tester.tap(find.byIcon(Icons.more_horiz_rounded));
     await tester.pumpAndSettle();

@@ -254,6 +254,8 @@ class ReviewDetailPage extends StatelessWidget {
         final scheme = theme.colorScheme;
         final locale = Localizations.localeOf(context).toString();
         final date = formatReviewDate(review.date, locale);
+        final relTime = formatReviewRelativeTime(review.date);
+        final hasReactions = totalReactionsCount(review.reactions) > 0;
         final progress = review.episodesWatched;
         final reactions = sortedReactions(review.reactions);
         final flags = parseReviewFlags(review);
@@ -319,12 +321,27 @@ class ReviewDetailPage extends StatelessWidget {
                         avatarSize: 44,
                         large: true,
                       ),
-                      if (totalReactionsCount(review.reactions) > 0) ...[
+                      if (hasReactions || relTime.isNotEmpty) ...[
                         const SizedBox(height: 12),
-                        ReviewEmojiSummary(
-                          reactions: review.reactions,
-                          showPill: true,
-                          useColon: true,
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            if (hasReactions)
+                              ReviewEmojiSummary(
+                                reactions: review.reactions,
+                                showPill: true,
+                                useColon: true,
+                              ),
+                            const Spacer(),
+                            if (relTime.isNotEmpty)
+                              Text(
+                                relTime,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  fontSize: 13,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
                         ),
                       ],
                       const SizedBox(height: 14),

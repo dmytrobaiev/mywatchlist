@@ -561,7 +561,10 @@ class HtmlParsers {
 
       var imageElements = e.querySelectorAll('.img .edge img');
       var imageUrls = imageElements
-          .map((img) => img.attributes['src']?.trim() ?? '')
+          .map((img) =>
+              (img.attributes['data-src'] ?? img.attributes['src'])?.trim() ??
+              '')
+          .where((s) => s.isNotEmpty)
           .toList();
 
       var authorElement = e.querySelector('.tag a');

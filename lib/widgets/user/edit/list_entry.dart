@@ -24,6 +24,7 @@ class ListEntry {
   final String? finishDate;
   final List<String> tags;
   final String comments;
+  final DateTime? updatedAt;
 
   const ListEntry({
     required this.status,
@@ -38,6 +39,7 @@ class ListEntry {
     this.finishDate,
     this.tags = const [],
     this.comments = '',
+    this.updatedAt,
   });
 
   /// Parses MAL's `my_list_status` object; null when the entry is not on the list.
@@ -63,6 +65,9 @@ class ListEntry {
       finishDate: _date(json['finish_date']),
       tags: _tags(json['tags']),
       comments: json['comments'] is String ? json['comments'] as String : '',
+      updatedAt: json['updated_at'] is String
+          ? DateTime.tryParse(json['updated_at'] as String)
+          : null,
     );
   }
 
@@ -87,6 +92,7 @@ class ListEntry {
       finishDate: _date(s.finishDate),
       tags: _tags(s.tags),
       comments: s.comments,
+      updatedAt: DateTime.tryParse(s.updatedAt) ?? previous?.updatedAt,
     );
   }
 
@@ -106,6 +112,7 @@ class ListEntry {
       finishDate: _date(s.finishDate),
       tags: s.tags ?? previous?.tags ?? const [],
       comments: s.comments ?? previous?.comments ?? '',
+      updatedAt: s.updatedAt ?? previous?.updatedAt,
     );
   }
 
@@ -125,6 +132,7 @@ class ListEntry {
       finishDate: _date(s.finishDate),
       tags: s.tags ?? previous?.tags ?? const [],
       comments: s.comments ?? previous?.comments ?? '',
+      updatedAt: s.updatedAt ?? previous?.updatedAt,
     );
   }
 
@@ -143,6 +151,7 @@ class ListEntry {
     bool clearFinishDate = false,
     List<String>? tags,
     String? comments,
+    DateTime? updatedAt,
   }) {
     return ListEntry(
       status: status ?? this.status,
@@ -157,6 +166,7 @@ class ListEntry {
       finishDate: clearFinishDate ? null : (finishDate ?? this.finishDate),
       tags: tags ?? this.tags,
       comments: comments ?? this.comments,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 

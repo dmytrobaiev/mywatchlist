@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 class QuickEditSheetControls {
   final VoidCallback dismiss;
   final VoidCallback toggleSnap;
+  final ValueChanged<bool>? setSheetLocked;
   final VoidCallback onHeaderDragStart;
   final ValueChanged<DragUpdateDetails> onHeaderDragUpdate;
   final ValueChanged<DragEndDetails> onHeaderDragEnd;
@@ -21,6 +22,7 @@ class QuickEditSheetControls {
   const QuickEditSheetControls({
     required this.dismiss,
     required this.toggleSnap,
+    this.setSheetLocked,
     required this.onHeaderDragStart,
     required this.onHeaderDragUpdate,
     required this.onHeaderDragEnd,
@@ -76,6 +78,7 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
   late final QuickEditSheetControls _controls = QuickEditSheetControls(
     dismiss: _dismiss,
     toggleSnap: _toggleSnap,
+    setSheetLocked: _setSheetLocked,
     onHeaderDragStart: _onHeaderDragStart,
     onHeaderDragUpdate: _onHeaderDragUpdate,
     onHeaderDragEnd: _onHeaderDragEnd,
@@ -86,10 +89,16 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
   bool _dismissed = false;
   bool _hasAppliedInitialFit = false;
   bool _userDraggingHeader = false;
+  bool _lockedToFirstState = false;
+  bool _pendingLock = false;
+  bool _wasExpandedBeforeLock = false;
+  bool _wasKeyboardOpen = false;
+  int _lockGen = 0;
   double _dragStartSize = 0.50;
   double _dragAccumulatedDy = 0.0;
   double _viewportHeight = 800.0;
 
+  double _fallbackInitialSize = 0.50;
   double _initialSize = 0.50;
   double _effectiveMaxSize = _maxCap;
   double? _measuredCollapsed;
@@ -102,8 +111,23 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
     if (!_initialSizeComputed) {
       _initialSizeComputed = true;
       final screenHeight = MediaQuery.sizeOf(context).height;
-      _initialSize = (408.0 / screenHeight).clamp(0.36, 0.68);
+      _fallbackInitialSize = (408.0 / screenHeight).clamp(0.36, 0.68);
+      _initialSize = _fallbackInitialSize;
     }
+  }
+
+  double _initialFor(double viewportHeight) {
+    if (_measuredCollapsed == null || viewportHeight <= 0) {
+      return _fallbackInitialSize;
+    }
+    return (_measuredCollapsed! / viewportHeight).clamp(0.30, 0.72);
+  }
+
+  double _expandedFor(double viewportHeight, double initial) {
+    if (_measuredExpanded == null || viewportHeight <= 0) {
+      return _maxCap;
+    }
+    return (_measuredExpanded! / viewportHeight).clamp(initial, _maxCap);
   }
 
   @override
@@ -144,13 +168,10 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
     _measuredCollapsed = collapsedHeight;
     _measuredExpanded = expandedHeight;
 
-    final nextInitial =
-        (collapsedHeight / _viewportHeight).clamp(0.30, 0.72);
-    final nextMax =
-        (expandedHeight / _viewportHeight).clamp(nextInitial, _maxCap);
-
     final oldInitial = _initialSize;
     final oldMax = _effectiveMaxSize;
+    final nextInitial = _initialFor(_viewportHeight);
+    final nextMax = _expandedFor(_viewportHeight, nextInitial);
     final wasExpanded = _isExpanded.value;
 
     setState(() {
@@ -160,42 +181,45 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _dismissed || !_controller.isAttached) return;
-      if (_userDraggingHeader) return;
+      if (_userDraggingHeader || _lockedToFirstState || _pendingLock) return;
       final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
       if (keyboardOpen) return;
 
+      final liveInitial = _initialSize;
+      final liveMax = _effectiveMaxSize;
+
       if (!_hasAppliedInitialFit) {
         _hasAppliedInitialFit = true;
-        if ((_controller.size - nextInitial).abs() > 0.005) {
-          _controller.jumpTo(nextInitial.clamp(_minSize, nextMax));
+        if ((_controller.size - liveInitial).abs() > 0.005) {
+          _controller.jumpTo(liveInitial.clamp(_minSize, liveMax));
           _syncExpanded(_controller.size);
         }
         return;
       }
 
-      final deltaMax = (nextMax - oldMax).abs();
+      final deltaMax = (liveMax - oldMax).abs();
       if (wasExpanded && deltaMax > 0.0005) {
         if (deltaMax <= 0.14) {
           // Track SmoothCollapse frame-by-frame 1:1 with zero double-easing lag.
-          _controller.jumpTo(nextMax);
-          _syncExpanded(nextMax);
+          _controller.jumpTo(liveMax);
+          _syncExpanded(liveMax);
         } else {
           unawaited(
             _controller.animateTo(
-              nextMax,
+              liveMax,
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
             ),
           );
         }
-      } else if (_controller.size > nextMax + 0.002) {
-        if ((_controller.size - nextMax) <= 0.14) {
-          _controller.jumpTo(nextMax);
-          _syncExpanded(nextMax);
+      } else if (_controller.size > liveMax + 0.002) {
+        if ((_controller.size - liveMax) <= 0.14) {
+          _controller.jumpTo(liveMax);
+          _syncExpanded(liveMax);
         } else {
           unawaited(
             _controller.animateTo(
-              nextMax,
+              liveMax,
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
             ),
@@ -203,10 +227,10 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
         }
       } else if (!wasExpanded &&
           (_controller.size - oldInitial).abs() < 0.02 &&
-          (nextInitial - oldInitial).abs() > 0.005) {
+          (liveInitial - oldInitial).abs() > 0.005) {
         unawaited(
           _controller.animateTo(
-            nextInitial.clamp(_minSize, nextMax),
+            liveInitial.clamp(_minSize, liveMax),
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOutCubic,
           ),
@@ -224,7 +248,7 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
   }
 
   void _toggleSnap() {
-    if (!_controller.isAttached) return;
+    if (_lockedToFirstState || _pendingLock || !_controller.isAttached) return;
     if (_effectiveMaxSize <= _initialSize + 0.03) return;
     final target = _isExpanded.value ? _initialSize : _effectiveMaxSize;
     unawaited(
@@ -234,6 +258,70 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
         curve: Curves.easeOutCubic,
       ),
     );
+  }
+
+  void _setSheetLocked(bool locked) {
+    if (locked == (_lockedToFirstState || _pendingLock)) return;
+    final gen = ++_lockGen;
+    if (locked) {
+      _wasExpandedBeforeLock = _isExpanded.value;
+      _pendingLock = true;
+      if (_isExpanded.value) _isExpanded.value = false;
+      final target = (_measuredCollapsed != null && _viewportHeight > 0)
+          ? (_measuredCollapsed! / _viewportHeight).clamp(0.30, _maxCap)
+          : _initialSize;
+      if (!_controller.isAttached || (_controller.size - target).abs() <= 0.005) {
+        setState(() {
+          _pendingLock = false;
+          _lockedToFirstState = true;
+        });
+        return;
+      }
+      // Keep maxChildSize unlocked until the collapse animation finishes so
+      // transitioning from the second state to an in-sheet animates smoothly
+      // instead of snapping rigidly on the first frame.
+      unawaited(
+        _controller
+            .animateTo(
+              target,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+            )
+            .whenComplete(() {
+          if (!mounted || _dismissed || gen != _lockGen || !_pendingLock) return;
+          setState(() {
+            _pendingLock = false;
+            _lockedToFirstState = true;
+          });
+        }),
+      );
+    } else {
+      final restoreExpanded = _wasExpandedBeforeLock;
+      _pendingLock = false;
+      if (_isExpanded.value != restoreExpanded) {
+        _isExpanded.value = restoreExpanded;
+      }
+      if (_lockedToFirstState) {
+        setState(() => _lockedToFirstState = false);
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _dismissed || gen != _lockGen || !_controller.isAttached) {
+          return;
+        }
+        final target = (restoreExpanded && _effectiveMaxSize > _initialSize + 0.03)
+            ? _effectiveMaxSize
+            : _initialSize;
+        if ((_controller.size - target).abs() > 0.005) {
+          unawaited(
+            _controller.animateTo(
+              target,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+            ),
+          );
+        }
+      });
+    }
   }
 
   void _onHeaderDragStart() {
@@ -246,8 +334,11 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
   void _onHeaderDragUpdate(DragUpdateDetails details) {
     if (!_controller.isAttached || _viewportHeight <= 0) return;
     _dragAccumulatedDy += details.delta.dy;
+    final ceiling = (_lockedToFirstState || _pendingLock)
+        ? _initialSize
+        : _effectiveMaxSize;
     final next = (_dragStartSize - _dragAccumulatedDy / _viewportHeight)
-        .clamp(_minSize, _effectiveMaxSize);
+        .clamp(_minSize, ceiling);
     _controller.jumpTo(next);
     _syncExpanded(next);
   }
@@ -257,6 +348,31 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
     if (!_controller.isAttached) return;
     final current = _controller.size;
     final vy = details.primaryVelocity ?? 0.0;
+    if (_lockedToFirstState || _pendingLock) {
+      final target = (vy > 350 || current < _initialSize * 0.5)
+          ? _minSize
+          : _initialSize;
+      if (target <= _minSize + 0.01) {
+        unawaited(
+          _controller
+              .animateTo(
+                _minSize,
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+              )
+              .whenComplete(_dismiss),
+        );
+      } else {
+        unawaited(
+          _controller.animateTo(
+            target,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      }
+      return;
+    }
     final hasMidSnap = _effectiveMaxSize > _initialSize + 0.03;
     final double target;
     if (vy > 350) {
@@ -310,12 +426,53 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
               outerConstraints.maxHeight > 0) {
             _viewportHeight = outerConstraints.maxHeight;
           }
-          final maxSize = keyboardOpen ? _maxCap : _effectiveMaxSize;
-          final initialSize = _initialSize.clamp(_minSize, maxSize);
-          final snapSizes = (initialSize > _minSize + 0.02 &&
+          // Always derive fractions from the current viewport height so a
+          // height report that fired while the keyboard was open never leaves
+          // `_initialSize` / `_effectiveMaxSize` stuck at inflated values once
+          // the keyboard closes.
+          _initialSize = _initialFor(_viewportHeight);
+          _effectiveMaxSize = _expandedFor(_viewportHeight, _initialSize);
+
+          final lockedSize = (_measuredCollapsed != null && _viewportHeight > 0)
+              ? (_measuredCollapsed! / _viewportHeight).clamp(0.30, _maxCap)
+              : _initialSize;
+          final maxSize = _lockedToFirstState
+              ? lockedSize
+              : (keyboardOpen ? _maxCap : _effectiveMaxSize);
+          final initialSize =
+              (_lockedToFirstState ? lockedSize : _initialSize)
+                  .clamp(_minSize, maxSize);
+          final snapSizes = (!_lockedToFirstState &&
+                  initialSize > _minSize + 0.02 &&
                   initialSize < maxSize - 0.02)
               ? <double>[initialSize]
               : const <double>[];
+
+          final keyboardJustClosed = _wasKeyboardOpen && !keyboardOpen;
+          _wasKeyboardOpen = keyboardOpen;
+          if (keyboardJustClosed) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted || _dismissed || !_controller.isAttached) return;
+              if (_userDraggingHeader) return;
+              final target = (_lockedToFirstState || _pendingLock)
+                  ? (_measuredCollapsed != null && _viewportHeight > 0
+                      ? (_measuredCollapsed! / _viewportHeight)
+                          .clamp(0.30, _maxCap)
+                      : _initialSize)
+                  : (_isExpanded.value && _effectiveMaxSize > _initialSize + 0.03
+                      ? _effectiveMaxSize
+                      : _initialSize);
+              if ((_controller.size - target).abs() > 0.005) {
+                unawaited(
+                  _controller.animateTo(
+                    target.clamp(_minSize, _maxCap),
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                  ),
+                );
+              }
+            });
+          }
 
           return Stack(
             children: [

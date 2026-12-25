@@ -1,0 +1,35 @@
+{
+  "@@locale": "en",
+  "Qer_Tap_Or_Drag": "Tap or drag",
+  "Qer_Started": "Started",
+  "Qer_Finished": "Finished",
+  "Qer_Rewatches": "Rewatches",
+  "Qer_Rereads": "Rereads",
+  "Qer_Add_Note": "Add a note",
+  "Qer_Add_Note_Subtitle": "What you thought, where you left off",
+  "Qer_Note": "Note",
+  "Qer_Tap_To_Edit": "Tap to edit",
+  "Qer_Add_Private_Note": "Add a private note",
+  "Qer_Add_Tag_Hint": "Add a tag",
+  "Qer_Tags_Count": "{count}/{max}",
+  "@Qer_Tags_Count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "Qer_Rewatch_Times": "{count}×",
+  "@Qer_Rewatch_Times": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Qer_Finish_Rewatch": "Finish rewatch (+1)",
+  "Qer_Finish_Reread": "Finish reread (+1)"
+}

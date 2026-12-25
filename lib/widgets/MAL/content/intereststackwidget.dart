@@ -18,6 +18,18 @@ class InterestStackContentList extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final bool shrinkWrap;
 
+  /// Optional cover URL of the current detail page title; appended as a 3rd
+  /// poster in horizontal fans when MAL only includes 2 posters and none of
+  /// the stack's existing posters match [fallbackCoverUrl] or
+  /// [fallbackExcludeUrls].
+  final String? fallbackCoverUrl;
+
+  /// Additional artwork URLs (e.g. alternate key visuals from MAL `pictures`)
+  /// belonging to the same title as [fallbackCoverUrl]; if any stack poster
+  /// matches one of these canonically, [fallbackCoverUrl] is skipped to avoid
+  /// showing the same title twice.
+  final List<String> fallbackExcludeUrls;
+
   const InterestStackContentList({
     super.key,
     required this.horizPadding,
@@ -25,44 +37,170 @@ class InterestStackContentList extends StatelessWidget {
     this.shrinkWrap = false,
     this.padding,
     this.type = DisplayType.list_horiz,
+    this.fallbackCoverUrl,
+    this.fallbackExcludeUrls = const <String>[],
   });
 
   bool get isHoriz => type == DisplayType.list_horiz;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: isHoriz ? 240 : null,
-      child: ListView.builder(
-        scrollDirection: isHoriz ? Axis.horizontal : Axis.vertical,
-        shrinkWrap: shrinkWrap,
-        physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
-        padding: padding ??
-            (isHoriz
-                ? EdgeInsets.symmetric(horizontal: horizPadding + 15.0)
-                : const EdgeInsets.symmetric(vertical: 20, horizontal: 5)),
-        itemCount: interestStacks.length,
-        itemBuilder: (context, index) => InterestStackCard(stack: interestStacks[index], isHoriz: isHoriz),
-      ),
+    if (isHoriz) {
+      return SizedBox(
+        height: 242,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: padding ?? EdgeInsets.symmetric(horizontal: horizPadding),
+          itemCount: interestStacks.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 14),
+          itemBuilder: (context, index) => InterestStackCard(
+            stack: interestStacks[index],
+            isHoriz: true,
+            fallbackCoverUrl: fallbackCoverUrl,
+            fallbackExcludeUrls: fallbackExcludeUrls,
+          ),
+        ),
+      );
+    }
+    return ListView.builder(
+      scrollDirection: Axis.vertical,
+      shrinkWrap: shrinkWrap,
+      physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
+      padding: padding ?? const EdgeInsets.symmetric(vertical: 20, horizontal: 5),
+      itemCount: interestStacks.length,
+      itemBuilder: (context, index) =>
+          InterestStackCard(stack: interestStacks[index], isHoriz: false),
     );
   }
 }
 
-/// Unified Interest Stack card (Explore style): decorative layered portrait
-/// cover stack, title, clickable author, entry/restack counts, and optional
-/// date and description in vertical layouts.
+/// Interest Stack card:
+/// - Horizontal (`isHoriz == true`, Details & Explore carousels): overlapping
+///   horizontal fan of posters above a bold title and compact `user · N entries`
+///   metadata row.
+/// - Vertical (`isHoriz == false`, "View all" list): side-by-side layered cover,
+///   title, clickable author, entries/restacks, date, and expandable description.
 class InterestStackCard extends StatelessWidget {
   final InterestStack stack;
   final bool isHoriz;
+  final String? fallbackCoverUrl;
+  final List<String> fallbackExcludeUrls;
 
   const InterestStackCard({
     super.key,
     required this.stack,
     this.isHoriz = false,
+    this.fallbackCoverUrl,
+    this.fallbackExcludeUrls = const <String>[],
   });
 
   @override
   Widget build(BuildContext context) {
+    if (isHoriz) return _buildHorizontal(context);
+    return _buildVertical(context);
+  }
+
+  Widget _buildHorizontal(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final radius = InterestStackContentList.radius;
+    final username = stack.username?.trim();
+    final hasUser = username != null && username.isNotEmpty;
+    final linkable = hasUser && isLinkableUser(username);
+    final entriesText = S.current.Social_Stack_Entries(stack.entries ?? 0);
+    final metaStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12.5,
+      color: scheme.onSurfaceVariant,
+    );
+
+    return SizedBox(
+      width: InterestStackPosterFan.defaultWidth,
+      child: Material(
+        borderRadius: radius,
+        type: MaterialType.transparency,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => gotoPage(
+            context: context,
+            newPage: InterestStackDetailScreen(stack: stack),
+          ),
+          borderRadius: radius,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              InterestStackPosterFan(
+                images: stack.imageUrls ?? const <String>[],
+                fallbackCoverUrl: fallbackCoverUrl,
+                fallbackExcludeUrls: fallbackExcludeUrls,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                stack.title?.trim() ?? '',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  height: 1.25,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  if (hasUser) ...[
+                    Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.person_rounded,
+                        size: 13,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: linkable
+                          ? GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => openMalUser(context, username),
+                              child: Text(
+                                username,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: metaStyle,
+                              ),
+                            )
+                          : Text(
+                              username,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: metaStyle,
+                            ),
+                    ),
+                    Text(' · ', style: metaStyle),
+                  ],
+                  Text(
+                    entriesText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: metaStyle,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVertical(BuildContext context) {
     final theme = Theme.of(context);
     final radius = InterestStackContentList.radius;
     final images = List<String>.from((stack.imageUrls ?? const <String>[]).reversed);
@@ -71,57 +209,233 @@ class InterestStackCard extends StatelessWidget {
     final secondary = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 5, vertical: isHoriz ? 0 : 10),
-      child: SizedBox(
-        width: isHoriz ? 310 : null,
-        child: Material(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
+      child: Material(
+        borderRadius: radius,
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () => gotoPage(context: context, newPage: InterestStackDetailScreen(stack: stack)),
           borderRadius: radius,
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: () => gotoPage(context: context, newPage: InterestStackDetailScreen(stack: stack)),
-            borderRadius: radius,
-            child: Row(
-              crossAxisAlignment: isHoriz ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: isHoriz ? 150 : 112,
-                  height: isHoriz ? 224 : 160,
-                  child: InterestStackPictures(images: images),
-                ),
-                const SizedBox(width: 15),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (!isHoriz) const SizedBox(height: 10),
-                      Text(
-                        stack.title?.trim() ?? '',
-                        maxLines: 5,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(fontSize: 16),
-                      ),
-                      InterestStackAuthor(username: stack.username),
-                      const SizedBox(height: 8),
-                      Text(S.current.Social_Stack_Entries(stack.entries ?? 0), style: secondary),
-                      const SizedBox(height: 4),
-                      Text(S.current.Social_Stack_Restacks(stack.reStacks ?? 0), style: secondary),
-                      if (!isHoriz && updatedAt != null && updatedAt.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Text(updatedAt, style: secondary),
-                      ],
-                      if (!isHoriz && description != null && description.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        _StackCardDescription(description: description),
-                      ],
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 112,
+                height: 160,
+                child: InterestStackPictures(images: images),
+              ),
+              const SizedBox(width: 15),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 10),
+                    Text(
+                      stack.title?.trim() ?? '',
+                      maxLines: 5,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(fontSize: 16),
+                    ),
+                    InterestStackAuthor(username: stack.username),
+                    const SizedBox(height: 8),
+                    Text(S.current.Social_Stack_Entries(stack.entries ?? 0), style: secondary),
+                    const SizedBox(height: 4),
+                    Text(S.current.Social_Stack_Restacks(stack.reStacks ?? 0), style: secondary),
+                    if (updatedAt != null && updatedAt.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(updatedAt, style: secondary),
                     ],
-                  ),
+                    if (description != null && description.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      _StackCardDescription(description: description),
+                    ],
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Overlapping horizontal fan of posters for Interest Stack carousel cards:
+/// renders up to 4 distinct posters fanned left-to-right (frontmost on the left,
+/// upright front stack with a playfully tilted trailing poster when 2 or more
+/// posters are present), or a single upright placeholder when no images exist.
+/// When fewer than 3 posters are present and [fallbackCoverUrl] does not match
+/// any existing poster (canonically against [fallbackCoverUrl] and
+/// [fallbackExcludeUrls]), [fallbackCoverUrl] is appended as a trailing poster.
+class InterestStackPosterFan extends StatelessWidget {
+  static const double defaultWidth = 228;
+  static const double defaultHeight = 152;
+  static const double _posterWidth = 102;
+  static const double _trailingTiltRad = 0.085;
+
+  static final RegExp _malImageKeyPattern = RegExp(
+    r'/images/(anime|manga)/(\d+)/(\d+)[ltv]?(?:\.[a-z0-9]+)?$',
+    caseSensitive: false,
+  );
+
+  /// Canonical identity key for poster deduplication.
+  ///
+  /// For MAL CDN anime/manga covers, strips resize prefixes (`/r/WxH/`),
+  /// size suffixes (`l`/`t`/`v`), extensions (`.jpg`/`.webp`/etc.), and query
+  /// parameters so every variant of the same artwork resolves to the same key.
+  /// Non-MAL URLs fall back to their trimmed string.
+  @visibleForTesting
+  static String canonicalPosterKey(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return '';
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null && uri.host.toLowerCase().contains('myanimelist')) {
+      final match = _malImageKeyPattern.firstMatch(uri.path);
+      if (match != null) {
+        return 'images/${match.group(1)!.toLowerCase()}/${match.group(2)}/${match.group(3)}';
+      }
+    }
+    return trimmed;
+  }
+
+  final List<String> images;
+  final String? fallbackCoverUrl;
+  final List<String> fallbackExcludeUrls;
+  final double width;
+  final double height;
+
+  const InterestStackPosterFan({
+    super.key,
+    required this.images,
+    this.fallbackCoverUrl,
+    this.fallbackExcludeUrls = const <String>[],
+    this.width = defaultWidth,
+    this.height = defaultHeight,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final seenKeys = <String>{};
+    final ordered = <String>[];
+    for (final raw in images) {
+      final url = raw.trim();
+      if (url.isEmpty) continue;
+      if (seenKeys.add(canonicalPosterKey(url))) {
+        ordered.add(url);
+      }
+    }
+    final extra = fallbackCoverUrl?.trim();
+    if (ordered.length < 3 && extra != null && extra.isNotEmpty) {
+      final excludeKeys = <String>{
+        canonicalPosterKey(extra),
+        for (final raw in fallbackExcludeUrls)
+          if (raw.trim().isNotEmpty) canonicalPosterKey(raw),
+      }..remove('');
+      if (!seenKeys.any(excludeKeys.contains)) {
+        ordered.add(extra);
+      }
+    }
+    final shown = ordered.take(4).toList();
+    final layerCount = shown.isEmpty ? 1 : shown.length;
+    final stepX = layerCount == 4 ? 38.0 : layerCount == 2 ? 70.0 : 50.0;
+    const radius = BorderRadius.all(Radius.circular(12));
+    final border = Border.all(color: scheme.surface, width: 1.5);
+
+    return IgnorePointer(
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            for (var k = layerCount - 1; k >= 0; k--)
+              _buildLayer(
+                scheme: scheme,
+                index: k,
+                isLast: layerCount > 1 && k == layerCount - 1,
+                stepX: stepX,
+                imageUrl: k < shown.length ? shown[k] : null,
+                radius: radius,
+                border: border,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLayer({
+    required ColorScheme scheme,
+    required int index,
+    required bool isLast,
+    required double stepX,
+    required String? imageUrl,
+    required BorderRadius radius,
+    required Border border,
+  }) {
+    final left = isLast ? index * stepX - 2.0 : index * stepX;
+    final Widget card = imageUrl != null
+        ? DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: border,
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  AppImage(
+                    url: imageUrl,
+                    fit: BoxFit.cover,
+                    placeholderColor: scheme.surfaceContainerHighest,
+                  ),
+                  if (index > 0)
+                    ColoredBox(
+                      color: scheme.scrim.withValues(
+                        alpha: isLast ? 0.16 : 0.06 * index,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          )
+        : DecoratedBox(
+            key: ValueKey('interest-stack-fan-back-$index'),
+            decoration: BoxDecoration(
+              color: InterestStackPictures.tabColorFor(
+                scheme,
+                depth: index == 0 ? 1 : index.clamp(1, 2),
+              ),
+              borderRadius: radius,
+              border: border,
+            ),
+            child: index == 0
+                ? Center(
+                    child: Icon(
+                      Icons.collections_bookmark_outlined,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  )
+                : null,
+          );
+
+    return Positioned(
+      left: left,
+      width: _posterWidth,
+      top: isLast ? 8.0 : 2.0,
+      bottom: isLast ? 8.0 : 2.0,
+      child: isLast
+          ? Transform.rotate(
+              key: const ValueKey('interest-stack-fan-last'),
+              angle: _trailingTiltRad,
+              alignment: Alignment.center,
+              child: card,
+            )
+          : card,
     );
   }
 }

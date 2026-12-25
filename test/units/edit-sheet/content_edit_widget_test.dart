@@ -122,7 +122,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets(
-      'a completed anime shows its real status, score, progress and dates',
+      'a completed anime shows its real status, score, progress, dates, note and tags',
       (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
@@ -131,25 +131,47 @@ void main() {
     await _pump(tester, service);
 
     expect(find.text('Completed'), findsOneWidget);
-    expect(find.text('Masterpiece'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('edit-score-value'))).data,
+      '10',
+    );
+    expect(find.text('Clear'), findsOneWidget);
     expect(find.text('/64'), findsOneWidget);
     expect(find.byKey(const ValueKey('edit-progress')), findsOneWidget);
     expect(find.byKey(const ValueKey('edit-score')), findsOneWidget);
     expect(find.byKey(const ValueKey('edit-delete')), findsOneWidget);
 
-    await _openAdvanced(tester);
+    // Started, Finished, and Rewatches sit on the bottom row of the first state.
     expect(find.text('5-Jan-2019'), findsOneWidget);
     expect(find.text('2019-03'), findsOneWidget,
         reason: 'partial date as on MAL');
+    expect(find.text('2×'), findsOneWidget);
+
+    // Expanded state is flat: Priority, Note, and Tags chips are directly visible.
+    await _openAdvanced(tester);
     expect(find.text('High'), findsWidgets);
-
-    await tester.tap(find.text('Others'));
-    await tester.pumpAndSettle();
     expect(find.text('Great\nshow "FMA"'), findsOneWidget);
-    expect(find.text('shounen, Tom & Jerry'), findsOneWidget);
+    expect(find.text('Tap to edit'), findsOneWidget);
+    expect(find.text('shounen'), findsOneWidget);
+    expect(find.text('Tom & Jerry'), findsOneWidget);
+    expect(find.text('2/20'), findsOneWidget);
+    expect(find.textContaining('Your own words'), findsNothing);
+    expect(find.byKey(const ValueKey('edit-updated-at')), findsOneWidget);
 
-    await tester.tap(find.text('Rewatch'));
+    // Tapping Rewatches switches the sheet content to the Rewatch sub-view
+    // with a standalone back icon button and separate title outside the button.
+    await tester.tap(find.byKey(const ValueKey('edit-rewatch-trigger')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('edit-rewatch-view')), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-subview-back')), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-subview-title')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('edit-subview-back')),
+        matching: find.byKey(const ValueKey('edit-subview-title')),
+      ),
+      findsNothing,
+    );
     expect(find.text('2'), findsWidgets);
     expect(find.text('High'), findsWidgets);
   });
@@ -229,10 +251,17 @@ void main() {
     await _pump(tester, service, prefs: prefs);
 
     expect(find.text('Add to List'), findsNothing);
-    expect(find.text('Add'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('edit-save')),
+        matching: find.text('Add'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Save'), findsNothing);
     expect(find.byKey(const ValueKey('edit-delete')), findsNothing);
     expect(find.text('Plan to watch'), findsOneWidget);
+    expect(find.text('Tap or drag'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('edit-save')));
     await tester.pumpAndSettle();
@@ -241,26 +270,42 @@ void main() {
     expect(find.text('Save'), findsOneWidget);
   });
 
-  testWidgets('score can be typed directly and Cancel discards edits',
+  testWidgets('score block bar supports tap, clear and Cancel discards edits',
       (tester) async {
     final service = _FakeService(completedAnimeJson(), isAnime: true);
     await _pump(tester, service);
 
-    final scoreField = find.descendant(
-      of: find.byKey(const ValueKey('edit-score')),
-      matching: find.byType(TextField),
-    );
-    await tester.enterText(scoreField, '8');
+    await tester.tap(find.byKey(const ValueKey('edit-score-cell-5')));
     await tester.pumpAndSettle();
-    expect(find.text('Very Good'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('edit-score-value'))).data,
+      '5',
+    );
     expect(service.patches, isEmpty);
+
+    // Vertical drag across the score bar (e.g. scrolling the sheet) must not
+    // accidentally overwrite the score.
+    await tester.drag(
+      find.byKey(const ValueKey('edit-score-cell-2')),
+      const Offset(0, 80),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('edit-score-value'))).data,
+      '5',
+    );
+
+    await tester.tap(find.byKey(const ValueKey('edit-score-clear')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tap or drag'), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-score-value')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('edit-cancel')));
     await tester.pumpAndSettle();
     expect(service.patches, isEmpty);
   });
 
-  testWidgets('rewatch section is hidden for non-Completed statuses',
+  testWidgets('Rewatches trigger is hidden for non-Completed statuses',
       (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
@@ -270,11 +315,50 @@ void main() {
     (watchingJson['my_list_status'] as Map)['status'] = 'watching';
     final watchingService = _FakeService(watchingJson, isAnime: true);
     await _pump(tester, watchingService);
-    await _openAdvanced(tester);
-    expect(find.byKey(const ValueKey('edit-rewatch-section')), findsNothing);
+
+    expect(find.byKey(const ValueKey('edit-start-date')), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-finish-date')), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-rewatch-trigger')), findsNothing);
   });
 
-  testWidgets('rewatch section is visible for Completed and clears on status change',
+  testWidgets('Note opens in-sheet and predictive back returns to the main sheet',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    final service = _FakeService(completedAnimeJson(), isAnime: true);
+    await _pump(tester, service);
+    await _openAdvanced(tester);
+
+    await tester.tap(find.byKey(const ValueKey('edit-comments')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(const ValueKey('edit-note-view')), findsOneWidget);
+    final editorFinder = find.byKey(const ValueKey('edit-note-editor'));
+    expect(editorFinder, findsOneWidget);
+    final editorWidget = tester.widget<TextField>(editorFinder);
+    expect(editorWidget.autofocus, isFalse);
+    expect(editorWidget.decoration?.border, InputBorder.none);
+    expect(editorWidget.decoration?.filled, isFalse);
+    expect(find.byIcon(Icons.notes_rounded), findsOneWidget);
+    await tester.enterText(
+      editorFinder,
+      'Updated in-sheet note',
+    );
+    await tester.pump();
+
+    // Predictive back intercepts route pop and returns to main sheet.
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    await nav.maybePop();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('edit-main-view')), findsOneWidget);
+    expect(find.text('Updated in-sheet note'), findsOneWidget);
+  });
+
+  testWidgets('rewatch toggle is active for Completed and clears on status change',
       (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
@@ -284,19 +368,72 @@ void main() {
     (completedJson['my_list_status'] as Map)['is_rewatching'] = true;
     final completedService = _FakeService(completedJson, isAnime: true);
     await _pump(tester, completedService);
-    await _openAdvanced(tester);
-    expect(find.byKey(const ValueKey('edit-rewatch-section')), findsOneWidget);
+
+    expect(find.text('Rewatching'), findsOneWidget);
 
     await tester.tap(find.descendant(
       of: find.byKey(const ValueKey('edit-status-row')),
       matching: find.byTooltip('Watching'),
     ));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('edit-rewatch-section')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('edit-save')));
     await tester.pumpAndSettle();
     expect(completedService.patches.single.status, 'watching');
     expect(completedService.patches.single.isRepeating, isFalse);
+  });
+
+  testWidgets(
+      'Rewatches in-sheet shows inline progress stepper and Finish rewatch (+1) when rewatching',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    final service = _FakeService(completedAnimeJson(), isAnime: true);
+    await _pump(tester, service);
+
+    await tester.tap(find.byKey(const ValueKey('edit-rewatch-trigger')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('edit-rewatch-view')), findsOneWidget);
+    // Not rewatching yet: inline progress & Finish button stay collapsed.
+    expect(find.byKey(const ValueKey('edit-finish-repeat')), findsNothing);
+
+    // Turn Rewatching ON -> resets progress to 0 and reveals inline stepper + Finish button.
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('edit-rewatch-progress')), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-finish-repeat')), findsOneWidget);
+
+    // Step rewatch progress inline (+1 episode).
+    await tester.tap(find.descendant(
+      of: find.byKey(const ValueKey('edit-rewatch-progress')),
+      matching: find.byTooltip('Increase'),
+    ));
+    await tester.pump();
+    final progressField = tester.widget<TextField>(find.descendant(
+      of: find.byKey(const ValueKey('edit-rewatch-progress')),
+      matching: find.byType(TextField),
+    ));
+    expect(progressField.controller?.text, '1');
+
+    // One-tap Finish rewatch (+1): turns off rewatching, increments count 2 -> 3, restores 64 eps.
+    await tester.tap(find.byKey(const ValueKey('edit-finish-repeat')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('edit-finish-repeat')), findsNothing);
+    final timesField = tester.widget<TextField>(find.descendant(
+      of: find.byKey(const ValueKey('edit-times-repeated')),
+      matching: find.byType(TextField),
+    ));
+    expect(timesField.controller?.text, '3');
+
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await tester.pumpAndSettle();
+    expect(service.patches.single.timesRepeated, 3);
+    expect(service.patches.single.isRepeating, isNull);
+    expect(service.patches.single.progress, isNull);
   });
 
   testWidgets('a load error shows a retry, never an endless spinner',
@@ -327,10 +464,7 @@ void main() {
     final service = _FakeService(completedAnimeJson(), isAnime: true);
     await _pump(tester, service);
     service.updateError = const MalSessionExpired();
-    await tester.tap(find.descendant(
-      of: find.byKey(const ValueKey('edit-score')),
-      matching: find.byTooltip('Decrease'),
-    ));
+    await tester.tap(find.byKey(const ValueKey('edit-score-cell-5')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('edit-save')));
     await tester.pumpAndSettle();
@@ -356,11 +490,18 @@ void main() {
     await _pump(tester, service, prefs: prefs, notes: notes);
     await _openAdvanced(tester);
 
-    final field = find.byKey(const ValueKey('edit-private-note'));
-    await tester.ensureVisible(field);
+    final card = find.byKey(const ValueKey('edit-private-note'));
+    await tester.ensureVisible(card);
     expect(find.text('Watch the dub'), findsOneWidget);
-    await tester.enterText(field, 'Watch the sub');
-    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    final editor = find.byKey(const ValueKey('edit-private-note-editor'));
+    expect(editor, findsOneWidget);
+    await tester.enterText(editor, 'Watch the sub');
+    await tester.tap(find.byKey(const ValueKey('edit-private-note-done')));
+    await tester.pumpAndSettle();
     expect(await notes.read(5114, 'anime'), 'Watch the sub');
   });
 
@@ -371,7 +512,7 @@ void main() {
     expect(find.byKey(const ValueKey('edit-private-note')), findsNothing);
   });
 
-  testWidgets('inline clear date icon clears date directly from pill',
+  testWidgets('inline Tags editor adds and removes chips and saves patch',
       (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
@@ -380,17 +521,26 @@ void main() {
     await _pump(tester, service);
 
     await _openAdvanced(tester);
-    final inlineClear = find.descendant(
-      of: find.byKey(const ValueKey('edit-start-date')),
-      matching: find.byKey(const ValueKey('edit-date-inline-clear')),
+    expect(find.text('2/20'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('edit-tags-input')),
+      'classic',
     );
-    expect(inlineClear, findsOneWidget);
-    await tester.tap(inlineClear);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('edit-tags-add')));
     await tester.pumpAndSettle();
+    expect(find.text('classic'), findsOneWidget);
+    expect(find.text('3/20'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('edit-tag-remove-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('shounen'), findsNothing);
+    expect(find.text('2/20'), findsOneWidget);
+
     await tester.tap(find.byKey(const ValueKey('edit-save')));
     await tester.pumpAndSettle();
-
-    expect(service.patches.single.clearStartDate, isTrue);
+    expect(service.patches.single.tags, 'Tom & Jerry,classic');
   });
 
   testWidgets('date picker dialog has Clear button inside and clears date',
@@ -401,8 +551,7 @@ void main() {
     final service = _FakeService(completedAnimeJson(), isAnime: true);
     await _pump(tester, service);
 
-    await _openAdvanced(tester);
-    await tester.tap(find.text('5-Jan-2019'));
+    await tester.tap(find.byKey(const ValueKey('edit-start-date')));
     await tester.pumpAndSettle();
 
     final clearBtn = find.byKey(const ValueKey('edit-date-clear'));
@@ -420,14 +569,23 @@ void main() {
     await _pump(tester, service, locale: const Locale('fr', 'FR'));
     await tester.tap(find.byKey(const ValueKey('edit-handle')));
     await tester.pumpAndSettle();
-    expect(find.text('Terminé'), findsOneWidget);
+    expect(find.text('Terminé'), findsWidgets);
     expect(find.text('sur 64'), findsNothing);
-    expect(find.text('Revisionnage'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('edit-score')),
+        matching: find.text(S.current.Score),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Revisionnages'), findsOneWidget);
     for (final english in [
       'Completed',
       'More options',
       'Fewer options',
       'Rewatch',
+      'Your score',
+      'Rewatches',
       'of 64',
       'Episodes',
     ]) {
@@ -444,14 +602,16 @@ void main() {
 
     final service = _FakeService(completedAnimeJson(), isAnime: true);
     await _pump(tester, service);
-    await _openAdvanced(tester);
-    await tester.tap(find.text('Rewatch'));
+
+    await tester.tap(find.byKey(const ValueKey('edit-rewatch-trigger')));
     await tester.pumpAndSettle();
 
-    // Toggling Rewatching ON resets episodes from 64 to 0 and shows text-only Rewatching badge.
+    // Toggling Rewatching ON resets episodes from 64 to 0.
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
-    expect(find.text('Rewatching'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('edit-subview-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('Rewatching'), findsOneWidget);
     expect(find.byIcon(Icons.replay_rounded), findsNothing);
     final epField = tester.widget<TextField>(find.descendant(
       of: find.byKey(const ValueKey('edit-progress')),
@@ -460,7 +620,11 @@ void main() {
     expect(epField.controller!.text, '0');
 
     // Toggling Rewatching OFF restores the completed 64 episodes.
+    await tester.tap(find.byKey(const ValueKey('edit-rewatch-trigger')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-subview-back')));
     await tester.pumpAndSettle();
     expect(epField.controller!.text, '64');
   });
@@ -500,10 +664,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.descendant(
-      of: find.byKey(const ValueKey('edit-score')),
-      matching: find.byTooltip('Decrease'),
-    ));
+    await tester.tap(find.byKey(const ValueKey('edit-score-cell-7')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('edit-save')));

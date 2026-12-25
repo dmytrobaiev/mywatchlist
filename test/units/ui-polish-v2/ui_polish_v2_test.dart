@@ -1000,10 +1000,10 @@ void main() {
       expect(find.byType(ClipOval), findsNWidgets(6));
       final nameWidget = tester.widget<Text>(find.text('Director 1 Saito'));
       expect(nameWidget.style?.fontWeight, FontWeight.w500);
-      expect(nameWidget.style?.fontSize, 13);
+      expect(nameWidget.style?.fontSize, 12);
       final roleWidget = tester.widget<Text>(find.text('Director').first);
       expect(roleWidget.style?.fontWeight, FontWeight.w400);
-      expect(roleWidget.style?.fontSize, 12);
+      expect(roleWidget.style?.fontSize, 11);
       expect(roleWidget.style?.color, const Color(0xFF858585));
 
       // Verify Director is placed at the very top-left (before Producer / Assistant Producer).

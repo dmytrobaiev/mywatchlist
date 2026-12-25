@@ -367,9 +367,9 @@ class CastPicture extends StatelessWidget {
 }
 
 /// Crew-style Staff section: circular avatars (or clean muted circles when no
-/// portrait exists) beside bold name + muted role, arranged in clean 2-column ×
-/// 3-row horizontal groups matching the reference layout.
-class StaffCrewSection extends StatelessWidget {
+/// portrait exists) beside bold name + muted role, arranged in snapping
+/// 2-column × 3-row horizontal pages matching the Characters section's paging.
+class StaffCrewSection extends StatefulWidget {
   final List<CharacterNode> staffList;
   final double horizPadding;
 
@@ -379,17 +379,71 @@ class StaffCrewSection extends StatelessWidget {
     this.horizPadding = 15,
   });
 
+  @override
+  State<StaffCrewSection> createState() => _StaffCrewSectionState();
+}
+
+class _StaffCrewSectionState extends State<StaffCrewSection> {
   static const int _rowsPerColumn = 3;
   static const int _itemsPerPage = _rowsPerColumn * 2;
-  static const double _tileHeight = 50;
-  static const double _rowGap = 14;
+  static const double _tileHeight = 42;
+  static const double _rowGap = 10;
   static const double _colGap = 16;
+  static const double _multiPageFraction = 0.95;
+
+  late PageController _controller;
+  late double _fraction;
+
+  int _pageCountFor(int length) =>
+      length <= 0 ? 0 : (length / _itemsPerPage).ceil();
+
+  double _fractionFor(int length) =>
+      _pageCountFor(length) > 1 ? _multiPageFraction : 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _fraction = _fractionFor(widget.staffList.length);
+    _controller = PageController(viewportFraction: _fraction);
+  }
+
+  @override
+  void didUpdateWidget(covariant StaffCrewSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextFraction = _fractionFor(widget.staffList.length);
+    if (nextFraction != _fraction) {
+      _fraction = nextFraction;
+      _controller.dispose();
+      _controller = PageController(viewportFraction: _fraction);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _buildColumn(List<CharacterNode> col) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var r = 0; r < col.length; r++) ...[
+          if (r > 0) const SizedBox(height: _rowGap),
+          SizedBox(
+            height: _tileHeight,
+            child: _StaffCrewTile(node: col[r]),
+          ),
+        ],
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (staffList.isEmpty) return const SizedBox.shrink();
-    final ordered = sortStaffBySeniority(staffList, (n) => n.role);
-    final columns = <List<CharacterNode>>[];
+    if (widget.staffList.isEmpty) return const SizedBox.shrink();
+    final ordered = sortStaffBySeniority(widget.staffList, (n) => n.role);
+    final pages = <({List<CharacterNode> left, List<CharacterNode> right})>[];
     for (var start = 0; start < ordered.length; start += _itemsPerPage) {
       final end = (start + _itemsPerPage).clamp(0, ordered.length);
       final chunk = ordered.sublist(start, end);
@@ -402,39 +456,40 @@ class StaffCrewSection extends StatelessWidget {
           rightCol.add(chunk[i]);
         }
       }
-      if (leftCol.isNotEmpty) columns.add(leftCol);
-      if (rightCol.isNotEmpty) columns.add(rightCol);
+      pages.add((left: leftCol, right: rightCol));
     }
 
     var maxRows = 1;
-    for (final col in columns) {
-      if (col.length > maxRows) maxRows = col.length;
+    for (final page in pages) {
+      if (page.left.length > maxRows) maxRows = page.left.length;
+      if (page.right.length > maxRows) maxRows = page.right.length;
     }
     final totalHeight = maxRows * _tileHeight + (maxRows - 1) * _rowGap;
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final colWidth = ((screenWidth - horizPadding * 2 - _colGap) / 2).clamp(148.0, 220.0);
 
     return SizedBox(
       height: totalHeight,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: horizPadding),
-        itemCount: columns.length,
-        separatorBuilder: (_, __) => const SizedBox(width: _colGap),
-        itemBuilder: (context, colIndex) {
-          final col = columns[colIndex];
-          return SizedBox(
-            width: colWidth,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: PageView.builder(
+        controller: _controller,
+        padEnds: false,
+        itemCount: pages.length,
+        itemBuilder: (context, pageIndex) {
+          final page = pages[pageIndex];
+          final isLast = pageIndex == pages.length - 1;
+          return Padding(
+            padding: EdgeInsetsDirectional.only(
+              start: widget.horizPadding,
+              end: isLast ? widget.horizPadding : 0,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (var r = 0; r < col.length; r++) ...[
-                  if (r > 0) const SizedBox(height: _rowGap),
-                  SizedBox(
-                    height: _tileHeight,
-                    child: _StaffCrewTile(node: col[r]),
-                  ),
-                ],
+                Expanded(child: _buildColumn(page.left)),
+                const SizedBox(width: _colGap),
+                Expanded(
+                  child: page.right.isEmpty
+                      ? const SizedBox.shrink()
+                      : _buildColumn(page.right),
+                ),
               ],
             ),
           );
@@ -457,7 +512,7 @@ class _StaffCrewTile extends StatelessWidget {
     final name = formatPersonName(node.name.name);
     final role = primaryStaffRole(node.role);
     final id = _extractMalId(node.name.url);
-    const avatarSize = 48.0;
+    const avatarSize = 40.0;
     final placeholder = DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
@@ -501,7 +556,7 @@ class _StaffCrewTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               avatar,
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -512,7 +567,7 @@ class _StaffCrewTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: FontWeight.w500,
                         letterSpacing: -0.15,
                         color: scheme.onSurface,
@@ -526,7 +581,7 @@ class _StaffCrewTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
+                          fontSize: 11,
                           fontWeight: FontWeight.w400,
                           letterSpacing: -0.1,
                           color: isDark ? const Color(0xFF9E9E9E) : const Color(0xFF858585),

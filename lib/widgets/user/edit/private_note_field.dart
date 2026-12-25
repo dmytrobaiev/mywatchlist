@@ -1,10 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/private_notes/private_notes_store.dart';
+import 'package:mywatchlist/widgets/user/edit/edit_fields.dart';
+import 'package:mywatchlist/widgets/user/edit/edit_sections.dart';
 
 /// Whether the private note is shown: the `showPrivateNotes` preference,
 /// watched on [PreferencesBloc] when one is provided.
@@ -13,18 +13,28 @@ bool watchShowPrivateNotes(BuildContext context) =>
         (bloc?.state ?? Preferences.current).content.showPrivateNotes);
 
 /// Local-only note of one entry (DAL e773650): loaded from
-/// [PrivateNotesStore], saved shortly after typing stops and when the sheet
-/// closes. Never sent to a tracker.
+/// [PrivateNotesStore], displayed as an [EditNoteCard] with a lock icon.
+/// When [onOpenEditor] is supplied (e.g. by Quick Edit's in-sheet note editor),
+/// tapping delegates to that callback; otherwise falls back to [showTextEditor].
+/// Never sent to a tracker.
 class PrivateNoteField extends StatefulWidget {
   final int id;
   final String category;
   final PrivateNotesStore? store;
+
+  /// Optional external text override (kept in sync when edited in-sheet).
+  final String? textOverride;
+
+  /// Optional callback invoked on tap with the current loaded note text.
+  final ValueChanged<String>? onOpenEditor;
 
   const PrivateNoteField({
     super.key,
     required this.id,
     required this.category,
     this.store,
+    this.textOverride,
+    this.onOpenEditor,
   });
 
   @override
@@ -32,9 +42,7 @@ class PrivateNoteField extends StatefulWidget {
 }
 
 class _PrivateNoteFieldState extends State<PrivateNoteField> {
-  final TextEditingController _controller = TextEditingController();
-  Timer? _debounce;
-  bool _dirty = false;
+  String _text = '';
   bool _loaded = false;
 
   PrivateNotesStore get _store => widget.store ?? PrivateNotesStore.instance;
@@ -45,54 +53,58 @@ class _PrivateNoteFieldState extends State<PrivateNoteField> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant PrivateNoteField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.id != widget.id || oldWidget.category != widget.category) {
+      _loaded = false;
+      _text = '';
+      _load();
+    } else if (widget.textOverride != null && widget.textOverride != _text) {
+      _text = widget.textOverride!;
+      _loaded = true;
+    }
+  }
+
   Future<void> _load() async {
     final note = await _store.read(widget.id, widget.category);
     if (!mounted) return;
-    // Text typed before the note arrived wins.
-    if (!_dirty && note != null) _controller.text = note;
-    setState(() => _loaded = true);
+    setState(() {
+      _text = widget.textOverride ?? note ?? '';
+      _loaded = true;
+    });
   }
 
-  void _onChanged(String _) {
-    _dirty = true;
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 600), _save);
-  }
-
-  Future<void> _save() async {
-    if (!_dirty) return;
-    _dirty = false;
-    await _store.write(widget.id, widget.category, _controller.text);
-  }
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    if (_dirty) {
-      // Fire and forget: the store does not need the widget.
-      _store.write(widget.id, widget.category, _controller.text);
+  Future<void> _handleTap() async {
+    if (!_loaded) return;
+    final openInSheet = widget.onOpenEditor;
+    if (openInSheet != null) {
+      openInSheet(_text);
+      return;
     }
-    _controller.dispose();
-    super.dispose();
+    final edited = await showTextEditor(
+      context,
+      title: S.current.Private_Note,
+      initial: _text,
+      multiline: true,
+      hint: S.current.Private_Note_Hint,
+    );
+    if (!mounted || edited == null || edited == _text) return;
+    setState(() => _text = edited);
+    await _store.write(widget.id, widget.category, edited);
   }
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    return EditNoteCard(
       key: const ValueKey('edit-private-note'),
-      controller: _controller,
+      icon: Icons.lock_outline,
+      emptyTitle: S.current.Qer_Add_Private_Note,
+      emptySubtitle: S.current.Private_Note_Local_Only,
+      populatedCaption: S.current.Private_Note,
+      text: widget.textOverride ?? _text,
       enabled: _loaded,
-      minLines: 3,
-      maxLines: 8,
-      keyboardType: TextInputType.multiline,
-      onChanged: _onChanged,
-      decoration: InputDecoration(
-        hintText: S.current.Private_Note_Hint,
-        helperText: S.current.Private_Note_Local_Only,
-        helperMaxLines: 2,
-        prefixIcon: const Icon(Icons.lock_outline),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-      ),
+      onTap: _handleTap,
     );
   }
 }

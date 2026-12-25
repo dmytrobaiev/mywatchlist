@@ -195,31 +195,51 @@ class DateField extends StatelessWidget {
   }
 
   Future<void> _pick(BuildContext context) async {
-    final now = DateTime.now();
-    final firstDate = DateTime(1900);
-    final lastDate = DateTime(now.year + 1, 12, 31);
-    var initial = parseApiDate(date) ?? now;
-    if (initial.isAfter(lastDate)) initial = lastDate;
-    if (initial.isBefore(firstDate)) initial = firstDate;
-    final result = await showDialog<_DatePickResult>(
-      context: context,
-      builder: (_) => _EditDatePickerDialog(
-        helpText: label,
-        initialDate: initial,
-        firstDate: firstDate,
-        lastDate: lastDate,
-        canClear: date != null && onCleared != null,
-      ),
+    final result = await pickEditDate(
+      context,
+      label: label,
+      date: date,
+      canClear: date != null && onCleared != null,
     );
-    switch (result) {
-      case _DatePickPicked(:final picked):
-        onPicked(picked);
-      case _DatePickCleared():
-        onCleared?.call();
-      case null:
-        break;
+    if (result == null) return;
+    if (result.cleared) {
+      onCleared?.call();
+    } else if (result.picked != null) {
+      onPicked(result.picked!);
     }
   }
+}
+
+/// Opens the Quick Edit calendar date picker dialog with optional Clear button.
+/// Returns `null` when dismissed, `(cleared: true, picked: null)` when cleared,
+/// or `(cleared: false, picked: DateTime)` when a date is confirmed.
+Future<({bool cleared, DateTime? picked})?> pickEditDate(
+  BuildContext context, {
+  required String label,
+  required String? date,
+  required bool canClear,
+}) async {
+  final now = DateTime.now();
+  final firstDate = DateTime(1900);
+  final lastDate = DateTime(now.year + 1, 12, 31);
+  var initial = parseApiDate(date) ?? now;
+  if (initial.isAfter(lastDate)) initial = lastDate;
+  if (initial.isBefore(firstDate)) initial = firstDate;
+  final result = await showDialog<_DatePickResult>(
+    context: context,
+    builder: (_) => _EditDatePickerDialog(
+      helpText: label,
+      initialDate: initial,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      canClear: canClear,
+    ),
+  );
+  return switch (result) {
+    _DatePickPicked(:final picked) => (cleared: false, picked: picked),
+    _DatePickCleared() => (cleared: true, picked: null),
+    null => null,
+  };
 }
 
 sealed class _DatePickResult {
@@ -571,13 +591,38 @@ class EditSkeleton extends StatelessWidget {
                 const SizedBox(height: 18),
                 Row(
                   children: [
-                    box(14, width: 54, radius: 7),
+                    box(16, width: 92, radius: 8),
                     const Spacer(),
-                    box(22, width: 88, radius: 11),
+                    box(16, width: 78, radius: 8),
                   ],
                 ),
-                const SizedBox(height: 8),
-                stepperRow(),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    for (var i = 0; i < 10; i++) ...[
+                      if (i > 0) const SizedBox(width: 4),
+                      Expanded(child: box(48, radius: 10)),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    for (var i = 0; i < 3; i++) ...[
+                      if (i > 0) const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            box(12, width: 58, radius: 6),
+                            const SizedBox(height: 6),
+                            box(18, width: 42, radius: 6),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ],
             ),
           ),

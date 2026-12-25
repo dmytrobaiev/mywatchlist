@@ -204,6 +204,7 @@ void main() {
       (tester) async {
     await _pump(tester,
         entries: _FakeEntries(), sync: _sync(_CountingClient()));
+    await _scrollToEnd(tester);
     _expectClearOfFab(tester, _deleteButton);
   });
 
@@ -254,7 +255,7 @@ void main() {
   });
 
   testWidgets(
-      'draggable Quick Edit sheet doubles bottom gap when collapsed and tightens when expanded',
+      'draggable Quick Edit sheet omits collapsed gap spacer and locks in-sheet sub-views to first state',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     await S.load(const Locale('en'));
@@ -265,9 +266,14 @@ void main() {
 
     double? collapsedH;
     double? expandedH;
+    final lockEvents = <bool>[];
     final controls = QuickEditSheetControls(
       dismiss: () {},
       toggleSnap: () => isExpanded.value = !isExpanded.value,
+      setSheetLocked: (locked) {
+        lockEvents.add(locked);
+        if (locked) isExpanded.value = false;
+      },
       onHeaderDragStart: () {},
       onHeaderDragUpdate: (_) {},
       onHeaderDragEnd: (_) {},
@@ -303,16 +309,108 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final spacerFinder = find.byKey(const ValueKey('edit-collapsed-bottom-spacer'));
-    expect(spacerFinder, findsOneWidget);
-    expect(tester.getSize(spacerFinder).height, closeTo(18.0, 0.5));
+    expect(find.byKey(const ValueKey('edit-collapsed-bottom-spacer')), findsNothing);
     final initialCollapsedH = collapsedH!;
-    expect(expandedH!, greaterThan(initialCollapsedH));
+    final initialExpandedH = expandedH!;
+    expect(initialExpandedH, greaterThan(initialCollapsedH));
 
-    // Expanding collapses the extra spacer back to 0 without changing reported collapsedHeight.
-    isExpanded.value = true;
+    await tester.tap(find.byKey(const ValueKey('edit-rewatch-trigger')));
     await tester.pumpAndSettle();
-    expect(tester.getSize(spacerFinder).height, closeTo(0.0, 0.5));
-    expect(collapsedH, closeTo(initialCollapsedH, 0.5));
+    expect(lockEvents, [true]);
+    expect(isExpanded.value, isFalse);
+    expect(find.byKey(const ValueKey('edit-rewatch-view')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('edit-subview-back')));
+    await tester.pumpAndSettle();
+    expect(lockEvents, [true, false]);
+    expect(find.byKey(const ValueKey('edit-main-view')), findsOneWidget);
+  });
+
+  testWidgets(
+      'deleting a note while keyboard is open preserves collapsed snap point after returning',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await S.load(const Locale('en'));
+    tester.view.physicalSize = const Size(1080, 2000);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    final keyboardInset = ValueNotifier<double>(0);
+    addTearDown(keyboardInset.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          S.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: S.delegate.supportedLocales,
+        builder: (context, child) => ValueListenableBuilder<double>(
+          valueListenable: keyboardInset,
+          builder: (context, inset, _) {
+            final mq = MediaQuery.of(context);
+            return MediaQuery(
+              data: mq.copyWith(viewInsets: EdgeInsets.only(bottom: inset)),
+              child: child!,
+            );
+          },
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => TextButton(
+              onPressed: () {
+                showQuickEditModalSheet<void>(
+                  context: ctx,
+                  builder: (sheetCtx, scrollController, controls) =>
+                      ContentEditWidget(
+                    id: 5114,
+                    category: 'anime',
+                    service: _FakeEntries(),
+                    scrollController: scrollController,
+                    sheetControls: controls,
+                  ),
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    final sheetFinder = find.byType(DraggableScrollableSheet);
+    final initialSheetBefore =
+        tester.widget<DraggableScrollableSheet>(sheetFinder).initialChildSize;
+
+    // Expand to second state and open Notes in-sheet.
+    await tester.tap(find.byKey(const ValueKey('edit-handle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-comments')));
+    await tester.pumpAndSettle();
+
+    // Simulate keyboard opening while editing, clearing the note, and tapping Back
+    // before the keyboard finishes dismissing.
+    keyboardInset.value = 300;
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('edit-note-editor')), '');
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('edit-subview-back')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // Now keyboard finishes dismissing.
+    keyboardInset.value = 0;
+    await tester.pumpAndSettle();
+
+    final sheetAfter = tester.widget<DraggableScrollableSheet>(sheetFinder);
+    expect(sheetAfter.initialChildSize, closeTo(initialSheetBefore, 0.02));
+    expect(sheetAfter.snapSizes, isNotNull);
+    expect(sheetAfter.snapSizes!.first, closeTo(initialSheetBefore, 0.02));
   });
 }

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:flutter/rendering.dart';
@@ -47,6 +46,8 @@ enum EditField {
 }
 
 enum _Phase { loading, ready, failed, sessionExpired, notEditable }
+
+enum _EditSubView { main, rewatch, note, privateNote }
 
 /// Edit sheet of the user's list entry (status, progress, score, rewatch,
 /// dates, priority, comments, tags, private note) for one anime or manga.
@@ -143,11 +144,9 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   final TextEditingController _progressController = TextEditingController();
   final TextEditingController _volumesController = TextEditingController();
-  final TextEditingController _scoreController = TextEditingController();
   final TextEditingController _repeatController = TextEditingController();
-  final TextEditingController _commentsController = TextEditingController();
-  final FocusNode _commentsFocus = FocusNode();
-  final GlobalKey _commentsFieldKey = GlobalKey();
+  final TextEditingController _noteController = TextEditingController();
+  final FocusNode _noteFocusNode = FocusNode();
   final ScrollController _bodyScrollController = ScrollController();
 
   /// Last change of the MyAnimeList entry (`my_list_status.updated_at`, then
@@ -155,11 +154,12 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   DateTime? _updatedAt;
 
   bool _advanced = false;
-  bool _repeatOpen = false;
-  bool _datesOpen = true;
-  bool _othersOpen = false;
-  bool _noteOpen = true;
+  bool _wasAdvancedBeforeSubView = false;
   bool _trackersOpen = false;
+  _EditSubView _subView = _EditSubView.main;
+  String? _privateNoteOverride;
+  bool _privateNoteDirty = false;
+  Timer? _privateNoteDebounce;
 
   /// Whether this sheet shows the "Other trackers" section itself.
   bool _claimed = false;
@@ -168,14 +168,14 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   double _measuredHeaderH = 0;
   double _measuredCoreH = 0;
   double _measuredRestH = 0;
-  double _extraCollapsedPad = 18.0;
+  double _bottomInset = 0;
 
   void _notifySheetHeights() {
     final controls = widget.sheetControls;
     if (controls == null || _measuredHeaderH <= 0 || _measuredCoreH <= 0) {
       return;
     }
-    final collapsedBody = _measuredCoreH + _extraCollapsedPad;
+    final collapsedBody = _measuredCoreH + _bottomInset;
     final expandedBody = _measuredCoreH + _measuredRestH;
     controls.reportHeights(
       collapsedHeight: _measuredHeaderH + collapsedBody,
@@ -205,32 +205,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     super.initState();
     _extrasKey = EditExtras.keyOf(widget.id, widget.category);
     _extras.addListener(_onExtras);
-    _commentsFocus.addListener(_onCommentsFocus);
     _load();
-  }
-
-  void _onCommentsFocus() {
-    if (!mounted) return;
-    if (_commentsFocus.hasFocus) {
-      _ensureCommentsVisible();
-    }
-  }
-
-  void _ensureCommentsVisible() {
-    void scroll() {
-      if (!mounted || !_commentsFocus.hasFocus) return;
-      final ctx = _commentsFieldKey.currentContext;
-      if (ctx == null) return;
-      Scrollable.ensureVisible(
-        ctx,
-        alignment: 0.85,
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
-      );
-    }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) => scroll());
-    Future<void>.delayed(const Duration(milliseconds: 280), scroll);
   }
 
   void _onExtras() {
@@ -257,6 +232,10 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       _savedCompletedVolumes = null;
       _savedRepeatProgress = null;
       _savedRepeatVolumes = null;
+      _subView = _EditSubView.main;
+      _privateNoteOverride = null;
+      _privateNoteDirty = false;
+      _privateNoteDebounce?.cancel();
       _extrasKey = EditExtras.keyOf(widget.id, widget.category);
       _load();
     }
@@ -264,15 +243,18 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   @override
   void dispose() {
+    _privateNoteDebounce?.cancel();
+    if (_privateNoteDirty) {
+      unawaited((widget.notesStore ?? PrivateNotesStore.instance)
+          .write(widget.id, _isAnime ? 'anime' : 'manga', _noteController.text));
+    }
     _extras.removeListener(_onExtras);
     if (_claimed) _extras.release(_extrasKey);
-    _commentsFocus.removeListener(_onCommentsFocus);
-    _commentsFocus.dispose();
-    _commentsController.dispose();
     _progressController.dispose();
     _volumesController.dispose();
-    _scoreController.dispose();
     _repeatController.dispose();
+    _noteController.dispose();
+    _noteFocusNode.dispose();
     _bodyScrollController.dispose();
     super.dispose();
   }
@@ -306,8 +288,9 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   Future<void> _load() async {
     _updatedAt = _readsMal
-        ? DateTime.tryParse(widget.contentDetailed?.myListStatus?.updatedAt ?? '')
-        : null;
+        ? (DateTime.tryParse(widget.contentDetailed?.myListStatus?.updatedAt ?? '') ??
+            widget.initial?.entry?.updatedAt)
+        : widget.initial?.entry?.updatedAt;
     if (!_service.canEdit) {
       setState(() => _phase = _Phase.notEditable);
       return;
@@ -320,6 +303,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       _content = initial;
       _entry = initial.entry;
       _draft = initial.entry ?? _defaultDraftFor(initial);
+      _updatedAt ??= initial.entry?.updatedAt;
       _phase = _Phase.ready;
       _syncControllers();
       if (mounted) setState(() {});
@@ -332,6 +316,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       setState(() {
         _content = content;
         _entry = content.entry;
+        _updatedAt = content.entry?.updatedAt ?? _updatedAt;
         if (!_userEdited || _draft == null) {
           _draft = content.entry ?? _defaultDraftFor(content);
           _syncControllers();
@@ -350,15 +335,11 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     }
   }
 
-  void _syncControllers({bool skipScore = false, bool skipRepeat = false}) {
+  void _syncControllers({bool skipRepeat = false}) {
     final d = _draft;
     _progressController.text = '${d?.progress ?? 0}';
     _volumesController.text = '${d?.volumes ?? 0}';
-    if (!skipScore) _scoreController.text = '${d?.score ?? 0}';
     if (!skipRepeat) _repeatController.text = '${d?.timesRepeated ?? 0}';
-    if (!_commentsFocus.hasFocus) {
-      _commentsController.text = decodeMalText(d?.comments ?? '');
-    }
   }
 
   AppPreferences get _prefs =>
@@ -397,14 +378,13 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   void _updateDraft(
     ListEntry next, {
     bool syncControllers = true,
-    bool skipScore = false,
     bool skipRepeat = false,
   }) {
     setState(() {
       _draft = next;
       _userEdited = true;
       if (syncControllers) {
-        _syncControllers(skipScore: skipScore, skipRepeat: skipRepeat);
+        _syncControllers(skipRepeat: skipRepeat);
       }
     });
   }
@@ -446,6 +426,22 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       repeating: repeating,
       savedRepeatProgress: _savedRepeatProgress,
       savedRepeatVolumes: _savedRepeatVolumes,
+      savedCompletedProgress: _savedCompletedProgress,
+      savedCompletedVolumes: _savedCompletedVolumes,
+    );
+    _updateDraft(applyEntryPatch(draft, patch));
+  }
+
+  void _finishRepeating() {
+    final content = _content;
+    final draft = _draft;
+    if (content == null || draft == null) return;
+    if (!draft.isRepeating || draft.status != 'completed') return;
+    _savedRepeatProgress = null;
+    _savedRepeatVolumes = null;
+    final patch = planFinishRepeat(
+      content: content,
+      entry: draft,
       savedCompletedProgress: _savedCompletedProgress,
       savedCompletedVolumes: _savedCompletedVolumes,
     );
@@ -518,13 +514,14 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     });
   }
 
-  void _changeScore(int value, {bool fromTyping = false}) {
+  void _changeScore(int value) {
     final draft = _draft;
     if (draft == null) return;
     final clamped = value.clamp(0, 10);
+    if (clamped == draft.score) return;
     _updateDraft(
       draft.copyWith(score: clamped),
-      syncControllers: !fromTyping,
+      syncControllers: false,
     );
   }
 
@@ -546,29 +543,108 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         : S.current.Negative_chapters_not_allowed;
   }
 
-  Future<void> _editTags() async {
+  Future<void> _pickDate({required bool isStart}) async {
     final draft = _draft;
     if (draft == null) return;
-    final initial = tagsToText(draft.tags);
-    final text = await showTextEditor(
+    final current = isStart ? draft.startDate : draft.finishDate;
+    final result = await pickEditDate(
       context,
-      title: S.current.Edit_Tags,
-      initial: initial,
-      multiline: false,
-      hint: S.current.Edit_Tags_Hint,
+      label: isStart ? S.current.Start_Date : S.current.Finish_Date,
+      date: current,
+      canClear: current != null,
     );
-    if (!mounted || text == null) return;
-    final nextTags = textToTags(text);
-    final prevTags = textToTags(initial);
-    final nextList =
-        nextTags.isEmpty ? const <String>[] : nextTags.split(',');
-    final prevList =
-        prevTags.isEmpty ? const <String>[] : prevTags.split(',');
-    if (listEquals(nextList, prevList)) return;
-    _updateDraft(
-      draft.copyWith(tags: List.unmodifiable(nextList)),
-      syncControllers: false,
-    );
+    if (!mounted || result == null) return;
+    if (result.cleared) {
+      _updateDraft(
+        isStart
+            ? draft.copyWith(clearStartDate: true)
+            : draft.copyWith(clearFinishDate: true),
+        syncControllers: false,
+      );
+    } else if (result.picked != null) {
+      final formatted = formatApiDate(result.picked!);
+      _updateDraft(
+        isStart
+            ? draft.copyWith(startDate: formatted)
+            : draft.copyWith(finishDate: formatted),
+        syncControllers: false,
+      );
+    }
+  }
+
+  void _openSubView(_EditSubView view) {
+    FocusScope.of(context).unfocus();
+    final sc = widget.scrollController ?? _bodyScrollController;
+    if (sc.hasClients && sc.offset > 0) {
+      sc.jumpTo(0);
+    }
+    setState(() {
+      _wasAdvancedBeforeSubView = _advanced;
+      _subView = view;
+      if (!_isDraggableSheet) _advanced = false;
+    });
+    widget.sheetControls?.setSheetLocked?.call(true);
+  }
+
+  void _openNote() {
+    final draft = _draft;
+    if (draft == null) return;
+    _noteController.text = decodeMalText(draft.comments);
+    _openSubView(_EditSubView.note);
+  }
+
+  void _openPrivateNote(String initial) {
+    _noteController.text = initial;
+    _privateNoteDirty = false;
+    _openSubView(_EditSubView.privateNote);
+  }
+
+  void _openRewatch() {
+    if (_draft?.status != 'completed') return;
+    _openSubView(_EditSubView.rewatch);
+  }
+
+  void _flushPrivateNote() {
+    _privateNoteDebounce?.cancel();
+    if (!_privateNoteDirty) return;
+    _privateNoteDirty = false;
+    final text = _noteController.text;
+    _privateNoteOverride = text;
+    unawaited((widget.notesStore ?? PrivateNotesStore.instance)
+        .write(widget.id, _isAnime ? 'anime' : 'manga', text));
+  }
+
+  void _closeSubView() {
+    FocusScope.of(context).unfocus();
+    if (_subView == _EditSubView.privateNote) {
+      _flushPrivateNote();
+    }
+    setState(() {
+      _subView = _EditSubView.main;
+      if (!_isDraggableSheet) _advanced = _wasAdvancedBeforeSubView;
+    });
+    widget.sheetControls?.setSheetLocked?.call(false);
+  }
+
+  String _subViewTitle() => switch (_subView) {
+        _EditSubView.rewatch => _isAnime
+            ? S.current.Edit_Rewatch_Section
+            : S.current.Edit_Reread_Section,
+        _EditSubView.note => S.current.Qer_Note,
+        _EditSubView.privateNote => S.current.Private_Note,
+        _EditSubView.main => '',
+      };
+
+  String? _rewatchSummary(ListEntry draft) {
+    final repeating = draft.isRepeating && draft.status == 'completed';
+    final times = draft.timesRepeated;
+    if (repeating) {
+      final label =
+          _isAnime ? S.current.Edit_Rewatching : S.current.Edit_Rereading;
+      return times > 0 ? '$label · ${S.current.Qer_Rewatch_Times(times)}' : label;
+    }
+    if (times > 0) return S.current.Qer_Rewatch_Times(times);
+    return null;
   }
 
   // ---------------------------------------------------------------------------
@@ -599,16 +675,9 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         }
       }
     }
-    final parsedScore = int.tryParse(_scoreController.text.trim());
-    if (parsedScore != null) {
-      next = next.copyWith(score: parsedScore.clamp(0, 10));
-    }
     final parsedRepeat = int.tryParse(_repeatController.text.trim());
     if (parsedRepeat != null) {
       next = next.copyWith(timesRepeated: parsedRepeat < 0 ? 0 : parsedRepeat);
-    }
-    if (_commentsController.text != decodeMalText(next.comments)) {
-      next = next.copyWith(comments: _commentsController.text);
     }
     return next;
   }
@@ -770,6 +839,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           _userEdited = false;
           _updatedAt = null;
           _advanced = false;
+          _subView = _EditSubView.main;
           _syncControllers();
         });
       }
@@ -796,9 +866,19 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   @override
   Widget build(BuildContext context) {
     _syncClaim();
-    if (_isDraggableSheet) {
-      return _body();
-    }
+    final content = _isDraggableSheet ? _body() : _buildCard(context);
+    return PopScope(
+      canPop: _subView == _EditSubView.main,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _subView != _EditSubView.main) {
+          _closeSubView();
+        }
+      },
+      child: content,
+    );
+  }
+
+  Widget _buildCard(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final sectionBelow =
         _extras.hasSection(_extrasKey) && !_extras.isHosted(_extrasKey);
@@ -914,11 +994,12 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   }
 
   void _onSwipe(EditSwipe swipe) {
+    final inSubView = _subView != _EditSubView.main;
     switch (swipe) {
       case EditSwipe.expand:
-        _toggleAdvanced(true);
+        if (!inSubView) _toggleAdvanced(true);
       case EditSwipe.collapse:
-        _toggleAdvanced(false);
+        if (!inSubView) _toggleAdvanced(false);
       case EditSwipe.dismiss:
         _cancel();
       case EditSwipe.none:
@@ -932,46 +1013,189 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     final isDark = theme.brightness == Brightness.dark;
     final saveBg = isDark ? Colors.white : scheme.primary;
     final saveFg = isDark ? Colors.black : scheme.onPrimary;
+    final inSubView = _subView != _EditSubView.main;
+    final isPrivateNoteView = _subView == _EditSubView.privateNote;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 2, 16, 8),
       child: Row(
         children: [
-          TextButton(
-            key: const ValueKey('edit-cancel'),
-            onPressed: _saving || _deleting ? null : _cancel,
-            style: TextButton.styleFrom(
-              foregroundColor: scheme.onSurface,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          if (inSubView) ...[
+            IconButton(
+              key: const ValueKey('edit-subview-back'),
+              onPressed: _saving || _deleting ? null : _closeSubView,
+              icon: const Icon(Icons.arrow_back_rounded, size: 22),
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             ),
-            child: Text(
-              S.current.Cancel,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w500,
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                _subViewTitle(),
+                key: const ValueKey('edit-subview-title'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-          const Spacer(),
-          FilledButton(
-            key: const ValueKey('edit-save'),
-            onPressed: _canSave ? _save : null,
-            style: FilledButton.styleFrom(
-              backgroundColor: saveBg,
-              foregroundColor: saveFg,
-              disabledBackgroundColor: _saving ? saveBg : null,
-              disabledForegroundColor: _saving ? saveFg : null,
-              shape: const StadiumBorder(),
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-              minimumSize: const Size(76, 40),
+            const SizedBox(width: 8),
+          ] else ...[
+            TextButton(
+              key: const ValueKey('edit-cancel'),
+              onPressed: _saving || _deleting ? null : _cancel,
+              style: TextButton.styleFrom(
+                foregroundColor: scheme.onSurface,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              ),
+              child: Text(
+                S.current.Cancel,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ),
-            child: _saving
-                ? SmallSpinner(color: saveFg)
-                : Text(
-                    _isNew ? S.current.Add : S.current.Edit_Save,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-          ),
+            const Spacer(),
+          ],
+          if (isPrivateNoteView)
+            FilledButton(
+              key: const ValueKey('edit-private-note-done'),
+              onPressed: _closeSubView,
+              style: FilledButton.styleFrom(
+                backgroundColor: saveBg,
+                foregroundColor: saveFg,
+                shape: const StadiumBorder(),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+                minimumSize: const Size(76, 40),
+              ),
+              child: Text(
+                S.current.Edit_Save,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            )
+          else
+            FilledButton(
+              key: const ValueKey('edit-save'),
+              onPressed: _canSave ? _save : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: saveBg,
+                foregroundColor: saveFg,
+                disabledBackgroundColor: _saving ? saveBg : null,
+                disabledForegroundColor: _saving ? saveFg : null,
+                shape: const StadiumBorder(),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+                minimumSize: const Size(76, 40),
+              ),
+              child: _saving
+                  ? SmallSpinner(color: saveFg)
+                  : Text(
+                      _isNew ? S.current.Add : S.current.Edit_Save,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+            ),
         ],
+      ),
+    );
+  }
+
+  Widget _noteSubViewBody(
+    ListEntry draft,
+    bool busy,
+    double bottomInset, {
+    double minHeight = 180,
+  }) {
+    final isPrivate = _subView == _EditSubView.privateNote;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return GestureDetector(
+      key: ValueKey(isPrivate ? 'edit-private-note-view' : 'edit-note-view'),
+      behavior: HitTestBehavior.translucent,
+      onTap: busy ? null : () => _noteFocusNode.requestFocus(),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: minHeight),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(18, 16, 18, 20 + bottomInset),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Icon(
+                    isPrivate ? Icons.lock_outline : Icons.notes_rounded,
+                    size: 22,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextField(
+                      key: ValueKey(
+                        isPrivate
+                            ? 'edit-private-note-editor'
+                            : 'edit-note-editor',
+                      ),
+                      controller: _noteController,
+                      focusNode: _noteFocusNode,
+                      autofocus: false,
+                      enabled: !busy,
+                      minLines: 1,
+                      maxLines: null,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      style: theme.textTheme.bodyLarge?.copyWith(height: 1.48),
+                      onChanged: (text) {
+                        if (isPrivate) {
+                          _privateNoteOverride = text;
+                          _privateNoteDirty = true;
+                          _privateNoteDebounce?.cancel();
+                          _privateNoteDebounce = Timer(
+                            const Duration(milliseconds: 500),
+                            _flushPrivateNote,
+                          );
+                        } else {
+                          _updateDraft(
+                            draft.copyWith(comments: text),
+                            syncControllers: false,
+                          );
+                        }
+                      },
+                      decoration: InputDecoration(
+                        isCollapsed: true,
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                        hintText: isPrivate
+                            ? S.current.Private_Note_Hint
+                            : S.current.Qer_Note,
+                        hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (isPrivate)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 38, top: 10),
+                  child: Text(
+                    S.current.Private_Note_Local_Only,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -980,22 +1204,16 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     final busy = _saving || _deleting;
     final bottomInset =
         _isDraggableSheet ? MediaQuery.paddingOf(context).bottom : 0.0;
-    const double expandedCoreBottomPad = 18.0;
-    final collapsedCoreBottomPad =
-        (bottomInset + 18.0) > 36.0 ? (bottomInset + 18.0) : 36.0;
-    final extraCollapsedPad = _isDraggableSheet
-        ? collapsedCoreBottomPad - expandedCoreBottomPad
-        : 0.0;
-    if (_isDraggableSheet &&
-        (_extraCollapsedPad - extraCollapsedPad).abs() > 0.25) {
-      _extraCollapsedPad = extraCollapsedPad;
+    if (_isDraggableSheet && (_bottomInset - bottomInset).abs() > 0.25) {
+      _bottomInset = bottomInset;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _notifySheetHeights();
       });
     }
+    final inSubView = _subView != _EditSubView.main;
+
     final coreFields = Padding(
-      padding: EdgeInsets.fromLTRB(
-          16, 10, 16, _isDraggableSheet ? expandedCoreBottomPad : 0),
+      padding: EdgeInsets.fromLTRB(16, 10, 16, _isDraggableSheet ? 10 : 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1020,11 +1238,42 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
             _animeProgress(content, draft, busy)
           else
             _mangaProgress(content, draft, busy),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           _scoreField(draft, busy),
+          const SizedBox(height: 16),
+          _quickMetaRow(draft, busy),
         ],
       ),
     );
+
+    Widget? subViewBody({double noteMinHeight = 180}) => switch (_subView) {
+          _EditSubView.rewatch => Padding(
+              key: const ValueKey('edit-rewatch-view'),
+              padding: EdgeInsets.fromLTRB(16, 14, 16, 20 + bottomInset),
+              child: _repeatEditor(content, draft, busy),
+            ),
+          _EditSubView.note ||
+          _EditSubView.privateNote =>
+            _noteSubViewBody(
+              draft,
+              busy,
+              bottomInset,
+              minHeight: noteMinHeight,
+            ),
+          _EditSubView.main => null,
+        };
+
+    Widget topAlignedSwitcherLayout(
+      Widget? currentChild,
+      List<Widget> previousChildren,
+    ) =>
+        Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            ...previousChildren,
+            if (currentChild != null) currentChild,
+          ],
+        );
 
     if (_isDraggableSheet) {
       final controls = widget.sheetControls;
@@ -1059,45 +1308,51 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
             ),
           ),
           Expanded(
-            child: SingleChildScrollView(
-              controller: widget.scrollController,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _MeasureSize(
-                    onChange: (size) {
-                      _measuredCoreH = size.height;
-                      _notifySheetHeights();
-                    },
-                    child: coreFields,
-                  ),
-                  if (controls != null)
-                    ValueListenableBuilder<bool>(
-                      valueListenable: controls.isExpanded,
-                      builder: (_, expanded, __) => AnimatedContainer(
-                        key: const ValueKey('edit-collapsed-bottom-spacer'),
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        height: expanded ? 0.0 : extraCollapsedPad,
+            child: LayoutBuilder(
+              builder: (context, viewport) => SingleChildScrollView(
+                controller: widget.scrollController,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  layoutBuilder: topAlignedSwitcherLayout,
+                  child: inSubView
+                      ? subViewBody(
+                          noteMinHeight: viewport.maxHeight.isFinite
+                              ? viewport.maxHeight
+                              : 180,
+                        )!
+                      : Column(
+                        key: const ValueKey('edit-main-view'),
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _MeasureSize(
+                            onChange: (size) {
+                              _measuredCoreH = size.height;
+                              _notifySheetHeights();
+                            },
+                            child: coreFields,
+                          ),
+                          _MeasureSize(
+                            onChange: (size) {
+                              _measuredRestH = size.height;
+                              _notifySheetHeights();
+                            },
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _advancedEditor(draft, busy),
+                                _bottomBar(),
+                                if (bottomInset > 0)
+                                  SizedBox(height: bottomInset),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  _MeasureSize(
-                    onChange: (size) {
-                      _measuredRestH = size.height;
-                      _notifySheetHeights();
-                    },
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _advancedEditor(draft, busy),
-                        _bottomBar(),
-                        if (bottomInset > 0) SizedBox(height: bottomInset),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -1105,19 +1360,28 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       );
     }
 
-    final bodyContent = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        coreFields,
-        SmoothCollapse(
-          expanded: _advanced,
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeInOutCubic,
-          child: _advancedEditor(draft, busy),
-        ),
-        _bottomBar(),
-      ],
+    final bodyContent = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: topAlignedSwitcherLayout,
+      child: inSubView
+          ? subViewBody()!
+          : Column(
+              key: const ValueKey('edit-main-view'),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                coreFields,
+                SmoothCollapse(
+                  expanded: _advanced,
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeInOutCubic,
+                  child: _advancedEditor(draft, busy),
+                ),
+                _bottomBar(),
+              ],
+            ),
     );
 
     return LayoutBuilder(
@@ -1158,27 +1422,30 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   Widget _handle() {
     final scheme = Theme.of(context).colorScheme;
     final controls = widget.sheetControls;
+    final inSubView = _subView != _EditSubView.main;
 
     Widget pill(bool expanded) => Semantics(
-          button: true,
+          button: !inSubView,
           label: expanded
               ? S.current.Edit_Fewer_Options
               : S.current.Edit_More_Options,
           child: GestureDetector(
             key: const ValueKey('edit-handle'),
             behavior: HitTestBehavior.opaque,
-            onTap: controls != null ? controls.toggleSnap : _toggleAdvanced,
+            onTap: inSubView
+                ? null
+                : (controls != null ? controls.toggleSnap : _toggleAdvanced),
             child: SizedBox(
               height: 22,
               child: Center(
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   curve: Curves.easeOutCubic,
-                  width: expanded ? 48 : 36,
+                  width: (!inSubView && expanded) ? 48 : 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: scheme.onSurfaceVariant
-                        .withValues(alpha: expanded ? 0.5 : 0.38),
+                    color: scheme.onSurfaceVariant.withValues(
+                        alpha: (!inSubView && expanded) ? 0.5 : 0.38),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -1197,12 +1464,12 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   }
 
   Widget _deleteButton() {
-    if (_isNew) return const SizedBox(height: 16);
+    if (_isNew) return const SizedBox(height: 12);
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: SizedBox(
-        height: 46,
+        height: 42,
         width: double.infinity,
         child: Tooltip(
           message: S.current.Delete_from_List,
@@ -1228,7 +1495,12 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     );
   }
 
-  Widget _animeProgress(EditableContent content, ListEntry draft, bool busy) {
+  Widget _animeProgress(
+    EditableContent content,
+    ListEntry draft,
+    bool busy, {
+    Key progressKey = const ValueKey('edit-progress'),
+  }) {
     final total = content.numEpisodes;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1236,7 +1508,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         FieldCaption(S.current.Edit_Episodes_Seen),
         const SizedBox(height: 4),
         PillStepperField(
-          key: const ValueKey('edit-progress'),
+          key: progressKey,
           controller: _progressController,
           suffix: total > 0 ? '/$total' : '/?',
           max: total > 0 ? total : null,
@@ -1249,7 +1521,13 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     );
   }
 
-  Widget _mangaProgress(EditableContent content, ListEntry draft, bool busy) {
+  Widget _mangaProgress(
+    EditableContent content,
+    ListEntry draft,
+    bool busy, {
+    Key progressKey = const ValueKey('edit-progress'),
+    Key volumesKey = const ValueKey('edit-volumes'),
+  }) {
     final chaptersTotal = content.numChapters;
     final volumesTotal = content.numVolumes;
     return Column(
@@ -1258,7 +1536,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         FieldCaption(S.current.Edit_Chapters_Read),
         const SizedBox(height: 4),
         PillStepperField(
-          key: const ValueKey('edit-progress'),
+          key: progressKey,
           controller: _progressController,
           suffix: chaptersTotal > 0 ? '/$chaptersTotal' : '/?',
           max: chaptersTotal > 0 ? chaptersTotal : null,
@@ -1271,7 +1549,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         FieldCaption(S.current.Edit_Volumes_Read),
         const SizedBox(height: 4),
         PillStepperField(
-          key: const ValueKey('edit-volumes'),
+          key: volumesKey,
           controller: _volumesController,
           suffix: volumesTotal > 0 ? '/$volumesTotal' : '/?',
           max: volumesTotal > 0 ? volumesTotal : null,
@@ -1285,99 +1563,174 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   }
 
   Widget _scoreField(ListEntry draft, bool busy) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ScoreBlockBar(
+      key: const ValueKey('edit-score'),
+      score: draft.score,
+      enabled: !busy,
+      onChanged: _changeScore,
+    );
+  }
+
+  Widget _quickMetaRow(ListEntry draft, bool busy) {
+    final showRewatch = draft.status == 'completed';
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FieldCaption(
-          S.current.Score,
-          action: ScoreBadge(score: draft.score),
+        Expanded(
+          child: QuickMetaActionButton(
+            key: const ValueKey('edit-start-date'),
+            label: S.current.Qer_Started,
+            value: draft.startDate == null
+                ? null
+                : DateField.display(context, draft.startDate),
+            enabled: !busy,
+            onTap: () => _pickDate(isStart: true),
+          ),
         ),
-        const SizedBox(height: 4),
-        PillStepperField(
-          key: const ValueKey('edit-score'),
-          controller: _scoreController,
-          min: 0,
-          max: 10,
-          suffix: '/10',
-          semanticLabel: S.current.Score,
-          enabled: !busy,
-          onLiveChanged: (v) => _changeScore(v, fromTyping: true),
-          onChanged: (v) => _changeScore(v),
+        const SizedBox(width: 12),
+        Expanded(
+          child: QuickMetaActionButton(
+            key: const ValueKey('edit-finish-date'),
+            label: S.current.Qer_Finished,
+            value: draft.finishDate == null
+                ? null
+                : DateField.display(context, draft.finishDate),
+            enabled: !busy,
+            onTap: () => _pickDate(isStart: false),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: showRewatch
+              ? QuickMetaActionButton(
+                  key: const ValueKey('edit-rewatch-trigger'),
+                  label:
+                      _isAnime ? S.current.Qer_Rewatches : S.current.Qer_Rereads,
+                  value: _rewatchSummary(draft),
+                  enabled: !busy,
+                  onTap: _openRewatch,
+                )
+              : const SizedBox.shrink(),
         ),
       ],
     );
   }
 
   Widget _advancedEditor(ListEntry draft, bool busy) {
+    final decodedTags = draft.tags
+        .map(decodeMalText)
+        .map((t) => t.trim())
+        .where((t) => t.isNotEmpty)
+        .toList();
+
     return Padding(
-      padding: EdgeInsets.only(top: _isDraggableSheet ? 0 : 10),
+      padding: EdgeInsets.only(top: _isDraggableSheet ? 0 : 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Divider(height: 1),
-          SmoothCollapse(
-            expanded: draft.status == 'completed',
-            duration: const Duration(milliseconds: 240),
-            curve: Curves.easeInOutCubic,
-            child: EditSection(
-              key: const ValueKey('edit-rewatch-section'),
-              title: _isAnime
-                  ? S.current.Edit_Rewatch_Section
-                  : S.current.Edit_Reread_Section,
-              icon: Icons.replay,
-              open: _repeatOpen,
-              onToggle: () => setState(() => _repeatOpen = !_repeatOpen),
-              child: _repeatEditor(draft, busy),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FieldCaption(S.current.Edit_Priority, height: 24),
+                const SizedBox(height: 4),
+                ExpressiveSegmentedRow<int>(
+                  key: const ValueKey('edit-priority'),
+                  height: 40,
+                  enabled: !busy,
+                  options: [
+                    for (var i = 0; i <= 2; i++)
+                      (value: i, label: priorityLabel(i)),
+                  ],
+                  selected: draft.priority.clamp(0, 2),
+                  onSelected: (v) {
+                    if (v != draft.priority) {
+                      _updateDraft(
+                        draft.copyWith(priority: v),
+                        syncControllers: false,
+                      );
+                    }
+                  },
+                ),
+                const SizedBox(height: 15),
+                EditNoteCard(
+                  key: const ValueKey('edit-comments'),
+                  emptyTitle: S.current.Qer_Add_Note,
+                  emptySubtitle: S.current.Qer_Add_Note_Subtitle,
+                  populatedCaption: S.current.Qer_Note,
+                  text: decodeMalText(draft.comments),
+                  enabled: !busy,
+                  onTap: _openNote,
+                ),
+                _PrivateNoteBlock(
+                  id: widget.id,
+                  category: _isAnime ? 'anime' : 'manga',
+                  store: widget.notesStore,
+                  textOverride: _privateNoteOverride,
+                  onOpenEditor: _openPrivateNote,
+                ),
+                const SizedBox(height: 10),
+                EditTagsSection(
+                  key: const ValueKey('edit-tags'),
+                  tags: decodedTags,
+                  enabled: !busy,
+                  onChanged: (nextTags) {
+                    _updateDraft(
+                      draft.copyWith(tags: List.unmodifiable(nextTags)),
+                      syncControllers: false,
+                    );
+                  },
+                ),
+                if (_updatedAt case final updated?)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 2, top: 8),
+                    child: Text(
+                      S.current.Dsb_Last_Updated(_updatedFormat(updated)),
+                      key: const ValueKey('edit-updated-at'),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+              ],
             ),
           ),
-          EditSection(
-            title: S.current.Dates_Priority,
-            icon: Icons.event_note_outlined,
-            open: _datesOpen,
-            onToggle: () => setState(() => _datesOpen = !_datesOpen),
-            child: _datesEditor(draft, busy),
-          ),
-          EditSection(
-            title: S.current.Others,
-            icon: Icons.notes,
-            open: _othersOpen,
-            onToggle: () => setState(() => _othersOpen = !_othersOpen),
-            child: _othersEditor(draft, busy),
-          ),
-          _PrivateNoteSection(
-            id: widget.id,
-            category: _isAnime ? 'anime' : 'manga',
-            store: widget.notesStore,
-            open: _noteOpen,
-            onToggle: () => setState(() => _noteOpen = !_noteOpen),
-          ),
           if (_extras.sectionFor(_extrasKey) case final section?)
-            EditSection(
-              key: const ValueKey('edit-other-trackers'),
-              title: S.current.Sync_Section_Title,
-              icon: Icons.sync,
-              open: _trackersOpen,
-              onToggle: () => setState(() => _trackersOpen = !_trackersOpen),
-              child: section(context),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: EditSection(
+                key: const ValueKey('edit-other-trackers'),
+                title: S.current.Sync_Section_Title,
+                icon: Icons.sync,
+                open: _trackersOpen,
+                onToggle: () => setState(() => _trackersOpen = !_trackersOpen),
+                child: section(context),
+              ),
             ),
         ],
       ),
     );
   }
 
-  Widget _repeatEditor(ListEntry draft, bool busy) {
+  Widget _repeatEditor(EditableContent content, ListEntry draft, bool busy) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final fill = editControlFill(scheme);
     final border = editControlBorder(scheme);
     final currentValue = draft.repeatValue.clamp(0, 5);
+    final canToggleRepeating = !busy && draft.status == 'completed';
+    final isRepeating = draft.isRepeating && draft.status == 'completed';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: busy ? null : () => _toggleRepeating(!draft.isRepeating),
+          onTap: canToggleRepeating
+              ? () => _toggleRepeating(!draft.isRepeating)
+              : null,
           child: SizedBox(
             height: 44,
             child: Row(
@@ -1388,12 +1741,14 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                         ? S.current.Edit_Rewatching
                         : S.current.Edit_Rereading,
                     style: theme.textTheme.labelLarge?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                      color: canToggleRepeating
+                          ? scheme.onSurface
+                          : scheme.onSurfaceVariant.withValues(alpha: 0.6),
                     ),
                   ),
                 ),
                 Switch(
-                  value: draft.isRepeating,
+                  value: isRepeating,
                   activeThumbColor: Colors.white,
                   activeTrackColor: scheme.primary,
                   inactiveThumbColor: Colors.white,
@@ -1401,13 +1756,60 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                       scheme.onSurfaceVariant.withValues(alpha: 0.28),
                   trackOutlineColor:
                       const WidgetStatePropertyAll(Colors.transparent),
-                  onChanged: busy ? null : _toggleRepeating,
+                  onChanged: canToggleRepeating ? _toggleRepeating : null,
                 ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        SmoothCollapse(
+          expanded: isRepeating,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_isAnime)
+                  _animeProgress(
+                    content,
+                    draft,
+                    busy,
+                    progressKey: const ValueKey('edit-rewatch-progress'),
+                  )
+                else
+                  _mangaProgress(
+                    content,
+                    draft,
+                    busy,
+                    progressKey: const ValueKey('edit-rewatch-progress'),
+                    volumesKey: const ValueKey('edit-rewatch-volumes'),
+                  ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 44,
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    key: const ValueKey('edit-finish-repeat'),
+                    style: FilledButton.styleFrom(
+                      shape: const StadiumBorder(),
+                    ),
+                    onPressed: busy ? null : _finishRepeating,
+                    icon: const Icon(Icons.check_circle_outline_rounded, size: 20),
+                    label: Text(
+                      _isAnime
+                          ? S.current.Qer_Finish_Rewatch
+                          : S.current.Qer_Finish_Reread,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
         FieldCaption(
           _isAnime
               ? S.current.Edit_Times_Rewatched
@@ -1423,7 +1825,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           onLiveChanged: (v) => _changeTimesRepeated(v, fromTyping: true),
           onChanged: (v) => _changeTimesRepeated(v),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         SizedBox(
           height: 48,
           child: Row(
@@ -1461,141 +1863,6 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     );
   }
 
-  Widget _datesEditor(ListEntry draft, bool busy) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: DateField(
-                key: const ValueKey('edit-start-date'),
-                label: S.current.Start_Date,
-                date: draft.startDate,
-                enabled: !busy,
-                onPicked: (d) => _updateDraft(
-                  draft.copyWith(startDate: formatApiDate(d)),
-                  syncControllers: false,
-                ),
-                onCleared: () => _updateDraft(
-                  draft.copyWith(clearStartDate: true),
-                  syncControllers: false,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: DateField(
-                key: const ValueKey('edit-finish-date'),
-                label: S.current.Finish_Date,
-                date: draft.finishDate,
-                enabled: !busy,
-                onPicked: (d) => _updateDraft(
-                  draft.copyWith(finishDate: formatApiDate(d)),
-                  syncControllers: false,
-                ),
-                onCleared: () => _updateDraft(
-                  draft.copyWith(clearFinishDate: true),
-                  syncControllers: false,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        FieldCaption(S.current.Edit_Priority),
-        const SizedBox(height: 6),
-        ExpressiveSegmentedRow<int>(
-          key: const ValueKey('edit-priority'),
-          enabled: !busy,
-          options: [
-            for (var i = 0; i <= 2; i++) (value: i, label: priorityLabel(i)),
-          ],
-          selected: draft.priority.clamp(0, 2),
-          onSelected: (v) {
-            if (v != draft.priority) {
-              _updateDraft(
-                draft.copyWith(priority: v),
-                syncControllers: false,
-              );
-            }
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _othersEditor(ListEntry draft, bool busy) {
-    final scheme = Theme.of(context).colorScheme;
-    final fill = editControlFill(scheme);
-    final borderSide = editControlBorder(scheme);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        FieldCaption(S.current.Edit_Comments),
-        const SizedBox(height: 4),
-        KeyedSubtree(
-          key: _commentsFieldKey,
-          child: TextField(
-            key: const ValueKey('edit-comments'),
-            controller: _commentsController,
-            focusNode: _commentsFocus,
-            enabled: !busy,
-            minLines: 2,
-            maxLines: 6,
-            keyboardType: TextInputType.multiline,
-            onChanged: (text) {
-              _updateDraft(
-                draft.copyWith(comments: text),
-                syncControllers: false,
-              );
-            },
-            decoration: InputDecoration(
-              hintText: S.current.Edit_Comments_Empty,
-              filled: true,
-              fillColor: fill,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(18),
-                borderSide: borderSide,
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(18),
-                borderSide: BorderSide(color: scheme.primary, width: 1.5),
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(18),
-                borderSide: borderSide,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextPreviewTile(
-          key: const ValueKey('edit-tags'),
-          label: S.current.Edit_Tags,
-          text: tagsToText(draft.tags),
-          emptyText: S.current.Edit_Tags_Empty,
-          icon: Icons.sell_outlined,
-          enabled: !busy,
-          onTap: _editTags,
-        ),
-        if (_updatedAt case final updated?)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 4, top: 10),
-            child: Text(
-              S.current.Dsb_Last_Updated(_updatedFormat(updated)),
-              key: const ValueKey('edit-updated-at'),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant),
-            ),
-          ),
-      ],
-    );
-  }
-
   String _updatedFormat(DateTime value) {
     final locale = Localizations.localeOf(context).toString();
     final local = value.toLocal();
@@ -1605,32 +1872,35 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   Widget _bottomBar() => _deleteButton();
 }
 
-/// The private note section, built only when `showPrivateNotes` is on; it
+/// The private note block, built only when `showPrivateNotes` is on; it
 /// watches that one preference so nothing else rebuilds when it changes.
-class _PrivateNoteSection extends StatelessWidget {
+class _PrivateNoteBlock extends StatelessWidget {
   final int id;
   final String category;
   final PrivateNotesStore? store;
-  final bool open;
-  final VoidCallback onToggle;
+  final String? textOverride;
+  final ValueChanged<String> onOpenEditor;
 
-  const _PrivateNoteSection({
+  const _PrivateNoteBlock({
     required this.id,
     required this.category,
     required this.store,
-    required this.open,
-    required this.onToggle,
+    required this.textOverride,
+    required this.onOpenEditor,
   });
 
   @override
   Widget build(BuildContext context) {
     if (!watchShowPrivateNotes(context)) return const SizedBox.shrink();
-    return EditSection(
-      title: S.current.Private_Note,
-      icon: Icons.lock_outline,
-      open: open,
-      onToggle: onToggle,
-      child: PrivateNoteField(id: id, category: category, store: store),
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: PrivateNoteField(
+        id: id,
+        category: category,
+        store: store,
+        textOverride: textOverride,
+        onOpenEditor: onOpenEditor,
+      ),
     );
   }
 }

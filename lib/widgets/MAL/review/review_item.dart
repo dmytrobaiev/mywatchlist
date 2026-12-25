@@ -213,7 +213,7 @@ Color recommendationColor(BuildContext context, String recommendation) {
 /// Kasagi-style reviewer header lockup used by both [ReviewItem] and
 /// [ReviewDetailPage]:
 /// - Left: avatar + stacked two rows
-///   - Line 1: `username` + `★ score` on left, relative time (`1mo`) on right
+///   - Line 1: `username` on left, `★ score` on right
 ///   - Line 2: `Recommended` text on left, `EP X` / `Preliminary` + `Spoiler` pills on right
 class ReviewUserLockup extends StatelessWidget {
   final AnimeReview review;
@@ -238,7 +238,6 @@ class ReviewUserLockup extends StatelessWidget {
         (username == null || username.isEmpty) ? S.current.Social_Review_Anonymous : username;
     final linkable = isLinkableUser(username);
     final flags = parseReviewFlags(review);
-    final relTime = formatReviewRelativeTime(review.date);
     final score = review.score ?? 0;
     final progress = review.episodesWatched;
     final prelimLabel = (progress != null && progress > 0)
@@ -269,61 +268,44 @@ class ReviewUserLockup extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: linkable ? () => openMalUser(context, username) : null,
-                            child: Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontSize: large ? 15 : 14,
-                                fontWeight: FontWeight.w600,
-                                height: 1.2,
-                              ),
-                            ),
-                          ),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: linkable ? () => openMalUser(context, username) : null,
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontSize: large ? 15 : 14,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
                         ),
-                        if (score > 0) ...[
-                          const SizedBox(width: 6),
-                          ScoreReveal(
-                            iconSize: large ? 14 : 13,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.star_rounded,
-                                  size: large ? 15 : 14,
-                                  color: const Color(0xFFF5B400),
-                                ),
-                                const SizedBox(width: 2),
-                                Text(
-                                  '$score',
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    fontSize: large ? 13.5 : 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: scheme.onSurface,
-                                    height: 1.15,
-                                  ),
-                                ),
-                              ],
+                      ),
+                    ),
+                  ),
+                  if (score > 0) ...[
+                    const SizedBox(width: 8),
+                    ScoreReveal(
+                      iconSize: large ? 14 : 13,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.star_rounded,
+                            size: large ? 15 : 14,
+                            color: const Color(0xFFF5B400),
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            '$score',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontSize: large ? 13.5 : 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurface,
+                              height: 1.15,
                             ),
                           ),
                         ],
-                      ],
-                    ),
-                  ),
-                  if (relTime.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    Text(
-                      relTime,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -546,6 +528,8 @@ class ReviewItem extends StatelessWidget {
 
         final flags = parseReviewFlags(review);
         final hideSpoiler = flags.isSpoiler && !RevealedReviewSpoilers.instance.isRevealed(review);
+        final relTime = formatReviewRelativeTime(review.date);
+        final hasReactions = totalReactionsCount(review.reactions) > 0;
         final bodyStyle = theme.textTheme.bodyMedium?.copyWith(
           fontSize: 13.5,
           height: 1.45,
@@ -647,7 +631,16 @@ class ReviewItem extends StatelessWidget {
                         ),
                       ),
                       const Spacer(),
-                      ReviewEmojiSummary(reactions: review.reactions),
+                      if (hasReactions) ReviewEmojiSummary(reactions: review.reactions),
+                      if (hasReactions && relTime.isNotEmpty) const SizedBox(width: 10),
+                      if (relTime.isNotEmpty)
+                        Text(
+                          relTime,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
                     ],
                   ),
                 ],

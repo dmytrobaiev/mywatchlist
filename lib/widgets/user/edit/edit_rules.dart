@@ -305,6 +305,32 @@ EntryPatch planRepeatToggle({
   );
 }
 
+/// Patch for finishing an in-progress rewatch/reread in one tap:
+/// turns repeating off, increments [ListEntry.timesRepeated] by 1, and restores
+/// episode/chapter (and manga volume) progress to the completed total (or
+/// [savedCompletedProgress] when total is unknown).
+EntryPatch planFinishRepeat({
+  required EditableContent content,
+  required ListEntry entry,
+  int? savedCompletedProgress,
+  int? savedCompletedVolumes,
+}) {
+  final restoredProgress = content.progressTotal > 0
+      ? content.progressTotal
+      : (savedCompletedProgress ?? entry.progress);
+  final restoredVolumes = !content.isAnime
+      ? (content.numVolumes > 0
+          ? content.numVolumes
+          : (savedCompletedVolumes ?? entry.volumes))
+      : null;
+  return EntryPatch(
+    isRepeating: false,
+    timesRepeated: entry.timesRepeated + 1,
+    progress: restoredProgress,
+    volumes: restoredVolumes,
+  );
+}
+
 /// Patch for adding the content with the default status of the preferences.
 EntryPatch planAdd({
   required EditableContent content,
