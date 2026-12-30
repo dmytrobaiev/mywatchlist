@@ -2,36 +2,44 @@ part of 'general_search_screen.dart';
 
 /// The body under the bar: history, loading, results, nothing found, failure.
 extension _SearchBody on _GeneralSearchScreenState {
-  Widget _buildBody(BuildContext context) {
+  Widget _buildBody(BuildContext context, {double topPadding = 0}) {
     switch (_stage) {
       case SearchStage.notStarted:
         return SearchHomeView(
           history: _history,
           suggestions: _suggestions,
           onQuery: _searchFrom,
+          onFillQuery: _fillFrom,
+          topPadding: topPadding,
         );
       case SearchStage.started:
-        return const Align(
+        return Align(
           alignment: Alignment.topCenter,
-          child: Padding(padding: EdgeInsets.only(top: 60), child: CircularProgressIndicator()),
+          child: Padding(
+            padding: EdgeInsets.only(top: topPadding + 60),
+            child: const CircularProgressIndicator(),
+          ),
         );
       case SearchStage.loaded:
         final page = _page!;
         if (page.category == SearchCategory.all && _tabController != null) return _buildAllView(page);
-        return _buildSingleView(page);
+        return _buildSingleView(page, topPadding: topPadding);
       case SearchStage.empty:
         final found = _page?.foundUser;
-        return Column(
-          children: [
-            if (found != null) _UserFoundCard(name: found),
-            Expanded(
-              child: _buildMessage(
-                icon: Icons.search_off_rounded,
-                title: S.current.Srch_No_Results,
-                hint: S.current.Srch_No_Results_Hint,
+        return Padding(
+          padding: EdgeInsets.only(top: topPadding),
+          child: Column(
+            children: [
+              if (found != null) _UserFoundCard(name: found),
+              Expanded(
+                child: _buildMessage(
+                  icon: Icons.search_off_rounded,
+                  title: S.current.Srch_No_Results,
+                  hint: S.current.Srch_No_Results_Hint,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       case SearchStage.error:
         final (icon, title, hint) = switch (_failure) {
@@ -39,20 +47,23 @@ extension _SearchBody on _GeneralSearchScreenState {
           SearchFailureKind.tooShort => (Icons.short_text_rounded, S.current.Srs_TooShort_Title, S.current.Srs_TooShort_Hint),
           SearchFailureKind.source => (Icons.cloud_off_rounded, S.current.Srs_Source_Title, S.current.Srs_Source_Hint),
         };
-        return _buildMessage(
-          icon: icon,
-          title: title,
-          hint: hint,
-          action: _failure == SearchFailureKind.tooShort
-              ? null
-              : FilledButton.tonalIcon(
-                  onPressed: () {
-                    JikanClient.instance.resetReachability();
-                    _runSearch(_request?.query ?? _searchController.text);
-                  },
-                  icon: const Icon(Icons.refresh_rounded),
-                  label: Text(S.current.Srch_Retry),
-                ),
+        return Padding(
+          padding: EdgeInsets.only(top: topPadding),
+          child: _buildMessage(
+            icon: icon,
+            title: title,
+            hint: hint,
+            action: _failure == SearchFailureKind.tooShort
+                ? null
+                : FilledButton.tonalIcon(
+                    onPressed: () {
+                      JikanClient.instance.resetReachability();
+                      _runSearch(_request?.query ?? _searchController.text);
+                    },
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: Text(S.current.Srch_Retry),
+                  ),
+          ),
         );
     }
   }
@@ -60,10 +71,9 @@ extension _SearchBody on _GeneralSearchScreenState {
   Widget _buildMessage({required IconData icon, required String title, String? hint, Widget? action}) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.5);
-    return Align(
-      alignment: Alignment.topCenter,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(32, 80, 32, 0),
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -105,15 +115,22 @@ extension _SearchBody on _GeneralSearchScreenState {
         const SliverToBoxAdapter(child: SizedBox(height: 8)),
         if (grid)
           _gridSliver(items, tab, columns: width >= 840 ? 5 : 4, height: 200, subType: DisplaySubType.compact)
+        else if (media)
+          SliverFixedExtentList.builder(
+            itemExtent: listRowExtent(DisplaySubType.comfortable),
+            itemCount: items.length,
+            itemBuilder: (context, index) => _entryCard(
+              items[index],
+              tab,
+              grid: false,
+              subType: DisplaySubType.comfortable,
+            ),
+          )
         else
           SliverList.builder(
             itemCount: items.length,
-            itemBuilder: (context, index) => media
-                ? SizedBox(
-                    height: listRowExtent(DisplaySubType.compact),
-                    child: _entryCard(items[index], tab, grid: false, subType: DisplaySubType.compact),
-                  )
-                : tab == SearchCategory.character || tab == SearchCategory.person
+            itemBuilder: (context, index) =>
+                tab == SearchCategory.character || tab == SearchCategory.person
                     ? PersonTile(item: items[index], isCharacter: tab == SearchCategory.character)
                     : AllItemTile(item: items[index], category: tab),
           ),
@@ -139,7 +156,7 @@ extension _SearchBody on _GeneralSearchScreenState {
 
   // --- One category ----------------------------------------------------------------------------
 
-  Widget _buildSingleView(SearchPage page) {
+  Widget _buildSingleView(SearchPage page, {double topPadding = 0}) {
     final category = page.category;
     final display = _display;
     final media = SearchCategory.isMedia(category);
@@ -168,9 +185,14 @@ extension _SearchBody on _GeneralSearchScreenState {
         );
       case SearchCategory.news:
       case SearchCategory.featured:
+        final isNews = category == SearchCategory.news;
         content = SliverList.builder(
           itemCount: page.articles.length,
-          itemBuilder: (_, i) => ArticleTile(item: page.articles[i], isNews: category == SearchCategory.news),
+          itemBuilder: (_, i) => ArticleTile(
+            item: page.articles[i],
+            isNews: isNews,
+            onTagTap: (tag) => _applyArticleTag(tag, isNews: isNews),
+          ),
         );
       case SearchCategory.character:
       case SearchCategory.person:
@@ -181,17 +203,32 @@ extension _SearchBody on _GeneralSearchScreenState {
       default:
         if (media && display.isGrid) {
           content = _gridSliver(page.media, category,
-              columns: display.gridColumns, height: display.gridHeight, subType: display.subType);
-        } else {
-          // The rows of the user's list (same styles), with the user's status.
-          final subType = switch (display.subType) {
+              columns: display.gridColumns, height: display.effectiveGridHeight(), subType: display.subType);
+        } else if (media) {
+          final listSubType = switch (display.subType) {
             DisplaySubType.compact || DisplaySubType.spacious => display.subType,
             _ => DisplaySubType.comfortable,
           };
           content = SliverFixedExtentList.builder(
-            itemExtent: listRowExtent(subType),
+            itemExtent: listRowExtent(listSubType),
             itemCount: page.media.length,
-            itemBuilder: (_, i) => _entryCard(page.media[i], category, grid: false, subType: subType),
+            itemBuilder: (_, i) =>
+                _entryCard(page.media[i], category, grid: false, subType: listSubType),
+          );
+        } else {
+          final tileSize = switch (display.subType) {
+            DisplaySubType.compact => MediaTileSize.compact,
+            DisplaySubType.spacious => MediaTileSize.spacious,
+            _ => MediaTileSize.comfortable,
+          };
+          content = SliverList.builder(
+            itemCount: page.media.length,
+            itemBuilder: (_, i) => MediaTile(
+              item: page.media[i],
+              category: category,
+              size: tileSize,
+              showEdit: true,
+            ),
           );
         }
     }
@@ -199,6 +236,7 @@ extension _SearchBody on _GeneralSearchScreenState {
       controller: _scrollController,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
+        if (topPadding > 0) SliverToBoxAdapter(child: SizedBox(height: topPadding)),
         if (page.foundUser != null) SliverToBoxAdapter(child: _UserFoundCard(name: page.foundUser!)),
         const SliverToBoxAdapter(child: SizedBox(height: 8)),
         content,
@@ -220,17 +258,19 @@ extension _SearchBody on _GeneralSearchScreenState {
       DisplaySubType.compact || DisplaySubType.cover_only_grid => subType,
       _ => DisplaySubType.comfortable,
     };
-    // The list cards need the list's height to fit their bar and title.
     final display = ListDisplay(
       type: DisplayType.grid,
       subType: type,
       gridColumns: columns,
-      gridHeight: height < 230 ? 230 : height,
+      gridHeight: height,
     );
     return SliverPadding(
       padding: listGridPadding(type),
       sliver: SliverGrid.builder(
-        gridDelegate: listGridDelegate(display),
+        gridDelegate: listGridDelegate(
+          display,
+          textScaler: MediaQuery.textScalerOf(context),
+        ),
         itemCount: items.length,
         itemBuilder: (context, index) =>
             _entryCard(items[index], category, grid: true, subType: type),
@@ -247,11 +287,16 @@ extension _SearchBody on _GeneralSearchScreenState {
     final actions = EntryActions(
       onOpen: (_) => openMedia(context, item, category),
       onEdit: editable ? (_) => showContentEditSheet(context, category, item) : null,
+      onQuickAdd: editable ? (_) => unawaited(quickAddToDefaultList(context, category, item)) : null,
       onStep: null,
       canStep: (_) => false,
       busy: _noBusy,
     );
-    final style = EntryCardStyle.fromPreferences(Preferences.general, showStatus: true);
+    final style = EntryCardStyle.fromPreferences(
+      Preferences.general,
+      showStatus: true,
+      showDashWhenNoScore: editable,
+    );
     return ValueListenableBuilder<CachedListStatus?>(
       key: ValueKey('$category:${item.id}'),
       valueListenable: ListStatusCache.instance.watch(item.id, category: cacheCategory),
@@ -309,57 +354,23 @@ extension _SearchBody on _GeneralSearchScreenState {
   }
 }
 
-/// "User found as …": MyAnimeList knows a profile with the exact name that was typed. Its
-/// avatar (from the public profile) shows with the frame the user wears.
-class _UserFoundCard extends StatefulWidget {
+/// "User found as …": MyAnimeList knows a profile with the exact name that was typed.
+class _UserFoundCard extends StatelessWidget {
   final String name;
 
   const _UserFoundCard({required this.name});
 
   @override
-  State<_UserFoundCard> createState() => _UserFoundCardState();
-}
-
-class _UserFoundCardState extends State<_UserFoundCard> {
-  static const double _size = 40;
-  late Future<String?> _picture = MalUserPictures.instance.of(widget.name);
-
-  @override
-  void didUpdateWidget(_UserFoundCard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.name != widget.name) _picture = MalUserPictures.instance.of(widget.name);
-  }
-
-  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final icon = Icon(Icons.person_search_rounded, color: scheme.onSecondaryContainer);
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       color: scheme.secondaryContainer,
       child: ListTile(
-        leading: FutureBuilder<String?>(
-          future: _picture,
-          builder: (context, snapshot) {
-            final url = snapshot.data;
-            if (url == null || url.isEmpty) return icon;
-            return FramedAvatar(
-              username: widget.name,
-              size: _size,
-              child: AppImage(
-                url: url,
-                width: _size,
-                height: _size,
-                borderRadius: BorderRadius.circular(_size),
-                placeholderColor: scheme.surfaceContainerHighest,
-                errorWidget: (_) => icon,
-              ),
-            );
-          },
-        ),
-        title: Text(S.current.Srch_User_Found(widget.name), style: TextStyle(color: scheme.onSecondaryContainer)),
+        leading: Icon(Icons.person_search_rounded, color: scheme.onSecondaryContainer),
+        title: Text(S.current.Srch_User_Found(name), style: TextStyle(color: scheme.onSecondaryContainer)),
         trailing: Icon(Icons.chevron_right_rounded, color: scheme.onSecondaryContainer),
-        onTap: () => openUserProfile(context, widget.name),
+        onTap: () => openUserProfile(context, name),
       ),
     );
   }

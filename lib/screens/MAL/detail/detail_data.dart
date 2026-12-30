@@ -45,6 +45,10 @@ class DetailData {
   /// Logos and banner from the metadata API (anime only); null until it answers.
   final MetaArt? art;
 
+  /// True while an anime's metadata art fetch is still in flight, so the header
+  /// waits before falling back to [coverUrl] as the backdrop.
+  final bool artPending;
+
   /// Openings and endings from AnimeThemes (anime only); null until they come.
   final List<MetaTheme>? themes;
 
@@ -64,6 +68,7 @@ class DetailData {
     this.scheduleLinks,
     this.nextEpisode,
     this.art,
+    this.artPending = false,
     this.themes,
     this.state = DetailLoadState.loading,
     this.error,
@@ -76,6 +81,7 @@ class DetailData {
     RelatedLinks? scheduleLinks,
     NextEpisode? nextEpisode,
     MetaArt? art,
+    bool? artPending,
     List<MetaTheme>? themes,
     DetailLoadState? state,
     Object? error,
@@ -91,6 +97,7 @@ class DetailData {
       scheduleLinks: scheduleLinks ?? this.scheduleLinks,
       nextEpisode: nextEpisode ?? this.nextEpisode,
       art: art ?? this.art,
+      artPending: artPending ?? this.artPending,
       themes: themes ?? this.themes,
       state: state ?? this.state,
       error: error,
@@ -136,20 +143,12 @@ class DetailData {
   /// Streaming, "available at" and resource links of the scraped page.
   late final List<AnimeLink> links = _parseLinks();
 
-  bool get isAnimeVideosBlank {
-    if (videos == null && content == null) return true;
-    return nullOrEmpty(videos?.episodes) &&
-        nullOrEmpty(videos?.musicVideos) &&
-        nullOrEmpty(videos?.promo) &&
-        nullOrEmpty(content?.openingSongs) &&
-        nullOrEmpty(content?.endingSongs);
-  }
-
   bool get isStreamingBlank {
-    return html == null ||
+    final htmlBlank = html == null ||
         (nullOrEmpty(html!['availableAt']) &&
             nullOrEmpty(html!['resources']) &&
             nullOrEmpty(html!['streamingPlatforms']));
+    return htmlBlank && (scheduleLinks?.isEmpty ?? true);
   }
 
   static List<T> _parseList<T>(

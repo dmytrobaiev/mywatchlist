@@ -6,7 +6,6 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_fab.dart';
 import 'package:mywatchlist/screens/MAL/detail/header/header_meta.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_news.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
@@ -184,9 +183,9 @@ void main() {
       }
     });
 
-    testWidgets('a missing picture is the round placeholder, never a grey box', (tester) async {
+    testWidgets('a missing picture uses the staff-style person placeholder', (tester) async {
       await pumpInApp(tester, const CastPicture(url: 'https://cdn.myanimelist.net/images/questionmark_23.gif'));
-      expect(find.byType(RoundAvatar), findsOneWidget);
+      expect(find.byType(CastPicture), findsOneWidget);
       expect(find.byIcon(Icons.person), findsOneWidget);
     });
   });

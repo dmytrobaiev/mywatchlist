@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/services/notifications/mal_hub_poller.dart' show MalMessagesWatcher;
 import 'package:flutter/services.dart';
 import 'package:html/parser.dart' as html_parser;
@@ -354,9 +355,16 @@ class _MalChatScreenState extends State<MalChatScreen> {
           ),
         ),
         actions: [
-          PopupMenuButton<int>(
+          AppPopupMenu<int>(
+            tooltip: MaterialLocalizations.of(context).showMenuTooltip,
             onSelected: (_) => launchWebView('${MalWebClient.base}/mymessages.php', context: context),
-            itemBuilder: (context) => [PopupMenuItem(value: 0, child: Text(S.of(context).Mn_Open_Web))],
+            itemBuilder: (context) => [
+              AppMenuItem(
+                value: 0,
+                icon: Icons.open_in_new_rounded,
+                label: S.of(context).Mn_Open_Web,
+              ),
+            ],
           ),
         ],
       ),

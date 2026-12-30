@@ -8,6 +8,7 @@ import 'package:mywatchlist/screens/search/search_history.dart';
 import 'package:mywatchlist/screens/search/search_home_view.dart';
 import 'package:mywatchlist/screens/search/search_tiles.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/widgets/common/list_sort_filter.dart' show FilterSheetDirectionPill;
 import 'package:mywatchlist/widgets/common/select/select.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -29,8 +30,6 @@ Future<void> _pumpPanel(WidgetTester tester, SearchFilters filters) async {
       ),
     ),
   ));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(S.current.Srch_Tab_Filter));
   await tester.pumpAndSettle();
 }
 
@@ -64,14 +63,14 @@ void main() {
 
   testWidgets('Direction appears only once an order is picked', (tester) async {
     await _pumpPanel(tester, SearchFilters.empty);
-    expect(find.text(S.current.Srch_F_OrderBy), findsOneWidget);
-    expect(find.text(S.current.Srch_F_Sort), findsNothing);
+    expect(find.text(S.current.UserList_Sort), findsOneWidget);
+    expect(find.byType(FilterSheetDirectionPill), findsNothing);
     expect(find.text(S.current.Srch_Needs_Order), findsNothing);
   });
 
   testWidgets('Direction is there with an order', (tester) async {
     await _pumpPanel(tester, SearchFilters.empty.set(FilterKey.orderBy, 'score'));
-    expect(find.text(S.current.Srch_F_Sort), findsOneWidget);
+    expect(find.byType(FilterSheetDirectionPill), findsOneWidget);
   });
 
   testWidgets('a searchable picker lists the current value first and prints no count',
@@ -117,5 +116,59 @@ void main() {
     expect(find.byIcon(Icons.edit_rounded), findsOneWidget);
     final title = tester.widget<Text>(find.text('Sousou no Frieren'));
     expect(title.style?.fontWeight, isNot(FontWeight.w600));
+  });
+
+  testWidgets('search suggestions show only poster, title, and media type',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final suggestions = ValueNotifier(
+      SuggestionState(
+        query: 're:zero',
+        category: SearchCategory.anime,
+        items: [
+          Anime(
+            id: 31240,
+            title: 'Re:Zero kara Hajimeru Isekai Seikatsu',
+            imageUrl: '',
+            score: 8.24,
+            members: 2300000,
+            mediaType: 'tv',
+          ),
+          Anime(
+            id: 74697,
+            title: 'Re:Zero Light Novel',
+            imageUrl: '',
+            score: 8.75,
+            members: 95000,
+            mediaType: 'light_novel',
+          ),
+        ],
+      ),
+    );
+    addTearDown(suggestions.dispose);
+
+    await pumpInApp(
+      tester,
+      SearchHomeView(
+        history: SearchHistory.instance,
+        suggestions: suggestions,
+        onQuery: (_) {},
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Re:Zero kara Hajimeru Isekai Seikatsu'), findsOneWidget);
+    expect(find.text('TV'), findsOneWidget);
+    expect(find.text('Light Novel'), findsOneWidget);
+    expect(find.byType(SearchThumb), findsNWidgets(2));
+    // Score and member count must not appear on suggestions.
+    expect(find.byIcon(Icons.star_rounded), findsNothing);
+    expect(find.textContaining('8.24'), findsNothing);
+    expect(find.textContaining('2.3'), findsNothing);
+    expect(find.textContaining('95K'), findsNothing);
   });
 }

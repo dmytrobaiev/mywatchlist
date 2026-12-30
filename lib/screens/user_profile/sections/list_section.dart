@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/user_profile/sections/profile_tab.dart';
@@ -9,6 +10,7 @@ import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/preferences/preferences_bloc.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/widgets/common/category_toggle.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
@@ -100,7 +102,9 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
   /// Whether the signed-in user's list shows here: the setting is on and the profile is not
   /// theirs.
   bool _comparing(BuildContext context) {
-    final on = context.select<PreferencesBloc, bool>((b) => b.state.general.showMyListOnProfiles);
+    final on = context.select<PreferencesBloc?, bool>(
+      (b) => b?.state.general.showMyListOnProfiles ?? Preferences.general.showMyListOnProfiles,
+    );
     final me = UserMalV2.instance.username;
     return on && (me == null || me.toLowerCase() != widget.username.toLowerCase());
   }
@@ -127,10 +131,7 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
     for (final category in const ['anime', 'manga']) {
       final saved = await store.readView(AccountType.myanimelist, category);
       if (!mounted) return;
-      final display = saved.display.subType == DisplaySubType.custom
-          ? saved.display.copyWith(subType: DisplaySubType.comfortable)
-          : saved.display;
-      _apply(category, _settingsOf(category).copyWith(display: display));
+      _apply(category, _settingsOf(category).copyWith(display: saved.display));
     }
   }
 
@@ -180,6 +181,8 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
       options: ListSortFilterOptions(
         sorts: _adapter.sortOptions(_category),
         facets: facetsFor(_current.loaded, isAnime: _isAnime),
+        matchCount: (f) => filterEntries(_current.loaded, f).length,
+        hasMorePages: _current.hasMore,
       ),
     );
     if (result != null && mounted && result != settings) _apply(_category, result);
@@ -217,25 +220,27 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
     final controller = _current;
     return ListenableBuilder(
       listenable: Listenable.merge([controller, _selection]),
-      builder: (context, _) => Stack(
-        children: [
-          ProfileTabScroll(
-        storageKey: 'list_${widget.username}_$_category',
-        slivers: [
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _HeaderDelegate(
-              child: _header(context, comparing: _comparing(context)),
-              color: Theme.of(context).colorScheme.surface,
+      builder: (context, _) => PopScope(
+        canPop: !_selection.active,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && _selection.active) _selection.stop();
+        },
+        child: Stack(
+          children: [
+            ProfileTabScroll(
+              storageKey: 'list_${widget.username}_$_category',
+              slivers: [
+                SliverToBoxAdapter(
+                  child: _header(context, comparing: _comparing(context)),
+                ),
+                ..._body(context, controller, comparing: _comparing(context)),
+                if (_selection.active) const SliverToBoxAdapter(child: SizedBox(height: 120)),
+              ],
             ),
-          ),
-          ..._body(context, controller, comparing: _comparing(context)),
-          if (_selection.active) const SliverToBoxAdapter(child: SizedBox(height: 120)),
-        ],
-      ),
-          if (_selection.active)
-            PositionedDirectional(start: 0, end: 0, bottom: 0, child: _bulkBar(context)),
-        ],
+            if (_selection.active)
+              PositionedDirectional(start: 0, end: 0, bottom: 0, child: _bulkBar(context)),
+          ],
+        ),
       ),
     );
   }
@@ -304,33 +309,34 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: _HeaderDelegate.rowHeight,
+          height: 52,
           child: Padding(
             padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
             child: Row(
               children: [
-                SegmentedButton<String>(
-                  segments: [
-                    ButtonSegment(value: 'anime', label: Text(s.UserList_Anime, maxLines: 1, softWrap: false)),
-                    ButtonSegment(value: 'manga', label: Text(s.UserList_Manga, maxLines: 1, softWrap: false)),
+                CategoryToggle<String>(
+                  fontSize: 18,
+                  spacing: 18,
+                  items: [
+                    CategoryToggleItem(value: 'anime', label: s.UserList_Anime),
+                    CategoryToggleItem(value: 'manga', label: s.UserList_Manga),
                   ],
-                  selected: {_category},
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  onSelectionChanged: (v) => _select(category: v.first),
+                  selected: _category,
+                  onSelected: (v) => _select(category: v),
                 ),
                 const Spacer(),
                 if (_canWrite)
                   IconButton(
                     tooltip: s.Bulk_Select,
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                     isSelected: _selection.active,
                     icon: const Icon(Icons.checklist_rounded),
                     selectedIcon: Icon(Icons.checklist_rounded, color: Theme.of(context).colorScheme.primary),
                     onPressed: () => _selection.active ? _selection.stop() : _selection.start(),
                   ),
+                if (_canWrite && comparing) const SizedBox(width: 8),
                 if (comparing)
                   _CompareButton(
                     value: _compare,
@@ -338,15 +344,12 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
                     missing: loaded.length - common,
                     onChanged: (v) => setState(() => _compare = v),
                   ),
-                IconButton(
-                  tooltip: s.UserList_Sort,
-                  icon: Icon(settings.direction == SortDirection.ascending
-                      ? Icons.arrow_upward_rounded
-                      : Icons.sort_rounded),
-                  onPressed: () => _openSheet(ListSortFilterTab.sort),
-                ),
+                if (_canWrite || comparing) const SizedBox(width: 8),
                 IconButton(
                   tooltip: s.UserList_Filter,
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                   onPressed: () => _openSheet(ListSortFilterTab.filter),
                   icon: Badge(
                     isLabelVisible: filterCount > 0,
@@ -356,19 +359,12 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
                         : Icons.filter_alt_outlined),
                   ),
                 ),
-                IconButton(
-                  tooltip: s.UserList_Display,
-                  onPressed: () => _openSheet(ListSortFilterTab.display),
-                  icon: Icon(settings.display.isGrid
-                      ? Icons.grid_view_rounded
-                      : Icons.view_agenda_outlined),
-                ),
               ],
             ),
           ),
         ),
         SizedBox(
-          height: _HeaderDelegate.chipsHeight,
+          height: 48,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -440,22 +436,42 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
 
     _shown = entries;
     if (_selection.active) _selection.retain(entries.map((e) => e.id));
-    Widget pickable(ListEntryView e, Widget card) =>
-        SelectableEntry(selection: _selection, id: e.id, child: card);
+    Widget pickable(ListEntryView e, Widget card, {bool isList = false}) =>
+        SelectableEntry(
+          selection: _selection,
+          id: e.id,
+          isList: isList,
+          child: card,
+        );
 
-    Widget? mark(ListEntryView e, {bool dense = false}) => comparing
-        ? MyListMark(id: e.id, category: e.category, dense: dense, onImage: dense, cache: _mine)
+    Widget? mark(ListEntryView e, {bool dense = false, Widget? emptyFallback}) => comparing
+        ? MyListMark(
+            id: e.id,
+            category: e.category,
+            dense: dense,
+            onImage: dense && emptyFallback == null,
+            cache: _mine,
+            emptyFallback: emptyFallback,
+          )
         : null;
 
     final now = DateTime.now();
     final display = c.settings.display;
-    final style = EntryCardStyle.fromPreferences(Preferences.general, showStatus: _status == null);
+    final style = EntryCardStyle.fromPreferences(
+      Preferences.general,
+      showStatus: _status == null,
+      colorScoreByStatus: true,
+    );
     final Widget list;
     if (display.isGrid) {
       list = SliverPadding(
         padding: listGridPadding(display.subType, top: 4),
         sliver: SliverGrid.builder(
-          gridDelegate: listGridDelegate(display),
+          gridDelegate: listGridDelegate(
+            display,
+            textScaler: MediaQuery.textScalerOf(context),
+            newComfortableGrid: style.newComfortableGrid,
+          ),
           itemCount: entries.length,
           itemBuilder: (context, i) => pickable(entries[i], EntryGridCard(
             key: ValueKey(entries[i].id),
@@ -464,13 +480,15 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
             actions: _actions,
             style: style,
             now: now,
-            mark: mark(entries[i], dense: true),
+            mark: display.subType == DisplaySubType.compact ||
+                    display.subType == DisplaySubType.comfortable
+                ? mark(entries[i], dense: true)
+                : null,
           )),
         ),
       );
     } else {
-      final subType =
-          display.subType == DisplaySubType.custom ? DisplaySubType.comfortable : display.subType;
+      final subType = display.subType;
       final locale = Localizations.localeOf(context).toString();
       list = SliverFixedExtentList.builder(
         itemExtent: listRowExtent(subType),
@@ -483,8 +501,19 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
           style: style,
           now: now,
           locale: locale,
-          mark: mark(entries[i], dense: subType == DisplaySubType.compact),
-        )),
+          mark: mark(
+            entries[i],
+            dense: subType == DisplaySubType.compact,
+            emptyFallback: subType == DisplaySubType.compact
+                ? EntryEpisodeBadges(
+                    entry: entries[i],
+                    now: now,
+                    showReleased: false,
+                    listen: false,
+                  )
+                : null,
+          ),
+        ), isList: true),
       );
     }
     return [
@@ -509,70 +538,39 @@ class _CompareButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final scheme = Theme.of(context).colorScheme;
-    PopupMenuEntry<_Compare> item(_Compare v, IconData icon, String label, int? count) => CheckedPopupMenuItem(
+    AppMenuEntry<_Compare> item(_Compare v, IconData icon, String label, int? count) => AppMenuItem(
           value: v,
-          checked: v == value,
-          child: Row(
-            children: [
-              Icon(icon, size: 20),
-              const SizedBox(width: 12),
-              Flexible(child: Text(count == null ? label : s.Mlp_Count(label, count))),
-            ],
-          ),
+          icon: icon,
+          label: count == null ? label : s.Mlp_Count(label, count),
+          selected: v == value,
         );
-    return PopupMenuButton<_Compare>(
-      tooltip: s.Mlp_Compare,
-      onSelected: onChanged,
-      icon: Badge(
-        isLabelVisible: value != _Compare.all,
-        smallSize: 8,
-        backgroundColor: scheme.primary,
-        child: Icon(Icons.compare_arrows_rounded, color: value == _Compare.all ? null : scheme.primary),
+    return SizedBox(
+      width: 36,
+      height: 36,
+      child: AppPopupMenu<_Compare>(
+        tooltip: s.Mlp_Compare,
+        iconPadding: EdgeInsets.zero,
+        iconStyle: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: EdgeInsets.zero,
+        ),
+        onSelected: onChanged,
+        icon: Badge(
+          isLabelVisible: value != _Compare.all,
+          smallSize: 8,
+          backgroundColor: scheme.primary,
+          child: Icon(Icons.compare_arrows_rounded, color: value == _Compare.all ? null : scheme.primary),
+        ),
+        itemBuilder: (context) => [
+          AppMenuHeader(s.Mlp_Compare),
+          item(_Compare.all, Icons.list_rounded, s.Mlp_All, null),
+          item(_Compare.common, Icons.person_rounded, s.Mlp_Common, common),
+          item(_Compare.missing, Icons.person_off_outlined, s.Mlp_Missing, missing),
+          AppMenuHeader(s.Mlp_Loaded_Hint),
+        ],
       ),
-      itemBuilder: (context) => [
-        PopupMenuItem<_Compare>(
-          enabled: false,
-          height: 36,
-          child: Text(s.Mlp_Compare, style: Theme.of(context).textTheme.labelLarge),
-        ),
-        item(_Compare.all, Icons.list_rounded, s.Mlp_All, null),
-        item(_Compare.common, Icons.person_rounded, s.Mlp_Common, common),
-        item(_Compare.missing, Icons.person_off_outlined, s.Mlp_Missing, missing),
-        PopupMenuItem<_Compare>(
-          enabled: false,
-          height: 32,
-          child: Text(
-            s.Mlp_Loaded_Hint,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ),
-      ],
     );
   }
-}
-
-/// The Anime / Manga switch, the sort, filter and display buttons, then the status chips.
-class _HeaderDelegate extends SliverPersistentHeaderDelegate {
-  static const double rowHeight = 52;
-  static const double chipsHeight = 48;
-
-  final Widget child;
-  final Color color;
-
-  const _HeaderDelegate({required this.child, required this.color});
-
-  @override
-  double get minExtent => rowHeight + chipsHeight;
-
-  @override
-  double get maxExtent => rowHeight + chipsHeight;
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) =>
-      ColoredBox(color: color, child: child);
-
-  @override
-  bool shouldRebuild(_HeaderDelegate oldDelegate) => true;
 }
 
 /// End of the list: asks the next page when it nears the viewport, spinner meanwhile, retry
@@ -626,6 +624,7 @@ class _DiscardingStatusCache extends ListStatusCache {
   @override
   void replaceStatuses(Map<int, CachedListStatus> values,
       {required Set<String>? statuses,
+      bool keepRepeating = false,
       String category = 'anime',
       AccountType tracker = AccountType.myanimelist}) {}
 }

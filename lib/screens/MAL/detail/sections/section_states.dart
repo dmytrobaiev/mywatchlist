@@ -80,12 +80,14 @@ class SectionMessage extends StatelessWidget {
 
 /// Round picture of a character, a person or a user: the image clipped to a
 /// circle, nothing painted behind it (no shadow, no elevation, no box). A
-/// missing or broken picture shows a person icon on a tinted circle (theme colours).
+/// missing or broken picture shows a person icon on a tinted circle (theme
+/// colours), or a clean muted circle when [plainPlaceholder] is `true`.
 class RoundAvatar extends StatelessWidget {
   final String? url;
   final double size;
   final VoidCallback? onTap;
   final String? semanticLabel;
+  final bool plainPlaceholder;
 
   const RoundAvatar({
     super.key,
@@ -93,6 +95,7 @@ class RoundAvatar extends StatelessWidget {
     this.size = 56,
     this.onTap,
     this.semanticLabel,
+    this.plainPlaceholder = false,
   });
 
   /// MAL serves a grey "question mark" picture for people without a photo.
@@ -102,12 +105,20 @@ class RoundAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final fallback = DecoratedBox(
-      decoration: BoxDecoration(color: scheme.secondaryContainer, shape: BoxShape.circle),
-      child: Center(
-        child: Icon(Icons.person, size: size * 0.55, color: scheme.onSecondaryContainer),
-      ),
-    );
+    final fallback = plainPlaceholder
+        ? DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox(width: size, height: size),
+          )
+        : DecoratedBox(
+            decoration: BoxDecoration(color: scheme.secondaryContainer, shape: BoxShape.circle),
+            child: Center(
+              child: Icon(Icons.person, size: size * 0.55, color: scheme.onSecondaryContainer),
+            ),
+          );
     final picture = isPlaceholderUrl(url)
         ? fallback
         : AppImage(

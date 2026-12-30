@@ -124,7 +124,6 @@ class CalendarCubit extends Cubit<CalendarState> {
 
   /// Joins airing episodes with the season list. An episode of an anime absent
   /// from the season (a long runner) keeps LiveChart's title and has no cover.
-  @visibleForTesting
   static List<CalendarEntry> joinEntries(
     List<AiringEpisode> episodes,
     Map<int, Anime> season, {
@@ -140,8 +139,12 @@ class CalendarCubit extends Cubit<CalendarState> {
           airingAt: e.airingAt,
           numEpisodes: _positive(season[e.malId]?.numEpisodes),
           // The list cache follows the edits; the season's copy can be half an hour old.
-          listStatus: statusOf(e.malId) ?? season[e.malId]?.myListStatus?.status,
+          listStatus: statusOf(e.malId) ??
+              (ListStatusCache.instance.isRemoved(e.malId)
+                  ? null
+                  : season[e.malId]?.myListStatus?.status),
           relatedLinks: e.relatedLinks,
+          isNsfw: season[e.malId]?.isNsfwRated ?? false,
         ),
     ];
   }

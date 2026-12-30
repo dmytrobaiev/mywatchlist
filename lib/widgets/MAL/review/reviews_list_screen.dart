@@ -8,6 +8,7 @@ import 'package:mywatchlist/services/api/MAL/web/review_write_api.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_reviews.dart';
+import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_filter_bar.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
@@ -20,18 +21,27 @@ import 'package:mywatchlist/widgets/MAL/review/reviews_feed.dart';
 class ReviewsListScreen extends StatefulWidget {
   final int id;
   final String category;
+  final bool isCurrentlyAiring;
 
-  const ReviewsListScreen({super.key, required this.id, this.category = 'anime'});
+  const ReviewsListScreen({
+    super.key,
+    required this.id,
+    this.category = 'anime',
+    this.isCurrentlyAiring = false,
+  });
 
   @override
   State<ReviewsListScreen> createState() => _ReviewsListScreenState();
 }
 
 class _ReviewsListScreenState extends State<ReviewsListScreen> {
-  static const double _cardHeight = 400;
+  static const double _cardHeight = 254;
   static const double _loadMoreDistance = 800;
 
-  late final ReviewsFeed _feed = ReviewsFeed(id: widget.id, category: widget.category);
+  late final ReviewsFeed _feed = ReviewsFeed(
+    id: widget.id,
+    category: widget.category,
+  );
   final ScrollController _scroll = ScrollController();
   ReviewFilters _filters = const ReviewFilters();
   List<AnimeReview> _visible = const [];
@@ -40,12 +50,15 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    BlockedReviewers.instance.ensureLoaded();
+    BlockedReviewers.instance.addListener(_onFeed);
     _feed.start();
     _feed.addListener(_onFeed);
   }
 
   @override
   void dispose() {
+    BlockedReviewers.instance.removeListener(_onFeed);
     _feed.removeListener(_onFeed);
     _feed.dispose();
     _scroll.removeListener(_onScroll);
@@ -61,20 +74,25 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
     if (position.pixels >= position.maxScrollExtent - _loadMoreDistance) _feed.loadMore();
   }
 
-  List<AnimeReview> _filtered() =>
-      filterReviews(_feed.reviews, sort: _filters.sort, score: _filters.score, tags: _filters.tags);
+  List<AnimeReview> _filtered() => _feed.reviews;
 
-  void _setFilters(ReviewFilters filters) => setState(() {
-        _filters = filters;
-        _visible = _filtered();
-      });
+  void _setFilters(ReviewFilters filters) {
+    setState(() {
+      _filters = filters;
+    });
+    _feed.setQuery(sort: filters.sort, tags: filters.tags);
+  }
 
   String get _webUrl => 'https://myanimelist.net/${widget.category}/${widget.id}/x/reviews';
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final hasContent = !_feed.isEmpty;
+    final showControls = hasContent ||
+        _feed.hasLoadedOnce ||
+        _feed.everLoaded ||
+        _filters.narrowed ||
+        _filters.sort != ReviewSort.helpful;
     return Scaffold(
       body: CustomScrollView(
         controller: _scroll,
@@ -88,12 +106,12 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
               IconButton(
                 tooltip: S.current.Social_Review_Open_Web,
                 icon: const Icon(Icons.open_in_browser),
-                onPressed: () => openLink(context, _webUrl),
+                onPressed: () => openInBrowser(context, _webUrl),
               ),
             ],
-            bottom: hasContent
+            bottom: showControls
                 ? PreferredSize(
-                    preferredSize: const Size.fromHeight(46),
+                    preferredSize: const Size.fromHeight(48),
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: ReviewFilterBar(
@@ -101,20 +119,20 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
                         distribution: _feed.distribution,
                         tags: _feed.tags,
                         onChanged: _setFilters,
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                        padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
                       ),
                     ),
                   )
                 : null,
           ),
-          ..._content(theme, hasContent),
+          ..._content(hasContent),
           const SliverToBoxAdapter(child: SizedBox(height: 80)),
         ],
       ),
     );
   }
 
-  List<Widget> _content(ThemeData theme, bool hasContent) {
+  List<Widget> _content(bool hasContent) {
     if (_feed.loading && !hasContent) {
       return [
         SliverPadding(
@@ -142,22 +160,16 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
       return [
         SliverFillRemaining(
           hasScrollBody: false,
-          child: ReviewsEmptyState(filtered: hasContent, onClear: () => _setFilters(_filters.cleared())),
+          child: ReviewsEmptyState(
+            filtered: _filters.narrowed,
+            onClear: () => _setFilters(_filters.cleared()),
+          ),
         ),
       ];
     }
     final showLoader = _feed.hasMore && _feed.loading;
     return [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Text(
-            S.current.Social_Reviews_Count(_visible.length),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-          ),
-        ),
-      ),
+      const SliverToBoxAdapter(child: SizedBox(height: 8)),
       SliverPadding(
         padding: const EdgeInsetsDirectional.only(start: 10),
         sliver: SliverFixedExtentList(
@@ -167,9 +179,11 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
               if (index == _visible.length) return const ReviewLoadingCard();
               return ReviewItem(
                 review: _visible[index],
+                category: widget.category,
                 onTap: () => showReviewPager(
                   context,
                   reviews: _visible,
+                  feed: _feed,
                   initialIndex: index,
                   category: widget.category,
                 ),

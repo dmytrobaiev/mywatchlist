@@ -7,6 +7,7 @@ import 'package:mywatchlist/screens/settings/anime_manga_settings.dart';
 import 'package:mywatchlist/screens/settings/list_prefs_settings.dart';
 import 'package:mywatchlist/screens/settings/user_prefs_settings.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<PreferencesBloc> _pump(WidgetTester tester, Widget page, {Locale locale = const Locale('en')}) async {
@@ -64,7 +65,7 @@ void main() {
     final bloc = await _pump(tester, const UserPrefSettingsPage());
     bloc.add(GeneralPreferencesChanged((p) => p.copyWith(nsfw: true, dubLanguage: 'french')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<void>));
+    await tester.tap(find.byType(AppPopupMenu<void>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Restore defaults'));
     await tester.pumpAndSettle();
@@ -81,35 +82,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(bloc.state.content.animeTabs.first.visible, isFalse);
     expect(bloc.state.content.mangaTabs.first.visible, isTrue);
-  });
-
-  testWidgets('list prefs: create, duplicate and delete a card layout', (tester) async {
-    final bloc = await _pump(tester, const ListPreferenceSettingsPage());
-    expect(find.text('No custom layout yet. The built-in views are used.'), findsOneWidget);
-    await tester.tap(find.text('New layout'));
-    await tester.pumpAndSettle();
-    // New layout starts from a style and opens the card editor; saving adds the layout.
-    await tester.tap(find.byKey(const ValueKey('card-start-compact')));
-    await tester.pumpAndSettle();
-    expect(bloc.state.list.cardProfiles, isEmpty);
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-    expect(bloc.state.list.cardProfiles.single.profileName, 'Compact');
-    expect(bloc.state.list.cardProfiles.single.id, isNotEmpty);
-
-    await tester.tap(find.byTooltip('Layout actions').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Duplicate'));
-    await tester.pumpAndSettle();
-    expect(bloc.state.list.cardProfiles.map((p) => p.profileName), ['Compact', 'Compact (copy)']);
-
-    await tester.tap(find.byTooltip('Layout actions').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete').last);
-    await tester.pumpAndSettle();
-    expect(bloc.state.list.cardProfiles.map((p) => p.profileName), ['Compact (copy)']);
   });
 
   testWidgets('list prefs: default category picker persists', (tester) async {

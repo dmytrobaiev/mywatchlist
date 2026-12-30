@@ -3,6 +3,7 @@ import 'package:mywatchlist/constants/constants.dart' show TitleLang, loadingErr
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/screens/MAL/detail/header/title_lang_switch.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 
@@ -29,12 +30,29 @@ class DetailCoverCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final urls = data.galleryUrls;
     final radius = BorderRadius.circular(10);
+    final effectiveHeroTag =
+        data.heroTag ?? 'detail-cover-${data.category}-${data.id}';
     final card = SizedBox(
       height: height,
       child: Stack(
         children: [
           InkWell(
-            onTap: () => zoomInImageList(context, urls),
+            splashColor: AppColors.imageSplash,
+            highlightColor: AppColors.imageHighlight,
+            onTap: () => zoomInImageList(
+              context,
+              urls,
+              0,
+              [effectiveHeroTag],
+              [
+                AppImage.provider(
+                  urls.first,
+                  logicalHeight: height,
+                  devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+                  fit: BoxFit.cover,
+                ),
+              ],
+            ),
             borderRadius: radius,
             child: AppImage(
               url: urls.first,
@@ -62,8 +80,10 @@ class DetailCoverCard extends StatelessWidget {
         ],
       ),
     );
-    final heroTag = data.heroTag;
-    return heroTag == null ? card : Hero(tag: heroTag, child: card);
+    return Hero(
+      tag: effectiveHeroTag,
+      child: Material(type: MaterialType.transparency, child: card),
+    );
   }
 }
 
@@ -74,11 +94,13 @@ class _MoreInfoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = AppColors.of(context);
     return Tooltip(
       message: S.current.Dh_More_Info,
       child: Material(
-        color: scheme.surface.withValues(alpha: onPressed == null ? .5 : .9),
+        color: onPressed == null
+            ? tokens.imageScrim.withValues(alpha: 0.4)
+            : tokens.imageScrim,
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
@@ -87,8 +109,11 @@ class _MoreInfoButton extends StatelessWidget {
             width: 40,
             height: 40,
             child: Icon(
-              Icons.info,
-              color: onPressed == null ? scheme.onSurface.withValues(alpha: .4) : scheme.onSurface,
+              Icons.info_outline,
+              size: 22,
+              color: onPressed == null
+                  ? tokens.onImageScrim.withValues(alpha: .4)
+                  : tokens.onImageScrim,
             ),
           ),
         ),

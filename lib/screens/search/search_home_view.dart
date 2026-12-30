@@ -17,12 +17,14 @@ class SuggestionState {
   final String query;
   final String category;
   final List<Anime> items;
+  final List<({String query, String label})> specials;
   final bool loading;
 
   const SuggestionState({
     this.query = '',
     this.category = 'anime',
     this.items = const [],
+    this.specials = const [],
     this.loading = false,
   });
 
@@ -39,14 +41,20 @@ class SearchHomeView extends StatelessWidget {
 
   /// Runs [query] as typed (a past search, a ranking chip, a season).
   final ValueChanged<String> onQuery;
+
+  /// Fills [query] into the search bar without submitting (e.g. long-pressing a tag suggestion).
+  final ValueChanged<String>? onFillQuery;
   final ScrollController? controller;
+  final double topPadding;
 
   const SearchHomeView({
     super.key,
     required this.history,
     required this.suggestions,
     required this.onQuery,
+    this.onFillQuery,
     this.controller,
+    this.topPadding = 0,
   });
 
   @override
@@ -55,7 +63,12 @@ class SearchHomeView extends StatelessWidget {
       controller: controller,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
-        _SuggestionsSliver(suggestions: suggestions, onQuery: onQuery),
+        if (topPadding > 0) SliverToBoxAdapter(child: SizedBox(height: topPadding)),
+        _SuggestionsSliver(
+          suggestions: suggestions,
+          onQuery: onQuery,
+          onFillQuery: onFillQuery,
+        ),
         _QueriesSliver(history: history, onQuery: onQuery),
         _RecentSliver(
           stream: history.recentAnimeStream,
@@ -122,8 +135,13 @@ class _SectionHeader extends StatelessWidget {
 class _SuggestionsSliver extends StatelessWidget {
   final ValueListenable<SuggestionState> suggestions;
   final ValueChanged<String> onQuery;
+  final ValueChanged<String>? onFillQuery;
 
-  const _SuggestionsSliver({required this.suggestions, required this.onQuery});
+  const _SuggestionsSliver({
+    required this.suggestions,
+    required this.onQuery,
+    this.onFillQuery,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -132,26 +150,51 @@ class _SuggestionsSliver extends StatelessWidget {
       builder: (context, state, _) {
         if (!state.isActive) return const SliverToBoxAdapter(child: SizedBox.shrink());
         final theme = Theme.of(context);
+        final isSpecialInput = state.query.startsWith('#');
         return SliverMainAxisGroup(
           slivers: [
             _SectionHeader(S.current.Srch_Suggestions),
-            SliverToBoxAdapter(
-              child: ListTile(
-                dense: true,
-                leading: const Icon(Icons.search_rounded),
-                title: Text(S.current.Srch_Search_For(state.query)),
-                trailing: state.loading
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : null,
-                onTap: () => onQuery(state.query),
+            if (!isSpecialInput)
+              SliverToBoxAdapter(
+                child: ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.search_rounded),
+                  title: Text(S.current.Srch_Search_For(state.query)),
+                  trailing: state.loading
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : null,
+                  onTap: () => onQuery(state.query),
+                ),
               ),
-            ),
+            if (state.specials.isNotEmpty)
+              SliverList.builder(
+                itemCount: state.specials.length,
+                itemBuilder: (context, index) {
+                  final preset = state.specials[index];
+                  return ListTile(
+                    dense: true,
+                    leading: Icon(Icons.tag_rounded, color: theme.colorScheme.primary),
+                    title: Text(
+                      preset.query,
+                      style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      preset.label,
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                    onTap: () => onQuery(preset.query),
+                    onLongPress: onFillQuery == null ? null : () => onFillQuery!(preset.query),
+                  );
+                },
+              ),
             SliverList.builder(
               itemCount: state.items.length,
-              itemBuilder: (context, index) =>
-                  MediaTile(item: state.items[index], category: state.category, size: MediaTileSize.compact),
+              itemBuilder: (context, index) => _SuggestionTile(
+                item: state.items[index],
+                category: state.category,
+              ),
             ),
-            if (!state.loading && state.items.isEmpty)
+            if (!state.loading && state.items.isEmpty && state.specials.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -164,6 +207,81 @@ class _SuggestionsSliver extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _SuggestionTile extends StatelessWidget {
+  final Anime item;
+  final String category;
+
+  const _SuggestionTile({required this.item, required this.category});
+
+  String? _mediaTypeLabel() {
+    final raw = item.mediaType?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    return switch (raw.toLowerCase()) {
+      'tv' => 'TV',
+      'ova' => 'OVA',
+      'ona' => 'ONA',
+      'cm' => 'CM',
+      'pv' => 'PV',
+      'tv_special' => 'TV Special',
+      'light_novel' => 'Light Novel',
+      'one_shot' => 'One-shot',
+      _ => raw
+          .split('_')
+          .where((w) => w.isNotEmpty)
+          .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+          .join(' '),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final mediaType = _mediaTypeLabel();
+    return InkWell(
+      onTap: () => openMedia(context, item, category),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        child: Row(
+          children: [
+            SearchThumb(
+              url: item.imageUrl,
+              width: 40,
+              height: 56,
+              radius: 6,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  if (mediaType != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      mediaType,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -282,6 +400,7 @@ class _RecentList extends StatelessWidget {
                 gridHeight: cardHeight,
                 showText: false,
                 showMemberCount: true,
+                showMembers: size != HomePageTileSize.xs,
                 displaySubType: DisplaySubType.compact,
                 onTap: () => openMedia(context, item, category),
                 onClose: () => onRemove(item.id),

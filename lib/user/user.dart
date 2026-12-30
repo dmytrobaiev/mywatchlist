@@ -10,7 +10,6 @@ import 'package:mywatchlist/services/auth/mal_authresp.dart';
 import 'package:mywatchlist/services/auth/simkl_authresp.dart';
 import 'package:mywatchlist/user/accounts/account_manager.dart';
 import 'package:mywatchlist/user/base_user.dart' show AuthStatus;
-import 'package:mywatchlist/user/userpref.dart';
 
 // One AuthStatus for the whole app (base_user.dart): a second enum of the same name made
 // every comparison across the two files false.
@@ -24,9 +23,6 @@ class UserMal with ChangeNotifier {
   String? username;
   String? profileImage;
   AuthStatus status = AuthStatus.UNAUTHENTICATED;
-  /// Legacy in-memory holder of the background path, still written by
-  /// `utils/sidebar_bg_manager.dart`. DailyAL preferences live in `PreferencesBloc`.
-  final UserPreferences pref = UserPreferences();
 
   factory UserMal() {
     return _instance;

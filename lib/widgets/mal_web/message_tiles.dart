@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/mal_web/messages_screen.dart' show openMalMessages;
 import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
 import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
 import 'package:mywatchlist/services/auth/mal_web_session.dart';
-import 'package:mywatchlist/utils/sidebar_extension.dart';
 import 'package:mywatchlist/widgets/mal_web/message_composer/message_markup_view.dart';
 import 'package:mywatchlist/widgets/forum/forum_common.dart';
 import 'package:mywatchlist/widgets/user/profile/profile_comments.dart' show formatCommentDate;
@@ -280,7 +278,7 @@ class MalMessagesConnect extends StatelessWidget {
             if (!unsupported) ...[
               const SizedBox(height: 20),
               FilledButton.icon(
-                onPressed: () => MalAuthV2().handleSignIn(context: context),
+                onPressed: () => MalAuthV2().handleSignIn(context: context, webSession: true),
                 icon: const Icon(Icons.login_rounded),
                 label: Text(s.Ms_Connect),
               ),
@@ -340,14 +338,4 @@ class MalMessagesUnreadBadge extends StatelessWidget {
       child: child,
     );
   }
-}
-
-/// A sidebar destination for the messages (`AppSidebar.extraItems`), with the unread count.
-SidebarMenuItem malMessagesSidebarItem(BuildContext context, {VoidCallback? onTap}) {
-  return SidebarMenuItem(
-    icon: Icons.mail_outline_rounded,
-    title: S.of(context).Pm_Title,
-    onTap: onTap ?? () => openMalMessages(context),
-    trailing: const MalMessagesUnreadBadge(),
-  );
 }

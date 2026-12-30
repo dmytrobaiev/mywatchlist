@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:flutter/services.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/generated/l10n.dart';
@@ -256,20 +257,20 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> {
 
   Widget _sortMenu() {
     if (topic?.numberOfPosts == null) return const SizedBox.shrink();
-    return PopupMenuButton<bool>(
+    return AppPopupMenu<bool>(
       tooltip: S.current.Fc_Sort,
       icon: const Icon(Icons.sort),
       onSelected: _changeSort,
       itemBuilder: (_) => [
-        CheckedPopupMenuItem(
+        AppMenuItem<bool>(
           value: false,
-          checked: !_newestFirst,
-          child: Text(S.current.Fc_Sort_Oldest),
+          label: S.current.Fc_Sort_Oldest,
+          selected: !_newestFirst,
         ),
-        CheckedPopupMenuItem(
+        AppMenuItem<bool>(
           value: true,
-          checked: _newestFirst,
-          child: Text(S.current.Fc_Sort_Newest),
+          label: S.current.Fc_Sort_Newest,
+          selected: _newestFirst,
         ),
       ],
     );

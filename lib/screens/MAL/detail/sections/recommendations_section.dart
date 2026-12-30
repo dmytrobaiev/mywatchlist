@@ -10,8 +10,8 @@ import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/MAL/content/recommanimewidget.dart';
 
-/// Recommendations; arrow opens the page with the users' comments. With a MyAnimeList account
-/// the title row also offers MAL's own form to recommend a similar title.
+/// Recommendations; arrow opens the page with the users' comments, where a MyAnimeList
+/// account also has MAL's form button in the top-right AppBar to recommend a similar title.
 DetailSection? recommendationsSection(DetailData data) {
   final recommendations = data.content?.recommendations;
   if (nullOrEmpty(recommendations)) return null;
@@ -22,11 +22,13 @@ DetailSection? recommendationsSection(DetailData data) {
       horizPadding: detailHorizPadding,
       recommAnime: recommendations!,
     ),
-    trailing: _RecommendButton(category: data.category, id: data.id),
     onViewAll: (context) => gotoPage(
       context: context,
       newPage: Scaffold(
-        appBar: AppBar(title: Text(S.current.Recommendations)),
+        appBar: AppBar(
+          title: Text(S.current.Recommendations),
+          actions: [_RecommendButton(category: data.category, id: data.id)],
+        ),
         body: ContentFullRecommendation(id: data.id, category: data.category),
       ),
     ),

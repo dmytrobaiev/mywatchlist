@@ -25,11 +25,13 @@ ListEntryView weeklyEntryFromNode(Map<String, dynamic> node) {
   final picture = node['main_picture'];
   final broadcast = node['broadcast'];
   final ls = node['my_list_status'] is Map ? node['my_list_status'] as Map : const {};
-  // MAL sends no list status (another tracker is active): the user's list cache tells it.
-  final cached = ls.isEmpty ? ListStatusCache.instance.entryOf(toInt(node['id'])) : null;
+  final id = toInt(node['id']);
+  final cache = ListStatusCache.instance;
+  final removed = cache.isRemoved(id, category: 'anime');
+  final cached = removed ? null : cache.entryOf(id, category: 'anime');
   return ListEntryView(
-    id: toInt(node['id']),
-    malId: toInt(node['id']),
+    id: id,
+    malId: id,
     category: 'anime',
     title: text(node['title']) ?? '',
     imageUrl: picture is Map ? text(picture['medium']) ?? text(picture['large']) : null,
@@ -51,12 +53,12 @@ ListEntryView weeklyEntryFromNode(Map<String, dynamic> node) {
     broadcast: broadcast is Map
         ? BroadcastSlot.fromMal(text(broadcast['day_of_the_week']), text(broadcast['start_time']))
         : null,
-    status: ListEntryStatus.fromMal(text(ls['status']) ?? cached?.status),
-    score: cached?.score ?? toInt(ls['score']),
-    progress: cached?.progress ?? toInt(ls['num_episodes_watched']),
-    repeating: ls['is_rewatching'] == true,
-    priority: toInt(ls['priority']),
-    updatedAt: DateTime.tryParse(text(ls['updated_at']) ?? ''),
+    status: removed ? null : ListEntryStatus.fromMal(cached?.status ?? text(ls['status'])),
+    score: removed ? 0 : (cached?.score ?? toInt(ls['score'])),
+    progress: removed ? 0 : (cached?.progress ?? toInt(ls['num_episodes_watched'])),
+    repeating: removed ? false : (ls['is_rewatching'] == true),
+    priority: removed ? 0 : toInt(ls['priority']),
+    updatedAt: removed ? null : DateTime.tryParse(text(ls['updated_at']) ?? ''),
   );
 }
 

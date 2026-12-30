@@ -7,9 +7,11 @@ import 'package:mywatchlist/screens/MAL/detail/detail_error.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart';
 import 'package:mywatchlist/screens/MAL/detail/header/detail_title.dart';
 import 'package:mywatchlist/screens/MAL/detail/section_frame.dart';
+import 'package:mywatchlist/screens/MAL/detail/sections/forums_section.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/pump_app.dart';
 
@@ -33,6 +35,7 @@ MalAnime _content({AlternativeTitles? alt}) => MalAnime(
       title: 'Shingeki no Kyojin',
       synopsis: 'Walls.',
       alternativeTitles: alt,
+      pictures: [Picture(large: 'https://example.invalid/p.jpg')],
     );
 
 List<TabType> _types(List<DetailSection> sections) =>
@@ -55,6 +58,7 @@ void main() {
       final sections = DetailSections.build(_data(content: _content()));
       expect(_types(sections), [
         TabType.Synopsis,
+        TabType.Related,
         TabType.Episodes,
         TabType.Reviews,
         TabType.Forums,
@@ -65,6 +69,7 @@ void main() {
         TabType.ScoreStats,
         TabType.More_Info,
       ]);
+      expect(_types(sections), isNot(contains(TabType.Adaptations)));
       expect(sections.every((s) => s.isTab), isTrue);
     });
 
@@ -82,10 +87,12 @@ void main() {
           [TabType.More_Info, TabType.Synopsis]);
     });
 
-    test('a manga page uses the manga order, without staff', () {
+    test('a manga page uses the manga order, with Related and without Staff or Adaptations', () {
       final types = _types(
           DetailSections.build(_data(category: 'manga', content: _content())));
       expect(types.first, TabType.Synopsis);
+      expect(types, contains(TabType.Related));
+      expect(types, isNot(contains(TabType.Adaptations)));
       expect(types, isNot(contains(TabType.Staff)));
       expect(types, isNot(contains(TabType.Media)));
       expect(types, isNot(contains(TabType.Episodes)));
@@ -109,6 +116,37 @@ void main() {
       expect(
           detailTabLabel(TabType.Interest_Stacks), S.current.Interest_Stacks);
       expect(detailTabLabel(TabType.ScoreStats), S.current.Score_Stats);
+      expect(detailTabLabel(TabType.Forums), S.current.Forums);
+    });
+
+    test('Forums section label and clubs subheader follow hideForums preference',
+        () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+      final sp = await SharedPreferences.getInstance();
+      final bloc = PreferencesBloc(store: PreferencesStore(sp));
+      addTearDown(() async {
+        await bloc.close();
+        Preferences.reset();
+      });
+
+      final data = _data(content: _content());
+      expect(detailTabLabel(TabType.Forums), S.current.Forums);
+      final withForums = forumsSection(data)!;
+      expect(withForums.title, S.current.Forums);
+      expect(withForums.onViewAll, isNotNull);
+
+      bloc.add(ContentPreferencesChanged((p) => p.copyWith(hideForums: true)));
+      await bloc.stream.first;
+
+      expect(detailTabLabel(TabType.Forums), S.current.Clubs);
+      final clubsOnly = forumsSection(data)!;
+      expect(clubsOnly.title, S.current.Clubs);
+      expect(clubsOnly.onViewAll, isNull);
+      expect(
+        clubsOnly.child,
+        isA<TitleClubsRow>().having((r) => r.showHeader, 'showHeader', isFalse),
+      );
     });
   });
 

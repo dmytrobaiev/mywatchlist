@@ -36,35 +36,44 @@ class DetailHeaderBackground extends StatelessWidget {
     final picture = url;
     return ColoredBox(
       color: color,
-      child: !show || picture == null || picture.isEmpty
-          ? const SizedBox.expand()
-          : Stack(
-              fit: StackFit.expand,
-              children: [
-                AppImage(
-                  url: picture,
-                  fit: BoxFit.cover,
-                  errorWidget: (_) => fallbackUrl == null || fallbackUrl == picture
-                      ? const SizedBox.shrink()
-                      : AppImage(
-                          url: fallbackUrl!,
-                          fit: BoxFit.cover,
-                          errorWidget: (_) => const SizedBox.shrink(),
-                        ),
-                ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: banner
-                          ? [color.withValues(alpha: .55), color.withValues(alpha: .75), color]
-                          : [color.withValues(alpha: .78), color],
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        child: !show || picture == null || picture.isEmpty
+            ? const SizedBox.expand(key: ValueKey('detail-bg-empty'))
+            : Stack(
+                key: ValueKey('detail-bg-$banner-$picture'),
+                fit: StackFit.expand,
+                children: [
+                  AppImage(
+                    url: picture,
+                    fit: BoxFit.cover,
+                    errorWidget: (_) =>
+                        fallbackUrl == null || fallbackUrl == picture
+                            ? const SizedBox.shrink()
+                            : AppImage(
+                                url: fallbackUrl!,
+                                fit: BoxFit.cover,
+                                errorWidget: (_) => const SizedBox.shrink(),
+                              ),
+                  ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: banner
+                            ? [
+                                color.withValues(alpha: .55),
+                                color.withValues(alpha: .75),
+                                color,
+                              ]
+                            : [color.withValues(alpha: .78), color],
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
   }
 }

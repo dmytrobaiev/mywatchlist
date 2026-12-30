@@ -181,9 +181,16 @@ void main() {
       expect(asked.single.toString(), 'https://myanimelist.net/character/417');
       expect(find.text(S.current.Fch_Load_Failed), findsNothing);
       expect(find.text('Lelouch Lamperouge'), findsWidgets);
-      await tester.tap(find.text(S.current.Fch_Details));
+      expect(find.text('Biography'), findsOneWidget);
+      final animeographyFinder =
+          find.textContaining(S.current.Fch_Animeography, findRichText: true);
+      await tester.scrollUntilVisible(
+        animeographyFinder,
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
       await _settle(tester);
-      expect(find.textContaining(S.current.Fch_Animeography, findRichText: true), findsOneWidget);
+      expect(animeographyFinder, findsOneWidget);
     });
 
     testWidgets('a person loads from MyAnimeList\'s page', (tester) async {
@@ -192,8 +199,9 @@ void main() {
       await _settle(tester);
       expect(asked.single.toString(), 'https://myanimelist.net/people/118');
       expect(find.text('Hiroshi Kamiya'), findsWidgets);
-      await tester.tap(find.text(S.current.Fch_Details));
-      await _settle(tester);
+      expect(find.text('神谷 浩史'), findsOneWidget);
+      expect(find.text('Biography'), findsOneWidget);
+      expect(find.text('Show more'), findsOneWidget);
       expect(find.textContaining(S.current.Fch_Voice_Roles, findRichText: true), findsOneWidget);
     });
 
