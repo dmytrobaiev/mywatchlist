@@ -1,15 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/side_bar.dart';
 import 'package:mywatchlist/screens/home_screen.dart';
-import 'package:mywatchlist/user/accounts/account_bloc.dart';
-import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
-import 'package:mywatchlist/user/user_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// What the app told the platform: the last `setFrameworkHandlesBack` value and how many
@@ -165,62 +159,5 @@ void main() {
     const rtl = EdgeInsets.only(left: 40, right: 10);
     // The end drawer sits on the left in right-to-left layouts.
     expect(sidebarEdgeDragWidth(rtl, TextDirection.rtl), greaterThan(40 + 16));
-  });
-
-  group('sidebar account entries', () {
-    final users = UserManager.instance;
-
-    void setMal({required bool signedIn}) {
-      final mal = users.getUserByTracker(AccountType.myanimelist)!;
-      mal.status = signedIn ? AuthStatus.AUTHENTICATED : AuthStatus.UNAUTHENTICATED;
-      mal.needsReLogin = false;
-      mal.username = signedIn ? 'neo' : null;
-    }
-
-    tearDown(() => setMal(signedIn: false));
-
-    Future<AccountBloc> pumpSidebar(WidgetTester tester, String? Function() onLogin) async {
-      final bloc = AccountBloc()..add(LoadAccountEvent());
-      addTearDown(bloc.close);
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-      await tester.pumpWidget(BlocProvider<AccountBloc>.value(
-        value: bloc,
-        child: MaterialApp(
-          localizationsDelegates: const [S.delegate],
-          routes: {
-            '/login': (_) => Scaffold(body: Text(onLogin() ?? 'login')),
-          },
-          home: const Scaffold(body: AppSidebar()),
-        ),
-      ));
-      await tester.pump();
-      return bloc;
-    }
-
-    testWidgets('a signed-in user can add another account', (tester) async {
-      setMal(signedIn: true);
-      var opened = 0;
-      await pumpSidebar(tester, () {
-        opened++;
-        return null;
-      });
-      await tester.scrollUntilVisible(find.text(S.current.Logout), 100,
-          scrollable: find.byType(Scrollable).first);
-      final add = find.text(S.current.Sidebar_Add_Account);
-      expect(add, findsOneWidget);
-      expect(find.text(S.current.Log_In), findsNothing);
-      await tester.tap(add);
-      await tester.pumpAndSettle();
-      expect(opened, 1);
-      expect(find.text('login'), findsOneWidget);
-    });
-
-    testWidgets('a signed-out user only sees Log In', (tester) async {
-      setMal(signedIn: false);
-      await pumpSidebar(tester, () => null);
-      await tester.scrollUntilVisible(find.text(S.current.Log_In), 100,
-          scrollable: find.byType(Scrollable).first);
-      expect(find.text(S.current.Sidebar_Add_Account), findsNothing);
-    });
   });
 }

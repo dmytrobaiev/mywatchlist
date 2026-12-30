@@ -82,9 +82,9 @@
   "UserList_Chapter_Count": "{count, plural, =1{1 chap.} other{{count} chap.}}",
   "UserList_Volume_Count": "{count, plural, =1{1 vol.} other{{count} vol.}}",
   "UserList_Episode_Short": "Ép. {number}",
-  "UserList_In_Days_Hours": "dans {days} j {hours} h",
-  "UserList_In_Hours_Minutes": "dans {hours} h {minutes} min",
-  "UserList_In_Minutes": "dans {minutes} min",
+  "UserList_In_Days_Hours": "dans {days}j {hours}h",
+  "UserList_In_Hours_Minutes": "dans {hours}h {minutes}m",
+  "UserList_In_Minutes": "dans {minutes}m",
   "UserList_Short_Days_Hours": "{days} j {hours} h",
   "UserList_Short_Hours_Minutes": "{hours} h {minutes} min",
   "UserList_Priority_High": "Haute",
@@ -136,5 +136,7 @@
   "UserList_Sort_Aired_To": "Fin de diffusion",
   "UserList_Sort_Published_From": "Date de publication",
   "UserList_Sort_Published_To": "Fin de publication",
-  "UserList_Sort_My_Start": "Ma date de début"
+  "UserList_Sort_My_Start": "Ma date de début",
+  "UserList_Save_Height_Per_Layout": "Mémoriser la hauteur par densité",
+  "UserList_Save_Height_Per_Layout_Desc": "Enregistrer une hauteur de carte distincte pour chaque densité"
 }

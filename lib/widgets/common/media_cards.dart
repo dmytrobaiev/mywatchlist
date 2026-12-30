@@ -18,6 +18,7 @@ class EpisodePicture extends StatelessWidget {
   final int? number;
   final double width;
   final double height;
+  final bool loading;
 
   const EpisodePicture({
     super.key,
@@ -26,11 +27,24 @@ class EpisodePicture extends StatelessWidget {
     required this.width,
     required this.height,
     this.fallbackUrl,
+    this.loading = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    if (loading) {
+      return SizedBox(
+        width: width,
+        height: height,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: _radius,
+          ),
+        ),
+      );
+    }
     final plain = DecoratedBox(
       decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: _radius),
       child: number == null
@@ -91,7 +105,13 @@ class VideoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final url = video.url;
-    final image = (video.imageUrl ?? '').isNotEmpty ? video.imageUrl : fallbackImageUrl;
+    final image = (video.imageUrl ?? '').isNotEmpty
+        ? video.imageUrl
+        : (video.fallbackThumbnailUrl ?? fallbackImageUrl);
+    final fallback = (video.fallbackThumbnailUrl ?? '').isNotEmpty &&
+            video.fallbackThumbnailUrl != image
+        ? video.fallbackThumbnailUrl
+        : fallbackImageUrl;
     return SizedBox(
       width: mediaCardWidth,
       child: InkWell(
@@ -102,7 +122,13 @@ class VideoCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Stack(alignment: Alignment.center, children: [
-              EpisodePicture(url: image, number: null, width: mediaCardWidth, height: mediaPictureHeight),
+              EpisodePicture(
+                url: image,
+                fallbackUrl: fallback,
+                number: null,
+                width: mediaCardWidth,
+                height: mediaPictureHeight,
+              ),
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: .55),

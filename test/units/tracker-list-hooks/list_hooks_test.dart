@@ -136,12 +136,15 @@ void main() {
       return with_ == null ? tile : _scoped(with_, tile);
     }
 
-    testWidgets('the status pill uses the tracker wording', (tester) async {
-      await tester.pumpWidget(_app(row(_anime(2, status: ListEntryStatus.planned), with_: look)));
+    testWidgets('the status pill uses the tracker wording and list rows omit it', (tester) async {
+      final entry = _anime(2, status: ListEntryStatus.planned);
+      await tester.pumpWidget(_app(_scoped(look, StatusPill(entry: entry))));
       expect(find.text('Want to watch'), findsOneWidget);
-      await tester.pumpWidget(_app(row(_anime(2, status: ListEntryStatus.planned))));
+      await tester.pumpWidget(_app(StatusPill(entry: entry)));
       expect(find.text('Want to watch'), findsNothing);
       expect(find.text('Plan to watch'), findsOneWidget);
+      await tester.pumpWidget(_app(row(entry, with_: look)));
+      expect(find.byType(StatusPill), findsNothing);
     });
 
     testWidgets('user and community scores use the tracker display', (tester) async {
@@ -188,7 +191,8 @@ void main() {
           ]))));
       expect(find.text('K0'), findsOneWidget);
       expect(find.text('79%'), findsOneWidget);
-      expect(find.text('70pts'), findsOneWidget);
+      // Compact grid edit button shows minimal status icon instead of score text.
+      expect(find.byIcon(Icons.play_arrow_rounded), findsNWidgets(2));
     });
   });
 
@@ -220,7 +224,7 @@ void main() {
         titleBuilder: (context, categorySwitch) => categorySwitch,
       )));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.add_rounded).first);
+      await tester.tap(find.byTooltip(S.current.UserList_Plus_One).first);
       await tester.pumpAndSettle();
       expect(adapter.steps, [(5, 1)]);
       expect(adapter.followUps, hasLength(1));

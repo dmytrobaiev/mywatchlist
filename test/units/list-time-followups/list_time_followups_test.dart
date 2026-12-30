@@ -4,9 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
-import 'package:mywatchlist/widgets/user/list/cards/custom_entry_card.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -84,47 +82,6 @@ void main() {
   setUpAll(() => S.load(const Locale('en')));
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  group('time left card field', () {
-    test('is a known field, hidden in the default layout, with a label', () {
-      final field = ContentCardProps.defaultObject()
-          .fields
-          .singleWhere((f) => f.type == CustomizableFieldType.time_left);
-      expect(field.hidden, isTrue);
-      expect(CustomizableFieldType.time_left.label, 'Time left');
-      expect(CustomizableFieldType.time_left.description, isNotEmpty);
-      // Saved by index: a saved layout reads it back.
-      final saved = ContentCardProps.fromJson(
-          ContentCardProps.defaultObject().copyWith(fields: [field.copyWith(hidden: false)]).toJson());
-      expect(saved.fields.single.type, CustomizableFieldType.time_left);
-    });
-
-    Future<void> pumpCard(WidgetTester tester, ListEntryView entry) => tester.pumpWidget(_app(
-          CustomEntryCard(
-            props: ContentCardProps.defaultObject(),
-            fields: const [
-              CustomizableField(
-                  type: CustomizableFieldType.time_left, position: FieldPosition(top: 10, left: 10)),
-            ],
-            entry: entry,
-            now: DateTime(2026, 10, 29),
-            locale: 'en',
-            actions: _actions,
-          ),
-        ));
-
-    testWidgets('renders the time still to watch', (tester) async {
-      await pumpCard(tester, _anime(1, progress: 2));
-      expect(find.text('4 h 0 min left'), findsOneWidget);
-    });
-
-    testWidgets('draws nothing for a completed entry or an unknown length', (tester) async {
-      await pumpCard(tester, _anime(1, status: ListEntryStatus.completed, progress: 12));
-      expect(find.textContaining('left'), findsNothing);
-      await pumpCard(tester, _anime(2, seconds: 0));
-      expect(find.textContaining('left'), findsNothing);
-    });
-  });
-
   group('filters', () {
     final list = [
       _anime(1, season: 'spring', year: 2024, studios: ['Bones'], rating: 'pg_13'),
@@ -141,9 +98,9 @@ void main() {
 
     test('facets list the values the entries have', () {
       final facets = {for (final f in facetsFor(list, isAnime: true)) f.key: f};
-      expect(facets[ListFacetKeys.season]!.options.map((o) => o.label), ['Spring 2024', 'Fall 2023']);
       expect(facets[ListFacetKeys.studio]!.options.map((o) => o.value), ['Bones', 'Madhouse', 'MAPPA']);
-      expect(facets[ListFacetKeys.rating]!.options.map((o) => o.value), ['pg_13', 'r']);
+      expect(facets.containsKey(ListFacetKeys.season), isFalse);
+      expect(facets.containsKey(ListFacetKeys.rating), isFalse);
       expect(facets.containsKey(ListFacetKeys.author), isFalse);
       final mangaFacets = facetsFor(manga, isAnime: false).map((f) => f.key);
       expect(mangaFacets, contains(ListFacetKeys.author));
@@ -190,9 +147,11 @@ void main() {
           ),
         ));
 
-    testWidgets('shows "Rewatched ×N" when N > 0', (tester) async {
+    testWidgets('shows compact "×N" with replay icon and full semantics when N > 0', (tester) async {
       await pumpRow(tester, _anime(1, rewatched: 2));
-      expect(find.text('Rewatched ×2'), findsOneWidget);
+      expect(find.text('×2'), findsOneWidget);
+      expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Rewatched ×2')), findsOneWidget);
     });
 
     testWidgets('shows nothing when never rewatched', (tester) async {
@@ -201,10 +160,11 @@ void main() {
       expect(find.byIcon(Icons.replay_rounded), findsNothing);
     });
 
-    testWidgets('manga says "Reread", grid covers the short form', (tester) async {
+    testWidgets('manga uses compact "×N" with "Reread" semantics', (tester) async {
       await tester.pumpWidget(_app(const RewatchPill(
           entry: ListEntryView(id: 1, category: 'manga', title: 'M', timesRewatched: 3))));
-      expect(find.text('Reread ×3'), findsOneWidget);
+      expect(find.text('×3'), findsOneWidget);
+      expect(find.bySemanticsLabel('Reread ×3'), findsOneWidget);
       await tester.pumpWidget(_app(RewatchPill(entry: _anime(1, rewatched: 3), short: true)));
       expect(find.text('×3'), findsOneWidget);
       expect(find.bySemanticsLabel('Rewatched ×3'), findsOneWidget);
@@ -250,13 +210,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('a non-MyAnimeList adapter that fills durations gets the line', (tester) async {
+    testWidgets('UserListView no longer renders the time line in the header', (tester) async {
       await pumpList(
           tester,
           _OtherTracker([
             _anime(1, status: ListEntryStatus.completed, progress: 12, rewatched: 1, title: 'Monster'),
           ], fills: true));
-      expect(find.text('Time watched: 9 h 36 min'), findsOneWidget);
+      expect(find.textContaining('Time watched'), findsNothing);
+      expect(find.textContaining('Time left'), findsNothing);
       cache.resetForTest();
     });
 

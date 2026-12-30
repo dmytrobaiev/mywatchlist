@@ -24,6 +24,7 @@ class ListEntry {
   final String? finishDate;
   final List<String> tags;
   final String comments;
+  final DateTime? updatedAt;
 
   const ListEntry({
     required this.status,
@@ -38,6 +39,7 @@ class ListEntry {
     this.finishDate,
     this.tags = const [],
     this.comments = '',
+    this.updatedAt,
   });
 
   /// Parses MAL's `my_list_status` object; null when the entry is not on the list.
@@ -63,6 +65,9 @@ class ListEntry {
       finishDate: _date(json['finish_date']),
       tags: _tags(json['tags']),
       comments: json['comments'] is String ? json['comments'] as String : '',
+      updatedAt: json['updated_at'] is String
+          ? DateTime.tryParse(json['updated_at'] as String)
+          : null,
     );
   }
 
@@ -87,6 +92,7 @@ class ListEntry {
       finishDate: _date(s.finishDate),
       tags: _tags(s.tags),
       comments: s.comments,
+      updatedAt: DateTime.tryParse(s.updatedAt) ?? previous?.updatedAt,
     );
   }
 
@@ -106,6 +112,7 @@ class ListEntry {
       finishDate: _date(s.finishDate),
       tags: s.tags ?? previous?.tags ?? const [],
       comments: s.comments ?? previous?.comments ?? '',
+      updatedAt: s.updatedAt ?? previous?.updatedAt,
     );
   }
 
@@ -125,6 +132,77 @@ class ListEntry {
       finishDate: _date(s.finishDate),
       tags: s.tags ?? previous?.tags ?? const [],
       comments: s.comments ?? previous?.comments ?? '',
+      updatedAt: s.updatedAt ?? previous?.updatedAt,
+    );
+  }
+
+  ListEntry copyWith({
+    String? status,
+    int? score,
+    int? progress,
+    int? volumes,
+    bool? isRepeating,
+    int? timesRepeated,
+    int? repeatValue,
+    int? priority,
+    String? startDate,
+    String? finishDate,
+    bool clearStartDate = false,
+    bool clearFinishDate = false,
+    List<String>? tags,
+    String? comments,
+    DateTime? updatedAt,
+  }) {
+    return ListEntry(
+      status: status ?? this.status,
+      score: score ?? this.score,
+      progress: progress ?? this.progress,
+      volumes: volumes ?? this.volumes,
+      isRepeating: isRepeating ?? this.isRepeating,
+      timesRepeated: timesRepeated ?? this.timesRepeated,
+      repeatValue: repeatValue ?? this.repeatValue,
+      priority: priority ?? this.priority,
+      startDate: clearStartDate ? null : (startDate ?? this.startDate),
+      finishDate: clearFinishDate ? null : (finishDate ?? this.finishDate),
+      tags: tags ?? this.tags,
+      comments: comments ?? this.comments,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  /// Builds an optimistic MAL status object (`MyAnimeListStatus` or
+  /// `MyMangaListStatus`) matching what `ListEntryService.update` returns.
+  Object toStatusModel({required bool isAnime, DateTime? updatedAt}) {
+    if (isAnime) {
+      return anime_status.MyAnimeListStatus(
+        status: status.isEmpty ? null : status,
+        score: score,
+        numEpisodesWatched: progress,
+        isRewatching: isRepeating,
+        updatedAt: updatedAt,
+        startDate: startDate,
+        finishDate: finishDate,
+        priority: priority,
+        numTimesRewatched: timesRepeated,
+        rewatchValue: repeatValue,
+        tags: tags,
+        comments: comments,
+      );
+    }
+    return manga_status.MyMangaListStatus(
+      status: status.isEmpty ? null : status,
+      score: score,
+      numChaptersRead: progress,
+      numVolumesRead: volumes,
+      isRereading: isRepeating,
+      updatedAt: updatedAt,
+      startDate: startDate,
+      finishDate: finishDate,
+      priority: priority,
+      numTimesReread: timesRepeated,
+      rereadValue: repeatValue,
+      tags: tags,
+      comments: comments,
     );
   }
 

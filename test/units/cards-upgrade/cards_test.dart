@@ -47,6 +47,8 @@ void main() {
 
   group('resolveCardEntry', () {
     test('cache wins over the node, a removal hides the node entry', () {
+      SharedPreferences.setMockInitialValues({});
+      ListStatusCache.instance.resetForTest();
       final anime = _anime(mine: _mine('watching', score: 7, watched: 3));
       expect(resolveCardEntry(node: anime, category: 'anime')!.progress, 3);
       final cached = resolveCardEntry(
@@ -57,6 +59,10 @@ void main() {
       expect(cached.status, 'completed');
       expect(resolveCardEntry(node: anime, category: 'anime', deleted: true), isNull);
       expect(resolveCardEntry(node: _anime(), category: 'anime'), isNull);
+      // Session removal tombstone hides stale node.myListStatus globally.
+      ListStatusCache.instance.remove(anime.id, category: 'anime');
+      expect(resolveCardEntry(node: anime, category: 'anime'), isNull);
+      ListStatusCache.instance.resetForTest();
     });
   });
 
@@ -143,6 +149,24 @@ void main() {
     ));
     expect(find.text('9.04'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact card shows dash when score is unknown', (tester) async {
+    ListStatusCache.instance = ListStatusCache();
+    await pumpInApp(
+      tester,
+      SizedBox(
+        width: 140,
+        height: 200,
+        child: AnimeGridCard(
+          node: _anime(score: 0, members: 1200),
+          displaySubType: DisplaySubType.compact,
+          gridHeight: 200,
+        ),
+      ),
+    );
+    expect(find.text('-'), findsOneWidget);
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
   });
 
   testWidgets('empty row is translated', (tester) async {

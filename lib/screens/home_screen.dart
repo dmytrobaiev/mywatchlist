@@ -11,28 +11,13 @@ import 'package:mywatchlist/apps/anilist/anilist_app.dart';
 import 'package:mywatchlist/apps/kitsu/kitsu_app.dart';
 import 'package:mywatchlist/apps/simkl/simkl_app.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_explore_page.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_forum_page.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_home_page.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_user_page.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_user_profile_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_explore_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_forum_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_home_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_user_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_user_profile_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_explore_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_forum_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_home_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_user_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_user_profile_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_explore_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_forum_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_home_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_user_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_user_profile_page.dart';
-import 'package:mywatchlist/pages/side_bar.dart';
 import 'package:mywatchlist/screens/open_screen.dart';
+import 'package:mywatchlist/screens/search/search_tab_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/updater/release_service.dart';
@@ -50,14 +35,16 @@ import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/common/background.dart';
 import 'package:mywatchlist/user/trackers/models/tracker_model.dart' show TrackerInfo;
 import 'package:mywatchlist/widgets/common/bottomnavbar.dart';
+import 'package:mywatchlist/widgets/common/scroll_chrome.dart';
 
-/// Tabs of the bottom bar, in [BottomNavBar] order.
+/// Tabs of the bottom bar, in [BottomNavBar] order:
+/// Home, Search, My List, Explore, Profile.
 abstract final class HomeTab {
   static const int home = 0;
-  static const int forum = 1;
+  static const int search = 1;
   static const int userList = 2;
-  static const int profile = 3;
-  static const int explore = 4;
+  static const int explore = 3;
+  static const int profile = 4;
   static const int count = 5;
 }
 
@@ -123,8 +110,33 @@ class ShellBackScope extends StatefulWidget {
   State<ShellBackScope> createState() => _ShellBackScopeState();
 }
 
+/// Allows embedded tab screens (such as Search Filters) to intercept system
+/// Back / predictive back inside [ShellBackScope] before the shell switches
+/// back to the home tab.
+class ShellBackInterceptorScope extends InheritedWidget {
+  final VoidCallback Function(bool Function() handler) register;
+
+  const ShellBackInterceptorScope({
+    super.key,
+    required this.register,
+    required super.child,
+  });
+
+  static ShellBackInterceptorScope? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<ShellBackInterceptorScope>();
+
+  @override
+  bool updateShouldNotify(ShellBackInterceptorScope oldWidget) => false;
+}
+
 class _ShellBackScopeState extends State<ShellBackScope> {
   Timer? _exitArmed;
+  final List<bool Function()> _handlers = [];
+
+  VoidCallback _registerHandler(bool Function() handler) {
+    _handlers.add(handler);
+    return () => _handlers.remove(handler);
+  }
 
   @override
   void didUpdateWidget(ShellBackScope oldWidget) {
@@ -144,6 +156,9 @@ class _ShellBackScopeState extends State<ShellBackScope> {
   }
 
   void _onBack() {
+    for (var i = _handlers.length - 1; i >= 0; i--) {
+      if (_handlers[i]()) return;
+    }
     if (widget.sidebarOpen.value) {
       widget.closeSidebar();
     } else if (!widget.onHomeTab) {
@@ -168,15 +183,18 @@ class _ShellBackScopeState extends State<ShellBackScope> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: widget.sidebarOpen,
-      child: widget.child,
-      builder: (context, sidebarOpen, child) => PopScope(
-        canPop: !sidebarOpen && widget.onHomeTab && _exitArmed != null,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _onBack();
-        },
-        child: child!,
+    return ShellBackInterceptorScope(
+      register: _registerHandler,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: widget.sidebarOpen,
+        child: widget.child,
+        builder: (context, sidebarOpen, child) => PopScope(
+          canPop: !sidebarOpen && widget.onHomeTab && _exitArmed != null,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _onBack();
+          },
+          child: child!,
+        ),
       ),
     );
   }
@@ -212,6 +230,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final ValueNotifier<bool> _sidebarOpen = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _navVisible = ValueNotifier<bool>(true);
 
   late int _pageIndex;
 
@@ -243,7 +262,9 @@ class _HomeScreenState extends State<HomeScreen> {
       } else if (widget.pageIndex == null) {
         // Startup pages that are not tabs open on top of the home tab.
         if (startup == StartupPage.calendar) AppRoutes.openCalendar(context);
-        if (startup == StartupPage.search) AppRoutes.openTrackerSearch(context);
+        if (startup == StartupPage.forum && !Preferences.content.hideForums) {
+          AppRoutes.push<void>(context, const MalForumPage());
+        }
       }
       _onUsersChanged();
       if (widget.checkForUpdates) {
@@ -292,22 +313,23 @@ class _HomeScreenState extends State<HomeScreen> {
     MalApi.sessionExpired.removeListener(_onUsersChanged);
     _switching?.cancel();
     _sidebarOpen.dispose();
+    _navVisible.dispose();
     super.dispose();
   }
 
   static int _tabForStartup(StartupPage page) {
     switch (page) {
-      case StartupPage.forum:
-        return HomeTab.forum;
+      case StartupPage.search:
+        return HomeTab.search;
       case StartupPage.userList:
         return HomeTab.userList;
       case StartupPage.profile:
         return HomeTab.profile;
       case StartupPage.explore:
         return HomeTab.explore;
+      case StartupPage.forum:
       case StartupPage.home:
       case StartupPage.calendar:
-      case StartupPage.search:
         return HomeTab.home;
     }
   }
@@ -380,6 +402,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _goHomeTab() {
     if (_pageIndex == HomeTab.home) return;
+    _navVisible.value = true;
     setState(() => _pageIndex = HomeTab.home);
   }
 
@@ -389,6 +412,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _onTabSelected(int index) {
     if (index == _pageIndex) return;
+    _navVisible.value = true;
     setState(() => _pageIndex = index);
   }
 
@@ -447,30 +471,33 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     return HomeShell(
-      openSidebar: () => _scaffoldKey.currentState?.openEndDrawer(),
+      openSidebar: () {},
       selectTab: (index) {
         if (index >= 0 && index < HomeTab.count) _onTabSelected(index);
       },
-      child: ShellBackScope(
-        sidebarOpen: _sidebarOpen,
-        closeSidebar: () => _scaffoldKey.currentState?.closeEndDrawer(),
-        onHomeTab: _pageIndex == HomeTab.home,
-        goHome: _goHomeTab,
-        child: Scaffold(
-          key: _scaffoldKey,
-          endDrawer: const AppSidebar(),
-          onEndDrawerChanged: (open) => _sidebarOpen.value = open,
-          drawerEdgeDragWidth: sidebarEdgeDragWidth(
-              MediaQuery.systemGestureInsetsOf(context), Directionality.of(context)),
-          bottomNavigationBar: BottomNavBar(
-            startIndex: _pageIndex,
-            onChanged: _onTabSelected,
-          ),
-          body: Stack(
-            children: [
-              _HomeBackground(visible: _pageIndex == HomeTab.home),
-              body,
-            ],
+      child: ShellNavVisibilityScope(
+        visible: _navVisible,
+        child: ShellBackScope(
+          sidebarOpen: _sidebarOpen,
+          closeSidebar: () {},
+          onHomeTab: _pageIndex == HomeTab.home,
+          goHome: _goHomeTab,
+          child: Scaffold(
+            key: _scaffoldKey,
+            extendBody: true,
+            bottomNavigationBar: CollapsibleNavBar(
+              visible: _navVisible,
+              child: BottomNavBar(
+                startIndex: _pageIndex,
+                onChanged: _onTabSelected,
+              ),
+            ),
+            body: Stack(
+              children: [
+                _HomeBackground(visible: _pageIndex == HomeTab.home),
+                body,
+              ],
+            ),
           ),
         ),
       ),
@@ -478,41 +505,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   static Widget _createTab(AccountType tracker, int index) {
-    switch (tracker) {
-      case AccountType.anilist:
-        return switch (index) {
-          HomeTab.forum => AnilistForumPage(),
-          HomeTab.userList => AnilistUserPage(),
-          HomeTab.profile => const AnilistUserProfilePage(isSelf: true),
-          HomeTab.explore => AnilistExplorePage(),
-          _ => AnilistHomePage(),
-        };
-      case AccountType.kitsu:
-        return switch (index) {
-          HomeTab.forum => KitsuForumPage(),
-          HomeTab.userList => KitsuUserPage(),
-          HomeTab.profile => const KitsuUserProfilePage(isSelf: true),
-          HomeTab.explore => KitsuExplorePage(),
-          _ => KitsuHomePage(),
-        };
-      case AccountType.simkl:
-        return switch (index) {
-          HomeTab.forum => SimklForumPage(),
-          HomeTab.userList => SimklUserPage(),
-          HomeTab.profile => const SimklUserProfilePage(isSelf: true),
-          HomeTab.explore => SimklExplorePage(),
-          _ => SimklHomePage(),
-        };
-      case AccountType.myanimelist:
-      case AccountType.none:
-        return switch (index) {
-          HomeTab.forum => MalForumPage(),
-          HomeTab.userList => MalUserPage(),
-          HomeTab.profile => const MalUserProfilePage(isSelf: true),
-          HomeTab.explore => MalExplorePage(),
-          _ => const MalHomePage(),
-        };
-    }
+    return switch (index) {
+      HomeTab.search => const SearchTabPage(),
+      HomeTab.userList => MalUserPage(),
+      HomeTab.explore => MalExplorePage(),
+      HomeTab.profile => const MalUserProfilePage(isSelf: true),
+      _ => const MalHomePage(),
+    };
   }
 }
 

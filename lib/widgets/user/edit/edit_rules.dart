@@ -13,6 +13,8 @@ class EntryPatch {
   final int? priority;
   final String? startDate;
   final String? finishDate;
+  final bool clearStartDate;
+  final bool clearFinishDate;
   final String? tags;
   final String? comments;
 
@@ -27,14 +29,114 @@ class EntryPatch {
     this.priority,
     this.startDate,
     this.finishDate,
+    this.clearStartDate = false,
+    this.clearFinishDate = false,
     this.tags,
     this.comments,
   });
+
+  bool get isEmpty =>
+      status == null &&
+      score == null &&
+      progress == null &&
+      volumes == null &&
+      isRepeating == null &&
+      timesRepeated == null &&
+      repeatValue == null &&
+      priority == null &&
+      startDate == null &&
+      finishDate == null &&
+      !clearStartDate &&
+      !clearFinishDate &&
+      tags == null &&
+      comments == null;
 
   @override
   String toString() => 'EntryPatch(status: $status, score: $score, '
       'progress: $progress, volumes: $volumes, start: $startDate, '
       'finish: $finishDate)';
+}
+
+/// Applies [patch] onto [entry] locally for staged Quick Edit drafts.
+ListEntry applyEntryPatch(ListEntry entry, EntryPatch patch) {
+  final nextTags = patch.tags == null
+      ? entry.tags
+      : patch.tags!.trim().isEmpty
+          ? const <String>[]
+          : List<String>.unmodifiable(
+              patch.tags!
+                  .split(',')
+                  .map((t) => t.trim())
+                  .where((t) => t.isNotEmpty),
+            );
+  return entry.copyWith(
+    status: patch.status,
+    score: patch.score,
+    progress: patch.progress,
+    volumes: patch.volumes,
+    isRepeating: patch.isRepeating,
+    timesRepeated: patch.timesRepeated,
+    repeatValue: patch.repeatValue,
+    priority: patch.priority,
+    startDate: patch.startDate,
+    finishDate: patch.finishDate,
+    clearStartDate: patch.clearStartDate,
+    clearFinishDate: patch.clearFinishDate,
+    tags: nextTags,
+    comments: patch.comments,
+  );
+}
+
+/// Computes a single combined [EntryPatch] from [original] (null when adding a
+/// new entry) to [draft].
+EntryPatch diffEntries(ListEntry? original, ListEntry draft,
+    {required bool isAnime}) {
+  final draftTagsNorm = textToTags(tagsToText(draft.tags));
+  if (original == null) {
+    return EntryPatch(
+      status: draft.status,
+      score: draft.score != 0 ? draft.score : null,
+      progress: draft.progress != 0 ? draft.progress : null,
+      volumes: !isAnime && draft.volumes != 0 ? draft.volumes : null,
+      isRepeating: draft.isRepeating ? true : null,
+      timesRepeated: draft.timesRepeated != 0 ? draft.timesRepeated : null,
+      repeatValue: draft.repeatValue != 0 ? draft.repeatValue : null,
+      priority: draft.priority != 0 ? draft.priority : null,
+      startDate: draft.startDate,
+      finishDate: draft.finishDate,
+      tags: draftTagsNorm.isNotEmpty ? draftTagsNorm : null,
+      comments: draft.comments.isNotEmpty ? draft.comments : null,
+    );
+  }
+  final origTagsNorm = textToTags(tagsToText(original.tags));
+  final origComments = decodeMalText(original.comments);
+  final draftComments = decodeMalText(draft.comments);
+  return EntryPatch(
+    status: draft.status != original.status ? draft.status : null,
+    score: draft.score != original.score ? draft.score : null,
+    progress: draft.progress != original.progress ? draft.progress : null,
+    volumes:
+        !isAnime && draft.volumes != original.volumes ? draft.volumes : null,
+    isRepeating:
+        draft.isRepeating != original.isRepeating ? draft.isRepeating : null,
+    timesRepeated: draft.timesRepeated != original.timesRepeated
+        ? draft.timesRepeated
+        : null,
+    repeatValue:
+        draft.repeatValue != original.repeatValue ? draft.repeatValue : null,
+    priority: draft.priority != original.priority ? draft.priority : null,
+    startDate: draft.startDate != original.startDate && draft.startDate != null
+        ? draft.startDate
+        : null,
+    clearStartDate: original.startDate != null && draft.startDate == null,
+    finishDate:
+        draft.finishDate != original.finishDate && draft.finishDate != null
+            ? draft.finishDate
+            : null,
+    clearFinishDate: original.finishDate != null && draft.finishDate == null,
+    tags: draftTagsNorm != origTagsNorm ? draftTagsNorm : null,
+    comments: draftComments != origComments ? draftComments : null,
+  );
 }
 
 /// Why a progress value was refused.
@@ -111,8 +213,13 @@ ProgressPlan planProgressChange({
     return const ProgressPlan.refuse(ProgressError.overMaximum);
   }
   String? status;
+  bool? isRepeating;
+  int? timesRepeated;
   final completes = total > 0 && progress == total;
-  if (completes && entry.status != 'completed') {
+  if (completes && entry.isRepeating) {
+    isRepeating = false;
+    timesRepeated = entry.timesRepeated + 1;
+  } else if (completes && entry.status != 'completed') {
     status = 'completed';
   } else if (!completes && progress > 0 && _isPlanned(entry.status)) {
     status = activeStatus(content.isAnime);
@@ -124,13 +231,17 @@ ProgressPlan planProgressChange({
     if (completes && entry.finishDate == null) finish = _today(now);
   }
   int? volumes;
-  if (status == 'completed' && !content.isAnime && content.numVolumes > 0) {
+  if ((status == 'completed' || (completes && entry.isRepeating)) &&
+      !content.isAnime &&
+      content.numVolumes > 0) {
     volumes = content.numVolumes;
   }
   return ProgressPlan.send(EntryPatch(
     progress: progress,
     status: status,
     volumes: volumes,
+    isRepeating: isRepeating,
+    timesRepeated: timesRepeated,
     startDate: start,
     finishDate: finish,
   ));
@@ -146,6 +257,78 @@ ProgressPlan planVolumesChange({
     return const ProgressPlan.refuse(ProgressError.overMaximum);
   }
   return ProgressPlan.send(EntryPatch(volumes: volumes));
+}
+
+/// Patch for toggling Rewatching (anime) or Rereading (manga) on a completed
+/// entry.
+///
+/// On MAL, rewatching/rereading tracks its own progress in `num_episodes_watched`
+/// / `num_chapters_read` (`0` up to the total): turning it on resets progress
+/// (and manga volumes) to `0` (or [savedRepeatProgress] when toggling back on
+/// within the same edit session), and turning it off restores the completed
+/// total (or [savedCompletedProgress] when total is unknown).
+EntryPatch planRepeatToggle({
+  required EditableContent content,
+  required ListEntry entry,
+  required bool repeating,
+  int? savedRepeatProgress,
+  int? savedRepeatVolumes,
+  int? savedCompletedProgress,
+  int? savedCompletedVolumes,
+}) {
+  if (repeating) {
+    final total = content.progressTotal;
+    final rawProgress = savedRepeatProgress ?? 0;
+    final nextProgress = total > 0 ? rawProgress.clamp(0, total) : rawProgress;
+    int? nextVolumes;
+    if (!content.isAnime) {
+      final rawVol = savedRepeatVolumes ?? 0;
+      nextVolumes =
+          content.numVolumes > 0 ? rawVol.clamp(0, content.numVolumes) : rawVol;
+    }
+    return EntryPatch(
+      isRepeating: true,
+      progress: nextProgress,
+      volumes: nextVolumes,
+    );
+  }
+  final restoredProgress = savedCompletedProgress ??
+      (content.progressTotal > 0 ? content.progressTotal : entry.progress);
+  final restoredVolumes = !content.isAnime
+      ? (savedCompletedVolumes ??
+          (content.numVolumes > 0 ? content.numVolumes : entry.volumes))
+      : null;
+  return EntryPatch(
+    isRepeating: false,
+    progress: restoredProgress,
+    volumes: restoredVolumes,
+  );
+}
+
+/// Patch for finishing an in-progress rewatch/reread in one tap:
+/// turns repeating off, increments [ListEntry.timesRepeated] by 1, and restores
+/// episode/chapter (and manga volume) progress to the completed total (or
+/// [savedCompletedProgress] when total is unknown).
+EntryPatch planFinishRepeat({
+  required EditableContent content,
+  required ListEntry entry,
+  int? savedCompletedProgress,
+  int? savedCompletedVolumes,
+}) {
+  final restoredProgress = content.progressTotal > 0
+      ? content.progressTotal
+      : (savedCompletedProgress ?? entry.progress);
+  final restoredVolumes = !content.isAnime
+      ? (content.numVolumes > 0
+          ? content.numVolumes
+          : (savedCompletedVolumes ?? entry.volumes))
+      : null;
+  return EntryPatch(
+    isRepeating: false,
+    timesRepeated: entry.timesRepeated + 1,
+    progress: restoredProgress,
+    volumes: restoredVolumes,
+  );
 }
 
 /// Patch for adding the content with the default status of the preferences.

@@ -73,6 +73,7 @@ List<SimklHomeBlock> simklHomePlan(List<HomeSectionPreference> sections) {
       case SectionType.topNovels:
       case SectionType.topManhwa:
       case SectionType.topManhua:
+      case SectionType.airingCalendar:
       case SectionType.forum:
       case SectionType.friendsActivity:
         break;

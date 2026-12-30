@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/widgets/user/list/bulk/list_bulk.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
-import 'package:mywatchlist/widgets/user/list/cards/custom_entry_card.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
+import 'package:mywatchlist/widgets/user/list/plan_to_watch_picker.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_controller.dart';
 
@@ -35,16 +37,95 @@ EdgeInsets listGridPadding(DisplaySubType subType, {double top = 0}) {
 /// Cards from the end at which the next page of a paged tab is asked.
 const int _nextPageAhead = 30;
 
-/// Fixed-extent grid delegate: every cell is [ListDisplay.gridHeight] tall,
-/// with DailyAL's gaps between columns and rows.
-SliverGridDelegateWithFixedCrossAxisCount listGridDelegate(ListDisplay display) {
-  final gaps = listGridGaps(display.subType);
-  return SliverGridDelegateWithFixedCrossAxisCount(
-    crossAxisCount: display.gridColumns,
-    mainAxisExtent: display.gridHeight,
-    crossAxisSpacing: gaps.column,
-    mainAxisSpacing: gaps.row,
+/// Standard MyAnimeList poster height/width ratio (`225 × 318` ≈ `1 : 1.42`).
+const double gridPosterAspectRatio = 1.42;
+
+/// Rounded full-poster card height for a grid tile of width [tileWidth].
+///
+/// `compact` and `cover_only_grid` show the full poster edge-to-edge;
+/// `comfortable` adds the fixed score/status bar and title block below it so
+/// the poster itself still displays uncropped at any column count.
+double dynamicGridCardHeightForWidth({
+  required double tileWidth,
+  required DisplaySubType subType,
+  TextScaler textScaler = TextScaler.noScaling,
+  bool? newComfortableGrid,
+}) {
+  final posterHeight = (tileWidth * gridPosterAspectRatio).roundToDouble();
+  if (subType == DisplaySubType.comfortable) {
+    final useNew = newComfortableGrid ?? Preferences.list.newComfortableGrid;
+    final barHeight = useNew ? 0.0 : gridCardBarHeight;
+    final footerHeight = (barHeight +
+            gridCardTextBlockHeight(
+              textScaler,
+              titleMaxLines: useNew ? 2 : 1,
+              compactSpacing: useNew,
+            ))
+        .roundToDouble();
+    return posterHeight + footerHeight;
+  }
+  return posterHeight;
+}
+
+/// Dynamic grid delegate that sizes every card from viewport width and column
+/// count so posters display at full uncropped proportions (rounded to whole dp)
+/// with DailyAL's column and row gaps.
+SliverGridDelegate listGridDelegate(
+  ListDisplay display, {
+  TextScaler textScaler = TextScaler.noScaling,
+  bool? newComfortableGrid,
+}) {
+  return _DynamicPosterGridDelegate(
+    crossAxisCount: display.gridColumns.clamp(1, 12),
+    subType: display.subType,
+    textScaler: textScaler,
+    newComfortableGrid: newComfortableGrid ?? Preferences.list.newComfortableGrid,
   );
+}
+
+class _DynamicPosterGridDelegate extends SliverGridDelegate {
+  final int crossAxisCount;
+  final DisplaySubType subType;
+  final TextScaler textScaler;
+  final bool newComfortableGrid;
+
+  const _DynamicPosterGridDelegate({
+    required this.crossAxisCount,
+    required this.subType,
+    required this.textScaler,
+    required this.newComfortableGrid,
+  });
+
+  @override
+  SliverGridLayout getLayout(SliverConstraints constraints) {
+    final gaps = listGridGaps(subType);
+    final usableWidth =
+        (constraints.crossAxisExtent - gaps.column * (crossAxisCount - 1))
+            .clamp(0.0, double.infinity);
+    final tileWidth = usableWidth / crossAxisCount;
+    final tileHeight = dynamicGridCardHeightForWidth(
+      tileWidth: tileWidth,
+      subType: subType,
+      textScaler: textScaler,
+      newComfortableGrid: newComfortableGrid,
+    );
+    return SliverGridRegularTileLayout(
+      crossAxisCount: crossAxisCount,
+      mainAxisStride: tileHeight + gaps.row,
+      crossAxisStride: tileWidth + gaps.column,
+      childMainAxisExtent: tileHeight,
+      childCrossAxisExtent: tileWidth,
+      reverseCrossAxis: axisDirectionIsReversed(constraints.crossAxisDirection),
+    );
+  }
+
+  @override
+  bool shouldRelayout(covariant _DynamicPosterGridDelegate oldDelegate) {
+    return oldDelegate.crossAxisCount != crossAxisCount ||
+        oldDelegate.subType != subType ||
+        oldDelegate.textScaler != textScaler ||
+        oldDelegate.newComfortableGrid != newComfortableGrid;
+  }
 }
 
 /// The scrollable body of one status tab: lazy slivers, pull to refresh,
@@ -53,9 +134,6 @@ class UserListTab extends StatefulWidget {
   final UserListTabController controller;
   final UserListAdapter adapter;
   final ListDisplay display;
-
-  /// Layout of [DisplaySubType.custom], null falls back to comfortable rows.
-  final ContentCardProps? cardProfile;
   final EntryActions actions;
   final EntryCardStyle style;
 
@@ -65,16 +143,20 @@ class UserListTab extends StatefulWidget {
   /// Selection mode of the list (checks on the cards), null when the list has none.
   final ListSelection? selection;
 
+  /// Top inset reserved for an overlaid collapsing header so content stays fixed
+  /// while chrome collapses and expands.
+  final double topPadding;
+
   const UserListTab({
     super.key,
     required this.controller,
     required this.adapter,
     required this.display,
-    required this.cardProfile,
     required this.actions,
     required this.style,
     this.onClearFilters,
     this.selection,
+    this.topPadding = 0,
   });
 
   @override
@@ -112,9 +194,11 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
     final c = widget.controller;
     final entries = c.entries;
     if (entries.isEmpty) {
-      if (!c.isStarted || c.isLoading) return _Skeleton(display: widget.display);
-      if (c.error != null) {
-        return _MessageView(
+      final Widget emptyChild;
+      if (!c.isStarted || c.isLoading) {
+        emptyChild = _Skeleton(display: widget.display);
+      } else if (c.error != null) {
+        emptyChild = _MessageView(
           icon: widget.adapter.isSessionExpired(c.error!)
               ? Icons.lock_clock_outlined
               : Icons.cloud_off_rounded,
@@ -129,28 +213,40 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
               : (S.current.UserList_Retry, c.refresh),
           onRefresh: c.refresh,
         );
+      } else {
+        final filtered = !c.settings.filter.isEmpty || c.query.trim().isNotEmpty;
+        if (filtered && c.hasMore) {
+          // Whole list still loading for the filter.
+          emptyChild = _Skeleton(display: widget.display);
+        } else {
+          emptyChild = _MessageView(
+            icon: filtered ? Icons.filter_alt_off_outlined : Icons.inbox_outlined,
+            title: filtered ? S.current.UserList_No_Match : S.current.UserList_Empty,
+            message: filtered ? S.current.UserList_No_Match_Hint : S.current.UserList_Empty_Hint,
+            action: filtered && widget.onClearFilters != null
+                ? (S.current.UserList_Clear_Filters, widget.onClearFilters!)
+                : null,
+            onRefresh: c.refresh,
+          );
+        }
       }
-      final filtered = !c.settings.filter.isEmpty || c.query.trim().isNotEmpty;
-      if (filtered && c.hasMore) {
-        // Whole list still loading for the filter.
-        return _Skeleton(display: widget.display);
-      }
-      return _MessageView(
-        icon: filtered ? Icons.filter_alt_off_outlined : Icons.inbox_outlined,
-        title: filtered ? S.current.UserList_No_Match : S.current.UserList_Empty,
-        message: filtered ? S.current.UserList_No_Match_Hint : S.current.UserList_Empty_Hint,
-        action: filtered && widget.onClearFilters != null
-            ? (S.current.UserList_Clear_Filters, widget.onClearFilters!)
-            : null,
-        onRefresh: c.refresh,
-      );
+      return widget.topPadding > 0
+          ? Padding(padding: EdgeInsets.only(top: widget.topPadding), child: emptyChild)
+          : emptyChild;
     }
     final now = DateTime.now();
     final locale = Localizations.localeOf(context).toString();
     final display = widget.display;
     final selection = widget.selection;
-    Widget pickable(ListEntryView e, Widget card) =>
-        selection == null ? card : SelectableEntry(selection: selection, id: e.id, child: card);
+    Widget pickable(ListEntryView e, Widget card, {bool isList = false}) =>
+        selection == null
+            ? card
+            : SelectableEntry(
+                selection: selection,
+                id: e.id,
+                isList: isList,
+                child: card,
+              );
     // The next page is asked when the cards near the end are built. The footer cannot ask
     // it: a box sliver is built even far below the screen, which loaded every page at once.
     final askFrom = entries.length - _nextPageAhead;
@@ -168,7 +264,11 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
       list = SliverPadding(
         padding: listGridPadding(display.subType, top: 4),
         sliver: SliverGrid.builder(
-          gridDelegate: listGridDelegate(display),
+          gridDelegate: listGridDelegate(
+            display,
+            textScaler: MediaQuery.textScalerOf(context),
+            newComfortableGrid: widget.style.newComfortableGrid,
+          ),
           itemCount: entries.length,
           itemBuilder: (context, i) => near(i, pickable(
             entries[i],
@@ -184,45 +284,64 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
         ),
       );
     } else {
-      final profile = display.subType == DisplaySubType.custom ? widget.cardProfile : null;
-      final subType = display.subType == DisplaySubType.custom && profile == null
-          ? DisplaySubType.comfortable
-          : display.subType;
+      final subType = display.subType;
       list = SliverFixedExtentList.builder(
-        itemExtent:
-            profile != null ? profile.height + 8 : listRowExtent(subType, scale: widget.style.scale),
+        itemExtent: listRowExtent(subType, scale: widget.style.scale),
         itemCount: entries.length,
-        itemBuilder: (context, i) => near(i, pickable(entries[i], profile != null
-            ? CustomEntryCard(
-                key: ValueKey(entries[i].id),
-                props: profile,
-                entry: entries[i],
-                actions: widget.actions,
-                now: now,
-                locale: locale,
-              )
-            : EntryListTile(
-                key: ValueKey(entries[i].id),
-                entry: entries[i],
-                subType: subType,
-                actions: widget.actions,
-                style: widget.style,
-                now: now,
-                locale: locale,
-              ))),
+        itemBuilder: (context, i) => near(
+          i,
+          pickable(
+            entries[i],
+            EntryListTile(
+              key: ValueKey(entries[i].id),
+              entry: entries[i],
+              subType: subType,
+              actions: widget.actions,
+              style: widget.style,
+              now: now,
+              locale: locale,
+            ),
+            isList: true,
+          ),
+        ),
       );
     }
-    return RefreshIndicator(
+    final pickableEntries = c.status == ListEntryStatus.planned
+        ? pickablePlanEntries(entries)
+        : const <ListEntryView>[];
+    final showPicker = c.status == ListEntryStatus.planned &&
+        pickableEntries.isNotEmpty &&
+        !(selection?.active ?? false);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    return LockedRefreshIndicator(
       onRefresh: c.refresh,
+      edgeOffset: widget.topPadding,
       child: CustomScrollView(
         key: PageStorageKey('user-list-${c.category}-${c.status?.name ?? 'all'}'),
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          const SliverToBoxAdapter(child: SizedBox(height: 4)),
+          SliverToBoxAdapter(child: SizedBox(height: widget.topPadding + 4)),
+          if (showPicker)
+            SliverToBoxAdapter(
+              child: PlanToWatchBanner(
+                entries: pickableEntries,
+                isAnime: c.category == 'anime',
+                onTap: () => showPickForMeSheet(
+                  context,
+                  entries: pickableEntries,
+                  displayTotal: entries.length,
+                  isAnime: c.category == 'anime',
+                  onOpen: widget.actions.onOpen,
+                ),
+              ),
+            ),
           list,
           SliverToBoxAdapter(child: _Footer(controller: c)),
-          // Room for the selection bar over the end of the list.
-          if (selection?.active ?? false) const SliverToBoxAdapter(child: SizedBox(height: 120)),
+          // Room for the selection bar or bottom nav bar over the end of the list.
+          if (selection?.active ?? false)
+            SliverToBoxAdapter(child: SizedBox(height: 120 + bottomInset))
+          else if (bottomInset > 0)
+            SliverToBoxAdapter(child: SizedBox(height: bottomInset)),
         ],
       ),
     );
@@ -280,7 +399,7 @@ class _MessageView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return RefreshIndicator(
+    return LockedRefreshIndicator(
       onRefresh: onRefresh,
       child: LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(
@@ -334,15 +453,22 @@ class _Skeleton extends StatelessWidget {
           primary: false,
           physics: const NeverScrollableScrollPhysics(),
           padding: listGridPadding(display.subType, top: 8),
-          gridDelegate: listGridDelegate(display),
+          gridDelegate: listGridDelegate(
+            display,
+            textScaler: MediaQuery.textScalerOf(context),
+          ),
           itemCount: display.gridColumns * 4,
-          itemBuilder: (_, __) => box(null, display.gridHeight, 10),
+          itemBuilder: (_, __) => DecoratedBox(
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
         ),
       );
     }
     final compact = display.subType == DisplaySubType.compact;
-    final extent = listRowExtent(
-        display.subType == DisplaySubType.custom ? DisplaySubType.comfortable : display.subType);
+    final extent = listRowExtent(display.subType);
     return ShimmerColor(
       ListView.builder(
         primary: false,

@@ -1,10 +1,24 @@
-import 'package:flutter/material.dart';
-import 'package:line_icons/line_icon.dart';
-import 'package:mywatchlist/generated/l10n.dart';
+import 'dart:async' show unawaited;
 
-/// The home shell's bottom bar: five tabs with line icons. The tap effect is DailyAL's: a
-/// Material `shifting` bar without labels (the active tab widens and its icon grows, a ripple
-/// on tap, the other icons dimmed), on MWL's rounded bar with the accent for the active tab.
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:line_icons/line_icon.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/user/accounts/account_bloc.dart';
+import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
+import 'package:mywatchlist/widgets/home/profile_account_menu.dart';
+
+/// The home shell's bottom bar: five tabs (`Home`, `Search`, `My List`,
+/// `Explore`, `Profile`) styled as a Material `shifting` bar without labels
+/// (the active tab widens and its icon grows, with a ripple on tap and no
+/// colored pill behind the active tab), on MWL's rounded bar.
+///
+/// The right-most `Profile` tab shows the signed-in user's circular avatar
+/// (falling back to [LineIcon.user] when signed out) and opens the anchored
+/// account switcher context menu ([showProfileAccountMenu]) on long press.
 class BottomNavBar extends StatefulWidget {
   final int? startIndex;
   final ValueChanged<int>? onChanged;
@@ -17,24 +31,25 @@ class BottomNavBar extends StatefulWidget {
     this.forceBackground = false,
   });
 
-  /// Tab icons, in `HomeTab` order (home, forum, list, profile, explore).
+  /// Tab icons, in `HomeTab` order (home, search, list, explore, profile).
   static const List<Widget> icons = [
     LineIcon.home(size: iconSize),
-    LineIcon.comments(size: iconSize),
+    LineIcon.search(size: iconSize),
     LineIcon.list(size: iconSize),
-    LineIcon.user(size: iconSize),
     LineIcon.globe(size: iconSize),
+    LineIcon.user(size: iconSize),
   ];
 
+  static const int profileIndex = 4;
   static const double iconSize = 24.0;
 
   /// Accessible names of the tabs, in the same order.
   static List<String> labels() => [
         S.current.Hw_Tab_Home,
-        S.current.Hw_Tab_Forum,
+        S.current.Hw_Search,
         S.current.Hw_Tab_List,
-        S.current.Hw_Tab_Profile,
         S.current.Hw_Tab_Explore,
+        S.current.Hw_Tab_Profile,
       ];
 
   @override
@@ -53,6 +68,69 @@ class _BottomNavBarState extends State<BottomNavBar> {
     if (index != null && index != oldWidget.startIndex && index != pageIndex) {
       pageIndex = index;
     }
+  }
+
+  void _openProfileAccountMenu(BuildContext itemContext) {
+    final renderBox = itemContext.findRenderObject() as RenderBox?;
+    final size = MediaQuery.sizeOf(context);
+    final rect = renderBox != null && renderBox.hasSize
+        ? renderBox.localToGlobal(Offset.zero) & renderBox.size
+        : Rect.fromLTWH(size.width - 72, size.height - 64, 64, 56);
+    unawaited(showProfileAccountMenu(context, anchorRect: rect));
+  }
+
+  Widget _buildProfileIcon(BuildContext context, ColorScheme cs, bool selected) {
+    AccountBloc? bloc;
+    try {
+      bloc = context.read<AccountBloc>();
+    } catch (_) {
+      bloc = null;
+    }
+    if (bloc == null) {
+      return const LineIcon.user(size: BottomNavBar.iconSize);
+    }
+    return BlocSelector<AccountBloc, AccountState, ({AccountType type, String? image})>(
+      bloc: bloc,
+      selector: (state) => state is AccountLoaded
+          ? (type: state.selectedAccountType, image: state.profileImageUrl)
+          : (type: AccountType.none, image: null),
+      builder: (context, account) {
+        final hasImage = account.image != null && account.image!.isNotEmpty;
+        if (!hasImage) {
+          return const LineIcon.user(size: BottomNavBar.iconSize);
+        }
+        final ring = selected
+            ? cs.primary
+            : (TrackerInfo.of(account.type)?.color ?? cs.outline);
+        return AvatarWidget(
+          url: account.image,
+          isNetworkImage: true,
+          height: 26,
+          width: 26,
+          borderColor: ring,
+          borderWidth: selected ? 2.0 : 1.5,
+        );
+      },
+    );
+  }
+
+  Widget _wrapProfileTab(ColorScheme cs, {required bool selected}) {
+    return Builder(
+      builder: (itemContext) => Semantics(
+        customSemanticsActions: {
+          CustomSemanticsAction(label: S.current.Hw_Switch_Account): () =>
+              _openProfileAccountMenu(itemContext),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onLongPress: () => _openProfileAccountMenu(itemContext),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            child: _buildProfileIcon(itemContext, cs, selected),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -82,10 +160,15 @@ class _BottomNavBarState extends State<BottomNavBar> {
           items: [
             for (var i = 0; i < BottomNavBar.icons.length; i++)
               BottomNavigationBarItem(
-                icon: BottomNavBar.icons[i],
+                icon: i == BottomNavBar.profileIndex
+                    ? _wrapProfileTab(cs, selected: false)
+                    : BottomNavBar.icons[i],
+                activeIcon: i == BottomNavBar.profileIndex
+                    ? _wrapProfileTab(cs, selected: true)
+                    : null,
                 label: labels[i],
                 tooltip: labels[i],
-                // The bar shows through: no colored circle behind the active tab.
+                // The bar shows through: no colored circle or pill behind the active tab.
                 backgroundColor: Colors.transparent,
               ),
           ],

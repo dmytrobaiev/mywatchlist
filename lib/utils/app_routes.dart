@@ -7,7 +7,6 @@ import 'package:mywatchlist/pages/Simkl/simkl_user_profile_page.dart';
 import 'package:mywatchlist/pages/settings/settings_section.dart';
 import 'package:mywatchlist/widgets/Anilist/calendar/anilist_calendar_page.dart';
 import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_page.dart';
-import 'package:mywatchlist/pages/side_bar.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/bookmarks_screen.dart';
 import 'package:mywatchlist/screens/calendar/calendar_screen.dart';
@@ -21,7 +20,6 @@ import 'package:mywatchlist/screens/settings/data_source_settings.dart';
 import 'package:mywatchlist/screens/settings/about_settings.dart';
 import 'package:mywatchlist/screens/settings/anime_manga_settings.dart';
 import 'package:mywatchlist/screens/settings/backup_settings.dart';
-import 'package:mywatchlist/screens/settings/download_settings.dart';
 import 'package:mywatchlist/screens/settings/dub_settings.dart';
 import 'package:mywatchlist/screens/settings/language_settings.dart';
 import 'package:mywatchlist/screens/settings/list_prefs_settings.dart';
@@ -105,8 +103,6 @@ abstract final class AppRoutes {
         return const AnimeMangaSettingsPage();
       case SettingsSection.dub:
         return const DubSettingsPage();
-      case SettingsSection.downloads:
-        return const DownloadSettings();
       case SettingsSection.backup:
         return const BackupRestoreSettingsPage();
       case SettingsSection.storage:
@@ -134,14 +130,14 @@ abstract final class AppRoutes {
 
   /// Opens the weekly airing calendar (`lib/screens/calendar/calendar_screen.dart`); a Simkl
   /// account gets Simkl's own calendar (`SimklCalendarPage`).
-  static Future<void> openCalendar(BuildContext context) =>
+  static Future<void> openCalendar(BuildContext context, {int? initialWeekday}) =>
       push<void>(
           context,
           switch (_activeTracker(context)) {
             AccountType.simkl => const SimklCalendarPage(),
             AccountType.anilist => const AnilistCalendarPage(),
             AccountType.kitsu => const KitsuCalendarPage(),
-            _ => const CalendarScreen(),
+            _ => CalendarScreen(initialWeekday: initialWeekday),
           });
 
   /// The active tracker's own search: AniList's, Simkl's, Kitsu's search page, or the MAL one.
@@ -175,7 +171,7 @@ abstract final class AppRoutes {
   static Future<void> openSearch(
     BuildContext context, {
     String? query,
-    String category = SearchCategory.all,
+    String category = SearchCategory.anime,
     SearchFilters? filters,
   }) =>
       push<void>(
@@ -268,17 +264,14 @@ abstract final class AppRoutes {
   static Future<void> openManageAccounts(BuildContext context) =>
       push<void>(context, const ManageAccountsPage());
 
-  /// Opens the sidebar of the home shell; outside the shell, pushes it as a page.
+  /// Opens the shell's sidebar if available, otherwise opens settings.
   static void openSidebar(BuildContext context) {
     final shell = HomeShell.maybeOf(context);
     if (shell != null) {
       shell.openSidebar();
       return;
     }
-    push<void>(
-      context,
-      const Scaffold(body: SafeArea(child: AppSidebar())),
-    );
+    openSettings(context);
   }
 
   /// Shows the user's list: the home shell's My List tab; outside the shell, the list as a page.

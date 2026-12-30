@@ -1,0 +1,7 @@
+{
+  "@@locale": "fr_FR",
+  "Edit_Clear_Dates_Web_Desc": "L’API officielle de MyAnimeList ne permet pas d’effacer les dates. Connectez votre session web MyAnimeList pour effacer les dates.",
+  "Edit_Swipe_Hint_Expand": "Glissez vers le haut pour plus d’options",
+  "Edit_Swipe_Hint_Collapse": "Glissez vers le bas pour réduire",
+  "Video_Replay": "Rejouer"
+}

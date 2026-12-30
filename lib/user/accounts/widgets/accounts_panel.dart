@@ -4,6 +4,7 @@ import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/screens/settings/mal_session_settings.dart';
+import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/user/accounts/account_status.dart';
 import 'package:mywatchlist/user/accounts/widgets/account_tile.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -29,9 +30,12 @@ class AccountsPanel extends StatelessWidget {
   /// Show a snackbar naming the account that became active.
   final bool confirmSwitch;
 
-  /// Adds "MyAnimeList website" (the website session page) to the MyAnimeList tile's menu.
-  /// Settings > Accounts turns it on; the switcher and the sign in screens do not.
+  /// Adds "MyAnimeList session" (the session settings page) to the MyAnimeList tile:
+  /// as a split key action `[Connect | 🔑]` before signing in, and in the overflow menu once connected.
   final bool malSessionEntry;
+
+  /// Optional scroll physics for the inner list (e.g. sheet drag-to-dismiss physics).
+  final ScrollPhysics? physics;
 
   const AccountsPanel({
     super.key,
@@ -40,6 +44,7 @@ class AccountsPanel extends StatelessWidget {
     this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 24),
     this.confirmSwitch = true,
     this.malSessionEntry = false,
+    this.physics,
   });
 
   void _switch(BuildContext context, AccountType tracker) {
@@ -85,6 +90,10 @@ class AccountsPanel extends StatelessWidget {
           final user = users.getUserByTracker(tracker);
           final hasAccount = status == TrackerStatus.connected ||
               status == TrackerStatus.needsSignIn;
+          final showMalSessionKey = malSessionEntry &&
+              tracker == AccountType.myanimelist &&
+              !hasAccount &&
+              MalWebSession.instance.state != MalWebSessionState.unsupported;
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: AccountTile(
@@ -96,6 +105,12 @@ class AccountsPanel extends StatelessWidget {
               isActive: tracker == selected,
               onSelect: () => _switch(context, tracker),
               onConnect: () => TrackerActions.connect(context, tracker),
+              onConnectSecondary: showMalSessionKey
+                  ? () => AppRoutes.push<void>(context, const MalSessionSettingsPage())
+                  : null,
+              connectSecondaryIcon: showMalSessionKey ? Icons.key_outlined : null,
+              connectSecondaryTooltip:
+                  showMalSessionKey ? S.current.Ms_Settings_Title : null,
               onCancel: () => TrackerActions.cancelConnecting(tracker),
               onSignOut: hasAccount
                   ? () => TrackerActions.signOut(context, tracker)
@@ -103,7 +118,7 @@ class AccountsPanel extends StatelessWidget {
               menuEntries: [
                 if (malSessionEntry && hasAccount && tracker == AccountType.myanimelist)
                   AccountMenuEntry(
-                    icon: Icons.language,
+                    icon: Icons.key_outlined,
                     label: S.current.Ms_Settings_Title,
                     onTap: () =>
                         AppRoutes.push<void>(context, const MalSessionSettingsPage()),
@@ -130,6 +145,7 @@ class AccountsPanel extends StatelessWidget {
 
         return ListView(
           padding: padding,
+          physics: physics,
           children: [
             if (header != null) header!,
             if (withAccount.isNotEmpty) ...[
