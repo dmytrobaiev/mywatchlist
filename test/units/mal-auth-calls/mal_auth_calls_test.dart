@@ -12,7 +12,10 @@ import 'package:mywatchlist/services/api/MAL/mal_user.dart';
 import 'package:mywatchlist/services/auth/mal_authresp.dart';
 import 'package:mywatchlist/services/auth/retry_policy.dart';
 import 'package:mywatchlist/user/accounts/provider/account_manager_singleton.dart';
+import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
+import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
+import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
 
 AuthResponse _auth(String access, {Duration age = Duration.zero}) =>
     AuthResponse(
@@ -93,10 +96,12 @@ void main() {
 
   test('list write goes through the refresh path too', () async {
     user.setAuthResponse(_auth('OLD', age: const Duration(hours: 2)));
+    String? sentMethod;
     String? sentAuth;
     String? sentBody;
     useClient(MockClient((req) async {
       if (req.url.path.contains('token')) return _tokenOk('NEW');
+      sentMethod = req.method;
       sentAuth = req.headers['Authorization'];
       sentBody = req.body;
       return http.Response(
@@ -105,8 +110,32 @@ void main() {
     }));
 
     await MalApi().updateMyAnimeListStatus(animeId: 1, score: 8);
+    expect(sentMethod, 'PATCH');
     expect(sentAuth, 'Bearer NEW');
     expect(sentBody, contains('score=8'));
+  });
+
+  test('clearing a date sends native MAL PATCH with empty start_date', () async {
+    user.setAuthResponse(_auth('LIVE'));
+    String? sentMethod;
+    String? sentBody;
+    useClient(MockClient((req) async {
+      sentMethod = req.method;
+      sentBody = req.body;
+      return http.Response(
+          jsonEncode({'status': 'completed', 'score': 9, 'num_episodes_watched': 12}),
+          200);
+    }));
+
+    final svc = MalListEntryService(cache: ListStatusCache());
+    final res = await svc.update(
+      1,
+      isAnime: true,
+      patch: const EntryPatch(clearStartDate: true),
+    );
+    expect(sentMethod, 'PATCH');
+    expect(sentBody, contains('start_date='));
+    expect(res.entry.startDate, isNull);
   });
 
   test('refresh rejected: MalSessionExpired surfaces and account needs re-login',

@@ -240,6 +240,8 @@ class AnilistGraphql {
   static AnilistGraphql instance = AnilistGraphql();
 
   static const String endpoint = 'https://graphql.anilist.co';
+  static final Uri _endpointUri = Uri.parse(endpoint);
+  static final http.Client _publicClient = http.Client();
 
   final GraphqlSender _sender;
   final GraphqlSender _mutationSender;
@@ -256,16 +258,23 @@ class AnilistGraphql {
       _post(body, auth: auth, idempotent: false);
 
   static Future<http.Response?> _post(String body,
-      {required bool auth, required bool idempotent}) {
+      {required bool auth, required bool idempotent}) async {
     const headers = {'Content-Type': 'application/json', 'Accept': 'application/json'};
     if (!auth) {
-      return http
-          .post(Uri.parse(endpoint), headers: headers, body: body)
+      Future<http.Response> sendOnce() => _publicClient
+          .post(_endpointUri, headers: headers, body: body)
           .timeout(const Duration(seconds: 20));
+      try {
+        return await sendOnce();
+      } on http.ClientException {
+        if (!idempotent) rethrow;
+        // Retry once to recover from server-closed idle keep-alive sockets.
+        return sendOnce();
+      }
     }
     return UserAnilistV2.instance.sendAuthenticated(
       (client, token) => client.post(
-        Uri.parse(endpoint),
+        _endpointUri,
         headers: {...headers, 'Authorization': 'Bearer $token'},
         body: body,
       ),
@@ -408,11 +417,26 @@ class AnilistGraphql {
   static Map<String, dynamic> _dataOf(int status, Map<String, dynamic> decoded) {
     final data = decoded['data'];
     if (status != 200 || data is! Map<String, dynamic>) throw _errorOf(status, decoded);
+    final errors = decoded['errors'];
+    if (errors is List && errors.isNotEmpty) {
+      if (data.isEmpty || data.values.any((v) => v == null)) {
+        throw _errorOf(status, decoded);
+      }
+    }
     return data;
   }
 
-  static AnilistError _errorOf(int status, Map<String, dynamic> decoded) =>
-      AnilistError(status, _messageOf(decoded));
+  static AnilistError _errorOf(int status, Map<String, dynamic> decoded) {
+    final errors = decoded['errors'];
+    final first = errors is List && errors.isNotEmpty && errors.first is Map
+        ? errors.first as Map
+        : null;
+    final errStatus = (first?['status'] as num?)?.toInt();
+    return AnilistError(
+      status == 200 ? (errStatus ?? 400) : status,
+      first?['message']?.toString(),
+    );
+  }
 
   static String? _messageOf(Map<String, dynamic> decoded) {
     final errors = decoded['errors'];
@@ -423,10 +447,11 @@ class AnilistGraphql {
 
   static Future<Map<String, dynamic>> _decode(http.Response response) async {
     try {
+      final body = response.body;
       // A whole list is a few hundred KB: decode it off the UI isolate.
-      final decoded = response.body.length > 32 * 1024
-          ? await compute(_decodeMap, response.body)
-          : _decodeMap(response.body);
+      final decoded = body.length > 32 * 1024
+          ? await compute(_decodeMap, body)
+          : _decodeMap(body);
       return decoded;
     } catch (_) {
       return const {};

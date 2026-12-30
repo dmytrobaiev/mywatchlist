@@ -48,7 +48,7 @@ enum AnilistScoreFormat {
     return switch (this) {
       point100 => raw.toDouble(),
       point10Decimal => raw / 10,
-      point10 => (raw / 10).round().toDouble(),
+      point10 => (raw / 10).round().clamp(1, 10).toDouble(),
       // AniList: 1 star from 1, 5 stars from 90.
       point5 => ((raw + 10) / 20).floor().clamp(1, 5).toDouble(),
       // AniList: sad up to 35, neutral up to 60, happy above.
