@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/data/repositories/work_identity_repository.dart';
+import 'package:mywatchlist/domain/identity/work_identity.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_api.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_api.dart';
@@ -52,18 +54,24 @@ class TrackerSyncService {
   TrackerSyncService({
     Map<AccountType, TrackerEntryClient>? clients,
     MalEntrySide? mal,
+    WorkIdentityRepository? identity,
   })  : _clients = clients ??
             {
               AccountType.anilist: AnilistEntryClient(),
               AccountType.kitsu: KitsuEntryClient(),
               AccountType.simkl: SimklEntryClient(),
             },
-        mal = mal ?? const MalApiSide();
+        mal = mal ?? const MalApiSide(),
+        _identity = identity;
 
   static final TrackerSyncService instance = TrackerSyncService();
 
   final Map<AccountType, TrackerEntryClient> _clients;
   final MalEntrySide mal;
+  final WorkIdentityRepository? _identity;
+
+  WorkIdentityRepository? get _identityRepo =>
+      _identity ?? WorkIdentityRepository.instanceOrNull;
 
   /// The client of [tracker]; null for MyAnimeList and `none`.
   TrackerEntryClient? clientFor(AccountType tracker) => _clients[tracker];
@@ -81,6 +89,15 @@ class TrackerSyncService {
   /// The stored link; null when none, or when the user unlinked.
   Future<String?> getLinkId(
       int malId, String category, AccountType tracker) async {
+    final repo = _identityRepo;
+    if (repo != null) {
+      final kind = MediaKind.fromCategory(category);
+      final workId = await repo.findWorkId(AccountType.myanimelist, kind, '$malId');
+      if (workId != null) {
+        return repo.getSiteId(workId, tracker, kind);
+      }
+      return null;
+    }
     final prefs = await SharedPreferences.getInstance();
     final id = prefs.getString(_linkKey(malId, category, tracker));
     return (id == null || id == _unlinked || id == 'null' || id.isEmpty)
@@ -90,6 +107,24 @@ class TrackerSyncService {
 
   Future<void> saveLinkId(
       int malId, String category, AccountType tracker, String trackerId) async {
+    final repo = _identityRepo;
+    if (repo != null) {
+      final kind = MediaKind.fromCategory(category);
+      final workId = await repo.ensureWork(
+        AccountType.myanimelist,
+        kind,
+        '$malId',
+        origin: LinkOrigin.autoMal,
+      );
+      await repo.link(
+        workId: workId,
+        site: tracker,
+        kind: kind,
+        siteId: trackerId,
+        origin: LinkOrigin.manual,
+      );
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_linkKey(malId, category, tracker), trackerId);
   }
@@ -97,6 +132,18 @@ class TrackerSyncService {
   /// Unlinks and stops the automatic link from coming back.
   Future<void> removeLinkId(
       int malId, String category, AccountType tracker) async {
+    final repo = _identityRepo;
+    if (repo != null) {
+      final kind = MediaKind.fromCategory(category);
+      final workId = await repo.ensureWork(
+        AccountType.myanimelist,
+        kind,
+        '$malId',
+        origin: LinkOrigin.autoMal,
+      );
+      await repo.unlink(workId: workId, site: tracker, kind: kind);
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_linkKey(malId, category, tracker), _unlinked);
   }
@@ -106,14 +153,40 @@ class TrackerSyncService {
   /// mapping, Simkl takes the MAL id). The found link is stored.
   Future<String?> resolveLink(
       int malId, String category, AccountType tracker) async {
+    final client = _clients[tracker];
+    final isAnime = category == 'anime';
+    final repo = _identityRepo;
+    if (repo != null) {
+      final kind = MediaKind.fromCategory(category);
+      final workId = await repo.ensureWork(
+        AccountType.myanimelist,
+        kind,
+        '$malId',
+        origin: LinkOrigin.autoMal,
+      );
+      if (client == null || !client.supports(isAnime: isAnime)) {
+        return repo.getSiteId(workId, tracker, kind);
+      }
+      try {
+        return await repo.resolveSiteId(
+          workId: workId,
+          target: tracker,
+          kind: kind,
+          lookup: (_) => client.findByMalId(malId, isAnime: isAnime),
+        );
+      } on SyncAuthRequired {
+        rethrow;
+      } catch (e) {
+        debugPrint('Automatic link on ${tracker.name} failed (${e.runtimeType})');
+        return null;
+      }
+    }
     final stored = await getLinkId(malId, category, tracker);
     if (stored != null) return stored;
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getString(_linkKey(malId, category, tracker)) == _unlinked) {
       return null;
     }
-    final client = _clients[tracker];
-    final isAnime = category == 'anime';
     if (client == null || !client.supports(isAnime: isAnime)) return null;
     try {
       final found = await client.findByMalId(malId, isAnime: isAnime);
