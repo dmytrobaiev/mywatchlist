@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/data/repositories/draft_repository.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/upload/image_upload.dart';
 import 'package:mywatchlist/widgets/mal_web/message_composer/composer_controls.dart';
@@ -15,6 +18,7 @@ class MalReplyComposer extends StatefulWidget {
     required this.onSend,
     this.uploader,
     this.pickImage,
+    this.draftKey,
   });
 
   final TextEditingController controller;
@@ -23,6 +27,10 @@ class MalReplyComposer extends StatefulWidget {
   final VoidCallback onSend;
   final ImageUploader? uploader;
   final MalImagePick? pickImage;
+
+  /// Optional draft target key (e.g. thread id or username) enabling debounced
+  /// SQLite draft autosave and restore via [DraftRepository].
+  final String? draftKey;
 
   @override
   State<MalReplyComposer> createState() => _MalReplyComposerState();
@@ -33,7 +41,39 @@ class _MalReplyComposerState extends State<MalReplyComposer> {
   late final MalImageAttacher _attacher = MalImageAttacher(uploader: widget.uploader, pick: widget.pickImage);
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.draftKey != null) {
+      widget.controller.addListener(_onDraftChanged);
+      unawaited(_restoreDraft());
+    }
+  }
+
+  Future<void> _restoreDraft() async {
+    final key = widget.draftKey;
+    final repo = DraftRepository.instanceOrNull;
+    if (key == null || repo == null || widget.controller.text.isNotEmpty) return;
+    final saved = await repo.readDraft(DraftScope.malPm, key);
+    if (!mounted || saved == null || widget.controller.text.isNotEmpty) return;
+    widget.controller.text = saved.text;
+  }
+
+  void _onDraftChanged() {
+    final key = widget.draftKey;
+    final repo = DraftRepository.instanceOrNull;
+    if (key == null || repo == null) return;
+    repo.scheduleAutosave(
+      DraftScope.malPm,
+      key,
+      <String, Object?>{'text': widget.controller.text},
+    );
+  }
+
+  @override
   void dispose() {
+    if (widget.draftKey != null) {
+      widget.controller.removeListener(_onDraftChanged);
+    }
     _focus.dispose();
     _attacher.dispose();
     super.dispose();

@@ -45,6 +45,8 @@ Never state a version from memory: read it here or in `pubspec.yaml` / `pubspec.
 | fl_chart | ^1.3.0 |
 | build_runner (dev) | ^2.15.1 |
 | json_serializable (dev) | ^6.14.1 |
+| sqflite | ^2.4.2 |
+| sqflite_common_ffi (dev) | ^2.3.5 |
 
 - Localization generator: intl_utils 2.8.14, pinned in `tools/l10n/pubspec.lock` (its own package, outside the app's dependencies; run through `tools/l10n/build.sh`).
 

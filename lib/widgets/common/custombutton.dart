@@ -1,7 +1,6 @@
 // ignore_for_file: deprecated_member_use, no_leading_underscores_for_local_identifiers
 
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/services/auth/mal_auth.dart';
 
 class PlainButton extends StatelessWidget {
   final Widget child;
@@ -210,8 +209,7 @@ class ToolTipButton extends StatelessWidget {
   final VoidCallback? onTap;
   final bool useInkWell;
   final bool usePadding;
-  final GlobalKey toolTipKey =
-      GlobalKey(debugLabel: MalAuth().getRandomString(26));
+  final GlobalKey toolTipKey = GlobalKey(debugLabel: 'tooltip');
   ToolTipButton({
     super.key,
     required this.child,

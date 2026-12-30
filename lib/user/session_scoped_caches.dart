@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/data/cache/query_cache.dart';
 
 /// Central registry for in-memory caches scoped to a signed-in tracker session.
 ///
@@ -34,6 +35,7 @@ abstract final class SessionScopedCaches {
 
   /// Clears all caches registered for [tracker] plus any shared caches.
   static void clearFor(AccountType tracker) {
+    QueryCache.instance.invalidateTracker(tracker);
     final callbacks = <void Function()>[
       if (tracker != AccountType.none) ...?_byTracker[tracker],
       ..._shared,
@@ -43,6 +45,7 @@ abstract final class SessionScopedCaches {
 
   /// Clears every registered cache across all trackers.
   static void clearAll() {
+    QueryCache.instance.evictMemory();
     final callbacks = <void Function()>[
       for (final list in _byTracker.values) ...list,
       ..._shared,

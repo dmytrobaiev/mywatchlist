@@ -1,0 +1,22 @@
+{
+  "@@locale": "fr_FR",
+  "Asq_Title": "File de synchronisation",
+  "Asq_Empty": "Aucune modification en attente",
+  "Asq_All_Synced": "Toutes les modifications sont synchronisées.",
+  "Asq_Summary": "{pending} en attente · {paused} en pause · {failed} en échec",
+  "Asq_Pill_Pending": "{count} en cours",
+  "Asq_Pill_Issues": "{count} erreurs de sync",
+  "Asq_Retry_All": "Tout réessayer",
+  "Asq_Retry": "Réessayer",
+  "Asq_Discard": "Ignorer",
+  "Asq_Sign_In": "Connexion",
+  "Asq_Action_Delete": "Supprimer de la liste",
+  "Asq_State_Pending": "En attente",
+  "Asq_State_Auth_Paused": "Connexion requise",
+  "Asq_State_Rate_Paused": "Limite atteinte",
+  "Asq_State_Failed": "Échec",
+  "Asq_Mirror_Title": "Miroir automatique",
+  "Asq_Mirror_Desc": "Répliquer automatiquement les modifications de {source} vers les trackers sélectionnés.",
+  "Asq_Mirror_Target": "Répliquer vers {target}",
+  "Asq_Open_Queue": "Ouvrir la file de synchronisation"
+}

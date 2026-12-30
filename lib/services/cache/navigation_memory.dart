@@ -1,24 +1,18 @@
 import 'package:flutter/widgets.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_memory.dart';
-import 'package:mywatchlist/screens/explore/explore_data.dart' show ExploreCache;
+import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/screens/user_profile/user_insights.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
-import 'package:mywatchlist/services/api/Tenrai/tenrai_relations_service.dart';
-import 'package:mywatchlist/services/api/meta/meta_api.dart';
 import 'package:mywatchlist/services/api/relations/mal_relations_service.dart';
 import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
-import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 import 'package:mywatchlist/widgets/user/list/list_session.dart';
 
-/// What the app kept in memory while browsing this session: sections, title pages, list
-/// tabs, profile figures and the decoded pictures. Never on disk, so the images saved for
-/// the calendar, the notifications and the widgets are not part of it.
+/// Evicts RAM-resident browsing caches when the app returns after [idleLimit]
+/// in the background (or on explicit [clearAll]).
 ///
-/// It is let go when the app comes back after [idleLimit] in the background (whatever was
-/// read then is old, and the memory goes back to the system), and on [clearAll] (another
-/// account, a restored backup).
+/// Disk-persisted snapshots in [QueryCache] (`query_cache` SQLite table),
+/// bookmarks, calendar widgets, and notifications remain intact across RAM eviction.
 class NavigationMemory with WidgetsBindingObserver {
   NavigationMemory({
     this.idleLimit = const Duration(minutes: 15),
@@ -36,21 +30,24 @@ class NavigationMemory with WidgetsBindingObserver {
   /// When the app went to the background; null while it is in front.
   DateTime? _leftAt;
   bool _watching = false;
+  static bool _ownersRegistered = false;
 
-  /// Forgets everything the session kept for browsing.
+  static void _ensureOwnersRegistered() {
+    if (_ownersRegistered) return;
+    _ownersRegistered = true;
+    QueryCache.instance.registerMemoryOwner(SessionMemo.clearAll);
+    QueryCache.instance.registerMemoryOwner(() => ListSession.instance.clear());
+    QueryCache.instance.registerMemoryOwner(UserInsightsLoader.forget);
+    QueryCache.instance.registerMemoryOwner(() => JikanClient.instance.clearCache());
+    QueryCache.instance.registerMemoryOwner(() => TenraiClient.instance.clearCache());
+    QueryCache.instance.registerMemoryOwner(() => MalRelationsService.instance.clearCache());
+    QueryCache.instance.registerMemoryOwner(() => AiringSchedule.instance.reset());
+  }
+
+  /// Forgets everything the session kept in RAM for browsing via [QueryCache].
   static void clearAll() {
-    SessionMemo.clearAll();
-    DetailMemory.instance.clear();
-    ListSession.instance.clear();
-    UserInsightsLoader.forget();
-    ExploreCache.instance.clear();
-    HomeSectionCache.clear();
-    MetaApi.clearCache();
-    JikanClient.instance.clearCache();
-    TenraiClient.instance.clearCache();
-    TenraiRelationsService.instance.clearCache();
-    MalRelationsService.instance.clearCache();
-    AiringSchedule.instance.reset();
+    _ensureOwnersRegistered();
+    QueryCache.instance.evictMemory();
     // Pictures on screen stay; the decoded ones kept for later are let go.
     PaintingBinding.instance.imageCache.clear();
   }
@@ -59,6 +56,7 @@ class NavigationMemory with WidgetsBindingObserver {
   void watch() {
     if (_watching) return;
     _watching = true;
+    _ensureOwnersRegistered();
     WidgetsBinding.instance.addObserver(this);
   }
 

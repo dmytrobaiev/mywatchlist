@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/cache/cachemanager.dart';
+import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/utils/app_restart.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
@@ -273,6 +274,7 @@ abstract final class AppStorage {
   }
 
   static Future<void> clearData() async {
+    await QueryCache.instance.clearDisk();
     await CacheManager.instance.clearDataCaches();
     await ListStatusCache.instance.clear();
   }

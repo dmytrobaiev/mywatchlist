@@ -7,7 +7,9 @@ import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.MediaStore
+import android.provider.Settings
 import android.webkit.CookieManager
 import com.ryanheise.audioservice.AudioServiceActivity
 import com.teen.mywatchlist.widgets.HomeWidgetsChannel
@@ -76,6 +78,26 @@ class MainActivity : AudioServiceActivity() {
                             result.success(true)
                         } catch (e: Exception) {
                             result.error("restart_failed", e.message, null)
+                        }
+                    }
+                    "isIgnoringBatteryOptimizations" -> {
+                        val ignoring = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            val pm = getSystemService(POWER_SERVICE) as? PowerManager
+                            pm?.isIgnoringBatteryOptimizations(packageName) ?: true
+                        } else {
+                            true
+                        }
+                        result.success(ignoring)
+                    }
+                    "openBatteryOptimizationSettings" -> {
+                        try {
+                            val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("battery_settings_failed", e.message, null)
                         }
                     }
                     else -> result.notImplemented()
