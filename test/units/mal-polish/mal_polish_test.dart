@@ -85,6 +85,22 @@ void main() {
       expect(find.text('Clubs'), findsNothing);
     });
 
+    testWidgets('hides the bold Clubs subheader and top gap when showHeader is false',
+        (tester) async {
+      await tester.pumpWidget(_app(TitleClubsRow(
+        id: 21,
+        category: 'anime',
+        showHeader: false,
+        fetch: (_, __) async => [
+          ClubHtml(id: 7, name: 'Pirates', members: '1,204'),
+        ],
+      )));
+      await tester.pump();
+      expect(find.text('Clubs'), findsNothing);
+      expect(find.text('Pirates'), findsOneWidget);
+      expect(tester.getSize(find.byType(TitleClubsRow)).height, 64);
+    });
+
     testWidgets('a page MAL does not answer adds nothing', (tester) async {
       await tester.pumpWidget(
           _app(TitleClubsRow(id: 1, fetch: (_, __) async => throw Exception('503'))));
@@ -151,9 +167,9 @@ void main() {
       )));
       await tester.tap(find.byIcon(Icons.more_vert));
       await tester.pumpAndSettle();
-      expect(find.text('MyAnimeList website'), findsOneWidget);
+      expect(find.text('MAL session'), findsOneWidget);
       expect(find.text(S.current.Acc_Sign_Out), findsOneWidget);
-      await tester.tap(find.text('MyAnimeList website'));
+      await tester.tap(find.text('MAL session'));
       await tester.pumpAndSettle();
       expect(opened, 1);
     });

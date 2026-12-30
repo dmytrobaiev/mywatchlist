@@ -1,6 +1,7 @@
 import 'package:mywatchlist/enums.dart' show ForumConstants;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/select/select.dart';
 
 /// The choices of the search filters: API value + translated label. Built at each call, so a
@@ -35,7 +36,10 @@ abstract final class SearchOptions {
 
   static List<SelectOption<String>> categories() => [
         for (final category in SearchCategory.values)
-          SelectOption(category, categoryLabel(category)),
+          if (category != SearchCategory.all &&
+              !(Preferences.content.hideForums && category == SearchCategory.forum) &&
+              !(Preferences.content.hideClubs && category == SearchCategory.club))
+            SelectOption(category, categoryLabel(category)),
       ];
 
   static List<SelectOption<String>> animeTypes() => [
@@ -81,12 +85,12 @@ abstract final class SearchOptions {
       ];
 
   static List<SelectOption<String>> animeOrders() => [
-        SelectOption('title', S.current.Srch_Order_Title),
-        SelectOption('start_date', S.current.Srch_Order_Start),
-        SelectOption('end_date', S.current.Srch_Order_End),
+        SelectOption('title', S.current.UserList_Sort_Title),
+        SelectOption('start_date', S.current.UserList_Sort_Aired_From),
+        SelectOption('end_date', S.current.UserList_Sort_Aired_To),
         SelectOption('episodes', S.current.Srch_Order_Episodes),
-        SelectOption('score', S.current.Srch_Order_Score),
-        SelectOption('scored_by', S.current.Srch_Order_ScoredBy),
+        SelectOption('score', S.current.UserList_Sort_Mean),
+        SelectOption('scored_by', S.current.UserList_Sort_Scorers),
         SelectOption('rank', S.current.Srch_Order_Rank),
         SelectOption('popularity', S.current.Srch_Order_Popularity),
         SelectOption('members', S.current.Srch_Order_Members),
@@ -94,13 +98,13 @@ abstract final class SearchOptions {
       ];
 
   static List<SelectOption<String>> mangaOrders() => [
-        SelectOption('title', S.current.Srch_Order_Title),
-        SelectOption('start_date', S.current.Srch_Order_Start),
-        SelectOption('end_date', S.current.Srch_Order_End),
+        SelectOption('title', S.current.UserList_Sort_Title),
+        SelectOption('start_date', S.current.UserList_Sort_Published_From),
+        SelectOption('end_date', S.current.UserList_Sort_Published_To),
         SelectOption('chapters', S.current.Srch_Order_Chapters),
         SelectOption('volumes', S.current.Srch_Order_Volumes),
-        SelectOption('score', S.current.Srch_Order_Score),
-        SelectOption('scored_by', S.current.Srch_Order_ScoredBy),
+        SelectOption('score', S.current.UserList_Sort_Mean),
+        SelectOption('scored_by', S.current.UserList_Sort_Scorers),
         SelectOption('rank', S.current.Srch_Order_Rank),
         SelectOption('popularity', S.current.Srch_Order_Popularity),
         SelectOption('members', S.current.Srch_Order_Members),

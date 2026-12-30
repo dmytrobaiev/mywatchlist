@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/forum/bbcode_widget.dart';
 import 'package:mywatchlist/widgets/forum/forum_common.dart';
@@ -338,7 +338,7 @@ class _PostWidgetState extends State<PostWidget>
     );
   }
 
-  PopupMenuButton<_PostMenuItem> _buildPopupMenu() {
+  Widget _buildPopupMenu() {
     final popupItems = <_PostMenuItem>[
       if (signature != null && signature!.isNotEmpty)
         _PostMenuItem(_PostMenuItemType.signature, S.current.Fc_Menu_Signature,
@@ -348,7 +348,7 @@ class _PostWidgetState extends State<PostWidget>
       _PostMenuItem(_PostMenuItemType.reportUser, S.current.Fc_Menu_Report_User,
           Icons.person_off_outlined),
     ];
-    return PopupMenuButton<_PostMenuItem>(
+    return AppPopupMenu<_PostMenuItem>(
       tooltip: S.current.Fc_Post_Options,
       icon: const Icon(Icons.more_horiz, size: 20),
       onSelected: (value) {
@@ -380,12 +380,12 @@ class _PostWidgetState extends State<PostWidget>
         }
       },
       itemBuilder: (context) => [
-        ...popupItems.map(
-          (i) => PopupMenuItem(
+        for (final i in popupItems)
+          AppMenuItem<_PostMenuItem>(
             value: i,
-            child: iconAndText(i.icon, i.title),
+            icon: i.icon,
+            label: i.title,
           ),
-        ),
       ],
     );
   }
@@ -448,15 +448,7 @@ class _PostWidgetState extends State<PostWidget>
 
   Widget _buildQuoteWidgets() {
     if (quoteBodyList.isEmpty) return const SizedBox.shrink();
-    if (Preferences.general.showOnlyLastQuote) {
-      return _quoteWidget(quoteBodyList.last.trim(), quotedPostList.last);
-    }
-    return Column(
-      children: [
-        for (var i = 0; i < quotedPostList.length; i++)
-          _quoteWidget(quoteBodyList[i].trim(), quotedPostList[i]),
-      ],
-    );
+    return _quoteWidget(quoteBodyList.last.trim(), quotedPostList.last);
   }
 
   Widget _quoteWidget(String quoteBody, ForumTopicPost quotedPost) {

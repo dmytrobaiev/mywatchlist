@@ -26,6 +26,10 @@ class CalendarEntry {
   /// Link kind (`website`, `twitter`, `anilist`, `mal`...) to URL.
   final Map<String, String> relatedLinks;
 
+  /// True when MAL rates the title as adult (`black`) or may-not-be-safe (`gray`).
+  /// Masked behind a spoiler cover while the Adult Content setting is off.
+  final bool isNsfw;
+
   const CalendarEntry({
     required this.malId,
     required this.title,
@@ -35,6 +39,7 @@ class CalendarEntry {
     this.numEpisodes,
     this.listStatus,
     this.relatedLinks = const {},
+    this.isNsfw = false,
   });
 
   /// Watching or planned: the entries the calendar highlights.

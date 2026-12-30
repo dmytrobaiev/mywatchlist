@@ -15,7 +15,6 @@ enum SettingsSection {
   listPreferences,
   animeManga,
   dub,
-  downloads,
   backup,
   storage,
   dataSources,
@@ -45,8 +44,6 @@ extension SettingsSectionInfo on SettingsSection {
         return S.current.Anime_Manga_settings;
       case SettingsSection.dub:
         return S.current.Dub_Settings;
-      case SettingsSection.downloads:
-        return S.current.Settings_Downloads;
       case SettingsSection.backup:
         return S.current.Backup_And_Restore;
       case SettingsSection.storage:
@@ -78,8 +75,6 @@ extension SettingsSectionInfo on SettingsSection {
         return S.current.Anime_Manga_settings_desc;
       case SettingsSection.dub:
         return S.current.Dub_Settings_Desc;
-      case SettingsSection.downloads:
-        return S.current.Settings_Downloads_Desc;
       case SettingsSection.backup:
         return S.current.Backup_And_Restore_desc;
       case SettingsSection.storage:
@@ -111,8 +106,6 @@ extension SettingsSectionInfo on SettingsSection {
         return Icons.movie_filter_outlined;
       case SettingsSection.dub:
         return Icons.record_voice_over_outlined;
-      case SettingsSection.downloads:
-        return Icons.download_outlined;
       case SettingsSection.backup:
         return Icons.settings_backup_restore;
       case SettingsSection.storage:
@@ -125,15 +118,26 @@ extension SettingsSectionInfo on SettingsSection {
   }
 }
 
-/// "Jikan muted until 30 Nov 2026" for [source] (date in the app language), null when Jikan
-/// is not muted.
+/// Mute status text for [source]: "Tenrai muted until next app opening" for
+/// session mutes, "Tenrai muted until ..." with time for 1-hour / 1-day mutes,
+/// or null when Tenrai is not muted.
 String? jikanMutedText(JikanSource source) {
-  final until = source.jikanMutedUntil;
+  if (source.tenraiMutedForSession) {
+    return S.current.Dss_Muted_Next_Open;
+  }
+  final until = source.tenraiMutedUntil;
   if (until == null) return null;
-  return S.current.Dss_Muted_Until(DateFormat.yMMMd(Intl.getCurrentLocale()).format(until));
+  final locale = Intl.getCurrentLocale();
+  final now = source.currentTime;
+  final sameDay =
+      until.year == now.year && until.month == now.month && until.day == now.day;
+  final formatted = sameDay
+      ? DateFormat.jm(locale).format(until)
+      : DateFormat.MMMd(locale).add_jm().format(until);
+  return S.current.Dss_Muted_Until(formatted);
 }
 
-/// The data source line of the hub: "Tenrai · Jikan muted until 30 Nov 2026", or the active
+/// The data source line of the hub: "Jikan · Tenrai muted until 30 Nov 2026", or the active
 /// source alone.
 String dataSourceStatus(JikanSource source) {
   final muted = jikanMutedText(source);

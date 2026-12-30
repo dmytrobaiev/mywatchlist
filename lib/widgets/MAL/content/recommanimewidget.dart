@@ -9,11 +9,12 @@ class RecommendedAnimeWidget extends StatelessWidget {
   final List<Recommendation> recommAnime;
   final String category;
   final double horizPadding;
-  const RecommendedAnimeWidget(
-      {super.key,
-      required this.recommAnime,
-      this.category = "anime",
-      required this.horizPadding});
+  const RecommendedAnimeWidget({
+    super.key,
+    required this.recommAnime,
+    this.category = "anime",
+    required this.horizPadding,
+  });
 
   @override
   Widget build(BuildContext context) {

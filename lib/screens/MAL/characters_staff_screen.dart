@@ -97,10 +97,14 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
         if (roleOrder != 0) return roleOrder;
         return (b.favorites ?? 0).compareTo(a.favorites ?? 0);
       });
+      final sortedStaff = sortStaffBySeniority(
+        staff,
+        (s) => (s.positions ?? const <String>[]).join(', '),
+      );
       if (!mounted) return;
       setState(() {
         _characters = characters;
-        _staff = staff;
+        _staff = sortedStaff;
         _isLoading = false;
       });
     } catch (e) {
@@ -287,18 +291,15 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
 
   Widget _buildCharacterTile(AnimeCharacter char) {
     final voiceActors = char.voiceActors ?? [];
-    final hasMultipleVAs = voiceActors.length > 1;
-    final hasSingleVA = voiceActors.length == 1;
-
-    if (hasMultipleVAs) {
+    if (voiceActors.isNotEmpty) {
       return _buildCharacterAccordionTile(char);
     }
-    return _buildCharacterSimpleTile(char, hasSingleVA);
+    return _buildCharacterSimpleTile(char, false);
   }
 
   Widget _buildCharacterSimpleTile(AnimeCharacter char, bool hasSingleVA) {
     final characterImageUrl = char.character.images?.jpg?.imageUrl;
-    final characterName = char.character.name ?? '?';
+    final characterName = formatPersonName(char.character.name ?? '?');
     final role = castRoleLabel(char.role);
 
     return Padding(
@@ -341,7 +342,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
   /// rows narrower than the others.
   Widget _buildCharacterAccordionTile(AnimeCharacter char) {
     final characterImageUrl = char.character.images?.jpg?.imageUrl;
-    final characterName = char.character.name ?? '?';
+    final characterName = formatPersonName(char.character.name ?? '?');
     final role = castRoleLabel(char.role);
     final voiceActors = char.voiceActors ?? [];
     final scheme = Theme.of(context).colorScheme;
@@ -409,7 +410,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
 
   Widget _buildVACard(VoiceActor va) {
     final imageUrl = va.person?.images?.jpg?.imageUrl;
-    final name = va.person?.name ?? S.current.Res_Unknown;
+    final name = formatPersonName(va.person?.name ?? S.current.Res_Unknown);
     final language = castLanguageLabel(va.language);
 
     return GestureDetector(
@@ -450,7 +451,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
 
   Widget _buildSingleVAWidget(VoiceActor va) {
     final imageUrl = va.person?.images?.jpg?.imageUrl;
-    final name = va.person?.name ?? S.current.Res_Unknown;
+    final name = formatPersonName(va.person?.name ?? S.current.Res_Unknown);
     final language = castLanguageLabel(va.language);
 
     return Row(
@@ -503,7 +504,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
 
   Widget _buildStaffTile(staff_models.AnimeStaff staffMember) {
     final imageUrl = staffMember.person.images?.jpg?.imageUrl;
-    final name = staffMember.person.name ?? S.current.Res_Unknown;
+    final name = formatPersonName(staffMember.person.name ?? S.current.Res_Unknown);
     final positions = staffMember.positions?.join(', ') ?? '';
 
     return Padding(
@@ -515,6 +516,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
             imageUrl: imageUrl,
             label: name,
             side: CastPictureSide.all,
+            rectangularPlaceholder: true,
             onTap: () => _onPersonTap(staffMember.person.malId),
           ),
           SB.w10,
@@ -537,6 +539,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
     required VoidCallback onTap,
     String? label,
     CastPictureSide side = CastPictureSide.start,
+    bool rectangularPlaceholder = true,
   }) {
     return CastPicture(
       url: imageUrl,
@@ -545,6 +548,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
       side: side,
       onTap: onTap,
       semanticLabel: label,
+      rectangularPlaceholder: rectangularPlaceholder,
     );
   }
 

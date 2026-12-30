@@ -4,6 +4,10 @@ import 'package:flutter/foundation.dart';
 
 import 'package:mwl_commons/mwl_commons.dart' show CompanyHtml, CompanyPageHtml;
 import 'package:mywatchlist/screens/search/search_sources.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_api.dart'
+    show ProducersQueryOrderBy, SearchQuerySort;
+import 'package:mywatchlist/services/api/Jikan/jikan_producer.dart' show ProducersResponse;
+import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 
 /// Where the studios directory is.
@@ -34,15 +38,66 @@ class StudiosPager {
     }
   }
 
-  /// The source of every pager built without `fetch` (tests replace it).
-  static Future<CompanyPageHtml?> Function(String query, int page) defaultFetch = _mwlApi;
+  /// Converts Tenrai's `GET /producers` response into [CompanyPageHtml].
+  @visibleForTesting
+  static CompanyPageHtml producersToCompanyPage(ProducersResponse res) {
+    final items = <CompanyHtml>[];
+    for (final p in res.data) {
+      final id = p.malId;
+      if (id == null) continue;
+      String? defaultName;
+      String? japaneseName;
+      for (final t in p.titles ?? const []) {
+        final type = (t.type ?? '').toLowerCase();
+        final value = t.title?.trim();
+        if (value == null || value.isEmpty) continue;
+        if (type == 'default') {
+          defaultName ??= value;
+        } else if (type == 'japanese') {
+          japaneseName ??= value;
+        }
+      }
+      final fallbackName = p.titles?.firstOrNull?.title?.trim();
+      final name = defaultName ?? fallbackName ?? '';
+      if (name.isEmpty) continue;
+      final logo = p.images?.jpg?.imageUrl?.trim();
+      items.add(CompanyHtml(
+        id: id,
+        name: name,
+        japaneseName: japaneseName,
+        logo: (logo != null && logo.isNotEmpty) ? logo : null,
+        animeCount: p.count,
+        favorites: p.favorites,
+      ));
+    }
+    return CompanyPageHtml(
+      items: items,
+      hasNext: res.pagination.hasNextPage == true,
+    );
+  }
 
-  static Future<CompanyPageHtml?> _mwlApi(String query, int page) =>
-      MwlApi.i.getCompanies(query: query, page: page);
+  /// The source of every pager built without `fetch` (tests replace it).
+  static Future<CompanyPageHtml?> Function(String query, int page) defaultFetch = _tenraiOrMwl;
+
+  static Future<CompanyPageHtml?> _tenraiOrMwl(String query, int page) async {
+    try {
+      final res = await TenraiApi().searchProducers(
+        q: query.isEmpty ? null : query,
+        orderBy: ProducersQueryOrderBy.favorites,
+        sort: SearchQuerySort.desc,
+        page: page,
+        limit: 25,
+      );
+      return producersToCompanyPage(res);
+    } catch (e) {
+      if (kDebugMode) debugPrint('Tenrai producers failed, falling back to MAL HTML: $e');
+      return MwlApi.i.getCompanies(query: query, page: page);
+    }
+  }
 
   @visibleForTesting
   static void reset() {
-    defaultFetch = _mwlApi;
+    defaultFetch = _tenraiOrMwl;
     defaultFetchOthers = _mwlStudios;
   }
 

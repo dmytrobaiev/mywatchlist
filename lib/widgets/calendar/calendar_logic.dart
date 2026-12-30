@@ -102,6 +102,7 @@ List<CalendarEntry> withPreviousEpisodes(List<CalendarEntry> entries, {required 
           numEpisodes: e.numEpisodes,
           listStatus: e.listStatus,
           relatedLinks: e.relatedLinks,
+          isNsfw: e.isNsfw,
         ),
   ];
   return previous.isEmpty ? entries : [...entries, ...previous];

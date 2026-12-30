@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
@@ -28,7 +30,11 @@ class CalendarScreen extends StatelessWidget {
   /// A ready-made cubit (tests); by default one is created and loaded.
   final CalendarCubit? cubit;
 
-  const CalendarScreen({super.key, this.cubit});
+  /// Optional weekday (`DateTime.monday`..`DateTime.sunday`) tapped on the
+  /// Home calendar strip so the screen opens focused on that day.
+  final int? initialWeekday;
+
+  const CalendarScreen({super.key, this.cubit, this.initialWeekday});
 
   static bool _listKnown(AccountState state) =>
       state is AccountLoaded && state.selectedAccountType == AccountType.myanimelist;
@@ -54,14 +60,15 @@ class CalendarScreen extends StatelessWidget {
             listener: (context, state) => context.read<CalendarCubit>().setTimezone(state.content.timezone),
           ),
         ],
-        child: const _CalendarView(),
+        child: _CalendarView(initialWeekday: initialWeekday),
       ),
     );
   }
 }
 
 class _CalendarView extends StatefulWidget {
-  const _CalendarView();
+  final int? initialWeekday;
+  const _CalendarView({this.initialWeekday});
 
   @override
   State<_CalendarView> createState() => _CalendarViewState();
@@ -130,7 +137,7 @@ class _CalendarViewState extends State<_CalendarView> {
         actions: [
           BlocSelector<CalendarCubit, CalendarState, TimezonePref>(
             selector: (s) => s.timezone,
-            builder: (context, tz) => PopupMenuButton<TimezonePref>(
+            builder: (context, tz) => AppPopupMenu<TimezonePref>(
               tooltip: S.current.Cal_Timezone,
               icon: const Icon(Icons.public),
               onSelected: _setTimezone,
@@ -140,10 +147,10 @@ class _CalendarViewState extends State<_CalendarView> {
                   (TimezonePref.jst, S.current.Prefs_Timezone_Jst),
                   (TimezonePref.utc, S.current.Prefs_Timezone_Utc),
                 ])
-                  CheckedPopupMenuItem<TimezonePref>(
+                  AppMenuItem<TimezonePref>(
                     value: option.$1,
-                    checked: option.$1 == tz,
-                    child: Text(option.$2),
+                    label: option.$2,
+                    selected: option.$1 == tz,
                   ),
               ],
             ),
@@ -167,12 +174,13 @@ class _CalendarViewState extends State<_CalendarView> {
               onAction: () => _cubit.load(refresh: true),
             );
           }
-          return RefreshIndicator(
+          return LockedRefreshIndicator(
             onRefresh: () => _cubit.load(refresh: true),
             child: _WeekList(
               state: state,
               seconds: _seconds,
               minute: _minute,
+              initialWeekday: widget.initialWeekday,
               onAnnounceNext: () => _announceNext(state),
             ),
           );
@@ -237,12 +245,14 @@ class _WeekList extends StatefulWidget {
   final CalendarState state;
   final ValueListenable<int> seconds;
   final ValueListenable<int> minute;
+  final int? initialWeekday;
   final VoidCallback onAnnounceNext;
 
   const _WeekList({
     required this.state,
     required this.seconds,
     required this.minute,
+    this.initialWeekday,
     required this.onAnnounceNext,
   });
 
@@ -253,6 +263,28 @@ class _WeekList extends StatefulWidget {
 class _WeekListState extends State<_WeekList> {
   /// Days the user folded, by date.
   final Set<DateTime> _folded = {};
+  final Map<int, GlobalKey> _dayKeys = {};
+  bool _scrolledToInitial = false;
+
+  void _maybeScrollToInitial() {
+    if (_scrolledToInitial || widget.initialWeekday == null) return;
+    final key = _dayKeys[widget.initialWeekday];
+    final ctx = key?.currentContext;
+    if (ctx == null) return;
+    _scrolledToInitial = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final current = key?.currentContext;
+      if (current != null) {
+        Scrollable.ensureVisible(
+          current,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          alignment: 0.0,
+        );
+      }
+    });
+  }
 
   CalendarState get state => widget.state;
 
@@ -310,6 +342,9 @@ class _WeekListState extends State<_WeekList> {
       builder: (context, _, __) {
         final now = DateTime.now();
         final rows = _rows(now, columns);
+        if (!_scrolledToInitial && widget.initialWeekday != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _maybeScrollToInitial());
+        }
         return CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
@@ -319,12 +354,18 @@ class _WeekListState extends State<_WeekList> {
               sliver: SliverList.builder(
                 itemCount: rows.length,
                 itemBuilder: (context, index) => switch (rows[index]) {
-                  _HeaderRow(:final day) => DayHeader(
-                      key: ValueKey(day.date),
-                      date: day.date,
-                      count: day.entries.length,
-                      open: !_folded.contains(day.date),
-                      onToggle: () => _toggle(day.date),
+                  _HeaderRow(:final day) => KeyedSubtree(
+                      key: _dayKeys.putIfAbsent(
+                        day.date.weekday,
+                        () => GlobalKey(debugLabel: 'cal-day-${day.date.weekday}'),
+                      ),
+                      child: DayHeader(
+                        key: ValueKey(day.date),
+                        date: day.date,
+                        count: day.entries.length,
+                        open: !_folded.contains(day.date),
+                        onToggle: () => _toggle(day.date),
+                      ),
                     ),
                   _NowRow() => NowDivider(now: now, timezone: state.timezone, onTap: widget.onAnnounceNext),
                   _EntriesRow(:final entries) => columns == 1

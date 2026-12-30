@@ -101,7 +101,9 @@ class _MalSessionSettingsPageState extends State<MalSessionSettingsPage> {
       }
     }
     return PrefGroup(
-      title: 'MyAnimeList',
+      title: 'MyAnimeList session',
+      description:
+          'Connect your session to use messages, notifications, profile comments, friends\' updates, and forum poll voting.',
       children: [
         ListTile(
           leading: Icon(icon, color: tint),
@@ -112,7 +114,7 @@ class _MalSessionSettingsPageState extends State<MalSessionSettingsPage> {
           SettingsActionTile(
             icon: Icons.login,
             title: s.Ms_Connect,
-            onTap: () => MalAuthV2().handleSignIn(context: context),
+            onTap: () => MalAuthV2().handleSignIn(context: context, webSession: true),
           ),
         if (state == MalWebSessionState.connected)
           SettingsActionTile(

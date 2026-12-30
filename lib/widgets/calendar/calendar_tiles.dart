@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/preferences/content_preferences.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart' show TimezonePref;
 import 'package:mywatchlist/widgets/calendar/calendar_logic.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
@@ -170,6 +170,33 @@ class EpisodeTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Legacy wrapper retained for source compatibility; 18+ calendar posters are
+/// rendered unobstructed directly without a spoiler overlay.
+class MatureCoverSpoiler extends StatelessWidget {
+  final Widget child;
+  final bool isNsfw;
+  final BorderRadius borderRadius;
+  final bool interactive;
+  final bool compact;
+
+  const MatureCoverSpoiler({
+    super.key,
+    required this.child,
+    required this.isNsfw,
+    required this.borderRadius,
+    this.interactive = true,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: child,
     );
   }
 }

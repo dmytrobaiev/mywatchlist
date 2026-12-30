@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_home_plan.dart' show simklHomePlan;
 import 'package:mywatchlist/widgets/Kitsu/kitsu_rows.dart' show kitsuSectionSupported;
@@ -11,7 +12,9 @@ import 'package:mywatchlist/constants/constants.dart' hide myAnimeStatusMap;
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/seasonal/season_utils.dart';
+import 'package:mywatchlist/screens/settings/home_widgets_settings.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/services/home_widgets/home_widgets.dart';
 import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
@@ -237,6 +240,10 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
         body: CustomScrollView(
           controller: _scrollController,
           slivers: [
+            if (HomeWidgets.instance.platform.isSupported) ...[
+              const SliverToBoxAdapter(child: HomeWidgetsSettingsGroup()),
+              const SliverToBoxAdapter(child: Divider(height: 24)),
+            ],
             SliverToBoxAdapter(child: _buildTileSizeSection(theme)),
             const SliverToBoxAdapter(child: Divider(height: 32)),
             SliverToBoxAdapter(child: _buildSectionsHeader(theme)),
@@ -485,22 +492,53 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
   Widget _dropdown<T>({
     required ThemeData theme,
     required T value,
-    required List<DropdownMenuItem<T>> items,
-    required ValueChanged<T?> onChanged,
+    required List<({T value, String label, IconData? icon})> options,
+    required ValueChanged<T> onChanged,
   }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: theme.colorScheme.outline.withValues(alpha: 0.5)),
+    final scheme = theme.colorScheme;
+    final current = options.cast<({T value, String label, IconData? icon})?>().firstWhere(
+          (o) => o!.value == value,
+          orElse: () => options.isEmpty ? null : options.first,
+        );
+    return Material(
+      color: scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55)),
       ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<T>(
-          value: value,
-          isExpanded: true,
-          items: items,
-          onChanged: onChanged,
+      clipBehavior: Clip.antiAlias,
+      child: AppPopupMenu<int>(
+        matchAnchorWidth: true,
+        onSelected: (index) => onChanged(options[index].value),
+        itemBuilder: (_) => [
+          for (var i = 0; i < options.length; i++)
+            AppMenuItem<int>(
+              value: i,
+              icon: options[i].icon,
+              label: options[i].label,
+              selected: options[i].value == value,
+            ),
+        ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              if (current?.icon != null) ...[
+                Icon(current!.icon, size: 20, color: scheme.primary),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Text(
+                  current?.label ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.keyboard_arrow_down_rounded, color: scheme.onSurfaceVariant),
+            ],
+          ),
         ),
       ),
     );
@@ -520,10 +558,10 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
             _dropdown<SeasonType?>(
               theme: theme,
               value: _season,
-              items: [
-                DropdownMenuItem(value: null, child: Text(s.Hw_Set_Season_Auto)),
+              options: [
+                (value: null, label: s.Hw_Set_Season_Auto, icon: null),
                 for (final season in SeasonType.values)
-                  DropdownMenuItem(value: season, child: Text(seasonLabel(season))),
+                  (value: season, label: seasonLabel(season), icon: null),
               ],
               onChanged: (value) => setState(() {
                 _season = value;
@@ -538,9 +576,9 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
               _dropdown<int>(
                 theme: theme,
                 value: selectedYear,
-                items: [
+                options: [
                   for (var year = lastYear; year >= 1970; year--)
-                    DropdownMenuItem(value: year, child: Text('$year')),
+                    (value: year, label: '$year', icon: null),
                 ],
                 onChanged: (value) => setState(() => _year = value),
               ),
@@ -571,10 +609,10 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
             _dropdown<String?>(
               theme: theme,
               value: statuses.containsKey(_userStatus) ? _userStatus : null,
-              items: [
-                DropdownMenuItem(value: null, child: Text(s.Hw_Set_Any)),
+              options: [
+                (value: null, label: s.Hw_Set_Any, icon: null),
                 for (final entry in statuses.entries)
-                  DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+                  (value: entry.key, label: entry.value, icon: null),
               ],
               onChanged: (value) => setState(() => _userStatus = value),
             ),
@@ -588,13 +626,10 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
             _dropdown<int?>(
               theme: theme,
               value: ForumConstants.boards.containsKey(_boardId) ? _boardId : null,
-              items: [
-                DropdownMenuItem(value: null, child: Text(s.Hw_Set_Any)),
+              options: [
+                (value: null, label: s.Hw_Set_Any, icon: null),
                 for (final entry in ForumConstants.boards.entries)
-                  DropdownMenuItem(
-                    value: entry.key,
-                    child: Text(entry.value, overflow: TextOverflow.ellipsis),
-                  ),
+                  (value: entry.key, label: entry.value, icon: null),
               ],
               onChanged: (value) => setState(() => _boardId = value),
             ),
@@ -605,13 +640,10 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
             _dropdown<int?>(
               theme: theme,
               value: ForumConstants.subBoards.containsKey(_subboardId) ? _subboardId : null,
-              items: [
-                DropdownMenuItem(value: null, child: Text(s.Hw_Set_Any)),
+              options: [
+                (value: null, label: s.Hw_Set_Any, icon: null),
                 for (final entry in ForumConstants.subBoards.entries)
-                  DropdownMenuItem(
-                    value: entry.key,
-                    child: Text(entry.value, overflow: TextOverflow.ellipsis),
-                  ),
+                  (value: entry.key, label: entry.value, icon: null),
               ],
               onChanged: (value) => setState(() => _subboardId = value),
             ),
@@ -654,29 +686,16 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
                   _dropdown<SectionType>(
                     theme: theme,
                     value: _type,
-                    items: [
+                    options: [
                       for (final type in kSectionPickerOrder)
                         if (type == _type || homeSectionAvailable(context.read<HomePreferencesBloc>().tracker, type))
-                        DropdownMenuItem(
-                          value: type,
-                          child: Row(
-                            children: [
-                              Icon(HomeSectionPreference(type: type).getIcon(),
-                                  size: 20, color: theme.colorScheme.primary),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  HomeSectionPreference(type: type).getDefaultTitle(),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
+                          (
+                            value: type,
+                            label: HomeSectionPreference(type: type).getDefaultTitle(),
+                            icon: HomeSectionPreference(type: type).getIcon(),
                           ),
-                        ),
                     ],
-                    onChanged: (value) {
-                      if (value != null) setState(() => _type = value);
-                    },
+                    onChanged: (value) => setState(() => _type = value),
                   ),
                 ),
                 ..._typeFields(theme),
@@ -694,56 +713,78 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
                     ),
                   ),
                 ),
-                Row(
-                  children: [
-                    Text('${s.Hw_Set_Items}: ', style: theme.textTheme.bodySmall),
-                    Text('$_itemCount',
-                        style: TextStyle(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.bold,
-                        )),
-                  ],
-                ),
-                Slider(
-                  value: _itemCount.toDouble(),
-                  min: kHomeRowMinItems.toDouble(),
-                  max: kHomeRowMaxItems.toDouble(),
-                  divisions: (kHomeRowMaxItems - kHomeRowMinItems) ~/ 5,
-                  label: '$_itemCount',
-                  onChanged: (value) => setState(() => _itemCount = value.toInt()),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(Icons.cached, size: 16, color: theme.colorScheme.onSurfaceVariant),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(s.Hw_Set_Cache, style: theme.textTheme.bodySmall),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: theme.colorScheme.outline.withValues(alpha: 0.5),
-                        ),
+                if (_type != SectionType.airingCalendar) ...[
+                  Row(
+                    children: [
+                      Text('${s.Hw_Set_Items}: ', style: theme.textTheme.bodySmall),
+                      Text('$_itemCount',
+                          style: TextStyle(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          )),
+                    ],
+                  ),
+                  Slider(
+                    value: _itemCount.toDouble(),
+                    min: kHomeRowMinItems.toDouble(),
+                    max: kHomeRowMaxItems.toDouble(),
+                    divisions: (kHomeRowMaxItems - kHomeRowMinItems) ~/ 5,
+                    label: '$_itemCount',
+                    onChanged: (value) => setState(() => _itemCount = value.toInt()),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(Icons.cached, size: 16, color: theme.colorScheme.onSurfaceVariant),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(s.Hw_Set_Cache, style: theme.textTheme.bodySmall),
                       ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          value: _cacheDurationHours,
-                          isDense: true,
-                          items: [
+                      Material(
+                        color: theme.colorScheme.surfaceContainerLow,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: AppPopupMenu<int>(
+                          tooltip: s.Hw_Set_Cache,
+                          onSelected: (value) => setState(() => _cacheDurationHours = value),
+                          itemBuilder: (_) => [
                             for (final hours in const [1, 2, 4, 8, 12, 24])
-                              DropdownMenuItem(value: hours, child: Text(s.Hw_Set_Hours(hours))),
+                              AppMenuItem(
+                                value: hours,
+                                label: s.Hw_Set_Hours(hours),
+                                selected: hours == _cacheDurationHours,
+                              ),
                           ],
-                          onChanged: (value) {
-                            if (value != null) setState(() => _cacheDurationHours = value);
-                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  s.Hw_Set_Hours(_cacheDurationHours),
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 20,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 24),
                 Row(
                   children: [
