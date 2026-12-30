@@ -180,6 +180,86 @@ class MetaTheme {
   /// The version played: the first one.
   MetaThemeVersion get main => versions.first;
 
+  /// Combined episode range across every version of this theme (e.g.
+  /// `["1-7", "8", "9-"]` → `"1-"`, `["1-3", "5", "6-10"]` → `"1-3, 5-10"`).
+  String? get episodes => mergeEpisodeRanges(
+        [for (final v in versions) if (v.episodes != null) v.episodes!],
+      );
+
+  /// Merges AnimeThemes episode range strings from multiple versions of a song.
+  static String? mergeEpisodeRanges(List<String> ranges) {
+    final nonEmpty =
+        ranges.map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+    if (nonEmpty.isEmpty) return null;
+    if (nonEmpty.length == 1) return nonEmpty.first;
+
+    final intervals = <({int start, int? end})>[];
+    final extras = <String>[];
+    final singleRe = RegExp(r'^(\d+)$');
+    final closedRe = RegExp(r'^(\d+)\s*-\s*(\d+)$');
+    final openRe = RegExp(r'^(\d+)\s*-\s*$');
+
+    for (final raw in nonEmpty) {
+      for (final part in raw.split(',')) {
+        final token = part.trim();
+        if (token.isEmpty) continue;
+        if (singleRe.firstMatch(token) case final m?) {
+          final n = int.parse(m.group(1)!);
+          intervals.add((start: n, end: n));
+        } else if (closedRe.firstMatch(token) case final m?) {
+          final a = int.parse(m.group(1)!);
+          final b = int.parse(m.group(2)!);
+          intervals.add((start: a <= b ? a : b, end: a <= b ? b : a));
+        } else if (openRe.firstMatch(token) case final m?) {
+          final a = int.parse(m.group(1)!);
+          intervals.add((start: a, end: null));
+        } else if (!extras.contains(token)) {
+          extras.add(token);
+        }
+      }
+    }
+
+    if (intervals.isEmpty && extras.isEmpty) return null;
+    intervals.sort((a, b) {
+      final cmp = a.start.compareTo(b.start);
+      if (cmp != 0) return cmp;
+      if (a.end == null && b.end == null) return 0;
+      if (a.end == null) return 1;
+      if (b.end == null) return -1;
+      return a.end!.compareTo(b.end!);
+    });
+
+    final merged = <({int start, int? end})>[];
+    for (final item in intervals) {
+      if (merged.isEmpty) {
+        merged.add(item);
+        continue;
+      }
+      final last = merged.last;
+      if (last.end == null) continue;
+      if (item.start <= last.end! + 1) {
+        final nextEnd = item.end == null
+            ? null
+            : (item.end! > last.end! ? item.end! : last.end!);
+        merged[merged.length - 1] = (start: last.start, end: nextEnd);
+      } else {
+        merged.add(item);
+      }
+    }
+
+    final parts = <String>[
+      for (final r in merged)
+        if (r.end == null)
+          '${r.start}-'
+        else if (r.end == r.start)
+          '${r.start}'
+        else
+          '${r.start}-${r.end}',
+      ...extras,
+    ];
+    return parts.isEmpty ? null : parts.join(', ');
+  }
+
   /// Hidden until tapped when every version is marked as a spoiler.
   bool get spoiler => versions.every((v) => v.spoiler);
 
@@ -225,10 +305,14 @@ class MetaApi {
 
   /// Replaced in tests.
   @visibleForTesting
-  static http.Client Function() client = http.Client.new;
+  static http.Client Function()? client;
+
+  static final http.Client _sharedClient = http.Client();
 
   static final Map<String, Future<Map<int, MetaEpisode>>> _episodes = {};
+  static final Map<String, Map<int, MetaEpisode>> _episodesResolved = {};
   static final Map<String, Future<MetaArt>> _art = {};
+  static final Map<String, MetaArt> _artResolved = {};
   static final Map<String, Future<List<MetaTheme>?>> _themes = {};
 
   /// The app's language as the API reads it ("fr", "pt-BR").
@@ -241,6 +325,11 @@ class MetaApi {
     }
     return lang;
   }
+
+  /// Synchronously returns cached episodes for [malId] when already resolved
+  /// this session, or null when not yet loaded.
+  static Map<int, MetaEpisode>? peekMalEpisodes(int malId) =>
+      _episodesResolved['mal:$malId:$language'];
 
   /// Episodes of a MyAnimeList anime by number; empty when the API knows none.
   static Future<Map<int, MetaEpisode>> malEpisodes(int malId) =>
@@ -256,7 +345,11 @@ class MetaApi {
     _episodes[key] = future;
     // A failure is not kept: the next opening tries again.
     future.then((map) {
-      if (map.isEmpty) _episodes.remove(key);
+      if (map.isEmpty) {
+        _episodes.remove(key);
+      } else {
+        _episodesResolved[key] = map;
+      }
     });
     return future;
   }
@@ -277,6 +370,10 @@ class MetaApi {
     return future;
   }
 
+  /// Synchronously returns cached art for [malId] when already resolved this
+  /// session, or null when not yet loaded.
+  static MetaArt? peekMalArt(int malId) => _artResolved['mal:$malId'];
+
   static Future<MetaArt> malArt(int malId) {
     final key = 'mal:$malId';
     final cached = _art[key];
@@ -284,14 +381,19 @@ class MetaApi {
     final future = _getJson('/art/mal/$malId', {}).then(MetaArt.fromJson);
     _art[key] = future;
     future.then((art) {
-      if (art.logos.isEmpty && art.background == null) _art.remove(key);
+      if (art.logos.isEmpty && art.background == null) {
+        _art.remove(key);
+      } else {
+        _artResolved[key] = art;
+      }
     });
     return future;
   }
 
   static Future<Object?> _getJson(String path, Map<String, String> query) async {
     final uri = Uri.https(host, path, query.isEmpty ? null : query);
-    final c = client();
+    final custom = client?.call();
+    final c = custom ?? _sharedClient;
     try {
       final res = await c.get(uri).timeout(const Duration(seconds: 12));
       if (res.statusCode != 200) return null;
@@ -300,7 +402,7 @@ class MetaApi {
       if (kDebugMode) debugPrint('MetaApi: $uri: $e');
       return null;
     } finally {
-      c.close();
+      custom?.close();
     }
   }
 
@@ -313,10 +415,12 @@ class MetaApi {
     };
   }
 
-  @visibleForTesting
+  /// Clears in-memory session caches (called by NavigationMemory on idle/sign-out and tests).
   static void clearCache() {
     _episodes.clear();
+    _episodesResolved.clear();
     _art.clear();
+    _artResolved.clear();
     _themes.clear();
   }
 }

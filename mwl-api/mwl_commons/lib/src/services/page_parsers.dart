@@ -995,12 +995,20 @@ class PageParsers {
   }
 
   /// US Pacific wall clock (as a UTC-flagged value) of the UTC time [utc].
-  static DateTime _toPacific(DateTime utc) {
-    final standard = utc.subtract(const Duration(hours: 8));
-    return _pacificDst(standard)
-        ? standard.add(const Duration(hours: 1))
-        : standard;
+  ///
+  /// DST starts on the 2nd Sunday of March at 02:00 PST (10:00 UTC) and ends
+  /// on the 1st Sunday of November at 02:00 PDT (09:00 UTC).
+  static DateTime toPacific(DateTime utc) {
+    final u = utc.toUtc();
+    final dstStartUtc =
+        _nthSunday(u.year, 3, 2).add(const Duration(hours: 10));
+    final dstEndUtc =
+        _nthSunday(u.year, 11, 1).add(const Duration(hours: 9));
+    final isDst = !u.isBefore(dstStartUtc) && u.isBefore(dstEndUtc);
+    return u.subtract(Duration(hours: isDst ? 7 : 8));
   }
+
+  static DateTime _toPacific(DateTime utc) => toPacific(utc);
 
   /// The UTC time of the US Pacific wall clock [wall] (a UTC-flagged value).
   static DateTime _fromPacific(DateTime wall) {
@@ -1013,13 +1021,15 @@ class PageParsers {
   /// US daylight saving time: from the second Sunday of March, 2 AM, to the
   /// first Sunday of November, 2 AM (wall clock [wall]).
   static bool _pacificDst(DateTime wall) {
-    DateTime nthSunday(int month, int n) {
-      final first = DateTime.utc(wall.year, month, 1);
-      final offset = (DateTime.sunday - first.weekday) % 7;
-      return DateTime.utc(wall.year, month, 1 + offset + 7 * (n - 1), 2);
-    }
+    final dstStart = _nthSunday(wall.year, 3, 2).add(const Duration(hours: 2));
+    final dstEnd = _nthSunday(wall.year, 11, 1).add(const Duration(hours: 2));
+    return !wall.isBefore(dstStart) && wall.isBefore(dstEnd);
+  }
 
-    return !wall.isBefore(nthSunday(3, 2)) && wall.isBefore(nthSunday(11, 1));
+  static DateTime _nthSunday(int year, int month, int n) {
+    final first = DateTime.utc(year, month, 1);
+    final offset = (DateTime.sunday - first.weekday) % 7;
+    return DateTime.utc(year, month, 1 + offset + 7 * (n - 1));
   }
 
   /// The `.spaceit_pad` rows between the "Summary Stats" heading and the

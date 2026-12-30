@@ -133,6 +133,10 @@ class TenraiClient {
       } on http.ClientException catch (e) {
         _unreachableUntil = _now().add(unreachableCooldown);
         throw TenraiUnavailable(url, e.message);
+      } on Exception catch (e) {
+        // TLS handshake and other socket failures not wrapped by package:http.
+        _unreachableUntil = _now().add(unreachableCooldown);
+        throw TenraiUnavailable(url, '$e');
       }
       _unreachableUntil = null;
       if (response.statusCode == 429 && attempt < maxRetries) {
