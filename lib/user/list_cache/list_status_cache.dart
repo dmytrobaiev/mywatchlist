@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
 
 /// What the cache knows about one entry of the user's list.
 @immutable
@@ -91,12 +93,21 @@ class CachedListStatus {
 /// `{"owner": "<username>", "items": {"<id>": [status, score, progress]}}`,
 /// written at most once per [saveDelay]. The legacy DailyAL keys are not read.
 class ListStatusCache extends ChangeNotifier {
-  ListStatusCache({this.saveDelay = const Duration(milliseconds: 600)});
+  ListStatusCache({
+    this.saveDelay = const Duration(milliseconds: 600),
+    AppDatabase? database,
+  }) : _database = database;
 
   static ListStatusCache instance = ListStatusCache();
 
   /// Pause between a change and its write to disk (many changes, one write).
   final Duration saveDelay;
+  final AppDatabase? _database;
+
+  AppDatabase? get _db {
+    final db = _database ?? AppDatabase.instanceOrNull;
+    return (db != null && db.isOpen) ? db : null;
+  }
 
   static const String _prefix = 'list_status_cache_v1';
 
@@ -120,24 +131,51 @@ class ListStatusCache extends ChangeNotifier {
 
   Future<void> _load() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      for (final key in prefs.getKeys()) {
-        if (!key.startsWith('$_prefix:')) continue;
-        final raw = prefs.getString(key);
-        if (raw == null || raw.isEmpty) continue;
-        final bucket = key.substring(_prefix.length + 1);
-        final decoded = raw.length > 32 * 1024
-            ? await compute(_decode, raw)
-            : _decode(raw);
-        if (decoded == null) continue;
-        final items = _items.putIfAbsent(bucket, () => {});
-        final removed = _removed[bucket];
-        // Entries written or removed while loading are newer than the saved ones.
-        decoded.items.forEach((id, value) {
-          if (removed?.contains(id) ?? false) return;
-          items.putIfAbsent(id, () => value);
-        });
-        _owners.putIfAbsent(bucket, () => decoded.owner);
+      final db = _db;
+      if (db != null) {
+        final rows = await db.raw.query('list_status_cache');
+        for (final row in rows) {
+          final tracker = row['tracker'] as String;
+          final category = row['category'] as String;
+          final siteId = row['site_id'] as int;
+          final bucket = '$tracker:$category';
+          final items = _items.putIfAbsent(bucket, () => {});
+          final removed = _removed[bucket];
+          if (removed?.contains(siteId) ?? false) continue;
+          items.putIfAbsent(
+            siteId,
+            () => CachedListStatus(
+              status: row['status'] as String,
+              score: row['score'] as int? ?? 0,
+              progress: row['progress'] as int? ?? 0,
+              repeating: (row['repeating'] as int? ?? 0) != 0,
+            ),
+          );
+          final owner = row['owner'];
+          if (owner is String && owner.isNotEmpty) {
+            _owners.putIfAbsent(bucket, () => owner);
+          }
+        }
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+        for (final key in prefs.getKeys()) {
+          if (!key.startsWith('$_prefix:')) continue;
+          final raw = prefs.getString(key);
+          if (raw == null || raw.isEmpty) continue;
+          final bucket = key.substring(_prefix.length + 1);
+          final decoded = raw.length > 32 * 1024
+              ? await compute(_decode, raw)
+              : _decode(raw);
+          if (decoded == null) continue;
+          final items = _items.putIfAbsent(bucket, () => {});
+          final removed = _removed[bucket];
+          // Entries written or removed while loading are newer than the saved ones.
+          decoded.items.forEach((id, value) {
+            if (removed?.contains(id) ?? false) return;
+            items.putIfAbsent(id, () => value);
+          });
+          _owners.putIfAbsent(bucket, () => decoded.owner);
+        }
       }
     } catch (e) {
       debugPrint('ListStatusCache load: $e');
@@ -329,6 +367,18 @@ class ListStatusCache extends ChangeNotifier {
     }
     notifyListeners();
     try {
+      final db = _db;
+      if (db != null) {
+        if (tracker == null) {
+          await db.raw.delete('list_status_cache');
+        } else {
+          await db.raw.delete(
+            'list_status_cache',
+            where: 'tracker = ?',
+            whereArgs: <Object>[tracker.name],
+          );
+        }
+      }
       final prefs = await SharedPreferences.getInstance();
       for (final b in buckets) {
         await prefs.remove('$_prefix:$b');
@@ -360,6 +410,45 @@ class ListStatusCache extends ChangeNotifier {
     final buckets = _dirty.toList();
     _dirty.clear();
     try {
+      final db = _db;
+      if (db != null) {
+        final nowMs = DateTime.now().millisecondsSinceEpoch;
+        await db.raw.transaction((txn) async {
+          for (final b in buckets) {
+            final sep = b.indexOf(':');
+            if (sep <= 0 || sep >= b.length - 1) continue;
+            final tracker = b.substring(0, sep);
+            final category = b.substring(sep + 1);
+            await txn.delete(
+              'list_status_cache',
+              where: 'tracker = ? AND category = ?',
+              whereArgs: <Object>[tracker, category],
+            );
+            final items = _items[b] ?? const {};
+            final owner = _owners[b];
+            final batch = txn.batch();
+            items.forEach((id, value) {
+              batch.insert(
+                'list_status_cache',
+                <String, Object?>{
+                  'tracker': tracker,
+                  'category': category,
+                  'site_id': id,
+                  'owner': owner,
+                  'status': value.status,
+                  'score': value.score,
+                  'progress': value.progress,
+                  'repeating': value.repeating ? 1 : 0,
+                  'updated_at': nowMs,
+                },
+                conflictAlgorithm: ConflictAlgorithm.replace,
+              );
+            });
+            await batch.commit(noResult: true);
+          }
+        });
+        return;
+      }
       final prefs = await SharedPreferences.getInstance();
       for (final b in buckets) {
         final items = _items[b] ?? const {};
