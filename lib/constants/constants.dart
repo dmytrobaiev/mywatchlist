@@ -3,6 +3,7 @@
 export 'package:mwl_commons/src/constants/constant.dart' show ContentType;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:intl/intl.dart';
@@ -17,7 +18,6 @@ import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/widgets/common/slivers.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
-import 'package:mywatchlist/utils/web_launcher.dart';
 
 enum AccountType {
   none,
@@ -31,7 +31,7 @@ enum AccountType {
 
 enum DisplayType { list_vert, grid, list_horiz }
 
-enum DisplaySubType { compact, comfortable, cover_only_grid, spacious, custom }
+enum DisplaySubType { compact, comfortable, cover_only_grid, spacious }
 
 enum TitleLang { en, ja, ro }
 
@@ -40,20 +40,20 @@ class Constants {
       'AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz1234567890-._~';
 
   // MyAnimeList client id, secret and redirect URI
-  static String malclientId = dotenv.env['MAL_CLIENT_ID'] ?? '';
-  static String malClientSecret = dotenv.env['MAL_CLIENT_SECRET'] ?? '';
+  static String get malclientId => dotenv.env['MAL_CLIENT_ID'] ?? '';
+  static String get malClientSecret => dotenv.env['MAL_CLIENT_SECRET'] ?? '';
   static const String malredirectUri = 'com.teen.mywatchlist://myanimelist-callback';
   static const String malCallbackScheme = 'com.teen.mywatchlist';
 
   // AniList client id, secret and redirect URI
-  static String anilistClientId = dotenv.env['ANILIST_CLIENT_ID'] ?? '';
-  static String anilistClientSecret = dotenv.env['ANILIST_CLIENT_SECRET'] ?? '';
+  static String get anilistClientId => dotenv.env['ANILIST_CLIENT_ID'] ?? '';
+  static String get anilistClientSecret => dotenv.env['ANILIST_CLIENT_SECRET'] ?? '';
   static const String anilistRedirectUri = 'com.teen.mywatchlist://anilist-callback';
   static const String anilistCallbackScheme = 'com.teen.mywatchlist';
 
   // Simkl client id, secret and redirect URI
-  static String simklClientId = dotenv.env['SIMKL_CLIENT_ID'] ?? '';
-  static String simklClientSecret = dotenv.env['SIMKL_CLIENT_SECRET'] ?? '';
+  static String get simklClientId => dotenv.env['SIMKL_CLIENT_ID'] ?? '';
+  static String get simklClientSecret => dotenv.env['SIMKL_CLIENT_SECRET'] ?? '';
   static const String simklRedirectUri = 'com.teen.mywatchlist://simkl-callback';
   static const String simklCallbackScheme = 'com.teen.mywatchlist';
 
@@ -127,14 +127,14 @@ class Constants {
 
   static const String malclientHeader = 'X-MAL-CLIENT-ID';
 
-  static const String jikanV4 = "https://api.jikan.moe/v4";
-  static const String jikanV4anime = "https://api.jikan.moe/v4/anime";
+  static const String jikanV4 = "https://jikan.lucashdo.com/v1";
+  static const String jikanV4anime = "https://jikan.lucashdo.com/v1/anime";
   static const String jikanSeasonGetNow =
-      "https://api.jikan.moe/v4/seasons/now";
+      "https://jikan.lucashdo.com/v1/seasons/now";
   static const String jikanSeasonUpcoming =
-      "https://api.jikan.moe/v4/seasons/upcoming";
-  static const String jikanTopAnime = "https://api.jikan.moe/v4/top/anime";
-  static const String jikanTopManga = "https://api.jikan.moe/v4/top/manga";
+      "https://jikan.lucashdo.com/v1/seasons/upcoming";
+  static const String jikanTopAnime = "https://jikan.lucashdo.com/v1/top/anime";
+  static const String jikanTopManga = "https://jikan.lucashdo.com/v1/top/manga";
 
   static const String malAnimeFields =
       'id,title,main_picture,alternative_titles,ending_themes,opening_themes,start_date,end_date,synopsis,mean,rank,popularity,num_list_users,num_scoring_users,nsfw,created_at,updated_at,media_type,status,genres,my_list_status{status,score,num_episodes_watched,is_rewatching,updated_at,priority,num_times_rewatched,rewatch_value,start_date,finish_date,tags,comments},num_episodes,start_season,broadcast,source,average_episode_duration,rating,pictures,background,related_anime{my_list_status,mean,num_list_users,media_type},related_manga{my_list_status,mean,num_list_users,media_type},recommendations{my_list_status,mean,num_list_users,media_type},studios,statistics';
@@ -427,7 +427,7 @@ Widget showEmptySliverWidget() {
 
 extension StringExtension on String {
   static final RegExp numberRegExp = RegExp(r'\d');
-  static final RegExp alphaDigitExp = RegExp('^[a-zA-Zd]\$');
+  static final RegExp alphaDigitExp = RegExp(r'^[a-zA-Z\d]$');
 
   String substringToN(int n) {
     if (n >= this.length) {
@@ -654,41 +654,260 @@ Widget loadingText(BuildContext context) {
 
 Widget genresWidget(List<Genre> genres, String category, BuildContext context,
     {TextAlign textAlign = TextAlign.center}) {
-  plainButtonBuild(Genre e, [String additional = '']) => PlainButton(
+  if (genres.isEmpty) return const SizedBox.shrink();
+  final scheme = Theme.of(context).colorScheme;
+  Widget genreTag(Genre e) => TextButton(
         onPressed: () => onGenrePress(e, category, context),
-        padding: const EdgeInsets.symmetric(vertical: 0, horizontal: 5),
+        style: TextButton.styleFrom(
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          shape: const StadiumBorder(),
+        ),
         child: Text(
           convertGenre(e, category).replaceAll("_", " "),
           style: const TextStyle(fontSize: 12.0),
         ),
       );
-  final length = genres.length;
-  return RichText(
-    textAlign: textAlign,
-    text: TextSpan(
-        children: genres.asMap().entries.map((e) {
-      return TextSpan(
-        children: [
-          WidgetSpan(
-              child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3),
-            child: plainButtonBuild(e.value),
-          )),
-          if (length != (e.key + 1))
-            WidgetSpan(
-              child: SizedBox(
-                width: 10.0,
-                child: PlainButton(
-                  onPressed: () {},
-                  padding: EdgeInsets.zero,
-                  child: const Text('·'),
-                ),
+  Widget dotSeparator() => IgnorePointer(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: SizedBox(
+            width: 3.0,
+            height: 3.0,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                shape: BoxShape.circle,
               ),
             ),
-        ],
+          ),
+        ),
       );
-    }).toList()),
+  return _GenreTagWrap(
+    textAlign: textAlign,
+    runSpacing: 2.0,
+    children: [
+      for (var i = 0; i < genres.length; i++) ...[
+        genreTag(genres[i]),
+        if (i < genres.length - 1) dotSeparator(),
+      ],
+    ],
   );
+}
+
+class _GenreTagParentData extends ContainerBoxParentData<RenderBox> {
+  bool visible = true;
+}
+
+/// Wraps interleaved `[tag, dot, tag, dot, ..., tag]` children into aligned
+/// rows, placing dots strictly between adjacent tags on the same line and
+/// hiding line-break dots so no row ends with a dangling separator.
+class _GenreTagWrap extends MultiChildRenderObjectWidget {
+  final TextAlign textAlign;
+  final double runSpacing;
+
+  const _GenreTagWrap({
+    required this.textAlign,
+    required this.runSpacing,
+    required super.children,
+  });
+
+  @override
+  _RenderGenreTagWrap createRenderObject(BuildContext context) {
+    return _RenderGenreTagWrap(
+      textAlign: textAlign,
+      runSpacing: runSpacing,
+    );
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderGenreTagWrap renderObject,
+  ) {
+    renderObject
+      ..textAlign = textAlign
+      ..runSpacing = runSpacing;
+  }
+}
+
+class _RenderGenreTagWrap extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _GenreTagParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _GenreTagParentData> {
+  _RenderGenreTagWrap({
+    required TextAlign textAlign,
+    required double runSpacing,
+  })  : _textAlign = textAlign,
+        _runSpacing = runSpacing;
+
+  TextAlign _textAlign;
+  TextAlign get textAlign => _textAlign;
+  set textAlign(TextAlign value) {
+    if (_textAlign == value) return;
+    _textAlign = value;
+    markNeedsLayout();
+  }
+
+  double _runSpacing;
+  double get runSpacing => _runSpacing;
+  set runSpacing(double value) {
+    if (_runSpacing == value) return;
+    _runSpacing = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _GenreTagParentData) {
+      child.parentData = _GenreTagParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final children = <RenderBox>[];
+    var child = firstChild;
+    while (child != null) {
+      children.add(child);
+      child = childAfter(child);
+    }
+    if (children.isEmpty) {
+      size = constraints.smallest;
+      return;
+    }
+
+    final maxWidth = constraints.maxWidth;
+    final childConstraints = BoxConstraints(maxWidth: maxWidth);
+    for (final c in children) {
+      c.layout(childConstraints, parentUsesSize: true);
+      (c.parentData! as _GenreTagParentData)
+        ..visible = false
+        ..offset = Offset.zero;
+    }
+
+    final tagCount = (children.length + 1) ~/ 2;
+    final rows = <List<int>>[];
+    final rowWidths = <double>[];
+    var currentRow = <int>[];
+    var currentWidth = 0.0;
+
+    for (var i = 0; i < tagCount; i++) {
+      final tagW = children[i * 2].size.width;
+      if (currentRow.isEmpty) {
+        currentRow.add(i);
+        currentWidth = tagW;
+      } else {
+        final dotW = children[(i - 1) * 2 + 1].size.width;
+        if (currentWidth + dotW + tagW <= maxWidth) {
+          currentRow.add(i);
+          currentWidth += dotW + tagW;
+        } else {
+          rows.add(currentRow);
+          rowWidths.add(currentWidth);
+          currentRow = [i];
+          currentWidth = tagW;
+        }
+      }
+    }
+    if (currentRow.isNotEmpty) {
+      rows.add(currentRow);
+      rowWidths.add(currentWidth);
+    }
+
+    var widestRow = 0.0;
+    for (final w in rowWidths) {
+      if (w > widestRow) widestRow = w;
+    }
+    final containerWidth = constraints.constrainWidth(widestRow);
+
+    var y = 0.0;
+    for (var r = 0; r < rows.length; r++) {
+      final row = rows[r];
+      final rowW = rowWidths[r];
+      var rowH = 0.0;
+      for (var k = 0; k < row.length; k++) {
+        final tagIdx = row[k];
+        final tagH = children[tagIdx * 2].size.height;
+        if (tagH > rowH) rowH = tagH;
+        if (k < row.length - 1) {
+          final dotH = children[tagIdx * 2 + 1].size.height;
+          if (dotH > rowH) rowH = dotH;
+        }
+      }
+
+      double x;
+      switch (_textAlign) {
+        case TextAlign.center:
+          x = ((containerWidth - rowW) / 2).clamp(0.0, double.infinity);
+        case TextAlign.right:
+        case TextAlign.end:
+          x = (containerWidth - rowW).clamp(0.0, double.infinity);
+        case TextAlign.left:
+        case TextAlign.start:
+        case TextAlign.justify:
+          x = 0.0;
+      }
+
+      for (var k = 0; k < row.length; k++) {
+        final tagIdx = row[k];
+        final tag = children[tagIdx * 2];
+        final tagData = tag.parentData! as _GenreTagParentData;
+        tagData
+          ..visible = true
+          ..offset = Offset(x, y + (rowH - tag.size.height) / 2);
+        x += tag.size.width;
+
+        if (k < row.length - 1) {
+          final dot = children[tagIdx * 2 + 1];
+          final dotData = dot.parentData! as _GenreTagParentData;
+          dotData
+            ..visible = true
+            ..offset = Offset(x, y + (rowH - dot.size.height) / 2);
+          x += dot.size.width;
+        }
+      }
+
+      y += rowH;
+      if (r < rows.length - 1) y += _runSpacing;
+    }
+
+    size = constraints.constrain(Size(containerWidth, y));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    var child = firstChild;
+    while (child != null) {
+      final data = child.parentData! as _GenreTagParentData;
+      if (data.visible) {
+        context.paintChild(child, offset + data.offset);
+      }
+      child = data.nextSibling;
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    var child = lastChild;
+    while (child != null) {
+      final current = child;
+      final data = current.parentData! as _GenreTagParentData;
+      if (data.visible) {
+        final isHit = result.addWithPaintOffset(
+          offset: data.offset,
+          position: position,
+          hitTest: (BoxHitTestResult result, Offset transformed) {
+            return current.hitTest(result, position: transformed);
+          },
+        );
+        if (isHit) return true;
+      }
+      child = data.previousSibling;
+    }
+    return false;
+  }
 }
 
 String convertGenre(Genre g, [String category = "anime"]) {
@@ -713,11 +932,12 @@ void onGenrePress(Genre e, String category, BuildContext context) {
   ));
 }
 
-bool nullOrEmpty(dynamic list) {
-  if (list == null) return true;
-  if (list is! List) return true;
-  if (list.isEmpty) return true;
-  return false;
+bool nullOrEmpty(dynamic value) {
+  if (value == null) return true;
+  if (value is String) return value.trim().isEmpty;
+  if (value is Iterable) return value.isEmpty;
+  if (value is Map) return value.isEmpty;
+  return true;
 }
 
 String formatText(String text) {
@@ -1036,22 +1256,6 @@ TileSize getTileSizeValues(HomePageTileSize size) {
         loadingContainerHeight: 287.5,
       );
   }
-}
-
-/// Opens [url] after asking the user; MyAnimeList links go to their in-app
-/// screen when one is registered. Kept for existing callers: new code calls
-/// `openLink` from `lib/utils/web_launcher.dart`.
-void launchURLWithConfirmation(
-  String url, {
-  required BuildContext context,
-}) {
-  openLink(context, url);
-}
-
-/// Opens [url] in an in-app browser tab without asking. Kept for existing
-/// callers: new code calls `launchWebView` from `lib/utils/web_launcher.dart`.
-void launchURL(String url, {BuildContext? context}) {
-  launchWebView(url, context: context);
 }
 
 Future<void> showToast(String message, {Toast? toast}) async {
