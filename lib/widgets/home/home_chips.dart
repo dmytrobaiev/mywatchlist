@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/pages/MAL/mal_forum_page.dart';
 import 'package:mywatchlist/screens/explore/explore_sections.dart' show RankingsScreen;
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
 import 'package:mywatchlist/screens/search/search_catalog.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart' show SearchCategory;
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 
 /// Height of the chip row under the home app bar.
@@ -20,12 +23,20 @@ class HomeChip {
 
 /// The shortcuts of the home, in DailyAL's order. Labels are read at each call, so a language
 /// change applies on the next build.
-List<HomeChip> homeChips() {
+List<HomeChip> homeChips({bool? hideForums, bool? hideClubs}) {
   final s = S.current;
+  final noForums = hideForums ?? Preferences.content.hideForums;
+  final noClubs = hideClubs ?? Preferences.content.hideClubs;
   return [
     HomeChip(s.Hw_Chip_Categories,
         (context) => AppRoutes.push<void>(context, const RankingsScreen(isAnime: true))),
     HomeChip(s.Hw_Chip_Genres, showHomeGenres),
+    if (!noForums)
+      HomeChip(s.Fc_Tab_Forums,
+          (context) => AppRoutes.push<void>(context, const MalForumPage(initialTab: 0))),
+    if (!noClubs)
+      HomeChip(s.Fc_Tab_Clubs,
+          (context) => AppRoutes.push<void>(context, const MalForumPage(initialTab: 1))),
     HomeChip(
         s.Hw_Chip_Top_Anime,
         (context) => AppRoutes.push<void>(
@@ -59,7 +70,16 @@ class HomeChipsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final chips = homeChips();
+    bool hideForums;
+    bool hideClubs;
+    try {
+      hideForums = context.select((PreferencesBloc b) => b.state.content.hideForums);
+      hideClubs = context.select((PreferencesBloc b) => b.state.content.hideClubs);
+    } on ProviderNotFoundException {
+      hideForums = Preferences.content.hideForums;
+      hideClubs = Preferences.content.hideClubs;
+    }
+    final chips = homeChips(hideForums: hideForums, hideClubs: hideClubs);
     return SizedBox(
       height: kHomeChipsHeight,
       child: ListView.separated(

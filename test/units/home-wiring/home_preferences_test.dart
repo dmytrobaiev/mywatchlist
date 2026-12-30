@@ -53,8 +53,9 @@ void main() {
           {'type': 0, 'enabled': false, 'itemCount': 8},
         ],
         'tileSize': 42,
-        // Saved after the Friends activity row was offered (#339): no row is added.
+        // Saved after the Friends activity & Airing calendar rows were offered: no row is added.
         'friendsActivityAdded': true,
+        'airingCalendarAdded': true,
       });
       expect(back.sections, hasLength(1));
       expect(back.sections.single.type, SectionType.news);

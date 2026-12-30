@@ -105,8 +105,9 @@ AnilistMediaQuery? anilistQueryFor(HomeSectionPreference section) {
     case SectionType.features:
     case SectionType.userList:
     case SectionType.forum:
-    // MyAnimeList friends; AniList has its own following feed.
+    // MyAnimeList friends & MAL calendar strip.
     case SectionType.friendsActivity:
+    case SectionType.airingCalendar:
       return null;
   }
 }

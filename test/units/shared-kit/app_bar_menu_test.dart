@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 
 import '../../helpers/pump_app.dart';
 
@@ -10,7 +11,7 @@ void main() {
 
   testWidgets('renders nothing without any entry', (tester) async {
     await pumpInApp(tester, const AppBarMenu());
-    expect(find.byType(PopupMenuButton<int>), findsNothing);
+    expect(find.byType(AppPopupMenu<int>), findsNothing);
   });
 
   testWidgets('lists only the slots given and calls their callback', (tester) async {

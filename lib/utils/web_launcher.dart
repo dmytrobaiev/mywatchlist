@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
@@ -57,6 +58,7 @@ class MalLink {
 }
 
 const _malHosts = {'myanimelist.net', 'www.myanimelist.net', 'm.myanimelist.net'};
+const _allowedWebSchemes = {'http', 'https'};
 
 /// Parses [uri] when it is a MyAnimeList page: a `myanimelist.net` host, or no
 /// host at all (relative links found in scraped MAL HTML). Returns null for
@@ -75,10 +77,10 @@ MalLink? parseMalLink(Uri uri) {
   return MalLink(kind: segments.first.toLowerCase(), id: id, segments: segments, query: query, uri: uri);
 }
 
-/// Opens [uri] in a Custom Tab / Safari view on mobile (http and https only),
-/// the system handler otherwise; falls back to the external browser when the
-/// in-app tab is unavailable.
-Future<bool> defaultUrlOpener(Uri uri, {Color? barColor, Color? onBarColor, bool external = false}) async {
+/// Opens [uri] directly via the system handler ([LaunchMode.externalApplication])
+/// by default so apps supporting the link open directly, or in a Custom Tab /
+/// Safari view when [external] is explicitly false.
+Future<bool> defaultUrlOpener(Uri uri, {Color? barColor, Color? onBarColor, bool external = true}) async {
   final web = uri.scheme == 'http' || uri.scheme == 'https';
   final mobile = !kIsWeb && (Platform.isAndroid || Platform.isIOS);
   if (web && mobile && !external) {
@@ -95,10 +97,10 @@ Future<bool> defaultUrlOpener(Uri uri, {Color? barColor, Color? onBarColor, bool
   return launcher.launchUrl(uri, mode: launcher.LaunchMode.externalApplication);
 }
 
-/// Opens [url] in an in-app browser tab themed from [context] (surface
-/// colors), or in the system browser when [external]. Shows "Couldn't launch"
-/// and returns false on failure.
-Future<bool> launchWebView(String url, {BuildContext? context, bool external = false}) async {
+/// Opens [url] externally by default (allowing apps that support the link to
+/// handle it directly), or in an in-app browser tab when [external] is false.
+/// Shows "Couldn't launch" and returns false on failure.
+Future<bool> launchWebView(String url, {BuildContext? context, bool external = true}) async {
   final uri = Uri.tryParse(url.trim());
   ColorScheme? scheme;
   if (context != null && context.mounted) scheme = Theme.of(context).colorScheme;
@@ -115,87 +117,59 @@ Future<bool> launchWebView(String url, {BuildContext? context, bool external = f
       debugPrint('launchWebView($url) failed: $e');
     }
   }
-  if (!opened) showToast('${S.current.Couldn_Launch} $url');
+  if (!opened) unawaited(showToast('${S.current.Couldn_Launch} $url'));
   return opened;
+}
+
+/// Opens [url] directly in the external system browser, bypassing
+/// [WebLauncher.internalLinkHandler] (in-app deep link routing) and Custom Tabs.
+///
+/// Use this for explicit "Open in Browser" menu actions so tapping it never
+/// reopens the same page inside the app.
+Future<bool> openInBrowser(BuildContext context, String url) async {
+  final trimmed = url.trim();
+  if (trimmed.isEmpty) return false;
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null) {
+    unawaited(showToast('${S.current.Couldn_Launch} $url'));
+    return false;
+  }
+  if (uri.hasScheme && !_allowedWebSchemes.contains(uri.scheme.toLowerCase())) {
+    return false;
+  }
+  final target = uri.hasScheme
+      ? uri
+      : Uri.https('myanimelist.net', uri.path, uri.hasQuery ? uri.queryParameters : null);
+  if (!_allowedWebSchemes.contains(target.scheme.toLowerCase())) return false;
+  return launchWebView(target.toString(), context: context, external: true);
 }
 
 /// What a tap on a link does. A MyAnimeList link handled by
 /// [WebLauncher.internalLinkHandler] opens its in-app screen directly; any
-/// other link asks first ([showOpenLinkDialog], skipped when [confirm] is
-/// false) and opens with [launchWebView]. A relative MAL path nobody handles is
-/// resolved against `https://myanimelist.net`.
+/// other allowed link opens directly with [launchWebView] (no confirmation
+/// dialog). Unsafe schemes (`javascript:`, `file:`, `data:`) are silently
+/// rejected. A relative MAL path nobody handles is resolved against
+/// `https://myanimelist.net`.
 ///
 /// ```dart
 /// onTap: () => openLink(context, 'https://myanimelist.net/anime/5114'),
 /// ```
-Future<void> openLink(BuildContext context, String url, {bool confirm = true}) async {
-  final uri = Uri.tryParse(url.trim());
+Future<void> openLink(BuildContext context, String url, {bool confirm = false}) async {
+  final trimmed = url.trim();
+  if (trimmed.isEmpty) return;
+  final uri = Uri.tryParse(trimmed);
   if (uri == null) {
-    showToast('${S.current.Couldn_Launch} $url');
+    unawaited(showToast('${S.current.Couldn_Launch} $url'));
+    return;
+  }
+  if (uri.hasScheme && !_allowedWebSchemes.contains(uri.scheme.toLowerCase())) {
     return;
   }
   final malLink = parseMalLink(uri);
   final handler = WebLauncher.internalLinkHandler;
   if (malLink != null && handler != null && await handler(context, malLink)) return;
   final target = uri.hasScheme ? uri : Uri.https('myanimelist.net', uri.path, uri.hasQuery ? uri.queryParameters : null);
-  if (!context.mounted) return;
-  if (confirm && await showOpenLinkDialog(context, target.toString()) != true) return;
+  if (!_allowedWebSchemes.contains(target.scheme.toLowerCase())) return;
   if (!context.mounted) return;
   await launchWebView(target.toString(), context: context);
-}
-
-/// Asks before leaving the app: shows the full [url] (selectable) with Copy,
-/// Cancel and Open. Completes with true when the user chose Open.
-Future<bool?> showOpenLinkDialog(BuildContext context, String url) {
-  return showDialog<bool>(
-    context: context,
-    useRootNavigator: true,
-    builder: (dialogContext) {
-      final theme = Theme.of(dialogContext);
-      final scheme = theme.colorScheme;
-      return AlertDialog(
-        icon: const Icon(Icons.open_in_new),
-        title: Text(S.current.Just_a_sec),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(S.current.Url_open_conf),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: SelectableText(
-                url,
-                maxLines: 4,
-                style: theme.textTheme.bodySmall?.copyWith(color: scheme.primary),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: url));
-              Navigator.of(dialogContext).pop(false);
-              ScaffoldMessenger.maybeOf(context)
-                  ?.showSnackBar(SnackBar(content: Text(S.current.Copied_to_Clipboard)));
-            },
-            child: Text(S.current.Copy),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(S.current.Cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(S.current.Kit_Open_Link),
-          ),
-        ],
-      );
-    },
-  );
 }

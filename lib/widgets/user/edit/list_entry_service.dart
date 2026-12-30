@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/screens/MAL/detail/detail_memory.dart';
+import 'package:mywatchlist/screens/explore/explore_data.dart';
+import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/api/MAL/models/my_anime_list_status.dart';
@@ -8,8 +12,10 @@ import 'package:mywatchlist/services/api/MAL/models/my_manga_list_status.dart';
 import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
 import 'package:mywatchlist/user/accounts/provider/account_manager_singleton.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/widgets/home/home_sections.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
+import 'package:mywatchlist/widgets/user/list/list_session.dart';
 
 /// The list entry could not be loaded (HTTP error or unreadable answer).
 class EntryLoadFailed implements Exception {
@@ -93,8 +99,11 @@ class MalListEntryService implements ListEntryService {
       {required bool isAnime,
       required EntryPatch patch,
       ListEntry? previous}) async {
-    // save*ListStatus sends the dates as given and answers the whole entry
-    // with MAL's text dates, so a partial date (`2019-03`, `2019`) survives.
+    final startDate = patch.clearStartDate ? '' : patch.startDate;
+    final finishDate = patch.clearFinishDate ? '' : patch.finishDate;
+    // save*ListStatus uses MAL API v2 PATCH, which accepts empty date strings
+    // (`start_date: ''` / `finish_date: ''`) to clear dates natively and returns
+    // the full entry with MAL's text dates so partial dates survive.
     final MyListStatus answer;
     if (isAnime) {
       answer = await MalApi().saveAnimeListStatus(
@@ -106,8 +115,8 @@ class MalListEntryService implements ListEntryService {
         numTimesRewatched: patch.timesRepeated,
         rewatchValue: patch.repeatValue,
         priority: patch.priority,
-        startDate: patch.startDate,
-        finishDate: patch.finishDate,
+        startDate: startDate,
+        finishDate: finishDate,
         tags: patch.tags,
         comments: patch.comments,
       );
@@ -122,8 +131,8 @@ class MalListEntryService implements ListEntryService {
         numTimesReread: patch.timesRepeated,
         rereadValue: patch.repeatValue,
         priority: patch.priority,
-        startDate: patch.startDate,
-        finishDate: patch.finishDate,
+        startDate: startDate,
+        finishDate: finishDate,
         tags: patch.tags,
         comments: patch.comments,
       );
@@ -134,7 +143,12 @@ class MalListEntryService implements ListEntryService {
     if (entry.status.isNotEmpty) {
       statusCache.put(
         id,
-        CachedListStatus(status: entry.status, score: entry.score, progress: entry.progress),
+        CachedListStatus(
+          status: entry.status,
+          score: entry.score,
+          progress: entry.progress,
+          repeating: entry.isRepeating,
+        ),
         category: isAnime ? 'anime' : 'manga',
       );
     }
@@ -149,7 +163,15 @@ class MalListEntryService implements ListEntryService {
 
   @override
   Future<void> delete(int id, {required bool isAnime}) async {
-    await (isAnime ? MalApi().deleteAnimeFromList(id) : MalApi().deleteMangaFromList(id));
-    statusCache.remove(id, category: isAnime ? 'anime' : 'manga');
+    await (isAnime
+        ? MalApi().deleteAnimeFromList(id)
+        : MalApi().deleteMangaFromList(id));
+    final category = isAnime ? 'anime' : 'manga';
+    statusCache.remove(id, category: category);
+    ListSession.instance.removeForTracker(AccountType.myanimelist, category, id);
+    DetailMemory.instance.evict(category, id);
+    HomeSectionCache.clearPrefix('userlist:');
+    ExploreCache.instance.clear();
+    unawaited(UserProfileRepository.instance.invalidateOwn());
   }
 }

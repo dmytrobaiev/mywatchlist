@@ -6,10 +6,6 @@ class NotificationPreferences extends Equatable {
   /// When the user turned airing notifications on; null = off.
   final DateTime? subscribedAt;
 
-  /// Notify the episodes airing today (DAL `onDailyAnimeReleases`). Stored for parity but
-  /// read by nothing and without a settings tile, as in DailyAL.
-  final bool dailyReleases;
-
   /// Notify new episodes of the anime in the watching list (DAL `onWatchingListUpdated`).
   final bool watchingList;
 
@@ -25,7 +21,6 @@ class NotificationPreferences extends Equatable {
 
   const NotificationPreferences({
     this.subscribedAt,
-    this.dailyReleases = true,
     this.watchingList = true,
     this.planToWatchList = true,
     this.largeImage = true,
@@ -44,7 +39,6 @@ class NotificationPreferences extends Equatable {
   /// [subscribedAt] cannot be cleared through a null argument: use [unsubscribed].
   NotificationPreferences copyWith({
     DateTime? subscribedAt,
-    bool? dailyReleases,
     bool? watchingList,
     bool? planToWatchList,
     bool? largeImage,
@@ -53,7 +47,6 @@ class NotificationPreferences extends Equatable {
       NotificationPreferences(
         airingOff: airingOff ?? this.airingOff,
         subscribedAt: subscribedAt ?? this.subscribedAt,
-        dailyReleases: dailyReleases ?? this.dailyReleases,
         watchingList: watchingList ?? this.watchingList,
         planToWatchList: planToWatchList ?? this.planToWatchList,
         largeImage: largeImage ?? this.largeImage,
@@ -61,7 +54,6 @@ class NotificationPreferences extends Equatable {
 
   /// Same lists, notifications off.
   NotificationPreferences unsubscribed() => NotificationPreferences(
-        dailyReleases: dailyReleases,
         watchingList: watchingList,
         planToWatchList: planToWatchList,
         largeImage: largeImage,
@@ -70,7 +62,6 @@ class NotificationPreferences extends Equatable {
 
   Map<String, dynamic> toJson() => {
         'subscribedAt': subscribedAt?.toIso8601String(),
-        'dailyReleases': dailyReleases,
         'watchingList': watchingList,
         'planToWatchList': planToWatchList,
         'largeImage': largeImage,
@@ -82,7 +73,6 @@ class NotificationPreferences extends Equatable {
     final subscribed = json['subscribedAt'];
     return NotificationPreferences(
       subscribedAt: subscribed is String ? DateTime.tryParse(subscribed) : null,
-      dailyReleases: readBool(json, 'dailyReleases', d.dailyReleases),
       watchingList: readBool(json, 'watchingList', d.watchingList),
       planToWatchList: readBool(json, 'planToWatchList', d.planToWatchList),
       largeImage: readBool(json, 'largeImage', d.largeImage),
@@ -96,5 +86,5 @@ class NotificationPreferences extends Equatable {
 
   @override
   List<Object?> get props =>
-      [subscribedAt, dailyReleases, watchingList, planToWatchList, largeImage, [...airingOff]..sort()];
+      [subscribedAt, watchingList, planToWatchList, largeImage, [...airingOff]..sort()];
 }

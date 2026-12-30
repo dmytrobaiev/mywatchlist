@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 
 /// One entry of an [AppBarMenu]: an already translated [label], an [icon] and
 /// what to do on tap. The menu holds no feature logic; screens pass callbacks.
@@ -74,22 +75,16 @@ class AppBarMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final all = entries;
     if (all.isEmpty) return const SizedBox.shrink();
-    return PopupMenuButton<int>(
+    return AppPopupMenu<int>(
       tooltip: S.current.Show_Menu,
       icon: icon ?? const Icon(Icons.more_vert),
-      position: PopupMenuPosition.under,
       onSelected: (index) => all[index].onTap(),
       itemBuilder: (_) => [
         for (var i = 0; i < all.length; i++)
-          PopupMenuItem<int>(
+          AppMenuItem<int>(
             value: i,
-            child: Row(
-              children: [
-                Icon(all[i].icon, size: 20),
-                const SizedBox(width: 12),
-                Expanded(child: Text(all[i].label, overflow: TextOverflow.ellipsis)),
-              ],
-            ),
+            icon: all[i].icon,
+            label: all[i].label,
           ),
       ],
     );
