@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/data/cache/query_cache.dart';
+import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/services/api/relations/relations_timeline_model.dart';
@@ -57,6 +59,21 @@ class _FileMalRelationsGraphStore implements MalRelationsGraphStore {
     int malId,
     Duration maxAge,
   ) async {
+    if (AppDatabase.instanceOrNull != null) {
+      final key = 'rel:mal:$category:$malId';
+      final disk = await QueryCache.instance.readDiskRaw(key, maxAge: maxAge);
+      if (disk != null) {
+        try {
+          final decoded = await MwlApi.decodeJson(disk.payload);
+          if (decoded is Map<String, dynamic> && decoded['v'] == 1) {
+            return decoded;
+          }
+        } catch (_) {
+          // Corrupt disk row -> fall through.
+        }
+      }
+      return null;
+    }
     try {
       final file = await _file(category, malId);
       if (!await file.exists()) return null;
@@ -78,6 +95,16 @@ class _FileMalRelationsGraphStore implements MalRelationsGraphStore {
     int malId,
     Map<String, dynamic> json,
   ) async {
+    if (AppDatabase.instanceOrNull != null) {
+      await QueryCache.instance.writeDiskRaw(
+        'rel:mal:$category:$malId',
+        jsonEncode(json),
+        staleAfter: const Duration(hours: 24),
+        expireAfter: const Duration(days: 3),
+        tags: const <String>{'relations', 'mal_relations'},
+      );
+      return;
+    }
     try {
       final file = await _file(category, malId);
       await file.parent.create(recursive: true);

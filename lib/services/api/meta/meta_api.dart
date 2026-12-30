@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'package:mywatchlist/data/cache/query_cache.dart';
 
 /// One episode from MyWatchList's metadata API (TMDB, else Cinemeta), numbered like the
 /// tracker entry.
@@ -309,11 +310,8 @@ class MetaApi {
 
   static final http.Client _sharedClient = http.Client();
 
-  static final Map<String, Future<Map<int, MetaEpisode>>> _episodes = {};
-  static final Map<String, Map<int, MetaEpisode>> _episodesResolved = {};
-  static final Map<String, Future<MetaArt>> _art = {};
-  static final Map<String, MetaArt> _artResolved = {};
-  static final Map<String, Future<List<MetaTheme>?>> _themes = {};
+  static const Duration _metaTtl = Duration(hours: 6);
+  static const Set<String> _metaTags = <String>{'meta'};
 
   /// The app's language as the API reads it ("fr", "pt-BR").
   static String get language {
@@ -329,7 +327,7 @@ class MetaApi {
   /// Synchronously returns cached episodes for [malId] when already resolved
   /// this session, or null when not yet loaded.
   static Map<int, MetaEpisode>? peekMalEpisodes(int malId) =>
-      _episodesResolved['mal:$malId:$language'];
+      QueryCache.instance.peek<Map<int, MetaEpisode>>('meta:ep:mal:$malId:$language');
 
   /// Episodes of a MyAnimeList anime by number; empty when the API knows none.
   static Future<Map<int, MetaEpisode>> malEpisodes(int malId) =>
@@ -338,56 +336,50 @@ class MetaApi {
   /// Episodes by number for a tracker id (`mal`, `anilist`, `kitsu`, `simkl`).
   static Future<Map<int, MetaEpisode>> episodes(String base, int id) {
     final lang = language;
-    final key = '$base:$id:$lang';
-    final cached = _episodes[key];
-    if (cached != null) return cached;
-    final future = _loadEpisodes(base, id, lang);
-    _episodes[key] = future;
-    // A failure is not kept: the next opening tries again.
-    future.then((map) {
-      if (map.isEmpty) {
-        _episodes.remove(key);
-      } else {
-        _episodesResolved[key] = map;
-      }
-    });
-    return future;
+    return QueryCache.instance.fetch<Map<int, MetaEpisode>>(
+      key: 'meta:ep:$base:$id:$lang',
+      fetcher: () => _loadEpisodes(base, id, lang),
+      staleAfter: _metaTtl,
+      expireAfter: const Duration(days: 14),
+      tags: _metaTags,
+      staleWhileRevalidate: false,
+      fallbackToStaleOnError: false,
+      shouldCache: (map) => map.isNotEmpty,
+    );
   }
 
-  /// Logos and banner of a MyAnimeList anime; [MetaArt.empty] when the API has none.
   /// Openings and endings of a MyAnimeList anime (AnimeThemes); an empty list when it has
   /// none, null when the API does not answer (not kept: the next page asks again).
   static Future<List<MetaTheme>?> malThemes(int malId) {
-    final key = 'mal:$malId';
-    final cached = _themes[key];
-    if (cached != null) return cached;
-    final future = _getJson('/themes/mal/$malId', {})
-        .then((body) => body is Map ? MetaTheme.listFromJson(body) : null);
-    _themes[key] = future;
-    future.then((list) {
-      if (list == null) _themes.remove(key);
-    });
-    return future;
+    return QueryCache.instance.fetch<List<MetaTheme>?>(
+      key: 'meta:themes:mal:$malId',
+      fetcher: () => _getJson('/themes/mal/$malId', {})
+          .then((body) => body is Map ? MetaTheme.listFromJson(body) : null),
+      staleAfter: _metaTtl,
+      expireAfter: const Duration(days: 14),
+      tags: _metaTags,
+      staleWhileRevalidate: false,
+      fallbackToStaleOnError: false,
+      shouldCache: (list) => list != null,
+    );
   }
 
   /// Synchronously returns cached art for [malId] when already resolved this
   /// session, or null when not yet loaded.
-  static MetaArt? peekMalArt(int malId) => _artResolved['mal:$malId'];
+  static MetaArt? peekMalArt(int malId) =>
+      QueryCache.instance.peek<MetaArt>('meta:art:mal:$malId');
 
   static Future<MetaArt> malArt(int malId) {
-    final key = 'mal:$malId';
-    final cached = _art[key];
-    if (cached != null) return cached;
-    final future = _getJson('/art/mal/$malId', {}).then(MetaArt.fromJson);
-    _art[key] = future;
-    future.then((art) {
-      if (art.logos.isEmpty && art.background == null) {
-        _art.remove(key);
-      } else {
-        _artResolved[key] = art;
-      }
-    });
-    return future;
+    return QueryCache.instance.fetch<MetaArt>(
+      key: 'meta:art:mal:$malId',
+      fetcher: () => _getJson('/art/mal/$malId', {}).then(MetaArt.fromJson),
+      staleAfter: _metaTtl,
+      expireAfter: const Duration(days: 14),
+      tags: _metaTags,
+      staleWhileRevalidate: false,
+      fallbackToStaleOnError: false,
+      shouldCache: (art) => art.logos.isNotEmpty || art.background != null,
+    );
   }
 
   static Future<Object?> _getJson(String path, Map<String, String> query) async {
@@ -417,10 +409,6 @@ class MetaApi {
 
   /// Clears in-memory session caches (called by NavigationMemory on idle/sign-out and tests).
   static void clearCache() {
-    _episodes.clear();
-    _episodesResolved.clear();
-    _art.clear();
-    _artResolved.clear();
-    _themes.clear();
+    QueryCache.instance.invalidateByTag('meta');
   }
 }

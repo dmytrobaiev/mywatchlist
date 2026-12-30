@@ -1,99 +1,92 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/data/cache/query_cache.dart';
 
-/// What the screens read this session, by key: a screen opened again shows it without
-/// asking again while it is younger than [keepFor].
+/// Session-scoped memo backed by [QueryCache]: a screen opened again shows its
+/// answer without asking again while it is younger than [keepFor].
 ///
-/// Only answers are kept. A failure, or an answer [isComplete] rejects (a page that came
-/// back without its content), is forgotten at once: the next visit asks again for that
-/// piece alone, the others stay. Callers asking the same key while it loads share the load.
+/// Only complete answers are kept. Failures, or answers [isComplete] rejects,
+/// are never stored. Callers asking the same key while a load is running share
+/// that load.
 class SessionMemo<V> {
   SessionMemo({
     required this.keepFor,
     this.maxEntries = 40,
     this.isComplete,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now {
+  })  : _namespace = 'memo:${_nextId++}:',
+        _cache = clock != null || maxEntries != 40
+            ? QueryCache(maxMemoryEntries: maxEntries, clock: clock)
+            : QueryCache.instance,
+        _usesSharedCache = clock == null && maxEntries == 40 {
     _all.add(this);
   }
+
+  static int _nextId = 0;
 
   final Duration keepFor;
   final int maxEntries;
   final bool Function(V value)? isComplete;
-  final DateTime Function() _clock;
+  final String _namespace;
+  final QueryCache _cache;
+  final bool _usesSharedCache;
 
-  final Map<String, ({V value, DateTime at})> _kept = {};
-  final Map<String, Future<V>> _running = {};
+  final Set<String> _keys = <String>{};
 
-  /// Bumped by [clear]: a load started before does not keep its answer.
-  int _generation = 0;
+  static final List<SessionMemo<Object?>> _all = <SessionMemo<Object?>>[];
 
-  static final List<SessionMemo<Object?>> _all = [];
+  String _scoped(String key) => '$_namespace$key';
 
-  /// Forgets everything every memo holds (another account, a restart of the app).
+  /// Forgets everything every memo holds (another account, a restart, or tests).
   static void clearAll() {
     for (final memo in _all) {
       memo.clear();
     }
+    QueryCache.instance.invalidateByTag('memo');
   }
 
   /// The kept answer of [key] while it is fresh, else null.
-  V? peek(String key) {
-    final kept = _kept[key];
-    if (kept == null) return null;
-    if (_clock().difference(kept.at) >= keepFor) {
-      _kept.remove(key);
-      return null;
-    }
-    return kept.value;
-  }
+  V? peek(String key) => _cache.peek<V>(_scoped(key), maxAge: keepFor);
 
-  /// The kept answer of [key], or the load running for it, or a new [load]. [force] skips
-  /// the kept answer (a pull to refresh) but still joins a load running.
+  /// The kept answer of [key], or the load running for it, or a new [load].
   Future<V> get(String key, Future<V> Function() load, {bool force = false}) {
-    if (!force) {
-      final kept = _kept[key];
-      if (kept != null && _clock().difference(kept.at) < keepFor) return Future.value(kept.value);
-    }
-    final running = _running[key];
-    if (running != null) return running;
-    final generation = _generation;
-    final completer = Completer<V>();
-    final future = completer.future;
-    _running[key] = future;
-    () async {
-      try {
-        final value = await load();
-        if (generation == _generation && (isComplete?.call(value) ?? true)) {
-          _keep(key, value);
-        }
-        completer.complete(value);
-      } catch (e, st) {
-        completer.completeError(e, st);
-      } finally {
-        if (identical(_running[key], future)) _running.remove(key);
-      }
-    }();
-    return future;
+    final scoped = _scoped(key);
+    _keys.add(scoped);
+    return _cache.fetch<V>(
+      key: scoped,
+      fetcher: load,
+      staleAfter: keepFor,
+      expireAfter: keepFor,
+      tags: const <String>{'memo'},
+      forceRefresh: force,
+      staleWhileRevalidate: false,
+      fallbackToStaleOnError: false,
+      shouldCache: isComplete,
+    );
   }
 
-  void _keep(String key, V value) {
-    _kept.remove(key);
-    while (_kept.length >= maxEntries) {
-      _kept.remove(_kept.keys.first);
-    }
-    _kept[key] = (value: value, at: _clock());
+  void forget(String key) {
+    final scoped = _scoped(key);
+    _keys.remove(scoped);
+    _cache.invalidateKey(scoped);
   }
-
-  void forget(String key) => _kept.remove(key);
 
   void clear() {
-    _generation++;
-    _kept.clear();
-    _running.clear();
+    if (_usesSharedCache) {
+      _cache.invalidatePrefix(_namespace);
+    } else {
+      _cache.evictMemory();
+    }
+    _keys.clear();
   }
 
   @visibleForTesting
-  int get keptCount => _kept.length;
+  int get keptCount {
+    var count = 0;
+    for (final k in _keys) {
+      if (_cache.isMemoryFresh(k, maxAge: keepFor)) count++;
+    }
+    return count;
+  }
 }

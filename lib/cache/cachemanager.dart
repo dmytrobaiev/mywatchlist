@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
+import 'package:mywatchlist/data/cache/query_cache.dart';
+import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/models/search_result.dart';
 import 'package:mywatchlist/user/private_notes/private_notes_store.dart';
@@ -77,6 +79,25 @@ class CacheManager {
     String key, [
     int expiresIn = 60 * 60 * 24,
   ]) async {
+    final maxAge = Duration(seconds: expiresIn);
+    final qcKey = 'cm:$serviceName:$key';
+    if (AppDatabase.instanceOrNull != null) {
+      final mem = QueryCache.instance.peek<String>(qcKey, maxAge: maxAge);
+      if (mem != null) return mem;
+      final disk = await QueryCache.instance.readDiskRaw(qcKey, maxAge: maxAge);
+      if (disk != null) {
+        QueryCache.instance.putMemory<String>(
+          qcKey,
+          disk.payload,
+          staleAfter: maxAge,
+          expireAfter: const Duration(days: 7),
+          tags: <String>{'cachemanager', serviceName},
+          fetchedAt: disk.fetchedAt,
+        );
+        return disk.payload;
+      }
+      return null;
+    }
     final value = await getValue("$serviceName - $key");
     if (value != null) {
       final map = jsonDecode(value);
@@ -96,6 +117,28 @@ class CacheManager {
 
   Future<void> setValueForServiceAutoExpireIn(
       String serviceName, String key, String? value) async {
+    final qcKey = 'cm:$serviceName:$key';
+    if (AppDatabase.instanceOrNull != null) {
+      if (value == null) {
+        QueryCache.instance.invalidateKey(qcKey);
+      } else {
+        QueryCache.instance.putMemory<String>(
+          qcKey,
+          value,
+          staleAfter: const Duration(hours: 2),
+          expireAfter: const Duration(days: 7),
+          tags: <String>{'cachemanager', serviceName},
+        );
+        await QueryCache.instance.writeDiskRaw(
+          qcKey,
+          value,
+          staleAfter: const Duration(hours: 2),
+          expireAfter: const Duration(days: 7),
+          tags: <String>{'cachemanager', serviceName},
+        );
+      }
+      return;
+    }
     if (value == null) {
       await pref?.remove("$serviceName - $key");
     } else {
@@ -224,6 +267,7 @@ class CacheManager {
   }
 
   Future<void> clearHomepageCache() async {
+    QueryCache.instance.invalidateByTag(homepageService);
     pref = pref ?? await SharedPreferences.getInstance();
     final keys =
         pref!.getKeys().where((key) => key.startsWith('$homepageService - '));
@@ -255,6 +299,9 @@ class CacheManager {
       entries++;
       bytes += key.length + (prefs.getString(key)?.length ?? 0);
     }
+    final qcStats = await QueryCache.instance.stats();
+    entries += qcStats.diskEntries;
+    bytes += qcStats.diskBytes;
     return (entries: entries, bytes: bytes);
   }
 

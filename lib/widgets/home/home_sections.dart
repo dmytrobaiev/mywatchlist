@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/cache/cachemanager.dart';
 import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/MAL/mal_user_page.dart';
@@ -23,29 +24,30 @@ import 'package:mywatchlist/widgets/forum/forum_common.dart';
 import 'package:mywatchlist/widgets/forum/forum_topic_widget.dart';
 import 'package:mywatchlist/widgets/loading/loadingcard.dart';
 
-/// Answers of the home sections kept in memory, so coming back to the home (or a rebuild)
-/// shows them at once. Cleared by a pull to refresh.
+/// Answers of the home sections kept in [QueryCache], so coming back to the home
+/// (or a rebuild) shows them at once. Cleared by a pull to refresh.
 class HomeSectionCache {
   HomeSectionCache._();
 
-  static final Map<String, ({DateTime at, Object data})> _entries = {};
+  static String _scoped(String key) => 'home:$key';
 
   /// The kept answer for [key] when it is younger than [maxAge].
-  static T? fresh<T>(String key, Duration maxAge) {
-    final entry = _entries[key];
-    if (entry == null || DateTime.now().difference(entry.at) > maxAge) return null;
-    final data = entry.data;
-    return data is T ? data as T : null;
-  }
+  static T? fresh<T>(String key, Duration maxAge) =>
+      QueryCache.instance.peek<T>(_scoped(key), maxAge: maxAge);
 
-  static void put(String key, Object data) =>
-      _entries[key] = (at: DateTime.now(), data: data);
+  static void put(String key, Object data) => QueryCache.instance.putMemory<Object>(
+        _scoped(key),
+        data,
+        staleAfter: const Duration(hours: 1),
+        expireAfter: const Duration(hours: 24),
+        tags: const <String>{'home'},
+      );
 
-  static void clear() => _entries.clear();
+  static void clear() => QueryCache.instance.invalidateByTag('home');
 
-  /// Drops every entry whose key starts with [prefix] (one scope, e.g. the user-list sections).
+  /// Drops every entry whose key starts with [prefix] (one scope, e.g. user-list sections).
   static void clearPrefix(String prefix) =>
-      _entries.removeWhere((key, _) => key.startsWith(prefix));
+      QueryCache.instance.invalidatePrefix(_scoped(prefix));
 }
 
 /// The anime of one season for a home row, most members first like DailyAL (MAL's

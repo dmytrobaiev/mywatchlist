@@ -1,6 +1,5 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart'
     show jikanBestImage, jikanInt, jikanMap, jikanStr;
 import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
@@ -108,31 +107,34 @@ String? _extractImage(
 }
 
 /// Session-cached fetcher for direct anime/manga relations from `api.tenrai.org`
-/// (`GET /v1/{anime|manga}/{id}/relations`).
+/// (`GET /v1/{anime|manga}/{id}/relations`), backed by [QueryCache].
 class TenraiRelationsService {
   TenraiRelationsService({
     Future<TenraiResponse> Function(int id, {required String category})?
         fetcher,
-  }) : _fetcher = fetcher;
+  })  : _fetcher = fetcher,
+        _queryCache = fetcher != null ? QueryCache() : QueryCache.instance,
+        _usesShared = fetcher == null;
 
   static TenraiRelationsService instance = TenraiRelationsService();
 
   final Future<TenraiResponse> Function(int id, {required String category})?
       _fetcher;
-
-  final Map<String, List<TenraiRelatedItem>> _cache = {};
-  final Map<String, Future<List<TenraiRelatedItem>?>> _inFlight = {};
-  int _generation = 0;
+  final QueryCache _queryCache;
+  final bool _usesShared;
 
   static String _normCat(String category) =>
       category.toLowerCase() == 'manga' ? 'manga' : 'anime';
+
+  static String _key(String category, int malId) =>
+      'rel:tenrai:${_normCat(category)}:$malId';
 
   /// Returns already-loaded Tenrai relations synchronously, or `null`.
   List<TenraiRelatedItem>? peek({
     required int malId,
     required String category,
   }) {
-    return _cache['${_normCat(category)}:$malId'];
+    return _queryCache.peek<List<TenraiRelatedItem>>(_key(category, malId));
   }
 
   /// Loads direct related entries for MAL [malId] and [category] from
@@ -143,30 +145,22 @@ class TenraiRelationsService {
     bool forceRefresh = false,
   }) {
     final normCat = _normCat(category);
-    final key = '$normCat:$malId';
-    if (!forceRefresh) {
-      final hit = _cache[key];
-      if (hit != null) return Future.value(hit);
-      final pending = _inFlight[key];
-      if (pending != null) return pending;
-    }
-
-    final gen = _generation;
-    final future = _fetch(malId: malId, category: normCat, key: key, gen: gen);
-    _inFlight[key] = future;
-    future.whenComplete(() {
-      if (identical(_inFlight[key], future)) {
-        _inFlight.remove(key);
-      }
-    });
-    return future;
+    return _queryCache.fetch<List<TenraiRelatedItem>?>(
+      key: _key(normCat, malId),
+      fetcher: () => _fetch(malId: malId, category: normCat),
+      staleAfter: const Duration(hours: 24),
+      expireAfter: const Duration(days: 14),
+      tags: const <String>{'relations', 'tenrai_relations'},
+      forceRefresh: forceRefresh,
+      staleWhileRevalidate: false,
+      fallbackToStaleOnError: false,
+      shouldCache: (items) => items != null,
+    );
   }
 
   Future<List<TenraiRelatedItem>?> _fetch({
     required int malId,
     required String category,
-    required String key,
-    required int gen,
   }) async {
     try {
       final response = _fetcher != null
@@ -174,11 +168,7 @@ class TenraiRelationsService {
           : (category == 'manga'
               ? await TenraiApi().getMangaRelations(malId)
               : await TenraiApi().getAnimeRelations(malId));
-      final items = parseTenraiRelations(response);
-      if (_generation == gen) {
-        _cache[key] = items;
-      }
-      return items;
+      return parseTenraiRelations(response);
     } catch (e) {
       if (kDebugMode) {
         debugPrint('TenraiRelationsService($category:$malId) failed: $e');
@@ -188,8 +178,10 @@ class TenraiRelationsService {
   }
 
   void clearCache() {
-    _generation++;
-    _cache.clear();
-    _inFlight.clear();
+    if (_usesShared) {
+      _queryCache.invalidateByTag('tenrai_relations');
+    } else {
+      _queryCache.evictMemory();
+    }
   }
 }

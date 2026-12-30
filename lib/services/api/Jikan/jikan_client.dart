@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
 
@@ -51,7 +51,11 @@ class JikanClient {
   })  : _client = client,
         _source = source,
         _now = now ?? DateTime.now,
-        _delay = delay ?? Future<void>.delayed;
+        _delay = delay ?? Future<void>.delayed,
+        _queryCache = (now != null || maxCacheEntries != 150)
+            ? QueryCache(maxMemoryEntries: maxCacheEntries, clock: now)
+            : QueryCache.instance,
+        _usesSharedCache = now == null && maxCacheEntries == 150;
 
   /// The client used by the app (tests may replace it with one built on a
   /// fake `http.Client`).
@@ -76,23 +80,23 @@ class JikanClient {
   final Duration unreachableCooldown;
   final DateTime Function() _now;
   final Future<void> Function(Duration) _delay;
+  final QueryCache _queryCache;
+  final bool _usesSharedCache;
 
   DateTime _nextSlot = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime? _unreachableUntil;
   final Map<String, Future<http.Response>> _inFlight = {};
-  final LinkedHashMap<String, _CacheEntry> _cache = LinkedHashMap();
+
+  static String _cacheKey(String url) => 'jikan:$url';
 
   /// GET [url]. [useCache] false skips both the cache and the in-flight
   /// sharing (the answer is still stored).
   Future<http.Response> get(Uri url, {bool useCache = true}) {
     final key = url.toString();
     if (useCache) {
-      final cached = _cache[key];
+      final cached = _queryCache.peek<http.Response>(_cacheKey(key), now: _now());
       if (cached != null) {
-        if (_now().isBefore(cached.expires)) {
-          return Future.value(cached.response);
-        }
-        _cache.remove(key);
+        return Future.value(cached);
       }
       final pending = _inFlight[key];
       if (pending != null) return pending;
@@ -108,7 +112,13 @@ class JikanClient {
   }
 
   /// Forget every stored answer.
-  void clearCache() => _cache.clear();
+  void clearCache() {
+    if (_usesSharedCache) {
+      _queryCache.invalidateByTag('jikan');
+    } else {
+      _queryCache.evictMemory();
+    }
+  }
 
   /// True while requests fail fast after Jikan did not answer (with a
   /// [source]: after Jikan and Tenrai both failed).
@@ -329,11 +339,14 @@ class JikanClient {
   }
 
   void _store(String key, http.Response response) {
-    _cache.remove(key);
-    _cache[key] = _CacheEntry(response, _now().add(cacheTtl));
-    while (_cache.length > maxCacheEntries) {
-      _cache.remove(_cache.keys.first);
-    }
+    _queryCache.putMemory<http.Response>(
+      _cacheKey(key),
+      response,
+      staleAfter: cacheTtl,
+      expireAfter: cacheTtl,
+      tags: const <String>{'jikan'},
+      fetchedAt: _now(),
+    );
   }
 }
 
@@ -346,12 +359,6 @@ class JikanUnavailable implements Exception {
 
   @override
   String toString() => 'JikanUnavailable($url): $reason';
-}
-
-class _CacheEntry {
-  final http.Response response;
-  final DateTime expires;
-  _CacheEntry(this.response, this.expires);
 }
 
 class _TenraiServerError extends TenraiUnavailable {

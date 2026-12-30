@@ -16,6 +16,7 @@ import 'package:mwl_commons/mwl_commons.dart'
         RankedPersonHtml,
         ReviewHtml;
 import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/screens/search/data/anime_genres.dart' as anime_genres;
 import 'package:mywatchlist/screens/search/data/manga_genres.dart' as manga_genres;
 import 'package:mywatchlist/services/api/Jikan/jikan_api.dart' show GenreCategory;
@@ -33,32 +34,32 @@ import 'package:mywatchlist/services/api/mwl_api.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 
-/// Keeps the answer of a loader for [ttl], so switching Anime/Manga or coming back to the tab
-/// does not download a section again. A failed load is forgotten, so "Try again" really retries.
+/// Keeps the answer of a loader in [QueryCache] for [ttl], so switching
+/// Anime/Manga or coming back to the tab does not download a section again.
+/// A failed load is never kept, so "Try again" really retries.
 class ExploreCache {
   ExploreCache._();
 
   static final ExploreCache instance = ExploreCache._();
 
-  final Map<String, ({DateTime at, Future<Object?> future})> _entries = {};
+  static String _scoped(String key) => 'explore:$key';
 
   Future<T> load<T>(String key, Future<T> Function() fetch,
       {Duration ttl = const Duration(minutes: 10)}) {
-    final hit = _entries[key];
-    if (hit != null && DateTime.now().difference(hit.at) < ttl) {
-      return hit.future.then((v) => v as T);
-    }
-    final future = fetch();
-    _entries[key] = (at: DateTime.now(), future: future);
-    future.then<void>((_) {}, onError: (Object _) {
-      if (_entries[key]?.future == future) _entries.remove(key);
-    });
-    return future;
+    return QueryCache.instance.fetch<T>(
+      key: _scoped(key),
+      fetcher: fetch,
+      staleAfter: ttl,
+      expireAfter: ttl,
+      tags: const <String>{'explore'},
+      staleWhileRevalidate: false,
+      fallbackToStaleOnError: false,
+    );
   }
 
-  void forget(String key) => _entries.remove(key);
+  void forget(String key) => QueryCache.instance.invalidateKey(_scoped(key));
 
-  void clear() => _entries.clear();
+  void clear() => QueryCache.instance.invalidateByTag('explore');
 }
 
 /// An anime or manga named inside a recommendation.
