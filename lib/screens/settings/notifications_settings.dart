@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,6 +13,7 @@ import 'package:mywatchlist/services/notifications/notification_service.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/widgets/common/battery_hint_sheet.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 
 /// Settings page "Notifications" (DailyAL `NotificationSettingsPage`): airing reminders for
@@ -80,6 +83,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage>
       return;
     }
     bloc.add(NotificationPreferencesChanged((p) => p.copyWith(subscribedAt: DateTime.now())));
+    unawaited(BatteryOptimizationService.instance.maybePrompt(context));
   }
 
   Future<void> _test() async {
@@ -171,6 +175,14 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage>
                 enabled: !_busy && context.select((PreferencesBloc b) => b.state.notifications.enabled),
                 onTap: _reschedule,
               ),
+              if (BatteryOptimizationService.instance.isAndroid)
+                ListTile(
+                  contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
+                  leading: const PrefIcon(Icons.battery_saver_outlined),
+                  title: Text(s.Are_Battery_Tile_Title),
+                  subtitle: Text(s.Are_Battery_Tile_Desc),
+                  onTap: () => showBatteryHintSheet(context),
+                ),
             ],
           ),
         Padding(

@@ -1,0 +1,88 @@
+{
+  "@@locale": "en",
+  "Are_Crash_Title": "Something went wrong",
+  "Are_Crash_Body": "This screen ran into an unexpected error. You can retry, copy the diagnostic summary, or clear cached data and restart.",
+  "Are_Crash_Retry": "Retry",
+  "Are_Crash_Copy": "Copy diagnostics",
+  "Are_Crash_Copied": "Error report copied",
+  "Are_Crash_Clear_Restart": "Clear cache & restart",
+  "Are_Battery_Title": "Keep alerts on time",
+  "Are_Battery_Body": "Some Android phones pause background sync and episode alerts to save battery. Allow MyWatchList to run unrestricted for reliable notifications.",
+  "Are_Battery_Not_Now": "Not now",
+  "Are_Battery_Open_Settings": "Battery settings",
+  "Are_Battery_Tile_Title": "Battery optimization",
+  "Are_Battery_Tile_Desc": "Allow unrestricted background checks for timely alerts",
+  "Are_Diag_Title": "Diagnostics",
+  "Are_Diag_Desc": "SQLite storage, SWR cache stats, sync queue, and rate limits",
+  "Are_Diag_Sec_Sqlite": "SQLite database",
+  "Are_Diag_Db_Size": "Database size",
+  "Are_Diag_Db_Meta": "{size} · schema v{version}",
+  "@Are_Diag_Db_Meta": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "Are_Diag_Sec_Cache": "QueryCache (SWR)",
+  "Are_Diag_Cache_Ram": "RAM cache: {used} / {max}",
+  "@Are_Diag_Cache_Ram": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "Are_Diag_Cache_Hits": "Hits: {ram} RAM · {disk} disk · {misses} misses · {coalesced} coalesced",
+  "@Are_Diag_Cache_Hits": {
+    "placeholders": {
+      "ram": {
+        "type": "int"
+      },
+      "disk": {
+        "type": "int"
+      },
+      "misses": {
+        "type": "int"
+      },
+      "coalesced": {
+        "type": "int"
+      }
+    }
+  },
+  "Are_Diag_Cache_Disk": "Disk cache: {entries} entries ({used} / {max})",
+  "@Are_Diag_Cache_Disk": {
+    "placeholders": {
+      "entries": {
+        "type": "int"
+      },
+      "used": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "Are_Diag_Evict_Ram": "Evict RAM cache",
+  "Are_Diag_Clear_Disk": "Clear disk cache",
+  "Are_Diag_Sec_Outbox": "Write outbox",
+  "Are_Diag_Drain_Now": "Sync pending writes now",
+  "Are_Diag_Sec_Sources": "Data sources & rate limits",
+  "Are_Diag_Active_Source": "Active catalogue source: {source}",
+  "@Are_Diag_Active_Source": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "Are_Diag_Tenrai_Muted": "Tenrai is currently muted",
+  "Are_Diag_Tenrai_Active": "Tenrai healthy"
+}
