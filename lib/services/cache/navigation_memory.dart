@@ -3,6 +3,7 @@ import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/screens/user_profile/user_insights.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
+import 'package:mywatchlist/services/api/relations/anilist_relations_service.dart';
 import 'package:mywatchlist/services/api/relations/mal_relations_service.dart';
 import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
@@ -40,6 +41,7 @@ class NavigationMemory with WidgetsBindingObserver {
     QueryCache.instance.registerMemoryOwner(UserInsightsLoader.forget);
     QueryCache.instance.registerMemoryOwner(() => JikanClient.instance.clearCache());
     QueryCache.instance.registerMemoryOwner(() => TenraiClient.instance.clearCache());
+    QueryCache.instance.registerMemoryOwner(() => AnilistRelationsService.instance.clearCache());
     QueryCache.instance.registerMemoryOwner(() => MalRelationsService.instance.clearCache());
     QueryCache.instance.registerMemoryOwner(() => AiringSchedule.instance.reset());
   }

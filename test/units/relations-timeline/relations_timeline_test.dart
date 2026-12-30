@@ -1,12 +1,18 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, TitleLang;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_relations_service.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
+import 'package:mywatchlist/services/api/relations/anilist_relations_service.dart';
 import 'package:mywatchlist/services/api/relations/mal_relations_service.dart';
 import 'package:mywatchlist/services/api/relations/relations_timeline_model.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
@@ -562,6 +568,182 @@ void main() {
         ['Ao no Hako', 'Ao no Hako Season 2', 'Ao no Hako Season 3'],
       );
       expect(timeline.hasUpcoming, isTrue);
+    });
+  });
+
+  group('AnilistRelationsService', () {
+    test('fetches root by idMal, performs batched BFS, keeps cross-media separate, and caches sibling ids',
+        () async {
+      var requests = 0;
+      final gql = AnilistGraphql(
+        sender: (body, {required bool auth}) async {
+          expect(auth, isFalse);
+          requests++;
+          final decoded = jsonDecode(body) as Map<String, dynamic>;
+          final vars = decoded['variables'] as Map<String, dynamic>;
+          if (vars.containsKey('idMal')) {
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  'Media': {
+                    'id': 10,
+                    'idMal': 501,
+                    'type': 'ANIME',
+                    'format': 'TV',
+                    'episodes': 12,
+                    'duration': 24,
+                    'season': 'WINTER',
+                    'averageScore': 88,
+                    'status': 'FINISHED',
+                    'title': {
+                      'romaji': 'Root Anime',
+                      'english': 'Root Anime EN',
+                    },
+                    'startDate': {'year': 2020, 'month': 1, 'day': 10},
+                    'coverImage': {'large': 'https://example.com/10.jpg'},
+                    'relations': {
+                      'edges': [
+                        {
+                          'relationType': 'SEQUEL',
+                          'node': {
+                            'id': 20,
+                            'idMal': 502,
+                            'type': 'ANIME',
+                            'format': 'TV',
+                            'episodes': 12,
+                            'status': 'FINISHED',
+                            'title': {'romaji': 'Sequel Anime'},
+                            'startDate': {'year': 2021, 'month': 4, 'day': 1},
+                            'coverImage': {'large': 'https://example.com/20.jpg'},
+                          },
+                        },
+                        {
+                          'relationType': 'SOURCE',
+                          'node': {
+                            'id': 99,
+                            'idMal': 999,
+                            'type': 'MANGA',
+                            'format': 'MANGA',
+                            'chapters': 100,
+                            'volumes': 12,
+                            'status': 'FINISHED',
+                            'title': {'romaji': 'Source Manga'},
+                            'startDate': {'year': 2018, 'month': 5},
+                            'coverImage': {'large': 'https://example.com/99.jpg'},
+                          },
+                        },
+                        {
+                          'relationType': 'CHARACTER',
+                          'node': {
+                            'id': 88,
+                            'idMal': 888,
+                            'type': 'ANIME',
+                            'format': 'ONA',
+                            'episodes': 1,
+                            'status': 'FINISHED',
+                            'title': {'romaji': 'Slime Crossover Gag'},
+                            'startDate': {'year': 2020, 'month': 12},
+                            'coverImage': {'large': 'https://example.com/88.jpg'},
+                          },
+                        },
+                        {
+                          'relationType': 'OTHER',
+                          'node': {
+                            'id': 77,
+                            'idMal': 777,
+                            'type': 'ANIME',
+                            'format': 'TV',
+                            'episodes': 12,
+                            'status': 'FINISHED',
+                            'title': {'romaji': 'Unrelated Collab TV'},
+                            'startDate': {'year': 2021, 'month': 1},
+                            'coverImage': {'large': 'https://example.com/77.jpg'},
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+              }),
+              200,
+            );
+          }
+          // Batch query for id 20 returning a side story id 30
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'Page': {
+                  'media': [
+                    {
+                      'id': 20,
+                      'idMal': 502,
+                      'type': 'ANIME',
+                      'format': 'TV',
+                      'episodes': 12,
+                      'status': 'FINISHED',
+                      'title': {'romaji': 'Sequel Anime'},
+                      'startDate': {'year': 2021, 'month': 4, 'day': 1},
+                      'coverImage': {'large': 'https://example.com/20.jpg'},
+                      'relations': {
+                        'edges': [
+                          {
+                            'relationType': 'SIDE_STORY',
+                            'node': {
+                              'id': 30,
+                              'idMal': 503,
+                              'type': 'ANIME',
+                              'format': 'OVA',
+                              'episodes': 1,
+                              'status': 'FINISHED',
+                              'title': {'romaji': 'Bonus OVA'},
+                              'startDate': {'year': 2021, 'month': 12},
+                              'coverImage': {'large': 'https://example.com/30.jpg'},
+                            },
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                },
+              },
+            }),
+            200,
+          );
+        },
+      );
+
+      final service = AnilistRelationsService(
+        graphql: gql,
+        clock: () => DateTime(2026, 12, 25),
+        maxDepth: 2,
+      );
+
+      final timeline = await service.load(malId: 501, category: 'anime');
+      expect(timeline, isNotNull);
+      expect(timeline!.allEntries.map((e) => e.title), containsAll(['Root Anime', 'Sequel Anime', 'Bonus OVA']));
+      expect(timeline.allEntries.any((e) => e.title == 'Source Manga'), isFalse);
+      expect(timeline.allEntries.any((e) => e.title == 'Slime Crossover Gag'), isFalse);
+      expect(timeline.allEntries.any((e) => e.title == 'Unrelated Collab TV'), isFalse);
+
+      // Cross-media SOURCE link is captured cleanly in crossMedia with enriched fields.
+      expect(timeline.crossMedia, hasLength(1));
+      expect(timeline.crossMedia.first.title, 'Source Manga');
+      expect(timeline.crossMedia.first.category, 'manga');
+      expect(timeline.crossMedia.first.relationType, 'SOURCE');
+
+      // Enriched root fields parsed properly.
+      final root = timeline.entryForMalId(501);
+      expect(root?.titleEnglish, 'Root Anime EN');
+      expect(root?.season, 'WINTER');
+      expect(root?.duration, 24);
+      expect(root?.averageScore, 88);
+
+      // Sibling MAL id is already cached in memory with zero extra network calls.
+      final callsBefore = requests;
+      final cached = service.peek(malId: 502, category: 'anime');
+      expect(cached, isNotNull);
+      expect(cached!.crossMedia, hasLength(1));
+      expect(requests, callsBefore);
     });
   });
 
@@ -1443,6 +1625,213 @@ void main() {
   });
 
   group('Relations collection & UI performance optimizations', () {
+    Map<String, dynamic> rawMedia(
+      int id, {
+      int? malId,
+      String title = 'Entry',
+      int year = 2020,
+      List<Map<String, dynamic>> edges = const [],
+    }) =>
+        {
+          'id': id,
+          'idMal': malId ?? (1000 + id),
+          'type': 'ANIME',
+          'format': 'TV',
+          'episodes': 12,
+          'status': 'FINISHED',
+          'title': {'romaji': '$title $id'},
+          'startDate': {'year': year, 'month': 1},
+          'coverImage': {'large': 'https://example.com/$id.jpg'},
+          if (edges.isNotEmpty) 'relations': {'edges': edges},
+        };
+
+    test('chunks >50 frontiers, uses dynamic perPage, reuses parsed outer nodes, and skips missing IDs', () async {
+      final batchSizes = <int>[];
+      final perPages = <int>[];
+      final seenBatchIds = <int>{};
+      final gql = AnilistGraphql(
+        sender: (body, {required bool auth}) async {
+          final decoded = jsonDecode(body) as Map<String, dynamic>;
+          final query = decoded['query'] as String;
+          final vars = decoded['variables'] as Map<String, dynamic>;
+          if (vars.containsKey('idMal')) {
+            // Root with 54 direct SEQUEL children -> 2 chunks (50 + 4)
+            final edges = [
+              for (var i = 2; i <= 55; i++)
+                {'relationType': 'SEQUEL', 'node': rawMedia(i, year: 2020)},
+            ];
+            return http.Response(
+              jsonEncode({
+                'data': {'Media': rawMedia(1, malId: 5001, edges: edges)},
+              }),
+              200,
+            );
+          }
+          // Verify slim batch query selects only id + relations on outer media.
+          expect(query, contains('fragment MediaNode on Media'));
+          expect(query, contains('perPage: \$perPage'));
+          final ids = (vars['ids'] as List).cast<int>();
+          batchSizes.add(ids.length);
+          perPages.add(vars['perPage'] as int);
+          for (final id in ids) {
+            expect(seenBatchIds.add(id), isTrue, reason: 'ID $id queried twice');
+          }
+          // Intentionally omit ID 55 (deleted/filtered) and return only {id, relations}
+          // without outer metadata fields to verify reuse of already-parsed nodes.
+          final media = [
+            for (final id in ids)
+              if (id != 55)
+                {
+                  'id': id,
+                  'relations': {
+                    'edges': id == 54
+                        ? [
+                            {
+                              'relationType': 'SEQUEL',
+                              'node': rawMedia(56, year: 2021),
+                            },
+                          ]
+                        : const [],
+                  },
+                },
+          ];
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'Page': {'media': media},
+              },
+            }),
+            200,
+          );
+        },
+      );
+
+      final service = AnilistRelationsService(
+        graphql: gql,
+        clock: () => DateTime(2026, 12, 27),
+      );
+      final timeline = await service.load(malId: 5001, category: 'anime');
+      expect(timeline, isNotNull);
+      expect(timeline!.totalCount, 56);
+      expect(batchSizes, [50, 4, 1]);
+      expect(perPages, [50, 4, 1]);
+      // ID 55 was omitted by AniList but marked expanded and never re-queried.
+      expect(seenBatchIds, containsAll([54, 55, 56]));
+    });
+
+    test('does not poison cache on partial BFS failure, memoizes peek per day, evicts LRU, and coalesces sibling loads', () async {
+      var now = DateTime(2026, 12, 27, 10, 0);
+      var failBatchOnce = true;
+      var rootRequests = 0;
+      final batchGate = Completer<void>();
+
+      final gql = AnilistGraphql(
+        sender: (body, {required bool auth}) async {
+          final decoded = jsonDecode(body) as Map<String, dynamic>;
+          final vars = decoded['variables'] as Map<String, dynamic>;
+          if (vars.containsKey('idMal')) {
+            rootRequests++;
+            final mal = vars['idMal'] as int;
+            if (mal == 7001 || mal == 7002) {
+              return http.Response(
+                jsonEncode({
+                  'data': {
+                    'Media': rawMedia(
+                      1,
+                      malId: 7001,
+                      edges: [
+                        {
+                          'relationType': 'SEQUEL',
+                          'node': rawMedia(2, malId: 7002, year: 2021),
+                        },
+                      ],
+                    ),
+                  },
+                }),
+                200,
+              );
+            }
+            return http.Response(
+              jsonEncode({
+                'data': {'Media': rawMedia(mal, malId: mal)},
+              }),
+              200,
+            );
+          }
+          if (failBatchOnce) {
+            failBatchOnce = false;
+            return http.Response('Internal Error', 500);
+          }
+          if (!batchGate.isCompleted) {
+            await batchGate.future;
+          }
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'Page': {
+                  'media': [
+                    {
+                      'id': 2,
+                      'relations': {
+                        'edges': [
+                          {
+                            'relationType': 'SEQUEL',
+                            'node': rawMedia(3, malId: 7003, year: 2022),
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                },
+              },
+            }),
+            200,
+          );
+        },
+      );
+
+      final service = AnilistRelationsService(
+        graphql: gql,
+        clock: () => now,
+        maxCachedGraphs: 2,
+      );
+
+      // 1. Transient BFS failure returns partial timeline WITHOUT poisoning cache.
+      final partial = await service.load(malId: 7001, category: 'anime');
+      expect(partial, isNotNull);
+      expect(partial!.totalCount, 2);
+      expect(service.peek(malId: 7001, category: 'anime'), isNull);
+
+      // 2. Sibling in-flight coalescing: start 7001, wait a microtask so root
+      //    registers sibling 7002, then load 7002 concurrently -> single root query.
+      final f1 = service.load(malId: 7001, category: 'anime');
+      await Future<void>.delayed(Duration.zero);
+      final f2 = service.load(malId: 7002, category: 'anime');
+      batchGate.complete();
+      final results = await Future.wait([f1, f2]);
+      expect(rootRequests, 2); // 1 from failed partial + 1 shared crawl
+      expect(results[0]!.rootMalId, 7001);
+      expect(results[1]!.rootMalId, 7002);
+      expect(results[0]!.totalCount, 3);
+      expect(results[1]!.totalCount, 3);
+
+      // 3. Same-day peek memoizes identical timeline; midnight rollover rebuilds.
+      final p1 = service.peek(malId: 7001, category: 'anime');
+      final p2 = service.peek(malId: 7001, category: 'anime');
+      expect(identical(p1, p2), isTrue);
+      now = DateTime(2026, 12, 28, 0, 1);
+      final pNextDay = service.peek(malId: 7001, category: 'anime');
+      expect(identical(p1, pNextDay), isFalse);
+
+      // 4. Bounded franchise LRU (maxCachedGraphs = 2) evicts oldest franchise & siblings.
+      await service.load(malId: 8001, category: 'anime');
+      await service.load(malId: 8002, category: 'anime');
+      expect(service.peek(malId: 7001, category: 'anime'), isNull);
+      expect(service.peek(malId: 7002, category: 'anime'), isNull);
+      expect(service.peek(malId: 8001, category: 'anime'), isNotNull);
+      expect(service.peek(malId: 8002, category: 'anime'), isNotNull);
+    });
+
     test('heap sort handles cycles/ties deterministically and binary-search slots detours before TBA', () {
       final nodes = <int, RelationEntry>{
         1: _entry(anilistId: 1, malId: 101, title: 'Arc A', year: 2020, month: 4),
