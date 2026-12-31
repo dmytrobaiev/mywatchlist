@@ -478,7 +478,7 @@ void main() {
       expect(find.text('Show 9 titles'), findsOneWidget);
       expect(find.text(S.current.UserList_Sort), findsOneWidget);
       expect(find.text(S.current.UserList_Display), findsOneWidget);
-      expect(find.text('Grid · Comfortable'), findsOneWidget);
+      expect(find.text('Grid · Natural'), findsOneWidget, reason: 'the new comfortable grid is on by default');
       expect(find.textContaining('3 cols'), findsNothing);
 
       await tester.tap(find.text(S.current.UserList_Sort));
