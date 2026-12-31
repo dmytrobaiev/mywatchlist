@@ -4,8 +4,13 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/cache/dub_info.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/capabilities/entry_patch.dart';
+import 'package:mywatchlist/domain/identity/work_identity.dart';
+import 'package:mywatchlist/domain/use_cases/list_mutation_bridge.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/home_screen.dart' show ShellBackInterceptorScope;
+import 'package:mywatchlist/ui/core/haptics/app_haptics.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/category_toggle.dart';
@@ -444,6 +449,17 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     onCommitted: (saved, {required old}) async {
       if (!mounted) return;
       _applyChange(saved, old: old);
+      unawaited(
+        ListMutationBridge.mirrorAfterPrimaryWrite(
+          activeTracker: _adapter.tracker,
+          kind: MediaKind.fromCategory(saved.category),
+          siteId: '${saved.id}',
+          patch: EntryPatch(
+            status: saved.status?.malValue(isAnime: saved.isAnime),
+            progress: saved.progress,
+          ),
+        ),
+      );
       final followed = await _adapter.afterStep(context, saved, before: old);
       if (followed != null && mounted) _applyChange(followed, old: saved);
     },
@@ -479,6 +495,22 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
       case ListEditUpdated(entry: final saved, commit: final commit):
         _stepper.clearEntry(entry.id);
         _applyChange(saved, old: entry);
+        if (_adapter.tracker != AccountType.myanimelist) {
+          AppHaptics.success();
+          unawaited(
+            ListMutationBridge.mirrorAfterPrimaryWrite(
+              activeTracker: _adapter.tracker,
+              kind: MediaKind.fromCategory(saved.category),
+              siteId: '${saved.id}',
+              patch: EntryPatch(
+                status: saved.status?.malValue(isAnime: saved.isAnime),
+                score: saved.score > 0 ? saved.score.toDouble() : null,
+                progress: saved.progress,
+                volumes: saved.isAnime ? null : saved.progressVolumes,
+              ),
+            ),
+          );
+        }
         if (commit != null) {
           unawaited(commit.then((confirmed) {
             if (!mounted) return;
@@ -491,6 +523,18 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
       case ListEditRemoved(commit: final commit):
         _stepper.clearEntry(entry.id);
         _removeEverywhere(entry);
+        if (_adapter.tracker != AccountType.myanimelist) {
+          AppHaptics.warning();
+          unawaited(
+            ListMutationBridge.mirrorAfterPrimaryWrite(
+              activeTracker: _adapter.tracker,
+              kind: MediaKind.fromCategory(entry.category),
+              siteId: '${entry.id}',
+              patch: EntryPatch.empty,
+              isDelete: true,
+            ),
+          );
+        }
         if (commit != null) {
           unawaited(commit.catchError((Object _) {
             if (!mounted) return;
@@ -502,7 +546,10 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     }
   }
 
-  void _step(ListEntryView entry, int delta) => _stepper.step(entry, delta);
+  void _step(ListEntryView entry, int delta) {
+    AppHaptics.light();
+    _stepper.step(entry, delta);
+  }
 
   /// [moveCount] false: the caller reads the counts again.
   void _applyChange(ListEntryView entry, {ListEntryView? old, bool moveCount = true}) {

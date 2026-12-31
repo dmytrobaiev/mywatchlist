@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:mywatchlist/data/repositories/entry_write_queue_repository.dart';
+import 'package:mywatchlist/data/services/rate_limit_registry.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/screens/settings/storage_settings.dart';
@@ -43,11 +44,13 @@ class DiagnosticsScreen extends StatefulWidget {
     this.database,
     this.queryCache,
     this.writeQueue,
+    this.rateLimits,
   });
 
   final AppDatabase? database;
   final QueryCache? queryCache;
   final EntryWriteQueueRepository? writeQueue;
+  final RateLimitRegistry? rateLimits;
 
   @override
   State<DiagnosticsScreen> createState() => _DiagnosticsScreenState();
@@ -61,6 +64,8 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   QueryCache get _cache => widget.queryCache ?? QueryCache.instance;
   EntryWriteQueueRepository? get _queue =>
       widget.writeQueue ?? EntryWriteQueueRepository.instanceOrNull;
+  RateLimitRegistry get _rateLimits =>
+      widget.rateLimits ?? RateLimitRegistry.instance;
 
   @override
   void initState() {
@@ -260,6 +265,43 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                 ),
               ),
             ],
+          ),
+          ListenableBuilder(
+            listenable: _rateLimits,
+            builder: (context, _) {
+              final snapshots = _rateLimits.snapshots;
+              final now = DateTime.now();
+              return PrefGroup(
+                title: s.Ash_Diag_Rate_Limits,
+                children: [
+                  if (snapshots.isEmpty)
+                    ListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 0),
+                      title: Text(s.Ash_Diag_No_Rate_Data),
+                    )
+                  else
+                    for (final snap in snapshots.values)
+                      ListTile(
+                        dense: true,
+                        contentPadding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 0),
+                        title: Text(snap.source),
+                        subtitle: snap.total429s > 0
+                            ? Text('429s: ${snap.total429s}')
+                            : null,
+                        trailing: Text(
+                          snap.isPausedAt(now)
+                              ? 'paused ${snap.remainingPauseAt(now)!.inSeconds}s'
+                              : (snap.remaining != null && snap.limit != null
+                                  ? '${snap.remaining} / ${snap.limit}'
+                                  : (snap.remaining != null
+                                      ? '${snap.remaining} left'
+                                      : 'ok')),
+                        ),
+                      ),
+                ],
+              );
+            },
           ),
         ],
       ],

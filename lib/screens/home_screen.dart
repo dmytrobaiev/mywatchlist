@@ -7,35 +7,23 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/services/app_shortcuts/app_shortcuts.dart';
 import 'package:mywatchlist/services/startup/launch_sync.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType, Constants;
-import 'package:mywatchlist/apps/anilist/anilist_app.dart';
-import 'package:mywatchlist/apps/kitsu/kitsu_app.dart';
-import 'package:mywatchlist/apps/simkl/simkl_app.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/MAL/mal_explore_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_forum_page.dart';
-import 'package:mywatchlist/pages/MAL/mal_home_page.dart';
-import 'package:mywatchlist/pages/MAL/mal_user_page.dart';
-import 'package:mywatchlist/pages/MAL/mal_user_profile_page.dart';
 import 'package:mywatchlist/screens/open_screen.dart';
-import 'package:mywatchlist/screens/search/search_tab_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/updater/release_service.dart';
 import 'package:mywatchlist/services/updater/update_controller.dart';
 import 'package:mywatchlist/services/updater/update_dialog.dart';
+import 'package:mywatchlist/ui/core/shell/unified_app_shell.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/user/theme/theme_bloc.dart';
-import 'package:mywatchlist/user/theme/theme_state.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
-import 'package:mywatchlist/widgets/common/background.dart';
 import 'package:mywatchlist/user/trackers/models/tracker_model.dart' show TrackerInfo;
-import 'package:mywatchlist/widgets/common/bottomnavbar.dart';
-import 'package:mywatchlist/widgets/common/scroll_chrome.dart';
 
 /// Tabs of the bottom bar, in [BottomNavBar] order:
 /// Home, Search, My List, Explore, Profile.
@@ -235,11 +223,8 @@ class _HomeScreenState extends State<HomeScreen> {
   late int _pageIndex;
 
 
-  /// The tracker whose app is on screen; another selected tracker first shows
-  /// [TrackerSwitchScreen] for [switchDelay], then its own app on its home.
+  /// The Main Tracker currently rendered inside [UnifiedAppShell].
   AccountType? _shownTracker;
-  Timer? _switching;
-  static const Duration switchDelay = Duration(milliseconds: 700);
 
   /// Trackers whose "session expired" prompt was already shown.
   final Set<AccountType> _reLoginPrompted = {};
@@ -311,7 +296,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (HomeShell.selectActive == _selectTab) HomeShell.selectActive = null;
     UserManager.instance.removeListener(_onUsersChanged);
     MalApi.sessionExpired.removeListener(_onUsersChanged);
-    _switching?.cancel();
     _sidebarOpen.dispose();
     _navVisible.dispose();
     super.dispose();
@@ -430,119 +414,23 @@ class _HomeScreenState extends State<HomeScreen> {
           return const AppStartupLoader();
         }
         _redirectingToLogin = false;
-        // The app icon shortcuts follow the tracker's app (and the language: a language
+        // The app icon shortcuts follow the Main Tracker (and the language: a language
         // change rebuilds the whole tree).
         unawaited(AppShortcuts.instance.sync(tracker));
-        // Another account is another app: a short loading screen, then that tracker's app on
-        // its home (never the tab the previous one was on).
         if (_shownTracker != null && _shownTracker != tracker) {
-          if (_switching == null) {
-            // Switched from a page on top (settings, accounts...): those pages belong to the
-            // previous app, so they close and the new app shows at once.
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
-            });
-            _switching = Timer(switchDelay, () {
-              if (!mounted) return;
-              setState(() {
-                _switching = null;
-                _shownTracker = tracker;
-                _pageIndex = HomeTab.home;
-              });
-            });
-          }
-          return TrackerSwitchScreen(tracker: tracker);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+          });
         }
         _shownTracker = tracker;
-        if (tracker == AccountType.simkl) return const SimklApp();
-        if (tracker == AccountType.anilist) return const AnilistApp();
-        if (tracker == AccountType.kitsu) return const KitsuApp();
-        return _buildShell(context, tracker);
-      },
-    );
-  }
-
-  Widget _buildShell(BuildContext context, AccountType tracker) {
-    // Only the current tab exists, so the other tabs fire no request. A tab opened again
-    // shows what the session kept (NavigationMemory) instead of reading it again.
-    final body = KeyedSubtree(
-      key: ValueKey((tracker, _pageIndex)),
-      child: _createTab(tracker, _pageIndex),
-    );
-
-    return HomeShell(
-      openSidebar: () {},
-      selectTab: (index) {
-        if (index >= 0 && index < HomeTab.count) _onTabSelected(index);
-      },
-      child: ShellNavVisibilityScope(
-        visible: _navVisible,
-        child: ShellBackScope(
+        return UnifiedAppShell(
+          tracker: tracker,
+          pageIndex: _pageIndex,
+          onTabSelected: _onTabSelected,
+          onGoHome: _goHomeTab,
+          navVisible: _navVisible,
           sidebarOpen: _sidebarOpen,
-          closeSidebar: () {},
-          onHomeTab: _pageIndex == HomeTab.home,
-          goHome: _goHomeTab,
-          child: Scaffold(
-            key: _scaffoldKey,
-            extendBody: true,
-            bottomNavigationBar: CollapsibleNavBar(
-              visible: _navVisible,
-              child: BottomNavBar(
-                startIndex: _pageIndex,
-                onChanged: _onTabSelected,
-              ),
-            ),
-            body: Stack(
-              children: [
-                _HomeBackground(visible: _pageIndex == HomeTab.home),
-                body,
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  static Widget _createTab(AccountType tracker, int index) {
-    return switch (index) {
-      HomeTab.search => const SearchTabPage(),
-      HomeTab.userList => MalUserPage(),
-      HomeTab.explore => MalExplorePage(),
-      HomeTab.profile => const MalUserProfilePage(isSelf: true),
-      _ => const MalHomePage(),
-    };
-  }
-}
-
-/// Home tab background picture; rebuilds only when the background settings change.
-class _HomeBackground extends StatelessWidget {
-  final bool visible;
-  const _HomeBackground({required this.visible});
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<ThemeBloc, ThemeState>(
-      buildWhen: (previous, current) =>
-          previous.showBackground != current.showBackground ||
-          previous.backgroundImagePath != current.backgroundImagePath,
-      builder: (context, themeState) {
-        final show = visible && themeState.showBackground;
-        final path = themeState.backgroundImagePath;
-        final dark = Theme.of(context).brightness == Brightness.dark;
-        // Fades only the picture (never the tab) and stops painting it once hidden.
-        return AnimatedOpacity(
-          opacity: show ? 1 : 0,
-          duration: const Duration(milliseconds: 200),
-          curve: const Cubic(0.23, 1, 0.32, 1),
-          child: Background(
-            context: context,
-            height: MediaQuery.sizeOf(context).height / 2,
-            showLocalFile: path != null && path.startsWith('/'),
-            isNetworkImage: false,
-            url: path ??
-                (dark ? 'assets/images/fall.jpg' : 'assets/images/spring.jpg'),
-          ),
+          scaffoldKey: _scaffoldKey,
         );
       },
     );

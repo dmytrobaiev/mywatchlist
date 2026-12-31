@@ -2,6 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/domain/capabilities/entry_patch.dart' as domain_patch;
+import 'package:mywatchlist/domain/capabilities/tracker_capabilities.dart'
+    show EntryField;
+import 'package:mywatchlist/domain/identity/work_identity.dart' show MediaKind;
+import 'package:mywatchlist/domain/use_cases/list_mutation_bridge.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_memory.dart';
 import 'package:mywatchlist/screens/explore/explore_data.dart';
 import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
@@ -10,6 +15,7 @@ import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/api/MAL/models/my_anime_list_status.dart';
 import 'package:mywatchlist/services/api/MAL/models/my_manga_list_status.dart';
 import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
+import 'package:mywatchlist/ui/core/haptics/app_haptics.dart';
 import 'package:mywatchlist/user/accounts/provider/account_manager_singleton.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart';
@@ -94,6 +100,37 @@ class MalListEntryService implements ListEntryService {
     }
   }
 
+  static List<String>? _splitTags(String? raw) {
+    if (raw == null) return null;
+    return raw
+        .split(',')
+        .map((t) => t.trim())
+        .where((t) => t.isNotEmpty)
+        .toList();
+  }
+
+  static domain_patch.EntryPatch _toDomainPatch(EntryPatch patch) {
+    final cleared = <EntryField>{
+      if (patch.clearStartDate) EntryField.startDate,
+      if (patch.clearFinishDate) EntryField.finishDate,
+    };
+    return domain_patch.EntryPatch(
+      status: patch.status,
+      score: patch.score?.toDouble(),
+      progress: patch.progress,
+      volumes: patch.volumes,
+      rewatches: patch.timesRepeated,
+      isRewatching: patch.isRepeating,
+      priority: patch.priority,
+      rewatchValue: patch.repeatValue,
+      startDate: patch.clearStartDate ? null : patch.startDate,
+      finishDate: patch.clearFinishDate ? null : patch.finishDate,
+      tags: _splitTags(patch.tags),
+      notes: patch.comments,
+      clearedFields: cleared,
+    );
+  }
+
   @override
   Future<EntryUpdate> update(int id,
       {required bool isAnime,
@@ -101,41 +138,112 @@ class MalListEntryService implements ListEntryService {
       ListEntry? previous}) async {
     final startDate = patch.clearStartDate ? '' : patch.startDate;
     final finishDate = patch.clearFinishDate ? '' : patch.finishDate;
+    final domainPatch = _toDomainPatch(patch);
+    final kind = isAnime ? MediaKind.anime : MediaKind.manga;
     // save*ListStatus uses MAL API v2 PATCH, which accepts empty date strings
     // (`start_date: ''` / `finish_date: ''`) to clear dates natively and returns
     // the full entry with MAL's text dates so partial dates survive.
     final MyListStatus answer;
-    if (isAnime) {
-      answer = await MalApi().saveAnimeListStatus(
-        animeId: id,
-        status: patch.status,
-        score: patch.score,
-        numWatchedEpisodes: patch.progress,
-        isRewatching: patch.isRepeating,
-        numTimesRewatched: patch.timesRepeated,
-        rewatchValue: patch.repeatValue,
-        priority: patch.priority,
-        startDate: startDate,
-        finishDate: finishDate,
-        tags: patch.tags,
-        comments: patch.comments,
-      );
-    } else {
-      answer = await MalApi().saveMangaListStatus(
-        mangaId: id,
-        status: patch.status,
-        score: patch.score,
-        numChaptersRead: patch.progress,
-        numVolumesRead: patch.volumes,
-        isRereading: patch.isRepeating,
-        numTimesReread: patch.timesRepeated,
-        rereadValue: patch.repeatValue,
-        priority: patch.priority,
-        startDate: startDate,
-        finishDate: finishDate,
-        tags: patch.tags,
-        comments: patch.comments,
-      );
+    try {
+      if (isAnime) {
+        answer = await MalApi().saveAnimeListStatus(
+          animeId: id,
+          status: patch.status,
+          score: patch.score,
+          numWatchedEpisodes: patch.progress,
+          isRewatching: patch.isRepeating,
+          numTimesRewatched: patch.timesRepeated,
+          rewatchValue: patch.repeatValue,
+          priority: patch.priority,
+          startDate: startDate,
+          finishDate: finishDate,
+          tags: patch.tags,
+          comments: patch.comments,
+        );
+      } else {
+        answer = await MalApi().saveMangaListStatus(
+          mangaId: id,
+          status: patch.status,
+          score: patch.score,
+          numChaptersRead: patch.progress,
+          numVolumesRead: patch.volumes,
+          isRereading: patch.isRepeating,
+          numTimesReread: patch.timesRepeated,
+          rereadValue: patch.repeatValue,
+          priority: patch.priority,
+          startDate: startDate,
+          finishDate: finishDate,
+          tags: patch.tags,
+          comments: patch.comments,
+        );
+      }
+    } catch (e) {
+      if (ListMutationBridge.isTransientNetworkError(e)) {
+        final optimistic = CachedListStatus(
+          status: patch.status ?? previous?.status ?? '',
+          score: patch.score ?? previous?.score ?? 0,
+          progress: patch.progress ?? previous?.progress ?? 0,
+          repeating: patch.isRepeating ?? previous?.isRepeating ?? false,
+        );
+        final queued = await ListMutationBridge.enqueueOfflineFallback(
+          activeTracker: AccountType.myanimelist,
+          kind: kind,
+          siteId: '$id',
+          patch: domainPatch,
+          isAdd: previous == null || previous.status.isEmpty,
+          numericId: id,
+          optimisticStatus: optimistic.status.isNotEmpty ? optimistic : null,
+        );
+        if (queued) {
+          AppHaptics.success();
+          final now = DateTime.now().toUtc();
+          final fallbackEntry = ListEntry(
+            status: optimistic.status,
+            score: optimistic.score,
+            progress: optimistic.progress,
+            volumes: patch.volumes ?? previous?.volumes ?? 0,
+            isRepeating: optimistic.repeating,
+            timesRepeated: patch.timesRepeated ?? previous?.timesRepeated ?? 0,
+            repeatValue: patch.repeatValue ?? previous?.repeatValue ?? 0,
+            priority: patch.priority ?? previous?.priority ?? 0,
+            startDate: patch.clearStartDate
+                ? null
+                : (patch.startDate ?? previous?.startDate),
+            finishDate: patch.clearFinishDate
+                ? null
+                : (patch.finishDate ?? previous?.finishDate),
+            tags: _splitTags(patch.tags) ?? previous?.tags ?? const [],
+            comments: patch.comments ?? previous?.comments ?? '',
+            updatedAt: now,
+          );
+          final fallbackStatus = MyListStatus(
+            status: fallbackEntry.status,
+            score: fallbackEntry.score,
+            numEpisodesWatched: isAnime ? fallbackEntry.progress : 0,
+            numChaptersRead: isAnime ? null : fallbackEntry.progress,
+            numVolumesRead: isAnime ? null : fallbackEntry.volumes,
+            isRewatching: isAnime ? fallbackEntry.isRepeating : false,
+            isRereading: isAnime ? false : fallbackEntry.isRepeating,
+            updatedAt: now.toIso8601String(),
+            numTimesRewatched: isAnime ? fallbackEntry.timesRepeated : 0,
+            numTimesReread: isAnime ? 0 : fallbackEntry.timesRepeated,
+            rewatchValue: isAnime ? fallbackEntry.repeatValue : 0,
+            rereadValue: isAnime ? 0 : fallbackEntry.repeatValue,
+            priority: fallbackEntry.priority,
+            startDate: fallbackEntry.startDate,
+            finishDate: fallbackEntry.finishDate,
+            tags: fallbackEntry.tags,
+            comments: fallbackEntry.comments,
+          );
+          return EntryUpdate(
+            fallbackEntry,
+            isAnime
+                ? MyAnimeListStatus.fromListStatus(fallbackStatus)
+                : MyMangaListStatus.fromListStatus(fallbackStatus),
+          );
+        }
+      }
+      rethrow;
     }
     final entry = ListEntry.fromListStatus(answer, isAnime: isAnime, previous: previous);
     // Every write keeps the user's statuses in step, wherever it comes from (detail page,
@@ -152,6 +260,16 @@ class MalListEntryService implements ListEntryService {
         category: isAnime ? 'anime' : 'manga',
       );
     }
+    AppHaptics.success();
+    unawaited(
+      ListMutationBridge.mirrorAfterPrimaryWrite(
+        activeTracker: AccountType.myanimelist,
+        kind: kind,
+        siteId: '$id',
+        patch: domainPatch,
+        isAdd: previous == null || previous.status.isEmpty,
+      ),
+    );
     return EntryUpdate(
       entry,
       // Callers of onListStatusChange (detail page) expect the typed models.
@@ -163,9 +281,28 @@ class MalListEntryService implements ListEntryService {
 
   @override
   Future<void> delete(int id, {required bool isAnime}) async {
-    await (isAnime
-        ? MalApi().deleteAnimeFromList(id)
-        : MalApi().deleteMangaFromList(id));
+    final kind = isAnime ? MediaKind.anime : MediaKind.manga;
+    var queuedOffline = false;
+    try {
+      await (isAnime
+          ? MalApi().deleteAnimeFromList(id)
+          : MalApi().deleteMangaFromList(id));
+    } catch (e) {
+      if (ListMutationBridge.isTransientNetworkError(e)) {
+        queuedOffline = await ListMutationBridge.enqueueOfflineFallback(
+          activeTracker: AccountType.myanimelist,
+          kind: kind,
+          siteId: '$id',
+          patch: domain_patch.EntryPatch.empty,
+          isDelete: true,
+          numericId: id,
+        );
+        if (!queuedOffline) rethrow;
+      } else {
+        rethrow;
+      }
+    }
+    AppHaptics.warning();
     final category = isAnime ? 'anime' : 'manga';
     statusCache.remove(id, category: category);
     ListSession.instance.removeForTracker(AccountType.myanimelist, category, id);
@@ -173,5 +310,16 @@ class MalListEntryService implements ListEntryService {
     HomeSectionCache.clearPrefix('userlist:');
     ExploreCache.instance.clear();
     unawaited(UserProfileRepository.instance.invalidateOwn());
+    if (!queuedOffline) {
+      unawaited(
+        ListMutationBridge.mirrorAfterPrimaryWrite(
+          activeTracker: AccountType.myanimelist,
+          kind: kind,
+          siteId: '$id',
+          patch: domain_patch.EntryPatch.empty,
+          isDelete: true,
+        ),
+      );
+    }
   }
 }

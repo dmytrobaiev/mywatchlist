@@ -4,23 +4,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/apps/anilist/anilist_app_settings_page.dart';
 import 'package:mywatchlist/pages/settings/settings_section.dart';
 
-/// The AniList account is its own app, laid out like anilist.co: Home (activity, overview),
-/// List, Browse, Forum (kept: AniList has one) and Profile, with the AniList search, bell,
-/// settings and account switcher in every bar.
+/// AniList runs inside the Catalogue-style UnifiedAppShell while keeping every
+/// AniList page (Activity, Overview, List, Browse, Forum, Profile) intact.
 void main() {
-  test('the home shell hands an AniList account to the AniList app', () {
+  test('the home shell delegates to UnifiedAppShell with every AniList page preserved', () {
     final source = File('lib/screens/home_screen.dart').readAsStringSync();
-    expect(source, contains('if (tracker == AccountType.anilist) return const AnilistApp();'));
-    final app = File('lib/apps/anilist/anilist_app.dart').readAsStringSync();
+    expect(source, contains('return UnifiedAppShell('));
+    final shell = File('lib/ui/core/shell/unified_app_shell.dart').readAsStringSync();
     for (final page in [
-      'AnilistActivityFeed()',
-      'AnilistHomePage(embedded: true)',
+      'AnilistHomeTab()',
       'AnilistUserPage(embedded: true)',
       'AnilistExplorePage(embedded: true)',
       'AnilistForumPage(embedded: true)',
-      'AnilistUserProfilePage(isSelf: true',
+      'AnilistProfileTab()',
     ]) {
-      expect(app, contains(page), reason: 'every AniList page is kept: $page');
+      expect(shell, contains(page), reason: 'every AniList page is kept: $page');
     }
   });
 

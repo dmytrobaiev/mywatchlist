@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/data/repositories/draft_repository.dart';
 import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
@@ -140,11 +143,15 @@ class ProfileCommentComposer extends StatefulWidget {
     required this.onSend,
     this.hint,
     this.autofocus = false,
+    this.draftKey,
+    this.drafts,
   });
 
   final Future<bool> Function(String text) onSend;
   final String? hint;
   final bool autofocus;
+  final String? draftKey;
+  final DraftRepository? drafts;
 
   @override
   State<ProfileCommentComposer> createState() => _ProfileCommentComposerState();
@@ -154,8 +161,38 @@ class _ProfileCommentComposerState extends State<ProfileCommentComposer> {
   final TextEditingController _text = TextEditingController();
   bool _sending = false;
 
+  DraftRepository? get _draftRepo => widget.drafts ?? DraftRepository.instanceOrNull;
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(_onDraftChanged);
+    unawaited(_restoreDraft());
+  }
+
+  Future<void> _restoreDraft() async {
+    final key = widget.draftKey;
+    final repo = _draftRepo;
+    if (key == null || key.isEmpty || repo == null) return;
+    final saved = await repo.readDraft(DraftScope.forumReply, key);
+    if (!mounted || saved == null || _text.text.isNotEmpty) return;
+    if (saved.text.isNotEmpty) _text.text = saved.text;
+  }
+
+  void _onDraftChanged() {
+    final key = widget.draftKey;
+    final repo = _draftRepo;
+    if (key == null || key.isEmpty || repo == null) return;
+    repo.scheduleAutosave(
+      DraftScope.forumReply,
+      key,
+      <String, Object?>{'text': _text.text},
+    );
+  }
+
   @override
   void dispose() {
+    _text.removeListener(_onDraftChanged);
     _text.dispose();
     super.dispose();
   }
@@ -167,7 +204,13 @@ class _ProfileCommentComposerState extends State<ProfileCommentComposer> {
     final ok = await widget.onSend(value);
     if (!mounted) return;
     setState(() => _sending = false);
-    if (ok) _text.clear();
+    if (ok) {
+      final key = widget.draftKey;
+      if (key != null && key.isNotEmpty) {
+        unawaited(_draftRepo?.clearDraft(DraftScope.forumReply, key));
+      }
+      _text.clear();
+    }
   }
 
   @override

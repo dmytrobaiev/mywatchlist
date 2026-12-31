@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/data/repositories/draft_repository.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_thread_page.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
@@ -28,11 +31,13 @@ class AnilistThreadComposerPage extends StatefulWidget {
     this.mediaIds = const [],
     this.categoryId,
     this.service,
+    this.drafts,
   });
 
   final List<int> mediaIds;
   final int? categoryId;
   final AnilistSocialService? service;
+  final DraftRepository? drafts;
 
   @override
   State<AnilistThreadComposerPage> createState() => _AnilistThreadComposerPageState();
@@ -46,9 +51,48 @@ class _AnilistThreadComposerPageState extends State<AnilistThreadComposerPage> {
   bool _saving = false;
 
   AnilistSocialService get _service => widget.service ?? AnilistSocialService.instance;
+  DraftRepository? get _draftRepo => widget.drafts ?? DraftRepository.instanceOrNull;
+  String get _draftKey => 'anilist:thread:${widget.categoryId ?? 'new'}';
+
+  @override
+  void initState() {
+    super.initState();
+    _title.addListener(_onDraftChanged);
+    _body.addListener(_onDraftChanged);
+    unawaited(_restoreDraft());
+  }
+
+  Future<void> _restoreDraft() async {
+    final saved = await _draftRepo?.readDraft(DraftScope.forumTopic, _draftKey);
+    if (!mounted || saved == null) return;
+    final savedTitle = saved.payload['title'];
+    var changed = false;
+    if (savedTitle is String && savedTitle.isNotEmpty && _title.text.isEmpty) {
+      _title.text = savedTitle;
+      changed = true;
+    }
+    if (saved.text.isNotEmpty && _body.text.isEmpty) {
+      _body.text = saved.text;
+      changed = true;
+    }
+    if (changed) setState(() {});
+  }
+
+  void _onDraftChanged() {
+    _draftRepo?.scheduleAutosave(
+      DraftScope.forumTopic,
+      _draftKey,
+      <String, Object?>{
+        'title': _title.text,
+        'text': _body.text,
+      },
+    );
+  }
 
   @override
   void dispose() {
+    _title.removeListener(_onDraftChanged);
+    _body.removeListener(_onDraftChanged);
     _title.dispose();
     _body.dispose();
     super.dispose();
@@ -75,6 +119,7 @@ class _AnilistThreadComposerPageState extends State<AnilistThreadComposerPage> {
       setState(() => _saving = false);
       return;
     }
+    unawaited(_draftRepo?.clearDraft(DraftScope.forumTopic, _draftKey));
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(builder: (_) => AnilistThreadPage(threadId: id, service: _service)),
     );

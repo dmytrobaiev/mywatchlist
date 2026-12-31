@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/data/repositories/draft_repository.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -30,11 +33,13 @@ class AnilistReviewComposerPage extends StatefulWidget {
     required this.mediaId,
     this.mediaTitle,
     this.service,
+    this.drafts,
   });
 
   final int mediaId;
   final String? mediaTitle;
   final AnilistSocialService? service;
+  final DraftRepository? drafts;
 
   @override
   State<AnilistReviewComposerPage> createState() => _AnilistReviewComposerPageState();
@@ -52,15 +57,33 @@ class _AnilistReviewComposerPageState extends State<AnilistReviewComposerPage> {
   int? _existingId;
 
   AnilistSocialService get _service => widget.service ?? AnilistSocialService.instance;
+  DraftRepository? get _draftRepo => widget.drafts ?? DraftRepository.instanceOrNull;
+  String get _draftKey => 'anilist:review:${widget.mediaId}';
 
   @override
   void initState() {
     super.initState();
+    _summary.addListener(_onDraftChanged);
+    _body.addListener(_onDraftChanged);
     _load();
+  }
+
+  void _onDraftChanged() {
+    if (_loading) return;
+    _draftRepo?.scheduleAutosave(
+      DraftScope.review,
+      _draftKey,
+      <String, Object?>{
+        'summary': _summary.text,
+        'text': _body.text,
+      },
+    );
   }
 
   @override
   void dispose() {
+    _summary.removeListener(_onDraftChanged);
+    _body.removeListener(_onDraftChanged);
     _summary.dispose();
     _body.dispose();
     super.dispose();
@@ -73,6 +96,8 @@ class _AnilistReviewComposerPageState extends State<AnilistReviewComposerPage> {
     });
     try {
       final mine = await _service.myReview(widget.mediaId);
+      final savedDraft =
+          mine == null ? await _draftRepo?.readDraft(DraftScope.review, _draftKey) : null;
       if (!mounted) return;
       setState(() {
         if (mine != null) {
@@ -81,6 +106,14 @@ class _AnilistReviewComposerPageState extends State<AnilistReviewComposerPage> {
           _body.text = mine.markdown;
           _score = mine.review.score.clamp(0, 100).toDouble();
           _private = mine.review.isPrivate;
+        } else if (savedDraft != null) {
+          final draftSummary = savedDraft.payload['summary'];
+          if (draftSummary is String && draftSummary.isNotEmpty) {
+            _summary.text = draftSummary;
+          }
+          if (savedDraft.text.isNotEmpty) {
+            _body.text = savedDraft.text;
+          }
         }
         _loading = false;
       });
@@ -118,6 +151,7 @@ class _AnilistReviewComposerPageState extends State<AnilistReviewComposerPage> {
     );
     if (!mounted) return;
     if (id != null) {
+      unawaited(_draftRepo?.clearDraft(DraftScope.review, _draftKey));
       Navigator.of(context).pop(id);
     } else {
       setState(() => _saving = false);
@@ -133,7 +167,10 @@ class _AnilistReviewComposerPageState extends State<AnilistReviewComposerPage> {
       await _service.deleteReview(id);
       return true;
     }, service: _service);
-    if (done == true && mounted) Navigator.of(context).pop(0);
+    if (done == true && mounted) {
+      unawaited(_draftRepo?.clearDraft(DraftScope.review, _draftKey));
+      Navigator.of(context).pop(0);
+    }
   }
 
   @override

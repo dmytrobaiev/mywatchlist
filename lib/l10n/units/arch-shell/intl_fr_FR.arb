@@ -1,0 +1,11 @@
+{
+  "@@locale": "fr_FR",
+  "Ash_Offline_Banner": "Hors ligne — données en cache affichées",
+  "Ash_Sync_Saved": "{count} modifications synchronisées",
+  "Ash_Sync_Paused": "{count} modifications en pause — appuyez pour voir",
+  "Ash_Sync_Failed": "{count} modifications échouées — appuyez pour réessayer",
+  "Ash_Diag_Rate_Limits": "Quotas de requêtes",
+  "Ash_Diag_No_Rate_Data": "Aucun en-tête de quota observé",
+  "Ash_Sync_Skipped_Fields": "Ignorés sur {tracker} : {fields}",
+  "Ash_Sync_Score_Adapted": "Note ajustée à l'échelle de {tracker}"
+}

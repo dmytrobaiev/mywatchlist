@@ -1,0 +1,49 @@
+{
+  "@@locale": "en",
+  "Ash_Offline_Banner": "You're offline — showing cached data",
+  "Ash_Sync_Saved": "Synced {count} changes",
+  "@Ash_Sync_Saved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Ash_Sync_Paused": "{count} sync changes paused — tap to view",
+  "@Ash_Sync_Paused": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Ash_Sync_Failed": "{count} sync changes failed — tap to retry",
+  "@Ash_Sync_Failed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Ash_Diag_Rate_Limits": "Rate-limit budgets",
+  "Ash_Diag_No_Rate_Data": "No rate-limit headers observed yet",
+  "Ash_Sync_Skipped_Fields": "Skipped on {tracker}: {fields}",
+  "@Ash_Sync_Skipped_Fields": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      },
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
+  "Ash_Sync_Score_Adapted": "Score adjusted for {tracker} scale",
+  "@Ash_Sync_Score_Adapted": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  }
+}

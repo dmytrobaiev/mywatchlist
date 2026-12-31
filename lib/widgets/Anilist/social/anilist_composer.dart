@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/data/repositories/draft_repository.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_html.dart';
@@ -18,6 +21,9 @@ Future<bool> showAnilistComposer(
   String initialText = '',
   String? sendLabel,
   AnilistSocialService? service,
+  String? draftKey,
+  DraftScope draftScope = DraftScope.forumReply,
+  DraftRepository? drafts,
 }) async {
   if (!requireAnilistSignIn(context, service: service)) return false;
   final sent = await showModalBottomSheet<bool>(
@@ -31,6 +37,9 @@ Future<bool> showAnilistComposer(
       sendLabel: sendLabel,
       submit: submit,
       service: service,
+      draftKey: draftKey,
+      draftScope: draftScope,
+      drafts: drafts,
     ),
   );
   return sent == true;
@@ -45,6 +54,9 @@ class AnilistComposer extends StatefulWidget {
     this.initialText = '',
     this.sendLabel,
     this.service,
+    this.draftKey,
+    this.draftScope = DraftScope.forumReply,
+    this.drafts,
   });
 
   final String title;
@@ -52,6 +64,9 @@ class AnilistComposer extends StatefulWidget {
   final String? sendLabel;
   final Future<bool> Function(String markdown) submit;
   final AnilistSocialService? service;
+  final String? draftKey;
+  final DraftScope draftScope;
+  final DraftRepository? drafts;
 
   @override
   State<AnilistComposer> createState() => _AnilistComposerState();
@@ -62,8 +77,43 @@ class _AnilistComposerState extends State<AnilistComposer> {
   bool _preview = false;
   bool _sending = false;
 
+  DraftRepository? get _draftRepo => widget.drafts ?? DraftRepository.instanceOrNull;
+  String get _effectiveDraftKey =>
+      widget.draftKey ?? 'anilist:composer:${widget.title.toLowerCase()}';
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(_onDraftChanged);
+    if (widget.initialText.isEmpty) {
+      unawaited(_restoreDraft());
+    }
+  }
+
+  Future<void> _restoreDraft() async {
+    final repo = _draftRepo;
+    if (repo == null) return;
+    final saved = await repo.readDraft(widget.draftScope, _effectiveDraftKey);
+    if (!mounted || saved == null || _text.text.isNotEmpty) return;
+    if (saved.text.isNotEmpty) {
+      _text.text = saved.text;
+      setState(() {});
+    }
+  }
+
+  void _onDraftChanged() {
+    final repo = _draftRepo;
+    if (repo == null) return;
+    repo.scheduleAutosave(
+      widget.draftScope,
+      _effectiveDraftKey,
+      <String, Object?>{'text': _text.text},
+    );
+  }
+
   @override
   void dispose() {
+    _text.removeListener(_onDraftChanged);
     _text.dispose();
     super.dispose();
   }
@@ -81,6 +131,7 @@ class _AnilistComposerState extends State<AnilistComposer> {
     }
     if (!mounted) return;
     if (ok) {
+      unawaited(_draftRepo?.clearDraft(widget.draftScope, _effectiveDraftKey));
       Navigator.of(context).pop(true);
     } else {
       setState(() => _sending = false);

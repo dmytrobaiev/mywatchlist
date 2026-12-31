@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/domain/capabilities/entry_patch.dart';
+import 'package:mywatchlist/domain/identity/work_identity.dart';
+import 'package:mywatchlist/domain/use_cases/plan_entry_write.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/tracker_sync_service.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
@@ -160,6 +163,20 @@ class _SyncDialogState extends State<SyncDialog> {
     final name = TrackerSyncService.trackerName(widget.tracker);
     final mal = TrackerSyncService.trackerName(AccountType.myanimelist);
     final busy = _phase == _Phase.running;
+    final kind = MediaKind.fromCategory(widget.category);
+    const planner = PlanEntryWrite();
+    final malToTrackerPlan = _mal != null
+        ? planner(
+            target: widget.tracker,
+            kind: kind,
+            patch: EntryPatch.fromSyncEntry(_mal!),
+          )
+        : null;
+    final skippedFieldNames = <String>[
+      if (malToTrackerPlan != null)
+        for (final notice in malToTrackerPlan.skipped)
+          if (notice.field != null) notice.field!.name,
+    ];
 
     return AlertDialog(
       title: Text(S.current.Sync_Dialog_Title(name)),
@@ -217,6 +234,17 @@ class _SyncDialogState extends State<SyncDialog> {
                   S.current.Sync_Whole_Points(
                     SyncScores.format(_other!.score!),
                     SyncScores.toMal(_other!.score!).toString(),
+                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
+              if (skippedFieldNames.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  S.current.Ash_Sync_Skipped_Fields(
+                    name,
+                    skippedFieldNames.join(', '),
                   ),
                   style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant),

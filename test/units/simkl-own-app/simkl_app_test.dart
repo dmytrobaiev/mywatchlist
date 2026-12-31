@@ -15,12 +15,19 @@ void main() {
     await S.load(const Locale('en'));
   });
 
-  test('the home shell hands a Simkl account to the Simkl app', () {
+  test('the home shell delegates to UnifiedAppShell with every Simkl page preserved', () {
     final source = File('lib/screens/home_screen.dart').readAsStringSync();
-    expect(source, contains('if (tracker == AccountType.simkl) return const SimklApp();'));
-    final app = File('lib/apps/simkl/simkl_app.dart').readAsStringSync();
-    expect(app, isNot(contains('Forum')), reason: 'Simkl has no forum');
-    expect(app, contains('SimklExplorePage(kind: kind)'), reason: 'the search is Simkl\'s, in the catalogue');
+    expect(source, contains('return UnifiedAppShell('));
+    final shell = File('lib/ui/core/shell/unified_app_shell.dart').readAsStringSync();
+    for (final page in [
+      'SimklCatalogueTab(',
+      'SimklSearchAllPage()',
+      'SimklUserPage()',
+      'SimklCalendarTab()',
+      'SimklProfileTab()',
+    ]) {
+      expect(shell, contains(page), reason: page);
+    }
   });
 
   test('the Simkl settings have no MyAnimeList-only page', () {
