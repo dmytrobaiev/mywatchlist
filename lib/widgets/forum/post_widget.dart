@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
@@ -448,7 +449,15 @@ class _PostWidgetState extends State<PostWidget>
 
   Widget _buildQuoteWidgets() {
     if (quoteBodyList.isEmpty) return const SizedBox.shrink();
-    return _quoteWidget(quoteBodyList.last.trim(), quotedPostList.last);
+    if (Preferences.general.showOnlyLastQuote) {
+      return _quoteWidget(quoteBodyList.last.trim(), quotedPostList.last);
+    }
+    return Column(
+      children: [
+        for (var i = 0; i < quotedPostList.length; i++)
+          _quoteWidget(quoteBodyList[i].trim(), quotedPostList[i]),
+      ],
+    );
   }
 
   Widget _quoteWidget(String quoteBody, ForumTopicPost quotedPost) {

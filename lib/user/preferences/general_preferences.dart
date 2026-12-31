@@ -80,6 +80,12 @@ class GeneralPreferences extends Equatable {
   final int dubIconStyle;
   final int dubMinSourceCount;
 
+  /// Forum posts show only the last quote of a reply (DailyAL `showOnlyLastQuote`).
+  final bool showOnlyLastQuote;
+
+  /// User profiles open with their header expanded (DailyAL `detailsExpanded`).
+  final bool detailsExpanded;
+
   /// Settings > Downloads.
   final DownloadLocation downloadLocation;
   final String downloadFolder;
@@ -109,6 +115,8 @@ class GeneralPreferences extends Equatable {
     this.dubLanguage = 'english',
     this.dubIconStyle = 0,
     this.dubMinSourceCount = 1,
+    this.showOnlyLastQuote = true,
+    this.detailsExpanded = true,
     this.downloadLocation = DownloadLocation.pictures,
     this.downloadFolder = defaultDownloadFolder,
   });
@@ -139,6 +147,8 @@ class GeneralPreferences extends Equatable {
     String? dubLanguage,
     int? dubIconStyle,
     int? dubMinSourceCount,
+    bool? showOnlyLastQuote,
+    bool? detailsExpanded,
     DownloadLocation? downloadLocation,
     String? downloadFolder,
   }) {
@@ -163,6 +173,8 @@ class GeneralPreferences extends Equatable {
       dubLanguage: dubLanguage ?? this.dubLanguage,
       dubIconStyle: dubIconStyle ?? this.dubIconStyle,
       dubMinSourceCount: dubMinSourceCount ?? this.dubMinSourceCount,
+      showOnlyLastQuote: showOnlyLastQuote ?? this.showOnlyLastQuote,
+      detailsExpanded: detailsExpanded ?? this.detailsExpanded,
       downloadLocation: downloadLocation ?? this.downloadLocation,
       downloadFolder: downloadFolder ?? this.downloadFolder,
     );
@@ -195,6 +207,8 @@ class GeneralPreferences extends Equatable {
         'dubLanguage': dubLanguage,
         'dubIconStyle': dubIconStyle,
         'dubMinSourceCount': dubMinSourceCount,
+        'showOnlyLastQuote': showOnlyLastQuote,
+        'detailsExpanded': detailsExpanded,
         'downloadLocation': downloadLocation.name,
         'downloadFolder': downloadFolder,
       };
@@ -223,6 +237,8 @@ class GeneralPreferences extends Equatable {
       dubLanguage: readString(json, 'dubLanguage', d.dubLanguage),
       dubIconStyle: readInt(json, 'dubIconStyle', d.dubIconStyle),
       dubMinSourceCount: readInt(json, 'dubMinSourceCount', d.dubMinSourceCount),
+      showOnlyLastQuote: readBool(json, 'showOnlyLastQuote', d.showOnlyLastQuote),
+      detailsExpanded: readBool(json, 'detailsExpanded', d.detailsExpanded),
       downloadLocation:
           readEnum(json, 'downloadLocation', DownloadLocation.values, d.downloadLocation),
       downloadFolder: readString(json, 'downloadFolder', d.downloadFolder),
@@ -255,6 +271,8 @@ class GeneralPreferences extends Equatable {
         dubLanguage,
         dubIconStyle,
         dubMinSourceCount,
+        showOnlyLastQuote,
+        detailsExpanded,
         downloadLocation,
         downloadFolder,
       ];

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mwl_commons/mwl_commons.dart' show LinkType;
 import 'package:mywatchlist/constants/constants.dart' show DisplayType, TitleLang;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
@@ -57,6 +58,9 @@ class UserPrefSettingsPage extends StatelessWidget {
           showAiringInfo: d.showAiringInfo,
           statsBreakdownChart: d.statsBreakdownChart,
           showMyListOnProfiles: d.showMyListOnProfiles,
+          detailsExpanded: d.detailsExpanded,
+          preferredLinkType: d.preferredLinkType,
+          showOnlyLastQuote: d.showOnlyLastQuote,
         )));
   }
 
@@ -140,6 +144,26 @@ class UserPrefSettingsPage extends StatelessWidget {
                   GeneralPreferencesChanged((p) => p.copyWith(autoTranslateSynopsis: v)),
             ),
             PrefSwitchTile(
+              icon: Icons.unfold_more_rounded,
+              title: s.Prefs_Details_Expanded,
+              subtitle: s.Prefs_Details_Expanded_Desc,
+              read: (p) => p.general.detailsExpanded,
+              toEvent: (v) => GeneralPreferencesChanged((p) => p.copyWith(detailsExpanded: v)),
+            ),
+            PrefSelectTile<LinkType>(
+              icon: Icons.link,
+              title: s.Prefs_Link_Type,
+              subtitle: s.Prefs_Link_Type_Desc,
+              options: [
+                SelectOption(LinkType.streaming, s.Prefs_Link_Streaming),
+                SelectOption(LinkType.availableAt, s.Prefs_Link_Available_At),
+                SelectOption(LinkType.resources, s.Prefs_Link_Resources),
+                SelectOption(LinkType.otherLists, s.Prefs_Link_Other_Lists),
+              ],
+              read: (p) => p.general.preferredLinkType,
+              toEvent: (v) => GeneralPreferencesChanged((p) => p.copyWith(preferredLinkType: v)),
+            ),
+            PrefSwitchTile(
               icon: Icons.smart_display_outlined,
               title: s.Prefs_Youtube,
               subtitle: s.Prefs_Youtube_Desc,
@@ -176,6 +200,18 @@ class UserPrefSettingsPage extends StatelessWidget {
               read: (p) => p.general.autoAddStartEndDate,
               toEvent: (v) =>
                   GeneralPreferencesChanged((p) => p.copyWith(autoAddStartEndDate: v)),
+            ),
+          ],
+        ),
+        PrefGroup(
+          title: s.Prefs_Sec_App,
+          children: [
+            PrefSwitchTile(
+              icon: Icons.format_quote,
+              title: s.Prefs_Last_Quote,
+              subtitle: s.Prefs_Last_Quote_Desc,
+              read: (p) => p.general.showOnlyLastQuote,
+              toEvent: (v) => GeneralPreferencesChanged((p) => p.copyWith(showOnlyLastQuote: v)),
             ),
           ],
         ),

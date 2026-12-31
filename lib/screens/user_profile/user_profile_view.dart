@@ -231,7 +231,10 @@ class _ProfileBodyState extends State<_ProfileBody> with SingleTickerProviderSta
     vsync: this,
   );
 
-  late final ScrollController _scroll = ScrollController();
+  /// "Details expanded" off = the header opens collapsed (DailyAL `detailsExpanded`).
+  late final ScrollController _scroll = ScrollController(
+    initialScrollOffset: Preferences.general.detailsExpanded ? 0 : ProfileHeader.bandHeight,
+  );
 
   @override
   void dispose() {
