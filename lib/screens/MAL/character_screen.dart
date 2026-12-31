@@ -19,7 +19,7 @@ import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/MAL/home/animecharacterwidget.dart'
-    show emptyAvatarIconColor, formatPersonName;
+    show formatPersonName;
 import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
 import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
@@ -1348,23 +1348,7 @@ class _GalleryState extends State<_Gallery> {
           return SizedBox(
             height: 220,
             child: Center(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox(
-                  width: 196,
-                  height: 196,
-                  child: Center(
-                    child: Icon(
-                      Icons.person,
-                      size: 64,
-                      color: emptyAvatarIconColor(context),
-                    ),
-                  ),
-                ),
-              ),
+              child: const SizedBox.square(dimension: 196, child: PersonPlaceholder()),
             ),
           );
         }
@@ -1435,14 +1419,8 @@ class _GalleryState extends State<_Gallery> {
                             fit: BoxFit.cover,
                             alignment: const Alignment(0, -0.5),
                             placeholderColor: scheme.surfaceContainerHighest,
-                            errorWidget: (_) => ColoredBox(
-                              color: scheme.surfaceContainerHighest,
-                              child: Icon(
-                                Icons.person,
-                                size: 64,
-                                color: emptyAvatarIconColor(context),
-                              ),
-                            ),
+                            person: true,
+                            errorWidget: (_) => const PersonPlaceholder(),
                           ),
                         ),
                       ),
@@ -1577,24 +1555,8 @@ class _EntryCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final muted = scheme.onSurfaceVariant;
     final Widget picture = _isPerson
-        ? (RoundAvatar.isPlaceholderUrl(entry.image)
-            ? SizedBox.square(
-                dimension: 84,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Icon(
-                      Icons.person,
-                      size: 42,
-                      color: emptyAvatarIconColor(context),
-                    ),
-                  ),
-                ),
-              )
-            : RoundAvatar(url: entry.image, size: 84))
+        // RoundAvatar shows MAL's kaomoji when there is no picture.
+        ? RoundAvatar(url: entry.image, size: 84)
         : ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: AppImage(
