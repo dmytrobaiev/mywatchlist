@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/ui/core/shell/adapters/anilist/anilist_top_bar.dart';
 import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/data/services/user/accounts/provider/account_manager_singleton.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/data/services/user/base_user.dart';
 import 'package:mywatchlist/data/services/user/user_anilist_v2.dart';
 import 'package:mywatchlist/ui/features/library/widgets/anilist/anilist_browse_screen.dart';
@@ -31,7 +31,7 @@ class _AnilistUserPageState extends State<AnilistUserPage> {
   final AnilistUserListAdapter _adapter = AnilistUserListAdapter();
 
   bool get _signedIn =>
-      AccountManagerSingleton().selectedAcc == AccountType.anilist &&
+      ActiveTrackerSession.current.active == AccountType.anilist &&
       UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
 
   Widget _title(BuildContext context, Widget categorySwitch) => widget.embedded

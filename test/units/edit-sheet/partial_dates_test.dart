@@ -11,7 +11,7 @@ import 'package:mywatchlist/data/services/api/MAL/models/my_anime_list_status.da
 import 'package:mywatchlist/data/services/api/MAL/models/my_manga_list_status.dart';
 import 'package:mywatchlist/data/services/auth/mal_authresp.dart';
 import 'package:mywatchlist/data/services/auth/retry_policy.dart';
-import 'package:mywatchlist/data/services/user/accounts/provider/account_manager_singleton.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/data/services/user/user_mal_v2.dart';
 import 'package:mywatchlist/ui/features/library/widgets/edit/edit_rules.dart';
 import 'package:mywatchlist/ui/features/library/widgets/edit/list_entry.dart';
@@ -78,7 +78,7 @@ void main() {
   setUp(() {
     dotenv.testLoad(fileInput: 'MAL_CLIENT_ID=cid\nMAL_CLIENT_SECRET=sec');
     FlutterSecureStorage.setMockInitialValues({});
-    AccountManagerSingleton().updateAccountType(AccountType.myanimelist);
+    ActiveTrackerSession.current.setActive(AccountType.myanimelist);
     user.setAuthResponse(AuthResponse(
       accessToken: 'TOKEN',
       refreshToken: 'R1',
@@ -90,7 +90,7 @@ void main() {
   tearDown(() {
     user.clientFactory = http.Client.new;
     user.retryPolicy = const RetryPolicy();
-    AccountManagerSingleton().updateAccountType(AccountType.none);
+    ActiveTrackerSession.current.setActive(AccountType.none);
   });
 
   group('list-status models keep MAL text dates', () {

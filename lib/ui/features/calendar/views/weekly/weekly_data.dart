@@ -7,7 +7,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/ui/features/explore/views/explore_data.dart';
 import 'package:mywatchlist/ui/features/explore/views/seasonal/season_utils.dart';
 import 'package:mywatchlist/data/services/api/MAL/mal_api.dart';
-import 'package:mywatchlist/data/services/user/accounts/provider/account_manager_singleton.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
 import 'package:mywatchlist/ui/core/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/ui/core/widgets/common/select/select_option.dart';
@@ -130,7 +130,7 @@ class WeeklyData {
 
   /// True when the season comes with the user's list statuses (the MAL API sends them to
   /// the signed-in MyAnimeList account only).
-  static bool get listKnown => AccountManagerSingleton().selectedAcc == AccountType.myanimelist;
+  static bool get listKnown => ActiveTrackerSession.current.active == AccountType.myanimelist;
 
   /// The list status facet (DailyAL's three-state "Not in list" included), then media types.
   static List<ListFilterFacet> facets(Iterable<ListEntryView> entries, {required bool listKnown}) =>

@@ -3,7 +3,7 @@ import 'package:mywatchlist/domain/models/constants.dart';
 import 'package:mywatchlist/data/services/auth/simkl_auth.dart';
 import 'package:mywatchlist/data/services/auth/simkl_authresp.dart';
 import 'package:mywatchlist/data/services/user/base_user.dart';
-import 'package:mywatchlist/data/services/user/accounts/account_manager.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 
 /// The Simkl session, AUTH V1 or AUTH V2 side by side (Simkl's "run both client IDs" migration).
 ///
@@ -100,10 +100,9 @@ class UserSimklV2 extends BaseUser<SimklAuthResponse> {
         SimklOAuth2.refreshGrant(refreshToken: refreshTok, clientId: SimklOAuth2.clientId),
       );
 
-  // Clear override to include AccountManager
   @override
   void clear() {
     super.clear();
-    AccountManager().clear();
+    ActiveTrackerSession.current.clearIf(AccountType.simkl);
   }
 }

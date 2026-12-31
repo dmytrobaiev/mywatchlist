@@ -1,7 +1,7 @@
 import 'package:mywatchlist/domain/models/constants.dart';
 import 'package:mywatchlist/data/services/auth/anilist_authresp.dart';
 import 'package:mywatchlist/data/services/user/base_user.dart';
-import 'package:mywatchlist/data/services/user/accounts/account_manager.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 
 /// UserAnilist v2 - Inherits from BaseUser with auto-refresh and retry logic
 class UserAnilistV2 extends BaseUser<AnilistAuthResponse> {
@@ -64,10 +64,9 @@ class UserAnilistV2 extends BaseUser<AnilistAuthResponse> {
     return authResponse!.createdTime!.add(Duration(seconds: authResponse!.expiresIn!));
   }
 
-  // Clear override to include AccountManager
   @override
   void clear() {
     super.clear();
-    AccountManager().clear();
+    ActiveTrackerSession.current.clearIf(AccountType.anilist);
   }
 }

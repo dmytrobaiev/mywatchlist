@@ -12,7 +12,7 @@ import 'package:mywatchlist/data/services/api/MAL/mal_connect.dart';
 import 'package:mywatchlist/data/services/api/MAL/mal_user.dart';
 import 'package:mywatchlist/data/services/auth/mal_authresp.dart';
 import 'package:mywatchlist/data/services/auth/retry_policy.dart';
-import 'package:mywatchlist/data/services/user/accounts/provider/account_manager_singleton.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/data/services/user/user_mal_v2.dart';
 
 AuthResponse _auth(String access, {Duration age = Duration.zero}) =>
@@ -69,7 +69,7 @@ void main() {
     dotenv.testLoad(fileInput: 'MAL_CLIENT_ID=cid\nMAL_CLIENT_SECRET=sec');
     FlutterSecureStorage.setMockInitialValues({});
     MalApi.clientId = 'cid';
-    AccountManagerSingleton().updateAccountType(AccountType.myanimelist);
+    ActiveTrackerSession.current.setActive(AccountType.myanimelist);
     user.setAuthResponse(_auth('OLD', age: const Duration(hours: 2)));
     expect(MalApi.sessionExpired.value, isFalse);
   });
@@ -77,7 +77,7 @@ void main() {
   tearDown(() {
     user.clientFactory = http.Client.new;
     user.retryPolicy = const RetryPolicy();
-    AccountManagerSingleton().updateAccountType(AccountType.none);
+    ActiveTrackerSession.current.setActive(AccountType.none);
   });
 
   test('refresh refused: seasonal falls back to the client id call', () async {
@@ -155,7 +155,7 @@ void main() {
   });
 
   test('a non MAL account is not affected', () async {
-    AccountManagerSingleton().updateAccountType(AccountType.anilist);
+    ActiveTrackerSession.current.setActive(AccountType.anilist);
     final server = _DeadSession();
     await withClient(server.client, () => MalApi.getCurrentSeasonResult());
     expect(server.calls, ['client-id cid']);

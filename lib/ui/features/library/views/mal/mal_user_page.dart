@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/ui/features/library/widgets/list/list_session.dart';
 import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/data/services/user/accounts/provider/account_manager_singleton.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/data/services/user/base_user.dart';
 import 'package:mywatchlist/data/services/user/user_mal_v2.dart';
 import 'package:mywatchlist/ui/core/utils/app_routes.dart';
@@ -25,7 +25,7 @@ class _MalUserPageState extends State<MalUserPage> {
   final MalUserListAdapter _adapter = MalUserListAdapter();
 
   bool get _signedIn =>
-      AccountManagerSingleton().selectedAcc == AccountType.myanimelist &&
+      ActiveTrackerSession.current.active == AccountType.myanimelist &&
       UserMalV2.instance.status == AuthStatus.AUTHENTICATED;
 
   Widget _title(

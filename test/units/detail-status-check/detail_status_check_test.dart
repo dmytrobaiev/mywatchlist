@@ -11,7 +11,7 @@ import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/data/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/data/services/auth/mal_authresp.dart';
 import 'package:mywatchlist/data/services/auth/retry_policy.dart';
-import 'package:mywatchlist/data/services/user/accounts/provider/account_manager_singleton.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
 import 'package:mywatchlist/data/services/user/user_mal_v2.dart';
 
@@ -30,7 +30,7 @@ void main() {
       dotenv.testLoad(fileInput: 'MAL_CLIENT_ID=cid\nMAL_CLIENT_SECRET=sec');
       FlutterSecureStorage.setMockInitialValues({});
       MalApi.clientId = 'cid';
-      AccountManagerSingleton().updateAccountType(AccountType.myanimelist);
+      ActiveTrackerSession.current.setActive(AccountType.myanimelist);
       user.setAuthResponse(AuthResponse(
         accessToken: 'T',
         refreshToken: 'R',
@@ -50,7 +50,7 @@ void main() {
       user.clientFactory = http.Client.new;
       user.retryPolicy = const RetryPolicy();
       MalApi.httpClient = null;
-      AccountManagerSingleton().updateAccountType(AccountType.none);
+      ActiveTrackerSession.current.setActive(AccountType.none);
     });
 
     test('asks only my_list_status and reads it', () async {

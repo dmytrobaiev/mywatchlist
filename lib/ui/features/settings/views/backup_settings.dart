@@ -15,7 +15,7 @@ import 'package:mywatchlist/ui/features/settings/views/storage_settings.dart';
 import 'package:mywatchlist/data/services/api/MAL/mal_connect.dart' show MalSessionExpired;
 import 'package:mywatchlist/data/services/list_export/mal_xml.dart';
 import 'package:mywatchlist/data/services/list_export/mal_xml_import.dart';
-import 'package:mywatchlist/data/services/user/accounts/provider/account_manager_singleton.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/data/services/user/user_mal_v2.dart';
 import 'package:mywatchlist/ui/core/utils/app_restart.dart';
 import 'package:mywatchlist/ui/core/utils/file_service.dart';
@@ -165,7 +165,7 @@ class _BackupRestoreSettingsPageState extends State<BackupRestoreSettingsPage> {
 
   /// The XML tools read and write the list of the signed-in MyAnimeList account.
   bool _requireMal() {
-    if (AccountManagerSingleton().selectedAcc == AccountType.myanimelist) return true;
+    if (ActiveTrackerSession.current.active == AccountType.myanimelist) return true;
     _say(S.current.MalXml_Need_Mal);
     return false;
   }

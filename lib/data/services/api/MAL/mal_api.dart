@@ -22,7 +22,7 @@ import 'package:mywatchlist/data/services/api/MAL/models/my_anime_list_status.da
 import 'package:mywatchlist/data/services/api/MAL/models/my_manga_list_status.dart'
     as manga_status;
 import 'package:mywatchlist/data/services/api/MAL/scrapper/html_parsers.dart';
-import 'package:mywatchlist/data/services/user/accounts/provider/account_manager_singleton.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/data/services/user/user_mal_v2.dart';
 import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
 
@@ -852,7 +852,7 @@ class MalApi {
   /// GET on the MAL API for the selected account. A MyAnimeList account goes
   /// through [signedGet]; any other account uses the public client id.
   static Future<http.Response> _get(String url) {
-    if (AccountManagerSingleton().selectedAcc == AccountType.myanimelist) {
+    if (ActiveTrackerSession.current.active == AccountType.myanimelist) {
       return signedGet(url);
     }
     return _publicGet(url);
@@ -991,7 +991,7 @@ class MalApi {
 
   /// List writes need a signed in MyAnimeList account.
   static void _requireMalAccount(String message) {
-    if (AccountManagerSingleton().selectedAcc != AccountType.myanimelist) {
+    if (ActiveTrackerSession.current.active != AccountType.myanimelist) {
       throw message;
     }
   }

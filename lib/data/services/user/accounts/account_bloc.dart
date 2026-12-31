@@ -2,12 +2,12 @@ import 'dart:async' show unawaited;
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mywatchlist/data/repositories/app_storage_repository.dart';
 import 'package:mywatchlist/domain/models/constants.dart';
-import 'package:mywatchlist/data/services/user/accounts/account_manager.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/data/services/user/accounts/account_selection.dart';
 import 'package:mywatchlist/data/services/user/accounts/account_status.dart';
 import 'package:mywatchlist/data/services/user/accounts/models/account.dart';
-import 'package:mywatchlist/data/services/user/accounts/provider/account_manager_singleton.dart';
 import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/data/cache/session_scoped_caches.dart';
 import 'package:mywatchlist/data/services/user/user_manager.dart';
@@ -79,20 +79,27 @@ class AccountLoaded extends AccountState {
       [selectedAccountType, profileImageUrl ?? '', availableAccounts];
 }
 
-/// Owner of the active account. It follows the user singletons: a tracker that connects,
+/// Owner of the active account. It follows the user stores: a tracker that connects,
 /// signs out or whose session dies updates the state with no help from the screens, and
-/// the saved selection, [AccountManager], [AccountManagerSingleton] and
-/// [UserManager.currentTracker] all follow it.
+/// the saved selection, [ActiveTrackerSession] and [UserManager.currentTracker] follow it.
 class AccountBloc extends Bloc<AccountEvent, AccountState> {
   static const String selectedKey = 'selected_account_type';
 
   final UserManager _users;
   final ListStatusCache? _listCache;
+  final AppStorageRepository? _storage;
+  final ActiveTrackerSession _activeSession;
 
   /// [listCache] defaults to [ListStatusCache.instance] (read when needed).
-  AccountBloc({UserManager? users, ListStatusCache? listCache})
-      : _users = users ?? UserManager.instance,
+  AccountBloc({
+    UserManager? users,
+    ListStatusCache? listCache,
+    AppStorageRepository? storage,
+    ActiveTrackerSession? activeSession,
+  })  : _users = users ?? UserManager.instance,
         _listCache = listCache,
+        _storage = storage,
+        _activeSession = activeSession ?? ActiveTrackerSession.current,
         super(AccountInitial()) {
     on<LoadAccountEvent>(_onLoadAccount);
     on<ChangeAccountEvent>(_onChangeAccount);
@@ -130,8 +137,10 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
 
   Future<void> _onLoadAccount(
       LoadAccountEvent event, Emitter<AccountState> emit) async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = _parse(prefs.getString(selectedKey));
+    final savedRaw = _storage != null
+        ? _storage.getString(selectedKey)
+        : (await SharedPreferences.getInstance()).getString(selectedKey);
+    final saved = _parse(savedRaw);
     final selected = resolveSelection(
       current: saved,
       connected: _connectedNow,
@@ -228,12 +237,20 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
       profileImageUrl: _imageOf(selected),
       availableAccounts: _accounts(),
     ));
-    AccountManagerSingleton().updateAccountType(selected);
-    AccountManager.instance.mirror(selected);
+    _activeSession.setActive(selected);
     unawaited(_users.setCurrentTracker(selected));
   }
 
   Future<void> _persist(AccountType selected) async {
+    final storage = _storage;
+    if (storage != null) {
+      if (selected == AccountType.none) {
+        await storage.remove(selectedKey);
+      } else {
+        await storage.setString(selectedKey, selected.toString());
+      }
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     if (selected == AccountType.none) {
       await prefs.remove(selectedKey);

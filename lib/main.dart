@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:just_audio_background/just_audio_background.dart';
+import 'package:mywatchlist/background_bootstrap.dart';
 import 'package:mywatchlist/data/cache/bookmarks.dart';
 import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/data/db/app_database.dart';
@@ -58,7 +59,7 @@ import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/ui/core/utils/app_routes.dart';
 import 'package:mywatchlist/ui/core/utils/deep_links.dart';
 import 'package:mywatchlist/data/services/user/accounts/account_bloc.dart';
-import 'package:mywatchlist/data/services/user/accounts/provider/account_manager_singleton.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/data/cache/list_cache/list_status_sync.dart';
 import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
 import 'package:mywatchlist/data/services/user/language/language_state.dart';
@@ -200,7 +201,11 @@ void main() async {
   final malScraper = MalScraper(); // MAL scraper client
 
   // Initialize Blocs for state management
-  final accountBloc = AccountBloc();
+  final activeTrackerSession = ActiveTrackerSession.current;
+  final accountBloc = AccountBloc(
+    storage: appStorageRepository,
+    activeSession: activeTrackerSession,
+  );
   final themeBloc = ThemeBloc(prefs: sharedPreferences);
   // Starts from the saved language; its strings are loaded before the first frame.
   final languageBloc = LanguageBloc(prefs: sharedPreferences);
@@ -227,7 +232,7 @@ void main() async {
         unawaited(ThemePlayer.instance.stop());
       }
       playingFor = state.selectedAccountType;
-      AccountManagerSingleton().updateAccountType(state.selectedAccountType);
+      activeTrackerSession.setActive(state.selectedAccountType);
       // Tracker settings are per tracker (#349): the active account's apply.
       preferencesBloc.add(PreferencesTrackerChanged(state.selectedAccountType));
     }
@@ -239,6 +244,7 @@ void main() async {
       child: MultiRepositoryProvider(
         providers: [
           RepositoryProvider<AppStorageRepository>.value(value: appStorageRepository),
+          RepositoryProvider<ActiveTrackerSession>.value(value: activeTrackerSession),
           RepositoryProvider<RateLimitRegistry>.value(value: RateLimitRegistry.instance),
           RepositoryProvider<ConnectivityMonitor>.value(value: ConnectivityMonitor.instance),
           RepositoryProvider<QueryCache>.value(value: QueryCache.instance),
@@ -284,7 +290,7 @@ void main() async {
           ],
           child: MultiBlocProvider(
             providers: [
-              // The instances created above: the AccountManagerSingleton listener watches this one.
+              // The instances created above: the active tracker listener watches this one.
               BlocProvider.value(value: accountBloc),
               BlocProvider.value(value: themeBloc),
               BlocProvider.value(value: languageBloc),
@@ -538,19 +544,16 @@ Future<void> runMalHubWorker({
   Future<SharedPreferences> Function()? storage,
   MalHubPoller? poller,
 }) async {
+  BackgroundContainer? container;
   try {
-    WidgetsFlutterBinding.ensureInitialized();
-    final prefs = await (storage ?? SharedPreferences.getInstance)();
-    // The app process wrote the switches: read the file again, not this isolate's copy.
-    await prefs.reload();
-    await UserManager.instance.mal.loadFromPreferences();
+    container = await BackgroundContainer.open(storageFactory: storage);
+    await container.users.mal.loadFromPreferences();
     await MalWebStore.instance.load(UserMalV2.instance.username);
-    final language = LanguageBloc(prefs: prefs);
-    await language.applyCurrent();
-    await language.close();
-    final store = PreferencesStore(prefs);
-    final round = poller ?? MalHubMessagesPoller(readPrefs: () => store.read().notifications);
-    if (round is MalHubMessagesPoller) await round.loadSwitches(prefs);
+    final round = poller ??
+        MalHubMessagesPoller(
+          readPrefs: () => container!.preferencesStore.read().notifications,
+        );
+    if (round is MalHubMessagesPoller) await round.loadSwitches(container.prefs);
     MalHubPoller.instance = round;
     if (poller == null) await PluginNotificationBackend().init((_) {});
     await MalHubPoller.instance.poll(forceHub: true);
@@ -558,6 +561,8 @@ Future<void> runMalHubWorker({
     await MalWebStore.instance.flush();
   } catch (e) {
     debugPrint('MAL hub worker: $e');
+  } finally {
+    await container?.dispose();
   }
 }
 
@@ -566,27 +571,35 @@ Future<void> runMalHubWorker({
 /// watching / plan-to-watch lists, or the lists of an account signed out, stops notifying
 /// even when the app is not opened. Never throws.
 Future<void> runAiringWorker({Future<SharedPreferences> Function()? storage}) async {
+  BackgroundContainer? container;
   try {
-    WidgetsFlutterBinding.ensureInitialized();
-    final prefs = await (storage ?? SharedPreferences.getInstance)();
-    await prefs.reload();
-    final store = PreferencesStore(prefs);
-    if (!store.read().notifications.enabled) return;
+    container = await BackgroundContainer.open(
+      storageFactory: storage,
+      applyLanguage: false,
+    );
+    if (!container.preferencesStore.read().notifications.enabled) return;
     await dotenv.load(fileName: 'assets/.env');
-    await UserManager.instance.initializeAllUsers();
-    await UserManager.instance.loadCurrentTracker();
-    AccountManagerSingleton().updateAccountType(
-        NotificationService.candidateTracker(
-            UserManager.instance.currentTracker, UserManager.instance.isAuthenticated));
-    final language = LanguageBloc(prefs: prefs);
+    await container.users.initializeAllUsers();
+    await container.users.loadCurrentTracker();
+    container.bindActiveTracker(
+      NotificationService.candidateTracker(
+        container.users.currentTracker,
+        container.users.isAuthenticated,
+      ),
+    );
+    final language = LanguageBloc(prefs: container.prefs);
     await language.applyCurrent();
     await language.close();
     final backend = PluginNotificationBackend();
     await backend.init((_) {});
-    await NotificationService(backend: backend, readPrefs: () => store.read().notifications)
-        .scheduleAll();
+    await NotificationService(
+      backend: backend,
+      readPrefs: () => container!.preferencesStore.read().notifications,
+    ).scheduleAll();
   } catch (e) {
     debugPrint('Airing worker: $e');
+  } finally {
+    await container?.dispose();
   }
 }
 
@@ -594,23 +607,30 @@ Future<void> runAiringWorker({Future<SharedPreferences> Function()? storage}) as
 /// account's list and its episodes, so the calendar keeps going without the app. Skipped when
 /// no widget is on the home screen. Never throws.
 Future<void> runWidgetsWorker({Future<SharedPreferences> Function()? storage}) async {
+  BackgroundContainer? container;
   try {
-    WidgetsFlutterBinding.ensureInitialized();
-    final prefs = await (storage ?? SharedPreferences.getInstance)();
-    await prefs.reload();
-    if (prefs.getBool(HomeWidgets.activeKey) != true) return;
+    container = await BackgroundContainer.open(
+      storageFactory: storage,
+      applyLanguage: false,
+    );
+    if (container.storage.getBool(HomeWidgets.activeKey) != true) return;
     await dotenv.load(fileName: 'assets/.env');
-    await UserManager.instance.initializeAllUsers();
-    await UserManager.instance.loadCurrentTracker();
-    AccountManagerSingleton().updateAccountType(
-        NotificationService.candidateTracker(
-            UserManager.instance.currentTracker, UserManager.instance.isAuthenticated));
-    final language = LanguageBloc(prefs: prefs);
+    await container.users.initializeAllUsers();
+    await container.users.loadCurrentTracker();
+    container.bindActiveTracker(
+      NotificationService.candidateTracker(
+        container.users.currentTracker,
+        container.users.isAuthenticated,
+      ),
+    );
+    final language = LanguageBloc(prefs: container.prefs);
     await language.applyCurrent();
     await language.close();
     await HomeWidgets.instance.refresh(background: true);
   } catch (e) {
     debugPrint('Widgets worker: $e');
+  } finally {
+    await container?.dispose();
   }
 }
 
@@ -622,18 +642,22 @@ Future<void> runAnilistWorker({
   Future<SharedPreferences> Function()? storage,
   AnilistBackgroundNotifier? notifier,
 }) async {
+  BackgroundContainer? container;
   try {
-    WidgetsFlutterBinding.ensureInitialized();
-    final prefs = await (storage ?? SharedPreferences.getInstance)();
-    await prefs.reload();
-    await UserManager.instance.anilist.loadFromPreferences();
-    final store = PreferencesStore(prefs);
+    container = await BackgroundContainer.open(
+      storageFactory: storage,
+      applyLanguage: false,
+    );
+    await container.users.anilist.loadFromPreferences();
     final round = notifier ??
-        AnilistBackgroundNotifier(readPrefs: () => store.read().notifications, storage: storage);
-    await round.loadSwitch(prefs);
+        AnilistBackgroundNotifier(
+          readPrefs: () => container!.preferencesStore.read().notifications,
+          storage: storage,
+        );
+    await round.loadSwitch(container.prefs);
     if (!round.wanted) return;
     if (notifier == null) {
-      final language = LanguageBloc(prefs: prefs);
+      final language = LanguageBloc(prefs: container.prefs);
       await language.applyCurrent();
       await language.close();
       await PluginNotificationBackend().init((_) {});
@@ -641,6 +665,8 @@ Future<void> runAnilistWorker({
     await round.poll();
   } catch (e) {
     debugPrint('AniList worker: $e');
+  } finally {
+    await container?.dispose();
   }
 }
 

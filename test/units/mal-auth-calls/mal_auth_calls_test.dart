@@ -11,7 +11,7 @@ import 'package:mywatchlist/data/services/api/MAL/mal_connect.dart';
 import 'package:mywatchlist/data/services/api/MAL/mal_user.dart';
 import 'package:mywatchlist/data/services/auth/mal_authresp.dart';
 import 'package:mywatchlist/data/services/auth/retry_policy.dart';
-import 'package:mywatchlist/data/services/user/accounts/provider/account_manager_singleton.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/data/services/user/user_mal_v2.dart';
 import 'package:mywatchlist/ui/features/library/widgets/edit/edit_rules.dart';
@@ -47,13 +47,13 @@ void main() {
   setUp(() {
     dotenv.testLoad(fileInput: 'MAL_CLIENT_ID=cid\nMAL_CLIENT_SECRET=sec');
     FlutterSecureStorage.setMockInitialValues({});
-    AccountManagerSingleton().updateAccountType(AccountType.myanimelist);
+    ActiveTrackerSession.current.setActive(AccountType.myanimelist);
   });
 
   tearDown(() {
     user.clientFactory = http.Client.new;
     user.retryPolicy = const RetryPolicy();
-    AccountManagerSingleton().updateAccountType(AccountType.none);
+    ActiveTrackerSession.current.setActive(AccountType.none);
   });
 
   test('expired token is refreshed, then the MAL call succeeds', () async {
@@ -156,7 +156,7 @@ void main() {
 
   test('list writes refuse a non MAL account without touching the network',
       () async {
-    AccountManagerSingleton().updateAccountType(AccountType.none);
+    ActiveTrackerSession.current.setActive(AccountType.none);
     useClient(MockClient((req) async => fail('no request expected')));
     await expectLater(MalApi().deleteAnimeFromList(1), throwsA(isA<String>()));
   });

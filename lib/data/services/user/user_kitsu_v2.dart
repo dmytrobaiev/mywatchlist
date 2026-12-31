@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/data/services/auth/kitsu_authresp.dart';
 import 'package:mywatchlist/data/services/user/base_user.dart';
-import 'package:mywatchlist/data/services/user/accounts/account_manager.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 
 /// UserKitsu v2 - Inherits from BaseUser with auto-refresh and retry logic
 class UserKitsuV2 extends BaseUser<KitsuAuthResponse> {
@@ -66,11 +67,10 @@ class UserKitsuV2 extends BaseUser<KitsuAuthResponse> {
     return authResponse!.createdTime!.add(Duration(seconds: authResponse!.expiresIn!));
   }
 
-  // Clear override to include AccountManager
   @override
   void clear() {
     super.clear();
-    AccountManager().clear();
+    ActiveTrackerSession.current.clearIf(AccountType.kitsu);
   }
 
   // Kitsu expects a JSON body on its token endpoint.

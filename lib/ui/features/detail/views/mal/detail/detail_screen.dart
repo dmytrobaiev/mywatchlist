@@ -26,7 +26,7 @@ import 'package:mywatchlist/data/services/api/Tenrai/tenrai_stack_hydrator.dart'
 import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_memory.dart';
 import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/data/services/api/MAL/mal_api.dart';
-import 'package:mywatchlist/data/services/user/accounts/provider/account_manager_singleton.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/data/services/api/mwl_api.dart';
 import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
 import 'package:mywatchlist/data/services/user/user_manager.dart';
@@ -206,7 +206,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   /// Kept details shown: asks MAL for the list entry alone, which may have changed on another
   /// device (completed from a TV app); the details are read again only when it did.
   Future<void> _checkListEntry(MalAnime kept) async {
-    if (AccountManagerSingleton().selectedAcc != AccountType.myanimelist) return;
+    if (ActiveTrackerSession.current.active != AccountType.myanimelist) return;
     try {
       final entry = await MalApi().getListEntry(_data.isManga ? 'manga' : 'anime', _id);
       if (!mounted) return;

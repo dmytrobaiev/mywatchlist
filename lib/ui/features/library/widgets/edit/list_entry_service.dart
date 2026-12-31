@@ -16,7 +16,7 @@ import 'package:mywatchlist/data/services/api/MAL/models/my_anime_list_status.da
 import 'package:mywatchlist/data/services/api/MAL/models/my_manga_list_status.dart';
 import 'package:mywatchlist/data/services/api/MAL/mal_connect.dart';
 import 'package:mywatchlist/ui/core/haptics/app_haptics.dart';
-import 'package:mywatchlist/data/services/user/accounts/provider/account_manager_singleton.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/ui/features/home/widgets/home_sections.dart';
 import 'package:mywatchlist/ui/features/library/widgets/edit/edit_rules.dart';
@@ -78,7 +78,7 @@ class MalListEntryService implements ListEntryService {
 
   @override
   bool get canEdit =>
-      AccountManagerSingleton().selectedAcc == AccountType.myanimelist;
+      ActiveTrackerSession.current.active == AccountType.myanimelist;
 
   @override
   Future<EditableContent> load(int id, {required bool isAnime}) async {
