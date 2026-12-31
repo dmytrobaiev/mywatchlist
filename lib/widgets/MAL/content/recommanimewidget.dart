@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
 import 'package:mywatchlist/widgets/MAL/home/contentlistwidget.dart';
 
 class RecommendedAnimeWidget extends StatelessWidget {
@@ -16,25 +13,22 @@ class RecommendedAnimeWidget extends StatelessWidget {
     required this.horizPadding,
   });
 
+  /// The width of the Related cards on the same page (RelationsSummaryCard), so the two
+  /// rows match; the home page's tile size no longer applies here.
+  static const double cardWidth = 122;
+
+  /// A poster's 2:3 ratio.
+  static const double cardHeight = cardWidth * 3 / 2;
+
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<HomePreferencesBloc, HomePreferencesState>(
-      builder: (context, homePreferencesState) {
-        final preferences = homePreferencesState.preferences;
-        final tileSize = getTileSizeValues(preferences.tileSize);
-        final double cardWidth = tileSize.containerHeight * (2 / 3);
-        final double cardHeight = tileSize.containerHeight;
-        return ContentListWidget(
-          category: category,
-          padding: EdgeInsets.symmetric(horizontal: horizPadding + 5.0),
-          items: recommAnime
-              .map((recommendation) => recommendation.animenode)
-              .toList(),
-          height: cardHeight,
-          tileWidth: cardWidth,
-          tileHeight: cardHeight,
-        );
-      },
+    return ContentListWidget(
+      category: category,
+      padding: EdgeInsets.symmetric(horizontal: horizPadding + 5.0),
+      items: recommAnime.map((recommendation) => recommendation.animenode).toList(),
+      height: cardHeight,
+      tileWidth: cardWidth,
+      tileHeight: cardHeight,
     );
   }
 }
