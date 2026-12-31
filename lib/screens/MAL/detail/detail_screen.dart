@@ -487,15 +487,24 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       // Sections above can still grow while their data and pictures arrive and
       // push the target down: align again (a few times at most) until it sits
       // right under the pinned bar.
-      for (var attempt = 0; attempt < 3; attempt++) {
+      // scroll_to_index stops close to the target, not on it: measure where the
+      // section really is and move by the difference.
+      for (var attempt = 0; attempt < 4; attempt++) {
         await WidgetsBinding.instance.endOfFrame;
         if (!mounted || gen != _tabScrollGen || !_scroll.hasClients) break;
-        if (_sectionIsAligned(index)) break;
-        await _scroll.scrollToIndex(
-          index,
-          preferPosition: AutoScrollPosition.begin,
-          duration: const Duration(milliseconds: 120),
-        );
+        final delta = _sectionOffset(index);
+        if (delta == null) {
+          await _scroll.scrollToIndex(
+            index,
+            preferPosition: AutoScrollPosition.begin,
+            duration: const Duration(milliseconds: 120),
+          );
+          continue;
+        }
+        final position = _scroll.position;
+        final target = (position.pixels + delta).clamp(position.minScrollExtent, position.maxScrollExtent);
+        if ((target - position.pixels).abs() < 2) break;
+        await _scroll.animateTo(target, duration: const Duration(milliseconds: 150), curve: Curves.easeOut);
       }
     } finally {
       if (mounted && gen == _tabScrollGen) {
@@ -535,10 +544,8 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _heldTab != index || !_scroll.hasClients || _scroll.isAutoScrolling) return;
-      final box = _sectionKeys[_tabTypes[index]]?.currentContext?.findRenderObject() as RenderBox?;
-      if (box == null || !box.attached || !box.hasSize) return;
-      final delta = box.localToGlobal(Offset.zero).dy - _pinnedExtent;
-      if (delta.abs() < 2) return;
+      final delta = _sectionOffset(index);
+      if (delta == null || delta.abs() < 2) return;
       final position = _scroll.position;
       final target = (position.pixels + delta).clamp(position.minScrollExtent, position.maxScrollExtent);
       _scroll.jumpTo(target);
@@ -548,15 +555,13 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     return true;
   }
 
-  /// True when the section of tab [index] starts right under the pinned bar
-  /// (or the list cannot scroll further down).
-  bool _sectionIsAligned(int index) {
+  /// How far the section of tab [index] starts below the pinned bar (negative:
+  /// above it), or null while it is not laid out.
+  double? _sectionOffset(int index) {
+    if (index >= _tabTypes.length) return null;
     final box = _sectionKeys[_tabTypes[index]]?.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.attached || !box.hasSize) return false;
-    final position = _scroll.position;
-    if (position.pixels >= position.maxScrollExtent - 2) return true;
-    final top = box.localToGlobal(Offset.zero).dy;
-    return (top - _pinnedExtent).abs() <= 24;
+    if (box == null || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero).dy - _pinnedExtent;
   }
 
   /// The page grew or shrank (a section got its data, pictures were laid
