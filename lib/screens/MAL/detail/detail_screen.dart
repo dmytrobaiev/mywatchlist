@@ -485,7 +485,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     try {
       // A section already laid out (on screen or close) is reached with one direct move;
       // scroll_to_index would jump away and come back.
-      final known = _sectionOffset(index);
+      final known = _visibleSectionOffset(index);
       if (known != null && _scroll.hasClients) {
         final position = _scroll.position;
         final target = (position.pixels + known).clamp(position.minScrollExtent, position.maxScrollExtent);
@@ -538,6 +538,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   /// the user scrolls.
   int? _heldTab;
   DateTime _heldUntil = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _holdScheduled = false;
 
   bool _onUserScroll(UserScrollNotification notification) {
     if (notification.direction != ScrollDirection.idle) _heldTab = null;
@@ -553,8 +554,20 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       _heldTab = null;
       return false;
     }
+    // One correction per frame: several size changes in the same frame measured the same
+    // old position and each moved the page again, overshooting to the bottom.
+    if (_holdScheduled) return true;
+    _holdScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _heldTab != index || !_scroll.hasClients || _scroll.isAutoScrolling) return;
+      _holdScheduled = false;
+      // While the tap's own scroll runs, it aligns the section itself.
+      if (!mounted ||
+          _heldTab != index ||
+          !_scroll.hasClients ||
+          _scroll.isAutoScrolling ||
+          _programmaticTabScroll) {
+        return;
+      }
       final delta = _sectionOffset(index);
       if (delta == null || delta.abs() < 2) return;
       final position = _scroll.position;
@@ -566,13 +579,27 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     return true;
   }
 
+  /// [_sectionOffset] of a section that is on screen right now (some of it between the
+  /// pinned bar and the bottom of the screen), else null.
+  double? _visibleSectionOffset(int index) {
+    if (index >= _tabTypes.length) return null;
+    final box = _sectionKeys[_tabTypes[index]]?.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize) return null;
+    final top = box.localToGlobal(Offset.zero).dy;
+    if (!top.isFinite) return null;
+    final screen = MediaQuery.sizeOf(context).height;
+    final onScreen = top < screen && top + box.size.height > _pinnedExtent;
+    return onScreen ? top - _pinnedExtent : null;
+  }
+
   /// How far the section of tab [index] starts below the pinned bar (negative:
   /// above it), or null while it is not laid out.
   double? _sectionOffset(int index) {
     if (index >= _tabTypes.length) return null;
     final box = _sectionKeys[_tabTypes[index]]?.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.attached || !box.hasSize) return null;
-    return box.localToGlobal(Offset.zero).dy - _pinnedExtent;
+    final offset = box.localToGlobal(Offset.zero).dy - _pinnedExtent;
+    return offset.isFinite ? offset : null;
   }
 
   /// The page grew or shrank (a section got its data, pictures were laid
