@@ -16,6 +16,7 @@ import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_stack_hydrator.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
+import 'package:mywatchlist/ui/core/text/mal_content_linkifier.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
@@ -786,9 +787,9 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
     _disposeRecognizers();
     _matches = _urlRegex.allMatches(widget.description).toList();
     for (final match in _matches) {
-      final url = match.group(0)!;
+      final split = MalContentLinkifier.splitTrailingPunctuation(match.group(0)!);
       _recognizers.add(
-        TapGestureRecognizer()..onTap = () => openLink(context, url),
+        TapGestureRecognizer()..onTap = () => openLink(context, split.url),
       );
     }
   }
@@ -810,11 +811,13 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final style = theme.textTheme.bodyMedium;
+    final displayPreview =
+        MalContentLinkifier.formatPlainTextForDisplay(widget.description);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
-          text: TextSpan(text: widget.description, style: style),
+          text: TextSpan(text: displayPreview, style: style),
           maxLines: _collapsedLines,
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
@@ -894,15 +897,22 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
           style: theme.textTheme.bodyMedium,
         ));
       }
-      final url = match.group(0)!;
+      final split = MalContentLinkifier.splitTrailingPunctuation(match.group(0)!);
+      final label = MalContentLinkifier.labelForUrl(split.url) ?? split.url;
       spans.add(TextSpan(
-        text: url,
+        text: label,
         style: theme.textTheme.bodyMedium?.copyWith(
           color: theme.colorScheme.primary,
           decoration: TextDecoration.underline,
         ),
         recognizer: _recognizers[i],
       ));
+      if (split.trailing.isNotEmpty) {
+        spans.add(TextSpan(
+          text: split.trailing,
+          style: theme.textTheme.bodyMedium,
+        ));
+      }
       lastEnd = match.end;
     }
 

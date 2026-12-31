@@ -157,6 +157,34 @@ class PlanEntryWrite {
       }
     }
 
+    bool? isRewatching;
+    if (patch.isRewatching != null || patch.clearedFields.contains(EntryField.isRewatching)) {
+      if (acceptField(EntryField.isRewatching) && patch.isRewatching != null) {
+        isRewatching = patch.isRewatching;
+        if (caps.isRewatching.isTransformed) {
+          transforms.add(CapabilityNotice(
+            field: EntryField.isRewatching,
+            kind: FieldSupportKind.transformed,
+            message: caps.isRewatching.reason ?? 'Rewatching flag transformed',
+          ));
+        }
+      }
+    }
+
+    int? priority;
+    if (patch.priority != null || patch.clearedFields.contains(EntryField.priority)) {
+      if (acceptField(EntryField.priority) && patch.priority != null) {
+        priority = patch.priority!.clamp(0, 2);
+      }
+    }
+
+    int? rewatchValue;
+    if (patch.rewatchValue != null || patch.clearedFields.contains(EntryField.rewatchValue)) {
+      if (acceptField(EntryField.rewatchValue) && patch.rewatchValue != null) {
+        rewatchValue = patch.rewatchValue!.clamp(0, 5);
+      }
+    }
+
     String? normalizeDate(EntryField field, String? raw) {
       if (raw == null) return null;
       if (caps.supportsPartialDates) return raw;
@@ -232,6 +260,9 @@ class PlanEntryWrite {
         progress: progress,
         volumes: volumes,
         rewatches: rewatches,
+        isRewatching: isRewatching,
+        priority: priority,
+        rewatchValue: rewatchValue,
         startDate: startDate,
         finishDate: finishDate,
         notes: notes,

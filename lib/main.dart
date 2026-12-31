@@ -8,9 +8,12 @@ import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:mywatchlist/data/db/legacy_prefs_migrator.dart';
+import 'package:mywatchlist/data/repositories/app_storage_repository.dart';
 import 'package:mywatchlist/data/repositories/draft_repository.dart';
 import 'package:mywatchlist/data/repositories/entry_write_queue_repository.dart';
 import 'package:mywatchlist/data/repositories/work_identity_repository.dart';
+import 'package:mywatchlist/data/services/connectivity_monitor.dart';
+import 'package:mywatchlist/data/services/rate_limit_registry.dart';
 import 'package:mywatchlist/domain/use_cases/plan_entry_write.dart';
 import 'package:mywatchlist/domain/use_cases/record_list_edit.dart';
 import 'package:mywatchlist/services/cache/navigation_memory.dart';
@@ -92,6 +95,8 @@ void main() async {
 
   // Load shared preferences
   final sharedPreferences = await SharedPreferences.getInstance();
+  final appStorageRepository = AppStorageRepository(sharedPreferences);
+  unawaited(ConnectivityMonitor.instance.start());
 
   // Open SQLite data layer (Android/iOS/macOS) and run one-time transactional migration
   // from legacy SharedPreferences blobs before hydrating user-data stores.
@@ -226,6 +231,9 @@ void main() async {
     Phoenix(
       child: MultiRepositoryProvider(
         providers: [
+          RepositoryProvider<AppStorageRepository>.value(value: appStorageRepository),
+          RepositoryProvider<RateLimitRegistry>.value(value: RateLimitRegistry.instance),
+          RepositoryProvider<ConnectivityMonitor>.value(value: ConnectivityMonitor.instance),
           RepositoryProvider<QueryCache>.value(value: QueryCache.instance),
           RepositoryProvider<PlanEntryWrite>.value(value: planEntryWrite),
           if (appDatabase != null)

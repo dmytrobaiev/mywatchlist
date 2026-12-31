@@ -5,6 +5,7 @@ import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/user_profile/sections/profile_tab.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
+import 'package:mywatchlist/ui/core/text/mal_content_linkifier.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
@@ -36,8 +37,10 @@ String formatAboutHtml(String raw) {
     r'<\s*(?:br|p|div|li|ul|ol|table|tr|td|h[1-6]|blockquote|pre|hr)\b',
     caseSensitive: false,
   ).hasMatch(html);
-  if (hasBlockHtml) return html;
-  return html.replaceAll('\r\n', '\n').replaceAll('\n', '<br>');
+  if (hasBlockHtml) return MalContentLinkifier.linkifyHtml(html);
+  return MalContentLinkifier.linkifyHtml(
+    html.replaceAll('\r\n', '\n').replaceAll('\n', '<br>'),
+  );
 }
 
 String _escapeAttr(String s) => s

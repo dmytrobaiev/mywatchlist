@@ -11,6 +11,7 @@ class QuickEditSheetControls {
   final VoidCallback dismiss;
   final VoidCallback toggleSnap;
   final ValueChanged<bool>? setSheetLocked;
+  final ValueChanged<bool>? setInputActive;
   final ValueChanged<double?>? reportSubViewHeight;
   final VoidCallback onHeaderDragStart;
   final ValueChanged<DragUpdateDetails> onHeaderDragUpdate;
@@ -25,6 +26,7 @@ class QuickEditSheetControls {
     required this.dismiss,
     required this.toggleSnap,
     this.setSheetLocked,
+    this.setInputActive,
     this.reportSubViewHeight,
     required this.onHeaderDragStart,
     required this.onHeaderDragUpdate,
@@ -82,6 +84,7 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
     dismiss: _dismiss,
     toggleSnap: _toggleSnap,
     setSheetLocked: _setSheetLocked,
+    setInputActive: _setInputActive,
     reportSubViewHeight: _reportSubViewHeight,
     onHeaderDragStart: _onHeaderDragStart,
     onHeaderDragUpdate: _onHeaderDragUpdate,
@@ -100,6 +103,7 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
   double? _lockedExtentDuringScroll;
   bool _lockedToFirstState = false;
   bool _pendingLock = false;
+  bool _inputActive = false;
   bool _wasExpandedBeforeLock = false;
   bool _wasKeyboardOpen = false;
   double _lastKeyboardInset = 0.0;
@@ -313,8 +317,22 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
     return false;
   }
 
+  void _setInputActive(bool active) {
+    if (_inputActive == active) return;
+    if (mounted) {
+      setState(() => _inputActive = active);
+    } else {
+      _inputActive = active;
+    }
+  }
+
+  bool get _gesturesLocked =>
+      _inputActive || ((_lockedToFirstState || _pendingLock) && _lastKeyboardInset > 0);
+
   void _toggleSnap() {
-    if (_lockedToFirstState || _pendingLock || !_controller.isAttached) return;
+    if (_gesturesLocked || _lockedToFirstState || _pendingLock || !_controller.isAttached) {
+      return;
+    }
     if (_effectiveMaxSize <= _initialSize + 0.03) return;
     final target = _isExpanded.value ? _initialSize : _effectiveMaxSize;
     unawaited(
@@ -499,7 +517,7 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
   }
 
   void _onHeaderDragStart() {
-    if (!_controller.isAttached) return;
+    if (_gesturesLocked || !_controller.isAttached) return;
     _updateScrollLock(false, null);
     _userDraggingHeader = true;
     _dragStartSize = _controller.size;
@@ -507,7 +525,9 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
   }
 
   void _onHeaderDragUpdate(DragUpdateDetails details) {
-    if (!_controller.isAttached || _viewportHeight <= 0) return;
+    if (_gesturesLocked || !_userDraggingHeader || !_controller.isAttached || _viewportHeight <= 0) {
+      return;
+    }
     _dragAccumulatedDy += details.delta.dy;
     final ceiling = (_lockedToFirstState || _pendingLock)
         ? _lockedFor(_viewportHeight)
@@ -519,8 +539,9 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
   }
 
   void _onHeaderDragEnd(DragEndDetails details) {
+    if (!_userDraggingHeader) return;
     _userDraggingHeader = false;
-    if (!_controller.isAttached) return;
+    if (_gesturesLocked || !_controller.isAttached) return;
     final current = _controller.size;
     final vy = details.primaryVelocity ?? 0.0;
     if (_lockedToFirstState || _pendingLock) {
@@ -616,18 +637,23 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
                   _lockedAnimatingCeiling! > lockedSize)
               ? _lockedAnimatingCeiling!.clamp(lockedSize, _maxCap)
               : lockedSize;
+          final gesturesLocked =
+              _inputActive || ((_lockedToFirstState || _pendingLock) && keyboardOpen);
           final maxSize = _lockedToFirstState
-              ? (keyboardOpen ? _maxCap : lockedMax)
+              ? lockedMax
               : (keyboardOpen ? _maxCap : _effectiveMaxSize);
-          final effectiveMinSize = (_scrollLockActive &&
-                  _lockedExtentDuringScroll != null &&
-                  !_userDraggingHeader)
-              ? _lockedExtentDuringScroll!.clamp(_minSize, maxSize)
-              : _minSize;
+          final effectiveMinSize = gesturesLocked
+              ? lockedSize.clamp(_minSize, maxSize)
+              : ((_scrollLockActive &&
+                      _lockedExtentDuringScroll != null &&
+                      !_userDraggingHeader)
+                  ? _lockedExtentDuringScroll!.clamp(_minSize, maxSize)
+                  : _minSize);
           final initialSize =
               (_lockedToFirstState ? lockedSize : _initialSize)
                   .clamp(effectiveMinSize, maxSize);
-          final snapSizes = (!_lockedToFirstState &&
+          final snapSizes = (!gesturesLocked &&
+                  !_lockedToFirstState &&
                   initialSize > effectiveMinSize + 0.02 &&
                   initialSize < maxSize - 0.02)
               ? <double>[initialSize]
@@ -703,10 +729,10 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
                       initialChildSize: initialSize,
                       minChildSize: effectiveMinSize,
                       maxChildSize: maxSize,
-                      snap: true,
+                      snap: !gesturesLocked,
                       snapSizes: snapSizes,
                       snapAnimationDuration: const Duration(milliseconds: 220),
-                      shouldCloseOnMinExtent: !_scrollLockActive,
+                      shouldCloseOnMinExtent: !_scrollLockActive && !gesturesLocked,
                     builder: (sheetContext, scrollController) {
                       final content = widget.builder(
                         sheetContext,

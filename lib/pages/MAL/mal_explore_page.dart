@@ -321,9 +321,15 @@ class _ReviewsStrip extends StatelessWidget {
       isEmpty: (list) => list.isEmpty,
       skeleton: horizontalSkeleton(height: 240, width: 290),
       builder: (context, list) => HorizontalStrip(
-        height: 260,
+        height: 264,
         count: list.length,
-        itemBuilder: (context, i) => ReviewCard(review: list[i], category: category),
+        gap: 10,
+        itemBuilder: (context, i) => ReviewCard(
+          review: list[i],
+          category: category,
+          allReviews: list,
+          index: i,
+        ),
       ),
     );
   }

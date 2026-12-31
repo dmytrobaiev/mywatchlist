@@ -217,6 +217,8 @@ Future<void> showReviewPager(
   required int initialIndex,
   required String category,
   ValueChanged<int>? onPageChanged,
+  String? Function(int index)? mediaTitleAt,
+  VoidCallback? Function(int index)? onMediaTapAt,
 }) {
   return showDraggableReadingSheet<void>(
     context: context,
@@ -228,6 +230,8 @@ Future<void> showReviewPager(
       category: category,
       controls: controls,
       onPageChanged: onPageChanged,
+      mediaTitleAt: mediaTitleAt,
+      onMediaTapAt: onMediaTapAt,
     ),
   );
 }
@@ -239,6 +243,8 @@ class _ReviewPagerSheet extends StatefulWidget {
   final String category;
   final ReadingSheetControls controls;
   final ValueChanged<int>? onPageChanged;
+  final String? Function(int index)? mediaTitleAt;
+  final VoidCallback? Function(int index)? onMediaTapAt;
 
   const _ReviewPagerSheet({
     required this.initialReviews,
@@ -247,6 +253,8 @@ class _ReviewPagerSheet extends StatefulWidget {
     required this.category,
     required this.controls,
     this.onPageChanged,
+    this.mediaTitleAt,
+    this.onMediaTapAt,
   });
 
   @override
@@ -357,6 +365,8 @@ class _ReviewPagerSheetState extends State<_ReviewPagerSheet> {
                 category: widget.category,
                 showTopBar: false,
                 scrollPhysics: widget.controls.bodyScrollPhysics,
+                mediaTitle: widget.mediaTitleAt?.call(i),
+                onMediaTap: widget.onMediaTapAt?.call(i),
               );
             },
           ),

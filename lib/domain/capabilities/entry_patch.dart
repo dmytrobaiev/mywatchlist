@@ -14,6 +14,9 @@ class EntryPatch {
   final int? progress;
   final int? volumes;
   final int? rewatches;
+  final bool? isRewatching;
+  final int? priority;
+  final int? rewatchValue;
   final String? startDate;
   final String? finishDate;
   final String? notes;
@@ -30,6 +33,9 @@ class EntryPatch {
     this.progress,
     this.volumes,
     this.rewatches,
+    this.isRewatching,
+    this.priority,
+    this.rewatchValue,
     this.startDate,
     this.finishDate,
     this.notes,
@@ -63,6 +69,9 @@ class EntryPatch {
         if (progress != null) EntryField.progress,
         if (volumes != null) EntryField.volumes,
         if (rewatches != null) EntryField.rewatches,
+        if (isRewatching != null) EntryField.isRewatching,
+        if (priority != null) EntryField.priority,
+        if (rewatchValue != null) EntryField.rewatchValue,
         if (startDate != null) EntryField.startDate,
         if (finishDate != null) EntryField.finishDate,
         if (notes != null) EntryField.notes,
@@ -100,6 +109,9 @@ class EntryPatch {
       progress: pick(EntryField.progress, progress, newer.progress),
       volumes: pick(EntryField.volumes, volumes, newer.volumes),
       rewatches: pick(EntryField.rewatches, rewatches, newer.rewatches),
+      isRewatching: pick(EntryField.isRewatching, isRewatching, newer.isRewatching),
+      priority: pick(EntryField.priority, priority, newer.priority),
+      rewatchValue: pick(EntryField.rewatchValue, rewatchValue, newer.rewatchValue),
       startDate: pick(EntryField.startDate, startDate, newer.startDate),
       finishDate: pick(EntryField.finishDate, finishDate, newer.finishDate),
       notes: pick(EntryField.notes, notes, newer.notes),
@@ -129,6 +141,9 @@ class EntryPatch {
         if (progress != null) 'progress': progress,
         if (volumes != null) 'volumes': volumes,
         if (rewatches != null) 'rewatches': rewatches,
+        if (isRewatching != null) 'isRewatching': isRewatching,
+        if (priority != null) 'priority': priority,
+        if (rewatchValue != null) 'rewatchValue': rewatchValue,
         if (startDate != null) 'startDate': startDate,
         if (finishDate != null) 'finishDate': finishDate,
         if (notes != null) 'notes': notes,
@@ -173,6 +188,9 @@ class EntryPatch {
       progress: json['progress'] is int ? json['progress'] as int : null,
       volumes: json['volumes'] is int ? json['volumes'] as int : null,
       rewatches: json['rewatches'] is int ? json['rewatches'] as int : null,
+      isRewatching: json['isRewatching'] is bool ? json['isRewatching'] as bool : null,
+      priority: json['priority'] is int ? json['priority'] as int : null,
+      rewatchValue: json['rewatchValue'] is int ? json['rewatchValue'] as int : null,
       startDate: json['startDate'] is String ? json['startDate'] as String : null,
       finishDate: json['finishDate'] is String ? json['finishDate'] as String : null,
       notes: json['notes'] is String ? json['notes'] as String : null,
@@ -191,6 +209,9 @@ class EntryPatch {
       other.progress == progress &&
       other.volumes == volumes &&
       other.rewatches == rewatches &&
+      other.isRewatching == isRewatching &&
+      other.priority == priority &&
+      other.rewatchValue == rewatchValue &&
       other.startDate == startDate &&
       other.finishDate == finishDate &&
       other.notes == notes &&
@@ -206,6 +227,9 @@ class EntryPatch {
         progress,
         volumes,
         rewatches,
+        isRewatching,
+        priority,
+        rewatchValue,
         startDate,
         finishDate,
         notes,

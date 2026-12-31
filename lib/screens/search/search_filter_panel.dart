@@ -5,6 +5,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/search/search_catalog.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart';
 import 'package:mywatchlist/screens/search/search_options.dart';
+import 'package:mywatchlist/ui/core/sheets/filter_sheet/filter_subview_host.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart'
     show
@@ -211,7 +212,10 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
   String? _draggingRangeRow;
   final TextEditingController _pickerSearch = TextEditingController();
   String _pickerQuery = '';
-  double _mainScrollOffset = 0.0;
+  ScrollController? _ownedMainScrollController;
+
+  ScrollController get _mainScrollController =>
+      widget.scrollController ?? (_ownedMainScrollController ??= ScrollController());
 
   bool get _isMedia => SearchCategory.isMedia(_category);
   bool get _isManga => _category == SearchCategory.manga;
@@ -220,27 +224,14 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
   @override
   void dispose() {
     _pickerSearch.dispose();
+    _ownedMainScrollController?.dispose();
     super.dispose();
   }
 
-  void _resetScrollTop() {
-    final sc = widget.scrollController;
-    if (sc != null && sc.hasClients) {
-      sc.jumpTo(0);
-    }
-  }
-
   void _openView(_SearchSheetView next) {
-    if (_view is _SearchMainView) {
-      final sc = widget.scrollController;
-      if (sc != null && sc.hasClients) {
-        _mainScrollOffset = sc.offset;
-      }
-    }
     _pickerSearch.clear();
     _pickerQuery = '';
     _draggingRangeRow = null;
-    _resetScrollTop();
     setState(() => _view = next);
   }
 
@@ -248,20 +239,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
     _pickerSearch.clear();
     _pickerQuery = '';
     _draggingRangeRow = null;
-    final restoreOffset = _mainScrollOffset;
     setState(() => _view = const _SearchMainView());
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _view is! _SearchMainView) return;
-      final sc = widget.scrollController;
-      if (sc != null && sc.hasClients) {
-        sc.jumpTo(
-          restoreOffset.clamp(
-            sc.position.minScrollExtent,
-            sc.position.maxScrollExtent,
-          ),
-        );
-      }
-    });
   }
 
   void _setCategory(String category) {
@@ -392,40 +370,27 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
             ),
           ),
           Expanded(
-            child: SingleChildScrollView(
-              controller: widget.scrollController,
+            child: FilterSubViewHost(
+              activeSubViewId: switch (_view) {
+                _SearchMainView() => null,
+                _SearchCategoryView() => 'category',
+                _SearchSortView() => 'sort',
+                _SearchDisplayView() => 'display',
+                _SearchGenresView() => 'genres',
+                _SearchPickerView(filterKey: final k) => 'picker:$k',
+              },
+              mainScrollController: _mainScrollController,
               physics: drag?.bodyScrollPhysics ?? const ClampingScrollPhysics(),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 240),
-                reverseDuration: const Duration(milliseconds: 240),
-                switchInCurve: const Interval(0.45, 1.0, curve: Curves.easeOut),
-                switchOutCurve: const Interval(0.6, 1.0, curve: Curves.easeIn),
-                layoutBuilder: (currentChild, previousChildren) => Stack(
-                  alignment: Alignment.topCenter,
-                  children: [
-                    ...previousChildren,
-                    if (currentChild != null) currentChild,
-                  ],
-                ),
-                child: KeyedSubtree(
-                  key: ValueKey(switch (_view) {
-                    _SearchMainView() => 'main',
-                    _SearchCategoryView() => 'category',
-                    _SearchSortView() => 'sort',
-                    _SearchDisplayView() => 'display',
-                    _SearchGenresView() => 'genres',
-                    _SearchPickerView(filterKey: final k) => 'picker:$k',
-                  }),
-                  child: switch (_view) {
-                    _SearchMainView() => _buildMainBody(context),
-                    _SearchCategoryView() => _buildCategoryBody(context),
-                    _SearchSortView() => _buildSortBody(context),
-                    _SearchDisplayView() => _buildDisplayBody(context),
-                    _SearchGenresView() => _buildGenresBody(context),
-                    final _SearchPickerView<dynamic> p => _buildPickerBody(context, p),
-                  },
-                ),
-              ),
+              onActiveScrollControllerChanged: drag?.setActiveScrollController,
+              mainChild: _buildMainBody(context),
+              subViewChild: switch (_view) {
+                _SearchMainView() => null,
+                _SearchCategoryView() => _buildCategoryBody(context),
+                _SearchSortView() => _buildSortBody(context),
+                _SearchDisplayView() => _buildDisplayBody(context),
+                _SearchGenresView() => _buildGenresBody(context),
+                final _SearchPickerView<dynamic> p => _buildPickerBody(context, p),
+              },
             ),
           ),
           GestureDetector(

@@ -3,6 +3,7 @@ import 'package:mywatchlist/screens/studios/studio_screen.dart';
 import 'package:mywatchlist/screens/MAL/character_screen.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/MAL/featured_screen.dart';
+import 'package:mywatchlist/screens/MAL/interest_stack_detail_screen.dart';
 import 'package:mywatchlist/screens/forum/club_screen.dart';
 import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
 import 'package:mywatchlist/screens/forum/forum_topics_screen.dart';
@@ -36,6 +37,8 @@ void main() {
     expect((screen('https://myanimelist.net/forum/?subboard=3') as ForumTopicsScreen).subBoardId, 3);
     expect(screen('https://myanimelist.net/clubs.php?cid=5'), isA<ClubScreen>());
     expect((screen('https://myanimelist.net/featured/55/x') as FeaturedScreen).id, 55);
+    final stack = screen('https://myanimelist.net/stacks/32405') as InterestStackDetailScreen;
+    expect(stack.stack.url, '/stacks/32405');
   });
 
   test('genre, magazine, season and search links open a search; a studio its page', () {
@@ -53,6 +56,7 @@ void main() {
     expect(screen('https://myanimelist.net/forum/'), isNull);
     expect(screen('https://myanimelist.net/profile/'), isNull);
     expect(screen('https://myanimelist.net/anime/season/2024/nope'), isNull);
+    expect(screen('https://myanimelist.net/stacks/abc'), isNull);
     expect(screen('https://example.com/anime/1'), isNull);
   });
 

@@ -8,7 +8,11 @@ import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/character_screen.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
+import 'package:mywatchlist/screens/MAL/interest_stack_detail_screen.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart' show jikanYoutubeId;
+import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart'
+    show InterestStack;
+import 'package:mywatchlist/ui/core/text/mal_content_linkifier.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/MAL/content/videowidget.dart' show showYouTubeVideo;
 import 'package:mywatchlist/widgets/common/image_preview.dart';
@@ -71,8 +75,9 @@ class BbcodeWidget extends StatelessWidget {
       case 'manga':
       case 'character':
       case 'people':
+      case 'stacks':
         final id = int.tryParse(target);
-        if (id != null) return MalLinkTarget(kind, '$id');
+        if (id != null && id > 0) return MalLinkTarget(kind, '$id');
         return null;
       default:
         return null;
@@ -148,6 +153,17 @@ class BbcodeWidget extends StatelessWidget {
             unawaited(gotoPage(
               context: context,
               newPage: CharacterScreen(id: id, category: 'person'),
+            ));
+            return true;
+          }
+        case 'stacks':
+          final id = int.tryParse(malTarget.value);
+          if (id != null) {
+            unawaited(gotoPage(
+              context: context,
+              newPage: InterestStackDetailScreen(
+                stack: InterestStack(url: '/stacks/$id'),
+              ),
             ));
             return true;
           }
@@ -387,7 +403,9 @@ class BbcodeWidget extends StatelessWidget {
     if (text.isEmpty) return '';
     final source = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
     final tokens = _bbTokenRe.allMatches(source).toList();
-    if (tokens.isEmpty) return _convertNewlines(source);
+    if (tokens.isEmpty) {
+      return MalContentLinkifier.linkifyHtml(_convertNewlines(source));
+    }
 
     final frames = <_BbFrame>[_BbFrame(tag: '', attr: '', rawOpen: '')];
     var cursor = 0;
@@ -458,7 +476,9 @@ class BbcodeWidget extends StatelessWidget {
         ..write(orphan.buf);
     }
 
-    return _convertNewlines(frames.first.buf.toString());
+    return MalContentLinkifier.linkifyHtml(
+      _convertNewlines(frames.first.buf.toString()),
+    );
   }
 
   static String _attrValue(String attr) {

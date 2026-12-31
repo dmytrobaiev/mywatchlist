@@ -47,12 +47,14 @@ class EditSwipeArea extends StatefulWidget {
     required this.onSwipe,
     required this.child,
     this.scrollController,
+    this.enabled = true,
   });
 
   final bool expanded;
   final ValueChanged<EditSwipe> onSwipe;
   final Widget child;
   final ScrollController? scrollController;
+  final bool enabled;
 
   @override
   State<EditSwipeArea> createState() => _EditSwipeAreaState();
@@ -134,6 +136,7 @@ class _EditSwipeAreaState extends State<EditSwipeArea> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       dragStartBehavior: DragStartBehavior.down,

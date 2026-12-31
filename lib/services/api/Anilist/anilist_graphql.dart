@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/data/services/rate_limit_registry.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 
 /// The AniList session is dead (signed out, or the token could not be renewed).
@@ -99,13 +100,86 @@ class AnilistRateLimiter {
 
   Duration get _interval => Duration(microseconds: 60000000 ~/ _limit);
 
-  /// Waits until one request may be sent, and takes its token.
-  Future<void> acquire() {
+  /// Estimates the relative GraphQL query complexity cost (Catalogue's
+  /// `queryCost` pattern) so heavy multi-alias batches reserve proportional
+  /// budget in [AnilistRateLimiter] instead of competing equally with small
+  /// single-field requests.
+  ///
+  /// Returns a weight in `1..maxCost` (`1` for simple single queries/mutations,
+  /// scaling smoothly with top-level aliased fields and `Page(...)` roots).
+  static int estimateQueryCost(String operation, {int maxCost = 4}) {
+    final open = operation.indexOf('{');
+    if (open < 0) return 1;
+    var depth = 0;
+    var topLevelFields = 0;
+    var pageRoots = 0;
+    var inString = false;
+    var escaped = false;
+    final buf = StringBuffer();
+
+    void flushWord() {
+      if (buf.isEmpty) return;
+      final token = buf.toString();
+      buf.clear();
+      if (depth == 1) {
+        if (token == 'Page') pageRoots++;
+      }
+    }
+
+    for (var i = open; i < operation.length; i++) {
+      final ch = operation.codeUnitAt(i);
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch == 0x5C /* \ */) {
+          escaped = true;
+        } else if (ch == 0x22 /* " */) {
+          inString = false;
+        }
+        continue;
+      }
+      if (ch == 0x22 /* " */) {
+        inString = true;
+        continue;
+      }
+      if (ch == 0x23 /* # */) {
+        // Line comment until newline.
+        while (i < operation.length && operation.codeUnitAt(i) != 0x0A) {
+          i++;
+        }
+        continue;
+      }
+      if (ch == 0x7B /* { */) {
+        flushWord();
+        depth++;
+        if (depth == 2) topLevelFields++;
+      } else if (ch == 0x7D /* } */) {
+        flushWord();
+        depth--;
+        if (depth <= 0) break;
+      } else if ((ch >= 0x41 && ch <= 0x5A) ||
+          (ch >= 0x61 && ch <= 0x7A) ||
+          (ch >= 0x30 && ch <= 0x39) ||
+          ch == 0x5F) {
+        buf.writeCharCode(ch);
+      } else {
+        flushWord();
+      }
+    }
+
+    if (topLevelFields <= 1 && pageRoots <= 1) return 1;
+    final weighted = 1 + ((topLevelFields - 1) ~/ 3) + (pageRoots > 2 ? 1 : 0);
+    return weighted.clamp(1, maxCost);
+  }
+
+  /// Waits until [cost] tokens may be spent, and takes them (clamped to [_limit]).
+  Future<void> acquire({int cost = 1}) {
+    final effectiveCost = cost < 1 ? 1 : (cost > _limit ? _limit : cost);
     // The caller is released before the next waiter's turn starts: callers resume in order.
     final ticket = Completer<void>();
     _queue = _queue.then((_) async {
       try {
-        await _take();
+        await _take(effectiveCost);
         ticket.complete();
       } catch (e, st) {
         ticket.completeError(e, st);
@@ -114,7 +188,7 @@ class AnilistRateLimiter {
     return ticket.future;
   }
 
-  Future<void> _take() async {
+  Future<void> _take(int cost) async {
     while (true) {
       final now = _clock();
       final until = _pausedUntil;
@@ -123,11 +197,12 @@ class AnilistRateLimiter {
         continue;
       }
       _refill(now);
-      if (_tokens >= 1) {
-        _tokens -= 1;
+      final needed = cost > _limit ? _limit.toDouble() : cost.toDouble();
+      if (_tokens >= needed) {
+        _tokens -= needed;
         return;
       }
-      await _sleep(_interval * (1 - _tokens));
+      await _sleep(_interval * (needed - _tokens));
     }
   }
 
@@ -158,7 +233,14 @@ class AnilistRateLimiter {
     if (remaining != null && remaining >= 0 && remaining < _tokens) {
       _tokens = remaining.toDouble();
     }
-    if (statusCode != 429) return null;
+    if (statusCode != 429) {
+      RateLimitRegistry.instance.record(
+        source: 'anilist',
+        limit: _limit,
+        remaining: _tokens.floor(),
+      );
+      return null;
+    }
 
     final retryAfter = header('retry-after');
     final reset = header('x-ratelimit-reset');
@@ -173,6 +255,13 @@ class AnilistRateLimiter {
     _tokens = 0;
     final until = now.add(pause);
     if (_pausedUntil == null || until.isAfter(_pausedUntil!)) _pausedUntil = until;
+    RateLimitRegistry.instance.record(
+      source: 'anilist',
+      limit: _limit,
+      remaining: 0,
+      pausedUntil: _pausedUntil,
+      hit429: true,
+    );
     return pause;
   }
 }
@@ -387,9 +476,10 @@ class AnilistGraphql {
   }) async {
     final body = jsonEncode({'query': operation, 'variables': variables});
     final send = write ? _mutationSender : _sender;
+    final cost = write ? 1 : AnilistRateLimiter.estimateQueryCost(operation);
     var retried = false;
     while (true) {
-      await _limiter?.acquire();
+      await _limiter?.acquire(cost: cost);
       final response = await send(body, auth: auth);
       if (response == null) throw const AnilistSessionExpired();
       final pause = _limiter?.observe(response.statusCode, response.headers);

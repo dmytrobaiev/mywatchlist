@@ -4,6 +4,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/interest_stack_detail_screen.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_stack_hydrator.dart';
+import 'package:mywatchlist/ui/core/text/mal_content_linkifier.dart';
 import 'package:mywatchlist/widgets/MAL/review/user_link.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
@@ -431,30 +432,44 @@ class InterestStackPosterFan extends StatelessWidget {
     required Border border,
   }) {
     final left = isLast ? index * stepX - 2.0 : index * stepX;
+    final isDark = scheme.brightness == Brightness.dark;
+    final layerShadow = <BoxShadow>[
+      BoxShadow(
+        color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.14),
+        blurRadius: 6,
+        offset: const Offset(-2, 2),
+      ),
+    ];
     final Widget card = imageUrl != null
         ? DecoratedBox(
-            position: DecorationPosition.foreground,
             decoration: BoxDecoration(
               borderRadius: radius,
-              border: border,
+              boxShadow: layerShadow,
             ),
-            child: ClipRRect(
-              borderRadius: radius,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  AppImage(
-                    url: imageUrl,
-                    fit: BoxFit.cover,
-                    placeholderColor: scheme.surfaceContainerHighest,
-                  ),
-                  if (index > 0)
-                    ColoredBox(
-                      color: scheme.scrim.withValues(
-                        alpha: isLast ? 0.16 : 0.06 * index,
-                      ),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: border,
+              ),
+              child: ClipRRect(
+                borderRadius: radius,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    AppImage(
+                      url: imageUrl,
+                      fit: BoxFit.cover,
+                      placeholderColor: scheme.surfaceContainerHighest,
                     ),
-                ],
+                    if (index > 0)
+                      ColoredBox(
+                        color: scheme.scrim.withValues(
+                          alpha: isLast ? 0.16 : 0.06 * index,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           )
@@ -467,6 +482,7 @@ class InterestStackPosterFan extends StatelessWidget {
               ),
               borderRadius: radius,
               border: border,
+              boxShadow: layerShadow,
             ),
             child: index == 0
                 ? Center(
@@ -512,15 +528,18 @@ class _StackCardDescriptionState extends State<_StackCardDescription> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final style = theme.textTheme.bodySmall;
+    final displayPreview =
+        MalContentLinkifier.formatPlainTextForDisplay(widget.description);
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
-          text: TextSpan(text: widget.description, style: style),
+          text: TextSpan(text: displayPreview, style: style),
           maxLines: _collapsedLines,
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
         )..layout(maxWidth: constraints.maxWidth);
         final overflows = painter.didExceedMaxLines;
+        painter.dispose();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -528,7 +547,7 @@ class _StackCardDescriptionState extends State<_StackCardDescription> {
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOutCubic,
               alignment: Alignment.topLeft,
-              child: Text(
+              child: LinkifiedUserText(
                 widget.description,
                 maxLines: _expanded ? null : _collapsedLines,
                 overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
@@ -678,10 +697,19 @@ class InterestStackPictures extends StatelessWidget {
       color: scheme.surface,
       width: 1.5,
     );
+    final isDark = scheme.brightness == Brightness.dark;
+    final layerShadow = <BoxShadow>[
+      BoxShadow(
+        color: Colors.black.withValues(alpha: isDark ? 0.26 : 0.12),
+        blurRadius: 5,
+        offset: const Offset(0, 2),
+      ),
+    ];
 
     return IgnorePointer(
       child: Stack(
         fit: StackFit.expand,
+        clipBehavior: Clip.none,
         children: [
           for (var depth = backCount; depth >= 1; depth--)
             Positioned(
@@ -691,27 +719,33 @@ class InterestStackPictures extends StatelessWidget {
               bottom: depth * stepY,
               child: showBackImages && ordered.length > depth
                   ? DecoratedBox(
-                      position: DecorationPosition.foreground,
                       decoration: BoxDecoration(
                         borderRadius: radius,
-                        border: border,
+                        boxShadow: layerShadow,
                       ),
-                      child: ClipRRect(
-                        borderRadius: radius,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            AppImage(
-                              url: ordered[depth],
-                              fit: BoxFit.cover,
-                              placeholderColor: scheme.surfaceContainerHighest,
-                            ),
-                            ColoredBox(
-                              color: scheme.scrim.withValues(
-                                alpha: depth == 1 ? 0.30 : 0.48,
+                      child: DecoratedBox(
+                        position: DecorationPosition.foreground,
+                        decoration: BoxDecoration(
+                          borderRadius: radius,
+                          border: border,
+                        ),
+                        child: ClipRRect(
+                          borderRadius: radius,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              AppImage(
+                                url: ordered[depth],
+                                fit: BoxFit.cover,
+                                placeholderColor: scheme.surfaceContainerHighest,
                               ),
-                            ),
-                          ],
+                              ColoredBox(
+                                color: scheme.scrim.withValues(
+                                  alpha: depth == 1 ? 0.30 : 0.48,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     )
@@ -721,6 +755,7 @@ class InterestStackPictures extends StatelessWidget {
                         color: tabColorFor(scheme, depth: depth),
                         borderRadius: radius,
                         border: border,
+                        boxShadow: layerShadow,
                       ),
                     ),
             ),
@@ -730,19 +765,25 @@ class InterestStackPictures extends StatelessWidget {
             top: frontTop,
             bottom: 0,
             child: DecoratedBox(
-              position: DecorationPosition.foreground,
               decoration: BoxDecoration(
                 borderRadius: radius,
-                border: border,
+                boxShadow: layerShadow,
               ),
-              child: ClipRRect(
-                borderRadius: radius,
-                child: ColoredBox(
-                  color: scheme.surfaceContainerLow,
-                  child: AppImage(
-                    url: front,
-                    fit: BoxFit.cover,
-                    placeholderColor: scheme.surfaceContainerLow,
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: border,
+                ),
+                child: ClipRRect(
+                  borderRadius: radius,
+                  child: ColoredBox(
+                    color: scheme.surfaceContainerLow,
+                    child: AppImage(
+                      url: front,
+                      fit: BoxFit.cover,
+                      placeholderColor: scheme.surfaceContainerLow,
+                    ),
                   ),
                 ),
               ),

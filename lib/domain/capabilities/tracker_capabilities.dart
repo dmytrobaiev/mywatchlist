@@ -9,6 +9,9 @@ enum EntryField {
   progress,
   volumes,
   rewatches,
+  isRewatching,
+  priority,
+  rewatchValue,
   startDate,
   finishDate,
   notes,
@@ -81,6 +84,9 @@ class TrackerCapabilities {
   final FieldCapability progress;
   final FieldCapability volumes;
   final FieldCapability rewatches;
+  final FieldCapability isRewatching;
+  final FieldCapability priority;
+  final FieldCapability rewatchValue;
   final FieldCapability startDate;
   final FieldCapability finishDate;
   final FieldCapability notes;
@@ -105,6 +111,9 @@ class TrackerCapabilities {
     required this.progress,
     required this.volumes,
     required this.rewatches,
+    required this.isRewatching,
+    required this.priority,
+    required this.rewatchValue,
     required this.startDate,
     required this.finishDate,
     required this.notes,
@@ -128,6 +137,9 @@ class TrackerCapabilities {
         EntryField.progress => progress,
         EntryField.volumes => volumes,
         EntryField.rewatches => rewatches,
+        EntryField.isRewatching => isRewatching,
+        EntryField.priority => priority,
+        EntryField.rewatchValue => rewatchValue,
         EntryField.startDate => startDate,
         EntryField.finishDate => finishDate,
         EntryField.notes => notes,
@@ -158,6 +170,9 @@ class TrackerCapabilities {
     progress: FieldCapability.native(),
     volumes: FieldCapability.native(),
     rewatches: FieldCapability.native(),
+    isRewatching: FieldCapability.native(),
+    priority: FieldCapability.native(),
+    rewatchValue: FieldCapability.native(),
     startDate: FieldCapability.native(),
     finishDate: FieldCapability.native(),
     notes: FieldCapability.native(),
@@ -180,6 +195,9 @@ class TrackerCapabilities {
     progress: FieldCapability.native(),
     volumes: FieldCapability.native(),
     rewatches: FieldCapability.native(),
+    isRewatching: FieldCapability.transformed('Rewatching maps to REPEATING status on AniList'),
+    priority: FieldCapability.unsupported('AniList does not support MAL priority levels'),
+    rewatchValue: FieldCapability.unsupported('AniList does not support rewatch value ratings'),
     startDate: FieldCapability.native(),
     finishDate: FieldCapability.native(),
     notes: FieldCapability.native(),
@@ -202,6 +220,9 @@ class TrackerCapabilities {
     progress: FieldCapability.native(),
     volumes: FieldCapability.unsupported('Kitsu tracks chapters only, not manga volumes'),
     rewatches: FieldCapability.transformed('Rewatching is tracked via reconsuming count on Kitsu'),
+    isRewatching: FieldCapability.transformed('Rewatching maps to reconsuming flag on Kitsu'),
+    priority: FieldCapability.unsupported('Kitsu does not support MAL priority levels'),
+    rewatchValue: FieldCapability.unsupported('Kitsu does not support rewatch value ratings'),
     startDate: FieldCapability.native(),
     finishDate: FieldCapability.native(),
     notes: FieldCapability.native(),
@@ -224,6 +245,9 @@ class TrackerCapabilities {
     progress: FieldCapability.unsupported('Simkl sync supports status and score only'),
     volumes: FieldCapability.unsupported('Simkl does not track manga'),
     rewatches: FieldCapability.unsupported('Simkl does not expose rewatch count writes'),
+    isRewatching: FieldCapability.unsupported('Simkl does not expose rewatching flag writes'),
+    priority: FieldCapability.unsupported('Simkl does not support priority levels'),
+    rewatchValue: FieldCapability.unsupported('Simkl does not support rewatch value ratings'),
     startDate: FieldCapability.unsupported('Simkl does not support start dates'),
     finishDate: FieldCapability.unsupported('Simkl does not support finish dates'),
     notes: FieldCapability.unsupported('Simkl does not support entry notes'),
@@ -246,6 +270,9 @@ class TrackerCapabilities {
     progress: FieldCapability.unsupported('No tracker connected'),
     volumes: FieldCapability.unsupported('No tracker connected'),
     rewatches: FieldCapability.unsupported('No tracker connected'),
+    isRewatching: FieldCapability.unsupported('No tracker connected'),
+    priority: FieldCapability.unsupported('No tracker connected'),
+    rewatchValue: FieldCapability.unsupported('No tracker connected'),
     startDate: FieldCapability.unsupported('No tracker connected'),
     finishDate: FieldCapability.unsupported('No tracker connected'),
     notes: FieldCapability.unsupported('No tracker connected'),

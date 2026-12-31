@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
+import 'package:mywatchlist/ui/core/text/mal_content_linkifier.dart';
 import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
@@ -222,6 +223,8 @@ class ReviewDetailPage extends StatelessWidget {
   final VoidCallback? onBlocked;
   final bool showTopBar;
   final ScrollPhysics? scrollPhysics;
+  final String? mediaTitle;
+  final VoidCallback? onMediaTap;
 
   const ReviewDetailPage({
     super.key,
@@ -230,6 +233,8 @@ class ReviewDetailPage extends StatelessWidget {
     this.onBlocked,
     this.showTopBar = true,
     this.scrollPhysics,
+    this.mediaTitle,
+    this.onMediaTap,
   });
 
   /// Builds the external MyAnimeList review report URL.
@@ -321,6 +326,25 @@ class ReviewDetailPage extends StatelessWidget {
                         avatarSize: 44,
                         large: true,
                       ),
+                      if (mediaTitle != null && mediaTitle!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: onMediaTap,
+                            child: Text(
+                              mediaTitle!.trim(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: scheme.primary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                       if (hasReactions || relTime.isNotEmpty) ...[
                         const SizedBox(height: 12),
                         Row(
@@ -371,16 +395,15 @@ class ReviewDetailPage extends StatelessWidget {
                                             fit: StackFit.expand,
                                             alignment: Alignment.center,
                                             children: [
-                                              Padding(
-                                                padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
-                                                child: ImageFiltered(
-                                                  imageFilter:
-                                                      ui.ImageFilter.blur(sigmaX: 7, sigmaY: 7),
-                                                  child: Text(
+                                              ImageFiltered(
+                                                imageFilter:
+                                                    ui.ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+                                                child: Text(
+                                                  MalContentLinkifier.formatPlainTextForDisplay(
                                                     bodyText,
-                                                    style: bodyStyle,
-                                                    overflow: TextOverflow.clip,
                                                   ),
+                                                  style: bodyStyle,
+                                                  overflow: TextOverflow.clip,
                                                 ),
                                               ),
                                               ColoredBox(
@@ -450,7 +473,11 @@ class ReviewDetailPage extends StatelessWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    SelectableText(bodyText, style: bodyStyle),
+                                    LinkifiedUserText(
+                                      bodyText,
+                                      style: bodyStyle,
+                                      selectable: true,
+                                    ),
                                     if (reactions.isNotEmpty) ...[
                                       const SizedBox(height: 20),
                                       Wrap(

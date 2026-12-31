@@ -15,9 +15,12 @@ import 'package:mywatchlist/screens/seasonal/season_utils.dart';
 import 'package:mywatchlist/screens/seasonal/seasonal_screen.dart';
 import 'package:mywatchlist/screens/studios/studios_screen.dart';
 import 'package:mywatchlist/screens/weekly/weekly_schedule_screen.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart' show launchWebView;
+import 'package:mywatchlist/widgets/MAL/content/show_reviews.dart' show showReviewPager;
+import 'package:mywatchlist/widgets/MAL/review/review_item.dart' show ReviewItem;
 import 'package:mywatchlist/widgets/MAL/search/headerwidget.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/custombutton.dart' show PlainButton, ShadowButton;
@@ -699,97 +702,170 @@ Future<void> reportRecommendation(
   await launchWebView(url, context: context, external: true);
 }
 
-/// A review: reviewer, score, the reviewed title and the start of the text.
+/// Maps a scraped Explore [ReviewHtml] into [AnimeReview] so Explore uses the
+/// exact same [ReviewItem] card, spoiler masking, block list, and
+/// [showReviewPager] sheet as the Details screen.
+AnimeReview reviewHtmlToAnimeReview(
+  ReviewHtml review, {
+  String category = 'anime',
+}) {
+  final avatar = review.userPicture?.best;
+  final username = review.username?.trim();
+  final parsedScore = int.tryParse(review.overallRating?.trim() ?? '');
+  final tags = review.tags;
+  var isSpoiler = false;
+  var isPreliminary = false;
+  for (final raw in tags) {
+    final lower = raw.trim().toLowerCase();
+    if (lower.startsWith('spoiler')) isSpoiler = true;
+    if (lower.startsWith('preliminary')) isPreliminary = true;
+  }
+
+  Reactions? reactions;
+  if (review.reactions.isNotEmpty) {
+    int? overall;
+    int? nice;
+    int? loveIt;
+    int? funny;
+    int? confusing;
+    int? informative;
+    int? wellWritten;
+    int? creative;
+    var sum = 0;
+    for (final entry in review.reactions.entries) {
+      final count = entry.value;
+      if (count <= 0) continue;
+      final key = entry.key.trim().toLowerCase().replaceAll(RegExp(r'[\s_-]+'), '');
+      switch (key) {
+        case 'overall':
+        case 'total':
+          overall = count;
+        case 'nice':
+          nice = count;
+          sum += count;
+        case 'loveit':
+          loveIt = count;
+          sum += count;
+        case 'funny':
+          funny = count;
+          sum += count;
+        case 'confusing':
+          confusing = count;
+          sum += count;
+        case 'informative':
+          informative = count;
+          sum += count;
+        case 'wellwritten':
+          wellWritten = count;
+          sum += count;
+        case 'creative':
+          creative = count;
+          sum += count;
+      }
+    }
+    reactions = Reactions(
+      overall: overall ?? (sum > 0 ? sum : null),
+      nice: nice,
+      loveIt: loveIt,
+      funny: funny,
+      confusing: confusing,
+      informative: informative,
+      wellWritten: wellWritten,
+      creative: creative,
+    );
+  }
+
+  final id = review.id;
+  return AnimeReview(
+    malId: id,
+    url: (id != null && id > 0) ? 'https://myanimelist.net/reviews.php?id=$id' : null,
+    type: review.relatedNode?.category ?? category,
+    user: (username != null && username.isNotEmpty) || avatar != null
+        ? User(
+            username: username,
+            url: (username != null && username.isNotEmpty)
+                ? 'https://myanimelist.net/profile/${Uri.encodeComponent(username)}'
+                : null,
+            images: avatar != null ? Images(jpg: ImageFormat(imageUrl: avatar)) : null,
+          )
+        : null,
+    date: review.timeAdded,
+    score: parsedScore,
+    review: review.reviewText,
+    tags: tags.isEmpty ? null : tags,
+    isSpoiler: isSpoiler,
+    isPreliminary: isPreliminary,
+    reactions: reactions,
+  );
+}
+
+/// Explore review card delegating to Details' [ReviewItem] and [showReviewPager]
+/// for identical visual treatment, spoiler masking, and full-review reading.
 class ReviewCard extends StatelessWidget {
   final ReviewHtml review;
   final String category;
   final double width;
+  final List<ReviewHtml>? allReviews;
+  final int index;
+  final EdgeInsetsGeometry margin;
 
-  const ReviewCard({super.key, required this.review, required this.category, this.width = 300});
+  const ReviewCard({
+    super.key,
+    required this.review,
+    required this.category,
+    this.width = 324,
+    this.allReviews,
+    this.index = 0,
+    this.margin = EdgeInsets.zero,
+  });
+
+  void _openNode(BuildContext context, ReviewHtml item) {
+    final node = item.relatedNode;
+    if (node?.id == null) return;
+    AppRoutes.openContent(
+      context,
+      id: node!.id!,
+      category: node.category ?? category,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final sourceList = (allReviews != null && allReviews!.isNotEmpty)
+        ? allReviews!
+        : <ReviewHtml>[review];
+    final safeIndex = index.clamp(0, sourceList.length - 1);
+    final converted = reviewHtmlToAnimeReview(review, category: category);
     final node = review.relatedNode;
-    final score = review.overallRating;
+
     return SizedBox(
       width: width,
-      child: Card(
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: node?.id == null
-              ? null
-              : () => AppRoutes.openContent(context, id: node!.id!, category: node.category ?? category),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    AppImage(
-                      url: review.userPicture?.best,
-                      width: 36,
-                      height: 36,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(review.username ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w700)),
-                          if (review.timeAdded != null)
-                            Text(review.timeAdded!,
-                                style: theme.textTheme.labelSmall
-                                    ?.copyWith(color: scheme.onSurfaceVariant)),
-                        ],
-                      ),
-                    ),
-                    if (score != null && score.isNotEmpty)
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: scheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.star_rounded, size: 14, color: scheme.onPrimaryContainer),
-                              const SizedBox(width: 3),
-                              Text(score,
-                                  style: TextStyle(
-                                      color: scheme.onPrimaryContainer,
-                                      fontWeight: FontWeight.w700)),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                if (node?.title != null) ...[
-                  const SizedBox(height: 10),
-                  Text(node!.title!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(color: scheme.primary)),
-                ],
-                const SizedBox(height: 6),
-                Expanded(
-                  child: Text(review.reviewText ?? '',
-                      overflow: TextOverflow.fade, style: theme.textTheme.bodySmall),
-                ),
-              ],
-            ),
-          ),
-        ),
+      child: ReviewItem(
+        review: converted,
+        category: node?.category ?? category,
+        mediaTitle: node?.title,
+        onMediaTap: node?.id == null ? null : () => _openNode(context, review),
+        margin: margin,
+        onTap: () {
+          final mapped = [
+            for (final item in sourceList)
+              reviewHtmlToAnimeReview(item, category: item.relatedNode?.category ?? category),
+          ];
+          showReviewPager(
+            context,
+            reviews: mapped,
+            initialIndex: safeIndex,
+            category: node?.category ?? category,
+            mediaTitleAt: (i) =>
+                (i >= 0 && i < sourceList.length) ? sourceList[i].relatedNode?.title : null,
+            onMediaTapAt: (i) {
+              if (i < 0 || i >= sourceList.length) return null;
+              final target = sourceList[i];
+              if (target.relatedNode?.id == null) return null;
+              return () => _openNode(context, target);
+            },
+          );
+        },
       ),
     );
   }

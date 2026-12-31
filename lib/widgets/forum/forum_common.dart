@@ -5,6 +5,7 @@ import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart
 import 'package:mywatchlist/widgets/common/framed_avatar.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/ui/core/text/mal_content_linkifier.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
@@ -429,7 +430,7 @@ class MalHtmlBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final maxImageWidth = (MediaQuery.sizeOf(context).width - 48).clamp(160.0, 720.0);
     return HtmlWidget(
-      clampFontSizes(html),
+      MalContentLinkifier.linkifyHtml(clampFontSizes(html)),
       textStyle: style ?? Theme.of(context).textTheme.bodyMedium,
       onTapUrl: (url) {
         unawaited(openLink(context, url));

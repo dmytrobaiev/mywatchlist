@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/ui/core/sheets/filter_sheet/filter_subview_host.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/select/searchable_select.dart' show foldForSearch;
 import 'package:mywatchlist/widgets/common/select/select_option.dart';
@@ -585,12 +586,14 @@ class FilterSheetDragControls {
   final ValueChanged<DragUpdateDetails> onDragUpdate;
   final ValueChanged<DragEndDetails> onDragEnd;
   final ScrollPhysics? bodyScrollPhysics;
+  final ValueChanged<ScrollController>? setActiveScrollController;
 
   const FilterSheetDragControls({
     required this.onDragStart,
     required this.onDragUpdate,
     required this.onDragEnd,
     this.bodyScrollPhysics,
+    this.setActiveScrollController,
   });
 }
 
@@ -637,6 +640,7 @@ Future<ListViewSettings?> showListSortFilterSheet(
       onHeaderDragStart: dragControls.onDragStart,
       onHeaderDragUpdate: dragControls.onDragUpdate,
       onHeaderDragEnd: dragControls.onDragEnd,
+      onActiveScrollControllerChanged: dragControls.setActiveScrollController,
     ),
   );
 }
@@ -661,6 +665,7 @@ class _DraggableFilterSheetHostState extends State<_DraggableFilterSheetHost>
   static const double _dismissVelocity = 950.0;
 
   final ScrollController _scrollController = ScrollController();
+  ScrollController? _activeScrollController;
   final ValueNotifier<double> _dragOffset = ValueNotifier<double>(0.0);
   late final AnimationController _settleController = AnimationController(
     vsync: this,
@@ -672,6 +677,7 @@ class _DraggableFilterSheetHostState extends State<_DraggableFilterSheetHost>
     onDragStart: _onHeaderDragStart,
     onDragUpdate: _onHeaderDragUpdate,
     onDragEnd: _onHeaderDragEnd,
+    setActiveScrollController: (c) => _activeScrollController = c,
     bodyScrollPhysics: _FilterSheetScrollPhysics(
       getDragOffset: () => _dragOffset.value,
       canPullSheet: () => _dragStartedAtTop && !_headerDragging,
@@ -758,8 +764,8 @@ class _DraggableFilterSheetHostState extends State<_DraggableFilterSheetHost>
     _activePointer = event.pointer;
     _velocityTracker = VelocityTracker.withKind(event.kind);
     _velocityTracker!.addPosition(event.timeStamp, event.position);
-    final atTop =
-        !_scrollController.hasClients || _scrollController.offset <= 0.5;
+    final active = _activeScrollController ?? _scrollController;
+    final atTop = !active.hasClients || active.offset <= 0.5;
     _dragStartedAtTop = !_scrolling && atTop;
   }
 
@@ -980,6 +986,7 @@ class ListSortFilterSheet extends StatefulWidget {
   final VoidCallback? onHeaderDragStart;
   final ValueChanged<DragUpdateDetails>? onHeaderDragUpdate;
   final ValueChanged<DragEndDetails>? onHeaderDragEnd;
+  final ValueChanged<ScrollController>? onActiveScrollControllerChanged;
 
   const ListSortFilterSheet({
     super.key,
@@ -991,6 +998,7 @@ class ListSortFilterSheet extends StatefulWidget {
     this.onHeaderDragStart,
     this.onHeaderDragUpdate,
     this.onHeaderDragEnd,
+    this.onActiveScrollControllerChanged,
   });
 
   @override
@@ -1007,7 +1015,10 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
   String? _draggingRangeFacet;
   final TextEditingController _facetSearch = TextEditingController();
   String _facetQuery = '';
-  double _mainScrollOffset = 0.0;
+  ScrollController? _ownedMainScrollController;
+
+  ScrollController get _mainScrollController =>
+      widget.scrollController ?? (_ownedMainScrollController ??= ScrollController());
 
   bool get _hasDisplay => widget.options.displayTypes.isNotEmpty;
 
@@ -1028,6 +1039,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
   @override
   void dispose() {
     _facetSearch.dispose();
+    _ownedMainScrollController?.dispose();
     super.dispose();
   }
 
@@ -1068,24 +1080,10 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
     ));
   }
 
-  void _resetScrollTop() {
-    final sc = widget.scrollController;
-    if (sc != null && sc.hasClients) {
-      sc.jumpTo(0);
-    }
-  }
-
   void _openView(_SheetView next) {
-    if (_view is _MainView) {
-      final sc = widget.scrollController;
-      if (sc != null && sc.hasClients) {
-        _mainScrollOffset = sc.offset;
-      }
-    }
     _facetSearch.clear();
     _facetQuery = '';
     _draggingRangeFacet = null;
-    _resetScrollTop();
     setState(() => _view = next);
   }
 
@@ -1093,20 +1091,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
     _facetSearch.clear();
     _facetQuery = '';
     _draggingRangeFacet = null;
-    final restoreOffset = _mainScrollOffset;
     setState(() => _view = const _MainView());
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _view is! _MainView) return;
-      final sc = widget.scrollController;
-      if (sc != null && sc.hasClients) {
-        sc.jumpTo(
-          restoreOffset.clamp(
-            sc.position.minScrollExtent,
-            sc.position.maxScrollExtent,
-          ),
-        );
-      }
-    });
   }
 
   String _subTypeLabel(DisplaySubType t) => switch (t) {
@@ -1211,36 +1196,23 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
             ),
           ),
           Expanded(
-            child: SingleChildScrollView(
-              controller: widget.scrollController,
+            child: FilterSubViewHost(
+              activeSubViewId: switch (_view) {
+                _MainView() => null,
+                _SortView() => 'sort',
+                _DisplayView() => 'display',
+                _FacetView(facet: final f) => 'facet:${f.key}',
+              },
+              mainScrollController: _mainScrollController,
               physics: widget.bodyScrollPhysics ?? const ClampingScrollPhysics(),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 240),
-                reverseDuration: const Duration(milliseconds: 240),
-                switchInCurve: const Interval(0.45, 1.0, curve: Curves.easeOut),
-                switchOutCurve: const Interval(0.6, 1.0, curve: Curves.easeIn),
-                layoutBuilder: (currentChild, previousChildren) => Stack(
-                  alignment: Alignment.topCenter,
-                  children: [
-                    ...previousChildren,
-                    if (currentChild != null) currentChild,
-                  ],
-                ),
-                child: KeyedSubtree(
-                  key: ValueKey(switch (_view) {
-                    _MainView() => 'main',
-                    _SortView() => 'sort',
-                    _DisplayView() => 'display',
-                    _FacetView(facet: final f) => 'facet:${f.key}',
-                  }),
-                  child: switch (_view) {
-                    _MainView() => _buildMainBody(context),
-                    _SortView() => _buildSortBody(context),
-                    _DisplayView() => _buildDisplayBody(context),
-                    _FacetView(facet: final f) => _buildFacetBody(context, f),
-                  },
-                ),
-              ),
+              onActiveScrollControllerChanged: widget.onActiveScrollControllerChanged,
+              mainChild: _buildMainBody(context),
+              subViewChild: switch (_view) {
+                _MainView() => null,
+                _SortView() => _buildSortBody(context),
+                _DisplayView() => _buildDisplayBody(context),
+                _FacetView(facet: final f) => _buildFacetBody(context, f),
+              },
             ),
           ),
           GestureDetector(

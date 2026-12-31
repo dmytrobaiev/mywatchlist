@@ -8,6 +8,7 @@ import 'package:mywatchlist/main.dart' show appNavigatorKey;
 import 'package:mywatchlist/screens/MAL/character_screen.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/MAL/featured_screen.dart';
+import 'package:mywatchlist/screens/MAL/interest_stack_detail_screen.dart';
 import 'package:mywatchlist/screens/forum/club_screen.dart';
 import 'package:mywatchlist/screens/forum/forum_posts_screen.dart';
 import 'package:mywatchlist/screens/forum/forum_topics_screen.dart';
@@ -16,6 +17,8 @@ import 'package:mywatchlist/screens/search/search_filters.dart';
 import 'package:mywatchlist/screens/user_profile/user_profile_screen.dart';
 import 'package:mywatchlist/services/api/MAL/models/club/club_html.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_topics_data.dart';
+import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart'
+    show InterestStack;
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 
@@ -114,6 +117,7 @@ abstract final class DeepLinks {
   /// | `/forum/?topicid=` / `?board=` / `?subboard=` | topic posts / board / sub-board |
   /// | `/clubs.php?cid=` | club |
   /// | `/featured/<id>`, `/news/<id>` | article |
+  /// | `/stacks/<id>` | interest stack |
   /// | `/anime/genre/<id>`, `/manga/genre/<id>`, `/anime/producer/<id>`, `/manga/magazine/<id>`, `/anime/season/<year>/<season>`, `/anime.php?q=`, `/manga.php?q=` | search entry points |
   static Widget? screenForLink(MalLink link) {
     final seg = link.segments;
@@ -143,6 +147,12 @@ abstract final class DeepLinks {
         final id = link.id;
         if (id == null || id <= 0) return null;
         return FeaturedScreen(id: id, category: link.kind);
+      case 'stacks':
+        final id = link.id;
+        if (id == null || id <= 0) return null;
+        return InterestStackDetailScreen(
+          stack: InterestStack(url: '/stacks/$id'),
+        );
       case 'anime.php':
       case 'manga.php':
         final query = link.query['q']?.trim() ?? '';

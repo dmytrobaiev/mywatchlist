@@ -45,12 +45,12 @@ void main() {
     final links = _FakeAppLinks(null);
     await DeepLinks.start(appLinks: links);
 
-    links.controller.add(Uri.parse('https://myanimelist.net/stacks/1'));
+    links.controller.add(Uri.parse('https://myanimelist.net/stacks'));
     await tester.pump();
     links.controller.add(Uri.parse('https://myanimelist.net/forum/'));
     await tester.pump();
 
-    expect(opened, [Uri.parse('https://myanimelist.net/stacks/1'), Uri.parse('https://myanimelist.net/forum/')]);
+    expect(opened, [Uri.parse('https://myanimelist.net/stacks'), Uri.parse('https://myanimelist.net/forum/')]);
     await links.controller.close();
   });
 

@@ -1,4 +1,5 @@
 import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/domain/capabilities/entry_patch.dart';
 import 'package:mywatchlist/widgets/user/sync/mal_side.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
 import 'package:mywatchlist/widgets/user/sync/tracker_clients.dart';
@@ -10,6 +11,8 @@ class FakeMal implements MalEntrySide {
   @override
   bool connected;
   final writes = <SyncEntry>[];
+  final patchWrites = <EntryPatch>[];
+  int deletes = 0;
   void Function()? onRead;
 
   @override
@@ -23,6 +26,21 @@ class FakeMal implements MalEntrySide {
       {required bool isAnime}) async {
     writes.add(e);
     return entry = e;
+  }
+
+  @override
+  Future<SyncEntry> writePatch(int malId, EntryPatch patch,
+      {required bool isAnime}) async {
+    patchWrites.add(patch);
+    final e = patch.toSyncEntry();
+    writes.add(e);
+    return entry = e;
+  }
+
+  @override
+  Future<void> delete(int malId, {required bool isAnime}) async {
+    deletes++;
+    entry = null;
   }
 }
 

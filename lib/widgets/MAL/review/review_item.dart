@@ -268,17 +268,20 @@ class ReviewUserLockup extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: linkable ? () => openMalUser(context, username) : null,
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontSize: large ? 15 : 14,
-                          fontWeight: FontWeight.w600,
-                          height: 1.2,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: linkable ? () => openMalUser(context, username) : null,
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontSize: large ? 15 : 14,
+                            fontWeight: FontWeight.w600,
+                            height: 1.2,
+                          ),
                         ),
                       ),
                     ),
@@ -461,12 +464,18 @@ class ReviewItem extends StatelessWidget {
   final AnimeReview review;
   final VoidCallback onTap;
   final String category;
+  final String? mediaTitle;
+  final VoidCallback? onMediaTap;
+  final EdgeInsetsGeometry? margin;
 
   const ReviewItem({
     super.key,
     required this.review,
     required this.onTap,
     this.category = 'anime',
+    this.mediaTitle,
+    this.onMediaTap,
+    this.margin,
   });
 
   @override
@@ -482,9 +491,12 @@ class ReviewItem extends StatelessWidget {
         final username = review.user?.username?.trim();
         final isBlocked = BlockedReviewers.instance.isBlocked(username);
 
+        final cardMargin =
+            margin ?? const EdgeInsetsDirectional.only(end: 10, bottom: 4, top: 4);
+
         if (isBlocked) {
           return Card(
-            margin: const EdgeInsetsDirectional.only(end: 10, bottom: 4, top: 4),
+            margin: cardMargin,
             elevation: 0,
             color: scheme.surfaceContainerLow,
             clipBehavior: Clip.antiAlias,
@@ -538,8 +550,11 @@ class ReviewItem extends StatelessWidget {
         final lineHeight = (bodyStyle?.fontSize ?? 13.5) * (bodyStyle?.height ?? 1.45);
         final previewText = normalizeReviewPreviewText(review.review);
 
+        final titleLabel = mediaTitle?.trim();
+        final hasMediaTitle = titleLabel != null && titleLabel.isNotEmpty;
+
         return Card(
-          margin: const EdgeInsetsDirectional.only(end: 10, bottom: 4, top: 4),
+          margin: cardMargin,
           elevation: 0,
           color: scheme.surfaceContainerLow,
           clipBehavior: Clip.antiAlias,
@@ -552,7 +567,28 @@ class ReviewItem extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ReviewUserLockup(review: review, category: category),
-                  const SizedBox(height: 11),
+                  if (hasMediaTitle) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: onMediaTap,
+                        child: Text(
+                          titleLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w500,
+                            height: 1.2,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                  ] else
+                    const SizedBox(height: 11),
                   Expanded(
                     child: hideSpoiler
                         ? GestureDetector(

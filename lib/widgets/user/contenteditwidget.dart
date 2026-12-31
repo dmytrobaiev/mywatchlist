@@ -232,11 +232,23 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     return !diffEntries(_entry, _draft!, isAnime: _isAnime).isEmpty;
   }
 
+  bool get _isNoteSubView =>
+      _subView == _EditSubView.note || _subView == _EditSubView.privateNote;
+
+  bool get _isNoteInputActive => _isNoteSubView || _noteFocusNode.hasFocus;
+
+  void _syncInputActive() {
+    final active = _isNoteInputActive;
+    widget.sheetControls?.setInputActive?.call(active);
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     _extrasKey = EditExtras.keyOf(widget.id, widget.category);
     _extras.addListener(_onExtras);
+    _noteFocusNode.addListener(_syncInputActive);
     _load();
   }
 
@@ -284,6 +296,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           .write(widget.id, _isAnime ? 'anime' : 'manga', _noteController.text));
     }
     _extras.removeListener(_onExtras);
+    _noteFocusNode.removeListener(_syncInputActive);
     if (_claimed) _extras.release(_extrasKey);
     _progressController.dispose();
     _volumesController.dispose();
@@ -623,6 +636,9 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       if (!_isDraggableSheet) _advanced = false;
     });
     widget.sheetControls?.setSheetLocked?.call(true);
+    widget.sheetControls?.setInputActive?.call(
+      view == _EditSubView.note || view == _EditSubView.privateNote,
+    );
   }
 
   void _openNote() {
@@ -664,6 +680,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       if (!_isDraggableSheet) _advanced = _wasAdvancedBeforeSubView;
     });
     widget.sheetControls?.reportSubViewHeight?.call(null);
+    widget.sheetControls?.setInputActive?.call(false);
     widget.sheetControls?.setSheetLocked?.call(false);
   }
 
@@ -1080,6 +1097,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     return EditSwipeArea(
       key: const ValueKey('edit-form'),
       expanded: _advanced,
+      enabled: !_isNoteInputActive,
       scrollController: _bodyScrollController,
       onSwipe: _onSwipe,
       child: _editorColumn(content, draft),
@@ -1087,6 +1105,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   }
 
   void _onSwipe(EditSwipe swipe) {
+    if (_isNoteInputActive) return;
     final inSubView = _subView != _EditSubView.main;
     switch (swipe) {
       case EditSwipe.expand:
@@ -1441,10 +1460,13 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
             },
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
-              onVerticalDragStart:
-                  controls == null ? null : (_) => controls.onHeaderDragStart(),
-              onVerticalDragUpdate: controls?.onHeaderDragUpdate,
-              onVerticalDragEnd: controls?.onHeaderDragEnd,
+              onVerticalDragStart: (controls == null || _isNoteInputActive)
+                  ? null
+                  : (_) => controls.onHeaderDragStart(),
+              onVerticalDragUpdate:
+                  _isNoteInputActive ? null : controls?.onHeaderDragUpdate,
+              onVerticalDragEnd:
+                  _isNoteInputActive ? null : controls?.onHeaderDragEnd,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,

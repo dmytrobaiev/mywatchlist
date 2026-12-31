@@ -185,7 +185,7 @@ class TrackerSyncWriteExecutor implements EntryWriteExecutor {
       if (!_service.mal.connected) {
         throw const SyncAuthRequired(AccountType.myanimelist);
       }
-      await _service.mal.write(id, entry, isAnime: kind.isAnime);
+      await _service.mal.writePatch(id, patch, isAnime: kind.isAnime);
       return;
     }
     await _service.saveTracker(
@@ -205,8 +205,13 @@ class TrackerSyncWriteExecutor implements EntryWriteExecutor {
     int? malId,
   }) async {
     if (provider == AccountType.myanimelist) {
-      // MAL delete goes through existing MAL delete path; unsupported via MalEntrySide.
-      throw const SyncUnsupported(AccountType.myanimelist);
+      final id = int.tryParse(externalId);
+      if (id == null) throw const SyncUnsupported(AccountType.myanimelist);
+      if (!_service.mal.connected) {
+        throw const SyncAuthRequired(AccountType.myanimelist);
+      }
+      await _service.mal.delete(id, isAnime: kind.isAnime);
+      return;
     }
     await _service.deleteTracker(
       provider,
@@ -229,6 +234,22 @@ class TrackerSyncWriteExecutor implements EntryWriteExecutor {
     if (client == null || !client.supports(isAnime: kind.isAnime)) return null;
     return client.findByMalId(malId, isAnime: kind.isAnime);
   }
+}
+
+/// Structured outcome emitted after a provider finishes a drain pass, allowing
+/// UI overlays (`SyncToast`) to show non-intrusive sync confirmations or warnings.
+@immutable
+class DrainEvent {
+  final AccountType provider;
+  final DrainSummary summary;
+
+  const DrainEvent({required this.provider, required this.summary});
+
+  bool get hadWork =>
+      summary.succeeded > 0 ||
+      summary.paused > 0 ||
+      summary.failed > 0 ||
+      summary.deferred > 0;
 }
 
 /// Summary of one [EntryWriteQueueRepository.drainProvider] pass.
@@ -289,6 +310,8 @@ class EntryWriteQueueRepository {
   final List<Duration> backoffSteps;
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
+  final StreamController<DrainEvent> _drainEvents =
+      StreamController<DrainEvent>.broadcast();
   final Set<AccountType> _draining = <AccountType>{};
 
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
@@ -297,6 +320,9 @@ class EntryWriteQueueRepository {
 
   /// Emits whenever queued rows, drain states, or mirror rules change.
   Stream<void> get changes => _changes.stream;
+
+  /// Emits once at the end of a [drainProvider] pass that performed work.
+  Stream<DrainEvent> get drainEvents => _drainEvents.stream;
 
   /// True while any provider is actively draining.
   bool get isDraining => _draining.isNotEmpty;
@@ -782,13 +808,18 @@ class EntryWriteQueueRepository {
       _emitChange();
     }
 
-    return DrainSummary(
+    final summary = DrainSummary(
       succeeded: succeeded,
       droppedUnmapped: droppedUnmapped,
       deferred: deferred,
       paused: paused,
       failed: failed,
     );
+    final event = DrainEvent(provider: provider, summary: summary);
+    if (event.hadWork && !_drainEvents.isClosed) {
+      _drainEvents.add(event);
+    }
+    return summary;
   }
 
   /// Deletes the row only if no newer coalesced edit arrived while in flight.
@@ -885,6 +916,7 @@ class EntryWriteQueueRepository {
     }
     _authListenable = null;
     _authListener = null;
+    await _drainEvents.close();
     await _changes.close();
   }
 }
