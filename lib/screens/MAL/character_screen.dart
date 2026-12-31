@@ -28,8 +28,10 @@ import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
 import 'package:mywatchlist/widgets/common/smooth_collapse.dart';
+import 'package:mywatchlist/widgets/common/social_links.dart';
 import 'package:mywatchlist/widgets/common/translator.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // =============================================================================
 // Data (plain objects built in a background isolate)
@@ -477,6 +479,31 @@ class _CharacterScreenState extends State<CharacterScreen> {
 
   /// About (0) or Details (1): the quick look and the full lists, one at a time.
   int _tab = 0;
+
+  /// Voice acting roles as a grid of pictures (true) or as the detailed list.
+  bool _voiceGrid = _savedVoiceGrid;
+  static bool _savedVoiceGrid = false;
+  static const String _voiceGridKey = 'character_voice_roles_grid';
+
+  Future<void> _loadVoiceView() async {
+    final prefs = await SharedPreferences.getInstance();
+    final grid = prefs.getBool(_voiceGridKey) ?? false;
+    _savedVoiceGrid = grid;
+    if (mounted && grid != _voiceGrid) setState(() => _voiceGrid = grid);
+  }
+
+  Future<void> _setVoiceGrid(bool grid) async {
+    setState(() => _voiceGrid = grid);
+    _savedVoiceGrid = grid;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_voiceGridKey, grid);
+  }
+
+  Widget _voiceViewButton() => IconButton(
+        tooltip: _voiceGrid ? S.current.Prefs_Display_List : S.current.Prefs_Display_Grid,
+        icon: Icon(_voiceGrid ? Icons.view_agenda_outlined : Icons.grid_view_rounded),
+        onPressed: () => _setVoiceGrid(!_voiceGrid),
+      );
   _VoiceSort _sort = _VoiceSort.recent;
   List<_Entry> _voices = const [];
   final ValueNotifier<List<String>> _pictures = ValueNotifier(const []);
@@ -498,6 +525,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
     super.initState();
     _scroll.addListener(_onScroll);
     _load();
+    unawaited(_loadVoiceView());
   }
 
   @override
@@ -843,24 +871,11 @@ class _CharacterScreenState extends State<CharacterScreen> {
           heroPrefix: 'person-${widget.id}',
         ),
       ),
-      if (website != null && website.isNotEmpty)
+      // The website and every link of the biography, as icon buttons.
+      if (findSocialLinks(profile.about, extra: [if (website != null) website]) case final links when links.isNotEmpty)
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          sliver: SliverToBoxAdapter(
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: ActionChip(
-                avatar: const Icon(Icons.language_rounded, size: 18),
-                label: Text(
-                  Uri.tryParse(website)?.host.replaceFirst('www.', '') ??
-                      website,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onPressed: () => openLink(context, website),
-              ),
-            ),
-          ),
+          sliver: SliverToBoxAdapter(child: SocialLinksRow(links: links)),
         ),
       if (profile.about.isNotEmpty)
         SliverPadding(
@@ -881,10 +896,33 @@ class _CharacterScreenState extends State<CharacterScreen> {
           child: _SectionHeader(
             title: _sectionTitle(section.id),
             count: entries.length,
-            trailing: _sortButton(),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [_voiceViewButton(), _sortButton()],
+            ),
             progress: _sortProgress,
           ),
         ));
+        if (_voiceGrid) {
+          // Possibly hundreds of roles: a lazy grid of pictures, as before.
+          slivers.add(SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            sliver: SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 120,
+                mainAxisExtent: 148,
+              ),
+              itemCount: entries.length,
+              itemBuilder: (_, i) => _EntryCard(
+                key: ValueKey('voice-grid-${entries[i].id}'),
+                entry: entries[i],
+                category: section.category,
+                favorites: _sort == _VoiceSort.favorites ? _favoritesCache[entries[i].id] : null,
+              ),
+            ),
+          ));
+          continue;
+        }
         slivers.add(SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           sliver: SliverList.separated(
@@ -943,23 +981,11 @@ class _CharacterScreenState extends State<CharacterScreen> {
         .replaceAll(RegExp(r'\[Spoiler\]', caseSensitive: false), '<<<S>>>')
         .replaceAll(RegExp(r'\[/Spoiler\]', caseSensitive: false), '<<<E>>>');
     return [
-      if (website != null && website.isNotEmpty)
+      // The website and every link of the biography, as icon buttons.
+      if (findSocialLinks(profile.about, extra: [if (website != null) website]) case final links when links.isNotEmpty)
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          sliver: SliverToBoxAdapter(
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: ActionChip(
-                avatar: const Icon(Icons.language_rounded, size: 18),
-                label: Text(
-                  Uri.tryParse(website)?.host.replaceFirst('www.', '') ?? website,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onPressed: () => openLink(context, website),
-              ),
-            ),
-          ),
+          sliver: SliverToBoxAdapter(child: SocialLinksRow(links: links)),
         ),
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
