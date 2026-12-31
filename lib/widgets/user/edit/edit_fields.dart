@@ -301,7 +301,8 @@ class _StatusCircleButton extends StatelessWidget {
                     : Icon(
                         statusEditIcon(value),
                         size: 24,
-                        color: selected ? color : inactiveFg,
+                        // Each status keeps its colour; the selected one also gets the ring.
+                        color: disabled && !selected ? color.withValues(alpha: 0.5) : color,
                       ),
               ),
             ),
