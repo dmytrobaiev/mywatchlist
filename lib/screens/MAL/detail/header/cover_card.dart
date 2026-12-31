@@ -94,13 +94,11 @@ class _MoreInfoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
     return Tooltip(
       message: S.current.Dh_More_Info,
       child: Material(
-        color: onPressed == null
-            ? tokens.imageScrim.withValues(alpha: 0.4)
-            : tokens.imageScrim,
+        color: scheme.surface.withValues(alpha: onPressed == null ? .5 : .9),
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
@@ -109,11 +107,8 @@ class _MoreInfoButton extends StatelessWidget {
             width: 40,
             height: 40,
             child: Icon(
-              Icons.info_outline,
-              size: 22,
-              color: onPressed == null
-                  ? tokens.onImageScrim.withValues(alpha: .4)
-                  : tokens.onImageScrim,
+              Icons.info,
+              color: onPressed == null ? scheme.onSurface.withValues(alpha: .4) : scheme.onSurface,
             ),
           ),
         ),
