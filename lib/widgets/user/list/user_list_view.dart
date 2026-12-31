@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mywatchlist/widgets/user/sync/sync_queue_drawer.dart';
 import 'package:mywatchlist/cache/dub_info.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/home_screen.dart' show ShellBackInterceptorScope;
@@ -846,6 +847,9 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   }
 
   List<Widget> _headerActions(ThemeData theme) => [
+        // "3 pending" while edits wait to reach the tracker (offline, rate limit);
+        // nothing when the queue is empty.
+        const SyncQueuePill(),
         if (_canSelect) _selectTitlesButton(theme),
       ];
 
