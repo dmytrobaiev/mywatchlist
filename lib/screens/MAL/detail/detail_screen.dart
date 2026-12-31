@@ -275,16 +275,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     if (!mounted || html == null) return;
 
     if (supplement != null) {
-      // Overlay MAL HTML links (with official icons & categories) and any
-      // missing fields onto the Tenrai supplement.
-      final merged = Map<String, dynamic>.from(_data.html ?? supplement);
-      for (final key in const ['streamingPlatforms', 'availableAt', 'resources']) {
-        final list = html[key];
-        if (list is List && list.isNotEmpty) {
-          merged[key] = list;
-        }
-      }
-      _data = _data.copyWith(html: merged);
+      _data = _data.copyWith(html: mergeDetailHtml(_data.html ?? supplement, html));
       _refreshSections();
       return;
     }
@@ -682,4 +673,25 @@ class DetailCollapsedTitle extends StatelessWidget {
       child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
   }
+}
+
+/// Lays MAL's scraped page over Tenrai's detail supplement: the links (official
+/// icons and categories) always come from MAL, and every other list keeps the
+/// side that has more (Tenrai's longer staff, MAL's characters or adaptations
+/// when Tenrai's request came back empty). Fields only MAL has are added.
+@visibleForTesting
+Map<String, dynamic> mergeDetailHtml(Map<String, dynamic> supplement, Map<String, dynamic> html) {
+  const malLinks = {'streamingPlatforms', 'availableAt', 'resources'};
+  final merged = Map<String, dynamic>.from(supplement);
+  html.forEach((key, value) {
+    if (key == 'interestStacks') return;
+    final mine = merged[key];
+    if (value is List) {
+      if (value.isEmpty) return;
+      if (malLinks.contains(key) || mine is! List || value.length > mine.length) merged[key] = value;
+    } else if (value != null && (mine == null || (mine is String && mine.isEmpty))) {
+      merged[key] = value;
+    }
+  });
+  return merged;
 }
