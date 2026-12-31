@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mywatchlist/widgets/graph/anime_graph_screen.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
 import 'package:mywatchlist/services/api/relations/mal_relations_service.dart';
@@ -660,6 +661,22 @@ class _RelationsTimelineScreenState extends State<RelationsTimelineScreen> {
                     ),
                     title: _CollapsedSliverTitle(title: pinnedTitle),
                     actions: [
+                      // The same titles as a relation graph (the view before Watch order).
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: _CircleActionButton(
+                          icon: Icons.account_tree_outlined,
+                          tooltip: s.Rg_Graph,
+                          onPressed: () => AppRoutes.push<void>(
+                            context,
+                            AnimeGraphScreen(
+                              id: widget.id,
+                              title: widget.title,
+                              category: activeTimeline?.category ?? widget.category,
+                            ),
+                          ),
+                        ),
+                      ),
                       if (canToggleDetours)
                         Padding(
                           padding: const EdgeInsetsDirectional.only(end: 8),

@@ -1038,6 +1038,33 @@ class MwlApi {
   // Rust API endpoints
   // ---------------------------------------------------------------------------
 
+  /// Relation graph of an anime from the Rust API (`/anime/{id}/related`); null when the
+  /// API is not configured or does not answer (the app then builds the graph itself).
+  Future<Map<String, dynamic>?> getAnimeGraph(int id) async {
+    final result = await _apiGet('/anime/$id/related');
+    return result is Map<String, dynamic> ? result : null;
+  }
+
+  Future<dynamic> _apiGet(String endpoint) async {
+    final apiUrl = Constants.apiUrl;
+    if (apiUrl.isEmpty) return null;
+    try {
+      final response = await http.get(
+        Uri.parse('$apiUrl$endpoint'),
+        headers: {
+          'Authorization': 'Bearer ${Constants.apiSecret}',
+          'Content-Type': 'application/json',
+        },
+      ).timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200 && response.body.isNotEmpty) {
+        return jsonDecode(response.body);
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('MwlApi: Rust API error: $e');
+    }
+    return null;
+  }
+
   /// Get AI-generated review summary from Rust API.
   Future<Map<String, dynamic>?> getReviewsSummary(
     int id,
