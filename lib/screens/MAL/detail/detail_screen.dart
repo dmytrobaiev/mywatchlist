@@ -481,6 +481,19 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     }
     try {
       await _scroll.scrollToIndex(index, preferPosition: AutoScrollPosition.begin);
+      // Sections above can still grow while their data and pictures arrive and
+      // push the target down: align again (a few times at most) until it sits
+      // right under the pinned bar.
+      for (var attempt = 0; attempt < 3; attempt++) {
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted || gen != _tabScrollGen || !_scroll.hasClients) break;
+        if (_sectionIsAligned(index)) break;
+        await _scroll.scrollToIndex(
+          index,
+          preferPosition: AutoScrollPosition.begin,
+          duration: const Duration(milliseconds: 120),
+        );
+      }
     } finally {
       if (mounted && gen == _tabScrollGen) {
         if (_scroll.hasClients) {
@@ -495,6 +508,33 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
         });
       }
     }
+  }
+
+  /// True when the section of tab [index] starts right under the pinned bar
+  /// (or the list cannot scroll further down).
+  bool _sectionIsAligned(int index) {
+    final box = _sectionKeys[_tabTypes[index]]?.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize) return false;
+    final position = _scroll.position;
+    if (position.pixels >= position.maxScrollExtent - 2) return true;
+    final top = box.localToGlobal(Offset.zero).dy;
+    return (top - _pinnedExtent).abs() <= 24;
+  }
+
+  /// The page grew or shrank (a section got its data, pictures were laid
+  /// out): the selected tab follows the section on screen again.
+  bool _onMetricsChanged(ScrollMetricsNotification notification) {
+    if (_tabSyncScheduled || _programmaticTabScroll || _scroll.isAutoScrolling) return false;
+    _tabSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _tabSyncScheduled = false;
+      if (!mounted || _programmaticTabScroll || _scroll.isAutoScrolling) return;
+      final index = _activeTabIndex();
+      if (index != null && index != _tabController.index) {
+        _tabController.index = index;
+      }
+    });
+    return false;
   }
 
   @override
@@ -513,14 +553,17 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
         onPressed: _openEditSheet,
       ),
       floatingActionButtonAnimator: NoScalingAnimation(),
-      body: CustomScrollView(
-        key: _listKey,
-        controller: _scroll,
-        slivers: [
-          _appBar(context),
-          _body(),
-          const SliverWrapper(SizedBox(height: 80)),
-        ],
+      body: NotificationListener<ScrollMetricsNotification>(
+        onNotification: _onMetricsChanged,
+        child: CustomScrollView(
+          key: _listKey,
+          controller: _scroll,
+          slivers: [
+            _appBar(context),
+            _body(),
+            const SliverWrapper(SizedBox(height: 80)),
+          ],
+        ),
       ),
     );
   }
