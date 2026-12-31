@@ -1196,7 +1196,7 @@ void main() {
       expect(dirTop, lessThan(asstTop));
     });
 
-    test('formatPersonName, primaryStaffRole & staffRoleSeniority order roles cleanly', () {
+    test('formatPersonName, primaryStaffRole & staffRoleSeniority follow AniList RELEVANCE order', () {
       expect(formatPersonName('Takezaki, Tadashi'), 'Tadashi Takezaki');
       expect(formatPersonName('Tadashi Takezaki'), 'Tadashi Takezaki');
       expect(formatPersonName('Kamiya, Hiroshi'), 'Hiroshi Kamiya');
@@ -1204,17 +1204,49 @@ void main() {
       expect(primaryStaffRole('Episode Director (eps 1, 8), Director'), 'Director');
       expect(primaryStaffRole('Producer'), 'Producer');
 
-      expect(staffRoleSeniority('Director'), lessThan(staffRoleSeniority('Original Creator')));
-      expect(staffRoleSeniority('Original Creator'), lessThan(staffRoleSeniority('Executive Producer')));
-      expect(staffRoleSeniority('Series Composition'), lessThan(staffRoleSeniority('Producer')));
-      expect(staffRoleSeniority('Producer'), lessThan(staffRoleSeniority('Assistant Producer')));
-      expect(staffRoleSeniority('Assistant Producer'), lessThan(staffRoleSeniority('Key Animation')));
+      // AniList RELEVANCE hierarchy (verified against Sousou no Frieren, media 154587):
+      expect(staffRoleSeniority('Original Story'), lessThan(staffRoleSeniority('Original Character Design')));
+      expect(staffRoleSeniority('Original Character Design'), lessThan(staffRoleSeniority('Director')));
+      expect(staffRoleSeniority('Director'), lessThan(staffRoleSeniority('Series Composition')));
+      expect(staffRoleSeniority('Series Composition'), lessThan(staffRoleSeniority('Character Design')));
+      expect(staffRoleSeniority('Character Design'), lessThan(staffRoleSeniority('Art Director')));
+      expect(staffRoleSeniority('Art Director'), lessThan(staffRoleSeniority('Music')));
+      expect(staffRoleSeniority('Music'), lessThan(staffRoleSeniority('Executive Producer')));
+      expect(staffRoleSeniority('Executive Producer'), lessThan(staffRoleSeniority('Producer')));
+      expect(staffRoleSeniority('Producer'), lessThan(staffRoleSeniority('Theme Song Performance (OP1)')));
+      expect(staffRoleSeniority('Script (eps 1-28)'), lessThan(staffRoleSeniority('Episode Director (ep 1)')));
+      expect(staffRoleSeniority('Episode Director (ep 1)'), lessThan(staffRoleSeniority('Storyboard (ep 1)')));
+      expect(staffRoleSeniority('Storyboard (ep 1)'), lessThan(staffRoleSeniority('Chief Animation Director (OP2, eps 2-27)')));
+      expect(staffRoleSeniority('Chief Animation Director (OP2, eps 2-27)'), lessThan(staffRoleSeniority('Animation Director (ep 2)')));
+      expect(staffRoleSeniority('Animation Director (ep 2)'), lessThan(staffRoleSeniority('Key Animation (ep 4)')));
 
-      final sorted = sortStaffBySeniority(
-        const ['Key Animation', 'Producer', 'Director', 'Music', 'Original Creator'],
-        (r) => r,
-      );
-      expect(sorted, ['Director', 'Original Creator', 'Music', 'Producer', 'Key Animation']);
+      final frierenSample = const [
+        'Key Animation (ep 4)',
+        'Producer',
+        'Music',
+        'Character Design',
+        'Director',
+        'Original Story',
+        'Series Composition',
+        'Original Character Design',
+        'Art Director',
+        'Executive Producer',
+        'Episode Director (ep 1)',
+      ];
+      final sorted = sortStaffBySeniority(frierenSample, (r) => r);
+      expect(sorted, [
+        'Original Story',
+        'Original Character Design',
+        'Director',
+        'Series Composition',
+        'Character Design',
+        'Art Director',
+        'Music',
+        'Executive Producer',
+        'Producer',
+        'Episode Director (ep 1)',
+        'Key Animation (ep 4)',
+      ]);
     });
 
     testWidgets('ProfileTabStrip syncs pill expansion in real time with TabController offset',

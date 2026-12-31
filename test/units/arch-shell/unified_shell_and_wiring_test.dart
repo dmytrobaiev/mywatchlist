@@ -177,6 +177,66 @@ void main() {
         expect(find.byType(SyncToastOverlay), findsOneWidget);
       }
     });
+
+    testWidgets('UnifiedAppShell strips duplicate top MediaQuery padding while OfflineBar is visible',
+        (tester) async {
+      final monitor = ConnectivityMonitor();
+      final navVisible = ValueNotifier<bool>(true);
+      final sidebarOpen = ValueNotifier<bool>(false);
+      addTearDown(monitor.dispose);
+      addTearDown(navVisible.dispose);
+      addTearDown(sidebarOpen.dispose);
+
+      double? childTopPadding;
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              padding: const EdgeInsets.only(top: 44),
+              viewPadding: const EdgeInsets.only(top: 44),
+            ),
+            child: child!,
+          ),
+          localizationsDelegates: const [
+            S.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: S.delegate.supportedLocales,
+          home: UnifiedAppShell(
+            tracker: AccountType.myanimelist,
+            pageIndex: 0,
+            onTabSelected: (_) {},
+            onGoHome: () {},
+            navVisible: navVisible,
+            sidebarOpen: sidebarOpen,
+            connectivityMonitor: monitor,
+            tabBuilder: (_, __) => Builder(
+              builder: (ctx) {
+                childTopPadding = MediaQuery.paddingOf(ctx).top;
+                return const SizedBox.expand();
+              },
+            ),
+          ),
+        ),
+      );
+
+      expect(childTopPadding, 44.0, reason: 'online tab keeps normal status-bar inset');
+
+      monitor.setOfflineForTest(true);
+      await tester.pumpAndSettle();
+      expect(find.text(S.current.Ash_Offline_Banner), findsOneWidget);
+      expect(
+        childTopPadding,
+        0.0,
+        reason: 'OfflineBar already consumes top safe area; tab body avoids double margin',
+      );
+
+      monitor.setOfflineForTest(false);
+      await tester.pumpAndSettle();
+      expect(childTopPadding, 44.0);
+    });
   });
 
   group('ListMutationBridge secondary mirror fan-out', () {

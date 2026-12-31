@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/data/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/contentdetailedscreen.dart';
 import 'package:mywatchlist/data/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/data/services/api/Anilist/anilist_list_write.dart';
 import 'package:mywatchlist/data/services/tracker_sync_service.dart';
@@ -55,9 +57,9 @@ class AnilistUserListAdapter extends UserListAdapter {
         _anilistEditor = anilistEditor,
         _opener = opener;
 
-  /// Opens a row's title (tests replace it). Owner rule: an AniList row opens the native
-  /// AniList title page ([openAnilistTitle]), never the MyAnimeList page, even when AniList
-  /// knows its MAL id.
+  /// Opens a row's title (tests replace it). Under the unified Catalogue model, rows with
+  /// a known MAL id open the single canonical [ContentDetailedScreen], falling back to the
+  /// native AniList page ([openAnilistTitle]) when no MAL id is available.
   final Future<void> Function(BuildContext context, {required String category, required int id})?
       _opener;
 
@@ -216,9 +218,33 @@ class AnilistUserListAdapter extends UserListAdapter {
     final opener = _opener;
     if (opener != null) {
       opener(context, category: entry.category, id: entry.id);
+    } else if (entry.malId != null && entry.malId! > 0) {
+      // Catalogue model: open the single canonical Media Detail screen when
+      // a MAL id is known (editing from Detail writes back to Main List).
+      AppRoutes.push<void>(
+        context,
+        ContentDetailedScreen(
+          id: entry.malId,
+          category: entry.category,
+          node: Anime(
+            id: entry.malId!,
+            title: entry.title,
+            imageUrl: entry.largeImageUrl ?? entry.imageUrl ?? '',
+            score: entry.meanScore ?? 0,
+            members: entry.members ?? 0,
+            mediaType: entry.mediaType,
+            numEpisodes: entry.total,
+          ),
+        ),
+      );
     } else {
-      openAnilistTitle(context,
-          category: entry.category, id: entry.id, title: entry.title, coverUrl: entry.imageUrl);
+      openAnilistTitle(
+        context,
+        category: entry.category,
+        id: entry.id,
+        title: entry.title,
+        coverUrl: entry.imageUrl,
+      );
     }
   }
 

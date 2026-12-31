@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/data/services/api/Kitsu/kitsu_graphql.dart' show KitsuMediaKind;
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/contentdetailedscreen.dart';
 import 'package:mywatchlist/data/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/data/services/api/Kitsu/kitsu_catalog.dart' show KitsuRatingSystem;
@@ -145,7 +147,25 @@ class KitsuUserListAdapter extends UserListAdapter {
 
   @override
   void open(BuildContext context, ListEntryView entry) {
-    // The native Kitsu page: every title opens, mapped to MyAnimeList or not.
+    if (entry.malId != null && entry.malId! > 0) {
+      AppRoutes.push<void>(
+        context,
+        ContentDetailedScreen(
+          id: entry.malId,
+          category: entry.category,
+          node: Anime(
+            id: entry.malId!,
+            title: entry.title,
+            imageUrl: entry.largeImageUrl ?? entry.imageUrl ?? '',
+            score: entry.meanScore ?? 0,
+            members: entry.members ?? 0,
+            mediaType: entry.mediaType,
+            numEpisodes: entry.total,
+          ),
+        ),
+      );
+      return;
+    }
     openKitsuTitle(
       context,
       kind: entry.isAnime ? KitsuMediaKind.anime : KitsuMediaKind.manga,

@@ -188,7 +188,6 @@ class _InterestStackCardState extends State<InterestStackCard> {
       child: Material(
         borderRadius: radius,
         type: MaterialType.transparency,
-        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => gotoPage(
             context: context,
@@ -433,12 +432,29 @@ class InterestStackPosterFan extends StatelessWidget {
   }) {
     final left = isLast ? index * stepX - 2.0 : index * stepX;
     final isDark = scheme.brightness == Brightness.dark;
+    // Frontmost card sits on the left (`index == 0`) with receding cards to the
+    // right; cast a positive-X shadow so each front card visibly overlaps and
+    // adds depth onto the next card behind it.
+    final castsOntoNext = !isLast;
     final layerShadow = <BoxShadow>[
-      BoxShadow(
-        color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.14),
-        blurRadius: 6,
-        offset: const Offset(-2, 2),
-      ),
+      if (castsOntoNext) ...[
+        BoxShadow(
+          color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.22),
+          blurRadius: 10,
+          spreadRadius: -1,
+          offset: const Offset(5, 2),
+        ),
+        BoxShadow(
+          color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.12),
+          blurRadius: 4,
+          offset: const Offset(2, 1),
+        ),
+      ] else
+        BoxShadow(
+          color: Colors.black.withValues(alpha: isDark ? 0.26 : 0.12),
+          blurRadius: 6,
+          offset: const Offset(2, 2),
+        ),
     ];
     final Widget card = imageUrl != null
         ? DecoratedBox(
@@ -698,9 +714,24 @@ class InterestStackPictures extends StatelessWidget {
       width: 1.5,
     );
     final isDark = scheme.brightness == Brightness.dark;
-    final layerShadow = <BoxShadow>[
+    final backLayerShadow = <BoxShadow>[
       BoxShadow(
-        color: Colors.black.withValues(alpha: isDark ? 0.26 : 0.12),
+        color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.10),
+        blurRadius: 5,
+        offset: const Offset(0, 1),
+      ),
+    ];
+    // Front cover sits below the peeking top tab; cast an upward-biased shadow
+    // onto the receding card behind it plus a soft ambient drop shadow.
+    final frontLayerShadow = <BoxShadow>[
+      BoxShadow(
+        color: Colors.black.withValues(alpha: isDark ? 0.40 : 0.20),
+        blurRadius: 8,
+        spreadRadius: -1,
+        offset: const Offset(0, -3),
+      ),
+      BoxShadow(
+        color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.10),
         blurRadius: 5,
         offset: const Offset(0, 2),
       ),
@@ -721,7 +752,7 @@ class InterestStackPictures extends StatelessWidget {
                   ? DecoratedBox(
                       decoration: BoxDecoration(
                         borderRadius: radius,
-                        boxShadow: layerShadow,
+                        boxShadow: backLayerShadow,
                       ),
                       child: DecoratedBox(
                         position: DecorationPosition.foreground,
@@ -755,7 +786,7 @@ class InterestStackPictures extends StatelessWidget {
                         color: tabColorFor(scheme, depth: depth),
                         borderRadius: radius,
                         border: border,
-                        boxShadow: layerShadow,
+                        boxShadow: backLayerShadow,
                       ),
                     ),
             ),
@@ -767,7 +798,7 @@ class InterestStackPictures extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: radius,
-                boxShadow: layerShadow,
+                boxShadow: frontLayerShadow,
               ),
               child: DecoratedBox(
                 position: DecorationPosition.foreground,

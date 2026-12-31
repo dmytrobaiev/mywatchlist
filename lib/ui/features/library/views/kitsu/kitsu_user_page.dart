@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/ui/features/library/widgets/list/list_session.dart';
-import 'package:mywatchlist/ui/core/shell/adapters/kitsu/kitsu_top_bar.dart';
 import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/data/services/user/base_user.dart';
@@ -18,7 +17,7 @@ import 'package:mywatchlist/ui/features/library/widgets/list/user_list_view.dart
 class KitsuUserPage extends StatefulWidget {
   const KitsuUserPage({super.key, this.embedded = false});
 
-  /// The Kitsu app's "Library" tab: the Anime / Manga switch with the Kitsu bar buttons.
+  /// Kept for source compatibility; Kitsu now uses the unified shell header.
   final bool embedded;
 
   @override
@@ -30,14 +29,20 @@ class _KitsuUserPageState extends State<KitsuUserPage> {
 
   bool get _signedIn => UserKitsuV2.instance.status == AuthStatus.AUTHENTICATED;
 
-  Widget _title(BuildContext context, Widget categorySwitch) => widget.embedded
-      ? KitsuTitleRow(leading: categorySwitch)
-      : AppBarHome(
+  Widget _title(
+    BuildContext context,
+    Widget categorySwitch, [
+    List<Widget> actions = const [],
+  ]) =>
+      AppBarHome(
         titleWidget: categorySwitch,
-        showAvatar: true,
-        showSearch: true,
+        showAvatar: false,
+        showSearch: false,
         showBookmarks: false,
         showCalendar: false,
+        showNotifications: false,
+        showSettings: false,
+        trailingActions: actions,
       );
 
   @override
@@ -53,6 +58,7 @@ class _KitsuUserPageState extends State<KitsuUserPage> {
                 key: ValueKey(UserKitsuV2.instance.username),
                 adapter: _adapter,
                 titleBuilder: _title,
+                headerBuilder: _title,
               )
             : _SignInPrompt(title: _title(context, const SizedBox.shrink())),
       ),

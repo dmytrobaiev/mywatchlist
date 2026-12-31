@@ -1,35 +1,31 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/ui/core/shell/adapters/kitsu/kitsu_app_settings_page.dart';
-import 'package:mywatchlist/ui/features/settings/views/pages/settings_section.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
+import 'package:mywatchlist/ui/core/shell/home_screen.dart' show HomeTab;
+import 'package:mywatchlist/ui/core/shell/unified_app_shell.dart';
+import 'package:mywatchlist/ui/features/settings/views/settings_page.dart';
 
-/// Kitsu runs inside the Catalogue-style UnifiedAppShell while keeping every
-/// Kitsu page (Quick update, Search, Library, Feed, Profile) intact.
+/// Kitsu runs inside the true Catalogue.moe single-app UnifiedAppShell
+/// (zero per-tracker UI separation: same Home, Search, Library, Explore,
+/// Profile, and Settings screens as every other Main List).
 void main() {
-  test('the home shell delegates to UnifiedAppShell with every Kitsu page preserved', () {
+  test('the home shell delegates to UnifiedAppShell with single canonical screens for Kitsu', () {
     final source = File('lib/ui/core/shell/home_screen.dart').readAsStringSync();
     expect(source, contains('return UnifiedAppShell('));
-    final shell = File('lib/ui/core/shell/unified_app_shell.dart').readAsStringSync();
-    for (final page in [
-      'KitsuFeedTab()',
-      'KitsuExplorePage(embedded: true)',
-      'KitsuHomePage(embedded: true)',
-      'KitsuUserPage(embedded: true)',
-      'KitsuProfileTab()',
-    ]) {
-      expect(shell, contains(page), reason: page);
+    for (var i = 0; i < HomeTab.count; i++) {
+      expect(
+        UnifiedAppShell.buildTab(AccountType.kitsu, i).runtimeType,
+        UnifiedAppShell.buildTab(AccountType.myanimelist, i).runtimeType,
+        reason: 'tab $i uses the exact same canonical screen across trackers',
+      );
     }
   });
 
-  test('the Kitsu settings have no MyAnimeList-only page', () {
-    const malOnly = {
-      // The home layout is per tracker since #348: not MyAnimeList-only any more.
-      SettingsSection.animeManga,
-      SettingsSection.dub,
-      SettingsSection.dataSources,
-      SettingsSection.userPreferences,
-    };
-    expect(KitsuAppSettingsPage.appSections.where(malOnly.contains), isEmpty);
+  test('unified SettingsPage is identical across MAL and Kitsu', () {
+    expect(
+      SettingsPage.sectionsFor(AccountType.kitsu),
+      SettingsPage.sectionsFor(AccountType.myanimelist),
+    );
   });
 }

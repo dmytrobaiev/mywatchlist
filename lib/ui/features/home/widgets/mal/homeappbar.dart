@@ -8,6 +8,7 @@ import 'package:mywatchlist/ui/features/social/views/mal_web/notifications_scree
 import 'package:mywatchlist/data/services/auth/mal_web_session.dart' show MalWebSession;
 import 'package:mywatchlist/data/services/notifications/mal_hub.dart' show MalNotificationsHub;
 import 'package:mywatchlist/data/services/user/accounts/account_bloc.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/ui/core/utils/app_routes.dart';
 import 'package:mywatchlist/ui/features/social/widgets/anilist/notifications/anilist_notification_bell.dart';
 import 'package:mywatchlist/ui/features/social/widgets/mal_web/notification_tiles.dart' show MalNotificationsBell;
@@ -158,18 +159,14 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
             onTap: onCalendarTap ?? () => unawaited(AppRoutes.openCalendar(context)),
           ),
         if (showMessages)
-          BlocSelector<AccountBloc, AccountState, AccountType>(
-            selector: (state) =>
-                state is AccountLoaded ? state.selectedAccountType : AccountType.none,
+          _AccountTrackerBuilder(
             builder: (context, tracker) => tracker == AccountType.myanimelist
                 ? _MalMessagesButton(session: malSession)
                 : const SizedBox.shrink(),
           ),
         if (showSettings && settingsBeforeNotifications) settings,
         if (showNotifications)
-          BlocSelector<AccountBloc, AccountState, AccountType>(
-            selector: (state) =>
-                state is AccountLoaded ? state.selectedAccountType : AccountType.none,
+          _AccountTrackerBuilder(
             builder: (context, tracker) => switch (tracker) {
               AccountType.myanimelist => const MalBellWithLabel(),
               AccountType.anilist => const _AnilistBell(),
@@ -280,3 +277,28 @@ class MalBellWithLabel extends StatelessWidget {
 /// What a screen reader says for the bell with [unread] notifications.
 String bellSemanticsLabel(int unread) =>
     unread > 0 ? S.current.Mpl_Bell_Unread(unread) : S.current.Mn_Title;
+
+class _AccountTrackerBuilder extends StatelessWidget {
+  const _AccountTrackerBuilder({required this.builder});
+
+  final Widget Function(BuildContext context, AccountType tracker) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    AccountBloc? bloc;
+    try {
+      bloc = context.read<AccountBloc>();
+    } catch (_) {
+      bloc = null;
+    }
+    if (bloc == null) {
+      return builder(context, ActiveTrackerSession.current.active);
+    }
+    return BlocSelector<AccountBloc, AccountState, AccountType>(
+      bloc: bloc,
+      selector: (state) =>
+          state is AccountLoaded ? state.selectedAccountType : AccountType.none,
+      builder: builder,
+    );
+  }
+}

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/ui/core/shell/adapters/kitsu/kitsu_top_bar.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/domain/models/constants.dart' show AccountType, getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -118,9 +117,7 @@ class _KitsuHomePageState extends State<KitsuHomePage> {
                   titleSpacing: 0,
                   toolbarHeight: kToolbarHeight,
                   backgroundColor: Colors.transparent,
-                  title: widget.embedded
-                      ? KitsuTitleRow(title: S.of(context).Kta_Quick_Update_Title)
-                      : const AppBarHome(transparent: true, showSettings: true),
+                  title: const AppBarHome(transparent: true, showSettings: true),
                 ),
                 SliverToBoxAdapter(
                   child: ListenableBuilder(

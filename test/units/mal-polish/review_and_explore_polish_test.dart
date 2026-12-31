@@ -197,22 +197,34 @@ void main() {
       );
       await tester.pump();
 
-      int countShadows(Finder root) {
+      List<BoxShadow> collectShadows(Finder root) {
         final boxes = tester.widgetList<DecoratedBox>(
           find.descendant(of: root, matching: find.byType(DecoratedBox)),
         );
-        var count = 0;
+        final out = <BoxShadow>[];
         for (final box in boxes) {
           final dec = box.decoration;
           if (dec is BoxDecoration && dec.boxShadow != null && dec.boxShadow!.isNotEmpty) {
-            count++;
+            out.addAll(dec.boxShadow!);
           }
         }
-        return count;
+        return out;
       }
 
-      expect(countShadows(find.byType(InterestStackPosterFan)), greaterThanOrEqualTo(2));
-      expect(countShadows(find.byType(InterestStackPictures)), greaterThanOrEqualTo(2));
+      final fanShadows = collectShadows(find.byType(InterestStackPosterFan));
+      final verticalShadows = collectShadows(find.byType(InterestStackPictures));
+      expect(fanShadows.length, greaterThanOrEqualTo(2));
+      expect(
+        fanShadows.any((s) => s.offset.dx > 0),
+        isTrue,
+        reason: 'front fan card casts shadow rightwards onto the card behind it',
+      );
+      expect(verticalShadows.length, greaterThanOrEqualTo(2));
+      expect(
+        verticalShadows.any((s) => s.offset.dy < 0),
+        isTrue,
+        reason: 'front vertical cover casts upward depth shadow onto peeking back tab',
+      );
     });
   });
 }

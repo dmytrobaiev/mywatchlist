@@ -5,6 +5,7 @@ import 'package:mywatchlist/domain/models/constants.dart' show HomePageTileSize,
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/data/services/api/Kitsu/kitsu_catalog.dart';
 import 'package:mywatchlist/data/services/api/Kitsu/kitsu_media.dart';
+import 'package:mywatchlist/ui/core/widgets/common/category_toggle.dart';
 import 'package:mywatchlist/ui/features/detail/widgets/kitsu/kitsu_media_row.dart';
 import 'package:mywatchlist/ui/features/detail/widgets/kitsu/kitsu_media_tile.dart';
 import 'package:mywatchlist/ui/features/home/widgets/home_sections.dart' show HomeMessage;
@@ -19,12 +20,16 @@ class KitsuBrowseScreen extends StatefulWidget {
   /// Kitsu category id: a "Trending in <title>" row tops the grid.
   final String? trendingCategoryId;
 
+  /// False when embedded inside the bottom-nav Search tab.
+  final bool showBackButton;
+
   const KitsuBrowseScreen({
     super.key,
     required this.title,
     required this.query,
     this.searchable = false,
     this.trendingCategoryId,
+    this.showBackButton = true,
   });
 
   /// The search screen of the Kitsu catalogue.
@@ -121,49 +126,76 @@ class _KitsuBrowseScreenState extends State<KitsuBrowseScreen> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: widget.showBackButton,
+        titleSpacing: widget.searchable && !widget.showBackButton ? 14 : null,
         title: widget.searchable
-            ? TextField(
-                controller: _field,
-                autofocus: true,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: s.Kitsu_Search_Hint,
-                  border: InputBorder.none,
+            ? Container(
+                height: 42,
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(999),
                 ),
-                style: theme.textTheme.titleMedium,
-                onChanged: _onTextChanged,
+                padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
+                child: Row(
+                  children: [
+                    Icon(Icons.search_rounded, size: 20, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _field,
+                        autofocus: widget.showBackButton,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          hintText: s.Kitsu_Search_Hint,
+                          hintStyle: theme.textTheme.bodyMedium
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                          border: InputBorder.none,
+                        ),
+                        style: theme.textTheme.bodyMedium,
+                        onChanged: _onTextChanged,
+                      ),
+                    ),
+                    if (_field.text.isNotEmpty)
+                      IconButton(
+                        tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                        icon: Icon(Icons.close_rounded, size: 18, color: scheme.onSurfaceVariant),
+                        onPressed: () {
+                          _field.clear();
+                          _restart(_query.withText(null));
+                        },
+                      ),
+                  ],
+                ),
               )
             : Text(widget.title),
-        actions: [
-          if (widget.searchable && _field.text.isNotEmpty)
-            IconButton(
-              tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-              icon: const Icon(Icons.close_rounded),
-              onPressed: () {
-                _field.clear();
-                _restart(_query.withText(null));
-              },
-            ),
-        ],
         bottom: widget.searchable
             ? PreferredSize(
-                preferredSize: const Size.fromHeight(56),
+                preferredSize: const Size.fromHeight(48),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                  child: SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(value: true, label: Text(s.Explore_Anime)),
-                      ButtonSegment(value: false, label: Text(s.Explore_Manga)),
-                    ],
-                    selected: {_query.isAnime},
-                    onSelectionChanged: (v) => _restart(KitsuMediaQuery(
-                      isAnime: v.first,
-                      sort: _query.sort,
-                      text: _query.text,
-                    )),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: CategoryToggle<bool>(
+                      style: CategoryToggleStyle.editorial,
+                      items: [
+                        CategoryToggleItem(value: true, label: s.Explore_Anime),
+                        CategoryToggleItem(value: false, label: s.Explore_Manga),
+                      ],
+                      selected: _query.isAnime,
+                      onSelected: (v) => _restart(KitsuMediaQuery(
+                        isAnime: v,
+                        sort: _query.sort,
+                        text: _query.text,
+                      )),
+                    ),
                   ),
                 ),
               )

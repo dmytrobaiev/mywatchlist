@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_data.dart';
 import 'package:mywatchlist/data/services/api/MAL/models/my_anime_list_status.dart'
     as mal_status;
@@ -82,7 +84,9 @@ class DetailEditPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final content = data.content;
     final saved = deletedOptimistically ? null : content?.myListStatus;
-    final initialJson = content?.toJson();
+    final isMalMain =
+        ActiveTrackerSession.current.active == AccountType.myanimelist;
+    final initialJson = isMalMain ? content?.toJson() : null;
     if (deletedOptimistically && initialJson != null) {
       initialJson.remove('my_list_status');
     }

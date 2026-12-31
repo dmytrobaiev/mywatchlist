@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/ui/core/shell/adapters/kitsu/kitsu_top_bar.dart';
 import 'package:mywatchlist/domain/models/constants.dart' show AccountType, HomePageTileSize, getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/ui/core/widgets/common/category_toggle.dart';
 import 'package:mywatchlist/ui/features/detail/views/kitsu/kitsu_browse_screen.dart';
 import 'package:mywatchlist/data/services/api/Kitsu/kitsu_catalog.dart';
 import 'package:mywatchlist/data/services/api/Kitsu/kitsu_graphql.dart' show KitsuCategory;
@@ -20,10 +20,17 @@ import 'package:mywatchlist/ui/features/home/widgets/home_sections.dart';
 /// "Want to watch" when signed in), then trending this week, airing now, upcoming, highest
 /// rated, most popular and the biggest categories. Each row has its own "View all" grid.
 class KitsuExplorePage extends StatefulWidget {
-  const KitsuExplorePage({super.key, this.embedded = false});
+  const KitsuExplorePage({
+    super.key,
+    this.embedded = false,
+    this.showAppBar = true,
+  });
 
-  /// The Kitsu app's "Search" tab: its title with the Kitsu bar buttons.
+  /// Kept for source compatibility.
   final bool embedded;
+
+  /// False when hosted inside [UnifiedExploreScreen] which provides [AppBarHome].
+  final bool showAppBar;
 
   @override
   State<KitsuExplorePage> createState() => _KitsuExplorePageState();
@@ -96,42 +103,42 @@ class _KitsuExplorePageState extends State<KitsuExplorePage> {
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverAppBar(
-              automaticallyImplyLeading: false,
-              // Empty list does not suppress the automatic endDrawer button; a placeholder does.
-              actions: const [SizedBox.shrink()],
-              floating: true,
-              snap: true,
-              titleSpacing: 0,
-              toolbarHeight: kToolbarHeight,
-              backgroundColor: Colors.transparent,
-              title: widget.embedded
-                  ? KitsuTitleRow(title: s.Search)
-                  : AppBarHome(title: s.Explore_Title, transparent: true, showSettings: true),
-            ),
-            SliverToBoxAdapter(
-              child: _SearchTile(
-                onTap: () => AppRoutes.push<void>(
-                    context, KitsuBrowseScreen.search(isAnime: isAnime)),
+            if (widget.showAppBar)
+              SliverAppBar(
+                automaticallyImplyLeading: false,
+                actions: const [SizedBox.shrink()],
+                floating: true,
+                snap: true,
+                titleSpacing: 0,
+                toolbarHeight: kToolbarHeight,
+                backgroundColor: Colors.transparent,
+                title: AppBarHome(
+                  title: s.Explore_Title,
+                  transparent: true,
+                  showSettings: true,
+                ),
               ),
-            ),
+            if (widget.showAppBar)
+              SliverToBoxAdapter(
+                child: _SearchTile(
+                  onTap: () => AppRoutes.push<void>(
+                      context, KitsuBrowseScreen.search(isAnime: isAnime)),
+                ),
+              ),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                child: SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                        value: true,
-                        icon: const Icon(Icons.tv_rounded, size: 18),
-                        label: Text(s.Explore_Anime)),
-                    ButtonSegment(
-                        value: false,
-                        icon: const Icon(Icons.menu_book_rounded, size: 18),
-                        label: Text(s.Explore_Manga)),
-                  ],
-                  selected: {isAnime},
-                  onSelectionChanged: (v) => setState(() => _isAnime = v.first),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: CategoryToggle<bool>(
+                    fontSize: 19,
+                    items: [
+                      CategoryToggleItem(value: true, label: s.Explore_Anime),
+                      CategoryToggleItem(value: false, label: s.Explore_Manga),
+                    ],
+                    selected: isAnime,
+                    onSelected: (v) => setState(() => _isAnime = v),
+                  ),
                 ),
               ),
             ),

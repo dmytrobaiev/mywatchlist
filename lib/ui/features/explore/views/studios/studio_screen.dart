@@ -1,8 +1,8 @@
 import 'dart:async';
+import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:ui' as ui show ImageByteFormat;
 
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/ui/core/widgets/common/app_popup_menu.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle, Uint8List;
 import 'package:mywatchlist/domain/models/constants.dart' show DisplaySubType, DisplayType, gotoPage;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -83,10 +83,10 @@ double studioTopLuminance(
 
 class _StudioScreenState extends State<StudioScreen> {
   late Future<StudioPage> _page = StudioPages.of(widget.id);
-  StudioAnimeType? _type;
   ListViewSettings _settings = StudioFilters.initial;
+  final TextEditingController _search = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
   bool _aboutOpen = false;
-  StudioAnimeDisplay _display = StudioAnimeDisplay.grid3;
   bool _collapsed = false;
   bool _lightHeaderBg = true;
   String? _sampledLogoUrl;
@@ -103,6 +103,8 @@ class _StudioScreenState extends State<StudioScreen> {
 
   @override
   void dispose() {
+    _search.dispose();
+    _searchFocus.dispose();
     _detachLogoStream();
     super.dispose();
   }
@@ -165,17 +167,37 @@ class _StudioScreenState extends State<StudioScreen> {
     try {
       final saved =
           (await SharedPreferences.getInstance()).getString(_displayKey);
-      final display =
-          StudioAnimeDisplay.values.where((d) => d.name == saved).firstOrNull;
-      if (display != null && mounted) setState(() => _display = display);
+      if (saved == null || !mounted) return;
+      ListDisplay? parsed;
+      if (saved.startsWith('{')) {
+        parsed = ListDisplay.fromJson(
+          jsonDecode(saved),
+          fallback: StudioFilters.initial.display,
+        );
+      } else {
+        final legacy =
+            StudioAnimeDisplay.values.where((d) => d.name == saved).firstOrNull;
+        if (legacy != null) {
+          parsed = switch (legacy) {
+            StudioAnimeDisplay.grid3 =>
+              const ListDisplay(type: DisplayType.grid, gridColumns: 3),
+            StudioAnimeDisplay.grid2 =>
+              const ListDisplay(type: DisplayType.grid, gridColumns: 2),
+            StudioAnimeDisplay.list =>
+              const ListDisplay(type: DisplayType.list_vert),
+          };
+        }
+      }
+      if (parsed != null && mounted) {
+        setState(() => _settings = _settings.copyWith(display: parsed));
+      }
     } catch (_) {}
   }
 
-  Future<void> _setDisplay(StudioAnimeDisplay display) async {
-    setState(() => _display = display);
+  Future<void> _saveDisplay(ListDisplay display) async {
     try {
       await (await SharedPreferences.getInstance())
-          .setString(_displayKey, display.name);
+          .setString(_displayKey, jsonEncode(display.toJson()));
     } catch (_) {}
   }
 
@@ -209,27 +231,37 @@ class _StudioScreenState extends State<StudioScreen> {
       : null;
 
   List<StudioAnime> _visible(List<StudioAnime> all) => StudioFilters.apply(
-        [for (final a in all) if (_type == null || a.type == _type) a],
+        all,
         _settings,
         statusOf: _statusOf,
+        query: _search.text,
       );
 
-  Future<void> _openSheet(List<StudioAnime> anime) async {
+  Future<void> _openSheet(
+    List<StudioAnime> anime, {
+    ListSortFilterTab initialTab = ListSortFilterTab.filter,
+  }) async {
+    _searchFocus.unfocus();
     final picked = await showListSortFilterSheet(
       context,
       settings: _settings,
+      initialTab: initialTab,
       options: ListSortFilterOptions(
         sorts: StudioFilters.sorts,
         facets: StudioFilters.facets(anime, statusOf: _statusOf),
-        displayTypes: const [],
         matchCount: (f) => StudioFilters.apply(
-          [for (final a in anime) if (_type == null || a.type == _type) a],
+          anime,
           _settings.copyWith(filter: f),
           statusOf: _statusOf,
+          query: _search.text,
         ).length,
       ),
     );
-    if (picked != null && mounted) setState(() => _settings = picked);
+    if (picked != null && mounted) {
+      final displayChanged = picked.display != _settings.display;
+      setState(() => _settings = picked);
+      if (displayChanged) unawaited(_saveDisplay(picked.display));
+    }
   }
 
   @override
@@ -290,26 +322,29 @@ class _StudioScreenState extends State<StudioScreen> {
                   SliverPersistentHeader(
                     pinned: true,
                     delegate: _AnimeBar(
-                      // The titles kept by the kind and the filters.
+                      // The titles kept by the kind, search, and filters.
                       count: _visible(page.anime).length,
                       types: {for (final a in page.anime) a.type},
-                      selected: _type,
-                      sortLabel: StudioFilters.sorts
-                          .firstWhere((o) => o.key == _settings.sortKey,
-                              orElse: () => StudioFilters.sorts.first)
-                          .label,
+                      selected: StudioFilters.selectedFormatChip(_settings.filter),
                       filterCount: activeListFilter(_settings.filter).activeCount,
-                      display: _display,
-                      onType: (t) => setState(() => _type = t),
+                      searchController: _search,
+                      searchFocus: _searchFocus,
+                      onSearchChanged: (_) => setState(() {}),
+                      onClearSearch: () {
+                        _search.clear();
+                        setState(() {});
+                      },
+                      onType: (t) => setState(() {
+                        _settings = _settings.copyWith(
+                          filter: StudioFilters.withFormatChip(_settings.filter, t),
+                        );
+                      }),
                       onSortFilter: () => _openSheet(page.anime),
-                      onDisplay: _setDisplay,
                     ),
                   ),
-                  _display == StudioAnimeDisplay.list
-                      ? _list(context, _visible(page.anime))
-                      : _grid(context, _visible(page.anime),
-                          columns:
-                              _display == StudioAnimeDisplay.grid2 ? 2 : 3),
+                  !_settings.display.isGrid
+                      ? _list(context, _visible(page.anime), _settings.display)
+                      : _grid(context, _visible(page.anime), _settings.display),
                   const SliverToBoxAdapter(child: SizedBox(height: 32)),
                 ],
               ],
@@ -466,16 +501,17 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  Widget _list(BuildContext context, List<StudioAnime> anime) {
+  Widget _list(BuildContext context, List<StudioAnime> anime, ListDisplay display) {
     if (anime.isEmpty) return _empty();
+    final subType = display.subType;
     return SliverFixedExtentList.builder(
-      itemExtent: listRowExtent(DisplaySubType.comfortable),
+      itemExtent: listRowExtent(subType),
       itemCount: anime.length,
       itemBuilder: (context, i) => _entryCard(
         context,
         anime[i],
         grid: false,
-        subType: DisplaySubType.comfortable,
+        subType: subType,
       ),
     );
   }
@@ -487,16 +523,11 @@ class _StudioScreenState extends State<StudioScreen> {
         ),
       );
 
-  Widget _grid(BuildContext context, List<StudioAnime> anime,
-      {required int columns}) {
+  Widget _grid(BuildContext context, List<StudioAnime> anime, ListDisplay display) {
     if (anime.isEmpty) return _empty();
-    final display = ListDisplay(
-      type: DisplayType.grid,
-      subType: DisplaySubType.comfortable,
-      gridColumns: columns,
-    );
+    final subType = display.subType;
     return SliverPadding(
-      padding: listGridPadding(DisplaySubType.comfortable),
+      padding: listGridPadding(subType),
       sliver: SliverGrid.builder(
         gridDelegate: listGridDelegate(
           display,
@@ -507,7 +538,7 @@ class _StudioScreenState extends State<StudioScreen> {
           context,
           anime[i],
           grid: true,
-          subType: DisplaySubType.comfortable,
+          subType: subType,
         ),
       ),
     );
@@ -616,31 +647,35 @@ class _StudioLinks extends StatelessWidget {
   }
 }
 
-/// The pinned bar over the anime: the count, the kind tabs and the sort.
+/// The pinned bar over the anime: title/count, My List-style search pill +
+/// badged filter/sort/display button, and quick format chips synced with the
+/// Format facet inside the sheet.
 class _AnimeBar extends SliverPersistentHeaderDelegate {
   _AnimeBar({
     required this.count,
     required this.types,
     required this.selected,
-    required this.sortLabel,
     required this.filterCount,
-    required this.display,
+    required this.searchController,
+    required this.searchFocus,
+    required this.onSearchChanged,
+    required this.onClearSearch,
     required this.onType,
     required this.onSortFilter,
-    required this.onDisplay,
   });
 
   final int count;
   final Set<StudioAnimeType> types;
   final StudioAnimeType? selected;
-  final String sortLabel;
   final int filterCount;
-  final StudioAnimeDisplay display;
+  final TextEditingController searchController;
+  final FocusNode searchFocus;
+  final ValueChanged<String> onSearchChanged;
+  final VoidCallback onClearSearch;
   final ValueChanged<StudioAnimeType?> onType;
   final VoidCallback onSortFilter;
-  final ValueChanged<StudioAnimeDisplay> onDisplay;
 
-  static const double _height = 104;
+  static const double _height = 136;
 
   @override
   double get minExtent => _height;
@@ -652,35 +687,17 @@ class _AnimeBar extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(_AnimeBar old) =>
       old.count != count ||
       old.selected != selected ||
-      old.sortLabel != sortLabel ||
       old.filterCount != filterCount ||
-      old.display != display ||
-      old.types != types;
+      old.types != types ||
+      old.searchController.text != searchController.text;
 
-  static IconData _displayIcon(StudioAnimeDisplay d) => switch (d) {
-        StudioAnimeDisplay.grid3 => Icons.apps_rounded,
-        StudioAnimeDisplay.grid2 => Icons.grid_view_rounded,
-        StudioAnimeDisplay.list => Icons.view_list_rounded,
-      };
-
-  static String _displayLabel(StudioAnimeDisplay d) => switch (d) {
-        StudioAnimeDisplay.grid3 => S.current.Sdv_Grid_3,
-        StudioAnimeDisplay.grid2 => S.current.Sdv_Grid_2,
-        StudioAnimeDisplay.list => S.current.Sdv_List,
-      };
-
-  static String _typeLabel(StudioAnimeType t) => switch (t) {
-        StudioAnimeType.tv => S.current.Stp_Tv,
-        StudioAnimeType.ona => S.current.Stp_Ona,
-        StudioAnimeType.ova => S.current.Stp_Ova,
-        StudioAnimeType.movie => S.current.Stp_Movie,
-        StudioAnimeType.other => S.current.Stp_Other,
-      };
+  static String _typeLabel(StudioAnimeType t) => StudioFilters.formatLabel(t);
 
   @override
   Widget build(
       BuildContext context, double shrinkOffset, bool overlapsContent) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final s = S.of(context);
     return Material(
       color: theme.scaffoldBackgroundColor,
@@ -689,44 +706,98 @@ class _AnimeBar extends SliverPersistentHeaderDelegate {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 4, 0),
-            child: Row(
-              children: [
-                Expanded(
-                    child: Text(s.Stp_Anime_Title(count),
-                        style: theme.textTheme.titleMedium)),
-                AppPopupMenu<StudioAnimeDisplay>(
-                  key: const ValueKey('studio-display'),
-                  tooltip: s.Sdv_Display,
-                  onSelected: onDisplay,
-                  icon: Icon(_displayIcon(display), size: 20),
-                  itemBuilder: (_) => [
-                    for (final d in StudioAnimeDisplay.values)
-                      AppMenuItem(
-                        value: d,
-                        icon: _displayIcon(d),
-                        label: _displayLabel(d),
-                        selected: d == display,
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 4),
+            child: Text(
+              s.Stp_Anime_Title(count),
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+          SizedBox(
+            height: 52,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 8, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(999),
                       ),
-                  ],
-                ),
-                // My List's Sort / Filter sheet; the count of active filters on the icon.
-                TextButton.icon(
-                  key: const ValueKey('studio-sort'),
-                  onPressed: onSortFilter,
-                  icon: Badge(
-                    isLabelVisible: filterCount > 0,
-                    label: Text('$filterCount'),
-                    child: Icon(
-                      filterCount > 0
-                          ? Icons.filter_alt_rounded
-                          : Icons.filter_alt_outlined,
-                      size: 18,
+                      child: Row(
+                        children: [
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => searchFocus.requestFocus(),
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                  start: 14, end: 8),
+                              child: Icon(
+                                Icons.search_rounded,
+                                size: 20,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: TextField(
+                              key: const ValueKey('studio-search'),
+                              controller: searchController,
+                              focusNode: searchFocus,
+                              onChanged: onSearchChanged,
+                              onTapOutside: (_) => searchFocus.unfocus(),
+                              textInputAction: TextInputAction.search,
+                              style: theme.textTheme.bodyMedium,
+                              decoration: InputDecoration(
+                                hintText: s.UserList_Search_In_List,
+                                hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                isDense: true,
+                                contentPadding:
+                                    const EdgeInsets.symmetric(vertical: 10),
+                                border: InputBorder.none,
+                              ),
+                            ),
+                          ),
+                          if (searchController.text.isNotEmpty)
+                            IconButton(
+                              tooltip: s.UserList_Close_Search,
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints.tightFor(
+                                  width: 36, height: 36),
+                              icon: Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              onPressed: onClearSearch,
+                            )
+                          else
+                            const SizedBox(width: 12),
+                        ],
+                      ),
                     ),
                   ),
-                  label: Text(sortLabel, style: theme.textTheme.labelLarge),
-                ),
-              ],
+                  const SizedBox(width: 4),
+                  IconButton(
+                    key: const ValueKey('studio-sort'),
+                    tooltip: s.UserList_Filter,
+                    onPressed: onSortFilter,
+                    icon: Badge(
+                      isLabelVisible: filterCount > 0,
+                      label: Text('$filterCount'),
+                      child: Icon(
+                        filterCount > 0
+                            ? Icons.filter_alt_rounded
+                            : Icons.filter_alt_outlined,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           SizedBox(

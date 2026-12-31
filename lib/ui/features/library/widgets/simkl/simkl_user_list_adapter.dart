@@ -3,6 +3,8 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/data/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/data/services/api/SimKl/simkl_kind.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/contentdetailedscreen.dart';
 import 'package:mywatchlist/data/services/api/SimKl/simkl_list_service.dart';
 import 'package:mywatchlist/data/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/data/services/user/user_simkl_v2.dart';
@@ -144,7 +146,27 @@ class SimklUserListAdapter extends UserListAdapter {
 
   @override
   void open(BuildContext context, ListEntryView entry) {
-    // The native Simkl page, whatever the title's other ids are.
+    // Anime mapped to MAL opens the canonical Detail screen; live-action TV
+    // shows & movies open SimklMediaPage.
+    if (entry.category == 'anime' && entry.malId != null && entry.malId! > 0) {
+      AppRoutes.push<void>(
+        context,
+        ContentDetailedScreen(
+          id: entry.malId,
+          category: 'anime',
+          node: Anime(
+            id: entry.malId!,
+            title: entry.title,
+            imageUrl: entry.largeImageUrl ?? entry.imageUrl ?? '',
+            score: entry.meanScore ?? 0,
+            members: entry.members ?? 0,
+            mediaType: entry.mediaType,
+            numEpisodes: entry.total,
+          ),
+        ),
+      );
+      return;
+    }
     openSimklTitle(
       context,
       simklId: entry.id,

@@ -1,10 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/contentdetailedscreen.dart';
 import 'package:mywatchlist/ui/features/library/views/anilist/anilist_media_page.dart';
 import 'package:mywatchlist/data/services/api/Anilist/anilist_actions.dart';
 import 'package:mywatchlist/data/services/api/Anilist/anilist_graphql.dart';
@@ -12,6 +14,8 @@ import 'package:mywatchlist/data/services/api/Anilist/anilist_list_service.dart'
 import 'package:mywatchlist/data/services/api/Anilist/anilist_list_write.dart';
 import 'package:mywatchlist/data/services/api/Anilist/anilist_media_detail.dart';
 import 'package:mywatchlist/data/services/api/Anilist/anilist_social_service.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/data/services/api/Tenrai/tenrai_client.dart';
 import 'package:mywatchlist/ui/features/library/widgets/anilist/anilist_user_list_adapter.dart';
 import 'package:mywatchlist/ui/features/library/widgets/anilist/anilist_entry_editor.dart';
 import 'package:mywatchlist/ui/features/detail/widgets/anilist/media/anilist_media_entry.dart';
@@ -278,6 +282,7 @@ Widget _app(Widget home) => MaterialApp(
 void main() {
   setUpAll(() async {
     forbidNetwork();
+    dotenv.testLoad(fileInput: 'MAL_CLIENT_ID=cid');
     await initializeDateFormatting('en');
     await S.load(const Locale('en'));
   });
@@ -523,12 +528,21 @@ void main() {
   });
 
   group('entry points', () {
-    testWidgets('openAnilistTitle and the list adapter open the native page, mapped or not',
+    testWidgets(
+        'openAnilistTitle and unmapped rows open the native page; mapped rows open canonical detail',
         (tester) async {
       final fake = _Fake();
       final previous = AnilistMediaDetailService.instance;
+      final prevTenrai = TenraiClient.instance;
+      final prevJikan = JikanClient.instance;
       AnilistMediaDetailService.instance = fake.service();
-      addTearDown(() => AnilistMediaDetailService.instance = previous);
+      TenraiClient.instance = TenraiClient(delay: (_) async {});
+      JikanClient.instance = JikanClient(delay: (_) async {});
+      addTearDown(() {
+        AnilistMediaDetailService.instance = previous;
+        TenraiClient.instance = prevTenrai;
+        JikanClient.instance = prevJikan;
+      });
       await tester.pumpWidget(_app(Builder(
         builder: (context) => Column(
           children: [
@@ -538,8 +552,13 @@ void main() {
             ),
             TextButton(
               onPressed: () => AnilistUserListAdapter().open(
-                  context, const ListEntryView(id: 154587, malId: 52991, category: 'anime', title: 'Row')),
-              child: const Text('row'),
+                  context, const ListEntryView(id: 154587, category: 'anime', title: 'Unmapped')),
+              child: const Text('unmapped'),
+            ),
+            TextButton(
+              onPressed: () => AnilistUserListAdapter().open(
+                  context, const ListEntryView(id: 154587, malId: 52991, category: 'anime', title: 'Mapped')),
+              child: const Text('mapped'),
             ),
           ],
         ),
@@ -550,9 +569,17 @@ void main() {
       Navigator.of(tester.element(find.byType(AnilistMediaPage))).pop();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('row'));
+      await tester.tap(find.text('unmapped'));
       await tester.pumpAndSettle();
       expect(find.byType(AnilistMediaPage), findsOneWidget);
+      Navigator.of(tester.element(find.byType(AnilistMediaPage))).pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('mapped'));
+      await tester.pumpAndSettle();
+      final detail = tester.widget<ContentDetailedScreen>(find.byType(ContentDetailedScreen));
+      expect(detail.id, 52991);
+      expect(detail.category, 'anime');
     });
 
     test('anilist.co title links go to the native page', () {

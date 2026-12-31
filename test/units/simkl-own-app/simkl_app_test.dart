@@ -2,46 +2,41 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/ui/core/shell/adapters/simkl/simkl_settings_page.dart';
 import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/ui/features/settings/views/pages/settings_section.dart';
 import 'package:mywatchlist/ui/core/shell/home_screen.dart';
+import 'package:mywatchlist/ui/core/shell/unified_app_shell.dart';
+import 'package:mywatchlist/ui/features/settings/views/settings_page.dart';
 
-/// The Simkl account is its own app: its own bottom bar (catalogues, calendar, profile, no
-/// forum), search, settings, and a loading screen when the account changes.
+/// Simkl runs inside the true Catalogue.moe single-app UnifiedAppShell
+/// (zero per-tracker UI separation: same Home, Search, Library, Explore,
+/// Profile, and Settings screens as every other Main List, with Simkl TV Shows
+/// & Movies surfaced cleanly as extra categories).
 void main() {
   setUpAll(() async {
     await S.load(const Locale('en'));
   });
 
-  test('the home shell delegates to UnifiedAppShell with every Simkl page preserved', () {
+  test('the home shell delegates to UnifiedAppShell with single canonical screens for Simkl', () {
     final source = File('lib/ui/core/shell/home_screen.dart').readAsStringSync();
     expect(source, contains('return UnifiedAppShell('));
-    final shell = File('lib/ui/core/shell/unified_app_shell.dart').readAsStringSync();
-    for (final page in [
-      'SimklCatalogueTab(',
-      'SimklSearchAllPage()',
-      'SimklUserPage()',
-      'SimklCalendarTab()',
-      'SimklProfileTab()',
-    ]) {
-      expect(shell, contains(page), reason: page);
+    for (var i = 0; i < HomeTab.count; i++) {
+      expect(
+        UnifiedAppShell.buildTab(AccountType.simkl, i).runtimeType,
+        UnifiedAppShell.buildTab(AccountType.myanimelist, i).runtimeType,
+        reason: 'tab $i uses the exact same canonical screen across trackers',
+      );
     }
   });
 
-  test('the Simkl settings have no MyAnimeList-only page', () {
-    const malOnly = {
-      // The home layout is per tracker since #348: not MyAnimeList-only any more.
-      SettingsSection.animeManga,
-      SettingsSection.dub,
-      SettingsSection.dataSources,
-      SettingsSection.userPreferences,
-    };
-    expect(SimklSettingsPage.appSections.where(malOnly.contains), isEmpty);
+  test('unified SettingsPage is identical across MAL and Simkl', () {
+    expect(
+      SettingsPage.sectionsFor(AccountType.simkl),
+      SettingsPage.sectionsFor(AccountType.myanimelist),
+    );
   });
 
-  testWidgets('switching the account shows which app opens', (tester) async {
+  testWidgets('TrackerSwitchScreen still builds cleanly for legacy callers', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: TrackerSwitchScreen(tracker: AccountType.simkl)));
     expect(find.text('Opening Simkl'), findsOneWidget);
   });

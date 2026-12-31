@@ -1,48 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:mywatchlist/ui/core/shell/adapters/anilist/anilist_app.dart'
-    show AnilistHomeTab, AnilistProfileTab;
-import 'package:mywatchlist/ui/core/shell/adapters/kitsu/kitsu_app.dart'
-    show KitsuFeedTab, KitsuProfileTab;
-import 'package:mywatchlist/ui/core/shell/adapters/simkl/simkl_app.dart'
-    show SimklCalendarTab, SimklCatalogueTab, SimklProfileTab;
-import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/data/repositories/entry_write_queue_repository.dart';
 import 'package:mywatchlist/data/services/connectivity_monitor.dart';
-import 'package:mywatchlist/ui/features/library/views/anilist/anilist_explore_page.dart';
-import 'package:mywatchlist/ui/features/library/views/anilist/anilist_forum_page.dart';
-import 'package:mywatchlist/ui/features/library/views/anilist/anilist_user_page.dart';
-import 'package:mywatchlist/ui/features/explore/views/kitsu/kitsu_explore_page.dart';
-import 'package:mywatchlist/ui/features/home/views/kitsu/kitsu_home_page.dart';
-import 'package:mywatchlist/ui/features/library/views/kitsu/kitsu_user_page.dart';
-import 'package:mywatchlist/ui/features/explore/views/mal/mal_explore_page.dart';
-import 'package:mywatchlist/ui/features/home/views/mal/mal_home_page.dart';
-import 'package:mywatchlist/ui/features/library/views/mal/mal_user_page.dart';
-import 'package:mywatchlist/ui/features/profile/views/mal/mal_user_profile_page.dart';
-import 'package:mywatchlist/ui/features/search/views/simkl/simkl_search_all_page.dart';
-import 'package:mywatchlist/ui/features/library/views/simkl/simkl_user_page.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
+import 'package:mywatchlist/ui/core/haptics/app_haptics.dart';
 import 'package:mywatchlist/ui/core/shell/home_screen.dart'
     show HomeShell, HomeTab, ShellBackScope;
-import 'package:mywatchlist/ui/features/search/views/search_tab_page.dart';
-import 'package:mywatchlist/ui/core/haptics/app_haptics.dart';
 import 'package:mywatchlist/ui/core/shell/offline_bar.dart';
 import 'package:mywatchlist/ui/core/shell/sync_toast.dart';
 import 'package:mywatchlist/ui/core/theme/theme_bloc.dart';
 import 'package:mywatchlist/ui/core/theme/theme_state.dart';
-import 'package:mywatchlist/ui/features/detail/widgets/simkl/simkl_catalogue.dart';
 import 'package:mywatchlist/ui/core/widgets/common/background.dart';
 import 'package:mywatchlist/ui/core/widgets/common/bottomnavbar.dart';
 import 'package:mywatchlist/ui/core/widgets/common/scroll_chrome.dart';
+import 'package:mywatchlist/ui/features/explore/views/unified_explore_screen.dart';
+import 'package:mywatchlist/ui/features/home/views/unified_home_screen.dart';
+import 'package:mywatchlist/ui/features/library/views/unified_library_screen.dart';
 import 'package:mywatchlist/ui/features/library/widgets/sync/sync_queue_cubit.dart';
 import 'package:mywatchlist/ui/features/library/widgets/sync/sync_queue_drawer.dart';
+import 'package:mywatchlist/ui/features/profile/views/unified_profile_screen.dart';
+import 'package:mywatchlist/ui/features/search/views/unified_search_screen.dart';
 
-/// Catalogue-style unified navigation shell shared across every Main Tracker
-/// (`MyAnimeList`, `AniList`, `Kitsu`, `Simkl`).
+/// True Catalogue.moe-style unified navigation shell shared across every Main
+/// List tracker (`MyAnimeList`, `AniList`, `Kitsu`, `Simkl`).
 ///
-/// Instead of swapping between 4 disconnected app shells (`AnilistApp`,
-/// `KitsuApp`, `SimklApp`, MAL-only `HomeScreen`), every tracker runs inside
-/// the same 5-tab navigation shell (`Home`, `Search`, `Library`, `Explore`,
-/// `Profile`) with global [OfflineBar], [SyncQueuePill], and [SyncToastOverlay].
+/// There are **zero per-tracker UI forks**: every user runs inside the exact
+/// same 5 canonical screens ([UnifiedHomeScreen], [UnifiedSearchScreen],
+/// [UnifiedLibraryScreen], [UnifiedExploreScreen], [UnifiedProfileScreen]),
+/// keyed only by tab index so switching Main List refreshes list/profile data
+/// in-place without destroying Home/Search/Explore state or swapping apps.
 class UnifiedAppShell extends StatelessWidget {
   const UnifiedAppShell({
     super.key,
@@ -73,39 +59,14 @@ class UnifiedAppShell extends StatelessWidget {
   final EntryWriteQueueRepository? writeQueue;
   final SyncQueueCubit? syncQueueCubit;
 
-  /// Maps the unified 5-tab slot ([HomeTab]) to the active Main Tracker's
-  /// screen while preserving tracker-specific features (AniList Activity/Forum,
-  /// Kitsu Quick Update/Feed, Simkl Catalogues/Calendar, MAL Home/Explore/Stacks).
+  /// Maps the unified 5-tab slot ([HomeTab]) to the single canonical screen.
   static Widget buildTab(AccountType tracker, int index) {
-    return switch (tracker) {
-      AccountType.anilist => switch (index) {
-          HomeTab.search => const AnilistExplorePage(embedded: true),
-          HomeTab.userList => const AnilistUserPage(embedded: true),
-          HomeTab.explore => const AnilistForumPage(embedded: true),
-          HomeTab.profile => const AnilistProfileTab(),
-          _ => const AnilistHomeTab(),
-        },
-      AccountType.kitsu => switch (index) {
-          HomeTab.search => const KitsuExplorePage(embedded: true),
-          HomeTab.userList => const KitsuUserPage(embedded: true),
-          HomeTab.explore => const KitsuFeedTab(),
-          HomeTab.profile => const KitsuProfileTab(),
-          _ => const KitsuHomePage(embedded: true),
-        },
-      AccountType.simkl => switch (index) {
-          HomeTab.search => const SimklSearchAllPage(),
-          HomeTab.userList => const SimklUserPage(),
-          HomeTab.explore => const SimklCalendarTab(),
-          HomeTab.profile => const SimklProfileTab(),
-          _ => SimklCatalogueTab(kind: SimklCatalogue.instance.value),
-        },
-      _ => switch (index) {
-          HomeTab.search => const SearchTabPage(),
-          HomeTab.userList => MalUserPage(),
-          HomeTab.explore => const MalExplorePage(),
-          HomeTab.profile => const MalUserProfilePage(isSelf: true),
-          _ => const MalHomePage(),
-        },
+    return switch (index) {
+      HomeTab.search => UnifiedSearchScreen(tracker: tracker),
+      HomeTab.userList => UnifiedLibraryScreen(tracker: tracker),
+      HomeTab.explore => UnifiedExploreScreen(tracker: tracker),
+      HomeTab.profile => UnifiedProfileScreen(tracker: tracker, isSelf: true),
+      _ => UnifiedHomeScreen(tracker: tracker),
     };
   }
 
@@ -117,11 +78,38 @@ class UnifiedAppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final monitor = connectivityMonitor ?? ConnectivityMonitor.instance;
     final tabContent = KeyedSubtree(
-      key: ValueKey<(AccountType, int)>((tracker, pageIndex)),
+      // Key by tab index only (never by tracker) so switching Main List keeps
+      // Home/Search/Explore mounted and never feels like swapping tracker apps.
+      key: ValueKey<int>(pageIndex),
       child: (tabBuilder ?? buildTab)(tracker, pageIndex),
     );
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+
+    final mainStack = Stack(
+      children: [
+        _UnifiedHomeBackground(visible: pageIndex == HomeTab.home),
+        tabContent,
+        PositionedDirectional(
+          start: 16,
+          end: 16,
+          bottom: kBottomNavigationBarHeight + bottomInset + 12,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SyncToastOverlay(
+                queue: writeQueue,
+                cubit: syncQueueCubit,
+              ),
+              const SizedBox(height: 6),
+              SyncQueuePill(cubit: syncQueueCubit),
+            ],
+          ),
+        ),
+      ],
+    );
 
     return HomeShell(
       openSidebar: () {},
@@ -147,31 +135,19 @@ class UnifiedAppShell extends StatelessWidget {
             ),
             body: Column(
               children: [
-                OfflineBar(monitor: connectivityMonitor),
+                OfflineBar(monitor: monitor),
                 Expanded(
-                  child: Stack(
-                    children: [
-                      if (tracker == AccountType.myanimelist)
-                        _UnifiedHomeBackground(visible: pageIndex == HomeTab.home),
-                      tabContent,
-                      PositionedDirectional(
-                        start: 16,
-                        end: 16,
-                        bottom: kBottomNavigationBarHeight + bottomInset + 12,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            SyncToastOverlay(
-                              queue: writeQueue,
-                              cubit: syncQueueCubit,
-                            ),
-                            const SizedBox(height: 6),
-                            SyncQueuePill(cubit: syncQueueCubit),
-                          ],
-                        ),
-                      ),
-                    ],
+                  // OfflineBar already consumes the top status-bar safe area
+                  // while offline; strip duplicate top padding from the tab
+                  // body underneath so app bars sit flush below the banner.
+                  child: ListenableBuilder(
+                    listenable: monitor,
+                    child: mainStack,
+                    builder: (context, child) => MediaQuery.removePadding(
+                      context: context,
+                      removeTop: monitor.isOffline,
+                      child: child!,
+                    ),
                   ),
                 ),
               ],

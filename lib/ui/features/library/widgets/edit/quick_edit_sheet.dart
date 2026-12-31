@@ -347,16 +347,14 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
   double _lockedFor(double viewportHeight) {
     final collapsed = _measuredCollapsed;
     final sub = _measuredSubViewHeight;
-    final minTarget = collapsed != null
-        ? (collapsed - _lastKeyboardInset).clamp(0.0, collapsed)
-        : null;
-    final h = (minTarget != null && sub != null)
-        ? (sub > minTarget ? sub : minTarget)
-        : (sub ?? minTarget);
+    final subWithKeyboard = sub != null ? sub + _lastKeyboardInset : null;
+    final h = (collapsed != null && subWithKeyboard != null)
+        ? (subWithKeyboard > collapsed ? subWithKeyboard : collapsed)
+        : (subWithKeyboard ?? collapsed);
     if (h == null || viewportHeight <= 0) {
       return _initialSize;
     }
-    final minFraction = _lastKeyboardInset > 0 ? 0.12 : _initialSize;
+    final minFraction = _initialSize.clamp(0.12, _maxCap);
     return (h / viewportHeight).clamp(minFraction, _maxCap);
   }
 
@@ -375,6 +373,15 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
     if (prev != null && (prev - totalHeight).abs() < 0.5) return;
     _measuredSubViewHeight = totalHeight;
     if (!_lockedToFirstState && !_pendingLock) return;
+
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    // While already locked with the keyboard animating/open, update lockedSize
+    // synchronously without opening an animating ceiling or scheduling a
+    // one-frame-late jumpTo (prevents keyboard-draw vertical shake).
+    if (_lockedToFirstState && keyboardOpen && _lockedAnimatingCeiling == null) {
+      setState(() {});
+      return;
+    }
 
     final target = _lockedFor(_viewportHeight);
     final current = _controller.isAttached ? _controller.size : target;
@@ -614,125 +621,115 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
     final scheme = Theme.of(context).colorScheme;
     final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
     final keyboardOpen = viewInsets > 0;
-    final keyboardInsetChanged = (viewInsets - _lastKeyboardInset).abs() > 0.5;
     _lastKeyboardInset = viewInsets;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: viewInsets),
-      child: LayoutBuilder(
-        builder: (context, outerConstraints) {
-          if (outerConstraints.maxHeight.isFinite &&
-              outerConstraints.maxHeight > 0) {
-            _viewportHeight = outerConstraints.maxHeight;
-          }
-          // Always derive fractions from the current viewport height so a
-          // height report that fired while the keyboard was open never leaves
-          // `_initialSize` / `_effectiveMaxSize` stuck at inflated values once
-          // the keyboard closes.
-          _initialSize = _initialFor(_viewportHeight);
-          _effectiveMaxSize = _expandedFor(_viewportHeight, _initialSize);
+    // Keep DraggableScrollableSheet in the full, un-shrunk overlay viewport so
+    // keyboard inset animations never rescale fractional sheet extents
+    // out-of-phase with inner content (eliminates Notes keyboard-draw shake).
+    return LayoutBuilder(
+      builder: (context, outerConstraints) {
+        if (outerConstraints.maxHeight.isFinite &&
+            outerConstraints.maxHeight > 0) {
+          _viewportHeight = outerConstraints.maxHeight;
+        }
+        // Always derive fractions from the stable full viewport height.
+        _initialSize = _initialFor(_viewportHeight);
+        _effectiveMaxSize = _expandedFor(_viewportHeight, _initialSize);
 
-          final lockedSize = _lockedFor(_viewportHeight);
-          final lockedMax = (_lockedAnimatingCeiling != null &&
-                  _lockedAnimatingCeiling! > lockedSize)
-              ? _lockedAnimatingCeiling!.clamp(lockedSize, _maxCap)
-              : lockedSize;
-          final gesturesLocked =
-              _inputActive || ((_lockedToFirstState || _pendingLock) && keyboardOpen);
-          final maxSize = _lockedToFirstState
-              ? lockedMax
-              : (keyboardOpen ? _maxCap : _effectiveMaxSize);
-          final effectiveMinSize = gesturesLocked
-              ? lockedSize.clamp(_minSize, maxSize)
-              : ((_scrollLockActive &&
-                      _lockedExtentDuringScroll != null &&
-                      !_userDraggingHeader)
-                  ? _lockedExtentDuringScroll!.clamp(_minSize, maxSize)
-                  : _minSize);
-          final initialSize =
-              (_lockedToFirstState ? lockedSize : _initialSize)
-                  .clamp(effectiveMinSize, maxSize);
-          final snapSizes = (!gesturesLocked &&
-                  !_lockedToFirstState &&
-                  initialSize > effectiveMinSize + 0.02 &&
-                  initialSize < maxSize - 0.02)
-              ? <double>[initialSize]
-              : const <double>[];
+        final lockedSize = _lockedFor(_viewportHeight);
+        final lockedMax = (_lockedAnimatingCeiling != null &&
+                _lockedAnimatingCeiling! > lockedSize)
+            ? _lockedAnimatingCeiling!.clamp(lockedSize, _maxCap)
+            : lockedSize;
+        final gesturesLocked =
+            _inputActive || ((_lockedToFirstState || _pendingLock) && keyboardOpen);
+        final unlockedKeyboardMin = (!gesturesLocked && keyboardOpen && _viewportHeight > 0)
+            ? ((_measuredCollapsed ?? (_initialSize * _viewportHeight)) + viewInsets) /
+                _viewportHeight
+            : _minSize;
+        final maxSize = _lockedToFirstState
+            ? lockedMax
+            : (keyboardOpen ? _maxCap : _effectiveMaxSize);
+        final effectiveMinSize = gesturesLocked
+            ? lockedSize.clamp(_minSize, maxSize)
+            : ((_scrollLockActive &&
+                    _lockedExtentDuringScroll != null &&
+                    !_userDraggingHeader)
+                ? _lockedExtentDuringScroll!.clamp(_minSize, maxSize)
+                : unlockedKeyboardMin.clamp(_minSize, maxSize));
+        final initialSize =
+            (_lockedToFirstState ? lockedSize : _initialSize)
+                .clamp(effectiveMinSize, maxSize);
+        final snapSizes = (!gesturesLocked &&
+                !_lockedToFirstState &&
+                initialSize > effectiveMinSize + 0.02 &&
+                initialSize < maxSize - 0.02)
+            ? <double>[initialSize]
+            : const <double>[];
 
-          final keyboardJustClosed = _wasKeyboardOpen && !keyboardOpen;
-          _wasKeyboardOpen = keyboardOpen;
-          if (keyboardOpen && keyboardInsetChanged && _lockedToFirstState) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted || _dismissed || !_controller.isAttached) return;
-              if (_userDraggingHeader || !_lockedToFirstState) return;
-              final target = _lockedFor(_viewportHeight);
-              if ((_controller.size - target).abs() > 0.004) {
-                _controller.jumpTo(target.clamp(_minSize, _maxCap));
-              }
-            });
-          } else if (keyboardJustClosed) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted || _dismissed || !_controller.isAttached) return;
-              if (_userDraggingHeader) return;
-              final target = (_lockedToFirstState || _pendingLock)
-                  ? _lockedFor(_viewportHeight)
-                  : (_isExpanded.value && _effectiveMaxSize > _initialSize + 0.03
-                      ? _effectiveMaxSize
-                      : _initialSize);
-              if ((_controller.size - target).abs() > 0.005) {
-                unawaited(
-                  _controller.animateTo(
-                    target.clamp(_minSize, _maxCap),
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                  ),
-                );
-              }
-            });
-          }
-
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _dismiss,
+        final keyboardJustClosed = _wasKeyboardOpen && !keyboardOpen;
+        _wasKeyboardOpen = keyboardOpen;
+        if (keyboardJustClosed && !_lockedToFirstState && !_pendingLock) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || _dismissed || !_controller.isAttached) return;
+            if (_userDraggingHeader) return;
+            final target = _isExpanded.value && _effectiveMaxSize > _initialSize + 0.03
+                ? _effectiveMaxSize
+                : _initialSize;
+            if ((_controller.size - target).abs() > 0.005) {
+              unawaited(
+                _controller.animateTo(
+                  target.clamp(_minSize, _maxCap),
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
                 ),
+              );
+            }
+          });
+        }
+
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _dismiss,
               ),
-              Listener(
-                onPointerDown: (_) => _pointerDown = true,
-                onPointerUp: (_) {
-                  _pointerDown = false;
-                  if (_scrollLockActive && !_scrolling && _lastScrollAtTop) {
-                    _updateScrollLock(false, null);
+            ),
+            Listener(
+              onPointerDown: (_) => _pointerDown = true,
+              onPointerUp: (_) {
+                _pointerDown = false;
+                if (_scrollLockActive && !_scrolling && _lastScrollAtTop) {
+                  _updateScrollLock(false, null);
+                }
+              },
+              onPointerCancel: (_) {
+                _pointerDown = false;
+                if (_scrollLockActive && !_scrolling && _lastScrollAtTop) {
+                  _updateScrollLock(false, null);
+                }
+              },
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (n) {
+                  if (n.metrics.axis == Axis.vertical) {
+                    _lastScrollAtTop =
+                        n.metrics.pixels <= n.metrics.minScrollExtent + 0.5;
                   }
+                  return _onScrollNotification(n);
                 },
-                onPointerCancel: (_) {
-                  _pointerDown = false;
-                  if (_scrollLockActive && !_scrolling && _lastScrollAtTop) {
-                    _updateScrollLock(false, null);
-                  }
-                },
-                child: NotificationListener<ScrollNotification>(
-                  onNotification: (n) {
-                    if (n.metrics.axis == Axis.vertical) {
-                      _lastScrollAtTop =
-                          n.metrics.pixels <= n.metrics.minScrollExtent + 0.5;
-                    }
-                    return _onScrollNotification(n);
-                  },
-                  child: NotificationListener<DraggableScrollableNotification>(
-                    onNotification: _onNotification,
-                    child: DraggableScrollableSheet(
-                      controller: _controller,
-                      expand: true,
-                      initialChildSize: initialSize,
-                      minChildSize: effectiveMinSize,
-                      maxChildSize: maxSize,
-                      snap: !gesturesLocked,
-                      snapSizes: snapSizes,
-                      snapAnimationDuration: const Duration(milliseconds: 220),
-                      shouldCloseOnMinExtent: !_scrollLockActive && !gesturesLocked,
+                child: NotificationListener<DraggableScrollableNotification>(
+                  onNotification: _onNotification,
+                  child: DraggableScrollableSheet(
+                    controller: _controller,
+                    expand: true,
+                    initialChildSize: initialSize,
+                    minChildSize: effectiveMinSize,
+                    maxChildSize: maxSize,
+                    snap: !gesturesLocked,
+                    snapSizes: snapSizes,
+                    snapAnimationDuration: const Duration(milliseconds: 220),
+                    shouldCloseOnMinExtent: !_scrollLockActive && !gesturesLocked,
                     builder: (sheetContext, scrollController) {
                       final content = widget.builder(
                         sheetContext,
@@ -748,21 +745,24 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
                             top: Radius.circular(28),
                           ),
                           clipBehavior: Clip.antiAlias,
-                          child: LayoutBuilder(
-                            builder: (context, sheetConstraints) {
-                              final h = sheetConstraints.maxHeight;
-                              final layoutHeight = h.isFinite
-                                  ? (h < _minLayoutHeight ? _minLayoutHeight : h)
-                                  : _minLayoutHeight;
-                              return ClipRect(
-                                child: OverflowBox(
-                                  alignment: Alignment.topCenter,
-                                  minHeight: layoutHeight,
-                                  maxHeight: layoutHeight,
-                                  child: content,
-                                ),
-                              );
-                            },
+                          child: Padding(
+                            padding: EdgeInsets.only(bottom: viewInsets),
+                            child: LayoutBuilder(
+                              builder: (context, sheetConstraints) {
+                                final h = sheetConstraints.maxHeight;
+                                final layoutHeight = h.isFinite
+                                    ? (h < _minLayoutHeight ? _minLayoutHeight : h)
+                                    : _minLayoutHeight;
+                                return ClipRect(
+                                  child: OverflowBox(
+                                    alignment: Alignment.topCenter,
+                                    minHeight: layoutHeight,
+                                    maxHeight: layoutHeight,
+                                    child: content,
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                         ),
                       );
@@ -770,11 +770,10 @@ class _QuickEditDraggableSheetState extends State<_QuickEditDraggableSheet> {
                   ),
                 ),
               ),
-              ),
-            ],
-          );
-        },
-      ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

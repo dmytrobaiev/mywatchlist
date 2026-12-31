@@ -11,11 +11,19 @@ import 'package:mywatchlist/ui/features/detail/widgets/simkl/simkl_media_widgets
 /// One search over every Simkl catalogue: TV shows, anime and movies at once, one row of
 /// posters per catalogue. "See all" opens that catalogue's own search page.
 class SimklSearchAllPage extends StatefulWidget {
-  const SimklSearchAllPage({super.key, this.service, this.initialQuery = ''});
+  const SimklSearchAllPage({
+    super.key,
+    this.service,
+    this.initialQuery = '',
+    this.showBackButton = true,
+  });
 
   /// Test hook; defaults to the shared Simkl discover service.
   final SimklDiscoverService? service;
   final String initialQuery;
+
+  /// False when embedded inside the bottom-nav Search tab.
+  final bool showBackButton;
 
   @override
   State<SimklSearchAllPage> createState() => _SimklSearchAllPageState();
@@ -74,28 +82,59 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 0,
-        title: TextField(
-          controller: _controller,
-          autofocus: widget.initialQuery.isEmpty,
-          textInputAction: TextInputAction.search,
-          onChanged: _onChanged,
-          onSubmitted: (_) => _search(),
-          decoration: InputDecoration(hintText: s.Skn_Search_All, border: InputBorder.none),
-        ),
-        actions: [
-          if (_controller.text.isNotEmpty)
-            IconButton(
-              tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-              icon: const Icon(Icons.close_rounded),
-              onPressed: () {
-                _controller.clear();
-                _search();
-              },
+        automaticallyImplyLeading: widget.showBackButton,
+        titleSpacing: widget.showBackButton ? 0 : 14,
+        title: Padding(
+          padding: EdgeInsetsDirectional.only(end: widget.showBackButton ? 12 : 14),
+          child: Container(
+            height: 42,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(999),
             ),
-        ],
+            padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
+            child: Row(
+              children: [
+                Icon(Icons.search_rounded, size: 20, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    autofocus: widget.showBackButton && widget.initialQuery.isEmpty,
+                    textInputAction: TextInputAction.search,
+                    style: theme.textTheme.bodyMedium,
+                    onChanged: _onChanged,
+                    onSubmitted: (_) => _search(),
+                    decoration: InputDecoration(
+                      hintText: s.Skn_Search_All,
+                      hintStyle: theme.textTheme.bodyMedium
+                          ?.copyWith(color: scheme.onSurfaceVariant),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                      border: InputBorder.none,
+                    ),
+                  ),
+                ),
+                if (_controller.text.isNotEmpty)
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                    icon: Icon(Icons.close_rounded, size: 18, color: scheme.onSurfaceVariant),
+                    onPressed: () {
+                      _controller.clear();
+                      _search();
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
       body: _text.isEmpty
           ? const SizedBox.shrink()

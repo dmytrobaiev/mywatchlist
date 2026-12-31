@@ -100,11 +100,15 @@ void main() {
       expect(find.text('Full Metal Panic? Fumoffu'), findsNothing);
     });
 
-    testWidgets('the display menu switches the grid to a list', (tester) async {
+    testWidgets('the display tab inside the sheet switches the grid to a list', (tester) async {
       await pump(tester);
-      await tester.tap(find.byKey(const ValueKey('studio-display')));
+      await tester.tap(find.byKey(const ValueKey('studio-sort')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('List').last);
+      await tester.tap(find.text(S.current.UserList_Display));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.current.UserList_Layout_List));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(FilledButton).last);
       await tester.pumpAndSettle();
       expect(find.byType(EntryListTile), findsWidgets);
     });

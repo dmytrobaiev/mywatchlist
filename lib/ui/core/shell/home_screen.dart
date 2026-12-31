@@ -222,10 +222,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   late int _pageIndex;
 
-
-  /// The Main Tracker currently rendered inside [UnifiedAppShell].
-  AccountType? _shownTracker;
-
   /// Trackers whose "session expired" prompt was already shown.
   final Set<AccountType> _reLoginPrompted = {};
   bool _redirectingToLogin = false;
@@ -414,15 +410,10 @@ class _HomeScreenState extends State<HomeScreen> {
           return const AppStartupLoader();
         }
         _redirectingToLogin = false;
-        // The app icon shortcuts follow the Main Tracker (and the language: a language
-        // change rebuilds the whole tree).
+        // The app icon shortcuts follow the Main List tracker.
         unawaited(AppShortcuts.instance.sync(tracker));
-        if (_shownTracker != null && _shownTracker != tracker) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
-          });
-        }
-        _shownTracker = tracker;
+        // Catalogue model: switching Main List updates the data source in-place
+        // without popping Settings or swapping to a different tracker app.
         return UnifiedAppShell(
           tracker: tracker,
           pageIndex: _pageIndex,

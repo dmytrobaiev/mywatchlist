@@ -16,8 +16,17 @@ import 'package:mywatchlist/data/services/api/MAL/mal_user.dart';
 import 'package:mywatchlist/data/services/api/MAL/models/forum/forum_topics_data.dart';
 import 'package:mywatchlist/data/services/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/data/services/user/accounts/account_bloc.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/data/services/user/user_manager.dart';
+import 'package:mywatchlist/ui/core/shell/home_screen.dart' show HomeShell, HomeTab;
 import 'package:mywatchlist/ui/core/utils/app_routes.dart';
+import 'package:mywatchlist/ui/core/widgets/common/list_sort_filter.dart' show SortDirection;
+import 'package:mywatchlist/ui/features/library/widgets/anilist/anilist_user_list_adapter.dart';
+import 'package:mywatchlist/ui/features/library/widgets/kitsu/kitsu_user_list_adapter.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_query.dart' show ListSortKeys;
+import 'package:mywatchlist/ui/features/library/widgets/list/user_list_adapter.dart';
+import 'package:mywatchlist/ui/features/library/widgets/simkl/simkl_user_list_adapter.dart';
 import 'package:mywatchlist/ui/features/home/widgets/mal/contentlistwidget.dart';
 import 'package:mywatchlist/ui/features/home/widgets/mal/section_header.dart';
 import 'package:mywatchlist/ui/features/social/widgets/forum/forum_common.dart';
@@ -303,6 +312,61 @@ class _HomeUserListSectionState extends State<HomeUserListSection> {
     super.dispose();
   }
 
+  AccountType _activeMainTracker() {
+    final active = ActiveTrackerSession.current.active;
+    if (active != AccountType.none && UserManager.instance.isAuthenticated(active)) {
+      return active;
+    }
+    final authed = UserManager.instance.authenticatedTrackers
+        .where((t) => t != AccountType.none)
+        .firstOrNull;
+    return authed ?? AccountType.none;
+  }
+
+  Future<List<Anime>> _loadForTracker(
+    AccountType tracker, {
+    required String category,
+    required String? status,
+  }) async {
+    if (tracker == AccountType.myanimelist) {
+      return MalUser.getMyContentList(
+        category: category,
+        status: status,
+        limit: widget.section.itemCount,
+        sortType: 'list_updated_at',
+      );
+    }
+    // Simkl has no manga category: gracefully return empty for manga rows.
+    if (tracker == AccountType.simkl && category == 'manga') {
+      return const <Anime>[];
+    }
+    final UserListAdapter adapter = switch (tracker) {
+      AccountType.anilist => AnilistUserListAdapter(),
+      AccountType.kitsu => KitsuUserListAdapter(),
+      AccountType.simkl => SimklUserListAdapter(),
+      _ => throw StateError('Unsupported tracker: $tracker'),
+    };
+    final page = await adapter.fetch(
+      category: category,
+      status: ListEntryStatus.fromMal(status),
+      offset: 0,
+      limit: widget.section.itemCount,
+      apiSort: adapter.apiSort(category, ListSortKeys.updated, SortDirection.descending),
+    );
+    return [
+      for (final e in page.entries.take(widget.section.itemCount))
+        Anime(
+          id: e.malId ?? e.id,
+          title: e.title,
+          imageUrl: e.largeImageUrl ?? e.imageUrl ?? '',
+          score: e.meanScore ?? 0,
+          members: e.members ?? 0,
+          mediaType: e.mediaType,
+          numEpisodes: e.total,
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -312,12 +376,20 @@ class _HomeUserListSectionState extends State<HomeUserListSection> {
         children: [
           SectionHeader(
             title: widget.section.getDisplayTitle(),
-            onTap: () => AppRoutes.openUserList(context, const MalUserPage()),
+            onTap: () {
+              final shell = HomeShell.maybeOf(context);
+              if (shell != null) {
+                shell.selectTab(HomeTab.userList);
+              } else {
+                AppRoutes.openUserList(context, const MalUserPage());
+              }
+            },
           ),
           ListenableBuilder(
             listenable: UserManager.instance,
             builder: (context, _) {
-              if (!UserManager.instance.isAuthenticated(AccountType.myanimelist)) {
+              final tracker = _activeMainTracker();
+              if (tracker == AccountType.none) {
                 return HomeMessage(
                   icon: Icons.person_outline_rounded,
                   text: S.current.Hw_Sign_In_List,
@@ -325,7 +397,7 @@ class _HomeUserListSectionState extends State<HomeUserListSection> {
                   onAction: () => AppRoutes.openManageAccounts(context),
                 );
               }
-              return _loaded(context);
+              return _loaded(context, tracker);
             },
           ),
         ],
@@ -333,25 +405,21 @@ class _HomeUserListSectionState extends State<HomeUserListSection> {
     );
   }
 
-  Widget _loaded(BuildContext context) {
+  Widget _loaded(BuildContext context, AccountType tracker) {
     final category = widget.section.userCategory;
     final status = widget.section.userStatus;
+    final accountName = UserManager.instance.getUserByTracker(tracker)?.username;
     return HomeAsync<List<Anime>>(
       cacheKey: HomeUserListSection.cacheKeyFor(
-        tracker: AccountType.myanimelist,
-        accountId: UserManager.instance.mal.username,
+        tracker: tracker,
+        accountId: accountName,
         category: category,
         status: status,
         itemCount: widget.section.itemCount,
       ),
       maxAge: Duration(hours: widget.section.cacheDurationHours),
       refresh: widget.refresh,
-      load: () => MalUser.getMyContentList(
-        category: category,
-        status: status,
-        limit: widget.section.itemCount,
-        sortType: 'list_updated_at',
-      ),
+      load: () => _loadForTracker(tracker, category: category, status: status),
       loading: loadingCardList(
         containerHeight: widget.cardHeight,
         height: widget.cardHeight,

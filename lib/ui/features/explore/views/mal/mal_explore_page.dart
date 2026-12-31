@@ -24,7 +24,11 @@ import 'package:mywatchlist/ui/core/widgets/loading/shimmercolor.dart';
 /// Manga or coming back to the tab is instant. Searching lives in the search screen, opened from
 /// the app bar's search icon (DailyAL has no second search field on this page).
 class MalExplorePage extends StatefulWidget {
-  const MalExplorePage({super.key});
+  const MalExplorePage({super.key, this.showAppBar = true});
+
+  /// False when hosted inside [UnifiedExploreScreen] which renders the shared
+  /// [AppBarHome] header (`Discover | Community`).
+  final bool showAppBar;
 
   @override
   State<MalExplorePage> createState() => _MalExplorePageState();
@@ -82,24 +86,25 @@ class _MalExplorePageState extends State<MalExplorePage> {
     return CustomScrollView(
       key: PageStorageKey('explore-$category'),
       slivers: [
-        // The same header as the home tab: logo or title, search / bookmarks / calendar /
-        // settings, and the account avatar (sidebar).
-        SliverAppBar(
-          automaticallyImplyLeading: false,
-          floating: true,
-          snap: true,
-          titleSpacing: 0,
-          toolbarHeight: kToolbarHeight,
-          title: AppBarHome(
-            title: S.current.Explore_Title,
-            transparent: true,
-            showSettings: true,
+        if (widget.showAppBar)
+          // The same header as the home tab: logo or title, search / bookmarks / calendar /
+          // settings, and the account avatar (sidebar).
+          SliverAppBar(
+            automaticallyImplyLeading: false,
+            floating: true,
+            snap: true,
+            titleSpacing: 0,
+            toolbarHeight: kToolbarHeight,
+            title: AppBarHome(
+              title: S.current.Explore_Title,
+              transparent: true,
+              showSettings: true,
+            ),
+            // A non-empty action list stops the AppBar from adding its own end-drawer (☰)
+            // button next to the avatar, which already opens the sidebar. Flutter 3.35 has no
+            // `automaticallyImplyActions`, and an empty list does not count.
+            actions: const [SizedBox.shrink()],
           ),
-          // A non-empty action list stops the AppBar from adding its own end-drawer (☰)
-          // button next to the avatar, which already opens the sidebar. Flutter 3.35 has no
-          // `automaticallyImplyActions`, and an empty list does not count.
-          actions: const [SizedBox.shrink()],
-        ),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(kExplorePadding, 14, kExplorePadding, 14),

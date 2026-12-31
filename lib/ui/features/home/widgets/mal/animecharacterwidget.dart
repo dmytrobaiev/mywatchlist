@@ -88,120 +88,152 @@ List<String> _splitStaffRoles(String raw) {
   return out;
 }
 
+final RegExp _episodicRolePattern = RegExp(
+  r'\((?:[^)]*(?:\beps?\b|\bop\d*\b|\bed\d*\b|\btheme\b|\bepisode|\bsegment|\bpart\b)[^)]*)\)',
+  caseSensitive: false,
+);
+
+/// Seniority tier matching AniList's `RELEVANCE` staff sort order (verified
+/// against `Sousou no Frieren`, media 154587):
+/// - Series-wide (unqualified) roles precede episodic / OP / ED credits.
+/// - Core creative & department heads (`Original Story` → `Original Character
+///   Design` → `Director` → `Series Composition` → `Action Director` →
+///   `Character Design` → `Design Works` → `Art` → `Color` → `Photography` →
+///   `Editing` → `CG` → `Sound` → `Music`) precede production/producer roles
+///   (`Animation Producer` → `Planning` → `Executive Producer` → `Producer`),
+///   followed by theme songs and episodic direction/animation craft.
 int _singleRoleSeniority(String token) {
+  final hasEpisodicQualifier = _episodicRolePattern.hasMatch(token);
   final base = token
       .replaceAll(RegExp(r'\s*\([^)]*\)'), '')
       .trim()
       .toLowerCase();
-  if (base.isEmpty) return 15;
+  if (base.isEmpty) return 200;
 
-  // Tier 0: Top creative director
-  if (base == 'director' ||
+  int tier;
+  if (base == 'original story' ||
+      base == 'original creator' ||
+      base == 'creator') {
+    tier = 0;
+  } else if (base == 'original character design') {
+    tier = 1;
+  } else if (base == 'director' ||
       base == 'chief director' ||
       base == 'general director' ||
       base == 'supervising director') {
-    return 0;
-  }
-  // Tier 1: Original creator / story source
-  if (base == 'original creator' ||
-      base == 'original story' ||
-      base == 'creator') {
-    return 1;
-  }
-  // Tier 2: Executive / chief production leadership
-  if (base == 'executive producer' ||
-      base == 'chief producer' ||
-      base == 'planning' ||
-      base == 'planning producer') {
-    return 2;
-  }
-  // Tier 3: Series / assistant / co-director
-  if (base == 'series director' ||
+    tier = 2;
+  } else if (base == 'series director' ||
       base == 'assistant director' ||
       base == 'co-director' ||
       base == 'unit director' ||
       base == 'sub-director') {
-    return 3;
-  }
-  // Tier 4: Head writer / series composition
-  if (base == 'series composition' || base == 'head writer') {
-    return 4;
-  }
-  // Tier 5: Character design
-  if (base == 'character design' ||
-      base == 'original character design' ||
+    tier = 3;
+  } else if (base == 'series composition' || base == 'head writer') {
+    tier = 4;
+  } else if (base == 'action director') {
+    tier = 5;
+  } else if (base == 'character design' ||
+      base == 'chief character design' ||
       base == 'sub character design' ||
-      base == 'chief character design') {
-    return 5;
-  }
-  // Tier 6: Chief animation director
-  if (base == 'chief animation director' || base == 'supervising animation director') {
-    return 6;
-  }
-  // Tier 7: Composer / music
-  if (base == 'music' || base == 'music composition' || base == 'music producer') {
-    return 7;
-  }
-  // Tier 8: Producer
-  if (base == 'producer' ||
-      base == 'animation producer' ||
-      base == 'line producer' ||
-      base == 'creative producer') {
-    return 8;
-  }
-  // Tier 9: Department heads (art, sound, photography, CG, color, editing)
-  if (base == 'sound director' ||
-      base == 'art director' ||
-      base == 'chief art director' ||
-      base == 'director of photography' ||
-      base == 'photography' ||
-      base == 'color design' ||
-      base == 'color setting' ||
-      base == 'cgi director' ||
-      base == '3d director' ||
-      base == 'editing') {
-    return 9;
-  }
-  // Tier 10: Associate / assistant producers
-  if (base.contains('producer')) {
-    return 10;
-  }
-  // Tier 11: Script, storyboard, episode direction
-  if (base == 'script' ||
-      base == 'screenplay' ||
-      base == 'scenario' ||
-      base == 'storyboard' ||
-      base == 'episode director' ||
-      base == 'chief episode director') {
-    return 11;
-  }
-  // Tier 12: Animation & design directors
-  if (base == 'animation director' ||
-      base == 'action director' ||
-      base == 'effect director' ||
+      base == 'sub-character design') {
+    tier = 6;
+  } else if (base == 'original work assistance' ||
+      base == 'title logo design' ||
+      base == 'design works' ||
       base == 'mechanical design' ||
       base == 'mecha design' ||
-      base == 'monster design' ||
       base == 'prop design' ||
+      base == 'monster design' ||
+      base == 'creature design' ||
+      base == 'costume design') {
+    tier = 7;
+  } else if (base == 'art director' ||
+      base == 'chief art director' ||
       base == 'art design' ||
+      base == 'concept art' ||
       base == 'setting') {
-    return 12;
-  }
-  // Tier 13: Theme songs
-  if (base.startsWith('theme song') || base.startsWith('inserted song')) {
-    return 13;
-  }
-  // Tier 14: Production & animation craft
-  if (base.contains('animation') ||
+    tier = 8;
+  } else if (base == 'color design' || base == 'color setting') {
+    tier = 9;
+  } else if (base == 'director of photography' ||
+      base == 'assistant director of photography' ||
+      base == 'photography') {
+    tier = 10;
+  } else if (base == 'editing') {
+    tier = 11;
+  } else if (base == 'cg director' ||
+      base == 'cgi director' ||
+      base == '3d director') {
+    tier = 12;
+  } else if (base == 'sound director' || base == 'sound effects') {
+    tier = 13;
+  } else if (base == 'music' ||
+      base == 'music director' ||
+      base == 'music composition' ||
+      base == 'music producer') {
+    tier = 14;
+  } else if (base == 'animation producer' || base == 'production desk') {
+    tier = 15;
+  } else if (base == 'planning' || base == 'planning producer') {
+    tier = 16;
+  } else if (base == 'executive producer' || base == 'chief producer') {
+    tier = 17;
+  } else if (base == 'producer' ||
+      base == 'line producer' ||
+      base == 'creative producer' ||
+      base == 'associate producer' ||
+      base == 'assistant producer') {
+    tier = 18;
+  } else if (base == 'advertising producer' ||
+      base == 'advertising' ||
+      base == 'online editing' ||
+      base == 'sound production' ||
+      base == 'recording') {
+    tier = 19;
+  } else if (base == 'layout design' || base == 'cg producer') {
+    tier = 20;
+  } else if (base.contains('producer')) {
+    tier = 21;
+  } else if (base.startsWith('theme song') || base.startsWith('inserted song')) {
+    tier = 22;
+  } else if (base == 'script' || base == 'screenplay' || base == 'scenario') {
+    tier = 23;
+  } else if (base == 'episode director' || base == 'chief episode director') {
+    tier = 24;
+  } else if (base == 'storyboard') {
+    tier = 25;
+  } else if (base == 'chief animation director' ||
+      base == 'supervising animation director' ||
+      base == 'animation supervisor') {
+    tier = 26;
+  } else if (base == 'animation director' || base == 'effect director') {
+    tier = 27;
+  } else if (base == 'animation' ||
+      base == 'key animation' ||
+      base == '2nd key animation' ||
+      base == 'in-between animation' ||
+      base.contains('animation') ||
       base.contains('background') ||
       base.contains('sound') ||
       base.contains('layout') ||
       base.contains('paint') ||
       base.contains('production') ||
       base.contains('recording')) {
-    return 14;
+    tier = 28;
+  } else {
+    tier = 29;
   }
-  return 15;
+
+  // AniList places episodic / OP / ED qualified roles (e.g. `Director (ED2)`,
+  // `Script (eps 1-28)`, `Chief Animation Director (OP2, eps 2-27)`) in the
+  // secondary block after series-wide production & producer credits.
+  if (hasEpisodicQualifier && tier < 22) {
+    return 40 + tier;
+  }
+  if (hasEpisodicQualifier) {
+    return 40 + tier;
+  }
+  return tier;
 }
 
 /// Seniority rank for a MAL staff role string (lower = more senior).
@@ -209,8 +241,8 @@ int _singleRoleSeniority(String token) {
 /// senior position's rank.
 int staffRoleSeniority(String raw) {
   final roles = _splitStaffRoles(raw);
-  if (roles.isEmpty) return 15;
-  var best = 15;
+  if (roles.isEmpty) return 200;
+  var best = 200;
   for (final role in roles) {
     final rank = _singleRoleSeniority(role);
     if (rank < best) best = rank;

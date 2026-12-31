@@ -175,6 +175,81 @@ void main() {
       expect(capturedControls.isExpanded.value, isTrue);
     });
 
+    testWidgets('Notes sub-view animates monotonically without shake as keyboard viewInsets grow',
+        (tester) async {
+      late QuickEditSheetControls capturedControls;
+      final insets = ValueNotifier<double>(0);
+      addTearDown(insets.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => ValueListenableBuilder<double>(
+            valueListenable: insets,
+            builder: (context, kb, _) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                viewInsets: EdgeInsets.only(bottom: kb),
+              ),
+              child: child!,
+            ),
+          ),
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () {
+                  showUnifiedQuickEditSheet<void>(
+                    context: ctx,
+                    builder: (_, scrollController, controls) {
+                      capturedControls = controls;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        controls.reportHeights(
+                          collapsedHeight: 420,
+                          expandedHeight: 700,
+                        );
+                      });
+                      return Material(
+                        key: const ValueKey('notes-sheet-surface'),
+                        child: ListView(
+                          controller: scrollController,
+                          children: const [
+                            SizedBox(height: 220, child: Text('Notes Body')),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      capturedControls.setSheetLocked?.call(true);
+      capturedControls.reportSubViewHeight?.call(260);
+      capturedControls.setInputActive?.call(true);
+      await tester.pumpAndSettle();
+
+      final tops = <double>[];
+      for (final kb in const [0.0, 60.0, 120.0, 180.0, 240.0, 300.0]) {
+        insets.value = kb;
+        await tester.pump();
+        tops.add(tester.getTopLeft(find.byKey(const ValueKey('notes-sheet-surface'))).dy);
+      }
+      // Top coordinate should only stay flat or move upward (decreasing dy),
+      // never oscillating up-and-down across keyboard frames.
+      for (var i = 1; i < tops.length; i++) {
+        expect(
+          tops[i],
+          lessThanOrEqualTo(tops[i - 1] + 0.5),
+          reason: 'sheet top must never bounce downward while keyboard opens ($tops)',
+        );
+      }
+    });
+
     test('UnifiedQuickEditConfig exposes tracker capabilities declaratively', () {
       const malConfig = UnifiedQuickEditConfig(
         tracker: AccountType.myanimelist,

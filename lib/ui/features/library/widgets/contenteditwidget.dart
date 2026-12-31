@@ -11,6 +11,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/data/services/api/MAL/mal_connect.dart';
 import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
 import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
 import 'package:mywatchlist/data/repositories/private_notes/private_notes_store.dart';
 import 'package:mywatchlist/ui/core/utils/app_routes.dart';
@@ -23,6 +24,7 @@ import 'package:mywatchlist/ui/features/library/widgets/edit/edit_sections.dart'
 import 'package:mywatchlist/ui/features/library/widgets/edit/edit_swipe.dart';
 import 'package:mywatchlist/ui/features/library/widgets/edit/list_entry.dart';
 import 'package:mywatchlist/ui/features/library/widgets/edit/list_entry_service.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/unified_list_entry_service.dart';
 import 'package:mywatchlist/ui/features/library/widgets/edit/number_bar.dart' show editEaseOut;
 import 'package:mywatchlist/ui/features/library/widgets/edit/private_note_field.dart';
 import 'package:mywatchlist/ui/features/library/widgets/edit/quick_edit_sheet.dart';
@@ -219,7 +221,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   bool get _isAnime => widget.category.toLowerCase() == 'anime';
   bool get _isDraggableSheet => widget.scrollController != null;
   ListEntryService get _service =>
-      widget.service ?? const MalListEntryService();
+      widget.service ?? const UnifiedListEntryService();
   DateTime get _now => (widget.clock ?? DateTime.now)();
 
   EditExtras get _extras => EditExtras.instance;
@@ -312,7 +314,9 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   // ---------------------------------------------------------------------------
 
   bool get _readsMal =>
-      widget.service == null || widget.service is MalListEntryService;
+      widget.service is MalListEntryService ||
+      (widget.service == null &&
+          ActiveTrackerSession.current.active == AccountType.myanimelist);
 
   ListEntry _defaultDraftFor(EditableContent content) {
     final prefs = _prefs;

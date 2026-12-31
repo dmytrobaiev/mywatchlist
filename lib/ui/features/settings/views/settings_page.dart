@@ -1,21 +1,30 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/domain/models/constants.dart' show AccountType, showToast;
-import 'package:mywatchlist/data/services/frames/avatar_frames.dart';
-import 'package:mywatchlist/data/services/user/user_manager.dart';
-import 'package:mywatchlist/ui/core/utils/web_launcher.dart' show launchWebView;
-import 'package:mywatchlist/generated/l10n.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/data/services/api/jikan_source.dart';
-import 'package:mywatchlist/ui/features/settings/views/prefs/pref_widgets.dart';
+import 'package:mywatchlist/data/services/frames/avatar_frames.dart';
+import 'package:mywatchlist/data/services/user/accounts/account_bloc.dart';
+import 'package:mywatchlist/data/services/user/accounts/active_tracker_session.dart';
+import 'package:mywatchlist/data/services/user/trackers/models/tracker_model.dart';
+import 'package:mywatchlist/data/services/user/user_manager.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType, showToast;
+import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/ui/core/utils/app_routes.dart';
+import 'package:mywatchlist/ui/core/utils/web_launcher.dart' show launchWebView;
+import 'package:mywatchlist/ui/features/settings/views/prefs/pref_widgets.dart';
 
-/// Settings hub: one tile per [SettingsSection], grouped by theme (DAL `SettingsPage`).
+/// Unified Settings hub (Catalogue.moe model): **one identical Settings screen**
+/// regardless of which connected tracker is chosen as Main List.
 ///
-/// Every tile opens its page through [AppRoutes.settingsPageFor]; pages not built yet are
-/// "coming soon" stubs owned by their feature unit.
+/// Tracker connections, Main List selection, auto-sync mirroring, and
+/// per-tracker source preferences live inside **Sources & Connections**
+/// (`SettingsSection.accounts` → `ManageAccountsPage`).
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.trackerOverride});
 
-  /// Groups of the hub, in display order.
+  /// Optional override for tests that pump [SettingsPage] without an [AccountBloc].
+  final AccountType? trackerOverride;
+
+  /// Canonical settings sections shared across the unified app.
   static const List<(String Function(), List<SettingsSection>)> _groups = [
     (_accountTitle, [SettingsSection.accounts]),
     (
@@ -43,6 +52,37 @@ class SettingsPage extends StatelessWidget {
     (_infoTitle, [SettingsSection.about]),
   ];
 
+  /// All [SettingsSection] tiles displayed in the unified hub.
+  @visibleForTesting
+  static List<SettingsSection> sectionsFor(AccountType tracker) => [
+        for (final (_, sections) in _groups) ...sections,
+      ];
+
+  static AccountType _resolveTracker(BuildContext context, AccountType? override) {
+    if (override != null) return override;
+    try {
+      final state = context.watch<AccountBloc>().state;
+      if (state is AccountLoaded) return state.selectedAccountType;
+    } catch (_) {}
+    return ActiveTrackerSession.current.active;
+  }
+
+  static String _sourcesSubtitle(AccountType mainTracker) {
+    final connected = UserManager.instance.authenticatedTrackers
+        .where((t) => t != AccountType.none)
+        .toList();
+    if (mainTracker == AccountType.none && connected.isEmpty) {
+      return SettingsSection.accounts.description;
+    }
+    final mainName = TrackerInfo.of(mainTracker)?.name ?? mainTracker.name;
+    final others = connected
+        .where((t) => t != mainTracker)
+        .map((t) => TrackerInfo.of(t)?.name ?? t.name)
+        .toList();
+    if (others.isEmpty) return 'Main list: $mainName';
+    return 'Main list: $mainName · Connected: ${others.join(', ')}';
+  }
+
   static String _accountTitle() => S.current.Settings_Section_Account;
   static String _appearanceTitle() => S.current.Settings_Section_Appearance;
   static String _contentTitle() => S.current.Settings_Section_Content;
@@ -52,6 +92,12 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final mainTracker = _resolveTracker(context, trackerOverride);
+    final showFrameStore =
+        UserManager.instance.isAuthenticated(AccountType.myanimelist) ||
+            mainTracker == AccountType.myanimelist ||
+            mainTracker == AccountType.none;
+
     return Scaffold(
       body: CustomScrollView(
         slivers: [
@@ -61,9 +107,7 @@ class SettingsPage extends StatelessWidget {
             SliverToBoxAdapter(
               child: _SettingsGroup(
                 children: [
-                  // The frame store opens in the browser, before About (frames are worn by MAL
-                  // accounts).
-                  if (sections.first == SettingsSection.about)
+                  if (showFrameStore && sections.first == SettingsSection.about)
                     _SettingsTile(
                       icon: Icons.storefront_rounded,
                       title: S.current.Afr_Get_Frame,
@@ -71,8 +115,17 @@ class SettingsPage extends StatelessWidget {
                       onTap: () => openFrameStore(),
                     ),
                   for (final section in sections)
-                    if (section == SettingsSection.dataSources)
-                      // The line shows the live source and the mute date.
+                    if (section == SettingsSection.accounts)
+                      ListenableBuilder(
+                        listenable: UserManager.instance,
+                        builder: (context, _) => _SettingsTile(
+                          icon: section.icon,
+                          title: section.title,
+                          subtitle: _sourcesSubtitle(mainTracker),
+                          onTap: () => AppRoutes.openSettingsPage(context, section),
+                        ),
+                      )
+                    else if (section == SettingsSection.dataSources)
                       ListenableBuilder(
                         listenable: JikanSource.instance,
                         builder: (context, _) => _sectionTile(context, section),

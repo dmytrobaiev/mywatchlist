@@ -32,6 +32,9 @@ class AnilistBrowseScreen extends StatefulWidget {
   /// The kind the search opens on; titles of [query]'s category by default.
   final AnilistSearchKind? kind;
 
+  /// False when embedded inside the bottom-nav Search tab.
+  final bool showBackButton;
+
   const AnilistBrowseScreen({
     super.key,
     required this.title,
@@ -40,6 +43,7 @@ class AnilistBrowseScreen extends StatefulWidget {
     this.service,
     this.catalog,
     this.kind,
+    this.showBackButton = true,
   });
 
   @override
@@ -222,17 +226,57 @@ class _AnilistBrowseScreenState extends State<AnilistBrowseScreen> {
     ];
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: widget.showBackButton,
+        titleSpacing: widget.searchable && !widget.showBackButton ? 14 : null,
         title: widget.searchable
-            ? TextField(
-                controller: _text,
-                autofocus: (widget.query.search ?? '').isEmpty,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(hintText: s.Als_Search_Hint, border: InputBorder.none),
-                onChanged: _onText,
-                onSubmitted: (v) {
-                  _debounce?.cancel();
-                  _setQuery(_query.copyWith(search: v));
-                },
+            ? Container(
+                height: 42,
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
+                child: Row(
+                  children: [
+                    Icon(Icons.search_rounded, size: 20, color: cs.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _text,
+                        autofocus: widget.showBackButton && (widget.query.search ?? '').isEmpty,
+                        textInputAction: TextInputAction.search,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                        decoration: InputDecoration(
+                          hintText: s.Als_Search_Hint,
+                          hintStyle: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(color: cs.onSurfaceVariant),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                          border: InputBorder.none,
+                        ),
+                        onChanged: _onText,
+                        onSubmitted: (v) {
+                          _debounce?.cancel();
+                          _setQuery(_query.copyWith(search: v));
+                        },
+                      ),
+                    ),
+                    if (_text.text.isNotEmpty)
+                      IconButton(
+                        tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                        icon: Icon(Icons.close_rounded, size: 18, color: cs.onSurfaceVariant),
+                        onPressed: () {
+                          _text.clear();
+                          _onText('');
+                        },
+                      ),
+                  ],
+                ),
               )
             : Text(widget.title),
         actions: [

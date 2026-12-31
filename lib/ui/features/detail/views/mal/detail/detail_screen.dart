@@ -10,6 +10,7 @@ import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_data.dart
 import 'package:mywatchlist/data/services/api/meta/meta_api.dart';
 import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_edit_panel.dart';
 import 'package:mywatchlist/ui/features/library/widgets/edit/quick_edit_sheet.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/unified_list_entry_service.dart';
 import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_error.dart';
 import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_fab.dart';
 import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_sections.dart';
@@ -223,8 +224,8 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     _refreshSections();
   }
 
-  /// What follows the first details shown: the visit, the next episode and the featured
-  /// articles.
+  /// What follows the first details shown: the visit, the next episode, the
+  /// featured articles, and (when Main List is not MAL) the Main List entry status.
   void _afterContent(MalAnime content) {
     _recordVisit(Anime(
       id: _id,
@@ -235,6 +236,31 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     ));
     _loadNextEpisode(content.status);
     _loadFeatured(content.title);
+    unawaited(_loadMainListEntryIfNonMal());
+  }
+
+  /// When Main List is AniList, Kitsu, or Simkl, hydrates the Detail FAB with
+  /// the user's live status/score from that Main List tracker.
+  Future<void> _loadMainListEntryIfNonMal() async {
+    final active = ActiveTrackerSession.current.active;
+    if (active == AccountType.myanimelist || active == AccountType.none) return;
+    const service = UnifiedListEntryService();
+    if (!service.canEdit) return;
+    try {
+      final loaded = await service.load(_id, isAnime: !_data.isManga);
+      final entry = loaded.entry;
+      if (!mounted || entry == null || entry.status.isEmpty) return;
+      setState(() {
+        _deletedOptimistically = false;
+        _liveStatus = LiveListStatus(
+          status: entry.status,
+          score: entry.score,
+          progress: entry.progress,
+        );
+      });
+    } catch (_) {
+      // Non-fatal: FAB stays in Add-to-List state until tapped.
+    }
   }
 
   Future<void> _loadHtml() async {

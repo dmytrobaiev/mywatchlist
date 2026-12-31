@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/ui/core/shell/adapters/anilist/anilist_top_bar.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/data/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/ui/features/library/widgets/anilist/anilist_thread_tile.dart';
@@ -29,13 +28,16 @@ class AnilistForumPage extends StatefulWidget {
     this.mediaId,
     this.standalone = false,
     this.embedded = false,
+    this.showAppBar = true,
   });
 
   final bool standalone;
 
-  /// The AniList app's "Forum" tab: the forum alone (the activity feed is on its home), under
-  /// the AniList app bar.
+  /// Kept for source compatibility.
   final bool embedded;
+
+  /// False when hosted inside [UnifiedExploreScreen] which provides [AppBarHome].
+  final bool showAppBar;
 
   final AnilistSocialService? service;
 
@@ -109,15 +111,14 @@ class _AnilistForumPageState extends State<AnilistForumPage> with SingleTickerPr
           : null,
       body: Column(
         children: [
-          if (widget.embedded)
-            AppBar(
-              automaticallyImplyLeading: false,
-              backgroundColor: Colors.transparent,
-              centerTitle: false,
-              title: Text(s.Hw_Tab_Forum),
-              actions: [menu, const AnilistBarActions(showSearch: false)],
+          if (widget.embedded && widget.showAppBar)
+            AppBarHome(
+              title: s.Hw_Tab_Forum,
+              transparent: true,
+              showSettings: true,
+              trailingActions: [menu],
             )
-          else if (!standalone) ...[
+          else if (!standalone && widget.showAppBar) ...[
             AppBarHome(
               title: s.Al_Forum_Title,
               showSearch: false,

@@ -8,6 +8,9 @@ import 'package:mywatchlist/ui/features/settings/views/pages/settings_section.da
 import 'package:mywatchlist/ui/features/calendar/widgets/anilist/anilist_calendar_page.dart';
 import 'package:mywatchlist/ui/features/calendar/widgets/kitsu/kitsu_calendar_page.dart';
 import 'package:mywatchlist/ui/features/detail/views/mal/contentdetailedscreen.dart';
+import 'package:mywatchlist/ui/features/detail/views/unified_media_detail_screen.dart';
+import 'package:mywatchlist/domain/identity/work_identity.dart' show MediaKind;
+import 'package:mywatchlist/domain/models/media_detail_snapshot.dart';
 import 'package:mywatchlist/ui/features/home/views/bookmarks_screen.dart';
 import 'package:mywatchlist/ui/features/calendar/views/calendar_screen.dart';
 import 'package:mywatchlist/ui/core/shell/home_screen.dart';
@@ -139,6 +142,33 @@ abstract final class AppRoutes {
             AccountType.kitsu => const KitsuCalendarPage(),
             _ => CalendarScreen(initialWeekday: initialWeekday),
           });
+
+  /// Opens the unified tracker-agnostic [UnifiedMediaDetailScreen] backed by
+  /// `MediaDetailRepository` and `MergeMediaDetail`.
+  static Future<void> openUnifiedDetail(
+    BuildContext context, {
+    required AccountType primaryTracker,
+    required MediaKind kind,
+    required String primarySiteId,
+    required Future<MediaDetailSnapshot> Function() primaryFetcher,
+    Map<AccountType, Future<MediaDetailSnapshot?> Function(String siteId)>
+        secondaryFetchers =
+        const <AccountType, Future<MediaDetailSnapshot?> Function(String)>{},
+    String? placeholderTitle,
+    String? placeholderPosterUrl,
+    VoidCallback? onEditPressed,
+  }) =>
+      openUnifiedMediaDetail(
+        context,
+        primaryTracker: primaryTracker,
+        kind: kind,
+        primarySiteId: primarySiteId,
+        primaryFetcher: primaryFetcher,
+        secondaryFetchers: secondaryFetchers,
+        placeholderTitle: placeholderTitle,
+        placeholderPosterUrl: placeholderPosterUrl,
+        onEditPressed: onEditPressed,
+      );
 
   /// The active tracker's own search: AniList's, Simkl's, Kitsu's search page, or the MAL one.
   static Future<void> openTrackerSearch(BuildContext context) async {
