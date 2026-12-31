@@ -76,7 +76,7 @@ Future<void> _pumpGrid(
       entry: entries[i],
       subType: subType,
       actions: rec.actions,
-      style: const EntryCardStyle(),
+      style: const EntryCardStyle(newComfortableGrid: false),
       now: DateTime(2026, 10, 27),
     ),
   );
@@ -107,7 +107,7 @@ void main() {
 
     expect(find.text('8.10'), findsOneWidget);
     expect(find.text('CW'), findsOneWidget);
-    expect(find.byIcon(Icons.edit), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
     final title = tester.widget<Text>(find.text('Frieren'));
     expect(title.maxLines, 1);
     // DailyAL shows the first three genres.
@@ -191,14 +191,18 @@ void main() {
     expect(find.text('EC'), findsOneWidget);
     expect(find.text('FIN'), findsOneWidget);
     expect(find.text('PRÉ'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('12 épisodes diffusés, 8 épisodes non vus')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('8 épisodes non vus')), findsOneWidget);
   });
 
   group('episode badges', () {
-    testWidgets('grid: blue released and red unseen', (tester) async {
-      await _pumpGrid(tester, [_entry(1, progress: 4)], _Recorder());
-      expect(find.text('12'), findsOneWidget);
-      expect(find.text('+8'), findsOneWidget);
+    testWidgets('classic comfortable and compact grids hide blue released badge and keep red unseen',
+        (tester) async {
+      for (final subType in [DisplaySubType.comfortable, DisplaySubType.compact]) {
+        await _pumpGrid(tester, [_entry(1, progress: 4)], _Recorder(), subType: subType);
+        expect(find.text('12'), findsNothing, reason: '$subType');
+        expect(find.text('+8'), findsOneWidget, reason: '$subType');
+        expect(find.byType(EntryProgressBar), findsOneWidget, reason: '$subType');
+      }
     });
 
     testWidgets('grid: only red when nothing is watched, nothing when caught up', (tester) async {
@@ -212,12 +216,15 @@ void main() {
       expect(find.textContaining('+'), findsOneWidget);
     });
 
-    testWidgets('cover only and compact grids show both badges', (tester) async {
-      for (final subType in [DisplaySubType.cover_only_grid, DisplaySubType.compact]) {
-        await _pumpGrid(tester, [_entry(1, progress: 4)], _Recorder(), subType: subType);
-        expect(find.text('12'), findsOneWidget, reason: '$subType');
-        expect(find.text('+8'), findsOneWidget, reason: '$subType');
-      }
+    testWidgets('cover only grid keeps both blue released and red unseen badges', (tester) async {
+      await _pumpGrid(
+        tester,
+        [_entry(1, progress: 4)],
+        _Recorder(),
+        subType: DisplaySubType.cover_only_grid,
+      );
+      expect(find.text('12'), findsOneWidget);
+      expect(find.text('+8'), findsOneWidget);
     });
 
     testWidgets('a list row printing the progress shows only the red badge', (tester) async {
@@ -237,7 +244,7 @@ void main() {
                 entry: _entry(1, progress: 4),
                 subType: DisplaySubType.comfortable,
                 actions: rec.actions,
-                style: const EntryCardStyle(),
+                style: const EntryCardStyle(newComfortableGrid: false),
                 now: DateTime(2026, 10, 27),
                 locale: 'en',
               ),
@@ -246,7 +253,7 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('4 / 12 ep.'), findsOneWidget);
+      expect(find.text('4/12 ep.'), findsOneWidget);
       expect(find.text('+8'), findsOneWidget);
       expect(find.text('12'), findsNothing);
     });
@@ -266,6 +273,7 @@ void main() {
           _entry(1, progress: 2, total: 0, release: ReleaseState.releasing, releaseStart: '2026-09-01'),
         ],
         _Recorder(),
+        subType: DisplaySubType.cover_only_grid,
       );
       // Episode 7 airs next: 6 aired, 2 watched.
       expect(find.text('6'), findsOneWidget);

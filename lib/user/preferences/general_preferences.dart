@@ -15,6 +15,14 @@ enum StartupPage { home, explore, userList, forum, profile, calendar, search }
 /// plan to watch), in that order.
 const int statsChartColorCount = 5;
 
+/// Where saved pictures go (Settings > Downloads): the gallery (`Pictures/<folder>`) or
+/// the Downloads folder (`Download/<folder>`). Android 10+ writes there through MediaStore,
+/// without a storage permission; any other folder would need one.
+enum DownloadLocation { pictures, downloads }
+
+/// Folder name used when the user leaves it empty.
+const String defaultDownloadFolder = 'MyWatchList';
+
 /// A stats chart colour slot left to the theme.
 const int themeChartColor = -1;
 
@@ -41,9 +49,6 @@ class GeneralPreferences extends Equatable {
   final bool showPriority;
   final bool autoTranslateSynopsis;
 
-  /// Home page quote widget shows only the last quote.
-  final bool showOnlyLastQuote;
-
   /// Set the start date when an entry moves to watching/reading and the finish date when it
   /// moves to completed.
   final bool autoAddStartEndDate;
@@ -66,21 +71,24 @@ class GeneralPreferences extends Equatable {
   /// Link group opened first in the "Available at" section of a detail page.
   final LinkType preferredLinkType;
 
-  /// Detail page sections start expanded.
-  final bool detailsExpanded;
-
-  /// Display used by search and list pages until the user picks another one.
+  /// Display used by list pages until the user picks another one.
   final DisplayType defaultDisplayType;
-
-  /// Sort field of the user's anime / manga list (MAL API name, e.g. `list_updated_at`).
-  final String userListAnimeSort;
-  final String userListMangaSort;
 
   /// Dub information (DAL "Dub" settings).
   final bool showDubStatus;
   final String dubLanguage;
   final int dubIconStyle;
   final int dubMinSourceCount;
+
+  /// Forum posts show only the last quote of a reply (DailyAL `showOnlyLastQuote`).
+  final bool showOnlyLastQuote;
+
+  /// User profiles open with their header expanded (DailyAL `detailsExpanded`).
+  final bool detailsExpanded;
+
+  /// Settings > Downloads.
+  final DownloadLocation downloadLocation;
+  final String downloadFolder;
 
   const GeneralPreferences({
     this.preferredTitle = TitleLang.ro,
@@ -90,7 +98,6 @@ class GeneralPreferences extends Equatable {
     this.allowYoutubePlayer = false,
     this.showPriority = false,
     this.autoTranslateSynopsis = false,
-    this.showOnlyLastQuote = true,
     this.autoAddStartEndDate = true,
     this.showAiringInfo = false,
     this.statsBreakdownChart = false,
@@ -103,14 +110,15 @@ class GeneralPreferences extends Equatable {
       themeChartColor,
     ],
     this.preferredLinkType = LinkType.streaming,
-    this.detailsExpanded = true,
     this.defaultDisplayType = DisplayType.list_vert,
-    this.userListAnimeSort = 'list_updated_at',
-    this.userListMangaSort = 'list_updated_at',
     this.showDubStatus = false,
     this.dubLanguage = 'english',
     this.dubIconStyle = 0,
     this.dubMinSourceCount = 1,
+    this.showOnlyLastQuote = true,
+    this.detailsExpanded = true,
+    this.downloadLocation = DownloadLocation.pictures,
+    this.downloadFolder = defaultDownloadFolder,
   });
 
   /// Colour of stats chart slot [index], or null when the theme colour applies.
@@ -128,21 +136,21 @@ class GeneralPreferences extends Equatable {
     bool? allowYoutubePlayer,
     bool? showPriority,
     bool? autoTranslateSynopsis,
-    bool? showOnlyLastQuote,
     bool? autoAddStartEndDate,
     bool? showAiringInfo,
     List<int>? statsChartColors,
     bool? statsBreakdownChart,
     bool? showMyListOnProfiles,
     LinkType? preferredLinkType,
-    bool? detailsExpanded,
     DisplayType? defaultDisplayType,
-    String? userListAnimeSort,
-    String? userListMangaSort,
     bool? showDubStatus,
     String? dubLanguage,
     int? dubIconStyle,
     int? dubMinSourceCount,
+    bool? showOnlyLastQuote,
+    bool? detailsExpanded,
+    DownloadLocation? downloadLocation,
+    String? downloadFolder,
   }) {
     return GeneralPreferences(
       preferredTitle: preferredTitle ?? this.preferredTitle,
@@ -152,7 +160,6 @@ class GeneralPreferences extends Equatable {
       allowYoutubePlayer: allowYoutubePlayer ?? this.allowYoutubePlayer,
       showPriority: showPriority ?? this.showPriority,
       autoTranslateSynopsis: autoTranslateSynopsis ?? this.autoTranslateSynopsis,
-      showOnlyLastQuote: showOnlyLastQuote ?? this.showOnlyLastQuote,
       autoAddStartEndDate: autoAddStartEndDate ?? this.autoAddStartEndDate,
       showAiringInfo: showAiringInfo ?? this.showAiringInfo,
       statsBreakdownChart: statsBreakdownChart ?? this.statsBreakdownChart,
@@ -161,14 +168,15 @@ class GeneralPreferences extends Equatable {
           ? List.unmodifiable(_normalizeChartColors(statsChartColors))
           : this.statsChartColors,
       preferredLinkType: preferredLinkType ?? this.preferredLinkType,
-      detailsExpanded: detailsExpanded ?? this.detailsExpanded,
       defaultDisplayType: defaultDisplayType ?? this.defaultDisplayType,
-      userListAnimeSort: userListAnimeSort ?? this.userListAnimeSort,
-      userListMangaSort: userListMangaSort ?? this.userListMangaSort,
       showDubStatus: showDubStatus ?? this.showDubStatus,
       dubLanguage: dubLanguage ?? this.dubLanguage,
       dubIconStyle: dubIconStyle ?? this.dubIconStyle,
       dubMinSourceCount: dubMinSourceCount ?? this.dubMinSourceCount,
+      showOnlyLastQuote: showOnlyLastQuote ?? this.showOnlyLastQuote,
+      detailsExpanded: detailsExpanded ?? this.detailsExpanded,
+      downloadLocation: downloadLocation ?? this.downloadLocation,
+      downloadFolder: downloadFolder ?? this.downloadFolder,
     );
   }
 
@@ -188,21 +196,21 @@ class GeneralPreferences extends Equatable {
         'allowYoutubePlayer': allowYoutubePlayer,
         'showPriority': showPriority,
         'autoTranslateSynopsis': autoTranslateSynopsis,
-        'showOnlyLastQuote': showOnlyLastQuote,
         'autoAddStartEndDate': autoAddStartEndDate,
         'showAiringInfo': showAiringInfo,
         'statsChartColors': statsChartColors,
         'statsBreakdownChart': statsBreakdownChart,
         'showMyListOnProfiles': showMyListOnProfiles,
         'preferredLinkType': preferredLinkType.name,
-        'detailsExpanded': detailsExpanded,
         'defaultDisplayType': defaultDisplayType.name,
-        'userListAnimeSort': userListAnimeSort,
-        'userListMangaSort': userListMangaSort,
         'showDubStatus': showDubStatus,
         'dubLanguage': dubLanguage,
         'dubIconStyle': dubIconStyle,
         'dubMinSourceCount': dubMinSourceCount,
+        'showOnlyLastQuote': showOnlyLastQuote,
+        'detailsExpanded': detailsExpanded,
+        'downloadLocation': downloadLocation.name,
+        'downloadFolder': downloadFolder,
       };
 
   factory GeneralPreferences.fromJson(Map<String, dynamic> json) {
@@ -215,7 +223,6 @@ class GeneralPreferences extends Equatable {
       allowYoutubePlayer: readBool(json, 'allowYoutubePlayer', d.allowYoutubePlayer),
       showPriority: readBool(json, 'showPriority', d.showPriority),
       autoTranslateSynopsis: readBool(json, 'autoTranslateSynopsis', d.autoTranslateSynopsis),
-      showOnlyLastQuote: readBool(json, 'showOnlyLastQuote', d.showOnlyLastQuote),
       autoAddStartEndDate: readBool(json, 'autoAddStartEndDate', d.autoAddStartEndDate),
       showAiringInfo: readBool(json, 'showAiringInfo', d.showAiringInfo),
       statsBreakdownChart: readBool(json, 'statsBreakdownChart', d.statsBreakdownChart),
@@ -224,15 +231,17 @@ class GeneralPreferences extends Equatable {
           _normalizeChartColors(readIntList(json, 'statsChartColors', d.statsChartColors))),
       preferredLinkType:
           readEnum(json, 'preferredLinkType', LinkType.values, d.preferredLinkType),
-      detailsExpanded: readBool(json, 'detailsExpanded', d.detailsExpanded),
       defaultDisplayType:
           readEnum(json, 'defaultDisplayType', DisplayType.values, d.defaultDisplayType),
-      userListAnimeSort: readString(json, 'userListAnimeSort', d.userListAnimeSort),
-      userListMangaSort: readString(json, 'userListMangaSort', d.userListMangaSort),
       showDubStatus: readBool(json, 'showDubStatus', d.showDubStatus),
       dubLanguage: readString(json, 'dubLanguage', d.dubLanguage),
       dubIconStyle: readInt(json, 'dubIconStyle', d.dubIconStyle),
       dubMinSourceCount: readInt(json, 'dubMinSourceCount', d.dubMinSourceCount),
+      showOnlyLastQuote: readBool(json, 'showOnlyLastQuote', d.showOnlyLastQuote),
+      detailsExpanded: readBool(json, 'detailsExpanded', d.detailsExpanded),
+      downloadLocation:
+          readEnum(json, 'downloadLocation', DownloadLocation.values, d.downloadLocation),
+      downloadFolder: readString(json, 'downloadFolder', d.downloadFolder),
     );
   }
 
@@ -251,20 +260,20 @@ class GeneralPreferences extends Equatable {
         allowYoutubePlayer,
         showPriority,
         autoTranslateSynopsis,
-        showOnlyLastQuote,
         autoAddStartEndDate,
         showAiringInfo,
         statsChartColors,
         statsBreakdownChart,
         showMyListOnProfiles,
         preferredLinkType,
-        detailsExpanded,
         defaultDisplayType,
-        userListAnimeSort,
-        userListMangaSort,
         showDubStatus,
         dubLanguage,
         dubIconStyle,
         dubMinSourceCount,
+        showOnlyLastQuote,
+        detailsExpanded,
+        downloadLocation,
+        downloadFolder,
       ];
 }

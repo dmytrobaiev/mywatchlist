@@ -1,0 +1,19 @@
+{
+  "@@locale": "id_ID",
+  "Qer_Tap_Or_Drag": "Ketuk atau seret",
+  "Qer_Started": "Mulai",
+  "Qer_Finished": "Selesai",
+  "Qer_Rewatches": "Tonton ulang",
+  "Qer_Rereads": "Baca ulang",
+  "Qer_Add_Note": "Tambah catatan",
+  "Qer_Add_Note_Subtitle": "Pendapatmu, sampai mana kamu berhenti",
+  "Qer_Note": "Catatan",
+  "Qer_Tap_To_Edit": "Ketuk untuk mengedit",
+  "Qer_Add_Private_Note": "Tambah catatan pribadi",
+  "Qer_Add_Tag_Hint": "Tambah tag",
+  "Qer_Tags_Count": "{count}/{max}",
+  "Qer_Rewatch_Times": "{count}×",
+  "Qer_Finish_Rewatch": "Selesaikan tonton ulang (+1)",
+  "Qer_Finish_Reread": "Selesaikan baca ulang (+1)",
+  "Qer_Tap_Again_To_Remove": "Ketuk lagi untuk menghapus"
+}

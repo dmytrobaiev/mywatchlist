@@ -102,13 +102,25 @@ class _NewsTile extends StatelessWidget {
         if (imageUrl.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
-            child: AvatarWidget(
-              height: 220,
-              width: 120,
+            child: PreviewableImageHero(
               url: imageUrl,
-              onTap: () => zoomInImage(context, imageUrl),
-              radius: BorderRadius.circular(HomePageNewsWidget._radius),
-              userRoundBorderforLoading: false,
+              placeholderSize: const Size(120, 220),
+              placeholderFit: BoxFit.cover,
+              builder: (context, heroTag, openPreview) => Hero(
+                tag: heroTag,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: AvatarWidget(
+                    height: 220,
+                    width: 120,
+                    url: imageUrl,
+                    onTap: openPreview,
+                    onLongPress: openPreview,
+                    radius: BorderRadius.circular(HomePageNewsWidget._radius),
+                    userRoundBorderforLoading: false,
+                  ),
+                ),
+              ),
             ),
           ),
         Expanded(
@@ -126,16 +138,27 @@ class _NewsTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Expanded(
-                  child: Text(
-                    node['text'] ?? '',
-                    style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurface),
-                    overflow: TextOverflow.fade,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final style = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurface);
+                      final lineHeight = (style?.fontSize ?? 12.0) *
+                          (style?.height ?? 1.35) *
+                          MediaQuery.textScalerOf(context).scale(1.0);
+                      final maxLines = (constraints.maxHeight / lineHeight).floor().clamp(1, 20);
+                      return Text(
+                        node['text'] ?? '',
+                        style: style,
+                        maxLines: maxLines,
+                        overflow: TextOverflow.ellipsis,
+                      );
+                    },
                   ),
                 ),
                 const SizedBox(height: 10),
                 Text(
                   node['tags'] ?? '',
                   style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ],

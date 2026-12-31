@@ -89,7 +89,8 @@ String detailTabLabel(TabType type) {
     TabType.Interest_Stacks => s.Dh_Tab_Interest_Stacks,
     TabType.Characters => s.Dh_Tab_Characters,
     TabType.Staff => s.Dh_Tab_Staff,
-    TabType.Forums => s.Dh_Tab_Forums,
+    TabType.Forums => s.Forums,
+    TabType.Clubs => s.Clubs,
     TabType.Pictures => s.Dh_Tab_Pictures,
     TabType.Related_Anime => s.Dh_Tab_Related_Anime,
     TabType.News => s.Dh_Tab_News,
@@ -115,6 +116,7 @@ abstract final class DetailSections {
     TabType.Characters: charactersSection,
     TabType.Staff: staffSection,
     TabType.Forums: forumsSection,
+    TabType.Clubs: clubsSection,
     TabType.Pictures: picturesSection,
     TabType.Related_Anime: relatedAnimeSection,
     TabType.News: newsSection,
@@ -127,13 +129,22 @@ abstract final class DetailSections {
   };
 
   /// The user's visible section order for this category (contract pref).
-  static List<TabType> order(DetailData data, [ContentPreferences? prefs]) =>
-      (prefs ?? Preferences.content).visibleTabs(manga: data.isManga);
+  static List<TabType> order(DetailData data, [ContentPreferences? prefs]) {
+    final effective = prefs ?? Preferences.content;
+    return [
+      for (final tab in effective.visibleTabs(manga: data.isManga))
+        if (!(effective.hideForumsOnDetail && tab == TabType.Forums) &&
+            !(effective.hideClubsOnDetail && tab == TabType.Clubs))
+          tab,
+    ];
+  }
 
   /// Sections to show, in order. [order] defaults to the saved preference.
   static List<DetailSection> build(DetailData data, {List<TabType>? order}) {
     final result = <DetailSection>[];
     for (final type in order ?? DetailSections.order(data)) {
+      if (Preferences.content.hideForumsOnDetail && type == TabType.Forums) continue;
+      if (Preferences.content.hideClubsOnDetail && type == TabType.Clubs) continue;
       final section = registry[type]?.call(data);
       if (section != null) result.add(section);
     }

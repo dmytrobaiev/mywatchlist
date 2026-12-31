@@ -26,14 +26,29 @@ class MalUserProfilePage extends StatelessWidget {
         final signedIn = user.status == AuthStatus.AUTHENTICATED;
         if (!signedIn) {
           final s = S.of(context);
-          return SafeArea(
-            child: ProfileMessage(
-              icon: Icons.account_circle_outlined,
-              title: s.Prof_Sign_In_Title,
-              body: s.Prof_Sign_In_Body,
-              actionLabel: s.Prof_Sign_In,
-              onAction: () => AppRoutes.signInAgain(context, AccountType.myanimelist),
-            ),
+          return Column(
+            children: [
+              AppBar(
+                automaticallyImplyLeading: false,
+                title: Text(s.Prof_Title_Own),
+                actions: [
+                  IconButton(
+                    tooltip: s.Settings,
+                    icon: const Icon(Icons.settings_outlined),
+                    onPressed: () => AppRoutes.openSettings(context),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: ProfileMessage(
+                  icon: Icons.account_circle_outlined,
+                  title: s.Prof_Sign_In_Title,
+                  body: s.Prof_Sign_In_Body,
+                  actionLabel: s.Prof_Sign_In,
+                  onAction: () => AppRoutes.signInAgain(context, AccountType.myanimelist),
+                ),
+              ),
+            ],
           );
         }
         // Rebuilt from scratch when the signed-in account changes.

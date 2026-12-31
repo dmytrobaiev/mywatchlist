@@ -235,7 +235,7 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
               ...widget.barActions,
               AppBarMenu(
                 onShare: _share,
-                onOpenInBrowser: () => openLink(context, profile.url),
+                onOpenInBrowser: () => openInBrowser(context, profile.url),
                 items: [
                   AppBarMenuItem(
                     label: s.Alpp_Find_User,

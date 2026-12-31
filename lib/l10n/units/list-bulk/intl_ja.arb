@@ -1,0 +1,14 @@
+{
+  "@@locale": "ja",
+  "Bulk_Select_All": "すべて選択",
+  "Bulk_Deselect_All": "選択を解除",
+  "Bulk_Edit": "編集",
+  "Bulk_Titles_Count": "{count, plural, =1{1作品} other{{count}作品}}",
+  "Bulk_And_More": "ほか{count}件",
+  "Bulk_Unchanged": "変更なし",
+  "Bulk_Date_No_Change": "変更なし",
+  "Bulk_Date_Pick": "日付を選択…",
+  "Bulk_Date_Clear": "日付を消去",
+  "Bulk_Date_Overwrite_Warning": "{count, plural, =1{1作品の既存の日付が上書きされます。} other{{count}作品の既存の日付が上書きされます。}}",
+  "Bulk_Date_Clear_Warning": "{count, plural, =1{1作品の既存の日付が消去されます。} other{{count}作品の既存の日付が消去されます。}}"
+}

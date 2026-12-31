@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:mwl_commons/mwl_commons.dart' show LiveChartEpisode;
+import 'package:mywatchlist/constants/constants.dart' show genresWidget;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/services/api/MAL/mal_anime.dart' show Genre;
 import 'package:mywatchlist/widgets/MAL/content/media_platforms.dart';
+import 'package:mywatchlist/widgets/MAL/content/synopsis_widget.dart';
 import 'package:mywatchlist/widgets/common/translator.dart';
 
 import '../../helpers/pump_app.dart';
@@ -113,5 +116,82 @@ void main() {
     expect((await ScheduleLinks.forMalId(42))?.kitsu, 'https://kitsu.app/anime/42');
     expect(await ScheduleLinks.forMalId(7), isNull);
     expect(calls, 1);
+  });
+
+  testWidgets('SysonpsisWidget renders synopsis without Background block or expand arrow for short text',
+      (tester) async {
+    Intl.defaultLocale = 'en';
+    await S.load(const Locale('en'));
+    await pumpInApp(
+      tester,
+      SysonpsisWidget(
+        synopsis: 'A short synopsis.',
+        genres: [
+          Genre(id: 1, name: 'Adventure'),
+          Genre(id: 8, name: 'Drama'),
+        ],
+      ),
+    );
+    expect(find.text('A short synopsis.'), findsOneWidget);
+    expect(find.text(S.current.Background), findsNothing);
+    expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+    expect(find.byIcon(Icons.keyboard_arrow_up), findsNothing);
+  });
+
+  testWidgets('genresWidget uses compact symmetric pills and hides dots on line wraps',
+      (tester) async {
+    await S.load(const Locale('en'));
+    final genres = [
+      Genre(id: 28, name: 'BL'),
+      Genre(id: 8, name: 'Drama'),
+      Genre(id: 10, name: 'Fantasy'),
+      Genre(id: 27, name: 'Shounen'),
+    ];
+    const boxKey = ValueKey('genres-box');
+    await pumpInApp(
+      tester,
+      Center(
+        child: SizedBox(
+          key: boxKey,
+          width: 220,
+          child: Center(
+            child: Builder(
+              builder: (context) => genresWidget(genres, 'anime', context),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final boxRect = tester.getRect(find.byKey(boxKey));
+    final blRect = tester.getRect(find.ancestor(
+      of: find.text('BL'),
+      matching: find.byType(TextButton),
+    ));
+    final dramaRect = tester.getRect(find.ancestor(
+      of: find.text('Drama'),
+      matching: find.byType(TextButton),
+    ));
+    final fantasyRect = tester.getRect(find.ancestor(
+      of: find.text('Fantasy'),
+      matching: find.byType(TextButton),
+    ));
+    final shounenRect = tester.getRect(find.ancestor(
+      of: find.text('Shounen'),
+      matching: find.byType(TextButton),
+    ));
+
+    // Short labels must not be stretched to Material's 64px minimum button width.
+    expect(blRect.width, lessThan(60));
+
+    // Line 1 ("BL · Drama") has exact symmetric dot gap (7px) and is centered without a trailing dot.
+    expect(blRect.center.dy, closeTo(dramaRect.center.dy, 0.5));
+    expect(dramaRect.left - blRect.right, closeTo(7.0, 0.5));
+    expect(blRect.left - boxRect.left, closeTo(boxRect.right - dramaRect.right, 0.5));
+
+    // Line 2 ("Fantasy · Shounen") wrapped cleanly below line 1 with the same 7px dot gap.
+    expect(fantasyRect.top, greaterThan(blRect.bottom));
+    expect(fantasyRect.center.dy, closeTo(shounenRect.center.dy, 0.5));
+    expect(shounenRect.left - fantasyRect.right, closeTo(7.0, 0.5));
   });
 }

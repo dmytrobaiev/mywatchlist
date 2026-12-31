@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/services/notifications/mal_hub_poller.dart' show MalMessagesWatcher;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
@@ -159,27 +160,23 @@ class _MalMessageThreadScreenState extends State<MalMessageThreadScreen> {
           ],
         ),
         actions: [
-          PopupMenuButton<int>(
+          AppPopupMenu<int>(
+            tooltip: MaterialLocalizations.of(context).showMenuTooltip,
             onSelected: (v) {
               if (v == 0) _delete();
               if (v == 1) launchWebView(widget.message.url, context: context);
             },
             itemBuilder: (context) => [
-              PopupMenuItem(
+              AppMenuItem(
                 value: 0,
-                child: ListTile(
-                  leading: Icon(Icons.delete_outline, color: scheme.error),
-                  title: Text(s.Delete, style: TextStyle(color: scheme.error)),
-                  contentPadding: EdgeInsets.zero,
-                ),
+                icon: Icons.delete_outline,
+                label: s.Delete,
+                destructive: true,
               ),
-              PopupMenuItem(
+              AppMenuItem(
                 value: 1,
-                child: ListTile(
-                  leading: const Icon(Icons.open_in_new_rounded),
-                  title: Text(s.Mn_Open_Web),
-                  contentPadding: EdgeInsets.zero,
-                ),
+                icon: Icons.open_in_new_rounded,
+                label: s.Mn_Open_Web,
               ),
             ],
           ),

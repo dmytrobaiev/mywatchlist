@@ -1,0 +1,14 @@
+{
+  "@@locale": "ru_RU",
+  "Bulk_Select_All": "Выбрать все",
+  "Bulk_Deselect_All": "Снять выделение",
+  "Bulk_Edit": "Изменить",
+  "Bulk_Titles_Count": "{count, plural, =1{1 тайтл} other{Тайтлов: {count}}}",
+  "Bulk_And_More": "и ещё {count}",
+  "Bulk_Unchanged": "Без изменений",
+  "Bulk_Date_No_Change": "Без изменений",
+  "Bulk_Date_Pick": "Выбрать дату…",
+  "Bulk_Date_Clear": "Очистить дату",
+  "Bulk_Date_Overwrite_Warning": "{count, plural, =1{Существующая дата у 1 тайтла будет перезаписана.} other{Существующие даты у тайтлов ({count}) будут перезаписаны.}}",
+  "Bulk_Date_Clear_Warning": "{count, plural, =1{Существующая дата у 1 тайтла будет очищена.} other{Существующие даты у тайтлов ({count}) будут очищены.}}"
+}

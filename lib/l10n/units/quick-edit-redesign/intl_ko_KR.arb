@@ -1,0 +1,19 @@
+{
+  "@@locale": "ko_KR",
+  "Qer_Tap_Or_Drag": "탭하거나 드래그",
+  "Qer_Started": "시작",
+  "Qer_Finished": "완료",
+  "Qer_Rewatches": "재시청",
+  "Qer_Rereads": "다시 읽기",
+  "Qer_Add_Note": "메모 추가",
+  "Qer_Add_Note_Subtitle": "감상, 어디까지 봤는지",
+  "Qer_Note": "메모",
+  "Qer_Tap_To_Edit": "탭하여 편집",
+  "Qer_Add_Private_Note": "비공개 메모 추가",
+  "Qer_Add_Tag_Hint": "태그 추가",
+  "Qer_Tags_Count": "{count}/{max}",
+  "Qer_Rewatch_Times": "{count}×",
+  "Qer_Finish_Rewatch": "재시청 완료 (+1)",
+  "Qer_Finish_Reread": "다시 읽기 완료 (+1)",
+  "Qer_Tap_Again_To_Remove": "한 번 더 탭하면 삭제"
+}

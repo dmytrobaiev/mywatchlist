@@ -1,0 +1,12 @@
+{
+  "@@locale": "id_ID",
+  "Prefs_Display_Default_Desc": "Tata letak halaman daftar sampai kamu memilih yang lain",
+  "Prefs_Hide_Forums": "Sembunyikan forum",
+  "Prefs_Hide_Forums_Desc": "Sembunyikan forum di seluruh aplikasi, termasuk halaman detail, pencarian, beranda, dan navigasi.",
+  "Prefs_Hide_Clubs": "Sembunyikan klub",
+  "Prefs_Hide_Clubs_Desc": "Sembunyikan klub di seluruh aplikasi, termasuk halaman detail, profil, pencarian, dan beranda.",
+  "Prefs_Quick_Add_Action": "Aksi Tambah ke daftar",
+  "Prefs_Quick_Add_Action_Desc": "Pilih fungsi tombol ini",
+  "Prefs_Quick_Add_Direct": "Tambah ke daftar",
+  "Prefs_Quick_Add_Sheet": "Buka lembar edit"
+}

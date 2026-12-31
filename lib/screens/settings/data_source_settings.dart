@@ -1,22 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/settings/settings_section.dart' show SettingsSection, SettingsSectionInfo, jikanMutedText;
+import 'package:mywatchlist/pages/settings/settings_section.dart'
+    show SettingsSection, SettingsSectionInfo, jikanMutedText;
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/widgets/common/select/select.dart';
 
 /// Label of a mute duration choice.
 String jikanMuteLabel(JikanMuteDuration duration) => switch (duration) {
-      JikanMuteDuration.oneWeek => S.current.Dss_One_Week,
-      JikanMuteDuration.twoWeeks => S.current.Dss_Two_Weeks,
-      JikanMuteDuration.oneMonth => S.current.Dss_One_Month,
-      JikanMuteDuration.threeMonths => S.current.Dss_Three_Months,
+      JikanMuteDuration.nextAppOpen => S.current.Dss_Next_App_Open,
+      JikanMuteDuration.oneHour => S.current.Dss_One_Hour,
+      JikanMuteDuration.oneDay => S.current.Dss_One_Day,
     };
 
-/// Settings > Data sources: the server answering the anime and manga data (Jikan or
-/// Tenrai, one at a time, see [JikanSource]), how long Jikan stays muted after it did not
-/// answer, and a test that asks Jikan again now. Follows [source] (the app's
-/// [JikanSource.instance] by default) live.
+/// Settings > Data sources: the server answering the anime and manga data
+/// (Tenrai primary, Jikan fallback; see [JikanSource]), how long Tenrai stays
+/// muted after it did not answer, and a test that asks Tenrai again now.
 class DataSourceSettingsPage extends StatelessWidget {
   final JikanSource? source;
 
@@ -125,7 +124,8 @@ class _TestAgainTile extends StatelessWidget {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(active == DataSource.jikan ? S.current.Dss_Jikan_Up : S.current.Dss_Jikan_Down),
+        content: Text(
+            active == DataSource.tenrai ? S.current.Dss_Jikan_Up : S.current.Dss_Jikan_Down),
       ));
   }
 

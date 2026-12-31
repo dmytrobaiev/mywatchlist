@@ -12,6 +12,45 @@
   },
   "Bulk_All": "All",
   "Bulk_None": "None",
+  "Bulk_Select_All": "Select all",
+  "Bulk_Deselect_All": "Deselect all",
+  "Bulk_Edit": "Edit",
+  "Bulk_Titles_Count": "{count, plural, =1{1 title} other{{count} titles}}",
+  "@Bulk_Titles_Count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Bulk_And_More": "and {count} more",
+  "@Bulk_And_More": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Bulk_Unchanged": "Unchanged",
+  "Bulk_Date_No_Change": "No change",
+  "Bulk_Date_Pick": "Pick a date…",
+  "Bulk_Date_Clear": "Clear date",
+  "Bulk_Date_Overwrite_Warning": "{count, plural, =1{Existing date on 1 title will be overwritten.} other{Existing dates on {count} titles will be overwritten.}}",
+  "@Bulk_Date_Overwrite_Warning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Bulk_Date_Clear_Warning": "{count, plural, =1{Existing date on 1 title will be cleared.} other{Existing dates on {count} titles will be cleared.}}",
+  "@Bulk_Date_Clear_Warning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "Bulk_Status_Title": "{count, plural, =1{Status of 1 title} other{Status of {count} titles}}",
   "@Bulk_Status_Title": {
     "placeholders": {

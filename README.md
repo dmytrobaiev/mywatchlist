@@ -86,6 +86,10 @@ One app, four trackers: each connected account works as its own app, with its ow
 
 </div>
 
+## 📚 Documentation
+
+- [MAL anime page: data sources and network requests](docs/anime-detail-data-sources.md): every request the anime page makes, the section behind it, the source tried first and its fallbacks (MAL API, MAL website, Tenrai, jikan-edge, the meta server, the airing schedule).
+
 ## 🤝 Contributing
 
 Issues and pull requests are welcome. Please do not suggest another state management solution: the

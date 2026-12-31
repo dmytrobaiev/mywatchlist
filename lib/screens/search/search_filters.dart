@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/screens/search/search_catalog.dart';
 import 'package:mywatchlist/widgets/MAL/search/filtermodal.dart';
 
@@ -51,10 +52,14 @@ abstract final class FilterKey {
   static const letter = 'letter';
   static const startDate = 'start_date';
   static const endDate = 'end_date';
+  static const season = 'season';
+  static const year = 'year';
   static const producer = 'producer';
   static const magazine = 'magazines';
   static const genresIn = 'genres_in';
   static const genresOut = 'genres_out';
+  static const producersOut = 'producers_out';
+  static const magazinesOut = 'magazines_out';
   static const boardId = 'board_id';
   static const subboardId = 'subboard_id';
   static const topicUser = 'topic_user_name';
@@ -89,19 +94,138 @@ class SearchFilters {
 
   bool has(String key) => _values.containsKey(key);
 
-  String? text(String key) => _values[key] as String?;
-  int? integer(String key) => _values[key] as int?;
+  String? text(String key) => _values[key] is String ? _values[key] as String : null;
+  int? integer(String key) => _values[key] is int ? _values[key] as int : null;
+
+  List<String> textList(String key) {
+    final raw = _values[key];
+    if (raw is String && raw.isNotEmpty) return [raw];
+    if (raw is List) return [for (final v in raw) if (v is String && v.isNotEmpty) v];
+    return const [];
+  }
+
+  List<int> intList(String key) {
+    final raw = _values[key];
+    if (raw is int) return [raw];
+    if (raw is List) return [for (final v in raw) if (v is int) v];
+    return const [];
+  }
+
+  /// Toggles [value] in a multi-select string filter.
+  /// Keeps a single selection stored as a `String` for API/preset compatibility.
+  SearchFilters toggleText(String key, String value) {
+    final next = List<String>.of(textList(key));
+    if (next.contains(value)) {
+      next.remove(value);
+    } else {
+      next.add(value);
+    }
+    if (next.isEmpty) return remove(key);
+    if (next.length == 1) return set(key, next.first);
+    return set(key, List<String>.unmodifiable(next));
+  }
+
+  /// Toggles [value] in a multi-select integer filter.
+  /// Keeps a single selection stored as an `int` for API/preset compatibility.
+  SearchFilters toggleInt(String key, int value) {
+    final next = List<int>.of(intList(key));
+    if (next.contains(value)) {
+      next.remove(value);
+    } else {
+      next.add(value);
+    }
+    if (next.isEmpty) return remove(key);
+    if (next.length == 1) return set(key, next.first);
+    return set(key, List<int>.unmodifiable(next));
+  }
+
+  /// Cycles [value] off → included → excluded → off across [includeKey] and
+  /// [excludeKey] (mirroring My List's negative-tag filter cycling).
+  SearchFilters cycleText(String includeKey, String excludeKey, String value) {
+    final inc = List<String>.of(textList(includeKey));
+    final exc = List<String>.of(textList(excludeKey));
+    final wasInc = inc.remove(value);
+    final wasExc = exc.remove(value);
+    if (!wasInc && !wasExc) {
+      inc.add(value);
+    } else if (wasInc) {
+      exc.add(value);
+    }
+    var next = inc.isEmpty
+        ? remove(includeKey)
+        : (inc.length == 1
+            ? set(includeKey, inc.first)
+            : set(includeKey, List<String>.unmodifiable(inc)));
+    next = exc.isEmpty
+        ? next.remove(excludeKey)
+        : next.set(excludeKey, List<String>.unmodifiable(exc));
+    return next;
+  }
+
+  /// Cycles integer [value] off → included → excluded → off across [includeKey]
+  /// and [excludeKey] (e.g. Studio / Magazine include & exclude).
+  SearchFilters cycleInt(String includeKey, String excludeKey, int value) {
+    final inc = List<int>.of(intList(includeKey));
+    final exc = List<int>.of(intList(excludeKey));
+    final wasInc = inc.remove(value);
+    final wasExc = exc.remove(value);
+    if (!wasInc && !wasExc) {
+      inc.add(value);
+    } else if (wasInc) {
+      exc.add(value);
+    }
+    var next = inc.isEmpty
+        ? remove(includeKey)
+        : (inc.length == 1
+            ? set(includeKey, inc.first)
+            : set(includeKey, List<int>.unmodifiable(inc)));
+    next = exc.isEmpty
+        ? next.remove(excludeKey)
+        : next.set(excludeKey, List<int>.unmodifiable(exc));
+    return next;
+  }
+
+  List<String> get types => textList(FilterKey.type);
+  SearchFilters toggleType(String value) => toggleText(FilterKey.type, value);
+
+  List<String> get statuses => textList(FilterKey.status);
+  SearchFilters toggleStatus(String value) => toggleText(FilterKey.status, value);
+
+  List<String> get ratings => textList(FilterKey.rating);
+  SearchFilters toggleRating(String value) => toggleText(FilterKey.rating, value);
+
+  List<String> get letters => textList(FilterKey.letter);
+  SearchFilters toggleLetter(String value) => toggleText(FilterKey.letter, value);
+
+  List<int> get producers => intList(FilterKey.producer);
+  List<int> get producersOut => intList(FilterKey.producersOut);
+  SearchFilters toggleProducer(int value) => toggleInt(FilterKey.producer, value);
+  SearchFilters cycleProducer(int value) =>
+      cycleInt(FilterKey.producer, FilterKey.producersOut, value);
+
+  List<int> get magazines => intList(FilterKey.magazine);
+  List<int> get magazinesOut => intList(FilterKey.magazinesOut);
+  SearchFilters toggleMagazine(int value) => toggleInt(FilterKey.magazine, value);
+  SearchFilters cycleMagazine(int value) =>
+      cycleInt(FilterKey.magazine, FilterKey.magazinesOut, value);
 
   List<int> get genresIn => (_values[FilterKey.genresIn] as List<int>?) ?? const [];
   List<int> get genresOut => (_values[FilterKey.genresOut] as List<int>?) ?? const [];
 
-  /// How many filters are on; the genre include/exclude pair counts as one.
+  /// Total number of individual filter parameters currently active.
+  /// Display-only label keys (`producerLabel`, `magazineLabel`) are excluded;
+  /// list filters (`genresIn`, `genresOut`, multi-select `type`) count each item.
   int get activeCount {
     var count = 0;
-    for (final key in _values.keys) {
-      if (key == FilterKey.genresOut && _values.containsKey(FilterKey.genresIn)) continue;
+    for (final entry in _values.entries) {
+      final key = entry.key;
       if (key == FilterKey.producerLabel || key == FilterKey.magazineLabel) continue;
-      count++;
+      final value = entry.value;
+      if (value is List) {
+        count += value.length;
+      } else {
+        count++;
+      }
     }
     return count;
   }
@@ -116,6 +240,8 @@ class SearchFilters {
     if (empty) {
       next.remove(key);
       if (key == FilterKey.orderBy) next.remove(FilterKey.sort);
+      if (key == FilterKey.season) next.remove(FilterKey.year);
+      if (key == FilterKey.year) next.remove(FilterKey.season);
       if (key == FilterKey.producer) next.remove(FilterKey.producerLabel);
       if (key == FilterKey.magazine) next.remove(FilterKey.magazineLabel);
     } else {
@@ -128,13 +254,157 @@ class SearchFilters {
 
   SearchFilters remove(String key) => set(key, null);
 
+  /// Date bounds `(startDate, endDate)` for a `(season, year)` filter when present.
+  ({String start, String end})? get seasonDateBounds {
+    final s = text(FilterKey.season)?.toLowerCase();
+    final y = integer(FilterKey.year);
+    if (s == null || y == null) return null;
+    return switch (s) {
+      'winter' => (start: '$y-01-01', end: '$y-03-31'),
+      'spring' => (start: '$y-04-01', end: '$y-06-30'),
+      'summer' => (start: '$y-07-01', end: '$y-09-30'),
+      'fall' => (start: '$y-10-01', end: '$y-12-31'),
+      _ => null,
+    };
+  }
+
+  static const Set<String> _singleValueApiKeys = {
+    FilterKey.type,
+    FilterKey.status,
+    FilterKey.rating,
+    FilterKey.letter,
+    FilterKey.producer,
+    FilterKey.magazine,
+  };
+
+  static const Set<String> _clientOnlyExcludeKeys = {
+    FilterKey.producersOut,
+    FilterKey.magazinesOut,
+  };
+
   /// The API values by key, display labels left out (what MyAnimeList's search page route
   /// takes, see `MalSearchQuery`).
-  Map<String, Object?> toApiMap() => {
-        for (final entry in _values.entries)
-          if (entry.key != FilterKey.producerLabel && entry.key != FilterKey.magazineLabel)
-            entry.key: entry.value,
+  Map<String, Object?> toApiMap() {
+    final out = <String, Object?>{
+      for (final entry in _values.entries)
+        if (entry.key != FilterKey.producerLabel &&
+            entry.key != FilterKey.magazineLabel &&
+            entry.key != FilterKey.season &&
+            entry.key != FilterKey.year &&
+            !_clientOnlyExcludeKeys.contains(entry.key) &&
+            !(_singleValueApiKeys.contains(entry.key) && entry.value is List))
+          entry.key: entry.value,
+    };
+    final bounds = seasonDateBounds;
+    if (bounds != null) {
+      out.putIfAbsent(FilterKey.startDate, () => bounds.start);
+      out.putIfAbsent(FilterKey.endDate, () => bounds.end);
+    }
+    return out;
+  }
+
+  /// Native filter preset for a MAL anime ranking.
+  static SearchFilters forAnimeRanking(RankingType type) => switch (type) {
+        RankingType.ALL => empty.set(FilterKey.orderBy, 'rank').set(FilterKey.sort, 'asc'),
+        RankingType.BYPOPULARITY =>
+          empty.set(FilterKey.orderBy, 'popularity').set(FilterKey.sort, 'asc'),
+        RankingType.FAVOURITE =>
+          empty.set(FilterKey.orderBy, 'favorites').set(FilterKey.sort, 'desc'),
+        RankingType.AIRING => empty
+            .set(FilterKey.status, 'airing')
+            .set(FilterKey.orderBy, 'score')
+            .set(FilterKey.sort, 'desc'),
+        RankingType.UPCOMING => empty
+            .set(FilterKey.status, 'upcoming')
+            .set(FilterKey.orderBy, 'members')
+            .set(FilterKey.sort, 'desc'),
+        RankingType.TV => empty
+            .set(FilterKey.type, 'tv')
+            .set(FilterKey.orderBy, 'score')
+            .set(FilterKey.sort, 'desc'),
+        RankingType.MOVIE => empty
+            .set(FilterKey.type, 'movie')
+            .set(FilterKey.orderBy, 'score')
+            .set(FilterKey.sort, 'desc'),
+        RankingType.OVA => empty
+            .set(FilterKey.type, 'ova')
+            .set(FilterKey.orderBy, 'score')
+            .set(FilterKey.sort, 'desc'),
+        RankingType.ONA => empty
+            .set(FilterKey.type, 'ona')
+            .set(FilterKey.orderBy, 'score')
+            .set(FilterKey.sort, 'desc'),
+        RankingType.SPECIAL => empty
+            .set(FilterKey.type, 'special')
+            .set(FilterKey.orderBy, 'score')
+            .set(FilterKey.sort, 'desc'),
       };
+
+  /// Native filter preset for a MAL manga ranking.
+  static SearchFilters forMangaRanking(MangaRanking type) => switch (type) {
+        MangaRanking.all => empty.set(FilterKey.orderBy, 'rank').set(FilterKey.sort, 'asc'),
+        MangaRanking.bypopularity =>
+          empty.set(FilterKey.orderBy, 'popularity').set(FilterKey.sort, 'asc'),
+        MangaRanking.favorite =>
+          empty.set(FilterKey.orderBy, 'favorites').set(FilterKey.sort, 'desc'),
+        MangaRanking.manga => empty
+            .set(FilterKey.type, 'manga')
+            .set(FilterKey.orderBy, 'score')
+            .set(FilterKey.sort, 'desc'),
+        MangaRanking.novels => empty
+            .set(FilterKey.type, 'novel')
+            .set(FilterKey.orderBy, 'score')
+            .set(FilterKey.sort, 'desc'),
+        MangaRanking.lightnovels => empty
+            .set(FilterKey.type, 'lightnovel')
+            .set(FilterKey.orderBy, 'score')
+            .set(FilterKey.sort, 'desc'),
+        MangaRanking.oneshots => empty
+            .set(FilterKey.type, 'oneshot')
+            .set(FilterKey.orderBy, 'score')
+            .set(FilterKey.sort, 'desc'),
+        MangaRanking.doujin => empty
+            .set(FilterKey.type, 'doujin')
+            .set(FilterKey.orderBy, 'score')
+            .set(FilterKey.sort, 'desc'),
+        MangaRanking.manhwa => empty
+            .set(FilterKey.type, 'manhwa')
+            .set(FilterKey.orderBy, 'score')
+            .set(FilterKey.sort, 'desc'),
+        MangaRanking.manhua => empty
+            .set(FilterKey.type, 'manhua')
+            .set(FilterKey.orderBy, 'score')
+            .set(FilterKey.sort, 'desc'),
+      };
+
+  /// Native filter preset for an anime season.
+  static SearchFilters forSeason(SeasonType season, int year) =>
+      empty.set(FilterKey.season, seasonMap[season]!).set(FilterKey.year, year);
+
+  /// Returns the exact [RankingType] when these filters are an unmodified anime ranking preset.
+  RankingType? matchAnimeRanking() {
+    for (final type in RankingType.values) {
+      if (this == forAnimeRanking(type)) return type;
+    }
+    return null;
+  }
+
+  /// Returns the exact [MangaRanking] when these filters are an unmodified manga ranking preset.
+  MangaRanking? matchMangaRanking() {
+    for (final type in MangaRanking.values) {
+      if (this == forMangaRanking(type)) return type;
+    }
+    return null;
+  }
+
+  /// Returns `(season, year)` when these filters are an unmodified season preset.
+  ({SeasonType season, int year})? matchSeason() {
+    if (_values.length != 2) return null;
+    final s = seasonMapInverse[text(FilterKey.season)?.toLowerCase()];
+    final y = integer(FilterKey.year);
+    if (s == null || y == null) return null;
+    return (season: s, year: y);
+  }
 
   GenreState genreState(int id) {
     if (genresIn.contains(id)) return GenreState.included;
@@ -177,7 +447,10 @@ class SearchFilters {
           FilterKey.letter,
           FilterKey.startDate,
           FilterKey.endDate,
+          FilterKey.season,
+          FilterKey.year,
           FilterKey.producer,
+          FilterKey.producersOut,
           FilterKey.producerLabel,
           FilterKey.genresIn,
           FilterKey.genresOut,
@@ -193,6 +466,7 @@ class SearchFilters {
           FilterKey.startDate,
           FilterKey.endDate,
           FilterKey.magazine,
+          FilterKey.magazinesOut,
           FilterKey.magazineLabel,
           FilterKey.genresIn,
           FilterKey.genresOut,
@@ -212,8 +486,21 @@ class SearchFilters {
   }
 
   @override
-  bool operator ==(Object other) =>
-      other is SearchFilters && mapEquals(_values, other._values);
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! SearchFilters || _values.length != other._values.length) return false;
+    for (final entry in _values.entries) {
+      if (!other._values.containsKey(entry.key)) return false;
+      final a = entry.value;
+      final b = other._values[entry.key];
+      if (a is List && b is List) {
+        if (!listEquals(a, b)) return false;
+      } else if (a != b) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   @override
   int get hashCode => Object.hashAllUnordered(_values.entries.map((e) =>

@@ -70,11 +70,11 @@ void main() {
     expect(find.text('Frieren 1'), findsOneWidget);
     expect(find.text('Monster 2'), findsOneWidget);
     expect(find.text('Planned 3'), findsOneWidget);
-    expect(find.text('3 / 28 ep.'), findsOneWidget);
+    expect(find.text('3/28 ep.'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Add one').first);
     await tester.pumpAndSettle();
-    expect(find.text('4 / 28 ep.'), findsOneWidget);
+    expect(find.text('4/28 ep.'), findsOneWidget);
     final write = fake.seen.lastWhere((r) => r.method == 'POST');
     expect(write.url.path, '/sync/history');
     expect((write.body as Map)['shows'][0]['episodes'], [
@@ -88,7 +88,7 @@ void main() {
     addTearDown(() => LanguageBloc.apply('en'));
     await pump(tester, locale: const Locale('fr', 'FR'));
     expect(find.text('Tout'), findsOneWidget);
-    expect(find.text('3 / 28 ép.'), findsOneWidget);
+    expect(find.text('3/28 ép.'), findsOneWidget);
     cache.resetForTest();
   });
 }

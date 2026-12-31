@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/settings/prefs/card_profiles_section.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/select/select.dart';
@@ -62,6 +61,7 @@ class ListPreferenceSettingsPage extends StatelessWidget {
           defaultAnimeTab: d.defaultAnimeTab,
           defaultMangaTab: d.defaultMangaTab,
           cardScale: d.cardScale,
+          newComfortableGrid: d.newComfortableGrid,
         )));
   }
 
@@ -118,7 +118,6 @@ class ListPreferenceSettingsPage extends StatelessWidget {
             ),
           ],
         ),
-        const CardProfilesSection(),
       ],
     );
   }

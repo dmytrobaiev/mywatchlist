@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:mywatchlist/services/api/relations/mal_relations_service.dart';
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 
@@ -363,12 +364,31 @@ class AnimeGraphRepository {
         _store = store,
         _remote = remote ?? ((id) => MwlApi.i.getAnimeGraph(id));
 
-  static AnimeGraphRepository instance = AnimeGraphRepository();
+  /// Anime graphs. The titles Watch order already read (MalRelationsService) are reused, so
+  /// opening the graph from Watch order asks MAL only for what it never read.
+  static AnimeGraphRepository instance = AnimeGraphRepository(
+    builder: AnimeGraphBuilder(fetch: (id) => sharedFetch(id, 'anime')),
+    remote: (id) async => MalRelationsService.instance.cachedRawItem(id, 'anime') != null
+        ? null
+        : MwlApi.i.getAnimeGraph(id),
+  );
+
+  /// One title for the graph walk: Watch order's copy when it has one, else MAL (and the
+  /// answer is kept for Watch order too).
+  @visibleForTesting
+  static Future<GraphFetch> sharedFetch(int id, String category) async {
+    final known = MalRelationsService.instance.cachedRawItem(id, category);
+    if (known != null) return GraphFetch.ok(known);
+    final fetched = category == 'manga'
+        ? await AnimeGraphBuilder.fetchMalManga(id)
+        : await AnimeGraphBuilder.fetchMalAnime(id);
+    return fetched;
+  }
 
   /// The graphs of MAL manga: built in the app from `related_manga` (mwl-rust-api only
   /// serves anime), kept in their own folder.
   static AnimeGraphRepository manga = AnimeGraphRepository(
-    builder: AnimeGraphBuilder(category: 'manga'),
+    builder: AnimeGraphBuilder(category: 'manga', fetch: (id) => sharedFetch(id, 'manga')),
     store: const FileAnimeGraphStore(folder: 'mwl_manga_graph'),
     remote: (_) async => null,
   );

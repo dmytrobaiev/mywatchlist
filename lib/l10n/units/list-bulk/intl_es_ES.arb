@@ -1,0 +1,14 @@
+{
+  "@@locale": "es_ES",
+  "Bulk_Select_All": "Seleccionar todo",
+  "Bulk_Deselect_All": "Deseleccionar todo",
+  "Bulk_Edit": "Editar",
+  "Bulk_Titles_Count": "{count, plural, =1{1 título} other{{count} títulos}}",
+  "Bulk_And_More": "y {count} más",
+  "Bulk_Unchanged": "Sin cambios",
+  "Bulk_Date_No_Change": "Sin cambios",
+  "Bulk_Date_Pick": "Elegir una fecha…",
+  "Bulk_Date_Clear": "Borrar la fecha",
+  "Bulk_Date_Overwrite_Warning": "{count, plural, =1{Se sobrescribirá la fecha existente de 1 título.} other{Se sobrescribirán las fechas existentes de {count} títulos.}}",
+  "Bulk_Date_Clear_Warning": "{count, plural, =1{Se borrará la fecha existente de 1 título.} other{Se borrarán las fechas existentes de {count} títulos.}}"
+}

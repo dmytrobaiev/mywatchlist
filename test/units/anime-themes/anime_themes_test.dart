@@ -151,6 +151,22 @@ void main() {
       expect(const MetaThemeVersion(version: 1, video: 'v.webm').listenUrl, 'v.webm');
     });
 
+    test('merges episode ranges across all versions of a song', () {
+      final multi = const MetaTheme(
+        slug: 'OP1',
+        type: 'OP',
+        versions: [
+          MetaThemeVersion(version: 1, episodes: '1-7', video: 'v1.webm'),
+          MetaThemeVersion(version: 2, episodes: '8', video: 'v2.webm'),
+          MetaThemeVersion(version: 3, episodes: '9-', video: 'v3.webm'),
+        ],
+      );
+      expect(multi.episodes, '1-');
+      expect(MetaTheme.mergeEpisodeRanges(['1-6', '7-12']), '1-12');
+      expect(MetaTheme.mergeEpisodeRanges(['1-3', '5', '6-10']), '1-3, 5-10');
+      expect(MetaTheme.mergeEpisodeRanges(['1', '12']), '1, 12');
+    });
+
     test('asks /themes once; a failure is not kept', () async {
       var calls = 0;
       MetaApi.client = () => MockClient((r) async {
@@ -363,11 +379,28 @@ void main() {
       await settle(tester);
       final before = tester.getTopLeft(bar());
       expect(before.dx, lessThan(100), reason: 'bottom left by default');
-      await tester.dragFrom(before + const Offset(28, 200), const Offset(300, -700));
+      // Drag up to the top-right corner without crossing the 25% off-screen dismiss zone.
+      await tester.dragFrom(before + const Offset(28, 200), const Offset(300, -520));
       await settle(tester);
       final after = tester.getTopLeft(bar());
       expect(after.dx, greaterThan(300));
       expect(after.dy, lessThan(before.dy));
+    });
+
+    testWidgets('dragging 25% of the bar past the edge dismisses the player', (tester) async {
+      await pump(tester);
+      await ThemePlayer.instance.playFrom([track('OP1'), track('OP2')], 0);
+      await settle(tester);
+      final before = tester.getTopLeft(bar());
+      // Push ~40% of barHeight past the bottom edge (accounting for touch slop).
+      final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+      final targetDy = size.height - FloatingThemePlayer.barHeight * 0.6;
+      await tester.dragFrom(
+        before + const Offset(28, 200),
+        Offset(0, targetDy - before.dy),
+      );
+      await settle(tester);
+      expect(ThemePlayer.instance.current, isNull);
     });
   });
 }

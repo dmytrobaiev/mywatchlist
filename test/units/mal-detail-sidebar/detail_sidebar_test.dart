@@ -149,7 +149,7 @@ void main() {
         ],
       }).animeTabs;
       expect(custom.take(4).map((t) => t.tabType),
-          [TabType.More_Info, TabType.Related, TabType.Episodes, TabType.Synopsis]);
+          [TabType.More_Info, TabType.Related, TabType.Episodes, TabType.Adaptations]);
     });
   });
 

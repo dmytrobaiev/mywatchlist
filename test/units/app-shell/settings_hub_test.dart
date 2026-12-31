@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/settings/coming_soon_page.dart';
 import 'package:mywatchlist/screens/open_screen.dart';
 import 'package:mywatchlist/screens/settings/about_settings.dart';
 import 'package:mywatchlist/screens/settings/settings_page.dart';
@@ -31,7 +30,7 @@ void main() {
     return LanguageBloc.apply('en');
   });
 
-  testWidgets('the hub lists every settings page and the cross-tracker switch',
+  testWidgets('the hub lists every settings page',
       (tester) async {
     await _pump(tester, const SettingsPage());
     await tester.pumpAndSettle();
@@ -40,9 +39,6 @@ void main() {
           scrollable: find.byType(Scrollable).first);
       expect(find.text(section.title), findsOneWidget, reason: section.name);
     }
-    await tester.scrollUntilVisible(find.text(S.current.Settings_Cross_Sync), -200,
-        scrollable: find.byType(Scrollable).first);
-    expect(find.byType(Switch), findsOneWidget);
   });
 
   testWidgets('a settings tile opens a real page, not a stub', (tester) async {
@@ -63,7 +59,6 @@ void main() {
     await tester.tap(about);
     await tester.pumpAndSettle();
     expect(find.byType(AboutSettingsPage), findsOneWidget);
-    expect(find.byType(ComingSoonPage), findsNothing);
   });
 
   testWidgets('the Info group offers the frame store before About', (tester) async {

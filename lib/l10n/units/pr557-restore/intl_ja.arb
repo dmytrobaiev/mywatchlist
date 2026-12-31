@@ -1,0 +1,21 @@
+{
+  "@@locale": "ja",
+  "Dls_Save_To": "保存先",
+  "Dls_Save_To_Desc": "保存した画像の行き先",
+  "Dls_Location_Pictures": "ギャラリー (Pictures)",
+  "Dls_Location_Downloads": "ダウンロード",
+  "Dls_Folder": "フォルダ名",
+  "Dls_Folder_Path": "{path} に保存",
+  "Dls_Folder_Invalid": "文字、数字、スペース、- または _ を使ってください",
+  "Fcv_Forums_Home": "ホームでフォーラムを非表示",
+  "Fcv_Forums_Detail": "アニメ・マンガのページでフォーラムを非表示",
+  "Fcv_Forums_Search": "検索でフォーラムを非表示",
+  "Fcv_Clubs_Home": "ホームでクラブを非表示",
+  "Fcv_Clubs_Detail": "アニメ・マンガのページでクラブを非表示",
+  "Fcv_Clubs_Search": "検索でクラブを非表示",
+  "Fcv_Clubs_Profiles": "プロフィールでクラブを非表示",
+  "Fch_Biography": "経歴",
+  "Asq_Changed_On_Tracker": "この編集の後にトラッカー側で変更されました: それでも送信するには再試行をタップ",
+  "Prof_Banner_Change": "バナーを変更",
+  "Prof_Banner_Remove": "バナーを削除"
+}

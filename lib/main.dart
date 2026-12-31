@@ -4,8 +4,19 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:just_audio_background/just_audio_background.dart';
+import 'package:mywatchlist/cache/bookmarks.dart';
+import 'package:mywatchlist/data/cache/query_cache.dart';
+import 'package:mywatchlist/data/db/app_database.dart';
+import 'package:mywatchlist/data/db/legacy_prefs_migrator.dart';
+import 'package:mywatchlist/data/repositories/draft_repository.dart';
+import 'package:mywatchlist/data/repositories/entry_write_queue_repository.dart';
+import 'package:mywatchlist/data/repositories/work_identity_repository.dart';
+import 'package:mywatchlist/domain/use_cases/plan_entry_write.dart';
+import 'package:mywatchlist/domain/use_cases/record_list_edit.dart';
 import 'package:mywatchlist/services/cache/navigation_memory.dart';
 import 'package:mywatchlist/widgets/common/app_messenger.dart';
+import 'package:mywatchlist/widgets/common/crash_recovery_screen.dart';
+import 'package:mywatchlist/widgets/user/sync/sync_queue_cubit.dart';
 import 'package:mywatchlist/services/theme_music/theme_player.dart';
 import 'package:mywatchlist/widgets/common/theme_music/floating_theme_player.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -48,7 +59,6 @@ import 'package:mywatchlist/user/requests/requests_bloc.dart';
 import 'package:mywatchlist/user/theme/theme_bloc.dart';
 import 'package:mywatchlist/user/theme/theme_event.dart';
 import 'package:mywatchlist/user/theme/theme_state.dart';
-import 'package:mywatchlist/user/user.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -71,6 +81,7 @@ final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 /// Initializes services, preferences and runs the app
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  CrashRecovery.install();
   ExploreImages.registerLicense();
 
   // Run at the panel's highest refresh rate (90/120 Hz) instead of the 60 Hz default.
@@ -81,6 +92,51 @@ void main() async {
 
   // Load shared preferences
   final sharedPreferences = await SharedPreferences.getInstance();
+
+  // Open SQLite data layer (Android/iOS/macOS) and run one-time transactional migration
+  // from legacy SharedPreferences blobs before hydrating user-data stores.
+  AppDatabase? appDatabase;
+  WorkIdentityRepository? identityRepository;
+  EntryWriteQueueRepository? writeQueueRepository;
+  DraftRepository? draftRepository;
+  RecordListEdit? recordListEdit;
+  const planEntryWrite = PlanEntryWrite();
+
+  if (!kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS)) {
+    try {
+      appDatabase = await AppDatabase.openAsInstance();
+      final migrator = LegacyPrefsMigrator(
+        database: appDatabase,
+        prefs: sharedPreferences,
+      );
+      // The legacy keys and files stay for one or two releases, so an older
+      // APK installed over this one still finds bookmarks, notes and drafts.
+      await migrator.migrate(deleteLegacyKeys: false);
+      await Bookmarks.listenable.reload();
+
+      identityRepository = WorkIdentityRepository(database: appDatabase);
+      WorkIdentityRepository.setInstance(identityRepository);
+
+      writeQueueRepository = EntryWriteQueueRepository(
+        database: appDatabase,
+        identity: identityRepository,
+      );
+      EntryWriteQueueRepository.setInstance(writeQueueRepository);
+
+      draftRepository = DraftRepository(database: appDatabase);
+      DraftRepository.setInstance(draftRepository);
+      unawaited(draftRepository.pruneOlderThan(const Duration(days: 30)));
+
+      recordListEdit = RecordListEdit(
+        queue: writeQueueRepository,
+        identity: identityRepository,
+        planner: planEntryWrite,
+      );
+      RecordListEdit.setInstance(recordListEdit);
+    } catch (e) {
+      debugPrint('SQLite data layer startup failed: $e');
+    }
+  }
 
   // One data source for Jikan-shaped requests (Jikan or Tenrai, never both): the saved mute
   // or a light Jikan probe decides, without blocking the launch; requests wait for it (5 s max).
@@ -111,6 +167,7 @@ void main() async {
   // Initialize UserManager (POO architecture with BaseUser inheritance)
   userManager = UserManager.instance;
   await userManager.initializeAllUsers();
+  writeQueueRepository?.startAutoResume(userManager: userManager);
 
   // What the app last read of the MAL website (notifications, friends, messages, chats), so
   // those screens show it at once; again when the MAL account changes.
@@ -169,33 +226,48 @@ void main() async {
   // Run the Flutter app with Phoenix for hot restart
   runApp(
     Phoenix(
-      child: MultiProvider(
+      child: MultiRepositoryProvider(
         providers: [
-          // Legacy User singletons (used by existing API/UI code)
-          ChangeNotifierProvider(create: (_) => UserMal()),
-          ChangeNotifierProvider(create: (_) => UserAnilist()),
-          ChangeNotifierProvider(create: (_) => UserKitsu()),
-          ChangeNotifierProvider(create: (_) => UserSimkl()),
-          // UserManager with V2 architecture
-          ChangeNotifierProvider.value(value: userManager),
+          RepositoryProvider<QueryCache>.value(value: QueryCache.instance),
+          RepositoryProvider<PlanEntryWrite>.value(value: planEntryWrite),
+          if (appDatabase != null)
+            RepositoryProvider<AppDatabase>.value(value: appDatabase),
+          if (identityRepository != null)
+            RepositoryProvider<WorkIdentityRepository>.value(value: identityRepository),
+          if (writeQueueRepository != null)
+            RepositoryProvider<EntryWriteQueueRepository>.value(value: writeQueueRepository),
+          if (draftRepository != null)
+            RepositoryProvider<DraftRepository>.value(value: draftRepository),
+          if (recordListEdit != null)
+            RepositoryProvider<RecordListEdit>.value(value: recordListEdit),
         ],
-        child: MultiBlocProvider(
+        child: MultiProvider(
           providers: [
-            // The instances created above: the AccountManagerSingleton listener watches this one.
-            BlocProvider.value(value: accountBloc),
-            BlocProvider.value(value: themeBloc),
-            BlocProvider.value(value: languageBloc),
-            BlocProvider.value(value: preferencesBloc),
-            BlocProvider(
-              create: (context) => RequestsBloc(
-                malScraper: malScraper,
-                jikanApi: jikanApi,
-                malApi: malApi,
-              ),
-            ),
-            BlocProvider(create: (context) => HomePreferencesBloc(accounts: accountBloc)..add(LoadHomePreferencesEvent())),
+            // UserManager with V2 architecture (legacy V1 User* providers retired)
+            ChangeNotifierProvider.value(value: userManager),
           ],
-          child: MyWatchListApp(),
+          child: MultiBlocProvider(
+            providers: [
+              // The instances created above: the AccountManagerSingleton listener watches this one.
+              BlocProvider.value(value: accountBloc),
+              BlocProvider.value(value: themeBloc),
+              BlocProvider.value(value: languageBloc),
+              BlocProvider.value(value: preferencesBloc),
+              if (writeQueueRepository case final queueRepo?)
+                BlocProvider(
+                  create: (_) => SyncQueueCubit(repository: queueRepo),
+                ),
+              BlocProvider(
+                create: (context) => RequestsBloc(
+                  malScraper: malScraper,
+                  jikanApi: jikanApi,
+                  malApi: malApi,
+                ),
+              ),
+              BlocProvider(create: (context) => HomePreferencesBloc(accounts: accountBloc)..add(LoadHomePreferencesEvent())),
+            ],
+            child: MyWatchListApp(),
+          ),
         ),
       ),
     ),

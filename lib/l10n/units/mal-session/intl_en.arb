@@ -27,7 +27,7 @@
   "Ms_Connect_To_Comment": "Sign in to MyAnimeList to comment",
   "Ms_Connect": "Connect",
   "Ms_Session_Expired": "MyAnimeList session expired",
-  "Ms_Settings_Title": "MyAnimeList website",
+  "Ms_Settings_Title": "MAL session",
   "Ms_State_Connected_As": "Connected as {name}",
   "@Ms_State_Connected_As": { "placeholders": { "name": { "type": "String" } } },
   "Ms_State_Connected": "Connected",
@@ -38,6 +38,6 @@
   "Ms_Check": "Check the session",
   "Ms_Check_Ok": "The session is valid",
   "Ms_Disconnect": "Disconnect",
-  "Ms_Disconnect_Confirm": "Disconnect the MyAnimeList website?",
-  "Ms_Disconnected": "MyAnimeList website disconnected"
+  "Ms_Disconnect_Confirm": "Disconnect your MyAnimeList session?",
+  "Ms_Disconnected": "MyAnimeList session disconnected"
 }

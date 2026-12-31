@@ -5,7 +5,7 @@ class StreamListener<T> {
   T? currentValue;
   final controller = StreamController<T>.broadcast();
   StreamListener([this._initialData]) {
-    this.currentValue = this._initialData;
+    currentValue = _initialData;
   }
   Stream<T> get stream {
     return controller.stream;

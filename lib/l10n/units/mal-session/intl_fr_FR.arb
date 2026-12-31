@@ -24,7 +24,7 @@
   "Ms_Connect_To_Comment": "Connectez-vous à MyAnimeList pour commenter",
   "Ms_Connect": "Se connecter",
   "Ms_Session_Expired": "Session MyAnimeList expirée",
-  "Ms_Settings_Title": "Site MyAnimeList",
+  "Ms_Settings_Title": "Session MAL",
   "Ms_State_Connected_As": "Connecté en tant que {name}",
   "Ms_State_Connected": "Connecté",
   "Ms_State_None": "Non connecté",
@@ -33,6 +33,6 @@
   "Ms_Check": "Vérifier la session",
   "Ms_Check_Ok": "La session est valide",
   "Ms_Disconnect": "Se déconnecter",
-  "Ms_Disconnect_Confirm": "Se déconnecter du site MyAnimeList ?",
-  "Ms_Disconnected": "Site MyAnimeList déconnecté"
+  "Ms_Disconnect_Confirm": "Déconnecter votre session MyAnimeList ?",
+  "Ms_Disconnected": "Session MyAnimeList déconnectée"
 }

@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/preferences/content_preferences.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_logic.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_tiles.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _pump(WidgetTester tester, Locale locale, Widget child) async {
   await tester.runAsync(() async {
@@ -29,7 +31,7 @@ Future<void> _pump(WidgetTester tester, Locale locale, Widget child) async {
 
 void main() {
   final at = DateTime.utc(2026, 10, 27, 15, 30);
-  CalendarEntry entry({String? status}) => CalendarEntry(
+  CalendarEntry entry({String? status, bool isNsfw = false}) => CalendarEntry(
         malId: 1,
         title: 'Frieren',
         imageUrl: '',
@@ -37,6 +39,7 @@ void main() {
         numEpisodes: 12,
         airingAt: at,
         listStatus: status,
+        isNsfw: isNsfw,
       );
 
   test('countdown wording follows the remaining time', () async {
@@ -97,5 +100,67 @@ void main() {
     expect(find.text('Today'), findsOneWidget);
     await tester.tap(find.text('30'));
     expect(picked, 3);
+  });
+
+  testWidgets('adult calendar poster renders unobstructed without 18+ spoiler even when nsfw setting is off',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await tester.runAsync(SharedPreferences.getInstance);
+    final bloc = PreferencesBloc(store: PreferencesStore(prefs!));
+    addTearDown(bloc.close);
+
+    var opened = 0;
+    final clock = ValueNotifier<int>(at.millisecondsSinceEpoch ~/ 1000 - 3600);
+    addTearDown(clock.dispose);
+
+    await _pump(
+      tester,
+      const Locale('en'),
+      BlocProvider.value(
+        value: bloc,
+        child: EpisodeTile(
+          entry: entry(isNsfw: true),
+          timezone: TimezonePref.utc,
+          clock: clock,
+          showStatus: false,
+          onOpen: () => opened++,
+          onAddToCalendar: () {},
+        ),
+      ),
+    );
+
+    expect(find.text(S.current.Dsb_Adult), findsNothing);
+
+    await tester.tap(find.text('Frieren'));
+    await tester.pump();
+    expect(opened, 1);
+  });
+
+  testWidgets('MatureCoverSpoiler renders child unobstructed and passes taps through',
+      (tester) async {
+    var tapped = 0;
+    await _pump(
+      tester,
+      const Locale('en'),
+      GestureDetector(
+        onTap: () => tapped++,
+        child: SizedBox(
+          width: 48,
+          height: 72,
+          child: MatureCoverSpoiler(
+            isNsfw: true,
+            borderRadius: BorderRadius.circular(10),
+            interactive: false,
+            compact: true,
+            child: const ColoredBox(color: Colors.blue),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text(S.current.Dsb_Adult), findsNothing);
+    await tester.tap(find.byType(MatureCoverSpoiler));
+    await tester.pump();
+    expect(tapped, 1);
   });
 }

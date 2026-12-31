@@ -1,0 +1,21 @@
+{
+  "@@locale": "pt_BR",
+  "Dls_Save_To": "Salvar em",
+  "Dls_Save_To_Desc": "Onde as imagens são salvas",
+  "Dls_Location_Pictures": "Galeria (Imagens)",
+  "Dls_Location_Downloads": "Downloads",
+  "Dls_Folder": "Nome da pasta",
+  "Dls_Folder_Path": "Salvo em {path}",
+  "Dls_Folder_Invalid": "Use letras, números, espaços, - ou _",
+  "Fcv_Forums_Home": "Ocultar os fóruns no início",
+  "Fcv_Forums_Detail": "Ocultar os fóruns nas páginas de anime e mangá",
+  "Fcv_Forums_Search": "Ocultar os fóruns na busca",
+  "Fcv_Clubs_Home": "Ocultar os clubes no início",
+  "Fcv_Clubs_Detail": "Ocultar os clubes nas páginas de anime e mangá",
+  "Fcv_Clubs_Search": "Ocultar os clubes na busca",
+  "Fcv_Clubs_Profiles": "Ocultar os clubes nos perfis",
+  "Fch_Biography": "Biografia",
+  "Asq_Changed_On_Tracker": "Alterado no tracker desde esta edição: toque em Tentar de novo para enviá-la mesmo assim",
+  "Prof_Banner_Change": "Trocar o banner",
+  "Prof_Banner_Remove": "Remover o banner"
+}

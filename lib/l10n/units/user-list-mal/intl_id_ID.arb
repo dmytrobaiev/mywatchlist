@@ -1,0 +1,21 @@
+{
+  "@@locale": "id_ID",
+  "UserList_In_Days_Hours": "dalam {days} h {hours} j",
+  "UserList_In_Hours_Minutes": "dalam {hours} j {minutes} m",
+  "UserList_In_Minutes": "dalam {minutes} m",
+  "UserList_Sort_Updated": "Diperbarui",
+  "UserList_Sort_My_Score": "Skormu",
+  "UserList_Sort_Episodes_Seen": "Progres",
+  "UserList_Sort_Chapters_Read": "Progres",
+  "UserList_Sort_Unseen": "Belum ditonton",
+  "UserList_Sort_Next_Airing": "Tayang berikutnya",
+  "UserList_Sort_Mean": "Skor rata-rata",
+  "UserList_Sort_Scorers": "Dinilai oleh",
+  "UserList_Sort_Total_Episodes": "Episode",
+  "UserList_Sort_Total_Chapters": "Bab",
+  "UserList_Sort_Aired_From": "Tanggal rilis",
+  "UserList_Sort_Aired_To": "Tanggal selesai",
+  "UserList_Sort_Published_From": "Tanggal terbit",
+  "UserList_Sort_Published_To": "Tanggal selesai",
+  "UserList_Sort_My_Start": "Tanggal mulai"
+}

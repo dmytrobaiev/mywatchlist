@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/utils/app_routes.dart';
-import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
 import 'package:mywatchlist/widgets/graph/related_groups.dart';
+import 'package:mywatchlist/widgets/relations/entry_card_row.dart';
 
 const Set<String> _mangaMediaTypes = {
   'manga',
@@ -70,7 +67,7 @@ class RelatedGridScreen extends StatelessWidget {
               IconButton(
                   tooltip: S.current.Rg_Graph,
                   onPressed: onOpenGraph,
-                  icon: const Icon(Icons.hub_outlined)),
+                  icon: const Icon(Icons.account_tree_outlined)),
           ],
           bottom: tabs.length > 1
               ? TabBar(
@@ -111,30 +108,11 @@ class _RelatedGrid extends StatelessWidget {
     if (nodes.isEmpty) {
       return Center(child: Text(S.current.Rg_Nothing_Here));
     }
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 40),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 170,
-        childAspectRatio: 2 / 3,
-        crossAxisSpacing: 4,
-        mainAxisSpacing: 4,
-      ),
-      itemCount: nodes.length,
-      itemBuilder: (context, index) {
-        final node = nodes[index];
-        final itemCategory = relatedCategoryOf(node, category);
-        return AnimeGridCard(
-          key: ValueKey('$itemCategory:${node.id}'),
-          node: node,
-          category: itemCategory,
-          aspectRatio: 2 / 3,
-          showCardBar: true,
-          showMemberCount: true,
-          displaySubType: DisplaySubType.compact,
-          onTap: () => AppRoutes.push(context,
-              ContentDetailedScreen(node: node, category: itemCategory)),
-        );
-      },
+    // The cards of the Related row of the anime page (the redesign's), in a grid.
+    return AnimeEntryCardGrid(
+      items: nodes,
+      category: category,
+      categoryOf: (node) => relatedCategoryOf(node, category),
     );
   }
 }

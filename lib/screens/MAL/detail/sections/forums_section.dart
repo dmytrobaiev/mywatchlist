@@ -8,21 +8,17 @@ import 'package:mywatchlist/screens/forum/club_screen.dart';
 import 'package:mywatchlist/screens/forum/forum_topics_screen.dart';
 import 'package:mywatchlist/services/api/MAL/models/club/club_html.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/title_clubs.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_forum.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
-/// Latest forum topics, then the clubs of the title; the arrow opens the full topic list.
+/// Latest forum topics of the title; the arrow opens the full topic list. Hidden (and not
+/// requested) when forums are hidden on anime and manga pages.
 DetailSection? forumsSection(DetailData data) {
-  if (!data.hasContent) return null;
+  if (!data.hasContent || Preferences.content.hideForumsOnDetail) return null;
   return DetailSection(
     TabType.Forums,
-    Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ShowAnimeForum(animeId: data.id, category: data.category),
-        TitleClubsRow(id: data.id, category: data.category),
-      ],
-    ),
+    ShowAnimeForum(animeId: data.id, category: data.category),
     onViewAll: (context) => gotoPage(
       context: context,
       newPage: ForumTopicsScreen(
@@ -34,14 +30,38 @@ DetailSection? forumsSection(DetailData data) {
   );
 }
 
+/// The clubs of the title, a section of its own: hidden (and not requested) when clubs are
+/// hidden on anime and manga pages or the section is turned off.
+DetailSection? clubsSection(DetailData data) {
+  if (!data.hasContent || Preferences.content.hideClubsOnDetail) return null;
+  return DetailSection(
+    TabType.Clubs,
+    TitleClubsRow(id: data.id, category: data.category, showHeader: false, showEmpty: true),
+  );
+}
+
 /// The clubs of a title (MAL's `/<category>/<id>/_/clubs` page): a "Clubs" label and a
 /// horizontal strip of cards that open the club. Nothing is drawn while loading, when the
 /// title has no club or when the page cannot be read (no caption, no error line).
 class TitleClubsRow extends StatefulWidget {
-  const TitleClubsRow({super.key, required this.id, this.category = 'anime', this.fetch});
+  const TitleClubsRow({
+    super.key,
+    required this.id,
+    this.category = 'anime',
+    this.showHeader = true,
+    this.showEmpty = false,
+    this.fetch,
+  });
+
+  /// Says "No clubs found" once loaded empty (the Clubs section), instead of nothing.
+  final bool showEmpty;
 
   final int id;
   final String category;
+
+  /// Whether to render the bold "Clubs" subheader above the strip. Hidden when
+  /// the parent detail section already uses "Clubs" as its header.
+  final bool showHeader;
 
   /// Test hook: replaces [TitleClubs.fetch].
   final Future<List<ClubHtml>> Function(int id, String category)? fetch;
@@ -52,6 +72,7 @@ class TitleClubsRow extends StatefulWidget {
 
 class _TitleClubsRowState extends State<TitleClubsRow> {
   List<ClubHtml> _clubs = const [];
+  bool _loaded = false;
 
   @override
   void initState() {
@@ -64,19 +85,45 @@ class _TitleClubsRowState extends State<TitleClubsRow> {
       final clubs = await (widget.fetch?.call(widget.id, widget.category) ??
           TitleClubs.cached(widget.id, category: widget.category));
       if (!mounted) return;
-      setState(() => _clubs = [
-            for (final c in clubs)
-              if (c.id != null && (c.name?.isNotEmpty ?? false)) c,
-          ]);
+      setState(() {
+        _loaded = true;
+        _clubs = [
+          for (final c in clubs)
+            if (c.id != null && (c.name?.isNotEmpty ?? false)) c,
+        ];
+      });
     } catch (_) {
       // The row is optional: a page MAL does not answer simply adds nothing.
+      if (mounted) setState(() => _loaded = true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_clubs.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
+    if (_clubs.isEmpty) {
+      if (!widget.showEmpty || !_loaded) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: detailHorizPadding, vertical: 8),
+        child: Text(
+          S.current.Fc_Clubs_Empty,
+          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+      );
+    }
+    final list = SizedBox(
+      height: 64,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(
+          horizontal: widget.showHeader ? 4 : detailHorizPadding,
+        ),
+        itemCount: _clubs.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, i) => _ClubCard(club: _clubs[i]),
+      ),
+    );
+    if (!widget.showHeader) return list;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -85,16 +132,7 @@ class _TitleClubsRowState extends State<TitleClubsRow> {
           child: Text(S.current.Clubs,
               style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
         ),
-        SizedBox(
-          height: 64,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            itemCount: _clubs.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, i) => _ClubCard(club: _clubs[i]),
-          ),
-        ),
+        list,
       ],
     );
   }

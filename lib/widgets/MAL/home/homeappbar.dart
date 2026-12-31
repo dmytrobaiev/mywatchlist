@@ -1,40 +1,41 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:mywatchlist/widgets/common/framed_avatar.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/mal_web/notifications_screen.dart' show MalNotificationsScreen;
+import 'package:mywatchlist/services/auth/mal_web_session.dart' show MalWebSession;
 import 'package:mywatchlist/services/notifications/mal_hub.dart' show MalNotificationsHub;
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
-import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
-import 'package:mywatchlist/widgets/common/avatar_widget.dart';
-import 'package:mywatchlist/widgets/home/account_switcher_sheet.dart';
+import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_bell.dart';
 import 'package:mywatchlist/widgets/mal_web/notification_tiles.dart' show MalNotificationsBell;
 
-/// The header of the home tabs: logo (or [titleWidget]), the shortcut buttons and the account
-/// avatar.
+/// The header of the home tabs: logo (or [titleWidget]) and the shortcut buttons.
 ///
-/// Every button works without a callback: search, bookmarks, calendar and settings open their
-/// screen through [AppRoutes]; pass an `on…Tap` only to do something else. The avatar opens the
-/// sidebar of the home shell; a long press (or the small switch badge) opens the account
-/// switcher as a bottom sheet.
+/// Search now lives on its own bottom navigation tab, so [showSearch] defaults
+/// to `false`. Account switching lives on the right-most Profile tab long-press
+/// menu (the sidebar and top-right avatar have been removed).
 class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
-  /// Called after another account became active from the switcher sheet.
+  /// Kept for source compatibility with callers; unused now that the top-right
+  /// account avatar has been removed.
   final VoidCallback? onUiChange;
   final Widget? titleWidget;
   final String? title;
+
+  /// Kept for source compatibility; top-right avatar is no longer shown.
   final bool showAvatar;
   final bool showSearch;
   final bool showBookmarks;
   final bool showCalendar;
+  final bool showMessages;
   final bool showSettings;
 
   /// Settings sit before the bell (My List) instead of at the end (home).
   final bool settingsBeforeNotifications;
 
-  /// The MyAnimeList notification bell (hidden for the other trackers).
+  /// The active tracker's notification bell (MyAnimeList and AniList).
   final bool showNotifications;
   final bool transparent;
   final Color? backgroundColor;
@@ -42,16 +43,19 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onBookmarksTap;
   final VoidCallback? onCalendarTap;
   final VoidCallback? onSettingsTap;
+  final MalWebSession? malSession;
+  final List<Widget> trailingActions;
 
   const AppBarHome({
     super.key,
     this.onUiChange,
     this.titleWidget,
     this.title,
-    this.showAvatar = true,
-    this.showSearch = true,
+    this.showAvatar = false,
+    this.showSearch = false,
     this.showBookmarks = true,
     this.showCalendar = true,
+    this.showMessages = false,
     this.showSettings = false,
     this.settingsBeforeNotifications = false,
     this.showNotifications = true,
@@ -61,6 +65,8 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
     this.onBookmarksTap,
     this.onCalendarTap,
     this.onSettingsTap,
+    this.malSession,
+    this.trailingActions = const [],
   });
 
   @override
@@ -90,10 +96,6 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
                   ),
                 ),
                 _buildActionButtons(context, theme),
-                if (showAvatar) ...[
-                  const SizedBox(width: 12),
-                  _AccountAvatar(onUiChange: onUiChange),
-                ],
               ],
             ),
           ),
@@ -115,171 +117,140 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
   }
 
   Widget _buildActionButtons(BuildContext context, ThemeData theme) {
-    if (!(showSearch || showBookmarks || showCalendar || showSettings || showNotifications)) {
+    if (!(showSearch ||
+        showBookmarks ||
+        showCalendar ||
+        showMessages ||
+        showSettings ||
+        showNotifications ||
+        trailingActions.isNotEmpty)) {
       return const SizedBox.shrink();
     }
     final s = S.current;
     final settings = _BarButton(
       icon: Icons.settings_outlined,
+      iconSize: 22.0,
       tooltip: s.Hw_Settings,
-      onTap: onSettingsTap ?? () => AppRoutes.openSettings(context),
+      onTap: onSettingsTap ?? () => unawaited(AppRoutes.openSettings(context)),
     );
-    // Plain icons like DailyAL's header (no container behind them).
     return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (showSearch)
-              _BarButton(
-                icon: Icons.search_rounded,
-                tooltip: s.Hw_Search,
-                onTap: onSearchTap ?? () => AppRoutes.openSearch(context),
-              ),
-            if (showBookmarks)
-              _BarButton(
-                icon: Icons.bookmark_outline_rounded,
-                tooltip: s.Hw_Bookmarks,
-                onTap: onBookmarksTap ?? () => AppRoutes.openBookmarks(context),
-              ),
-            if (showCalendar)
-              _BarButton(
-                icon: Icons.calendar_today_outlined,
-                tooltip: s.Hw_Calendar,
-                onTap: onCalendarTap ?? () => AppRoutes.openCalendar(context),
-              ),
-            if (showSettings && settingsBeforeNotifications) settings,
-            // The MyAnimeList hub: only when the active account is MyAnimeList.
-            if (showNotifications)
-              BlocSelector<AccountBloc, AccountState, bool>(
-                selector: (state) =>
-                    state is AccountLoaded && state.selectedAccountType == AccountType.myanimelist,
-                builder: (context, isMal) =>
-                    isMal ? const MalBellWithLabel() : const SizedBox.shrink(),
-              ),
-            if (showSettings && !settingsBeforeNotifications) settings,
-          ],
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (showSearch)
+          _BarButton(
+            icon: Icons.search_rounded,
+            iconSize: 23.0,
+            tooltip: s.Hw_Search,
+            onTap: onSearchTap ?? () => unawaited(AppRoutes.openSearch(context)),
+          ),
+        if (showBookmarks)
+          _BarButton(
+            icon: Icons.bookmark_outline_rounded,
+            iconSize: 23.5,
+            tooltip: s.Hw_Bookmarks,
+            onTap: onBookmarksTap ?? () => unawaited(AppRoutes.openBookmarks(context)),
+          ),
+        if (showCalendar)
+          _BarButton(
+            icon: Icons.calendar_today_rounded,
+            iconSize: 20.0,
+            tooltip: s.Hw_Calendar,
+            onTap: onCalendarTap ?? () => unawaited(AppRoutes.openCalendar(context)),
+          ),
+        if (showMessages)
+          BlocSelector<AccountBloc, AccountState, AccountType>(
+            selector: (state) =>
+                state is AccountLoaded ? state.selectedAccountType : AccountType.none,
+            builder: (context, tracker) => tracker == AccountType.myanimelist
+                ? _MalMessagesButton(session: malSession)
+                : const SizedBox.shrink(),
+          ),
+        if (showSettings && settingsBeforeNotifications) settings,
+        if (showNotifications)
+          BlocSelector<AccountBloc, AccountState, AccountType>(
+            selector: (state) =>
+                state is AccountLoaded ? state.selectedAccountType : AccountType.none,
+            builder: (context, tracker) => switch (tracker) {
+              AccountType.myanimelist => const MalBellWithLabel(),
+              AccountType.anilist => const _AnilistBell(),
+              _ => const SizedBox.shrink(),
+            },
+          ),
+        if (showSettings && !settingsBeforeNotifications) settings,
+        ...trailingActions,
+      ],
+    );
+  }
+}
+
+class _MalMessagesButton extends StatelessWidget {
+  final MalWebSession? session;
+
+  const _MalMessagesButton({this.session});
+
+  @override
+  Widget build(BuildContext context) {
+    final active = session ?? MalWebSession.instance;
+    return ListenableBuilder(
+      listenable: active,
+      builder: (context, _) {
+        if (!active.isConnected) return const SizedBox.shrink();
+        return _BarButton(
+          icon: Icons.mail_outline_rounded,
+          iconSize: 22,
+          tooltip: S.current.Pm_Title,
+          onTap: () => unawaited(AppRoutes.openMalMessages(context)),
+        );
+      },
+    );
+  }
+}
+
+class _AnilistBell extends StatelessWidget {
+  const _AnilistBell();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return IconButtonTheme(
+      data: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          iconSize: 23.5,
+          foregroundColor: theme.colorScheme.onSurface,
+          fixedSize: const Size(42, 44),
+          minimumSize: const Size(42, 44),
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+        ),
+      ),
+      child: const AnilistNotificationBell(),
     );
   }
 }
 
 class _BarButton extends StatelessWidget {
   final IconData icon;
+  final double iconSize;
   final String tooltip;
   final VoidCallback onTap;
 
-  const _BarButton({required this.icon, required this.tooltip, required this.onTap});
+  const _BarButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.iconSize = 23,
+  });
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      icon: Icon(icon, size: 20),
+      icon: Icon(icon, size: iconSize),
       tooltip: tooltip,
       onPressed: onTap,
       color: Theme.of(context).colorScheme.onSurface,
       visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints.tightFor(width: 44, height: 40),
+      constraints: const BoxConstraints.tightFor(width: 42, height: 44),
       padding: EdgeInsets.zero,
-    );
-  }
-}
-
-/// The account avatar: a tap opens the sidebar, a long press the account switcher sheet. The
-/// ring takes the colour of the active tracker; the badge shows that the account can be switched.
-class _AccountAvatar extends StatelessWidget {
-  final VoidCallback? onUiChange;
-
-  const _AccountAvatar({this.onUiChange});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return BlocSelector<AccountBloc, AccountState, ({AccountType type, String? image, String? malName})>(
-      selector: (state) => state is AccountLoaded
-          ? (
-              type: state.selectedAccountType,
-              image: state.profileImageUrl,
-              // Frames are worn by MAL accounts only.
-              malName: state.selectedAccountType == AccountType.myanimelist
-                  ? state.availableAccounts
-                      .where((a) => a.typeAcc == AccountType.myanimelist)
-                      .map((a) => a.name)
-                      .firstOrNull
-                  : null,
-            )
-          : (type: AccountType.none, image: null, malName: null),
-      builder: (context, account) {
-        final ring = TrackerInfo.of(account.type)?.color ?? scheme.outline;
-        void openSwitcher() => showAccountSwitcherSheet(context, onSwitched: onUiChange);
-        return Semantics(
-          button: true,
-          label: S.current.Hw_Menu_Tooltip,
-          onTap: () => AppRoutes.openSidebar(context),
-          onLongPress: openSwitcher,
-          customSemanticsActions: {
-            CustomSemanticsAction(label: S.current.Hw_Switch_Account): openSwitcher,
-          },
-          child: Tooltip(
-            message: S.current.Hw_Account_Tooltip,
-            excludeFromSemantics: true,
-            child: SizedBox(
-              width: 42,
-              height: 42,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  ExcludeSemantics(
-                    child: FramedAvatar(
-                      username: account.malName,
-                      size: 36,
-                      child: AvatarWidget(
-                        url: account.image,
-                        isNetworkImage: account.image != null,
-                        height: 36,
-                        width: 36,
-                        borderColor: ring,
-                        borderWidth: 2,
-                        onTap: () => AppRoutes.openSidebar(context),
-                        onLongPress: openSwitcher,
-                      ),
-                      framedChild: AvatarWidget(
-                        url: account.image,
-                        isNetworkImage: account.image != null,
-                        height: 36,
-                        width: 36,
-                        borderWidth: 0,
-                        borderColor: Colors.transparent,
-                        onTap: () => AppRoutes.openSidebar(context),
-                        onLongPress: openSwitcher,
-                      ),
-                    ),
-                  ),
-                  PositionedDirectional(
-                    end: -2,
-                    bottom: -2,
-                    child: ExcludeSemantics(
-                      child: GestureDetector(
-                        onTap: openSwitcher,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: scheme.surface, width: 1.5),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(2),
-                            child: Icon(Icons.swap_horiz_rounded,
-                                size: 12, color: scheme.onSurface),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }
@@ -299,7 +270,7 @@ class MalBellWithLabel extends StatelessWidget {
         button: true,
         excludeSemantics: true,
         label: bellSemanticsLabel(count),
-        onTap: () => MalNotificationsScreen.open(context),
+        onTap: () => unawaited(MalNotificationsScreen.open(context)),
         child: bell,
       ),
     );

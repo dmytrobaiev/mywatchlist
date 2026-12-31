@@ -1,16 +1,20 @@
-import 'package:mywatchlist/constants/constants.dart' show TabType, nullOrEmpty;
+import 'package:mywatchlist/constants/constants.dart' show TabType;
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/widgets/MAL/content/relatedanimewidget.dart';
+import 'package:mywatchlist/widgets/relations/relations_summary_card.dart';
 
-/// Related anime and manga in one row.
+/// "Related" section powered by `api.tenrai.org` (`/{anime|manga}/{id}/relations`)
+/// with a graceful fallback to MAL's direct related entries, and a header link
+/// to the full Watch/Reading Order timeline.
+///
+/// Always mounts once [DetailData.hasContent] is true because MAL's API v2 omits
+/// cross-media links (`related_manga` on anime, `related_anime` on manga), so a
+/// title whose only relation is a manga/anime adaptation still loads via Tenrai;
+/// [RelationsSummaryCard] collapses cleanly to `SizedBox.shrink()` if empty.
 DetailSection? relatedSection(DetailData data) {
+  if (!data.hasContent) return null;
   final content = data.content;
-  if (nullOrEmpty(content?.relatedAnime) &&
-      nullOrEmpty(content?.relatedManga)) {
-    return null;
-  }
   final related = [
     ...?content?.relatedAnime,
     ...?content?.relatedManga?.map((rm) => RelatedAnime(
@@ -22,20 +26,13 @@ DetailSection? relatedSection(DetailData data) {
   final title = data.node?.title ?? content?.title;
   return DetailSection(
     TabType.Related,
-    RelatedAnimeWidget(
-      relatedAnimeList: related,
+    RelationsSummaryCard(
+      id: data.id,
+      category: data.category,
+      title: title,
       horizPadding: detailHorizPadding,
-      id: data.id,
-      // Anime and manga pages both open the relation graph of their own kind.
-      category: data.category,
-      title: title,
+      fallbackRelated: related,
     ),
-    // The grid and graph buttons sit in the title row, where other sections have their arrow.
-    trailing: RelatedActions(
-      relatedAnimeList: related,
-      category: data.category,
-      id: data.id,
-      title: title,
-    ),
+    skipTitle: true,
   );
 }

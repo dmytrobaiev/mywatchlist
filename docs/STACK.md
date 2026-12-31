@@ -3,7 +3,7 @@
 Never state a version from memory: read it here or in `pubspec.yaml` / `pubspec.lock`.
 
 ## Toolchain (machine of the owner, 2026-10-27)
-- Flutter 3.35.6 (stable), Dart 3.9.2. `pubspec.yaml` environment: `sdk: ^3.6.1`.
+- Flutter 3.50.4 (stable), Dart 3.14.4. `pubspec.yaml` environment: `sdk: ^3.6.1` (packages such as youtube_player_flutter 11 need Dart 3.14).
 - Android: Gradle 8.13, AGP 8.13.0, Kotlin 2.1.0, Java 11 target.
 - JDK for Gradle: **21** (`/usr/lib/jvm/java-21-openjdk-amd64`). The Android Studio JBR is Java 25 and breaks Gradle 8.13 ("Unsupported class file major version 69"); `tools/verify.sh` pins JDK 21 through `GRADLE_OPTS=-Dorg.gradle.java.home=…`.
 - Test emulator: AVD `mwl_compare` (Android 16, Play Store, x86_64, 16 GB data), serial `emulator-5554`, with DailyAL 2026.2.5+107 and MWL installed and the owner's accounts logged in. Only the checker uses it.
@@ -40,11 +40,13 @@ Never state a version from memory: read it here or in `pubspec.yaml` / `pubspec.
 | add_2_calendar | ^3.0.1 |
 | open_filex | ^5.0.0 (adds READ_MEDIA_* to the merged manifest: strip before any Play Store release) |
 | flutter_displaymode | ^0.7.0 |
-| workmanager | ^0.9.2 (periodic WorkManager job for the MAL hub while the app is closed; Android only; with `workmanager_platform_interface` pinned to 0.9.3 because workmanager_apple 0.9.4 does not compile against 0.9.4 and Flutter 3.35 cannot take apple >=0.9.5) |
+| workmanager | ^0.9.2 (periodic WorkManager job for the MAL hub while the app is closed; Android only) |
 | graphview | ^1.5.1 |
 | fl_chart | ^1.3.0 |
 | build_runner (dev) | ^2.15.1 |
 | json_serializable (dev) | ^6.14.1 |
+| sqflite | ^2.4.2 |
+| sqflite_common_ffi (dev) | ^2.3.5 |
 
 - Localization generator: intl_utils 2.8.14, pinned in `tools/l10n/pubspec.lock` (its own package, outside the app's dependencies; run through `tools/l10n/build.sh`).
 

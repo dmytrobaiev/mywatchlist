@@ -1,4 +1,13 @@
 {
   "@@locale": "pt_BR",
-  "Dss_Made_With_Flutter": "Feito com Flutter"
+  "Dss_Made_With_Flutter": "Feito com Flutter",
+  "Dss_Muted_Until": "Tenrai silenciado até {date}",
+  "Dss_Muted_Next_Open": "Tenrai silenciado nesta sessão",
+  "Dss_Mute_Duration": "Silenciar o Tenrai por",
+  "Dss_Next_App_Open": "Esta sessão",
+  "Dss_One_Hour": "1 hora",
+  "Dss_One_Day": "1 dia",
+  "Dss_Test_Again": "Testar o Tenrai de novo",
+  "Dss_Jikan_Up": "O Tenrai responde: voltou a ser a fonte",
+  "Dss_Jikan_Down": "O Tenrai não responde: o Jikan é usado"
 }

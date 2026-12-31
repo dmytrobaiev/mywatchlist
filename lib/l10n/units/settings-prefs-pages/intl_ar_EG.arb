@@ -1,0 +1,12 @@
+{
+  "@@locale": "ar_EG",
+  "Prefs_Display_Default_Desc": "تخطيط صفحات القوائم إلى أن تختار غيره",
+  "Prefs_Hide_Forums": "إخفاء المنتديات",
+  "Prefs_Hide_Forums_Desc": "إخفاء المنتديات في كل التطبيق، بما فيه صفحات التفاصيل والبحث والصفحة الرئيسية والتنقل.",
+  "Prefs_Hide_Clubs": "إخفاء النوادي",
+  "Prefs_Hide_Clubs_Desc": "إخفاء النوادي في كل التطبيق، بما فيه صفحات التفاصيل والملفات الشخصية والبحث والصفحة الرئيسية.",
+  "Prefs_Quick_Add_Action": "إجراء الإضافة إلى القائمة",
+  "Prefs_Quick_Add_Action_Desc": "اختر ما يفعله الزر",
+  "Prefs_Quick_Add_Direct": "إضافة إلى القائمة",
+  "Prefs_Quick_Add_Sheet": "فتح لوحة التعديل"
+}

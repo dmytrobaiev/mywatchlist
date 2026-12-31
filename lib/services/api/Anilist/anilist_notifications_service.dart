@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart'
     show AnilistSocialUser;
 import 'package:mywatchlist/user/base_user.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 
 DateTime? _time(Object? seconds) => seconds is num
@@ -257,6 +259,17 @@ __typename
 ... on CharacterSubmissionUpdateNotification { id type contexts status notes createdAt character { id name { userPreferred } image { medium } } }
 ''';
 
+  static String? _joinTitles(Object? v) {
+    if (v is List) {
+      final parts = [
+        for (final e in v)
+          if (_strOrNull(e) case final t?) t,
+      ];
+      return parts.isEmpty ? null : parts.join(', ');
+    }
+    return _strOrNull(v);
+  }
+
   static AnilistNotification? fromJson(Object? json) {
     if (json is! Map) return null;
     final id = _intOrNull(json['id']);
@@ -282,7 +295,7 @@ __typename
       context: _joinContexts(json['context'] ?? json['contexts']),
       reason: isSubmission ? _strOrNull(json['notes']) : _strOrNull(json['reason']),
       status: _strOrNull(json['status']),
-      otherTitle: _strOrNull(json['deletedMediaTitles']) ??
+      otherTitle: _joinTitles(json['deletedMediaTitles']) ??
           _strOrNull(json['deletedMediaTitle']) ??
           _strOrNull(json['submittedTitle']),
     );
@@ -396,9 +409,16 @@ query (\$page: Int${filtered ? r', $types: [NotificationType]' : ''}) {
 class AnilistUnreadCount extends ChangeNotifier {
   AnilistUnreadCount({AnilistNotificationsService? service, DateTime Function()? clock})
       : _service = service,
-        _clock = clock ?? DateTime.now;
+        _clock = clock ?? DateTime.now {
+    _ensureRegistered();
+  }
 
   static AnilistUnreadCount instance = AnilistUnreadCount();
+
+  static void _clearSingleton() => instance.clear();
+
+  static void _ensureRegistered() =>
+      SessionScopedCaches.register(AccountType.anilist, _clearSingleton);
 
   /// Shortest time between two requests unless a refresh is forced.
   static const Duration minInterval = Duration(minutes: 1);
@@ -419,8 +439,15 @@ class AnilistUnreadCount extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Forgets the kept count and throttle timestamp (sign-out, account switch).
+  void clear() {
+    _last = null;
+    _set(0);
+  }
+
   /// Asks AniList for the count. A failure keeps the number on screen.
   Future<void> refresh({bool force = false}) async {
+    _ensureRegistered();
     if (!_svc.signedIn) {
       _last = null;
       _set(0);

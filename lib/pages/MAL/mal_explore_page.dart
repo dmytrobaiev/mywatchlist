@@ -11,7 +11,10 @@ import 'package:mywatchlist/screens/explore/explore_widgets.dart';
 import 'package:mywatchlist/screens/explore/random_picker.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart';
+import 'package:mywatchlist/widgets/common/category_toggle.dart';
 import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
+import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
 /// The Explore tab: random picks, rankings, genres, the current season, and what the MyAnimeList
 /// community is recommending, reviewing, stacking and loving.
@@ -100,15 +103,17 @@ class _MalExplorePageState extends State<MalExplorePage> {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(kExplorePadding, 14, kExplorePadding, 14),
-            child: SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: [
-                // Text only, like DailyAL's Anime / Manga switch.
-                ButtonSegment(value: 'anime', label: Text(S.current.Explore_Anime)),
-                ButtonSegment(value: 'manga', label: Text(S.current.Explore_Manga)),
-              ],
-              selected: {category},
-              onSelectionChanged: (s) => setState(() => _category = s.first),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: CategoryToggle<String>(
+                fontSize: 19,
+                items: [
+                  CategoryToggleItem(value: 'anime', label: S.current.Explore_Anime),
+                  CategoryToggleItem(value: 'manga', label: S.current.Explore_Manga),
+                ],
+                selected: category,
+                onSelected: (v) => setState(() => _category = v),
+              ),
             ),
           ),
         ),
@@ -329,18 +334,76 @@ class _StacksStrip extends StatelessWidget {
 
   const _StacksStrip({required this.category});
 
+  Widget _skeleton(BuildContext context) {
+    final bone = AppColors.of(context).shimmerBase;
+    Widget bar(double width, double height) => Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            color: bone,
+            borderRadius: BorderRadius.circular(4),
+          ),
+        );
+    return ShimmerColor(
+      SizedBox(
+        height: 240,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: kExplorePadding),
+          itemCount: 3,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (_, __) => SizedBox(
+            width: 300,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  width: 150,
+                  height: 224,
+                  decoration: BoxDecoration(
+                    color: bone,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                const SizedBox(width: 15),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      bar(double.infinity, 16),
+                      const SizedBox(height: 6),
+                      bar(100, 16),
+                      const SizedBox(height: 12),
+                      bar(84, 13),
+                      const SizedBox(height: 10),
+                      bar(72, 12),
+                      const SizedBox(height: 6),
+                      bar(80, 12),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AsyncSection<List<InterestStack>>(
       reloadKey: category,
       load: () => ExploreData.interestStacks(category),
       isEmpty: (list) => list.isEmpty,
-      skeleton: horizontalSkeleton(height: 230, width: 310),
+      skeleton: _skeleton(context),
       // The strip of the detail page's Interest Stacks section, aligned on the Explore margins
       // (each card already has 5 px on its sides).
       builder: (context, list) => InterestStackContentList(
         horizPadding: 0,
-        interestStacks: list,
+        interestStacks: list.take(8).toList(),
         padding: const EdgeInsets.symmetric(horizontal: kExplorePadding - 5),
       ),
     );

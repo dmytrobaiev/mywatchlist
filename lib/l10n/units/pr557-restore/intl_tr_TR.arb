@@ -1,0 +1,21 @@
+{
+  "@@locale": "tr_TR",
+  "Dls_Save_To": "Kaydetme yeri",
+  "Dls_Save_To_Desc": "Kaydedilen resimlerin gittiği yer",
+  "Dls_Location_Pictures": "Galeri (Resimler)",
+  "Dls_Location_Downloads": "İndirilenler",
+  "Dls_Folder": "Klasör adı",
+  "Dls_Folder_Path": "{path} konumuna kaydedildi",
+  "Dls_Folder_Invalid": "Harf, rakam, boşluk, - veya _ kullan",
+  "Fcv_Forums_Home": "Ana sayfada forumları gizle",
+  "Fcv_Forums_Detail": "Anime ve manga sayfalarında forumları gizle",
+  "Fcv_Forums_Search": "Aramada forumları gizle",
+  "Fcv_Clubs_Home": "Ana sayfada kulüpleri gizle",
+  "Fcv_Clubs_Detail": "Anime ve manga sayfalarında kulüpleri gizle",
+  "Fcv_Clubs_Search": "Aramada kulüpleri gizle",
+  "Fcv_Clubs_Profiles": "Profillerde kulüpleri gizle",
+  "Fch_Biography": "Biyografi",
+  "Asq_Changed_On_Tracker": "Bu düzenlemeden sonra izleyicide değişti: yine de göndermek için Yeniden dene'ye dokun",
+  "Prof_Banner_Change": "Afişi değiştir",
+  "Prof_Banner_Remove": "Afişi kaldır"
+}

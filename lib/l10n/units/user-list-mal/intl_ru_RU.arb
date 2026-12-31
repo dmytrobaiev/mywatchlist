@@ -1,0 +1,21 @@
+{
+  "@@locale": "ru_RU",
+  "UserList_In_Days_Hours": "через {days} д {hours} ч",
+  "UserList_In_Hours_Minutes": "через {hours} ч {minutes} мин",
+  "UserList_In_Minutes": "через {minutes} мин",
+  "UserList_Sort_Updated": "Обновлено",
+  "UserList_Sort_My_Score": "Ваша оценка",
+  "UserList_Sort_Episodes_Seen": "Прогресс",
+  "UserList_Sort_Chapters_Read": "Прогресс",
+  "UserList_Sort_Unseen": "Непросмотренные",
+  "UserList_Sort_Next_Airing": "Следующий выпуск",
+  "UserList_Sort_Mean": "Средняя оценка",
+  "UserList_Sort_Scorers": "Число оценок",
+  "UserList_Sort_Total_Episodes": "Эпизоды",
+  "UserList_Sort_Total_Chapters": "Главы",
+  "UserList_Sort_Aired_From": "Дата выхода",
+  "UserList_Sort_Aired_To": "Дата окончания",
+  "UserList_Sort_Published_From": "Дата публикации",
+  "UserList_Sort_Published_To": "Дата окончания",
+  "UserList_Sort_My_Start": "Дата начала"
+}

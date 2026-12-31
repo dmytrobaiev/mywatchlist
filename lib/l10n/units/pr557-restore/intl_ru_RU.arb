@@ -1,0 +1,21 @@
+{
+  "@@locale": "ru_RU",
+  "Dls_Save_To": "Сохранять в",
+  "Dls_Save_To_Desc": "Куда сохраняются изображения",
+  "Dls_Location_Pictures": "Галерея (Изображения)",
+  "Dls_Location_Downloads": "Загрузки",
+  "Dls_Folder": "Имя папки",
+  "Dls_Folder_Path": "Сохраняется в {path}",
+  "Dls_Folder_Invalid": "Используйте буквы, цифры, пробелы, - или _",
+  "Fcv_Forums_Home": "Скрыть форумы на главной",
+  "Fcv_Forums_Detail": "Скрыть форумы на страницах аниме и манги",
+  "Fcv_Forums_Search": "Скрыть форумы в поиске",
+  "Fcv_Clubs_Home": "Скрыть клубы на главной",
+  "Fcv_Clubs_Detail": "Скрыть клубы на страницах аниме и манги",
+  "Fcv_Clubs_Search": "Скрыть клубы в поиске",
+  "Fcv_Clubs_Profiles": "Скрыть клубы в профилях",
+  "Fch_Biography": "Биография",
+  "Asq_Changed_On_Tracker": "Изменено в трекере после этой правки: нажмите «Повторить», чтобы всё равно отправить",
+  "Prof_Banner_Change": "Сменить баннер",
+  "Prof_Banner_Remove": "Удалить баннер"
+}

@@ -1,0 +1,12 @@
+{
+  "@@locale": "de_DE",
+  "Prefs_Display_Default_Desc": "Layout der Listenseiten, bis du ein anderes wählst",
+  "Prefs_Hide_Forums": "Foren ausblenden",
+  "Prefs_Hide_Forums_Desc": "Foren überall in der App ausblenden, auch auf Detailseiten, in der Suche, auf der Startseite und in der Navigation.",
+  "Prefs_Hide_Clubs": "Clubs ausblenden",
+  "Prefs_Hide_Clubs_Desc": "Clubs überall in der App ausblenden, auch auf Detailseiten, Profilen, in der Suche und auf der Startseite.",
+  "Prefs_Quick_Add_Action": "Aktion „Zur Liste hinzufügen“",
+  "Prefs_Quick_Add_Action_Desc": "Wähle, was die Schaltfläche tut",
+  "Prefs_Quick_Add_Direct": "Zur Liste hinzufügen",
+  "Prefs_Quick_Add_Sheet": "Bearbeitungsblatt öffnen"
+}

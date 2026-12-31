@@ -94,7 +94,8 @@ void main() {
         ]),
       ),
     ));
-    expect(find.byIcon(Icons.person_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
     expect(find.text('8'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('8')), findsOneWidget);
     await tester.pump(const Duration(days: 2));
@@ -127,6 +128,22 @@ void main() {
     expect(find.text('Frieren'), findsWidgets);
     expect(find.byType(MyListMark), findsNothing);
     expect(find.byTooltip(S.current.Mlp_Compare), findsNothing);
+    await tester.pump(const Duration(days: 2));
+  });
+
+  testWidgets('other-user profile omits standalone List/Grid button and shows MyListMark',
+      (tester) async {
+    final mine = ListStatusCache(saveDelay: const Duration(days: 1));
+    mine.put(2, const CachedListStatus(status: 'watching', score: 8, progress: 5));
+    await _pump(tester, await _prefs(), mine);
+
+    expect(find.byTooltip(S.current.UserList_Sort), findsNothing);
+    expect(find.byTooltip(S.current.UserList_Display), findsNothing);
+    expect(find.byTooltip(S.current.UserList_Layout_Grid), findsNothing);
+    expect(find.byTooltip(S.current.UserList_Layout_List), findsNothing);
+    expect(find.byTooltip(S.current.UserList_Filter), findsOneWidget);
+    expect(find.byTooltip(S.current.Mlp_Compare), findsOneWidget);
+    expect(find.byKey(const ValueKey('my-list-anime-2')), findsOneWidget);
     await tester.pump(const Duration(days: 2));
   });
 }

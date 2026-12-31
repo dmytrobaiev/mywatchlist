@@ -1,0 +1,21 @@
+{
+  "@@locale": "ar_EG",
+  "UserList_In_Days_Hours": "بعد {days} ي {hours} س",
+  "UserList_In_Hours_Minutes": "بعد {hours} س {minutes} د",
+  "UserList_In_Minutes": "بعد {minutes} د",
+  "UserList_Sort_Updated": "آخر تحديث",
+  "UserList_Sort_My_Score": "تقييمك",
+  "UserList_Sort_Episodes_Seen": "التقدم",
+  "UserList_Sort_Chapters_Read": "التقدم",
+  "UserList_Sort_Unseen": "غير المشاهَد",
+  "UserList_Sort_Next_Airing": "العرض القادم",
+  "UserList_Sort_Mean": "متوسط التقييم",
+  "UserList_Sort_Scorers": "عدد المقيّمين",
+  "UserList_Sort_Total_Episodes": "الحلقات",
+  "UserList_Sort_Total_Chapters": "الفصول",
+  "UserList_Sort_Aired_From": "تاريخ الصدور",
+  "UserList_Sort_Aired_To": "تاريخ الانتهاء",
+  "UserList_Sort_Published_From": "تاريخ النشر",
+  "UserList_Sort_Published_To": "تاريخ الانتهاء",
+  "UserList_Sort_My_Start": "تاريخ البدء"
+}

@@ -5,6 +5,7 @@ import 'package:mwl_commons/src/model/html/anime_detailed_html.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/utils/web_launcher.dart' show openLink;
 import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
 import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/widgets/common/custombutton.dart';
@@ -292,7 +293,7 @@ Widget _buildLinkImage({
 }
 
 void _onLinkTap(BuildContext context, AnimeLink link) {
-  return launchURLWithConfirmation(link.url, context: context);
+  openLink(context, link.url);
 }
 
 /// Bottom sheet listing every link by category. The checkbox of a category

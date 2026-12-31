@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/screens/settings/settings_search_screen.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType, showToast;
 import 'package:mywatchlist/services/frames/avatar_frames.dart';
 import 'package:mywatchlist/user/user_manager.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:mywatchlist/utils/web_launcher.dart' show launchWebView;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
-import 'package:mywatchlist/user/user_preference.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 
@@ -13,66 +13,43 @@ import 'package:mywatchlist/utils/app_routes.dart';
 ///
 /// Every tile opens its page through [AppRoutes.settingsPageFor]; pages not built yet are
 /// "coming soon" stubs owned by their feature unit.
-class SettingsPage extends StatefulWidget {
+class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
-  @override
-  State<SettingsPage> createState() => _SettingsPageState();
-}
+  /// Groups of the hub, in display order.
+  static const List<(String Function(), List<SettingsSection>)> _groups = [
+    (_accountTitle, [SettingsSection.accounts]),
+    (
+      _appearanceTitle,
+      [SettingsSection.theme, SettingsSection.language, SettingsSection.homePage],
+    ),
+    (
+      _contentTitle,
+      [
+        SettingsSection.userPreferences,
+        SettingsSection.listPreferences,
+        SettingsSection.animeManga,
+        SettingsSection.dub,
+        SettingsSection.notifications,
+      ],
+    ),
+    (
+      _dataTitle,
+      [
+        SettingsSection.downloads,
+        SettingsSection.backup,
+        SettingsSection.storage,
+        SettingsSection.dataSources,
+      ],
+    ),
+    (_infoTitle, [SettingsSection.about]),
+  ];
 
-/// Groups of the hub, in display order.
-const List<(String Function(), List<SettingsSection>)> _groups = [
-  (_accountTitle, [SettingsSection.accounts]),
-  (
-    _appearanceTitle,
-    [SettingsSection.theme, SettingsSection.language, SettingsSection.homePage],
-  ),
-  (
-    _contentTitle,
-    [
-      SettingsSection.userPreferences,
-      SettingsSection.listPreferences,
-      SettingsSection.animeManga,
-      SettingsSection.dub,
-      SettingsSection.notifications,
-    ],
-  ),
-  (
-    _dataTitle,
-    [
-      SettingsSection.downloads,
-      SettingsSection.backup,
-      SettingsSection.storage,
-      SettingsSection.dataSources,
-    ],
-  ),
-  (_infoTitle, [SettingsSection.about]),
-];
-
-String _accountTitle() => S.current.Settings_Section_Account;
-String _appearanceTitle() => S.current.Settings_Section_Appearance;
-String _contentTitle() => S.current.Settings_Section_Content;
-String _dataTitle() => S.current.Settings_Section_Data;
-String _infoTitle() => S.current.Settings_Section_Info;
-
-class _SettingsPageState extends State<SettingsPage> {
-  bool _crossTrackerEnabled = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadPrefs();
-  }
-
-  Future<void> _loadPrefs() async {
-    final enabled = await UserPreference().getCrossTrackerEnabled();
-    if (mounted) setState(() => _crossTrackerEnabled = enabled);
-  }
-
-  Future<void> _setCrossTracker(bool value) async {
-    setState(() => _crossTrackerEnabled = value);
-    await UserPreference().setCrossTrackerEnabled(value);
-  }
+  static String _accountTitle() => S.current.Settings_Section_Account;
+  static String _appearanceTitle() => S.current.Settings_Section_Appearance;
+  static String _contentTitle() => S.current.Settings_Section_Content;
+  static String _dataTitle() => S.current.Settings_Section_Data;
+  static String _infoTitle() => S.current.Settings_Section_Info;
 
   @override
   Widget build(BuildContext context) {
@@ -80,23 +57,23 @@ class _SettingsPageState extends State<SettingsPage> {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          SettingsSliverHeader(title: S.current.Settings),
+          SettingsSliverHeader(
+            title: S.current.Settings,
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.search_rounded),
+                tooltip: S.current.Search,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const SettingsSearchScreen()),
+                ),
+              ),
+            ],
+          ),
           for (final (title, sections) in _groups) ...[
             SliverToBoxAdapter(child: _SectionHeader(title())),
             SliverToBoxAdapter(
               child: _SettingsGroup(
                 children: [
-                  if (sections.first == SettingsSection.downloads)
-                    _SettingsTile(
-                      icon: Icons.sync,
-                      title: S.current.Settings_Cross_Sync,
-                      subtitle: S.current.Settings_Cross_Sync_Desc,
-                      onTap: () => _setCrossTracker(!_crossTrackerEnabled),
-                      trailing: Switch(
-                        value: _crossTrackerEnabled,
-                        onChanged: _setCrossTracker,
-                      ),
-                    ),
                   // The frame store opens in the browser, before About (frames are worn by MAL
                   // accounts).
                   if (sections.first == SettingsSection.about)
@@ -143,7 +120,7 @@ Future<void> openFrameStore({AvatarFrames? frames}) async {
     return;
   }
   final link = await (frames ?? AvatarFrames.instance).storeLink();
-  final opened = link != null && await launchUrl(link, mode: LaunchMode.externalApplication);
+  final opened = link != null && await launchWebView(link.toString(), external: true);
   if (!opened) showToast(S.current.Afr_Store_Error);
 }
 
@@ -190,14 +167,12 @@ class _SettingsTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final Widget? trailing;
 
   const _SettingsTile({
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.trailing,
   });
 
   @override
@@ -218,8 +193,7 @@ class _SettingsTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
       ),
-      trailing: trailing ??
-          Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+      trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
     );
   }
 }

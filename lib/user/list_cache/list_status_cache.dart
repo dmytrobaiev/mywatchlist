@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
 
 /// What the cache knows about one entry of the user's list.
 @immutable
@@ -19,14 +21,33 @@ class CachedListStatus {
   /// Episodes watched or chapters read.
   final int progress;
 
-  const CachedListStatus({required this.status, this.score = 0, this.progress = 0});
+  /// True when the entry is being rewatched / reread.
+  final bool repeating;
 
-  List<Object> _toJson() => [status, score, progress];
+  const CachedListStatus({
+    required this.status,
+    this.score = 0,
+    this.progress = 0,
+    this.repeating = false,
+  });
+
+  List<Object> _toJson() => [
+        status,
+        score,
+        progress,
+        if (repeating) 1,
+      ];
 
   static CachedListStatus? _fromJson(Object? json) {
     if (json is List && json.isNotEmpty && json[0] is String) {
       int at(int i) => json.length > i && json[i] is int ? json[i] as int : 0;
-      return CachedListStatus(status: json[0] as String, score: at(1), progress: at(2));
+      final rep = json.length > 3 && (json[3] == 1 || json[3] == true);
+      return CachedListStatus(
+        status: json[0] as String,
+        score: at(1),
+        progress: at(2),
+        repeating: rep,
+      );
     }
     if (json is String && json.isNotEmpty) return CachedListStatus(status: json);
     return null;
@@ -37,13 +58,15 @@ class CachedListStatus {
       other is CachedListStatus &&
       other.status == status &&
       other.score == score &&
-      other.progress == progress;
+      other.progress == progress &&
+      other.repeating == repeating;
 
   @override
-  int get hashCode => Object.hash(status, score, progress);
+  int get hashCode => Object.hash(status, score, progress, repeating);
 
   @override
-  String toString() => 'CachedListStatus($status, $score, $progress)';
+  String toString() =>
+      'CachedListStatus($status, $score, $progress${repeating ? ', repeating' : ''})';
 }
 
 /// The list status of every anime and manga the user's lists have shown,
@@ -70,16 +93,26 @@ class CachedListStatus {
 /// `{"owner": "<username>", "items": {"<id>": [status, score, progress]}}`,
 /// written at most once per [saveDelay]. The legacy DailyAL keys are not read.
 class ListStatusCache extends ChangeNotifier {
-  ListStatusCache({this.saveDelay = const Duration(milliseconds: 600)});
+  ListStatusCache({
+    this.saveDelay = const Duration(milliseconds: 600),
+    AppDatabase? database,
+  }) : _database = database;
 
   static ListStatusCache instance = ListStatusCache();
 
   /// Pause between a change and its write to disk (many changes, one write).
   final Duration saveDelay;
+  final AppDatabase? _database;
+
+  AppDatabase? get _db {
+    final db = _database ?? AppDatabase.instanceOrNull;
+    return (db != null && db.isOpen) ? db : null;
+  }
 
   static const String _prefix = 'list_status_cache_v1';
 
   final Map<String, Map<int, CachedListStatus>> _items = {};
+  final Map<String, Set<int>> _removed = {};
   final Map<String, String?> _owners = {};
   final Map<String, ValueNotifier<CachedListStatus?>> _watchers = {};
   final Set<String> _dirty = {};
@@ -98,20 +131,51 @@ class ListStatusCache extends ChangeNotifier {
 
   Future<void> _load() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      for (final key in prefs.getKeys()) {
-        if (!key.startsWith('$_prefix:')) continue;
-        final raw = prefs.getString(key);
-        if (raw == null || raw.isEmpty) continue;
-        final bucket = key.substring(_prefix.length + 1);
-        final decoded = raw.length > 32 * 1024
-            ? await compute(_decode, raw)
-            : _decode(raw);
-        if (decoded == null) continue;
-        final items = _items.putIfAbsent(bucket, () => {});
-        // Entries written while loading are newer than the saved ones.
-        decoded.items.forEach((id, value) => items.putIfAbsent(id, () => value));
-        _owners.putIfAbsent(bucket, () => decoded.owner);
+      final db = _db;
+      if (db != null) {
+        final rows = await db.raw.query('list_status_cache');
+        for (final row in rows) {
+          final tracker = row['tracker'] as String;
+          final category = row['category'] as String;
+          final siteId = row['site_id'] as int;
+          final bucket = '$tracker:$category';
+          final items = _items.putIfAbsent(bucket, () => {});
+          final removed = _removed[bucket];
+          if (removed?.contains(siteId) ?? false) continue;
+          items.putIfAbsent(
+            siteId,
+            () => CachedListStatus(
+              status: row['status'] as String,
+              score: row['score'] as int? ?? 0,
+              progress: row['progress'] as int? ?? 0,
+              repeating: (row['repeating'] as int? ?? 0) != 0,
+            ),
+          );
+          final owner = row['owner'];
+          if (owner is String && owner.isNotEmpty) {
+            _owners.putIfAbsent(bucket, () => owner);
+          }
+        }
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+        for (final key in prefs.getKeys()) {
+          if (!key.startsWith('$_prefix:')) continue;
+          final raw = prefs.getString(key);
+          if (raw == null || raw.isEmpty) continue;
+          final bucket = key.substring(_prefix.length + 1);
+          final decoded = raw.length > 32 * 1024
+              ? await compute(_decode, raw)
+              : _decode(raw);
+          if (decoded == null) continue;
+          final items = _items.putIfAbsent(bucket, () => {});
+          final removed = _removed[bucket];
+          // Entries written or removed while loading are newer than the saved ones.
+          decoded.items.forEach((id, value) {
+            if (removed?.contains(id) ?? false) return;
+            items.putIfAbsent(id, () => value);
+          });
+          _owners.putIfAbsent(bucket, () => decoded.owner);
+        }
       }
     } catch (e) {
       debugPrint('ListStatusCache load: $e');
@@ -170,6 +234,21 @@ class ListStatusCache extends ChangeNotifier {
     return {for (final e in items.entries) e.key: e.value.status};
   }
 
+  /// Whether [id] was explicitly removed from the user's list this session.
+  /// Callers holding a stale server `myListStatus` must check this before
+  /// falling back to the snapshot's status.
+  bool isRemoved(int? id,
+      {String category = 'anime', AccountType tracker = AccountType.myanimelist}) {
+    if (id == null) return false;
+    return _removed[_bucket(tracker, category)]?.contains(id) ?? false;
+  }
+
+  /// All ids explicitly removed this session for [tracker] and [category].
+  Set<int> removedIdsOf(
+      {String category = 'anime', AccountType tracker = AccountType.myanimelist}) {
+    return Set.unmodifiable(_removed[_bucket(tracker, category)] ?? const {});
+  }
+
   /// Number of entries known for [tracker] and [category].
   int countOf({String category = 'anime', AccountType tracker = AccountType.myanimelist}) =>
       _items[_bucket(tracker, category)]?.length ?? 0;
@@ -186,6 +265,7 @@ class ListStatusCache extends ChangeNotifier {
       if (current == owner) continue;
       if (current != null && (_items[bucket]?.isNotEmpty ?? false)) {
         _items[bucket]?.clear();
+        _removed.remove(bucket);
         _refreshWatchers(bucket);
       }
       _owners[bucket] = owner;
@@ -208,9 +288,11 @@ class ListStatusCache extends ChangeNotifier {
     if (values.isEmpty) return;
     final bucket = _bucket(tracker, category);
     final items = _items.putIfAbsent(bucket, () => {});
+    final removed = _removed[bucket];
     var changed = false;
     values.forEach((id, value) {
-      if (items[id] == value) return;
+      final wasRemoved = removed?.remove(id) ?? false;
+      if (!wasRemoved && items[id] == value) return;
       items[id] = value;
       changed = true;
       _watchers['$bucket:$id']?.value = value;
@@ -220,13 +302,17 @@ class ListStatusCache extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Forgets [id] (removed from the list).
+  /// Forgets [id] (removed from the list) and tombstones it for this session
+  /// so stale server snapshots cannot resurrect its status badge.
   void remove(int id,
       {String category = 'anime', AccountType tracker = AccountType.myanimelist}) {
     final bucket = _bucket(tracker, category);
-    if (_items[bucket]?.remove(id) == null) return;
+    final removedFromItems = _items[bucket]?.remove(id) != null;
+    final addedTombstone = _removed.putIfAbsent(bucket, () => {}).add(id);
     _watchers['$bucket:$id']?.value = null;
-    _markDirty(bucket);
+    if (!removedFromItems && !addedTombstone) return;
+    _dirty.add(bucket);
+    unawaited(flush());
     notifyListeners();
   }
 
@@ -236,6 +322,7 @@ class ListStatusCache extends ChangeNotifier {
   /// whole status tab; [statuses] null means the whole list.
   void replaceStatuses(Map<int, CachedListStatus> values,
       {required Set<String>? statuses,
+      bool keepRepeating = false,
       String category = 'anime',
       AccountType tracker = AccountType.myanimelist}) {
     final bucket = _bucket(tracker, category);
@@ -243,6 +330,7 @@ class ListStatusCache extends ChangeNotifier {
     final stale = [
       for (final e in items.entries)
         if ((statuses == null || statuses.contains(e.value.status)) &&
+            !(keepRepeating && e.value.repeating) &&
             !values.containsKey(e.key))
           e.key,
     ];
@@ -252,6 +340,7 @@ class ListStatusCache extends ChangeNotifier {
       _watchers['$bucket:$id']?.value = null;
     }
     values.forEach((id, value) {
+      _removed[bucket]?.remove(id);
       if (items[id] == value) return;
       items[id] = value;
       changed = true;
@@ -264,16 +353,32 @@ class ListStatusCache extends ChangeNotifier {
 
   /// Forgets everything of [tracker] (sign out), or everything.
   Future<void> clear({AccountType? tracker}) async {
-    final buckets = _items.keys
+    final buckets = {
+      ..._items.keys,
+      ..._removed.keys,
+    }
         .where((b) => tracker == null || b.startsWith('${tracker.name}:'))
         .toList();
     for (final b in buckets) {
       _items.remove(b);
+      _removed.remove(b);
       _owners.remove(b);
       _refreshWatchers(b);
     }
     notifyListeners();
     try {
+      final db = _db;
+      if (db != null) {
+        if (tracker == null) {
+          await db.raw.delete('list_status_cache');
+        } else {
+          await db.raw.delete(
+            'list_status_cache',
+            where: 'tracker = ?',
+            whereArgs: <Object>[tracker.name],
+          );
+        }
+      }
       final prefs = await SharedPreferences.getInstance();
       for (final b in buckets) {
         await prefs.remove('$_prefix:$b');
@@ -305,6 +410,45 @@ class ListStatusCache extends ChangeNotifier {
     final buckets = _dirty.toList();
     _dirty.clear();
     try {
+      final db = _db;
+      if (db != null) {
+        final nowMs = DateTime.now().millisecondsSinceEpoch;
+        await db.raw.transaction((txn) async {
+          for (final b in buckets) {
+            final sep = b.indexOf(':');
+            if (sep <= 0 || sep >= b.length - 1) continue;
+            final tracker = b.substring(0, sep);
+            final category = b.substring(sep + 1);
+            await txn.delete(
+              'list_status_cache',
+              where: 'tracker = ? AND category = ?',
+              whereArgs: <Object>[tracker, category],
+            );
+            final items = _items[b] ?? const {};
+            final owner = _owners[b];
+            final batch = txn.batch();
+            items.forEach((id, value) {
+              batch.insert(
+                'list_status_cache',
+                <String, Object?>{
+                  'tracker': tracker,
+                  'category': category,
+                  'site_id': id,
+                  'owner': owner,
+                  'status': value.status,
+                  'score': value.score,
+                  'progress': value.progress,
+                  'repeating': value.repeating ? 1 : 0,
+                  'updated_at': nowMs,
+                },
+                conflictAlgorithm: ConflictAlgorithm.replace,
+              );
+            });
+            await batch.commit(noResult: true);
+          }
+        });
+        return;
+      }
       final prefs = await SharedPreferences.getInstance();
       for (final b in buckets) {
         final items = _items[b] ?? const {};
@@ -326,6 +470,7 @@ class ListStatusCache extends ChangeNotifier {
   void resetForTest() {
     _saveTimer?.cancel();
     _items.clear();
+    _removed.clear();
     _owners.clear();
     _dirty.clear();
     _loading = null;

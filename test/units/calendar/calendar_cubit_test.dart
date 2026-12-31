@@ -8,13 +8,14 @@ import 'package:mywatchlist/widgets/calendar/calendar_cubit.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_logic.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Anime _anime(int id, {int? episodes, String? status}) => Anime(
+Anime _anime(int id, {int? episodes, String? status, String? nsfw}) => Anime(
       id: id,
       title: 'MAL title $id',
       imageUrl: 'https://img/$id.jpg',
       score: 0,
       members: 0,
       numEpisodes: episodes,
+      nsfw: nsfw,
       myListStatus: status == null
           ? null
           : MyListStatus(
@@ -111,6 +112,38 @@ void main() {
     cubit.setFilter(CalendarFilter.watching);
     cubit.setListKnown(false);
     expect(cubit.state.filter, isNull);
+    await cubit.close();
+  });
+
+  test('propagates nsfw black and gray ratings onto calendar entries and previous episodes', () async {
+    final cubit = CalendarCubit(
+      timezone: TimezonePref.utc,
+      listKnown: true,
+      clock: () => now,
+      cache: ListStatusCache(),
+      schedule: schedule([
+        lc(1, DateTime.utc(2026, 10, 27, 15), 5),
+        lc(2, DateTime.utc(2026, 10, 27, 16), 3),
+        lc(3, DateTime.utc(2026, 10, 27, 17), 2),
+      ]),
+      seasonLoader: () async => {
+        1: _anime(1, nsfw: 'black'),
+        2: _anime(2, nsfw: 'gray'),
+        3: _anime(3, nsfw: 'white'),
+      },
+    );
+    await cubit.load();
+    final entries = cubit.state.entries;
+    expect(entries[0].isNsfw, isTrue);
+    expect(entries[1].isNsfw, isTrue);
+    expect(entries[2].isNsfw, isFalse);
+
+    final withPrev = withPreviousEpisodes(
+      entries,
+      now: DateTime.utc(2026, 10, 27, 15),
+    );
+    final prevAdult = withPrev.firstWhere((e) => e.malId == 1 && e.episode == 4);
+    expect(prevAdult.isNsfw, isTrue);
     await cubit.close();
   });
 }

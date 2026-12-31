@@ -7,10 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/actions/detail_actions.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
-import 'package:mywatchlist/screens/settings/anime_manga_settings.dart';
+import 'package:mywatchlist/screens/settings/mal_home_settings.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/home_widgets/home_widgets.dart';
 import 'package:mywatchlist/services/notifications/notification_models.dart';
+import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_logic.dart';
@@ -337,10 +338,15 @@ void main() {
       HomeWidgets.instance = service(platform);
       final prefs = await SharedPreferences.getInstance();
       final bloc = PreferencesBloc(store: PreferencesStore(prefs));
+      final homeBloc = HomePreferencesBloc();
       addTearDown(bloc.close);
-      await tester.pumpWidget(BlocProvider.value(
-        value: bloc,
-        child: const MaterialApp(home: AnimeMangaSettingsPage()),
+      addTearDown(homeBloc.close);
+      await tester.pumpWidget(MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: bloc),
+          BlocProvider.value(value: homeBloc),
+        ],
+        child: const MaterialApp(home: HomeSettingsPage()),
       ));
       await tester.pumpAndSettle();
       await tester.tap(find.text(S.current.Hsw_Calendar_Widget));

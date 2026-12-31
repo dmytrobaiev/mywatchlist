@@ -10,6 +10,7 @@ import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/MAL/home/section_header.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/widgets/mal_web/notification_tiles.dart' show hubAgo;
 
 /// The MAL home's "Friends activity" row (#339): the latest list updates of the user's MAL
@@ -143,11 +144,7 @@ class FriendActivityCard extends StatelessWidget {
                         username: activity.friend,
                         size: 28,
                         child: avatar == null || avatar.isEmpty
-                            ? CircleAvatar(
-                                radius: 14,
-                                backgroundColor: scheme.secondaryContainer,
-                                child: Icon(Icons.person_outline, size: 16, color: scheme.onSecondaryContainer),
-                              )
+                            ? const SizedBox.square(dimension: 28, child: PersonPlaceholder())
                             : AppImage(
                                 url: avatar,
                                 width: 28,

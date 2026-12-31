@@ -8,6 +8,7 @@ import 'package:mywatchlist/screens/search/search_filters.dart' show SearchCateg
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/requests/requests_bloc.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/MAL/home/contentlistwidget.dart';
@@ -15,7 +16,9 @@ import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
 import 'package:mywatchlist/widgets/MAL/home/news_widget.dart';
 import 'package:mywatchlist/widgets/MAL/home/friends_activity_row.dart';
 import 'package:mywatchlist/widgets/MAL/home/section_header.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/widgets/common/slivers.dart';
+import 'package:mywatchlist/widgets/home/home_airing_calendar.dart';
 import 'package:mywatchlist/widgets/home/home_chips.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart';
 import 'package:mywatchlist/widgets/home/home_showcase.dart';
@@ -33,6 +36,7 @@ class MalHomePage extends StatefulWidget {
 
 class _MalHomePageState extends State<MalHomePage> {
   late final ScrollController scrollController;
+  final RefreshLockController _refreshLock = RefreshLockController();
 
   /// Bumped by a pull to refresh: the sections that load on their own reload when it changes.
   int _refresh = 0;
@@ -103,11 +107,12 @@ class _MalHomePageState extends State<MalHomePage> {
 
   Future<void> _onRefresh() async {
     if (!mounted) return;
+    final requestsBloc = context.read<RequestsBloc>();
     HomeSectionCache.clear();
     context.read<HomePreferencesBloc>().add(LoadHomePreferencesEvent());
     setState(() => _refresh++);
     _loadData(forceUpdate: true);
-    await Future.delayed(const Duration(milliseconds: 800));
+    await requestsBloc.whenIdle();
   }
 
   @override
@@ -124,19 +129,27 @@ class _MalHomePageState extends State<MalHomePage> {
         final theme = Theme.of(context);
         return Scaffold(
           backgroundColor: Colors.transparent,
-          body: NestedScrollView(
-            controller: scrollController,
-            headerSliverBuilder: (_, __) => [
-              SliverLayoutBuilder(
-                builder: (context, constraints) => _buildAppBar(constraints, theme),
-              )
-            ],
-            body: RefreshIndicator(
-              onRefresh: _onRefresh,
-              child: homePreferencesState.isLoading
-                  ? loadingError()
-                  : CustomScrollWrapper(
-                      _buildSections(theme, homePreferencesState.preferences)),
+          body: RefreshLockScope(
+            controller: _refreshLock,
+            child: NestedScrollView(
+              controller: scrollController,
+              physics: RefreshLockScrollPhysics(
+                controller: _refreshLock,
+                parent: const ClampingScrollPhysics(),
+              ),
+              headerSliverBuilder: (_, __) => [
+                SliverLayoutBuilder(
+                  builder: (context, constraints) => _buildAppBar(constraints, theme),
+                )
+              ],
+              body: LockedRefreshIndicator(
+                controller: _refreshLock,
+                onRefresh: _onRefresh,
+                child: homePreferencesState.isLoading
+                    ? loadingError()
+                    : CustomScrollWrapper(
+                        _buildSections(theme, homePreferencesState.preferences)),
+              ),
             ),
           ),
         );
@@ -145,28 +158,37 @@ class _MalHomePageState extends State<MalHomePage> {
   }
 
   SliverAppBar _buildAppBar(SliverConstraints constraints, ThemeData theme) {
-    final scrolled = constraints.scrollOffset >= 50;
+    final scrolled = constraints.scrollOffset >= kToolbarHeight;
+    final bgOpacity =
+        ((constraints.scrollOffset - kToolbarHeight) / 24.0).clamp(0.0, 1.0);
+    final barBg = theme.appBarTheme.backgroundColor ?? theme.colorScheme.surface;
+    final effectiveBg = bgOpacity <= 0.0
+        ? Colors.transparent
+        : barBg.withValues(alpha: bgOpacity);
     return SliverAppBar(
       automaticallyImplyLeading: false,
       pinned: true,
       floating: true,
-      title: AppBarHome(
-        transparent: !scrolled,
-        backgroundColor: scrolled ? theme.appBarTheme.backgroundColor : Colors.transparent,
-        showAvatar: true,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      title: const AppBarHome(
+        transparent: true,
+        backgroundColor: Colors.transparent,
+        showAvatar: false,
+        showMessages: true,
         showSettings: true,
       ),
       // Not empty: an empty list lets Flutter add its endDrawer button (☰) to the app bar.
       actions: const [SizedBox.shrink()],
       titleSpacing: 0.0,
-      backgroundColor:
-          constraints.scrollOffset > 20 ? theme.appBarTheme.backgroundColor : Colors.transparent,
+      backgroundColor: effectiveBg,
       toolbarHeight: kToolbarHeight,
       bottom: PreferredSize(
         preferredSize: const Size(double.infinity, 52),
         child: Padding(
           padding: const EdgeInsets.only(bottom: 10, top: 7.0),
-          child: HomeChipsBar(elevated: constraints.scrollOffset > 0),
+          child: HomeChipsBar(elevated: scrolled),
         ),
       ),
     );
@@ -175,6 +197,7 @@ class _MalHomePageState extends State<MalHomePage> {
   List<Widget> _buildSections(ThemeData theme, MalHomePreferences preferences) {
     final tileSize = getTileSizeValues(preferences.tileSize);
     final enabledSections = preferences.sections.where((s) => s.enabled).toList();
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return [
       SliverList.builder(
@@ -185,6 +208,7 @@ class _MalHomePageState extends State<MalHomePage> {
           );
         },
       ),
+      if (bottomInset > 0) SliverToBoxAdapter(child: SizedBox(height: bottomInset)),
     ];
   }
 
@@ -231,9 +255,13 @@ class _MalHomePageState extends State<MalHomePage> {
           refresh: _refresh,
         );
       case SectionType.forum:
-        return HomeForumSection(section: section, refresh: _refresh);
+        return Preferences.content.hideForums
+            ? const SizedBox.shrink()
+            : HomeForumSection(section: section, refresh: _refresh);
       case SectionType.friendsActivity:
         return HomeFriendsActivitySection(section: section, refresh: _refresh);
+      case SectionType.airingCalendar:
+        return HomeAiringCalendarSection(section: section, refresh: _refresh);
       case SectionType.seasonNow:
         return _buildSeasonSection(theme, section, title, tileSize);
       default:

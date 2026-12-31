@@ -1,0 +1,21 @@
+{
+  "@@locale": "ja",
+  "UserList_In_Days_Hours": "{days}日{hours}時間後",
+  "UserList_In_Hours_Minutes": "{hours}時間{minutes}分後",
+  "UserList_In_Minutes": "{minutes}分後",
+  "UserList_Sort_Updated": "更新日",
+  "UserList_Sort_My_Score": "自分のスコア",
+  "UserList_Sort_Episodes_Seen": "進捗",
+  "UserList_Sort_Chapters_Read": "進捗",
+  "UserList_Sort_Unseen": "未視聴",
+  "UserList_Sort_Next_Airing": "次回放送",
+  "UserList_Sort_Mean": "平均スコア",
+  "UserList_Sort_Scorers": "評価人数",
+  "UserList_Sort_Total_Episodes": "話数",
+  "UserList_Sort_Total_Chapters": "章数",
+  "UserList_Sort_Aired_From": "公開日",
+  "UserList_Sort_Aired_To": "終了日",
+  "UserList_Sort_Published_From": "連載開始日",
+  "UserList_Sort_Published_To": "終了日",
+  "UserList_Sort_My_Start": "開始日"
+}

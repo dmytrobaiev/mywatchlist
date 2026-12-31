@@ -2,11 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mywatchlist/utils/sidebar_bg_manager.dart';
 import 'package:mywatchlist/services/profile/shared_banner.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/widgets/common/framed_avatar.dart';
 import 'package:mywatchlist/widgets/user/profile/avatar_frame_sheet.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
@@ -77,11 +79,21 @@ class _ProfileHeaderState extends State<ProfileHeader> {
   /// The banner the user shares through MyWatchList (the sidebar picture), seen by everyone.
   String? _sharedUrl;
 
+  /// This phone's copy of that banner (own profile only), shown before the online one.
+  String? _bannerPath;
+
+  Future<void> _loadBanner() async {
+    final path = await SidebarBackgroundManager.instance.getCurrentBackgroundImagePath();
+    if (mounted && path != _bannerPath) setState(() => _bannerPath = path);
+  }
+
   @override
   void initState() {
     super.initState();
     _loadShared();
     if (widget.isSelf) {
+      SidebarBackgroundManager.changes.addListener(_onBannerChanged);
+      _loadBanner();
       _store.addListener(_onBackgroundChanged);
       _store.load(widget.data.username).then((_) {
         if (mounted) setState(() {});
@@ -91,7 +103,10 @@ class _ProfileHeaderState extends State<ProfileHeader> {
 
   @override
   void dispose() {
-    if (widget.isSelf) _store.removeListener(_onBackgroundChanged);
+    if (widget.isSelf) {
+      _store.removeListener(_onBackgroundChanged);
+      SidebarBackgroundManager.changes.removeListener(_onBannerChanged);
+    }
     super.dispose();
   }
 
@@ -108,13 +123,18 @@ class _ProfileHeaderState extends State<ProfileHeader> {
     });
   }
 
+  void _onBannerChanged() {
+    _loadBanner();
+    _loadShared();
+  }
+
   void _onBackgroundChanged() {
     if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final bgPath = widget.isSelf ? _store.cached(widget.data.username) : null;
+    final bgPath = widget.isSelf ? (_bannerPath ?? _store.cached(widget.data.username)) : null;
     final url = bgPath == null ? _sharedUrl : null;
     final hasPicture = bgPath != null || url != null;
     // The band is built here once per data or picture change; only [_CollapsingBand] reads
@@ -389,30 +409,24 @@ class _Avatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final url = this.url;
-    final placeholder = ColoredBox(
-      color: cs.secondaryContainer,
-      child: SizedBox(
-        width: _size,
-        height: _size,
-        child: Icon(Icons.person, size: 36, color: cs.onSecondaryContainer),
-      ),
-    );
-    return GestureDetector(
-      onTap: url == null ? null : () => zoomInImage(context, url),
+    const placeholder = SizedBox.square(dimension: _size, child: PersonPlaceholder());
+    return PreviewableImageHero(
+      url: url,
+      placeholderSize: const Size(_size, _size),
       onLongPress: isSelf ? () => showAvatarFrameSheet(context, username: username) : null,
       child: FramedAvatar(
         username: username,
         size: _size,
         child: ClipOval(
-        child: url == null
-            ? placeholder
-            : AppImage(
-                url: url,
-                width: _size,
-                height: _size,
-                placeholderColor: cs.secondaryContainer,
-                errorWidget: (_) => placeholder,
-              ),
+          child: AppImage.isNoPicture(url)
+              ? placeholder
+              : AppImage(
+                  url: url,
+                  width: _size,
+                  height: _size,
+                  placeholderColor: cs.secondaryContainer,
+                  errorWidget: (_) => placeholder,
+                ),
         ),
       ),
     );

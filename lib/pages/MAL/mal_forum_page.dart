@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/forum/forum_topics_screen.dart';
-import 'package:mywatchlist/screens/search/general_search_screen.dart';
 import 'package:mywatchlist/services/api/MAL/mal_forum_api.dart';
 import 'package:mywatchlist/services/api/MAL/models/forum/forum_models.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
@@ -30,7 +31,14 @@ class _Slot {
 
 /// The Forums page: forum categories and recent discussions, and MAL's club list.
 class MalForumPage extends StatefulWidget {
-  const MalForumPage({super.key});
+  final int initialTab;
+  final bool standalone;
+
+  const MalForumPage({
+    super.key,
+    this.initialTab = 0,
+    this.standalone = true,
+  });
 
   @override
   State<MalForumPage> createState() => _MalForumPageState();
@@ -45,9 +53,12 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
     _Discussion(() => S.current.Fc_Disc_Db, 6),
   ];
 
-  late final TabController _tabController;
+  late final bool _showForums;
+  late final bool _showClubs;
+  TabController? _tabController;
   late final PageController _boardsController;
   final _forumApi = MalForumApi();
+  final RefreshLockController _refreshLock = RefreshLockController();
 
   int _discussionIndex = 0;
   Categories? _categories;
@@ -66,23 +77,33 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _showForums = !Preferences.content.hideForums;
+    _showClubs = !Preferences.content.hideClubs;
+    if (_showForums && _showClubs) {
+      _tabController = TabController(
+        length: 2,
+        initialIndex: widget.initialTab.clamp(0, 1),
+        vsync: this,
+      );
+    }
     _boardsController = PageController(viewportFraction: 0.89);
     _slots = List.generate(_discussions.length, (_) => _Slot());
-    // What is kept shows on the first frame, without a loading state.
-    _categories = _boardsMemo.peek(_boardsKey);
-    for (var i = 0; i < _discussions.length; i++) {
-      _slots[i].topics = _topicsMemo.peek('${_discussions[i].boardId}')?.data;
+    if (_showForums) {
+      // What is kept shows on the first frame, without a loading state.
+      _categories = _boardsMemo.peek(_boardsKey);
+      for (var i = 0; i < _discussions.length; i++) {
+        _slots[i].topics = _topicsMemo.peek('${_discussions[i].boardId}')?.data;
+      }
+      if (_categories == null) _loadCategories();
+      if (_slots[_discussionIndex].topics == null) _loadDiscussion(_discussionIndex);
     }
-    if (_categories == null) _loadCategories();
-    if (_slots[_discussionIndex].topics == null) _loadDiscussion(_discussionIndex);
   }
 
   static const String _boardsKey = 'boards';
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _tabController?.dispose();
     _boardsController.dispose();
     super.dispose();
   }
@@ -167,72 +188,116 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      floatingActionButton: ListenableBuilder(
-        listenable: _tabController,
-        builder: (context, _) => _tabController.index == 1
+    final both = _showForums && _showClubs;
+    final tabController = _tabController;
+    final standaloneTitle = _showForums && !_showClubs
+        ? S.current.Fc_Tab_Forums
+        : (!_showForums && _showClubs ? S.current.Fc_Tab_Clubs : S.current.Hw_Tab_Forum);
+    final Widget? fab;
+    if (!_showClubs) {
+      fab = null;
+    } else if (!both) {
+      fab = FloatingActionButton.extended(
+        onPressed: () => launchWebView(ForumUrls.createClub(), context: context),
+        icon: const Icon(Icons.add),
+        label: Text(S.current.Fc_Create_Club),
+      );
+    } else {
+      fab = ListenableBuilder(
+        listenable: tabController!,
+        builder: (context, _) => tabController.index == 1
             ? FloatingActionButton.extended(
                 onPressed: () => launchWebView(ForumUrls.createClub(), context: context),
                 icon: const Icon(Icons.add),
                 label: Text(S.current.Fc_Create_Club),
               )
             : const SizedBox.shrink(),
-      ),
-      body: NestedScrollView(
-        headerSliverBuilder: (_, __) => [
-          SliverLayoutBuilder(
-            builder: (context, constraints) => SliverAppBar(
-              automaticallyImplyLeading: false,
-              pinned: true,
-              floating: true,
-              expandedHeight: 120,
-              title: Padding(
-                padding: const EdgeInsets.only(bottom: 5.0),
-                child: AppBarHome(
-                  transparent: constraints.scrollOffset < 50,
-                  backgroundColor: constraints.scrollOffset >= 50
-                      ? theme.appBarTheme.backgroundColor
-                      : Colors.transparent,
-                  showAvatar: true,
-                  showSettings: true,
-                  onSearchTap: () => gotoPage(
-                    context: context,
-                    newPage: const GeneralSearchScreen(showBackButton: true),
-                  ),
-                  onSettingsTap: () => AppRoutes.openSettings(context),
-                  onUiChange: () {
-                    if (mounted) setState(() {});
-                  },
-                ),
-              ),
-              titleSpacing: 0.0,
-              backgroundColor: constraints.scrollOffset > 20
-                  ? theme.appBarTheme.backgroundColor
-                  : Colors.transparent,
-              toolbarHeight: kToolbarHeight,
-              actions: const [SizedBox.shrink()],
-              bottom: TabBar(
-                controller: _tabController,
-                tabs: [
-                  Tab(text: S.current.Fc_Tab_Forums),
-                  Tab(text: S.current.Fc_Tab_Clubs),
-                ],
-              ),
+      );
+    }
+    final tabBar = both
+        ? TabBar(
+            controller: tabController,
+            tabs: [
+              Tab(text: S.current.Fc_Tab_Forums),
+              Tab(text: S.current.Fc_Tab_Clubs),
+            ],
+          )
+        : null;
+    final Widget body;
+    if (both) {
+      body = TabBarView(
+        controller: tabController,
+        children: [
+          _KeepAliveWrapper(
+            child: LockedRefreshIndicator(
+              onRefresh: _reload,
+              child: _buildForumContent(),
             ),
           ),
+          const _KeepAliveWrapper(child: ClubsTab()),
         ],
-        body: TabBarView(
-          controller: _tabController,
-          children: [
-            _KeepAliveWrapper(
-              child: RefreshIndicator(
-                onRefresh: _reload,
-                child: _buildForumContent(),
+      );
+    } else if (_showClubs) {
+      body = const _KeepAliveWrapper(child: ClubsTab());
+    } else {
+      body = _KeepAliveWrapper(
+        child: LockedRefreshIndicator(
+          onRefresh: _reload,
+          child: _buildForumContent(),
+        ),
+      );
+    }
+    return Scaffold(
+      backgroundColor: widget.standalone ? theme.scaffoldBackgroundColor : Colors.transparent,
+      floatingActionButton: fab,
+      body: RefreshLockScope(
+        controller: _refreshLock,
+        child: NestedScrollView(
+          physics: RefreshLockScrollPhysics(
+            controller: _refreshLock,
+            parent: const ClampingScrollPhysics(),
+          ),
+          headerSliverBuilder: (_, __) => [
+            if (widget.standalone)
+              SliverAppBar(
+                pinned: true,
+                floating: true,
+                title: Text(standaloneTitle),
+                bottom: tabBar,
+              )
+            else
+              SliverLayoutBuilder(
+                builder: (context, constraints) => SliverAppBar(
+                  automaticallyImplyLeading: false,
+                  pinned: true,
+                  floating: true,
+                  expandedHeight: both ? 120 : kToolbarHeight,
+                  title: Padding(
+                    padding: const EdgeInsets.only(bottom: 5.0),
+                    child: AppBarHome(
+                      transparent: constraints.scrollOffset < 50,
+                      backgroundColor: constraints.scrollOffset >= 50
+                          ? theme.appBarTheme.backgroundColor
+                          : Colors.transparent,
+                      showAvatar: false,
+                      showSettings: true,
+                      onSettingsTap: () => AppRoutes.openSettings(context),
+                      onUiChange: () {
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                  ),
+                  titleSpacing: 0.0,
+                  backgroundColor: constraints.scrollOffset > 20
+                      ? theme.appBarTheme.backgroundColor
+                      : Colors.transparent,
+                  toolbarHeight: kToolbarHeight,
+                  actions: const [SizedBox.shrink()],
+                  bottom: tabBar,
+                ),
               ),
-            ),
-            const _KeepAliveWrapper(child: ClubsTab()),
           ],
+          body: body,
         ),
       ),
     );

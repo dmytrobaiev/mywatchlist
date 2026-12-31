@@ -223,8 +223,11 @@ class ListEntryView {
   final String? listFinishDate;
   final List<String> tags;
 
-  /// How many times the user rewatched (reread) it.
+  /// How many times the user rewatched (reread) it, rewatch/reread value (0–5),
+  /// and list comments (pre-cached for instant Quick Edit opening).
   final int timesRewatched;
+  final int repeatValue;
+  final String comments;
 
   /// Average length of one episode in seconds (0 = unknown, always 0 for manga).
   final int episodeSeconds;
@@ -274,6 +277,8 @@ class ListEntryView {
     this.listFinishDate,
     this.tags = const [],
     this.timesRewatched = 0,
+    this.repeatValue = 0,
+    this.comments = '',
     this.episodeSeconds = 0,
     this.startSeason,
     this.startSeasonYear,
@@ -285,6 +290,18 @@ class ListEntryView {
 
   /// Watched in episodes, not read: anime, and Simkl's shows and movies.
   bool get isAnime => category != 'manga';
+
+  /// Effective tab bucket in My List: a Completed entry being rewatched/reread
+  /// is surfaced exclusively in the Watching/Reading (`current`) tab.
+  ListEntryStatus? get effectiveTabStatus =>
+      repeating && status == ListEntryStatus.completed
+          ? ListEntryStatus.current
+          : status;
+
+  /// Effective status color role: `#BDF164` Rewatching role when [repeating],
+  /// otherwise the underlying [status] role.
+  AppColorRole? effectiveStatusColors(BuildContext context) =>
+      repeating ? AppColors.of(context).rewatching : status?.colors(context);
 
   /// Episodes (or chapters) released so far, or null when unknown:
   /// 1. airing anime: the real schedule ([AiringSchedule.nextEpisode] of
@@ -329,6 +346,9 @@ class ListEntryView {
   /// status) or its length or episode total is unknown.
   Duration? get timeLeft {
     if (!isAnime || episodeSeconds <= 0 || total <= 0) return null;
+    if (repeating) {
+      return Duration(seconds: (total - progress).clamp(0, total) * episodeSeconds);
+    }
     return switch (status) {
       ListEntryStatus.current ||
       ListEntryStatus.onHold ||
@@ -345,7 +365,8 @@ class ListEntryView {
       isAnime &&
       episodeSeconds > 0 &&
       total <= 0 &&
-      (status == ListEntryStatus.current ||
+      (repeating ||
+          status == ListEntryStatus.current ||
           status == ListEntryStatus.onHold ||
           status == ListEntryStatus.planned);
 
@@ -365,9 +386,13 @@ class ListEntryView {
     int? priority,
     DateTime? updatedAt,
     String? listStartDate,
+    bool clearListStartDate = false,
     String? listFinishDate,
+    bool clearListFinishDate = false,
     List<String>? tags,
     int? timesRewatched,
+    int? repeatValue,
+    String? comments,
   }) =>
       ListEntryView(
         id: id,
@@ -398,10 +423,12 @@ class ListEntryView {
         repeating: repeating ?? this.repeating,
         priority: priority ?? this.priority,
         updatedAt: updatedAt ?? this.updatedAt,
-        listStartDate: listStartDate ?? this.listStartDate,
-        listFinishDate: listFinishDate ?? this.listFinishDate,
+        listStartDate: clearListStartDate ? null : (listStartDate ?? this.listStartDate),
+        listFinishDate: clearListFinishDate ? null : (listFinishDate ?? this.listFinishDate),
         tags: tags ?? this.tags,
         timesRewatched: timesRewatched ?? this.timesRewatched,
+        repeatValue: repeatValue ?? this.repeatValue,
+        comments: comments ?? this.comments,
         episodeSeconds: episodeSeconds,
         startSeason: startSeason,
         startSeasonYear: startSeasonYear,

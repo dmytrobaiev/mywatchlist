@@ -1,0 +1,7 @@
+{
+  "@@locale": "ru_RU",
+  "Edit_Clear_Dates_Web_Desc": "Официальный API MyAnimeList не позволяет очищать даты. Подключите веб-сеанс MyAnimeList, чтобы очистить их.",
+  "Edit_Swipe_Hint_Expand": "Проведите вверх для других параметров",
+  "Edit_Swipe_Hint_Collapse": "Проведите вниз, чтобы свернуть",
+  "Video_Replay": "Смотреть снова"
+}

@@ -1,0 +1,21 @@
+{
+  "@@locale": "de_DE",
+  "UserList_In_Days_Hours": "in {days} T. {hours} Std.",
+  "UserList_In_Hours_Minutes": "in {hours} Std. {minutes} Min.",
+  "UserList_In_Minutes": "in {minutes} Min.",
+  "UserList_Sort_Updated": "Aktualisiert",
+  "UserList_Sort_My_Score": "Deine Bewertung",
+  "UserList_Sort_Episodes_Seen": "Fortschritt",
+  "UserList_Sort_Chapters_Read": "Fortschritt",
+  "UserList_Sort_Unseen": "Ungesehen",
+  "UserList_Sort_Next_Airing": "Nächste Ausstrahlung",
+  "UserList_Sort_Mean": "Durchschnittsbewertung",
+  "UserList_Sort_Scorers": "Bewertet von",
+  "UserList_Sort_Total_Episodes": "Folgen",
+  "UserList_Sort_Total_Chapters": "Kapitel",
+  "UserList_Sort_Aired_From": "Erscheinungsdatum",
+  "UserList_Sort_Aired_To": "Enddatum",
+  "UserList_Sort_Published_From": "Erscheinungsdatum",
+  "UserList_Sort_Published_To": "Enddatum",
+  "UserList_Sort_My_Start": "Startdatum"
+}

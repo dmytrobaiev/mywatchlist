@@ -11,7 +11,6 @@ import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_sections.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
-import 'package:mywatchlist/widgets/user/edit/number_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, dynamic> _json({String status = 'watching', int score = 0, int watched = 3}) => {
@@ -97,12 +96,17 @@ void main() {
     await _pump(tester, service,
         initial: EditableContent.fromMalJson(_json(watched: 13), isAnime: true));
     await tester.pump();
-    Iterable<int?> selected() => tester.widgetList<NumberBar>(find.byType(NumberBar)).map((b) => b.selected);
-    expect(selected(), contains(13));
+    String progressText() => tester
+        .widget<TextField>(find.descendant(
+          of: find.byKey(const ValueKey('edit-progress')),
+          matching: find.byType(TextField),
+        ))
+        .controller!
+        .text;
+    expect(progressText(), '13');
     service.gate.complete();
     await tester.pumpAndSettle();
-    expect(selected(), contains(21));
-    expect(selected(), isNot(contains(13)));
+    expect(progressText(), '21');
   });
 
   testWidgets('without the page\'s entry the skeleton shows until the tracker answers',
@@ -111,6 +115,10 @@ void main() {
     await _pump(tester, service);
     await tester.pump();
     expect(find.byType(EditSkeleton), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(EditSkeleton), matching: find.byType(Divider)),
+      findsOneWidget,
+    );
     service.gate.complete();
     await tester.pumpAndSettle();
     expect(find.byType(EditSkeleton), findsNothing);
@@ -125,17 +133,50 @@ void main() {
       ));
     }
 
-    testWidgets('a scored title shows its status and the score with a star', (tester) async {
-      await fab(tester, _json(status: 'completed', score: 8));
+    testWidgets('a scored non-completed title shows its status and the score with a star', (tester) async {
+      await fab(tester, _json(status: 'watching', score: 8));
       expect(find.text('8'), findsOneWidget);
       expect(find.byIcon(Icons.star_rounded), findsOneWidget);
       expect(find.byIcon(Icons.edit), findsNothing);
     });
 
-    testWidgets('an unscored title keeps the pencil', (tester) async {
-      await fab(tester, _json());
-      expect(find.byIcon(Icons.edit), findsOneWidget);
+    testWidgets('a completed title hides the score in the FAB', (tester) async {
+      await fab(tester, _json(status: 'completed', score: 10));
+      expect(find.text('10'), findsNothing);
       expect(find.byIcon(Icons.star_rounded), findsNothing);
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    });
+
+    testWidgets('an unscored title shows the status icon instead of edit', (tester) async {
+      await fab(tester, _json());
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.edit), findsNothing);
+      expect(find.byIcon(Icons.star_rounded), findsNothing);
+    });
+
+    testWidgets('an unlisted title stays collapsed as circular add button', (tester) async {
+      final unlisted = _json()..remove('my_list_status');
+      await fab(tester, unlisted);
+      expect(find.byIcon(Icons.add_rounded), findsOneWidget);
+      final fabSize = tester.getSize(find.byType(FloatingActionButton));
+      expect(fabSize.width, closeTo(56, 1));
+      expect(fabSize.height, closeTo(56, 1));
+    });
+
+    testWidgets('opening the edit sheet never swaps the FAB into a close button', (tester) async {
+      final data = DetailData(
+        id: 1,
+        category: 'anime',
+        content: MalAnime.fromJson(_json(status: 'watching')),
+        state: DetailLoadState.loaded,
+      );
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          floatingActionButton: buildDetailFab(data: data, editOpen: true, onPressed: () {}),
+        ),
+      ));
+      expect(find.byIcon(Icons.close), findsNothing);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
     });
   });
 }

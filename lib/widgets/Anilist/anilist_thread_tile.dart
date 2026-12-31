@@ -6,6 +6,7 @@ import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_thread_composer.dart'
     show anilistCategoryName;
 import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 
 /// A category name of a thread row in the app language.
 String _categoryLabel(String name) {
@@ -47,10 +48,8 @@ class AnilistThreadTile extends StatelessWidget {
                 width: 40,
                 height: 40,
                 placeholderColor: cs.secondaryContainer,
-                errorWidget: (_) => ColoredBox(
-                  color: cs.secondaryContainer,
-                  child: Icon(Icons.person, color: cs.onSecondaryContainer),
-                ),
+                person: true,
+                errorWidget: (_) => const PersonPlaceholder(),
               ),
             ),
             const SizedBox(width: 12),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as parser;
@@ -20,6 +21,24 @@ class HttpConnect {
   static const quickRetry = RetryOptions(maxAttempts: 2, delayFactor: Duration(milliseconds: 400));
   static const _retryDuration = Duration(seconds: 10);
 
+  static http.Client _client = http.Client();
+
+  /// Shared HTTP client for connection pooling (overrideable in tests).
+  static http.Client get client => _client;
+  static set client(http.Client value) => _client = value;
+
+  static Map<String, dynamic>? _decodeJsonMap(String body, String context) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) return decoded;
+      logMwl('Expected JSON object from $context, got ${decoded.runtimeType}');
+      return null;
+    } on FormatException catch (e) {
+      logMwl('Invalid JSON from $context: $e');
+      return null;
+    }
+  }
+
   /// GET with automatic retry on transient failures.
   static Future<http.Response> retryGet(
     String url,
@@ -28,7 +47,7 @@ class HttpConnect {
   }) async {
     logMwl('hitting -> $url');
     final response = await options.retry(
-      () => http.get(Uri.parse(url), headers: headers).timeout(_retryDuration),
+      () => _client.get(Uri.parse(url), headers: headers).timeout(_retryDuration),
       retryIf: (e) {
         logMwl('retrying... on $e');
         return e is SocketException || e is TimeoutException;
@@ -44,97 +63,263 @@ class HttpConnect {
   ) async {
     final response = await retryGet(url, headers);
     if (response.statusCode != 200) {
-      logMwl('Error ${response.statusCode}: ${response.body.substring(0, 200)}');
+      final preview =
+          response.body.substring(0, math.min(200, response.body.length));
+      logMwl('Error ${response.statusCode}: $preview');
       return null;
     }
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    return _decodeJsonMap(response.body, url);
   }
 
-  /// When Jikan failed, it is skipped until then (circuit breaker).
+  /// Clock and sleep hooks (overrideable in tests).
+  static DateTime Function() clock = DateTime.now;
+  static Future<void> Function(Duration) sleeper = Future<void>.delayed;
+
+  /// When jikan-edge failed, it is skipped until then (circuit breaker).
   static DateTime? _jikanDownUntil;
+  static bool _jikanProbing = false;
 
-  /// How long Jikan stays skipped after a failure before it is tried again.
+  /// When Tenrai failed, it is skipped until then (circuit breaker).
+  static DateTime? _tenraiDownUntil;
+  static bool _tenraiProbing = false;
+
+  /// How long a failed upstream stays skipped before a single half-open probe runs.
   static Duration jikanReprobe = const Duration(minutes: 5);
+  static Duration tenraiReprobe = const Duration(minutes: 5);
 
-  /// Longest wait for one Jikan answer before Tenrai is asked.
+  /// Longest wait for one Jikan/Tenrai answer before failing over.
   static Duration jikanTimeout = const Duration(seconds: 8);
 
+  /// Tenrai rate-limit configuration (4 req/s spacing, 120 req/min sliding window).
+  static int tenraiMaxPerMinute = 120;
+  static Duration tenraiMinGap = const Duration(milliseconds: 250);
   static DateTime _nextTenraiSlot = DateTime.fromMillisecondsSinceEpoch(0);
+  static DateTime _tenraiPausedUntil = DateTime.fromMillisecondsSinceEpoch(0);
+  static final List<DateTime> _tenraiWindow = <DateTime>[];
 
-  /// True while Jikan is skipped after a failure.
+  /// Resets all routing, circuit-breaker, and rate-limiter state (for tests).
+  static void resetRoutingStateForTest() {
+    clock = DateTime.now;
+    sleeper = Future<void>.delayed;
+    _jikanDownUntil = null;
+    _jikanProbing = false;
+    _tenraiDownUntil = null;
+    _tenraiProbing = false;
+    jikanReprobe = const Duration(minutes: 5);
+    tenraiReprobe = const Duration(minutes: 5);
+    jikanTimeout = const Duration(seconds: 8);
+    tenraiMaxPerMinute = 120;
+    tenraiMinGap = const Duration(milliseconds: 250);
+    _nextTenraiSlot = DateTime.fromMillisecondsSinceEpoch(0);
+    _tenraiPausedUntil = DateTime.fromMillisecondsSinceEpoch(0);
+    _tenraiWindow.clear();
+  }
+
+  /// True while jikan-edge is open-circuit (or a half-open probe is already in flight).
   static bool get jikanDown {
     final until = _jikanDownUntil;
-    return until != null && DateTime.now().isBefore(until);
+    if (until == null) return false;
+    return clock().isBefore(until) || _jikanProbing;
+  }
+
+  /// True while Tenrai is open-circuit (or a half-open probe is already in flight).
+  static bool get tenraiDown {
+    final until = _tenraiDownUntil;
+    if (until == null) return false;
+    return clock().isBefore(until) || _tenraiProbing;
   }
 
   static void _markJikanDown() {
-    logMwl('Jikan marked down for ${jikanReprobe.inMinutes} min');
-    _jikanDownUntil = DateTime.now().add(jikanReprobe);
+    logMwl('jikan-edge marked down for ${jikanReprobe.inMinutes} min');
+    _jikanDownUntil = clock().add(jikanReprobe);
   }
 
-  /// Jikan v4 [path] (`characters/1/full`, no leading slash), decoded; null on
-  /// a non-200 answer. Jikan is asked first; on a timeout, a network error or
-  /// a 5xx it is marked down for [jikanReprobe] and, when [tenrai] is true
-  /// (Tenrai has the endpoint), the same path is asked from Tenrai, which
-  /// follows Jikan's schema. Endpoints Tenrai lacks (`users/*`, `clubs/*`)
-  /// pass `tenrai: false`: they keep Jikan with its retries, and return null at
-  /// once while Jikan is down.
-  static Future<Map<String, dynamic>?> jikanGetChecked(String path, {bool tenrai = true}) async {
-    final jikanUrl = '${Constants.jikanV4}$path';
-    if (!tenrai) {
-      if (jikanDown) return null;
-      try {
-        return await retryGetChecked(jikanUrl, {});
-      } on Exception {
-        _markJikanDown();
-        rethrow;
-      }
-    }
-    if (!jikanDown) {
-      try {
-        logMwl('hitting -> $jikanUrl');
-        final response = await http.get(Uri.parse(jikanUrl)).timeout(jikanTimeout);
-        if (response.statusCode < 500) {
-          _jikanDownUntil = null;
-          if (response.statusCode == 200) {
-            return jsonDecode(response.body) as Map<String, dynamic>;
+  static void _markTenraiDown() {
+    logMwl('Tenrai marked down for ${tenraiReprobe.inMinutes} min');
+    _tenraiDownUntil = clock().add(tenraiReprobe);
+  }
+
+  /// Attempts to acquire permission to call jikan-edge. Returns `null` if skipped;
+  /// returns `true` if this call owns the half-open probe slot, or `false` for normal traffic.
+  static bool? _acquireJikanSlot() {
+    final until = _jikanDownUntil;
+    if (until == null) return false;
+    if (clock().isBefore(until) || _jikanProbing) return null;
+    _jikanProbing = true;
+    return true;
+  }
+
+  /// Attempts to acquire permission to call Tenrai. Returns `null` if skipped;
+  /// returns `true` if this call owns the half-open probe slot, or `false` for normal traffic.
+  static bool? _acquireTenraiSlot() {
+    final until = _tenraiDownUntil;
+    if (until == null) return false;
+    if (clock().isBefore(until) || _tenraiProbing) return null;
+    _tenraiProbing = true;
+    return true;
+  }
+
+  /// Fetches [path] (`characters/1/full`, no leading slash) using **Tenrai-primary**
+  /// with automatic fallback to **jikan-edge** (`Constants.jikanV4`).
+  ///
+  /// - When [tenrai] is true (default), Tenrai is tried first unless open-circuit.
+  ///   On timeout, network error, or 5xx, Tenrai is marked down (with a single-flight
+  ///   half-open probe after [tenraiReprobe]) and the request falls back to jikan-edge.
+  /// - When [tenrai] is false (endpoints Tenrai lacks, e.g. `users/*`, `clubs/*`),
+  ///   the request goes directly to jikan-edge (guarded by its half-open circuit breaker).
+  static Future<Map<String, dynamic>?> jikanGetChecked(
+    String path, {
+    bool tenrai = true,
+  }) async {
+    var tenraiTransportFailed = false;
+    if (tenrai) {
+      final probe = _acquireTenraiSlot();
+      if (probe != null) {
+        try {
+          final outcome = await _tenraiGetWithStatus(path);
+          if (outcome.reachedUpstream) {
+            _tenraiDownUntil = null;
+            return outcome.data;
           }
-          logMwl('Jikan error ${response.statusCode} for $jikanUrl');
-          return null;
+          _markTenraiDown();
+        } on TimeoutException {
+          tenraiTransportFailed = true;
+          _markTenraiDown();
+        } on SocketException {
+          tenraiTransportFailed = true;
+          _markTenraiDown();
+        } on http.ClientException {
+          tenraiTransportFailed = true;
+          _markTenraiDown();
+        } finally {
+          if (probe) _tenraiProbing = false;
         }
-        _markJikanDown();
-      } on TimeoutException {
-        _markJikanDown();
-      } on SocketException {
-        _markJikanDown();
-      } on http.ClientException {
-        _markJikanDown();
       }
     }
-    return tenraiGetChecked(path);
+
+    final fallback = await _jikanEdgeGetChecked(path, rethrowTransport: !tenrai);
+    // If both Tenrai and jikan-edge failed with transport errors, the device is
+    // likely offline — do not keep Tenrai open-circuit for 5 minutes.
+    if (tenraiTransportFailed && fallback == null && _jikanDownUntil != null) {
+      _tenraiDownUntil = null;
+    }
+    return fallback;
+  }
+
+  static Future<Map<String, dynamic>?> _jikanEdgeGetChecked(
+    String path, {
+    required bool rethrowTransport,
+  }) async {
+    final probe = _acquireJikanSlot();
+    if (probe == null) return null;
+    final jikanUrl = '${Constants.jikanV4}$path';
+    try {
+      logMwl('hitting -> $jikanUrl');
+      final response =
+          await _client.get(Uri.parse(jikanUrl)).timeout(jikanTimeout);
+      if (response.statusCode < 500) {
+        _jikanDownUntil = null;
+        if (response.statusCode == 200) {
+          return _decodeJsonMap(response.body, jikanUrl);
+        }
+        logMwl('jikan-edge error ${response.statusCode} for $jikanUrl');
+        return null;
+      }
+      _markJikanDown();
+      return null;
+    } on TimeoutException {
+      _markJikanDown();
+      if (rethrowTransport) rethrow;
+      return null;
+    } on SocketException {
+      _markJikanDown();
+      if (rethrowTransport) rethrow;
+      return null;
+    } on http.ClientException {
+      _markJikanDown();
+      if (rethrowTransport) rethrow;
+      return null;
+    } finally {
+      if (probe) _jikanProbing = false;
+    }
   }
 
   /// Tenrai [path] (no leading slash), decoded; null on a non-200 answer.
-  /// Requests are spaced by 250 ms (Tenrai allows 4 per second) and a 429 is
-  /// retried once after its `Retry-After` (at most 5 s).
+  /// Enforces 4 req/s spacing, a 120 req/min sliding window, and propagates
+  /// 429 `Retry-After` pauses across concurrent callers (retrying once).
   static Future<Map<String, dynamic>?> tenraiGetChecked(String path) async {
+    final outcome = await _tenraiGetWithStatus(path);
+    return outcome.data;
+  }
+
+  static Future<({bool reachedUpstream, Map<String, dynamic>? data})>
+      _tenraiGetWithStatus(String path) async {
     final url = '${Constants.tenraiV1}$path';
     for (var attempt = 0;; attempt++) {
-      final now = DateTime.now();
-      final slot = _nextTenraiSlot.isAfter(now) ? _nextTenraiSlot : now;
-      _nextTenraiSlot = slot.add(const Duration(milliseconds: 250));
-      if (slot.isAfter(now)) await Future<void>.delayed(slot.difference(now));
+      await _waitForTenraiBudget();
       final response = await retryGet(url, {}, options: quickRetry);
-      if (response.statusCode == 429 && attempt == 0) {
-        final seconds = int.tryParse(response.headers['retry-after'] ?? '') ?? 1;
-        await Future<void>.delayed(Duration(seconds: seconds.clamp(1, 5)));
-        continue;
+      if (response.statusCode == 429) {
+        final pause = _parseRetryAfter(response.headers['retry-after']);
+        final resumeAt = clock().add(pause);
+        if (resumeAt.isAfter(_tenraiPausedUntil)) {
+          _tenraiPausedUntil = resumeAt;
+        }
+        if (attempt == 0) {
+          await sleeper(pause);
+          continue;
+        }
+        logMwl('Tenrai rate limited (429) for $url');
+        return (reachedUpstream: true, data: null);
+      }
+      if (response.statusCode >= 500) {
+        logMwl('Tenrai error ${response.statusCode} for $url');
+        return (reachedUpstream: false, data: null);
       }
       if (response.statusCode != 200) {
         logMwl('Tenrai error ${response.statusCode} for $url');
-        return null;
+        return (reachedUpstream: true, data: null);
       }
-      return jsonDecode(response.body) as Map<String, dynamic>;
+      return (reachedUpstream: true, data: _decodeJsonMap(response.body, url));
+    }
+  }
+
+  static Duration _parseRetryAfter(String? raw) {
+    final trimmed = raw?.trim();
+    if (trimmed != null && trimmed.isNotEmpty) {
+      final secs = int.tryParse(trimmed);
+      if (secs != null) return Duration(seconds: secs.clamp(1, 5));
+      try {
+        final date = HttpDate.parse(trimmed);
+        final diff = date.difference(clock()).inSeconds;
+        return Duration(seconds: diff.clamp(1, 5));
+      } catch (_) {}
+    }
+    return const Duration(seconds: 1);
+  }
+
+  static Future<void> _waitForTenraiBudget() async {
+    const window = Duration(minutes: 1);
+    while (true) {
+      final now = clock();
+      if (_tenraiPausedUntil.isAfter(now)) {
+        await sleeper(_tenraiPausedUntil.difference(now));
+        continue;
+      }
+      final cutoff = now.subtract(window);
+      _tenraiWindow.removeWhere((ts) => !ts.isAfter(cutoff));
+      if (_tenraiWindow.length >= tenraiMaxPerMinute) {
+        final waitUntil = _tenraiWindow.first.add(window);
+        final wait = waitUntil.difference(now);
+        await sleeper(wait.isNegative ? Duration.zero : wait);
+        continue;
+      }
+      final slot = _nextTenraiSlot.isAfter(now) ? _nextTenraiSlot : now;
+      _nextTenraiSlot = slot.add(tenraiMinGap);
+      _tenraiWindow.add(slot);
+      if (slot.isAfter(now)) {
+        await sleeper(slot.difference(now));
+      }
+      return;
     }
   }
 
@@ -164,10 +349,17 @@ class HttpConnect {
     dynamic parsed;
     try {
       parsed = await Isolate.run(() => parseHtml(body, fromHtml));
-    } catch (_) {
-      // No isolate support, an unsendable parser, or a parser error: parse
-      // inline (a genuine parser error then surfaces with its own stack).
+    } on UnsupportedError {
+      // Platform has no isolate support (e.g. web): parse inline.
       parsed = parseHtml(body, fromHtml);
+    } on ArgumentError catch (e) {
+      // Unsendable closure/captured state cannot cross isolate boundary.
+      final msg = e.toString().toLowerCase();
+      if (msg.contains('isolate') || msg.contains('unsendable')) {
+        parsed = parseHtml(body, fromHtml);
+      } else {
+        rethrow;
+      }
     }
     return parsed as T?;
   }

@@ -87,6 +87,7 @@ KitsuMediaQuery? kitsuQueryForSection(HomeSectionPreference section) {
     case SectionType.userList:
     case SectionType.forum:
     case SectionType.friendsActivity:
+    case SectionType.airingCalendar:
       return null;
   }
 }

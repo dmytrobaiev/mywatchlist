@@ -172,8 +172,8 @@ void main() {
           ),
       ]),
     )));
-    expect(find.text('Currently watching'), findsOneWidget);
-    expect(find.text('Want to watch'), findsOneWidget);
+    expect(find.text('Currently watching'), findsNothing);
+    expect(find.text('Want to watch'), findsNothing);
     expect(find.text('7.5'), findsOneWidget);
     expect(find.text('88%'), findsOneWidget);
     expect(find.text('Quiet and perfect.'), findsOneWidget);

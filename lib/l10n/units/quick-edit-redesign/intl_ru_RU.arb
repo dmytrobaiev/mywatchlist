@@ -1,0 +1,19 @@
+{
+  "@@locale": "ru_RU",
+  "Qer_Tap_Or_Drag": "Нажмите или перетащите",
+  "Qer_Started": "Начато",
+  "Qer_Finished": "Закончено",
+  "Qer_Rewatches": "Пересмотры",
+  "Qer_Rereads": "Перечитывания",
+  "Qer_Add_Note": "Добавить заметку",
+  "Qer_Add_Note_Subtitle": "Что вы думаете, где остановились",
+  "Qer_Note": "Заметка",
+  "Qer_Tap_To_Edit": "Нажмите, чтобы изменить",
+  "Qer_Add_Private_Note": "Добавить личную заметку",
+  "Qer_Add_Tag_Hint": "Добавить тег",
+  "Qer_Tags_Count": "{count}/{max}",
+  "Qer_Rewatch_Times": "{count}×",
+  "Qer_Finish_Rewatch": "Завершить пересмотр (+1)",
+  "Qer_Finish_Reread": "Завершить перечитывание (+1)",
+  "Qer_Tap_Again_To_Remove": "Нажмите ещё раз, чтобы удалить"
+}

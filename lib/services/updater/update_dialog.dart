@@ -1,9 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 
 import 'release_service.dart';
-import 'package:mywatchlist/screens/settings/storage_settings.dart' show formatBytes;
-
 import 'update_controller.dart';
 
 /// "Check for updates": looks at the newest GitHub release, then downloads, verifies and
@@ -37,7 +37,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
   @override
   void initState() {
     super.initState();
-    _controller.check();
+    unawaited(_controller.check());
   }
 
   @override
@@ -49,7 +49,10 @@ class _UpdateDialogState extends State<UpdateDialog> {
   void _close() => Navigator.of(context).pop();
 
   void _viewRelease() {
-    final url = _controller.release?.url ?? '$updaterRepoUrl/releases';
+    final candidate = _controller.release?.url;
+    final url = isAllowedReleasePageUrl(candidate)
+        ? candidate!.trim()
+        : '$updaterRepoUrl/releases';
     _close();
     widget.onOpen(url);
   }

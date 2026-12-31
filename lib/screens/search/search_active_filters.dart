@@ -28,6 +28,10 @@ class _ActiveFilters extends StatelessWidget {
       chips.add(_chip('− ${SearchCatalog.genreLabel(id, manga: manga)}', () => onRemoveGenre(id),
           background: scheme.errorContainer, foreground: scheme.onErrorContainer));
     }
+    for (final entry in _describeExcluded()) {
+      chips.add(_chip(entry.$2, () => onRemove(entry.$1),
+          background: scheme.errorContainer, foreground: scheme.onErrorContainer));
+    }
     for (final entry in _describe()) {
       chips.add(_chip(entry.$2, () => onRemove(entry.$1)));
     }
@@ -55,6 +59,23 @@ class _ActiveFilters extends StatelessWidget {
     );
   }
 
+  /// (keys to remove, text) for excluded non-genre negative filters.
+  List<(List<String>, String)> _describeExcluded() {
+    final f = filters;
+    final out = <(List<String>, String)>[];
+    void add(String key, List<String> labels) {
+      if (labels.isNotEmpty) out.add(([key], '− ${labels.join(', ')}'));
+    }
+
+    add(FilterKey.producersOut, [
+      for (final id in f.producersOut) SearchCatalog.producerName(id) ?? '#$id',
+    ]);
+    add(FilterKey.magazinesOut, [
+      for (final id in f.magazinesOut) SearchCatalog.magazineName(id) ?? '#$id',
+    ]);
+    return out;
+  }
+
   /// (keys to remove, text) for every non-genre filter.
   List<(List<String>, String)> _describe() {
     final manga = category == SearchCategory.manga;
@@ -65,25 +86,74 @@ class _ActiveFilters extends StatelessWidget {
       if (text != null && text.isNotEmpty) out.add((keys ?? [key], text));
     }
 
-    add(FilterKey.type, option(manga ? SearchOptions.mangaTypes() : SearchOptions.animeTypes(), f.text(FilterKey.type)));
-    add(FilterKey.status,
-        option(manga ? SearchOptions.mangaStatuses() : SearchOptions.animeStatuses(), f.text(FilterKey.status)));
-    add(FilterKey.rating, option(SearchOptions.ratings(), f.text(FilterKey.rating)));
+    final typeOptions = manga ? SearchOptions.mangaTypes() : SearchOptions.animeTypes();
+    final selectedTypes = f.types;
+    if (selectedTypes.isNotEmpty) {
+      final typeLabels = [
+        for (final t in selectedTypes) option(typeOptions, t) ?? t,
+      ];
+      add(FilterKey.type, typeLabels.join(', '));
+    }
+    final statusOptions = manga ? SearchOptions.mangaStatuses() : SearchOptions.animeStatuses();
+    final selectedStatuses = f.statuses;
+    if (selectedStatuses.isNotEmpty) {
+      add(
+        FilterKey.status,
+        [for (final v in selectedStatuses) option(statusOptions, v) ?? v].join(', '),
+      );
+    }
+    final selectedRatings = f.ratings;
+    if (selectedRatings.isNotEmpty) {
+      final ratingOptions = SearchOptions.ratings();
+      add(
+        FilterKey.rating,
+        [for (final v in selectedRatings) option(ratingOptions, v) ?? v].join(', '),
+      );
+    }
     final order = option(manga ? SearchOptions.mangaOrders() : SearchOptions.animeOrders(), f.text(FilterKey.orderBy));
     final sort = option(SearchOptions.sorts(), f.text(FilterKey.sort));
     add(FilterKey.orderBy, order == null ? null : (sort == null ? order : '$order · $sort'),
         keys: [FilterKey.orderBy, FilterKey.sort]);
     if (f.integer(FilterKey.score) != null) add(FilterKey.score, '${f.integer(FilterKey.score)}+');
-    add(FilterKey.letter, f.text(FilterKey.letter));
+    final selectedLetters = f.letters;
+    if (selectedLetters.isNotEmpty) {
+      add(FilterKey.letter, selectedLetters.join(', '));
+    }
+    final seasonName = f.text(FilterKey.season);
+    final seasonYear = f.integer(FilterKey.year);
+    if (seasonName != null && seasonYear != null) {
+      final cap = seasonName.isEmpty
+          ? ''
+          : '${seasonName[0].toUpperCase()}${seasonName.substring(1)}';
+      add(FilterKey.season, '$cap $seasonYear', keys: [FilterKey.season, FilterKey.year]);
+    }
     add(FilterKey.startDate, f.text(FilterKey.startDate) == null ? null : '≥ ${f.text(FilterKey.startDate)}');
     add(FilterKey.endDate, f.text(FilterKey.endDate) == null ? null : '≤ ${f.text(FilterKey.endDate)}');
-    final producer = f.integer(FilterKey.producer);
-    if (producer != null) {
-      add(FilterKey.producer, SearchCatalog.producerName(producer) ?? f.text(FilterKey.producerLabel) ?? '#$producer');
+    final producers = f.producers;
+    if (producers.isNotEmpty) {
+      final fallbackLabel = f.text(FilterKey.producerLabel);
+      add(
+        FilterKey.producer,
+        [
+          for (final id in producers)
+            SearchCatalog.producerName(id) ??
+                (producers.length == 1 ? fallbackLabel : null) ??
+                '#$id',
+        ].join(', '),
+      );
     }
-    final magazine = f.integer(FilterKey.magazine);
-    if (magazine != null) {
-      add(FilterKey.magazine, SearchCatalog.magazineName(magazine) ?? f.text(FilterKey.magazineLabel) ?? '#$magazine');
+    final magazines = f.magazines;
+    if (magazines.isNotEmpty) {
+      final fallbackLabel = f.text(FilterKey.magazineLabel);
+      add(
+        FilterKey.magazine,
+        [
+          for (final id in magazines)
+            SearchCatalog.magazineName(id) ??
+                (magazines.length == 1 ? fallbackLabel : null) ??
+                '#$id',
+        ].join(', '),
+      );
     }
     final board = f.integer(FilterKey.boardId);
     if (board != null) add(FilterKey.boardId, option(SearchOptions.boards(), board));

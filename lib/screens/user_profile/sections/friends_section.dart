@@ -8,6 +8,7 @@ import 'package:mywatchlist/screens/user_profile/sections/profile_tabs_source.da
 import 'package:mywatchlist/services/api/MAL/scrapper/user_friends.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/widgets/user/profile/profile_states.dart';
 
 /// The friends of a MyAnimeList user, a page at a time with a "load more" button.
@@ -132,7 +133,6 @@ class _FriendTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final theme = Theme.of(context);
     final lastSeen = friend.lastSeenAt != null ? _ago(s, friend.lastSeenAt!) : friend.lastOnline;
     return ListTile(
       leading: FramedAvatar(
@@ -143,14 +143,8 @@ class _FriendTile extends StatelessWidget {
             url: friend.imageUrl,
             width: 44,
             height: 44,
-            errorWidget: (_) => SizedBox(
-              width: 44,
-              height: 44,
-              child: ColoredBox(
-                color: theme.colorScheme.surfaceContainerHighest,
-                child: const Icon(Icons.person),
-              ),
-            ),
+            person: true,
+            errorWidget: (_) => const SizedBox.square(dimension: 44, child: PersonPlaceholder()),
           ),
         ),
       ),

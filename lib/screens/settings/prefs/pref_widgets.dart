@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -99,12 +100,14 @@ class PrefsPage extends StatelessWidget {
           SettingsSliverHeader(
             title: title,
             actions: [
-              PopupMenuButton<void>(
+              AppPopupMenu<void>(
                 tooltip: MaterialLocalizations.of(context).showMenuTooltip,
                 itemBuilder: (_) => [
-                  PopupMenuItem<void>(
+                  AppMenuItem<void>(
+                    value: null,
+                    icon: Icons.restart_alt_rounded,
+                    label: S.current.Prefs_Reset_Menu,
                     onTap: () => _confirmReset(context),
-                    child: Text(S.current.Prefs_Reset_Menu),
                   ),
                 ],
               ),
