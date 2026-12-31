@@ -6,6 +6,7 @@ import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 
 /// Extracts the MAL ID from a URL like `/character/12345/...` or `/people/12345/...`
 int? _extractMalId(String? url) {
@@ -299,30 +300,12 @@ class CastPicture extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final radius = _corners.resolve(Directionality.of(context));
-    Widget placeholder(BuildContext _) {
-      if (rectangularPlaceholder) {
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHighest,
-            borderRadius: radius,
-          ),
-          child: Center(
-            child: Icon(
-              Icons.person,
-              size: (width < height ? width : height) * 0.5,
-              color: emptyAvatarIconColor(context),
-            ),
-          ),
-        );
-      }
-      return Center(
-        child: RoundAvatar(
-          url: null,
-          size: (width < height ? width : height) * 0.7,
-          plainPlaceholder: plainPlaceholder,
-        ),
-      );
-    }
+    // MAL's kaomoji for a person without a picture.
+    Widget placeholder(BuildContext _) => rectangularPlaceholder
+        ? PersonPlaceholder(radius: radius)
+        : Center(
+            child: RoundAvatar(url: null, size: (width < height ? width : height) * 0.7),
+          );
     final picture = RoundAvatar.isPlaceholderUrl(url)
         ? placeholder(context)
         : AppImage(
@@ -513,13 +496,7 @@ class _StaffCrewTile extends StatelessWidget {
     final role = primaryStaffRole(node.role);
     final id = _extractMalId(node.name.url);
     const avatarSize = 40.0;
-    final placeholder = DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        shape: BoxShape.circle,
-      ),
-      child: const SizedBox(width: avatarSize, height: avatarSize),
-    );
+    const placeholder = PersonPlaceholder();
     final avatar = ClipOval(
       child: SizedBox(
         width: avatarSize,

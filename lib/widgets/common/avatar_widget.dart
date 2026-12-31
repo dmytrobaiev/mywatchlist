@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/cache/cachemanager.dart';
@@ -58,6 +57,7 @@ class AvatarWidget extends StatelessWidget {
               borderRadius: clipRadius,
               placeholder: (context) => _buildShimmerLoader(context, radius),
               errorWidget: (_) => PersonPlaceholder(radius: clipRadius),
+              person: true,
             )
           : url == null
               ? PersonPlaceholder(radius: clipRadius)
@@ -121,8 +121,12 @@ class AvatarWidget extends StatelessWidget {
 /// A missing or broken user picture: a person icon on a tonal circle (or
 /// rounded box with [radius]), the theme's colours in light, dark and black,
 /// like the detail sections' `RoundAvatar`.
+/// A person without a picture: MAL's kaomoji on a quiet background, in a
+/// circle (or the given rounded box).
 class PersonPlaceholder extends StatelessWidget {
   final BorderRadius? radius;
+
+  /// Kept for callers that used to show initials; the kaomoji replaces them.
   final String? initials;
 
   const PersonPlaceholder({super.key, this.radius, this.initials});
@@ -130,27 +134,15 @@ class PersonPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final initials = this.initials;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: scheme.secondaryContainer,
+        color: scheme.surfaceContainerHighest,
         shape: radius == null ? BoxShape.circle : BoxShape.rectangle,
         borderRadius: radius,
       ),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final side = box.biggest.shortestSide.isFinite ? box.biggest.shortestSide : 40.0;
-          return Center(
-            child: initials == null
-                ? Icon(Icons.person, size: side * 0.55, color: scheme.onSecondaryContainer)
-                : AutoSizeText(
-                    initials,
-                    maxLines: 1,
-                    minFontSize: 10,
-                    style: TextStyle(fontSize: 22, color: scheme.onSecondaryContainer),
-                  ),
-          );
-        },
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Image.asset(AppImage.noPictureAsset, fit: BoxFit.contain, cacheWidth: 256),
       ),
     );
   }
@@ -170,6 +162,7 @@ Widget cachedImage(
   return AppImage(
     url: url,
     fit: effectiveFit,
+    person: useUserImageOnError == true,
     placeholder: (context) =>
         _shimmerLoader(context, radius, userRoundBorderforLoading),
     errorWidget: (context) => useUserImageOnError

@@ -7,6 +7,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/widgets/common/framed_avatar.dart';
 import 'package:mywatchlist/widgets/user/profile/avatar_frame_sheet.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
@@ -389,14 +390,7 @@ class _Avatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final url = this.url;
-    final placeholder = ColoredBox(
-      color: cs.secondaryContainer,
-      child: SizedBox(
-        width: _size,
-        height: _size,
-        child: Icon(Icons.person, size: 36, color: cs.onSecondaryContainer),
-      ),
-    );
+    const placeholder = SizedBox.square(dimension: _size, child: PersonPlaceholder());
     return PreviewableImageHero(
       url: url,
       placeholderSize: const Size(_size, _size),
@@ -405,7 +399,7 @@ class _Avatar extends StatelessWidget {
         username: username,
         size: _size,
         child: ClipOval(
-          child: url == null
+          child: AppImage.isNoPicture(url)
               ? placeholder
               : AppImage(
                   url: url,

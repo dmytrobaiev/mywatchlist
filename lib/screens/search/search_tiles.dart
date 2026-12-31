@@ -19,6 +19,7 @@ import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart'
     show userCountFormat, ratingFormat, showContentEditSheet;
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/widgets/common/dub_icon.dart';
 
 /// Opens the detail screen of an anime or manga result.
@@ -69,13 +70,17 @@ class SearchThumb extends StatelessWidget {
     required this.height,
     this.radius = 8,
     this.icon = Icons.image_not_supported_outlined,
+    this.person = false,
   });
+
+  /// A user, a character or a person: a missing picture shows MAL's kaomoji.
+  final bool person;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final borderRadius = BorderRadius.circular(radius);
-    Widget flat(BuildContext context) => DecoratedBox(
+    Widget Function(BuildContext) flat = (context) => DecoratedBox(
           decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: borderRadius),
           child: SizedBox(
             width: width,
@@ -83,6 +88,12 @@ class SearchThumb extends StatelessWidget {
             child: Icon(icon, size: (width < height ? width : height) * 0.4, color: scheme.onSurfaceVariant),
           ),
         );
+    if (person) {
+      Widget kaomoji(BuildContext _) =>
+          SizedBox(width: width, height: height, child: PersonPlaceholder(radius: borderRadius));
+      if (AppImage.isNoPicture(url)) return kaomoji(context);
+      flat = kaomoji;
+    }
     if (url == null || url!.isEmpty) return flat(context);
     return AppImage(
       url: url,
@@ -404,6 +415,7 @@ class PersonTile extends StatelessWidget {
         width: 64,
         height: 90,
         icon: isCharacter ? Icons.face_rounded : Icons.person_rounded,
+        person: true,
       ),
       leadingHeight: 90,
       title: item.title,
@@ -549,7 +561,14 @@ class UserTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return EntityTile(
-      leading: SearchThumb(url: user.imageUrl, width: 48, height: 48, radius: 24, icon: Icons.person_rounded),
+      leading: SearchThumb(
+        url: user.imageUrl,
+        width: 48,
+        height: 48,
+        radius: 24,
+        icon: Icons.person_rounded,
+        person: true,
+      ),
       leadingHeight: 48,
       title: user.username,
       subtitle: user.lastOnline,

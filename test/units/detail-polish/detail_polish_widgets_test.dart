@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_fab.dart';
@@ -186,7 +187,7 @@ void main() {
     testWidgets('a missing picture uses the staff-style person placeholder', (tester) async {
       await pumpInApp(tester, const CastPicture(url: 'https://cdn.myanimelist.net/images/questionmark_23.gif'));
       expect(find.byType(CastPicture), findsOneWidget);
-      expect(find.byIcon(Icons.person), findsOneWidget);
+      expect(find.byType(PersonPlaceholder), findsOneWidget);
     });
   });
 }

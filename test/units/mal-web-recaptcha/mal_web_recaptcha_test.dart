@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_web_form_submitter.dart';
@@ -252,9 +253,9 @@ void main() {
       expect(page.messages.single.avatarUrl, 'https://cdn.myanimelist.net/images/userimages/5.jpg');
     });
 
-    testWidgets('ForumAvatar without a known picture shows initials', (tester) async {
+    testWidgets('ForumAvatar without a known picture shows the kaomoji', (tester) async {
       await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ForumAvatar(username: 'Kineta', tappable: false))));
-      expect(find.text('KI'), findsOneWidget);
+      expect(find.byType(PersonPlaceholder), findsOneWidget);
     });
   });
 }

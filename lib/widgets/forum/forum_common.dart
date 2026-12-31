@@ -8,6 +8,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/widgets/MAL/review/user_link.dart' show isLinkableUser;
@@ -103,16 +104,8 @@ class ForumAvatar extends StatelessWidget {
 
   Widget _build(BuildContext context, String name, String? url) {
     final scheme = Theme.of(context).colorScheme;
-    final initials = Center(
-      child: Text(
-        name.isEmpty ? '?' : name.characters.take(2).toString().toUpperCase(),
-        style: TextStyle(
-          fontSize: size * 0.36,
-          fontWeight: FontWeight.w600,
-          color: scheme.onSurfaceVariant,
-        ),
-      ),
-    );
+    // MAL's kaomoji for a member without a picture.
+    const initials = PersonPlaceholder(radius: BorderRadius.zero);
 
     final Widget content;
     if (selected) {
@@ -123,7 +116,7 @@ class ForumAvatar extends StatelessWidget {
     } else {
       content = ColoredBox(
         color: scheme.surfaceContainerHighest,
-        child: url == null || url.isEmpty
+        child: AppImage.isNoPicture(url)
             ? initials
             : AppImage(
                 url: url,

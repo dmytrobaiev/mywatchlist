@@ -24,6 +24,7 @@ import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
 import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
 import 'package:mywatchlist/widgets/common/smooth_collapse.dart';
@@ -2167,21 +2168,9 @@ class _VoiceRoleCardState extends State<_VoiceRoleCard> {
                                 fit: BoxFit.cover,
                                 alignment: const Alignment(0, -0.5),
                                 placeholderColor: scheme.surfaceContainerHighest,
-                                errorWidget: (_) => ColoredBox(
-                                  color: scheme.surfaceContainerHighest,
-                                  child: Icon(
-                                    Icons.person,
-                                    color: emptyAvatarIconColor(context),
-                                  ),
-                                ),
+                                errorWidget: (_) => const PersonPlaceholder(),
                               )
-                            : ColoredBox(
-                                color: scheme.surfaceContainerHighest,
-                                child: Icon(
-                                  Icons.person,
-                                  color: emptyAvatarIconColor(context),
-                                ),
-                              ),
+                            : const PersonPlaceholder(),
                       ),
                     ),
                   ),
