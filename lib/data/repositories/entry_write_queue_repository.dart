@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:mywatchlist/data/repositories/work_identity_repository.dart';
@@ -160,6 +161,14 @@ abstract class EntryWriteExecutor {
     required MediaKind kind,
     required WorkRecord work,
   });
+
+  /// When the entry was last changed on the tracker itself (another device, the website),
+  /// or null when unknown or not on the list.
+  Future<DateTime?> remoteUpdatedAt({
+    required AccountType provider,
+    required String externalId,
+    required MediaKind kind,
+  });
 }
 
 /// Production [EntryWriteExecutor] delegating to [TrackerSyncService].
@@ -229,6 +238,24 @@ class TrackerSyncWriteExecutor implements EntryWriteExecutor {
     if (client == null || !client.supports(isAnime: kind.isAnime)) return null;
     return client.findByMalId(malId, isAnime: kind.isAnime);
   }
+
+  @override
+  Future<DateTime?> remoteUpdatedAt({
+    required AccountType provider,
+    required String externalId,
+    required MediaKind kind,
+  }) async {
+    // MyAnimeList gives the entry's `updated_at`; the other trackers are not checked.
+    if (provider != AccountType.myanimelist) return null;
+    final id = int.tryParse(externalId);
+    if (id == null) return null;
+    try {
+      final entry = await MalApi().getListEntry(kind == MediaKind.manga ? 'manga' : 'anime', id);
+      return entry == null ? null : DateTime.tryParse(entry.updatedAt);
+    } catch (_) {
+      return null;
+    }
+  }
 }
 
 /// Summary of one [EntryWriteQueueRepository.drainProvider] pass.
@@ -294,6 +321,12 @@ class EntryWriteQueueRepository {
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   Listenable? _authListenable;
   VoidCallback? _authListener;
+
+  /// A queued edit older than this is checked against the tracker before it is sent.
+  static const Duration conflictCheckAfter = Duration(minutes: 1);
+
+  /// `last_error` of an edit held back because the entry changed on the tracker.
+  static const String conflictError = 'changed_on_tracker';
 
   /// Emits whenever queued rows, drain states, or mirror rules change.
   Stream<void> get changes => _changes.stream;
@@ -567,6 +600,8 @@ class EntryWriteQueueRepository {
         'attempts': 0,
         'last_error': null,
         'next_retry_at': 0,
+        // Retrying is a choice: an edit held back by a newer tracker change is sent now.
+        'updated_at': _clock().millisecondsSinceEpoch,
       },
       where: 'provider = ? AND work_id = ?',
       whereArgs: <Object>[provider.name, workId],
@@ -582,6 +617,7 @@ class EntryWriteQueueRepository {
         'attempts': 0,
         'last_error': null,
         'next_retry_at': 0,
+        'updated_at': _clock().millisecondsSinceEpoch,
       },
       where: provider == null ? null : 'provider = ?',
       whereArgs: provider == null ? null : <Object>[provider.name],
@@ -692,6 +728,22 @@ class EntryWriteQueueRepository {
           droppedUnmapped++;
           _emitChange();
           continue;
+        }
+
+        // An edit that waited (offline, rate limit) is not sent over a newer change made on
+        // the tracker meanwhile: it stops as failed, and Retry in the queue sends it anyway.
+        if (_clock().difference(item.updatedAt) >= conflictCheckAfter) {
+          final remote = await _executor.remoteUpdatedAt(
+            provider: provider,
+            externalId: externalId,
+            kind: item.kind,
+          );
+          if (remote != null && remote.isAfter(item.updatedAt)) {
+            await _markState(item, state: PendingWriteState.failed, lastError: conflictError);
+            failed++;
+            _emitChange();
+            continue;
+          }
         }
 
         try {

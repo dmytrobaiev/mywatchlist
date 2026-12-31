@@ -88,6 +88,20 @@ class _FakeExecutor implements EntryWriteExecutor {
     lookupCount++;
     return resolvedIds[target];
   }
+
+  /// The tracker's own last change of an entry (another device, the website).
+  final Map<AccountType, DateTime?> remoteChanges = <AccountType, DateTime?>{};
+  int remoteChecks = 0;
+
+  @override
+  Future<DateTime?> remoteUpdatedAt({
+    required AccountType provider,
+    required String externalId,
+    required MediaKind kind,
+  }) async {
+    remoteChecks++;
+    return remoteChanges[provider];
+  }
 }
 
 void main() {
@@ -103,6 +117,67 @@ void main() {
   });
 
   group('EntryWriteQueueRepository', () {
+    test('an edit that waited is held back when the tracker changed since, and Retry sends it',
+        () async {
+      final db = await AppDatabase.inMemoryForTest(databaseFactoryFfi);
+      addTearDown(db.close);
+      var now = DateTime(2026, 12, 31, 12);
+      final identity = WorkIdentityRepository(database: db, clock: () => now);
+      final exec = _FakeExecutor();
+      final queue = EntryWriteQueueRepository(
+        database: db,
+        identity: identity,
+        executor: exec,
+        clock: () => now,
+      );
+      addTearDown(queue.dispose);
+      final work = await identity.ensureWork(AccountType.myanimelist, MediaKind.anime, '5114');
+      await queue.enqueue(
+        provider: AccountType.myanimelist,
+        workId: work,
+        externalId: '5114',
+        kind: MediaKind.anime,
+        patch: const EntryPatch(progress: 3),
+      );
+
+      // Sent at once: no check.
+      // (Drained two minutes later instead, after an edit on the website.)
+      exec.remoteChanges[AccountType.myanimelist] = now.add(const Duration(minutes: 1));
+      now = now.add(const Duration(minutes: 2));
+      final held = await queue.drainProvider(AccountType.myanimelist);
+      expect(held.failed, 1);
+      expect(exec.calls, isEmpty);
+      final item = (await queue.listAll()).single;
+      expect(item.state, PendingWriteState.failed);
+      expect(item.lastError, EntryWriteQueueRepository.conflictError);
+
+      await queue.retryOne(AccountType.myanimelist, work);
+      final sent = await queue.drainProvider(AccountType.myanimelist);
+      expect(sent.succeeded, 1);
+      expect(exec.calls.single.patch?.progress, 3);
+    });
+
+    test('an edit sent right away is not checked against the tracker', () async {
+      final db = await AppDatabase.inMemoryForTest(databaseFactoryFfi);
+      addTearDown(db.close);
+      final now = DateTime(2026, 12, 31, 12);
+      final identity = WorkIdentityRepository(database: db, clock: () => now);
+      final exec = _FakeExecutor()..remoteChanges[AccountType.myanimelist] = now.add(const Duration(hours: 1));
+      final queue = EntryWriteQueueRepository(database: db, identity: identity, executor: exec, clock: () => now);
+      addTearDown(queue.dispose);
+      final work = await identity.ensureWork(AccountType.myanimelist, MediaKind.anime, '1');
+      await queue.enqueue(
+        provider: AccountType.myanimelist,
+        workId: work,
+        externalId: '1',
+        kind: MediaKind.anime,
+        patch: const EntryPatch(score: 8),
+      );
+      final summary = await queue.drainProvider(AccountType.myanimelist);
+      expect(summary.succeeded, 1);
+      expect(exec.remoteChecks, 0);
+    });
+
     test('coalesces rapid edits into one write and cancels offline add+delete', () async {
       final db = await AppDatabase.inMemoryForTest(databaseFactoryFfi);
       addTearDown(db.close);

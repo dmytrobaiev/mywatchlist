@@ -287,7 +287,9 @@ class _QueueItemCard extends StatelessWidget {
             if (item.lastError != null && item.lastError!.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
-                item.lastError!,
+                item.lastError == EntryWriteQueueRepository.conflictError
+                    ? S.current.Asq_Changed_On_Tracker
+                    : item.lastError!,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: isError ? scheme.error : scheme.onSurfaceVariant,
                 ),
