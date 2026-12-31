@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
@@ -22,6 +24,10 @@ class SearchHistory {
 
   static SearchHistory? _instance;
   static SearchHistory get instance => _instance ??= SearchHistory._();
+
+  /// Drops the singleton so a test starts from the saved preferences.
+  @visibleForTesting
+  static void resetForTest() => _instance = null;
 
   SearchHistory._();
 
@@ -50,9 +56,12 @@ class SearchHistory {
   Map<DisplaySubType, double> gridHeights = {};
 
   bool _loaded = false;
+  Future<void>? _loading;
 
-  Future<void> load() async {
-    if (_loaded) return;
+  /// Reads the saved lists once; calls made meanwhile wait for the same read.
+  Future<void> load() => _loaded ? Future<void>.value() : (_loading ??= _load());
+
+  Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
 
     _queries = prefs.getStringList(_queryHistoryKey) ?? [];
@@ -116,6 +125,8 @@ class SearchHistory {
   // --- Query history ---
 
   Future<void> addQuery(String query) async {
+    // Writing before the saved lists are read would replace them.
+    await load();
     query = query.trim();
     if (query.isEmpty || query.length < 3 || query.startsWith('#')) return;
 
@@ -130,12 +141,16 @@ class SearchHistory {
   }
 
   Future<void> removeQuery(String query) async {
+    // Writing before the saved lists are read would replace them.
+    await load();
     _queries.remove(query);
     _queryController.add(_queries);
     await _saveQueries();
   }
 
   Future<void> clearQueries() async {
+    // Writing before the saved lists are read would replace them.
+    await load();
     _queries.clear();
     _queryController.add(_queries);
     await _saveQueries();
@@ -149,6 +164,8 @@ class SearchHistory {
   // --- Recent anime ---
 
   Future<void> addRecentAnime(Anime anime) async {
+    // Writing before the saved lists are read would replace them.
+    await load();
     _recentAnime.removeWhere((a) => a.id == anime.id);
     _recentAnime.insert(0, anime);
     if (_recentAnime.length > maxRecentItems) {
@@ -160,12 +177,16 @@ class SearchHistory {
   }
 
   Future<void> removeRecentAnime(int animeId) async {
+    // Writing before the saved lists are read would replace them.
+    await load();
     _recentAnime.removeWhere((a) => a.id == animeId);
     _recentAnimeController.add(_recentAnime);
     await _saveRecentAnime();
   }
 
   Future<void> clearRecentAnime() async {
+    // Writing before the saved lists are read would replace them.
+    await load();
     _recentAnime.clear();
     _recentAnimeController.add(_recentAnime);
     await _saveRecentAnime();
@@ -180,6 +201,8 @@ class SearchHistory {
   // --- Recent manga ---
 
   Future<void> addRecentManga(Anime manga) async {
+    // Writing before the saved lists are read would replace them.
+    await load();
     _recentManga.removeWhere((a) => a.id == manga.id);
     _recentManga.insert(0, manga);
     if (_recentManga.length > maxRecentItems) {
@@ -191,12 +214,16 @@ class SearchHistory {
   }
 
   Future<void> removeRecentManga(int mangaId) async {
+    // Writing before the saved lists are read would replace them.
+    await load();
     _recentManga.removeWhere((a) => a.id == mangaId);
     _recentMangaController.add(_recentManga);
     await _saveRecentManga();
   }
 
   Future<void> clearRecentManga() async {
+    // Writing before the saved lists are read would replace them.
+    await load();
     _recentManga.clear();
     _recentMangaController.add(_recentManga);
     await _saveRecentManga();

@@ -109,7 +109,9 @@ void main() async {
         database: appDatabase,
         prefs: sharedPreferences,
       );
-      await migrator.migrate(deleteLegacyKeys: true);
+      // The legacy keys and files stay for one or two releases, so an older
+      // APK installed over this one still finds bookmarks, notes and drafts.
+      await migrator.migrate(deleteLegacyKeys: false);
       await Bookmarks.listenable.reload();
 
       identityRepository = WorkIdentityRepository(database: appDatabase);
