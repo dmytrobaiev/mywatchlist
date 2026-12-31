@@ -351,18 +351,27 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     if (!_countsAsked.add(category)) return;
     final session = widget.session;
     session?.follow(_cache);
-    final kept = session?.countsOf(_countsKey(category), DateTime.now(),
+    final key = _countsKey(category);
+    final kept = session?.countsOf(key, DateTime.now(),
         follows: _adapter.changesSort(category) != null);
     if (kept != null) {
       setState(() => _counts[category] = kept.counts);
       // Counts kept before a change made elsewhere: the tracker's changes correct them.
       if (!kept.stale || await _catchUp(category)) return;
       if (!mounted) return;
+    } else if (session != null) {
+      final diskCounts = await session.readDiskCounts(key);
+      if (!mounted) return;
+      if (diskCounts != null) {
+        setState(() => _counts[category] = diskCounts);
+      }
     }
     final counts = await _adapter.statusCounts(category);
     if (!mounted) return;
-    if (counts != null) session?.writeCounts(_countsKey(category), counts, DateTime.now(), loaded: true);
-    setState(() => _counts[category] = counts);
+    if (counts != null) {
+      session?.writeCounts(key, counts, DateTime.now(), loaded: true);
+      setState(() => _counts[category] = counts);
+    }
   }
 
   void _changeCategory(String category) {

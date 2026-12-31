@@ -129,6 +129,9 @@ class QueryCache {
     return (db != null && db.isOpen) ? db : null;
   }
 
+  /// True when a live SQLite database backs this cache's persistent disk tier.
+  bool get hasDiskBackend => _db != null;
+
   /// Registers a stateful cache owner (e.g. franchise graph index or airing
   /// schedule timer) so [evictMemory] clears it from one central place.
   void registerMemoryOwner(void Function() onEvict) {

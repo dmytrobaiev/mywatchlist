@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/data/cache/dub_info.dart';
 import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
@@ -107,8 +109,42 @@ class UserListTabController extends ChangeNotifier {
     if (!_started || _pendingReload) {
       _started = true;
       _pendingReload = false;
-      if (!_restore()) refresh();
+      if (!_restore()) {
+        if (session?.hasDiskBackend == true) {
+          unawaited(_restoreFromDiskOrRefresh());
+        } else {
+          refresh();
+        }
+      }
     }
+  }
+
+  Future<void> _restoreFromDiskOrRefresh() async {
+    final s = session;
+    if (s == null) {
+      await refresh();
+      return;
+    }
+    final gen = _generation;
+    _loading = true;
+    _error = null;
+    _notify();
+
+    final disk = await s.readDisk(_sessionKey);
+    if (_disposed || gen != _generation) return;
+    if (disk != null) {
+      _raw = disk.entries;
+      _hasMore = disk.hasMore;
+      _loadedAt = disk.loadedAt;
+      _error = null;
+      _loading = false;
+      _recompute();
+      _notify();
+      // Quiet background revalidation: updates when online, keeps cached list when offline.
+      unawaited(refresh(quiet: true));
+      return;
+    }
+    await refresh();
   }
 
   /// Key of this tab in the [session]: a paged tab depends on the tracker's sort, a whole
@@ -206,9 +242,18 @@ class UserListTabController extends ChangeNotifier {
     } catch (e) {
       if (gen != _generation) return;
       if (!quiet) {
-        _error = e;
-        _raw = const [];
-        _hasMore = true;
+        final fallback = await session?.readDisk(_sessionKey);
+        if (gen != _generation || _disposed) return;
+        if (fallback != null && fallback.entries.isNotEmpty) {
+          _raw = fallback.entries;
+          _hasMore = fallback.hasMore;
+          _loadedAt = fallback.loadedAt;
+          _error = null;
+        } else {
+          _error = e;
+          _raw = const [];
+          _hasMore = true;
+        }
       }
     } finally {
       if (gen == _generation) {

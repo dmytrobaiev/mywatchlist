@@ -1,3 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:mywatchlist/data/cache/query_cache.dart';
+import 'package:mywatchlist/data/repositories/entry_write_queue_repository.dart';
+import 'package:mywatchlist/domain/identity/work_identity.dart';
 import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
@@ -23,28 +29,37 @@ class ListSnapshot {
 }
 
 /// Loaded list tabs and tab counts of the session, by tracker, owner, category and query
-/// shape. In memory only: the next start of the app reads the tracker again.
-///
-/// A snapshot is shown at once. It is then brought up to date from the entries changed on
-/// the tracker since the list's [mark] (one small request, see
-/// `UserListAdapter.changedSince`) when the last check is older than [checkEvery] or the
-/// list status cache changed since (an edit made on a detail page, a widget, a
-/// notification). The tabs are read again only after [reloadAfter] (entries removed on
-/// another device do not show in the changes), when too much changed, or on a pull to
-/// refresh. A tracker that cannot list its changes reads the tab again when its last read
-/// is older than [readEvery].
+/// shape. Keeps an instant RAM layer backed by persistent SQLite [QueryCache] snapshots so
+/// the user's library opens immediately offline even after closing and restarting the app.
 class ListSession {
   ListSession({
     this.checkEvery = const Duration(minutes: 2),
     this.readEvery = const Duration(minutes: 5),
     this.reloadAfter = const Duration(hours: 1),
-  });
+    QueryCache? queryCache,
+    EntryWriteQueueRepository? writeQueue,
+    this.diskExpireAfter = const Duration(days: 30),
+  })  : _queryCache = queryCache,
+        _writeQueue = writeQueue;
 
   static final ListSession instance = ListSession();
+
+  static const String _tabDiskPrefix = 'list_session:tab:';
+  static const String _countsDiskPrefix = 'list_session:counts:';
 
   final Duration checkEvery;
   final Duration readEvery;
   final Duration reloadAfter;
+  final Duration diskExpireAfter;
+  final QueryCache? _queryCache;
+  final EntryWriteQueueRepository? _writeQueue;
+
+  QueryCache get _disk => _queryCache ?? QueryCache.instance;
+  EntryWriteQueueRepository? get _outbox =>
+      _writeQueue ?? EntryWriteQueueRepository.instanceOrNull;
+
+  /// True when persistent SQLite storage is active for cold-start restores.
+  bool get hasDiskBackend => _disk.hasDiskBackend;
 
   /// A list's first mark is the first load's time less this margin: the phone's clock may
   /// differ from the tracker's. Entries read again because of it change nothing.
@@ -73,8 +88,191 @@ class ListSession {
 
   ListSnapshot? read(String key) => _tabs[key];
 
-  void write(String key, {required List<ListEntryView> entries, required bool hasMore, required DateTime loadedAt}) =>
-      _tabs[key] = ListSnapshot(entries: entries, hasMore: hasMore, loadedAt: loadedAt, revision: _revision);
+  void write(
+    String key, {
+    required List<ListEntryView> entries,
+    required bool hasMore,
+    required DateTime loadedAt,
+  }) {
+    final snapshot = ListSnapshot(
+      entries: entries,
+      hasMore: hasMore,
+      loadedAt: loadedAt,
+      revision: _revision,
+    );
+    _tabs[key] = snapshot;
+    _persistTab(key, snapshot);
+  }
+
+  static AccountType _trackerFromKey(String key) {
+    final sep = key.indexOf('|');
+    if (sep <= 0) return AccountType.none;
+    return accountTypeFromName(key.substring(0, sep));
+  }
+
+  static String? _canonicalTabKey(String key) {
+    final parts = key.split('|');
+    if (parts.length < 4) return null;
+    return parts.take(4).join('|');
+  }
+
+  void _persistTab(String key, ListSnapshot snapshot) {
+    final tracker = _trackerFromKey(key);
+    final payload = jsonEncode(<String, Object?>{
+      'hasMore': snapshot.hasMore,
+      'loadedAt': snapshot.loadedAt.toUtc().millisecondsSinceEpoch,
+      'entries': <Map<String, Object?>>[
+        for (final e in snapshot.entries) e.toJson(),
+      ],
+    });
+    final tags = <String>{
+      'list_session',
+      if (tracker != AccountType.none) 'list_session:${tracker.name}',
+    };
+    final effectiveTracker = tracker == AccountType.none ? null : tracker;
+    unawaited(
+      _disk.writeDiskRaw(
+        '$_tabDiskPrefix$key',
+        payload,
+        staleAfter: reloadAfter,
+        expireAfter: diskExpireAfter,
+        tags: tags,
+        tracker: effectiveTracker,
+      ),
+    );
+    final canonical = _canonicalTabKey(key);
+    if (canonical != null && canonical != key) {
+      unawaited(
+        _disk.writeDiskRaw(
+          '$_tabDiskPrefix$canonical',
+          payload,
+          staleAfter: reloadAfter,
+          expireAfter: diskExpireAfter,
+          tags: tags,
+          tracker: effectiveTracker,
+        ),
+      );
+    }
+  }
+
+  /// Hydrates a persisted tab snapshot from SQLite `query_cache` on cold start,
+  /// applying any uncommitted outbox edits/deletes from [EntryWriteQueueRepository].
+  Future<ListSnapshot?> readDisk(String key) async {
+    final inMemory = _tabs[key];
+    if (inMemory != null) return inMemory;
+
+    var raw = await _disk.readDiskRaw('$_tabDiskPrefix$key');
+    if (raw == null) {
+      final canonical = _canonicalTabKey(key);
+      if (canonical != null && canonical != key) {
+        raw = await _disk.readDiskRaw('$_tabDiskPrefix$canonical');
+      }
+    }
+    if (raw == null) return null;
+    try {
+      final decoded = jsonDecode(raw.payload);
+      if (decoded is! Map) return null;
+      final loadedMs = (decoded['loadedAt'] as num?)?.toInt();
+      final loadedAt = loadedMs != null
+          ? DateTime.fromMillisecondsSinceEpoch(loadedMs, isUtc: true).toLocal()
+          : raw.fetchedAt;
+      final hasMore = decoded['hasMore'] == true;
+      final rawEntries = decoded['entries'];
+      var entries = <ListEntryView>[
+        if (rawEntries is List)
+          for (final item in rawEntries)
+            if (item is Map)
+              ListEntryView.fromJson(Map<String, dynamic>.from(item)),
+      ];
+      entries = await _applyPendingOverlays(key, entries);
+      final snapshot = ListSnapshot(
+        entries: List<ListEntryView>.unmodifiable(entries),
+        hasMore: hasMore,
+        loadedAt: loadedAt,
+        revision: _revision,
+      );
+      _tabs[key] = snapshot;
+      return snapshot;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<ListEntryView>> _applyPendingOverlays(
+    String key,
+    List<ListEntryView> entries,
+  ) async {
+    final outbox = _outbox;
+    if (outbox == null || entries.isEmpty) return entries;
+    final parts = key.split('|');
+    if (parts.length < 4) return entries;
+    final tracker = accountTypeFromName(parts[0]);
+    if (tracker == AccountType.none) return entries;
+    final kind = MediaKind.fromCategory(parts[2]);
+    final tabStatus = parts[3];
+
+    final pending = await outbox.listAll();
+    if (pending.isEmpty) return entries;
+    final byId = <int, PendingWrite>{};
+    for (final w in pending) {
+      if (w.provider != tracker || w.kind != kind) continue;
+      final id = int.tryParse(w.externalId ?? '');
+      if (id != null) byId[id] = w;
+    }
+    if (byId.isEmpty) return entries;
+
+    final out = <ListEntryView>[];
+    for (final entry in entries) {
+      final w = byId[entry.id];
+      if (w == null) {
+        out.add(entry);
+        continue;
+      }
+      if (w.isDelete) continue;
+      final p = w.patch;
+      final updated = entry.copyWith(
+        status: p.status != null
+            ? (ListEntryStatus.fromMal(p.status) ?? entry.status)
+            : null,
+        score: p.score != null ? p.score!.round() : null,
+        progress: p.progress,
+        progressVolumes: p.volumes,
+        repeating: p.isRewatching,
+        priority: p.priority,
+        timesRewatched: p.rewatches,
+        repeatValue: p.rewatchValue,
+        comments: p.notes,
+        tags: p.tags,
+        updatedAt: w.updatedAt,
+      );
+      if (tabStatus == 'all' || updated.effectiveTabStatus?.name == tabStatus) {
+        out.add(updated);
+      }
+    }
+    return out;
+  }
+
+  /// Hydrates persisted status tab counts from SQLite `query_cache` on cold start.
+  Future<Map<ListEntryStatus, int>?> readDiskCounts(String listKey) async {
+    final inMemory = _counts[listKey];
+    if (inMemory != null) return inMemory.counts;
+    final raw = await _disk.readDiskRaw('$_countsDiskPrefix$listKey');
+    if (raw == null) return null;
+    try {
+      final decoded = jsonDecode(raw.payload);
+      if (decoded is! Map) return null;
+      final counts = <ListEntryStatus, int>{};
+      for (final status in ListEntryStatus.values) {
+        final v = decoded[status.name];
+        if (v is num) counts[status] = v.toInt();
+      }
+      if (counts.isEmpty) return null;
+      _counts[listKey] = (counts: counts, at: raw.fetchedAt, revision: _revision);
+      return counts;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Whether [snapshot] is too old to be patched: the tab reads the tracker again.
   bool needsReload(ListSnapshot snapshot, DateTime now) => now.difference(snapshot.loadedAt) >= reloadAfter;
@@ -158,8 +356,10 @@ class ListSession {
       } else {
         next.insert(0, entry);
       }
-      _tabs[e.key] = ListSnapshot(
+      final updated = ListSnapshot(
           entries: List.unmodifiable(next), hasMore: s.hasMore, loadedAt: s.loadedAt, revision: s.revision);
+      _tabs[e.key] = updated;
+      _persistTab(e.key, updated);
     }
   }
 
@@ -173,12 +373,14 @@ class ListSession {
       final next = s.entries.where((x) => x.id != id).toList(growable: false);
       if (next.length == s.entries.length) continue;
       removedAny = true;
-      _tabs[e.key] = ListSnapshot(
+      final updated = ListSnapshot(
         entries: List.unmodifiable(next),
         hasMore: s.hasMore,
         loadedAt: s.loadedAt,
         revision: s.revision,
       );
+      _tabs[e.key] = updated;
+      _persistTab(e.key, updated);
     }
     if (removedAny) _counts.remove(listKey);
   }
@@ -196,12 +398,14 @@ class ListSession {
       final next = s.entries.where((x) => x.id != id).toList(growable: false);
       if (next.length == s.entries.length) continue;
       touchedListKeys.add('${parts[0]}|${parts[1]}|${parts[2]}');
-      _tabs[e.key] = ListSnapshot(
+      final updated = ListSnapshot(
         entries: List.unmodifiable(next),
         hasMore: s.hasMore,
         loadedAt: s.loadedAt,
         revision: s.revision,
       );
+      _tabs[e.key] = updated;
+      _persistTab(e.key, updated);
     }
     for (final listKey in touchedListKeys) {
       _counts.remove(listKey);
@@ -239,6 +443,23 @@ class ListSession {
   void writeCounts(String key, Map<ListEntryStatus, int> counts, DateTime now, {required bool loaded}) {
     final at = loaded ? now : (_counts[key]?.at ?? now);
     _counts[key] = (counts: counts, at: at, revision: _revision);
+    final tracker = _trackerFromKey(key);
+    final payload = jsonEncode(<String, int>{
+      for (final e in counts.entries) e.key.name: e.value,
+    });
+    unawaited(
+      _disk.writeDiskRaw(
+        '$_countsDiskPrefix$key',
+        payload,
+        staleAfter: reloadAfter,
+        expireAfter: diskExpireAfter,
+        tags: <String>{
+          'list_session',
+          if (tracker != AccountType.none) 'list_session:${tracker.name}',
+        },
+        tracker: tracker == AccountType.none ? null : tracker,
+      ),
+    );
   }
 
   /// Forgets every tab (app restarted in place: restored backup, cleared caches).
@@ -247,5 +468,7 @@ class ListSession {
     _counts.clear();
     _marks.clear();
     _checkedAt.clear();
+    unawaited(_disk.invalidatePrefix(_tabDiskPrefix));
+    unawaited(_disk.invalidatePrefix(_countsDiskPrefix));
   }
 }

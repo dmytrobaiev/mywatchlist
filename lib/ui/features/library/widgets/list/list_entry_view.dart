@@ -438,6 +438,110 @@ class ListEntryView {
         authors: authors,
       );
 
+  Map<String, Object?> toJson() => <String, Object?>{
+        'id': id,
+        if (malId != null) 'malId': malId,
+        'cat': category,
+        't': title,
+        if (otherTitles.isNotEmpty) 'ot': otherTitles,
+        if (imageUrl != null) 'img': imageUrl,
+        if (largeImageUrl != null) 'limg': largeImageUrl,
+        if (mediaType != null) 'mt': mediaType,
+        if (releaseState != ReleaseState.unknown) 'rs': releaseState.name,
+        if (meanScore != null) 'ms': meanScore,
+        if (members != null) 'mem': members,
+        if (scoringUsers != null) 'su': scoringUsers,
+        if (popularity != null) 'pop': popularity,
+        if (total != 0) 'tot': total,
+        if (totalVolumes != 0) 'tvol': totalVolumes,
+        if (genres.isNotEmpty) 'gen': genres,
+        if (releaseStart != null) 'rstart': releaseStart,
+        if (releaseEnd != null) 'rend': releaseEnd,
+        if (broadcast != null) 'bc': broadcast!.toJson(),
+        if (nextEpisode != null) 'nep': nextEpisode,
+        if (nextAiringAt != null) 'nat': nextAiringAt!.toUtc().millisecondsSinceEpoch,
+        if (status != null) 'st': status!.name,
+        if (score != 0) 'sc': score,
+        if (progress != 0) 'pr': progress,
+        if (progressVolumes != 0) 'pvol': progressVolumes,
+        if (repeating) 'rep': true,
+        if (priority != 0) 'pri': priority,
+        if (updatedAt != null) 'uat': updatedAt!.toUtc().millisecondsSinceEpoch,
+        if (listStartDate != null) 'lsd': listStartDate,
+        if (listFinishDate != null) 'lfd': listFinishDate,
+        if (tags.isNotEmpty) 'tags': tags,
+        if (timesRewatched != 0) 'trw': timesRewatched,
+        if (repeatValue != 0) 'rv': repeatValue,
+        if (comments.isNotEmpty) 'com': comments,
+        if (episodeSeconds != 0) 'esec': episodeSeconds,
+        if (startSeason != null) 'ss': startSeason,
+        if (startSeasonYear != null) 'ssy': startSeasonYear,
+        if (ageRating != null) 'ar': ageRating,
+        if (source != null) 'src': source,
+        if (studios.isNotEmpty) 'stu': studios,
+        if (authors.isNotEmpty) 'aut': authors,
+      };
+
+  static List<String> _strList(Object? raw) =>
+      raw is List ? <String>[for (final e in raw) if (e is String) e] : const <String>[];
+
+  factory ListEntryView.fromJson(Map<String, dynamic> json) {
+    final rsName = json['rs'] as String?;
+    final stName = json['st'] as String?;
+    final natMs = (json['nat'] as num?)?.toInt();
+    final uatMs = (json['uat'] as num?)?.toInt();
+    return ListEntryView(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      malId: (json['malId'] as num?)?.toInt(),
+      category: (json['cat'] as String?) ?? 'anime',
+      title: (json['t'] as String?) ?? '',
+      otherTitles: _strList(json['ot']),
+      imageUrl: json['img'] as String?,
+      largeImageUrl: json['limg'] as String?,
+      mediaType: json['mt'] as String?,
+      releaseState: rsName == null
+          ? ReleaseState.unknown
+          : ReleaseState.values.where((v) => v.name == rsName).firstOrNull ??
+              ReleaseState.unknown,
+      meanScore: (json['ms'] as num?)?.toDouble(),
+      members: (json['mem'] as num?)?.toInt(),
+      scoringUsers: (json['su'] as num?)?.toInt(),
+      popularity: (json['pop'] as num?)?.toInt(),
+      total: (json['tot'] as num?)?.toInt() ?? 0,
+      totalVolumes: (json['tvol'] as num?)?.toInt() ?? 0,
+      genres: _strList(json['gen']),
+      releaseStart: json['rstart'] as String?,
+      releaseEnd: json['rend'] as String?,
+      broadcast: BroadcastSlot.fromJson(json['bc']),
+      nextEpisode: (json['nep'] as num?)?.toInt(),
+      nextAiringAt:
+          natMs != null ? DateTime.fromMillisecondsSinceEpoch(natMs, isUtc: true) : null,
+      status: stName == null
+          ? null
+          : ListEntryStatus.values.where((v) => v.name == stName).firstOrNull,
+      score: (json['sc'] as num?)?.toInt() ?? 0,
+      progress: (json['pr'] as num?)?.toInt() ?? 0,
+      progressVolumes: (json['pvol'] as num?)?.toInt() ?? 0,
+      repeating: json['rep'] == true,
+      priority: (json['pri'] as num?)?.toInt() ?? 0,
+      updatedAt:
+          uatMs != null ? DateTime.fromMillisecondsSinceEpoch(uatMs, isUtc: true) : null,
+      listStartDate: json['lsd'] as String?,
+      listFinishDate: json['lfd'] as String?,
+      tags: _strList(json['tags']),
+      timesRewatched: (json['trw'] as num?)?.toInt() ?? 0,
+      repeatValue: (json['rv'] as num?)?.toInt() ?? 0,
+      comments: (json['com'] as String?) ?? '',
+      episodeSeconds: (json['esec'] as num?)?.toInt() ?? 0,
+      startSeason: json['ss'] as String?,
+      startSeasonYear: (json['ssy'] as num?)?.toInt(),
+      ageRating: json['ar'] as String?,
+      source: json['src'] as String?,
+      studios: _strList(json['stu']),
+      authors: _strList(json['aut']),
+    );
+  }
+
   @override
   bool operator ==(Object other) =>
       other is ListEntryView &&
