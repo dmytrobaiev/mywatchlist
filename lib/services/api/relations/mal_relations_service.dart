@@ -198,6 +198,10 @@ class MalRelationsService {
   final Set<_CachedMalGraph> _lruGraphs = {};
   final Map<String, _CachedMalGraph> _neighborCache = {};
   final Map<String, Map<String, dynamic>> _rawItemCache = {};
+
+  /// The MAL answer for one title this service already read (the relation graph reuses it).
+  Map<String, dynamic>? cachedRawItem(int id, String category) =>
+      _rawItemCache['${_normalizeCategory(category)}:$id'];
   final Map<String, Future<_CachedMalGraph?>> _inFlight = {};
   final Map<String, Future<_CachedMalGraph?>> _neighborInFlight = {};
   final Map<String, Set<ValueChanged<int>>> _progressListeners = {};
