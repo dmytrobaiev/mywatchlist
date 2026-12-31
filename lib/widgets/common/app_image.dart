@@ -264,12 +264,10 @@ class AppImage extends StatelessWidget {
       return Image(image: assetImage, fit: fit, alignment: alignment);
     }
     if (person) {
+      // The kaomoji has a white background: the whole slot is white.
       return ColoredBox(
-        color: placeholderColor ?? Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Image.asset(noPictureAsset, fit: BoxFit.contain, cacheWidth: 256),
-        ),
+        color: Colors.white,
+        child: Image.asset(noPictureAsset, fit: BoxFit.contain, cacheWidth: 256),
       );
     }
     return _buildPlaceholder(context);

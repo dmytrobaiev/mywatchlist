@@ -133,17 +133,14 @@ class PersonPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    // The kaomoji has a white background: the whole shape is white.
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
+        color: Colors.white,
         shape: radius == null ? BoxShape.circle : BoxShape.rectangle,
         borderRadius: radius,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: Image.asset(AppImage.noPictureAsset, fit: BoxFit.contain, cacheWidth: 256),
-      ),
+      child: Image.asset(AppImage.noPictureAsset, fit: BoxFit.contain, cacheWidth: 256),
     );
   }
 }
