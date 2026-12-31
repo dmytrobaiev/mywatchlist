@@ -483,7 +483,18 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       _tabController.animateTo(index);
     }
     try {
-      await _scroll.scrollToIndex(index, preferPosition: AutoScrollPosition.begin);
+      // A section already laid out (on screen or close) is reached with one direct move;
+      // scroll_to_index would jump away and come back.
+      final known = _sectionOffset(index);
+      if (known != null && _scroll.hasClients) {
+        final position = _scroll.position;
+        final target = (position.pixels + known).clamp(position.minScrollExtent, position.maxScrollExtent);
+        if ((target - position.pixels).abs() >= 2) {
+          await _scroll.animateTo(target, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
+        }
+      } else {
+        await _scroll.scrollToIndex(index, preferPosition: AutoScrollPosition.begin);
+      }
       // Sections above can still grow while their data and pictures arrive and
       // push the target down: align again (a few times at most) until it sits
       // right under the pinned bar.
