@@ -31,3 +31,16 @@ cat > $RES/mipmap-anydpi-v26/ic_launcher.xml <<'XML'
 </adaptive-icon>
 XML
 cp $RES/mipmap-anydpi-v26/ic_launcher.xml $RES/mipmap-anydpi-v26/ic_launcher_round.xml
+
+# Round logo of the pre-Android 12 launch screen (drawable/launch_background.xml): the
+# whole logo cut to a circle, like the Android 12+ splash and the in-app loader.
+mkdir -p $RES/drawable-nodpi
+python3 -I - "$RES/drawable-nodpi/splash_logo.png" <<'PY'
+import sys
+from PIL import Image, ImageDraw
+logo = Image.open('assets/images/mwl-black-bg.png').convert('RGBA').resize((480, 480), Image.LANCZOS)
+big = Image.new('L', (1920, 1920), 0)
+ImageDraw.Draw(big).ellipse((0, 0, 1919, 1919), fill=255)
+logo.putalpha(big.resize((480, 480), Image.LANCZOS))
+logo.save(sys.argv[1], optimize=True)
+PY

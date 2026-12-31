@@ -23,7 +23,7 @@ void main() {
       expect(
           xml,
           contains(
-              '<item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>'));
+              '<item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>'));
     });
   }
 
@@ -36,10 +36,10 @@ void main() {
     });
   }
 
-  test('launch_background is navy with a centred logo', () {
+  test('launch_background is navy with the whole round logo centred', () {
     final xml = _read('drawable/launch_background.xml');
     expect(xml, contains('@color/splash_background'));
-    expect(xml, contains('@mipmap/ic_launcher_foreground'));
+    expect(xml, contains('@drawable/splash_logo'));
     expect(xml, contains('android:gravity="center"'));
     expect(xml, isNot(contains('android:color/white')));
   });
@@ -47,6 +47,7 @@ void main() {
   test('referenced mipmap exists and no drawable-v21 override remains', () {
     expect(File('$_res/mipmap-xxxhdpi/ic_launcher_foreground.png').existsSync(),
         isTrue);
+    expect(File('$_res/drawable-nodpi/splash_logo.png').existsSync(), isTrue);
     expect(File('$_res/drawable-v21/launch_background.xml').existsSync(),
         isFalse);
   });
