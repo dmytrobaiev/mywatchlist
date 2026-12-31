@@ -11,9 +11,15 @@ import 'package:mywatchlist/data/db/legacy_prefs_migrator.dart';
 import 'package:mywatchlist/data/repositories/app_storage_repository.dart';
 import 'package:mywatchlist/data/repositories/draft_repository.dart';
 import 'package:mywatchlist/data/repositories/entry_write_queue_repository.dart';
+import 'package:mywatchlist/data/repositories/explore_seasonal_repository.dart';
+import 'package:mywatchlist/data/repositories/home_feed_repository.dart';
+import 'package:mywatchlist/data/repositories/media_detail_repository.dart';
+import 'package:mywatchlist/data/repositories/user_list_repository.dart';
+import 'package:mywatchlist/data/repositories/user_profile_swr_repository.dart';
 import 'package:mywatchlist/data/repositories/work_identity_repository.dart';
 import 'package:mywatchlist/data/services/connectivity_monitor.dart';
 import 'package:mywatchlist/data/services/rate_limit_registry.dart';
+import 'package:mywatchlist/domain/use_cases/merge_media_detail.dart';
 import 'package:mywatchlist/domain/use_cases/plan_entry_write.dart';
 import 'package:mywatchlist/domain/use_cases/record_list_edit.dart';
 import 'package:mywatchlist/services/cache/navigation_memory.dart';
@@ -106,6 +112,7 @@ void main() async {
   DraftRepository? draftRepository;
   RecordListEdit? recordListEdit;
   const planEntryWrite = PlanEntryWrite();
+  const mergeMediaDetail = MergeMediaDetail();
 
   if (!kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS)) {
     try {
@@ -236,6 +243,29 @@ void main() async {
           RepositoryProvider<ConnectivityMonitor>.value(value: ConnectivityMonitor.instance),
           RepositoryProvider<QueryCache>.value(value: QueryCache.instance),
           RepositoryProvider<PlanEntryWrite>.value(value: planEntryWrite),
+          RepositoryProvider<MergeMediaDetail>.value(value: mergeMediaDetail),
+          RepositoryProvider<HomeFeedRepository>(
+            create: (_) => HomeFeedRepository(cache: QueryCache.instance),
+          ),
+          RepositoryProvider<UserListRepository>(
+            create: (_) => UserListRepository(
+              cache: QueryCache.instance,
+              writeQueue: writeQueueRepository,
+            ),
+          ),
+          RepositoryProvider<MediaDetailRepository>(
+            create: (_) => MediaDetailRepository(
+              cache: QueryCache.instance,
+              identity: identityRepository,
+              merger: mergeMediaDetail,
+            ),
+          ),
+          RepositoryProvider<ExploreSeasonalRepository>(
+            create: (_) => ExploreSeasonalRepository(cache: QueryCache.instance),
+          ),
+          RepositoryProvider<UserProfileSwrRepository>(
+            create: (_) => UserProfileSwrRepository(cache: QueryCache.instance),
+          ),
           if (appDatabase != null)
             RepositoryProvider<AppDatabase>.value(value: appDatabase),
           if (identityRepository != null)
