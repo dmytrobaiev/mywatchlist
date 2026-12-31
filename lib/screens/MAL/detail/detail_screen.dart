@@ -495,15 +495,14 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       } else {
         await _scroll.scrollToIndex(index, preferPosition: AutoScrollPosition.begin);
       }
-      // Sections above can still grow while their data and pictures arrive and
-      // push the target down: align again (a few times at most) until it sits
-      // right under the pinned bar.
-      // scroll_to_index stops close to the target, not on it: measure where the
-      // section really is and move by the difference.
-      for (var attempt = 0; attempt < 4; attempt++) {
+      // Then align on what is really on screen: sections above can still grow, scroll_to_index
+      // stops close to the target, and near the end the list only knows an estimate of its
+      // length (the target is clamped short until the last sections are built). Only an
+      // on-screen measure is trusted: a stale one sent the page to the bottom.
+      for (var attempt = 0; attempt < 10; attempt++) {
         await WidgetsBinding.instance.endOfFrame;
         if (!mounted || gen != _tabScrollGen || !_scroll.hasClients) break;
-        final delta = _sectionOffset(index);
+        final delta = _visibleSectionOffset(index);
         if (delta == null) {
           await _scroll.scrollToIndex(
             index,
@@ -512,9 +511,14 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
           );
           continue;
         }
+        if (delta.abs() < 2) break;
         final position = _scroll.position;
         final target = (position.pixels + delta).clamp(position.minScrollExtent, position.maxScrollExtent);
-        if ((target - position.pixels).abs() < 2) break;
+        if ((target - position.pixels).abs() < 2) {
+          // Clamped: the real end of the page, or an estimate that grows next frame.
+          if (attempt >= 3) break;
+          continue;
+        }
         await _scroll.animateTo(target, duration: const Duration(milliseconds: 150), curve: Curves.easeOut);
       }
     } finally {
@@ -568,7 +572,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
           _programmaticTabScroll) {
         return;
       }
-      final delta = _sectionOffset(index);
+      final delta = _visibleSectionOffset(index);
       if (delta == null || delta.abs() < 2) return;
       final position = _scroll.position;
       final target = (position.pixels + delta).clamp(position.minScrollExtent, position.maxScrollExtent);
@@ -579,8 +583,9 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     return true;
   }
 
-  /// [_sectionOffset] of a section that is on screen right now (some of it between the
-  /// pinned bar and the bottom of the screen), else null.
+  /// How far the section of tab [index] starts below the pinned bar (negative: above it)
+  /// when it is on screen right now (some of it between the pinned bar and the bottom of
+  /// the screen), else null: positions of sections off screen can be stale.
   double? _visibleSectionOffset(int index) {
     if (index >= _tabTypes.length) return null;
     final box = _sectionKeys[_tabTypes[index]]?.currentContext?.findRenderObject() as RenderBox?;
@@ -592,15 +597,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     return onScreen ? top - _pinnedExtent : null;
   }
 
-  /// How far the section of tab [index] starts below the pinned bar (negative:
-  /// above it), or null while it is not laid out.
-  double? _sectionOffset(int index) {
-    if (index >= _tabTypes.length) return null;
-    final box = _sectionKeys[_tabTypes[index]]?.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.attached || !box.hasSize) return null;
-    final offset = box.localToGlobal(Offset.zero).dy - _pinnedExtent;
-    return offset.isFinite ? offset : null;
-  }
+
 
   /// The page grew or shrank (a section got its data, pictures were laid
   /// out): the selected tab follows the section on screen again.
