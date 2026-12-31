@@ -1,0 +1,21 @@
+{
+  "@@locale": "ar_EG",
+  "Dls_Save_To": "الحفظ في",
+  "Dls_Save_To_Desc": "مكان حفظ الصور",
+  "Dls_Location_Pictures": "المعرض (الصور)",
+  "Dls_Location_Downloads": "التنزيلات",
+  "Dls_Folder": "اسم المجلد",
+  "Dls_Folder_Path": "يُحفظ في {path}",
+  "Dls_Folder_Invalid": "استخدم حروفًا أو أرقامًا أو مسافات أو - أو _",
+  "Fcv_Forums_Home": "إخفاء المنتديات في الصفحة الرئيسية",
+  "Fcv_Forums_Detail": "إخفاء المنتديات في صفحات الأنمي والمانجا",
+  "Fcv_Forums_Search": "إخفاء المنتديات في البحث",
+  "Fcv_Clubs_Home": "إخفاء النوادي في الصفحة الرئيسية",
+  "Fcv_Clubs_Detail": "إخفاء النوادي في صفحات الأنمي والمانجا",
+  "Fcv_Clubs_Search": "إخفاء النوادي في البحث",
+  "Fcv_Clubs_Profiles": "إخفاء النوادي في الملفات الشخصية",
+  "Fch_Biography": "السيرة الذاتية",
+  "Asq_Changed_On_Tracker": "تغيّر على المتتبع منذ هذا التعديل: اضغط إعادة المحاولة لإرساله على أي حال",
+  "Prof_Banner_Change": "تغيير الغلاف",
+  "Prof_Banner_Remove": "إزالة الغلاف"
+}

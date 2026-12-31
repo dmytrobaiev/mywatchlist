@@ -1,0 +1,5 @@
+{
+  "@@locale": "ko_KR",
+  "App_Restart_Required_Title": "다시 시작 필요",
+  "App_Restart_Required_Body": "변경 사항을 적용하려면 앱을 닫았다가 다시 여세요."
+}

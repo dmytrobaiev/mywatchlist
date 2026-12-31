@@ -1,0 +1,5 @@
+{
+  "@@locale": "ja",
+  "App_Restart_Required_Title": "再起動が必要です",
+  "App_Restart_Required_Body": "変更を適用するには、アプリを閉じてもう一度開いてください。"
+}

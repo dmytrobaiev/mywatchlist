@@ -1,0 +1,12 @@
+{
+  "@@locale": "tr_TR",
+  "Prefs_Display_Default_Desc": "Başka birini seçene kadar liste sayfalarının düzeni",
+  "Prefs_Hide_Forums": "Forumları gizle",
+  "Prefs_Hide_Forums_Desc": "Forumları uygulamanın her yerinde gizle: ayrıntı sayfaları, arama, ana sayfa ve gezinme dahil.",
+  "Prefs_Hide_Clubs": "Kulüpleri gizle",
+  "Prefs_Hide_Clubs_Desc": "Kulüpleri uygulamanın her yerinde gizle: ayrıntı sayfaları, profiller, arama ve ana sayfa dahil.",
+  "Prefs_Quick_Add_Action": "Listeye ekle eylemi",
+  "Prefs_Quick_Add_Action_Desc": "Düğmenin ne yapacağını seç",
+  "Prefs_Quick_Add_Direct": "Listeye ekle",
+  "Prefs_Quick_Add_Sheet": "Düzenleme sayfasını aç"
+}

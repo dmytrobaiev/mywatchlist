@@ -1,0 +1,14 @@
+{
+  "@@locale": "ar_EG",
+  "Bulk_Select_All": "تحديد الكل",
+  "Bulk_Deselect_All": "إلغاء تحديد الكل",
+  "Bulk_Edit": "تعديل",
+  "Bulk_Titles_Count": "{count, plural, =1{عنوان واحد} other{{count} عناوين}}",
+  "Bulk_And_More": "و{count} أخرى",
+  "Bulk_Unchanged": "دون تغيير",
+  "Bulk_Date_No_Change": "دون تغيير",
+  "Bulk_Date_Pick": "اختر تاريخًا…",
+  "Bulk_Date_Clear": "مسح التاريخ",
+  "Bulk_Date_Overwrite_Warning": "{count, plural, =1{سيُستبدل التاريخ الحالي لعنوان واحد.} other{ستُستبدل التواريخ الحالية لـ {count} عناوين.}}",
+  "Bulk_Date_Clear_Warning": "{count, plural, =1{سيُمسح التاريخ الحالي لعنوان واحد.} other{ستُمسح التواريخ الحالية لـ {count} عناوين.}}"
+}

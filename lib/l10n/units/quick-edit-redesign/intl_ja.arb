@@ -1,0 +1,19 @@
+{
+  "@@locale": "ja",
+  "Qer_Tap_Or_Drag": "タップまたはドラッグ",
+  "Qer_Started": "開始",
+  "Qer_Finished": "終了",
+  "Qer_Rewatches": "再視聴",
+  "Qer_Rereads": "再読",
+  "Qer_Add_Note": "メモを追加",
+  "Qer_Add_Note_Subtitle": "感想や、どこまで進んだか",
+  "Qer_Note": "メモ",
+  "Qer_Tap_To_Edit": "タップして編集",
+  "Qer_Add_Private_Note": "非公開メモを追加",
+  "Qer_Add_Tag_Hint": "タグを追加",
+  "Qer_Tags_Count": "{count}/{max}",
+  "Qer_Rewatch_Times": "{count}×",
+  "Qer_Finish_Rewatch": "再視聴を完了 (+1)",
+  "Qer_Finish_Reread": "再読を完了 (+1)",
+  "Qer_Tap_Again_To_Remove": "もう一度タップして削除"
+}

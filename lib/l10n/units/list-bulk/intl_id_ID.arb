@@ -1,0 +1,14 @@
+{
+  "@@locale": "id_ID",
+  "Bulk_Select_All": "Pilih semua",
+  "Bulk_Deselect_All": "Batalkan semua pilihan",
+  "Bulk_Edit": "Edit",
+  "Bulk_Titles_Count": "{count, plural, =1{1 judul} other{{count} judul}}",
+  "Bulk_And_More": "dan {count} lainnya",
+  "Bulk_Unchanged": "Tidak berubah",
+  "Bulk_Date_No_Change": "Tidak berubah",
+  "Bulk_Date_Pick": "Pilih tanggal…",
+  "Bulk_Date_Clear": "Hapus tanggal",
+  "Bulk_Date_Overwrite_Warning": "{count, plural, =1{Tanggal yang ada pada 1 judul akan ditimpa.} other{Tanggal yang ada pada {count} judul akan ditimpa.}}",
+  "Bulk_Date_Clear_Warning": "{count, plural, =1{Tanggal yang ada pada 1 judul akan dihapus.} other{Tanggal yang ada pada {count} judul akan dihapus.}}"
+}

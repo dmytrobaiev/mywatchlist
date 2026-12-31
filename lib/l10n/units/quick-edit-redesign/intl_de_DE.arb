@@ -1,0 +1,19 @@
+{
+  "@@locale": "de_DE",
+  "Qer_Tap_Or_Drag": "Tippen oder ziehen",
+  "Qer_Started": "Begonnen",
+  "Qer_Finished": "Beendet",
+  "Qer_Rewatches": "Wiederholungen",
+  "Qer_Rereads": "Erneut gelesen",
+  "Qer_Add_Note": "Notiz hinzufügen",
+  "Qer_Add_Note_Subtitle": "Was du dachtest, wo du aufgehört hast",
+  "Qer_Note": "Notiz",
+  "Qer_Tap_To_Edit": "Zum Bearbeiten tippen",
+  "Qer_Add_Private_Note": "Private Notiz hinzufügen",
+  "Qer_Add_Tag_Hint": "Tag hinzufügen",
+  "Qer_Tags_Count": "{count}/{max}",
+  "Qer_Rewatch_Times": "{count}×",
+  "Qer_Finish_Rewatch": "Wiederholung beenden (+1)",
+  "Qer_Finish_Reread": "Erneutes Lesen beenden (+1)",
+  "Qer_Tap_Again_To_Remove": "Zum Entfernen erneut tippen"
+}

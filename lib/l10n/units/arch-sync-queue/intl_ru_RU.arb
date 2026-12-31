@@ -1,0 +1,22 @@
+{
+  "@@locale": "ru_RU",
+  "Asq_Title": "Очередь синхронизации",
+  "Asq_Empty": "Нет ожидающих изменений",
+  "Asq_All_Synced": "Все изменения списка синхронизированы.",
+  "Asq_Summary": "{pending} ожидают · {paused} на паузе · {failed} с ошибкой",
+  "Asq_Pill_Pending": "Синхронизация: {count}",
+  "Asq_Pill_Issues": "Проблемы синхронизации: {count}",
+  "Asq_Retry_All": "Повторить все",
+  "Asq_Retry": "Повторить",
+  "Asq_Discard": "Отменить",
+  "Asq_Sign_In": "Войти",
+  "Asq_Action_Delete": "Удалить из списка",
+  "Asq_State_Pending": "В очереди",
+  "Asq_State_Auth_Paused": "Нужно войти",
+  "Asq_State_Rate_Paused": "Лимит запросов",
+  "Asq_State_Failed": "Ошибка",
+  "Asq_Mirror_Title": "Автоматически дублировать изменения",
+  "Asq_Mirror_Desc": "Автоматически дублировать изменения, сделанные в {source}, в выбранные подключённые трекеры.",
+  "Asq_Mirror_Target": "Дублировать в {target}",
+  "Asq_Open_Queue": "Открыть очередь синхронизации"
+}

@@ -1,0 +1,19 @@
+{
+  "@@locale": "es_ES",
+  "Qer_Tap_Or_Drag": "Toca o arrastra",
+  "Qer_Started": "Empezado",
+  "Qer_Finished": "Terminado",
+  "Qer_Rewatches": "Revisionados",
+  "Qer_Rereads": "Relecturas",
+  "Qer_Add_Note": "Añadir una nota",
+  "Qer_Add_Note_Subtitle": "Lo que pensaste, dónde lo dejaste",
+  "Qer_Note": "Nota",
+  "Qer_Tap_To_Edit": "Toca para editar",
+  "Qer_Add_Private_Note": "Añadir una nota privada",
+  "Qer_Add_Tag_Hint": "Añadir una etiqueta",
+  "Qer_Tags_Count": "{count}/{max}",
+  "Qer_Rewatch_Times": "{count}×",
+  "Qer_Finish_Rewatch": "Terminar el revisionado (+1)",
+  "Qer_Finish_Reread": "Terminar la relectura (+1)",
+  "Qer_Tap_Again_To_Remove": "Toca otra vez para quitar"
+}

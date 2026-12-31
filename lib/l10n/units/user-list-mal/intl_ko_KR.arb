@@ -1,0 +1,21 @@
+{
+  "@@locale": "ko_KR",
+  "UserList_In_Days_Hours": "{days}일 {hours}시간 후",
+  "UserList_In_Hours_Minutes": "{hours}시간 {minutes}분 후",
+  "UserList_In_Minutes": "{minutes}분 후",
+  "UserList_Sort_Updated": "업데이트",
+  "UserList_Sort_My_Score": "내 점수",
+  "UserList_Sort_Episodes_Seen": "진행",
+  "UserList_Sort_Chapters_Read": "진행",
+  "UserList_Sort_Unseen": "안 본 것",
+  "UserList_Sort_Next_Airing": "다음 방영",
+  "UserList_Sort_Mean": "평균 점수",
+  "UserList_Sort_Scorers": "평가자 수",
+  "UserList_Sort_Total_Episodes": "에피소드",
+  "UserList_Sort_Total_Chapters": "챕터",
+  "UserList_Sort_Aired_From": "공개일",
+  "UserList_Sort_Aired_To": "종료일",
+  "UserList_Sort_Published_From": "연재 시작일",
+  "UserList_Sort_Published_To": "종료일",
+  "UserList_Sort_My_Start": "시작일"
+}

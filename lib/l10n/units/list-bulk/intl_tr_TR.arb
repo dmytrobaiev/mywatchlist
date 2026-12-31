@@ -1,0 +1,14 @@
+{
+  "@@locale": "tr_TR",
+  "Bulk_Select_All": "Tümünü seç",
+  "Bulk_Deselect_All": "Seçimi kaldır",
+  "Bulk_Edit": "Düzenle",
+  "Bulk_Titles_Count": "{count, plural, =1{1 başlık} other{{count} başlık}}",
+  "Bulk_And_More": "ve {count} tane daha",
+  "Bulk_Unchanged": "Değişmedi",
+  "Bulk_Date_No_Change": "Değişiklik yok",
+  "Bulk_Date_Pick": "Tarih seç…",
+  "Bulk_Date_Clear": "Tarihi temizle",
+  "Bulk_Date_Overwrite_Warning": "{count, plural, =1{1 başlığın mevcut tarihinin üzerine yazılacak.} other{{count} başlığın mevcut tarihlerinin üzerine yazılacak.}}",
+  "Bulk_Date_Clear_Warning": "{count, plural, =1{1 başlığın mevcut tarihi temizlenecek.} other{{count} başlığın mevcut tarihleri temizlenecek.}}"
+}

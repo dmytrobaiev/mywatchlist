@@ -1,0 +1,22 @@
+{
+  "@@locale": "ja",
+  "Asq_Title": "同期キュー",
+  "Asq_Empty": "保留中の変更はありません",
+  "Asq_All_Synced": "リストの変更はすべて同期済みです。",
+  "Asq_Summary": "保留 {pending} · 一時停止 {paused} · 失敗 {failed}",
+  "Asq_Pill_Pending": "{count} 件同期中",
+  "Asq_Pill_Issues": "同期の問題 {count} 件",
+  "Asq_Retry_All": "すべて再試行",
+  "Asq_Retry": "再試行",
+  "Asq_Discard": "破棄",
+  "Asq_Sign_In": "ログイン",
+  "Asq_Action_Delete": "リストから削除",
+  "Asq_State_Pending": "待機中",
+  "Asq_State_Auth_Paused": "ログインが必要",
+  "Asq_State_Rate_Paused": "リクエスト制限中",
+  "Asq_State_Failed": "失敗",
+  "Asq_Mirror_Title": "変更を自動で反映",
+  "Asq_Mirror_Desc": "{source}での変更を、選択した接続済みトラッカーに自動で反映します。",
+  "Asq_Mirror_Target": "{target}に反映",
+  "Asq_Open_Queue": "同期キューを開く"
+}

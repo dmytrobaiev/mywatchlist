@@ -1,0 +1,12 @@
+{
+  "@@locale": "es_ES",
+  "Prefs_Display_Default_Desc": "Diseño de las páginas de lista hasta que elijas otro",
+  "Prefs_Hide_Forums": "Ocultar los foros",
+  "Prefs_Hide_Forums_Desc": "Oculta los foros en toda la app, incluidas las páginas de detalle, la búsqueda, el inicio y la navegación.",
+  "Prefs_Hide_Clubs": "Ocultar los clubes",
+  "Prefs_Hide_Clubs_Desc": "Oculta los clubes en toda la app, incluidas las páginas de detalle, los perfiles, la búsqueda y el inicio.",
+  "Prefs_Quick_Add_Action": "Acción de Añadir a la lista",
+  "Prefs_Quick_Add_Action_Desc": "Elige lo que hace el botón",
+  "Prefs_Quick_Add_Direct": "Añadir a la lista",
+  "Prefs_Quick_Add_Sheet": "Abrir la hoja de edición"
+}

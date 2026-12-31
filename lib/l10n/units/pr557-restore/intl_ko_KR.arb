@@ -1,0 +1,21 @@
+{
+  "@@locale": "ko_KR",
+  "Dls_Save_To": "저장 위치",
+  "Dls_Save_To_Desc": "저장한 이미지가 가는 곳",
+  "Dls_Location_Pictures": "갤러리 (Pictures)",
+  "Dls_Location_Downloads": "다운로드",
+  "Dls_Folder": "폴더 이름",
+  "Dls_Folder_Path": "{path}에 저장",
+  "Dls_Folder_Invalid": "문자, 숫자, 공백, - 또는 _를 사용하세요",
+  "Fcv_Forums_Home": "홈에서 포럼 숨기기",
+  "Fcv_Forums_Detail": "애니메이션·만화 페이지에서 포럼 숨기기",
+  "Fcv_Forums_Search": "검색에서 포럼 숨기기",
+  "Fcv_Clubs_Home": "홈에서 클럽 숨기기",
+  "Fcv_Clubs_Detail": "애니메이션·만화 페이지에서 클럽 숨기기",
+  "Fcv_Clubs_Search": "검색에서 클럽 숨기기",
+  "Fcv_Clubs_Profiles": "프로필에서 클럽 숨기기",
+  "Fch_Biography": "약력",
+  "Asq_Changed_On_Tracker": "이 편집 이후 트래커에서 변경됨: 그래도 보내려면 다시 시도를 누르세요",
+  "Prof_Banner_Change": "배너 변경",
+  "Prof_Banner_Remove": "배너 삭제"
+}
