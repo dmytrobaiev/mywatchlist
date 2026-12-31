@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/screens/settings/settings_search_screen.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType, showToast;
 import 'package:mywatchlist/services/frames/avatar_frames.dart';
 import 'package:mywatchlist/user/user_manager.dart';
@@ -56,7 +57,18 @@ class SettingsPage extends StatelessWidget {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          SettingsSliverHeader(title: S.current.Settings),
+          SettingsSliverHeader(
+            title: S.current.Settings,
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.search_rounded),
+                tooltip: S.current.Search,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const SettingsSearchScreen()),
+                ),
+              ),
+            ],
+          ),
           for (final (title, sections) in _groups) ...[
             SliverToBoxAdapter(child: _SectionHeader(title())),
             SliverToBoxAdapter(
