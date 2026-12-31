@@ -119,7 +119,7 @@ void main() {
       expect(detailTabLabel(TabType.Forums), S.current.Forums);
     });
 
-    test('Forums section label and clubs subheader follow hideForums preference',
+    test('Forums section label and clubs subheader follow the anime-page forums preference',
         () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       SharedPreferences.setMockInitialValues({});
@@ -136,7 +136,7 @@ void main() {
       expect(withForums.title, S.current.Forums);
       expect(withForums.onViewAll, isNotNull);
 
-      bloc.add(ContentPreferencesChanged((p) => p.copyWith(hideForums: true)));
+      bloc.add(ContentPreferencesChanged((p) => p.copyWith(hideForumsOnDetail: true)));
       await bloc.stream.first;
 
       expect(detailTabLabel(TabType.Forums), S.current.Clubs);

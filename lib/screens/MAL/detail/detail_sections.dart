@@ -89,7 +89,7 @@ String detailTabLabel(TabType type) {
     TabType.Interest_Stacks => s.Dh_Tab_Interest_Stacks,
     TabType.Characters => s.Dh_Tab_Characters,
     TabType.Staff => s.Dh_Tab_Staff,
-    TabType.Forums => Preferences.content.hideForums ? s.Clubs : s.Forums,
+    TabType.Forums => Preferences.content.hideForumsOnDetail ? s.Clubs : s.Forums,
     TabType.Pictures => s.Dh_Tab_Pictures,
     TabType.Related_Anime => s.Dh_Tab_Related_Anime,
     TabType.News => s.Dh_Tab_News,
@@ -129,7 +129,7 @@ abstract final class DetailSections {
   /// The user's visible section order for this category (contract pref).
   static List<TabType> order(DetailData data, [ContentPreferences? prefs]) {
     final effective = prefs ?? Preferences.content;
-    final hideForumTab = effective.hideForums && effective.hideClubs;
+    final hideForumTab = effective.hideForumsOnDetail && effective.hideClubsOnDetail;
     return [
       for (final tab in effective.visibleTabs(manga: data.isManga))
         if (!(hideForumTab && tab == TabType.Forums)) tab,
@@ -138,7 +138,8 @@ abstract final class DetailSections {
 
   /// Sections to show, in order. [order] defaults to the saved preference.
   static List<DetailSection> build(DetailData data, {List<TabType>? order}) {
-    final hideForumTab = Preferences.content.hideForums && Preferences.content.hideClubs;
+    final hideForumTab =
+        Preferences.content.hideForumsOnDetail && Preferences.content.hideClubsOnDetail;
     final result = <DetailSection>[];
     for (final type in order ?? DetailSections.order(data)) {
       if (hideForumTab && type == TabType.Forums) continue;

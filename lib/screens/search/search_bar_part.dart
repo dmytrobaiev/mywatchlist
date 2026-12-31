@@ -206,8 +206,8 @@ extension _SearchBar on _GeneralSearchScreenState {
 
   Widget _buildCategoryPills(ThemeData theme) {
     final scheme = theme.colorScheme;
-    final hideForums = Preferences.content.hideForums;
-    final hideClubs = Preferences.content.hideClubs;
+    final hideForums = Preferences.content.hideForumsInSearch;
+    final hideClubs = Preferences.content.hideClubsInSearch;
     final categories = SearchCategory.values
         .where(
           (cat) =>

@@ -60,11 +60,19 @@ class ContentPreferences extends Equatable {
   /// Hide the user's score everywhere it is shown.
   final bool hideScore;
 
-  /// Hide forums everywhere in the app.
+  /// Hide forums on the home page (chip, section, startup page).
   final bool hideForums;
 
-  /// Hide clubs everywhere in the app.
+  /// Hide clubs on the home page (chip).
   final bool hideClubs;
+
+  /// Where else forums and clubs are hidden: [hideForums] / [hideClubs] cover the home
+  /// page (chips, sections, startup page); these cover anime pages, search and profiles.
+  final bool hideForumsOnDetail;
+  final bool hideForumsInSearch;
+  final bool hideClubsOnDetail;
+  final bool hideClubsInSearch;
+  final bool hideClubsOnProfiles;
 
   /// The seasonal page applies the same filter to every season.
   final bool globalSeasonalFilter;
@@ -92,6 +100,11 @@ class ContentPreferences extends Equatable {
     this.hideScore = false,
     this.hideForums = false,
     this.hideClubs = false,
+    this.hideForumsOnDetail = false,
+    this.hideForumsInSearch = false,
+    this.hideClubsOnDetail = false,
+    this.hideClubsInSearch = false,
+    this.hideClubsOnProfiles = false,
     this.globalSeasonalFilter = false,
     this.timezone = TimezonePref.local,
     this.defaultAnimeAddStatus = 'watching',
@@ -154,6 +167,11 @@ class ContentPreferences extends Equatable {
     bool? hideScore,
     bool? hideForums,
     bool? hideClubs,
+    bool? hideForumsOnDetail,
+    bool? hideForumsInSearch,
+    bool? hideClubsOnDetail,
+    bool? hideClubsInSearch,
+    bool? hideClubsOnProfiles,
     bool? globalSeasonalFilter,
     TimezonePref? timezone,
     String? defaultAnimeAddStatus,
@@ -170,6 +188,11 @@ class ContentPreferences extends Equatable {
       hideScore: hideScore ?? this.hideScore,
       hideForums: hideForums ?? this.hideForums,
       hideClubs: hideClubs ?? this.hideClubs,
+      hideForumsOnDetail: hideForumsOnDetail ?? this.hideForumsOnDetail,
+      hideForumsInSearch: hideForumsInSearch ?? this.hideForumsInSearch,
+      hideClubsOnDetail: hideClubsOnDetail ?? this.hideClubsOnDetail,
+      hideClubsInSearch: hideClubsInSearch ?? this.hideClubsInSearch,
+      hideClubsOnProfiles: hideClubsOnProfiles ?? this.hideClubsOnProfiles,
       globalSeasonalFilter: globalSeasonalFilter ?? this.globalSeasonalFilter,
       timezone: timezone ?? this.timezone,
       defaultAnimeAddStatus: defaultAnimeAddStatus ?? this.defaultAnimeAddStatus,
@@ -192,6 +215,11 @@ class ContentPreferences extends Equatable {
         'hideScore': hideScore,
         'hideForums': hideForums,
         'hideClubs': hideClubs,
+        'hideForumsOnDetail': hideForumsOnDetail,
+        'hideForumsInSearch': hideForumsInSearch,
+        'hideClubsOnDetail': hideClubsOnDetail,
+        'hideClubsInSearch': hideClubsInSearch,
+        'hideClubsOnProfiles': hideClubsOnProfiles,
         'globalSeasonalFilter': globalSeasonalFilter,
         'timezone': timezone.name,
         'defaultAnimeAddStatus': defaultAnimeAddStatus,
@@ -222,6 +250,11 @@ class ContentPreferences extends Equatable {
       hideScore: readBool(json, 'hideScore', d.hideScore),
       hideForums: readBool(json, 'hideForums', d.hideForums),
       hideClubs: readBool(json, 'hideClubs', d.hideClubs),
+      hideForumsOnDetail: readBool(json, 'hideForumsOnDetail', d.hideForumsOnDetail),
+      hideForumsInSearch: readBool(json, 'hideForumsInSearch', d.hideForumsInSearch),
+      hideClubsOnDetail: readBool(json, 'hideClubsOnDetail', d.hideClubsOnDetail),
+      hideClubsInSearch: readBool(json, 'hideClubsInSearch', d.hideClubsInSearch),
+      hideClubsOnProfiles: readBool(json, 'hideClubsOnProfiles', d.hideClubsOnProfiles),
       globalSeasonalFilter: readBool(json, 'globalSeasonalFilter', d.globalSeasonalFilter),
       timezone: readEnum(json, 'timezone', TimezonePref.values, d.timezone),
       defaultAnimeAddStatus: readString(json, 'defaultAnimeAddStatus', d.defaultAnimeAddStatus),
@@ -281,6 +314,11 @@ class ContentPreferences extends Equatable {
         hideScore,
         hideForums,
         hideClubs,
+        hideForumsOnDetail,
+        hideForumsInSearch,
+        hideClubsOnDetail,
+        hideClubsInSearch,
+        hideClubsOnProfiles,
         globalSeasonalFilter,
         timezone,
         defaultAnimeAddStatus,

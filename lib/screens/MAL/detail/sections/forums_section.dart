@@ -15,8 +15,8 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 /// Latest forum topics, then the clubs of the title; the arrow opens the full topic list.
 DetailSection? forumsSection(DetailData data) {
   if (!data.hasContent) return null;
-  final hideForums = Preferences.content.hideForums;
-  final hideClubs = Preferences.content.hideClubs;
+  final hideForums = Preferences.content.hideForumsOnDetail;
+  final hideClubs = Preferences.content.hideClubsOnDetail;
   if (hideForums && hideClubs) return null;
   return DetailSection(
     TabType.Forums,

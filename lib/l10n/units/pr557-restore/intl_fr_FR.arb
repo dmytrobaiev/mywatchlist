@@ -6,5 +6,12 @@
   "Dls_Location_Downloads": "Téléchargements",
   "Dls_Folder": "Nom du dossier",
   "Dls_Folder_Path": "Enregistré dans {path}",
-  "Dls_Folder_Invalid": "Utilisez des lettres, des chiffres, des espaces, - ou _"
+  "Dls_Folder_Invalid": "Utilisez des lettres, des chiffres, des espaces, - ou _",
+  "Fcv_Forums_Home": "Masquer les forums sur l’accueil",
+  "Fcv_Forums_Detail": "Masquer les forums sur les fiches anime et manga",
+  "Fcv_Forums_Search": "Masquer les forums dans la recherche",
+  "Fcv_Clubs_Home": "Masquer les clubs sur l’accueil",
+  "Fcv_Clubs_Detail": "Masquer les clubs sur les fiches anime et manga",
+  "Fcv_Clubs_Search": "Masquer les clubs dans la recherche",
+  "Fcv_Clubs_Profiles": "Masquer les clubs sur les profils"
 }

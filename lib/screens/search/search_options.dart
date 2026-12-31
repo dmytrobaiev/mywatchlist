@@ -37,8 +37,8 @@ abstract final class SearchOptions {
   static List<SelectOption<String>> categories() => [
         for (final category in SearchCategory.values)
           if (category != SearchCategory.all &&
-              !(Preferences.content.hideForums && category == SearchCategory.forum) &&
-              !(Preferences.content.hideClubs && category == SearchCategory.club))
+              !(Preferences.content.hideForumsInSearch && category == SearchCategory.forum) &&
+              !(Preferences.content.hideClubsInSearch && category == SearchCategory.club))
             SelectOption(category, categoryLabel(category)),
       ];
 

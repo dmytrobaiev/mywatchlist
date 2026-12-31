@@ -277,11 +277,11 @@ class SearchService {
       case SearchCategory.person:
         await _people(page, query);
       case SearchCategory.forum:
-        if (!Preferences.content.hideForums) await _forum(page, query, filters);
+        if (!Preferences.content.hideForumsInSearch) await _forum(page, query, filters);
       case SearchCategory.user:
         await _users(page, query, filters);
       case SearchCategory.club:
-        if (!Preferences.content.hideClubs) await _clubs(page, query);
+        if (!Preferences.content.hideClubsInSearch) await _clubs(page, query);
       case SearchCategory.featured:
       case SearchCategory.news:
         await _articles(page, query, filters);
@@ -398,10 +398,10 @@ class SearchService {
       }
     }
     if (all != null) {
-      if (Preferences.content.hideForums) {
+      if (Preferences.content.hideForumsInSearch) {
         all.categories.remove(SearchCategory.forum);
       }
-      if (Preferences.content.hideClubs) {
+      if (Preferences.content.hideClubsInSearch) {
         all.categories.remove(SearchCategory.club);
       }
     }

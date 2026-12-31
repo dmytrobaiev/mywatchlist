@@ -48,7 +48,7 @@ enum UserProfileTab {
 
 /// The tabs shown on a profile ([isSelf] = the signed-in user's).
 List<UserProfileTab> profileTabsFor({required bool isSelf}) {
-  final hideClubs = Preferences.content.hideClubs;
+  final hideClubs = Preferences.content.hideClubsOnProfiles;
   return [
     for (final tab in UserProfileTab.values)
       if ((tab != UserProfileTab.list || !isSelf) &&

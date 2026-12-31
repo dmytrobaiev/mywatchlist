@@ -416,9 +416,9 @@ class _EpisodeSheetState extends State<_EpisodeSheet> {
 
   bool _hideForums(BuildContext context) {
     try {
-      return context.select((PreferencesBloc b) => b.state.content.hideForums);
+      return context.select((PreferencesBloc b) => b.state.content.hideForumsOnDetail);
     } on ProviderNotFoundException {
-      return Preferences.content.hideForums;
+      return Preferences.content.hideForumsOnDetail;
     }
   }
 

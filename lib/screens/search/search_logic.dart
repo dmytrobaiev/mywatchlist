@@ -205,8 +205,8 @@ extension _SearchLogic on _GeneralSearchScreenState {
     _allTabs = const [];
     final all = page.all;
     if (page.category == SearchCategory.all && all != null) {
-      final hideForums = Preferences.content.hideForums;
-      final hideClubs = Preferences.content.hideClubs;
+      final hideForums = Preferences.content.hideForumsInSearch;
+      final hideClubs = Preferences.content.hideClubsInSearch;
       final tabs = [
         for (final entry in all.categories.entries)
           if (entry.value.isNotEmpty &&
