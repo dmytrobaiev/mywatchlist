@@ -7,7 +7,7 @@ const _res = 'android/app/src/main/res';
 String _read(String path) => File('$_res/$path').readAsStringSync();
 
 void main() {
-  test('splash colour is the comet logo's deep blue', () {
+  test('splash colour is the deep blue of the comet logo', () {
     expect(_read('values/colors.xml'),
         contains('<color name="splash_background">#000234</color>'));
   });
