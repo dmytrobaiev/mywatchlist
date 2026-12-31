@@ -127,6 +127,7 @@ class ContentPreferences extends Equatable {
     DetailTabPreference(TabType.Characters),
     DetailTabPreference(TabType.Staff),
     DetailTabPreference(TabType.Forums),
+    DetailTabPreference(TabType.Clubs),
     DetailTabPreference(TabType.Pictures),
     DetailTabPreference(TabType.News),
     DetailTabPreference(TabType.Featured_Articles),
@@ -146,6 +147,7 @@ class ContentPreferences extends Equatable {
     DetailTabPreference(TabType.Pictures),
     DetailTabPreference(TabType.Related_Anime),
     DetailTabPreference(TabType.Forums),
+    DetailTabPreference(TabType.Clubs),
     DetailTabPreference(TabType.News),
     DetailTabPreference(TabType.Featured_Articles),
     DetailTabPreference(TabType.User_Updates),
@@ -277,6 +279,7 @@ class ContentPreferences extends Equatable {
     TabType.ScoreStats: [TabType.Stats],
     TabType.Episodes: [TabType.Related],
     TabType.Adaptations: [TabType.Episodes, TabType.Related],
+    TabType.Clubs: [TabType.Forums],
   };
 
   static List<DetailTabPreference> completeTabs(

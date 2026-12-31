@@ -1125,6 +1125,7 @@ enum TabType {
   ScoreStats,
   More_Info,
   Episodes,
+  Clubs,
 }
 
 Widget loadingGraph(BuildContext context) {

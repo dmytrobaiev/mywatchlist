@@ -12,37 +12,31 @@ import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_forum.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
-/// Latest forum topics, then the clubs of the title; the arrow opens the full topic list.
+/// Latest forum topics of the title; the arrow opens the full topic list. Hidden (and not
+/// requested) when forums are hidden on anime and manga pages.
 DetailSection? forumsSection(DetailData data) {
-  if (!data.hasContent) return null;
-  final hideForums = Preferences.content.hideForumsOnDetail;
-  final hideClubs = Preferences.content.hideClubsOnDetail;
-  if (hideForums && hideClubs) return null;
+  if (!data.hasContent || Preferences.content.hideForumsOnDetail) return null;
   return DetailSection(
     TabType.Forums,
-    hideForums
-        ? TitleClubsRow(
-            id: data.id,
-            category: data.category,
-            showHeader: false,
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ShowAnimeForum(animeId: data.id, category: data.category),
-              if (!hideClubs) TitleClubsRow(id: data.id, category: data.category),
-            ],
-          ),
-    onViewAll: hideForums
-        ? null
-        : (context) => gotoPage(
-              context: context,
-              newPage: ForumTopicsScreen(
-                animeId: data.isAnime ? data.id : null,
-                mangaId: data.isManga ? data.id : null,
-                title: S.current.Forums,
-              ),
-            ),
+    ShowAnimeForum(animeId: data.id, category: data.category),
+    onViewAll: (context) => gotoPage(
+      context: context,
+      newPage: ForumTopicsScreen(
+        animeId: data.isAnime ? data.id : null,
+        mangaId: data.isManga ? data.id : null,
+        title: S.current.Forums,
+      ),
+    ),
+  );
+}
+
+/// The clubs of the title, a section of its own: hidden (and not requested) when clubs are
+/// hidden on anime and manga pages or the section is turned off.
+DetailSection? clubsSection(DetailData data) {
+  if (!data.hasContent || Preferences.content.hideClubsOnDetail) return null;
+  return DetailSection(
+    TabType.Clubs,
+    TitleClubsRow(id: data.id, category: data.category, showHeader: false, showEmpty: true),
   );
 }
 
@@ -55,8 +49,12 @@ class TitleClubsRow extends StatefulWidget {
     required this.id,
     this.category = 'anime',
     this.showHeader = true,
+    this.showEmpty = false,
     this.fetch,
   });
+
+  /// Says "No clubs found" once loaded empty (the Clubs section), instead of nothing.
+  final bool showEmpty;
 
   final int id;
   final String category;
@@ -74,6 +72,7 @@ class TitleClubsRow extends StatefulWidget {
 
 class _TitleClubsRowState extends State<TitleClubsRow> {
   List<ClubHtml> _clubs = const [];
+  bool _loaded = false;
 
   @override
   void initState() {
@@ -86,19 +85,32 @@ class _TitleClubsRowState extends State<TitleClubsRow> {
       final clubs = await (widget.fetch?.call(widget.id, widget.category) ??
           TitleClubs.cached(widget.id, category: widget.category));
       if (!mounted) return;
-      setState(() => _clubs = [
-            for (final c in clubs)
-              if (c.id != null && (c.name?.isNotEmpty ?? false)) c,
-          ]);
+      setState(() {
+        _loaded = true;
+        _clubs = [
+          for (final c in clubs)
+            if (c.id != null && (c.name?.isNotEmpty ?? false)) c,
+        ];
+      });
     } catch (_) {
       // The row is optional: a page MAL does not answer simply adds nothing.
+      if (mounted) setState(() => _loaded = true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_clubs.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
+    if (_clubs.isEmpty) {
+      if (!widget.showEmpty || !_loaded) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: detailHorizPadding, vertical: 8),
+        child: Text(
+          S.current.Fc_Clubs_Empty,
+          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+      );
+    }
     final list = SizedBox(
       height: 64,
       child: ListView.separated(

@@ -62,6 +62,7 @@ void main() {
         TabType.Episodes,
         TabType.Reviews,
         TabType.Forums,
+        TabType.Clubs,
         TabType.Pictures,
         TabType.News,
         TabType.Featured_Articles,
@@ -119,7 +120,7 @@ void main() {
       expect(detailTabLabel(TabType.Forums), S.current.Forums);
     });
 
-    test('Forums section label and clubs subheader follow the anime-page forums preference',
+    test('Forums and Clubs are two sections, each hidden (and not requested) on its own',
         () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       SharedPreferences.setMockInitialValues({});
@@ -132,21 +133,27 @@ void main() {
 
       final data = _data(content: _content());
       expect(detailTabLabel(TabType.Forums), S.current.Forums);
-      final withForums = forumsSection(data)!;
-      expect(withForums.title, S.current.Forums);
-      expect(withForums.onViewAll, isNotNull);
+      expect(detailTabLabel(TabType.Clubs), S.current.Clubs);
+      final forums = forumsSection(data)!;
+      expect(forums.title, S.current.Forums);
+      expect(forums.onViewAll, isNotNull);
+      expect(forums.child, isNot(isA<TitleClubsRow>()));
+      final clubs = clubsSection(data)!;
+      expect(clubs.title, S.current.Clubs);
+      expect(clubs.child, isA<TitleClubsRow>().having((r) => r.showHeader, 'showHeader', isFalse));
 
       bloc.add(ContentPreferencesChanged((p) => p.copyWith(hideForumsOnDetail: true)));
       await bloc.stream.first;
+      expect(forumsSection(data), isNull);
+      expect(clubsSection(data), isNotNull);
+      expect(DetailSections.order(data), isNot(contains(TabType.Forums)));
+      expect(DetailSections.order(data), contains(TabType.Clubs));
 
-      expect(detailTabLabel(TabType.Forums), S.current.Clubs);
-      final clubsOnly = forumsSection(data)!;
-      expect(clubsOnly.title, S.current.Clubs);
-      expect(clubsOnly.onViewAll, isNull);
-      expect(
-        clubsOnly.child,
-        isA<TitleClubsRow>().having((r) => r.showHeader, 'showHeader', isFalse),
-      );
+      bloc.add(ContentPreferencesChanged((p) => p.copyWith(hideForumsOnDetail: false, hideClubsOnDetail: true)));
+      await bloc.stream.first;
+      expect(forumsSection(data), isNotNull);
+      expect(clubsSection(data), isNull);
+      expect(DetailSections.order(data), isNot(contains(TabType.Clubs)));
     });
   });
 
