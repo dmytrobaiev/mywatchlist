@@ -1929,8 +1929,6 @@ class _PersonBiography extends StatefulWidget {
 }
 
 class _PersonBiographyState extends State<_PersonBiography> {
-  bool _expanded = false;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1939,139 +1937,27 @@ class _PersonBiographyState extends State<_PersonBiography> {
       color: scheme.onSurfaceVariant,
       height: 1.5,
     );
-    final plainPreview = widget.about
-        .replaceAll(RegExp(r'\[/?Spoiler\]', caseSensitive: false), '')
-        .trim();
-    final previewTokens = parseAboutLinks(plainPreview);
-    final previewPlainText =
-        previewTokens.map((t) => t.text).join();
     final encodedForTranslation = widget.about
         .replaceAll(RegExp(r'\[Spoiler\]', caseSensitive: false), '<<<S>>>')
         .replaceAll(RegExp(r'\[/Spoiler\]', caseSensitive: false), '<<<E>>>');
-    final hasSpoiler = widget.about.toLowerCase().contains('[spoiler]');
-    final fontSize = bodyStyle?.fontSize ?? 14.0;
-    final lineHeight = MediaQuery.textScalerOf(context).scale(fontSize) *
-        (bodyStyle?.height ?? 1.5);
-    final collapsedHeight = lineHeight * 4;
-    final fadeBg = theme.scaffoldBackgroundColor;
-
-    final fullContent = SizedBox(
-      width: double.infinity,
-      child: TranslatorWidget(
-        content: encodedForTranslation,
-        reversed: true,
-        builder: (context, text) => _AboutContent(
-          text: text,
-          style: bodyStyle,
+    // About has its own tab now: the whole biography, without "Show more".
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          S.current.Fch_Biography,
+          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
         ),
-      ),
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxWidth = constraints.maxWidth.isFinite
-            ? constraints.maxWidth
-            : double.infinity;
-        final painter = TextPainter(
-          text: TextSpan(text: previewPlainText, style: bodyStyle),
-          maxLines: 4,
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-        )..layout(maxWidth: maxWidth);
-        final isLong = hasSpoiler || painter.didExceedMaxLines;
-        painter.dispose();
-        final collapsed = isLong && !_expanded;
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              S.current.Fch_Biography,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Stack(
-              children: [
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  clipBehavior: Clip.hardEdge,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: collapsed ? collapsedHeight : double.infinity,
-                    ),
-                    child: SingleChildScrollView(
-                      physics: const NeverScrollableScrollPhysics(),
-                      child: fullContent,
-                    ),
-                  ),
-                ),
-                if (isLong)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: lineHeight * 0.9,
-                    child: IgnorePointer(
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 180),
-                        opacity: collapsed ? 1.0 : 0.0,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                fadeBg.withValues(alpha: 0.0),
-                                fadeBg,
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            if (isLong) ...[
-              const SizedBox(height: 6),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => setState(() => _expanded = !_expanded),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _expanded ? 'Show less' : 'Show more',
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          _expanded
-                              ? Icons.keyboard_arrow_up_rounded
-                              : Icons.keyboard_arrow_down_rounded,
-                          size: 18,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        );
-      },
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: TranslatorWidget(
+            content: encodedForTranslation,
+            reversed: true,
+            builder: (context, text) => _AboutContent(text: text, style: bodyStyle),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -204,7 +204,7 @@ void main() {
       expect(find.text('Hiroshi Kamiya'), findsWidgets);
       expect(find.text('神谷 浩史'), findsOneWidget);
       expect(find.text('Biography'), findsOneWidget);
-      expect(find.text('Show more'), findsOneWidget);
+      expect(find.text('Show more'), findsNothing, reason: 'About shows the whole biography');
       expect(find.textContaining(S.current.Fch_Voice_Roles, findRichText: true), findsNothing,
           reason: 'the roles are under Details');
       await tester.tap(find.text(S.current.Fch_Details));
