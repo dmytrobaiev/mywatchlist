@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/screens/MAL/detail/actions/detail_actions.dart';
 import 'package:mywatchlist/screens/MAL/detail/actions/more_info_modal.dart';
@@ -476,6 +477,8 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     if (index < 0 || index >= _tabController.length) return;
     final gen = ++_tabScrollGen;
     _programmaticTabScroll = true;
+    _heldTab = index;
+    _heldUntil = DateTime.now().add(const Duration(seconds: 8));
     if (_tabController.index != index) {
       _tabController.animateTo(index);
     }
@@ -510,6 +513,41 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     }
   }
 
+  /// Tab the user tapped, kept under the pinned bar while the sections above it
+  /// still load (their height changes after the jump), until [_heldUntil] or
+  /// the user scrolls.
+  int? _heldTab;
+  DateTime _heldUntil = DateTime.fromMillisecondsSinceEpoch(0);
+
+  bool _onUserScroll(UserScrollNotification notification) {
+    if (notification.direction != ScrollDirection.idle) _heldTab = null;
+    return false;
+  }
+
+  /// Moves the list so the held section stays right under the pinned bar;
+  /// true while a section is held.
+  bool _holdTappedSection() {
+    final index = _heldTab;
+    if (index == null) return false;
+    if (DateTime.now().isAfter(_heldUntil) || index >= _tabTypes.length) {
+      _heldTab = null;
+      return false;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _heldTab != index || !_scroll.hasClients || _scroll.isAutoScrolling) return;
+      final box = _sectionKeys[_tabTypes[index]]?.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.attached || !box.hasSize) return;
+      final delta = box.localToGlobal(Offset.zero).dy - _pinnedExtent;
+      if (delta.abs() < 2) return;
+      final position = _scroll.position;
+      final target = (position.pixels + delta).clamp(position.minScrollExtent, position.maxScrollExtent);
+      _scroll.jumpTo(target);
+      _lastSyncOffset = target;
+      if (_tabController.index != index) _tabController.index = index;
+    });
+    return true;
+  }
+
   /// True when the section of tab [index] starts right under the pinned bar
   /// (or the list cannot scroll further down).
   bool _sectionIsAligned(int index) {
@@ -524,6 +562,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   /// The page grew or shrank (a section got its data, pictures were laid
   /// out): the selected tab follows the section on screen again.
   bool _onMetricsChanged(ScrollMetricsNotification notification) {
+    if (_holdTappedSection()) return false;
     if (_tabSyncScheduled || _programmaticTabScroll || _scroll.isAutoScrolling) return false;
     _tabSyncScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -553,16 +592,19 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
         onPressed: _openEditSheet,
       ),
       floatingActionButtonAnimator: NoScalingAnimation(),
-      body: NotificationListener<ScrollMetricsNotification>(
-        onNotification: _onMetricsChanged,
-        child: CustomScrollView(
-          key: _listKey,
-          controller: _scroll,
-          slivers: [
-            _appBar(context),
-            _body(),
-            const SliverWrapper(SizedBox(height: 80)),
-          ],
+      body: NotificationListener<UserScrollNotification>(
+        onNotification: _onUserScroll,
+        child: NotificationListener<ScrollMetricsNotification>(
+          onNotification: _onMetricsChanged,
+          child: CustomScrollView(
+            key: _listKey,
+            controller: _scroll,
+            slivers: [
+              _appBar(context),
+              _body(),
+              const SliverWrapper(SizedBox(height: 80)),
+            ],
+          ),
         ),
       ),
     );
