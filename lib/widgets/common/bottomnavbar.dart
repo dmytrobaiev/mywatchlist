@@ -133,6 +133,8 @@ class _BottomNavBarState extends State<BottomNavBar> {
                   width: size,
                   borderColor: ring,
                   borderWidth: selected ? 2.0 : 1.5,
+                  // A long press opens the account switcher, not the picture preview.
+                  onLongPress: () => _openProfileAccountMenu(context),
                 ),
                 framedChild: AvatarWidget(
                   url: hasImage ? account.image : null,
@@ -140,6 +142,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
                   height: size,
                   width: size,
                   borderWidth: 0,
+                  onLongPress: () => _openProfileAccountMenu(context),
                   borderColor: Colors.transparent,
                 ),
               ),
@@ -157,7 +160,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(1.5),
-                      child: Icon(Icons.swap_horiz_rounded, size: 10, color: cs.onSurface),
+                      child: Icon(Icons.sync_rounded, size: 10, color: cs.onSurface),
                     ),
                   ),
                 ),
