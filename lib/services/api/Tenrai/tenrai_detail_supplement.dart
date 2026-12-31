@@ -230,8 +230,9 @@ class TenraiDetailSupplement {
       if (map == null) continue;
       final relation = jikanStr(map['relation']);
       if (relation == null || relation.toLowerCase() != 'adaptation') continue;
-      final entries = map['entry'];
-      if (entries is! List) continue;
+      // Tenrai groups the titles (`entry: [...]`); jikan-edge lists one title
+      // per relation row (`{relation, malId, type, title}`).
+      final entries = map['entry'] is List ? map['entry'] as List : [map];
       for (final entry in entries) {
         final e = jikanMap(entry);
         if (e == null) continue;
@@ -283,8 +284,8 @@ class TenraiDetailSupplement {
       });
     final out = <Map<String, dynamic>>[];
     for (final item in sorted.take(_maxPreviewCast)) {
-      final ch = jikanMap(item['character']);
-      if (ch == null) continue;
+      // Tenrai nests the character; jikan-edge puts its fields on the row.
+      final ch = jikanMap(item['character']) ?? item;
       final chId = jikanInt(ch['mal_id'] ?? ch['malId']);
       final chName = jikanStr(ch['name']) ?? '';
       if (chName.isEmpty) continue;
@@ -306,7 +307,7 @@ class TenraiDetailSupplement {
           chosenVa ??= vm;
         }
       }
-      final person = chosenVa != null ? jikanMap(chosenVa['person']) : null;
+      final person = chosenVa != null ? (jikanMap(chosenVa['person']) ?? chosenVa) : null;
       final vaId = person != null ? jikanInt(person['mal_id'] ?? person['malId']) : null;
       final vaName = person != null ? (jikanStr(person['name']) ?? '') : '';
       final vaUrl = person != null
@@ -343,8 +344,8 @@ class TenraiDetailSupplement {
       });
     final out = <Map<String, dynamic>>[];
     for (final item in sorted.take(_maxPreviewCast)) {
-      final ch = jikanMap(item['character']);
-      if (ch == null) continue;
+      // Tenrai nests the character; jikan-edge puts its fields on the row.
+      final ch = jikanMap(item['character']) ?? item;
       final chId = jikanInt(ch['mal_id'] ?? ch['malId']);
       final chName = jikanStr(ch['name']) ?? '';
       if (chName.isEmpty) continue;
@@ -364,14 +365,14 @@ class TenraiDetailSupplement {
   static List<Map<String, dynamic>> _mapStaff(List<Map<String, dynamic>> raw) {
     final mapped = <Map<String, dynamic>>[];
     for (final item in raw) {
-      final person = jikanMap(item['person']);
-      if (person == null) continue;
+      // Tenrai nests the person; jikan-edge puts its fields on the row.
+      final person = jikanMap(item['person']) ?? item;
       final id = jikanInt(person['mal_id'] ?? person['malId']);
       final name = jikanStr(person['name']) ?? '';
       if (name.isEmpty) continue;
       final url = jikanStr(person['url']) ??
           (id != null ? 'https://myanimelist.net/people/$id' : '');
-      final positions = item['positions'];
+      final positions = item['positions'] ?? item['role'];
       final role = positions is List
           ? positions.whereType<String>().join(', ')
           : (jikanStr(positions) ?? '');
