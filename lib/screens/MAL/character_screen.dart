@@ -474,6 +474,9 @@ class CharacterScreen extends StatefulWidget {
 class _CharacterScreenState extends State<CharacterScreen> {
   _Profile? _profile;
   bool _failed = false;
+
+  /// About (0) or Details (1): the quick look and the full lists, one at a time.
+  int _tab = 0;
   _VoiceSort _sort = _VoiceSort.recent;
   List<_Entry> _voices = const [];
   final ValueNotifier<List<String>> _pictures = ValueNotifier(const []);
@@ -808,10 +811,26 @@ class _CharacterScreenState extends State<CharacterScreen> {
           heroPrefix: 'char-${widget.id}',
         ),
       ),
-      ..._aboutSlivers(profile),
-      ..._detailSlivers(profile),
+      _tabSwitch(),
+      if (_tab == 0) ..._aboutSlivers(profile) else ..._detailSlivers(profile),
     ];
   }
+
+  /// DailyAL's About / Details switch under the header.
+  Widget _tabSwitch() => SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(value: 0, label: Text(S.current.Fch_About)),
+              ButtonSegment(value: 1, label: Text(S.current.Fch_Details)),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
+          ),
+        ),
+      );
 
   List<Widget> _personSlivers(_Profile profile) {
     final website = profile.websiteUrl;
@@ -852,6 +871,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
         ),
     ];
 
+    final aboutEnd = slivers.length;
     final otherSections = <_Section>[];
     for (final section in profile.sections) {
       if (section.id == _SectionId.voiceRoles) {
@@ -908,7 +928,12 @@ class _CharacterScreenState extends State<CharacterScreen> {
         ),
       ));
     }
-    return slivers;
+    // Header, the About / Details switch, then one of the two parts.
+    return [
+      slivers.first,
+      _tabSwitch(),
+      if (_tab == 0) ...slivers.sublist(1, aboutEnd) else ...slivers.sublist(aboutEnd),
+    ];
   }
 
   List<Widget> _aboutSlivers(_Profile profile) {
@@ -950,7 +975,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Biography',
+                      S.current.Fch_Biography,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -1973,7 +1998,7 @@ class _PersonBiographyState extends State<_PersonBiography> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Biography',
+              S.current.Fch_Biography,
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
