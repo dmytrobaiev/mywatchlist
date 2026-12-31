@@ -17,6 +17,9 @@ import 'package:mywatchlist/user/preferences/preferences_bloc.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart'
     show quickAddToDefaultList, showContentEditSheet;
+import 'package:mywatchlist/widgets/graph/anime_graph_screen.dart';
+import 'package:mywatchlist/widgets/graph/related_grid_screen.dart';
+import 'package:mywatchlist/widgets/graph/related_groups.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/relations/relations_helpers.dart';
 import 'package:mywatchlist/widgets/relations/relations_timeline_screen.dart';
@@ -201,6 +204,15 @@ class _RelationsSummaryCardState extends State<RelationsSummaryCard>
             category: widget.category,
           )
         : null;
+    // MAL's own relations came with the details (no extra request, every relation type):
+    // they are the source; Tenrai is only asked when MAL gave none.
+    if (widget.fallbackRelated.isNotEmpty) {
+      _tenraiItems = null;
+      _loading = false;
+      _failed = false;
+      _syncWatchedStatuses();
+      return;
+    }
     final cached = widget.tenraiLoader == null
         ? TenraiRelationsService.instance.peek(
             malId: widget.id,
@@ -322,6 +334,29 @@ class _RelationsSummaryCardState extends State<RelationsSummaryCard>
     } else {
       AppRoutes.openContent(context, id: malId, category: category);
     }
+  }
+
+  /// Every direct relation grouped by type (the grid of before), with the graph button.
+  void _openAllRelations(List<_RelatedGridItem> items) {
+    final related = [
+      for (final item in items)
+        RelatedAnime(
+          animenode: item.animeNode,
+          relationType: item.relation,
+          relationTypeFormatted: item.relation.replaceAll('_', ' '),
+        ),
+    ];
+    AppRoutes.push<void>(
+      context,
+      RelatedGridScreen(
+        category: widget.category,
+        groups: groupRelated(related),
+        onOpenGraph: () => AppRoutes.push<void>(
+          context,
+          AnimeGraphScreen(id: widget.id, category: widget.category),
+        ),
+      ),
+    );
   }
 
   void _editEntry(ListEntryView entry, Anime animeNode) {
@@ -521,9 +556,9 @@ class _RelationsSummaryCardState extends State<RelationsSummaryCard>
             members: 0,
             mediaType: mediaType,
           );
-      items.add(_RelatedGridItem(view: view, animeNode: animeNode));
+      items.add(_RelatedGridItem(view: view, animeNode: animeNode, relation: _relationKey(item.relation)));
     }
-    return items;
+    return _directRelations(items);
   }
 
   bool _isPickedEntry(RelationEntry entry) =>
@@ -798,16 +833,16 @@ class _RelationsSummaryCardState extends State<RelationsSummaryCard>
     );
   }
 
-  static const int _kMaxRelatedItems = 8;
+  /// Cards drawn in the row; past it, a last card opens every relation grouped by type.
+  static const int _kMaxRelatedItems = 12;
 
   Widget _buildComfortableGridRow(
     BuildContext context, {
     required List<_RelatedGridItem> items,
     required bool newComfortableGrid,
   }) {
-    final visibleItems = items.length > _kMaxRelatedItems
-        ? items.sublist(0, _kMaxRelatedItems)
-        : items;
+    final seeAll = items.length > _kMaxRelatedItems;
+    final visibleItems = seeAll ? items.sublist(0, _kMaxRelatedItems) : items;
     final textScaler = MediaQuery.textScalerOf(context);
     final cardHeight = dynamicGridCardHeightForWidth(
       tileWidth: _kCardWidth,
@@ -830,9 +865,17 @@ class _RelationsSummaryCardState extends State<RelationsSummaryCard>
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         padding: EdgeInsets.symmetric(horizontal: widget.horizPadding),
-        itemCount: visibleItems.length,
+        itemCount: visibleItems.length + (seeAll ? 1 : 0),
         separatorBuilder: (_, __) => const SizedBox(width: _kCardGap),
         itemBuilder: (context, index) {
+          if (index == visibleItems.length) {
+            return _SeeAllCard(
+              width: _kCardWidth,
+              height: cardHeight,
+              count: items.length,
+              onTap: () => _openAllRelations(items),
+            );
+          }
           final item = visibleItems[index];
           final entry = item.view;
           final canEdit = entry.malId != null && entry.malId! > 0;
@@ -977,8 +1020,13 @@ class _RelationsSummaryCardState extends State<RelationsSummaryCard>
       items.add(_RelatedGridItem(
         view: _fallbackToListEntryView(rel, category: cat, cached: cached),
         animeNode: node,
+        relation: _relationKey(rel.relationType.isNotEmpty ? rel.relationType : rel.relationTypeFormatted),
       ));
     }
+    final direct = _directRelations(items);
+    items
+      ..clear()
+      ..addAll(direct);
     if (items.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1003,8 +1051,92 @@ class _RelatedGridItem {
   final ListEntryView view;
   final Anime animeNode;
 
+  /// MAL's relation word (`sequel`, `side_story`, `character`…), '' when unknown.
+  final String relation;
+
   const _RelatedGridItem({
     required this.view,
     required this.animeNode,
+    this.relation = '',
   });
+}
+
+/// MAL's relation word from either source (`side_story`, or Tenrai's "Side Story").
+String _relationKey(String raw) => raw.trim().toLowerCase().replaceAll(RegExp(r'[\s-]+'), '_');
+
+/// Direct relations in reading order: what to watch before and after first, then the rest.
+const List<String> _relationOrder = [
+  'prequel',
+  'sequel',
+  'parent_story',
+  'full_story',
+  'side_story',
+  'spin_off',
+  'alternative_setting',
+  'alternative_version',
+  'character',
+  'summary',
+  'other',
+];
+
+/// Adaptations and sources live in the Adaptations section, not here: drops them and orders
+/// the rest by [_relationOrder] (stable within one relation).
+List<_RelatedGridItem> _directRelations(List<_RelatedGridItem> items) {
+  int rank(String relation) {
+    final i = _relationOrder.indexOf(relation);
+    return i < 0 ? _relationOrder.length - 1 : i;
+  }
+
+  final kept = [
+    for (final item in items)
+      if (item.relation != 'adaptation' && item.relation != 'source') item,
+  ];
+  final indexed = kept.indexed.toList()
+    ..sort((a, b) {
+      final byRelation = rank(a.$2.relation).compareTo(rank(b.$2.relation));
+      return byRelation != 0 ? byRelation : a.$1.compareTo(b.$1);
+    });
+  return [for (final e in indexed) e.$2];
+}
+
+/// Last card of a long Related row: "View All" and the number of relations.
+class _SeeAllCard extends StatelessWidget {
+  const _SeeAllCard({required this.width, required this.height, required this.count, required this.onTap});
+
+  final double width;
+  final double height;
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Material(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(gridCardNewRadius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.grid_view_rounded, color: scheme.primary, size: 28),
+              const SizedBox(height: 10),
+              Text(S.current.View_All, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Text(
+                S.current.Rg_Related_Count(count),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

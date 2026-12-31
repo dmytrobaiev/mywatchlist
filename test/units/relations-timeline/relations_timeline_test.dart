@@ -1182,13 +1182,13 @@ void main() {
         expect(find.text('Related'), findsOneWidget);
         expect(find.text('Watch order'), findsOneWidget);
         expect(find.text('Shingeki no Kyojin Season 2'), findsOneWidget);
-        expect(find.text('Shingeki no Kyojin'), findsOneWidget);
+        // The manga adaptation belongs to the Adaptations section, not to Related.
+        expect(find.text('Shingeki no Kyojin'), findsNothing);
         final cards = tester
             .widgetList<EntryGridCard>(find.byType(EntryGridCard))
             .toList();
-        expect(cards, hasLength(2));
+        expect(cards, hasLength(1));
         expect(cards[0].entry.genres, ['Sequel', 'TV']);
-        expect(cards[1].entry.genres, ['Adaptation', 'Manga']);
 
         await tester.tap(find.text('Shingeki no Kyojin Season 2'));
         await tester.pump();
@@ -1537,10 +1537,10 @@ void main() {
       ListStatusCache.instance.resetForTest();
     });
 
-    testWidgets('RelationsSummaryCard caps items at 8 and hides score/progress overlays',
+    testWidgets('RelationsSummaryCard shows 12 cards then View All, and hides score/progress overlays',
         (tester) async {
       final many = [
-        for (var i = 1; i <= 12; i++)
+        for (var i = 1; i <= 15; i++)
           TenraiRelatedItem(
             malId: 1000 + i,
             category: 'anime',
@@ -1567,8 +1567,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final listView = tester.widget<ListView>(find.byType(ListView));
-      expect((listView.childrenDelegate as SliverChildBuilderDelegate).childCount, 15);
-      // 8 items + 7 separators = 15 children in ListView.separated.
+      // 12 cards + the View All card, with 12 separators: 25 children.
+      expect((listView.childrenDelegate as SliverChildBuilderDelegate).childCount, 25);
       final firstCard = tester.widget<EntryGridCard>(find.byType(EntryGridCard).first);
       expect(firstCard.style.hideUserScoreAndProgress, isTrue);
     });
