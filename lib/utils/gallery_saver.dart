@@ -4,6 +4,8 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/utils/file_service.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 /// Saves images where the phone's gallery shows them: Pictures/[album] on Android (through
@@ -62,16 +64,29 @@ class GallerySaver {
     }
   }
 
-  /// Saves raw image [bytes] (PNG, JPEG, WebP, GIF) as [fileName] into Pictures/[album]
-  /// and returns true when it was written.
+  /// Saves raw image [bytes] (PNG, JPEG, WebP, GIF) as [fileName] and returns true when it
+  /// was written. Without an [album], Settings > Downloads decides: Pictures/<folder> (the
+  /// gallery) or Download/<folder>.
   static Future<bool> saveImageBytes(
     Uint8List bytes,
     String fileName, {
     String? mimeType,
-    String album = 'MyWatchList',
+    String? album,
   }) async {
     try {
       final resolvedMime = mimeType ?? inferImageMimeType(fileName);
+      final prefs = Preferences.general;
+      final chosen = prefs.downloadFolder.trim().isEmpty ? defaultDownloadFolder : prefs.downloadFolder.trim();
+      if (album == null && prefs.downloadLocation == DownloadLocation.downloads) {
+        await FileStorage.writeBytes(
+          bytes,
+          _ensureImageExtension(fileName, resolvedMime),
+          mimeType: resolvedMime,
+          subfolder: chosen,
+        );
+        return true;
+      }
+      album ??= chosen;
       if (isAndroid()) {
         // Android 9 and older write to shared storage and need WRITE_EXTERNAL_STORAGE;
         // Android 10+ writes through MediaStore without requesting any storage permission.
@@ -104,7 +119,7 @@ class GallerySaver {
   static Future<bool> savePng(
     Uint8List bytes,
     String name, {
-    String album = 'MyWatchList',
+    String? album,
   }) =>
       saveImageBytes(
         bytes,

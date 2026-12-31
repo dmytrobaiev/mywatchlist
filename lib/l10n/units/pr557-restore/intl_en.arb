@@ -1,0 +1,11 @@
+{
+  "@@locale": "en",
+  "Dls_Save_To": "Save to",
+  "Dls_Save_To_Desc": "Where saved pictures go",
+  "Dls_Location_Pictures": "Gallery (Pictures)",
+  "Dls_Location_Downloads": "Downloads",
+  "Dls_Folder": "Folder name",
+  "Dls_Folder_Path": "Saved to {path}",
+  "@Dls_Folder_Path": { "placeholders": { "path": { "type": "String" } } },
+  "Dls_Folder_Invalid": "Use letters, numbers, spaces, - or _"
+}

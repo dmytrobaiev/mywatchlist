@@ -15,6 +15,14 @@ enum StartupPage { home, explore, userList, forum, profile, calendar, search }
 /// plan to watch), in that order.
 const int statsChartColorCount = 5;
 
+/// Where saved pictures go (Settings > Downloads): the gallery (`Pictures/<folder>`) or
+/// the Downloads folder (`Download/<folder>`). Android 10+ writes there through MediaStore,
+/// without a storage permission; any other folder would need one.
+enum DownloadLocation { pictures, downloads }
+
+/// Folder name used when the user leaves it empty.
+const String defaultDownloadFolder = 'MyWatchList';
+
 /// A stats chart colour slot left to the theme.
 const int themeChartColor = -1;
 
@@ -72,6 +80,10 @@ class GeneralPreferences extends Equatable {
   final int dubIconStyle;
   final int dubMinSourceCount;
 
+  /// Settings > Downloads.
+  final DownloadLocation downloadLocation;
+  final String downloadFolder;
+
   const GeneralPreferences({
     this.preferredTitle = TitleLang.ro,
     this.startupPage = StartupPage.home,
@@ -97,6 +109,8 @@ class GeneralPreferences extends Equatable {
     this.dubLanguage = 'english',
     this.dubIconStyle = 0,
     this.dubMinSourceCount = 1,
+    this.downloadLocation = DownloadLocation.pictures,
+    this.downloadFolder = defaultDownloadFolder,
   });
 
   /// Colour of stats chart slot [index], or null when the theme colour applies.
@@ -125,6 +139,8 @@ class GeneralPreferences extends Equatable {
     String? dubLanguage,
     int? dubIconStyle,
     int? dubMinSourceCount,
+    DownloadLocation? downloadLocation,
+    String? downloadFolder,
   }) {
     return GeneralPreferences(
       preferredTitle: preferredTitle ?? this.preferredTitle,
@@ -147,6 +163,8 @@ class GeneralPreferences extends Equatable {
       dubLanguage: dubLanguage ?? this.dubLanguage,
       dubIconStyle: dubIconStyle ?? this.dubIconStyle,
       dubMinSourceCount: dubMinSourceCount ?? this.dubMinSourceCount,
+      downloadLocation: downloadLocation ?? this.downloadLocation,
+      downloadFolder: downloadFolder ?? this.downloadFolder,
     );
   }
 
@@ -177,6 +195,8 @@ class GeneralPreferences extends Equatable {
         'dubLanguage': dubLanguage,
         'dubIconStyle': dubIconStyle,
         'dubMinSourceCount': dubMinSourceCount,
+        'downloadLocation': downloadLocation.name,
+        'downloadFolder': downloadFolder,
       };
 
   factory GeneralPreferences.fromJson(Map<String, dynamic> json) {
@@ -203,6 +223,9 @@ class GeneralPreferences extends Equatable {
       dubLanguage: readString(json, 'dubLanguage', d.dubLanguage),
       dubIconStyle: readInt(json, 'dubIconStyle', d.dubIconStyle),
       dubMinSourceCount: readInt(json, 'dubMinSourceCount', d.dubMinSourceCount),
+      downloadLocation:
+          readEnum(json, 'downloadLocation', DownloadLocation.values, d.downloadLocation),
+      downloadFolder: readString(json, 'downloadFolder', d.downloadFolder),
     );
   }
 
@@ -232,5 +255,7 @@ class GeneralPreferences extends Equatable {
         dubLanguage,
         dubIconStyle,
         dubMinSourceCount,
+        downloadLocation,
+        downloadFolder,
       ];
 }

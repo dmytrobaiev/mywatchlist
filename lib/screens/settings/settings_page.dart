@@ -35,6 +35,7 @@ class SettingsPage extends StatelessWidget {
     (
       _dataTitle,
       [
+        SettingsSection.downloads,
         SettingsSection.backup,
         SettingsSection.storage,
         SettingsSection.dataSources,

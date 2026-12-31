@@ -1,0 +1,10 @@
+{
+  "@@locale": "fr_FR",
+  "Dls_Save_To": "Enregistrer dans",
+  "Dls_Save_To_Desc": "Emplacement des images enregistrées",
+  "Dls_Location_Pictures": "Galerie (Images)",
+  "Dls_Location_Downloads": "Téléchargements",
+  "Dls_Folder": "Nom du dossier",
+  "Dls_Folder_Path": "Enregistré dans {path}",
+  "Dls_Folder_Invalid": "Utilisez des lettres, des chiffres, des espaces, - ou _"
+}
