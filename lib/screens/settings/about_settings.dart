@@ -8,7 +8,6 @@ import 'package:line_icons/line_icons.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/settings/settings_section.dart';
 import 'package:mywatchlist/screens/explore/explore_images.dart';
-import 'package:mywatchlist/screens/settings/diagnostics_screen.dart';
 import 'package:mywatchlist/screens/settings/storage_settings.dart';
 import 'package:mywatchlist/services/updater/release_service.dart';
 import 'package:mywatchlist/services/updater/update_controller.dart';
@@ -187,14 +186,6 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
           title: S.current.Abt_Mal_Terms,
           subtitle: S.current.Abt_Mal_Terms_Desc,
           onTap: () => _open(_malTermsUrl),
-        ),
-        SettingsActionTile(
-          icon: Icons.troubleshoot_outlined,
-          title: S.current.Are_Diag_Title,
-          subtitle: S.current.Are_Diag_Desc,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const DiagnosticsScreen()),
-          ),
         ),
         const SizedBox(height: 24),
         Row(

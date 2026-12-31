@@ -35,9 +35,9 @@ class _DiagnosticsData {
   });
 }
 
-/// Settings > About > Diagnostics: inspects SQLite database metrics, QueryCache
-/// hit rates & disk usage, pending write outbox, and data source / rate-limiter state.
-class DiagnosticsScreen extends StatefulWidget {
+/// Diagnostics on a page of their own (the same groups as at the bottom of
+/// Settings > Storage).
+class DiagnosticsScreen extends StatelessWidget {
   const DiagnosticsScreen({
     super.key,
     this.database,
@@ -50,10 +50,34 @@ class DiagnosticsScreen extends StatefulWidget {
   final EntryWriteQueueRepository? writeQueue;
 
   @override
-  State<DiagnosticsScreen> createState() => _DiagnosticsScreenState();
+  Widget build(BuildContext context) => SettingsScaffold(
+        title: S.current.Are_Diag_Title,
+        children: [
+          DiagnosticsGroups(database: database, queryCache: queryCache, writeQueue: writeQueue),
+        ],
+      );
 }
 
-class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
+/// SQLite database metrics, QueryCache hit rates and disk usage (with the RAM and
+/// disk clear actions), the pending write outbox, and data source / rate-limiter
+/// state. Shown at the bottom of Settings > Storage.
+class DiagnosticsGroups extends StatefulWidget {
+  const DiagnosticsGroups({
+    super.key,
+    this.database,
+    this.queryCache,
+    this.writeQueue,
+  });
+
+  final AppDatabase? database;
+  final QueryCache? queryCache;
+  final EntryWriteQueueRepository? writeQueue;
+
+  @override
+  State<DiagnosticsGroups> createState() => _DiagnosticsGroupsState();
+}
+
+class _DiagnosticsGroupsState extends State<DiagnosticsGroups> {
   _DiagnosticsData? _data;
   bool _busy = false;
 
@@ -128,8 +152,8 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
     final anilistPaused = AnilistRateLimiter.shared.pausedUntil;
     final simklRemaining = SimklClient.instance.rateLimitRemaining;
 
-    return SettingsScaffold(
-      title: s.Are_Diag_Title,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (data == null)
           const Padding(

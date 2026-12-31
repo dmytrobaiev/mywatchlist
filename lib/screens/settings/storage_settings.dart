@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mywatchlist/screens/settings/diagnostics_screen.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/cache/cachemanager.dart';
 import 'package:mywatchlist/data/cache/query_cache.dart';
@@ -478,6 +479,9 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
             ),
           ],
         ),
+        // The database, the request cache (RAM and disk) and the pending edits,
+        // formerly Settings > About > Diagnostics.
+        const DiagnosticsGroups(),
       ],
     );
   }
