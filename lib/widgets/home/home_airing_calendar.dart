@@ -147,31 +147,39 @@ class _HomeAiringCalendarSectionState extends State<HomeAiringCalendarSection> {
       final season = await CurrentSeason.load(force: force);
       if (!mounted || gen != _loadGen) return;
 
-      final entries = CalendarCubit.joinEntries(
-        AiringSchedule.instance.episodes,
-        season,
-        statusOf: (id) => ListStatusCache.instance.statusOf(
-          id,
-          category: 'anime',
-          tracker: AccountType.myanimelist,
-        ),
-      );
+      Map<int, List<CalendarEntry>> week() => groupAiringForCalendarWeek(
+            CalendarCubit.joinEntries(
+              AiringSchedule.instance.episodes,
+              season,
+              statusOf: (id) => ListStatusCache.instance.statusOf(
+                id,
+                category: 'anime',
+                tracker: AccountType.myanimelist,
+              ),
+            ),
+            now: widget.nowOverride ?? DateTime.now(),
+            pref: Preferences.content.timezone,
+            filter: CalendarFilter.watchingOrPlanned,
+            listKnown: true,
+          );
 
-      final now = widget.nowOverride ?? DateTime.now();
-      final tz = Preferences.content.timezone;
-      final grouped = groupAiringForCalendarWeek(
-        entries,
-        now: now,
-        pref: tz,
-        filter: CalendarFilter.watchingOrPlanned,
-        listKnown: true,
-      );
-
+      final grouped = week();
       if (!mounted || gen != _loadGen) return;
       setState(() {
         _byWeekday = grouped;
         _loading = false;
       });
+
+      // Shows carried over from an earlier season are not in [season]: read
+      // their covers, then draw the week again.
+      final missing = [
+        for (final day in grouped.values)
+          for (final e in day)
+            if (e.imageUrl.isEmpty) e.malId,
+      ];
+      if (!await CalendarCovers.fill(missing)) return;
+      if (!mounted || gen != _loadGen) return;
+      setState(() => _byWeekday = week());
     } catch (_) {
       if (!mounted || gen != _loadGen) return;
       setState(() => _loading = false);
