@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_graphql.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_http.dart';
 
 /// Saved from anonymous read-only calls to kitsu.io on 2026-10-28 (about one request a second).
 /// Nothing here reaches Kitsu and nothing writes to a tracker account.

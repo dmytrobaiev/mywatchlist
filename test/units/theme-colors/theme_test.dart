@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/user/theme/app_themes.dart';
-import 'package:mywatchlist/user/theme/system_bars.dart';
-import 'package:mywatchlist/user/theme/theme_bloc.dart';
-import 'package:mywatchlist/user/theme/theme_event.dart';
-import 'package:mywatchlist/user/theme/theme_state.dart';
-import 'package:mywatchlist/widgets/common/app_colors.dart';
+import 'package:mywatchlist/ui/core/theme/app_themes.dart';
+import 'package:mywatchlist/ui/core/theme/system_bars.dart';
+import 'package:mywatchlist/ui/core/theme/theme_bloc.dart';
+import 'package:mywatchlist/ui/core/theme/theme_event.dart';
+import 'package:mywatchlist/ui/core/theme/theme_state.dart';
+import 'package:mywatchlist/ui/core/widgets/common/app_colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 double _hue(Color c) => HSVColor.fromColor(c).hue;

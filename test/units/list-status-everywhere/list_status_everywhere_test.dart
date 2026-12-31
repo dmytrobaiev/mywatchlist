@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/search/search_tiles.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
-import 'package:mywatchlist/user/list_cache/list_status_sync.dart';
-import 'package:mywatchlist/widgets/user/list/list_status_pill.dart';
+import 'package:mywatchlist/ui/features/search/views/search_tiles.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/data/cache/list_cache/list_status_sync.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_status_pill.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 String _page(List<(int, String, int)> rows, {String? next, bool manga = false}) => jsonEncode({

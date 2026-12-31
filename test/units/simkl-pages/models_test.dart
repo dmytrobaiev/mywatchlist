@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_models.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
 
 import 'fakes.dart';
 

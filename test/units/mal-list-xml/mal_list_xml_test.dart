@@ -4,9 +4,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:mywatchlist/services/api/MAL/mal_connect.dart' show MalSessionExpired;
-import 'package:mywatchlist/services/list_export/mal_xml.dart';
-import 'package:mywatchlist/services/list_export/mal_xml_import.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_connect.dart' show MalSessionExpired;
+import 'package:mywatchlist/data/services/list_export/mal_xml.dart';
+import 'package:mywatchlist/data/services/list_export/mal_xml_import.dart';
 
 String _animePage({bool next = false}) => jsonEncode({
       'data': [

@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_settings_service.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_settings_service.dart';
 
 import '../../helpers/no_network.dart';
 

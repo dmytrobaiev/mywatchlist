@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/widgets/user/edit/edit_labels.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/edit_labels.dart';
 
 void main() {
   test('French priority, rewatch value and score labels (#117)', () async {

@@ -4,9 +4,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
-import 'package:mywatchlist/services/profile/shared_banner.dart';
-import 'package:mywatchlist/services/usage/usage_ping.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
+import 'package:mywatchlist/data/services/profile/shared_banner.dart';
+import 'package:mywatchlist/data/services/usage/usage_ping.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// A fake back-end + Cloudinary: records each call, answers like the real ones.

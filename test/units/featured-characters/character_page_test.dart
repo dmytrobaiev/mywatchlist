@@ -6,10 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/character_screen.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/character_page.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/character_screen.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_fallbacks.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/character_page.dart';
 
 import '../../helpers/no_network.dart';
 

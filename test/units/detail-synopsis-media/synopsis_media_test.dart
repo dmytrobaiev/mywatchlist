@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:mwl_commons/mwl_commons.dart' show LiveChartEpisode;
-import 'package:mywatchlist/constants/constants.dart' show genresWidget;
+import 'package:mywatchlist/domain/models/constants.dart' show genresWidget;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart' show Genre;
-import 'package:mywatchlist/widgets/MAL/content/media_platforms.dart';
-import 'package:mywatchlist/widgets/MAL/content/synopsis_widget.dart';
-import 'package:mywatchlist/widgets/common/translator.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart' show Genre;
+import 'package:mywatchlist/ui/features/detail/widgets/mal/media_platforms.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/synopsis_widget.dart';
+import 'package:mywatchlist/ui/core/widgets/common/translator.dart';
 
 import '../../helpers/pump_app.dart';
 

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/common/score_reveal.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/core/widgets/common/score_reveal.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/pump_app.dart';

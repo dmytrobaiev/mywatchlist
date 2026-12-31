@@ -1,4 +1,4 @@
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/data/cache/query_cache.dart';
 
 /// Persistent Stale-While-Revalidate (SWR) Data Layer repository for Home feed

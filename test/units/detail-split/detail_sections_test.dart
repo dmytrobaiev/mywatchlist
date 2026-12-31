@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show TabType, TitleLang;
+import 'package:mywatchlist/domain/models/constants.dart' show TabType, TitleLang;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_error.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart';
-import 'package:mywatchlist/screens/MAL/detail/header/detail_title.dart';
-import 'package:mywatchlist/screens/MAL/detail/section_frame.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/forums_section.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_data.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_error.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_sections.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/header/detail_title.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/section_frame.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/sections/forums_section.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_connect.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/pump_app.dart';

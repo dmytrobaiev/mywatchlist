@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/widgets/MAL/content/more_info_widget.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/more_info_widget.dart';
 
 import '../../helpers/pump_app.dart';
 

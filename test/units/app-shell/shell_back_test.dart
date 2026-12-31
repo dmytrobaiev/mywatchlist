@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/home_screen.dart';
-import 'package:mywatchlist/user/language/language_bloc.dart';
+import 'package:mywatchlist/ui/core/shell/home_screen.dart';
+import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// What the app told the platform: the last `setFrameworkHandlesBack` value and how many

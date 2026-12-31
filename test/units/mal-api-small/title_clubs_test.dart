@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/title_clubs.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/title_clubs.dart';
 
 const _page = '''
 <div id="contentWrapper"><table>

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/user/theme/app_themes.dart';
-import 'package:mywatchlist/widgets/common/app_colors.dart';
-import 'package:mywatchlist/widgets/charts/chart_palette.dart';
+import 'package:mywatchlist/ui/core/theme/app_themes.dart';
+import 'package:mywatchlist/ui/core/widgets/common/app_colors.dart';
+import 'package:mywatchlist/ui/core/widgets/charts/chart_palette.dart';
 
 /// WCAG AA over every accent preset × light / dark / black: 4.5:1 for text pairs,
 /// 3:1 for icons, large text and accent marks.

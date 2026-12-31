@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/screens/settings/about_settings.dart';
+import 'package:mywatchlist/ui/features/settings/views/about_settings.dart';
 
 void main() {
   test('isNewerVersion compares yyyy.m.n numerically', () {

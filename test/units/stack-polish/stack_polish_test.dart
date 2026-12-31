@@ -3,13 +3,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/interest_stack_detail_screen.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart' show InterestStack;
-import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
-import 'package:mywatchlist/services/api/Tenrai/tenrai_stack_hydrator.dart';
-import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart';
-import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart' show EntryListTile;
+import 'package:mywatchlist/ui/features/detail/views/mal/interest_stack_detail_screen.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/anime_detailed_html.dart' show InterestStack;
+import 'package:mywatchlist/data/services/api/Tenrai/tenrai_response.dart';
+import 'package:mywatchlist/data/services/api/Tenrai/tenrai_stack_hydrator.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/intereststackwidget.dart';
+import 'package:mywatchlist/ui/core/widgets/common/app_image.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/cards/entry_cards.dart' show EntryListTile;
 
 void main() {
   setUpAll(() async {

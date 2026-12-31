@@ -1,40 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:mywatchlist/apps/anilist/anilist_app.dart'
+import 'package:mywatchlist/ui/core/shell/adapters/anilist/anilist_app.dart'
     show AnilistHomeTab, AnilistProfileTab;
-import 'package:mywatchlist/apps/kitsu/kitsu_app.dart'
+import 'package:mywatchlist/ui/core/shell/adapters/kitsu/kitsu_app.dart'
     show KitsuFeedTab, KitsuProfileTab;
-import 'package:mywatchlist/apps/simkl/simkl_app.dart'
+import 'package:mywatchlist/ui/core/shell/adapters/simkl/simkl_app.dart'
     show SimklCalendarTab, SimklCatalogueTab, SimklProfileTab;
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/data/repositories/entry_write_queue_repository.dart';
 import 'package:mywatchlist/data/services/connectivity_monitor.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_explore_page.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_forum_page.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_user_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_explore_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_home_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_user_page.dart';
-import 'package:mywatchlist/pages/MAL/mal_explore_page.dart';
-import 'package:mywatchlist/pages/MAL/mal_home_page.dart';
-import 'package:mywatchlist/pages/MAL/mal_user_page.dart';
-import 'package:mywatchlist/pages/MAL/mal_user_profile_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_search_all_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_user_page.dart';
-import 'package:mywatchlist/screens/home_screen.dart'
+import 'package:mywatchlist/ui/features/library/views/anilist/anilist_explore_page.dart';
+import 'package:mywatchlist/ui/features/library/views/anilist/anilist_forum_page.dart';
+import 'package:mywatchlist/ui/features/library/views/anilist/anilist_user_page.dart';
+import 'package:mywatchlist/ui/features/explore/views/kitsu/kitsu_explore_page.dart';
+import 'package:mywatchlist/ui/features/home/views/kitsu/kitsu_home_page.dart';
+import 'package:mywatchlist/ui/features/library/views/kitsu/kitsu_user_page.dart';
+import 'package:mywatchlist/ui/features/explore/views/mal/mal_explore_page.dart';
+import 'package:mywatchlist/ui/features/home/views/mal/mal_home_page.dart';
+import 'package:mywatchlist/ui/features/library/views/mal/mal_user_page.dart';
+import 'package:mywatchlist/ui/features/profile/views/mal/mal_user_profile_page.dart';
+import 'package:mywatchlist/ui/features/search/views/simkl/simkl_search_all_page.dart';
+import 'package:mywatchlist/ui/features/library/views/simkl/simkl_user_page.dart';
+import 'package:mywatchlist/ui/core/shell/home_screen.dart'
     show HomeShell, HomeTab, ShellBackScope;
-import 'package:mywatchlist/screens/search/search_tab_page.dart';
+import 'package:mywatchlist/ui/features/search/views/search_tab_page.dart';
 import 'package:mywatchlist/ui/core/haptics/app_haptics.dart';
 import 'package:mywatchlist/ui/core/shell/offline_bar.dart';
 import 'package:mywatchlist/ui/core/shell/sync_toast.dart';
-import 'package:mywatchlist/user/theme/theme_bloc.dart';
-import 'package:mywatchlist/user/theme/theme_state.dart';
-import 'package:mywatchlist/widgets/Simkl/simkl_catalogue.dart';
-import 'package:mywatchlist/widgets/common/background.dart';
-import 'package:mywatchlist/widgets/common/bottomnavbar.dart';
-import 'package:mywatchlist/widgets/common/scroll_chrome.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_queue_cubit.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_queue_drawer.dart';
+import 'package:mywatchlist/ui/core/theme/theme_bloc.dart';
+import 'package:mywatchlist/ui/core/theme/theme_state.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/simkl/simkl_catalogue.dart';
+import 'package:mywatchlist/ui/core/widgets/common/background.dart';
+import 'package:mywatchlist/ui/core/widgets/common/bottomnavbar.dart';
+import 'package:mywatchlist/ui/core/widgets/common/scroll_chrome.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/sync_queue_cubit.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/sync_queue_drawer.dart';
 
 /// Catalogue-style unified navigation shell shared across every Main Tracker
 /// (`MyAnimeList`, `AniList`, `Kitsu`, `Simkl`).

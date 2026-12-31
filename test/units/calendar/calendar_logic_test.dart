@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mwl_commons/mwl_commons.dart' show LiveChartEpisode;
-import 'package:mywatchlist/user/preferences/content_preferences.dart';
-import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
-import 'package:mywatchlist/widgets/calendar/calendar_ics.dart';
-import 'package:mywatchlist/widgets/calendar/calendar_logic.dart';
-import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
+import 'package:mywatchlist/data/services/user/preferences/content_preferences.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/airing_schedule.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/calendar_ics.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/calendar_logic.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/calendar_models.dart';
 
 CalendarEntry _entry(int id, DateTime at, {String? status, int ep = 1, int? total}) => CalendarEntry(
       malId: id,

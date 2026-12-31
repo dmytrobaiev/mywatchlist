@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/home_screen.dart' show TrackerSwitchScreen;
-import 'package:mywatchlist/user/trackers/models/tracker_model.dart' show TrackerInfo;
+import 'package:mywatchlist/ui/core/shell/home_screen.dart' show TrackerSwitchScreen;
+import 'package:mywatchlist/data/services/user/trackers/models/tracker_model.dart' show TrackerInfo;
 
 void main() {
   setUpAll(() => S.load(const Locale('en')));

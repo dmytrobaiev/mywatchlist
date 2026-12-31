@@ -1,11 +1,11 @@
 import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/notifications/notification_backend.dart';
-import 'package:mywatchlist/services/notifications/notification_gate.dart';
-import 'package:mywatchlist/services/notifications/notification_models.dart';
+import 'package:mywatchlist/data/services/notifications/notification_backend.dart';
+import 'package:mywatchlist/data/services/notifications/notification_gate.dart';
+import 'package:mywatchlist/data/services/notifications/notification_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Permission-only fake: the gate never schedules anything.

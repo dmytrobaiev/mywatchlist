@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/screens/user_profile/sections/profile_tabs_source.dart';
-import 'package:mywatchlist/screens/user_profile/sections/reviews_section.dart';
-import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
-import 'package:mywatchlist/screens/user_profile/user_profile_view.dart';
-import 'package:mywatchlist/services/api/MAL/mal_user_prof.dart';
+import 'package:mywatchlist/ui/features/profile/views/sections/profile_tabs_source.dart';
+import 'package:mywatchlist/ui/features/profile/views/sections/reviews_section.dart';
+import 'package:mywatchlist/ui/features/profile/views/user_profile_data.dart';
+import 'package:mywatchlist/ui/features/profile/views/user_profile_view.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_user_prof.dart';
 
 String _fixture(String name) =>
     File('test/units/mal-profile-extras/fixtures/$name').readAsStringSync();

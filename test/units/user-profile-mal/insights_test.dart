@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/screens/user_profile/user_insights.dart';
+import 'package:mywatchlist/ui/features/profile/views/user_insights.dart';
 
 InsightRow row(
   int id, {

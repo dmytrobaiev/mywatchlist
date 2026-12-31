@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/domain/capabilities/tracker_capabilities.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/sync_entry.dart';
 
 /// Immutable field-level diff of a list entry mutation.
 ///

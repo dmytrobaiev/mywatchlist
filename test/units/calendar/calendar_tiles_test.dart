@@ -4,10 +4,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/calendar/calendar_logic.dart';
-import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
-import 'package:mywatchlist/widgets/calendar/calendar_tiles.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/calendar_logic.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/calendar_models.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/calendar_tiles.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _pump(WidgetTester tester, Locale locale, Widget child) async {

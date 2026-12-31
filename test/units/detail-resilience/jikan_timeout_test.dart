@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_client.dart';
 
 void main() {
   final url = Uri.parse('https://api.jikan.moe/v4/anime/1/statistics');

@@ -1,5 +1,5 @@
-import 'package:mywatchlist/services/auth/mal_authresp.dart';
-import 'package:mywatchlist/user/base_user.dart';
+import 'package:mywatchlist/data/services/auth/mal_authresp.dart';
+import 'package:mywatchlist/data/services/user/base_user.dart';
 
 /// Minimal user, same refresh behaviour as UserMalV2 without its singleton.
 class FakeUser extends BaseUser<AuthResponse> {

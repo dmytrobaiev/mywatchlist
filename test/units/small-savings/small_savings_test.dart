@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_conversations.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
-import 'package:mywatchlist/services/notifications/mal_hub_poller.dart';
-import 'package:mywatchlist/widgets/home/maintenance_notice.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_episode.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/episodes_page.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/mal_conversations.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/mal_messages_api.dart';
+import 'package:mywatchlist/data/services/notifications/mal_hub_poller.dart';
+import 'package:mywatchlist/ui/features/home/widgets/maintenance_notice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Boxes extends MalMessagesApi {

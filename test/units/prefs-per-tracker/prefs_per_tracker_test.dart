@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
-import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<PreferencesBloc> _bloc({AccountType tracker = AccountType.myanimelist}) async {

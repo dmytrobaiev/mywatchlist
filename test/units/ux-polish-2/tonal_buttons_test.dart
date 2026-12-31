@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/user/theme/app_themes.dart';
+import 'package:mywatchlist/ui/core/theme/app_themes.dart';
 
 void main() {
   for (final brightness in Brightness.values) {

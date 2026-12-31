@@ -2,16 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mwl_commons/mwl_commons.dart' show LiveChartEpisode;
-import 'package:mywatchlist/constants/constants.dart' show TabType;
+import 'package:mywatchlist/domain/models/constants.dart' show TabType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/actions/detail_actions.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
-import 'package:mywatchlist/screens/MAL/detail/header/detail_header.dart';
-import 'package:mywatchlist/screens/MAL/detail/header/header_meta.dart';
-import 'package:mywatchlist/screens/MAL/detail/header/next_episode.dart';
-import 'package:mywatchlist/screens/MAL/detail/tabs_customizer.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/actions/detail_actions.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_data.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/header/detail_header.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/header/header_meta.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/header/next_episode.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/tabs_customizer.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 MalAnime _content({String? status, List<Genre>? genres, double? mean = 8.5}) => MalAnime(

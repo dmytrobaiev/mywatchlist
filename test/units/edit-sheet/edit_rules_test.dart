@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
-import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/edit_rules.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/list_entry.dart';
 
 import 'fixtures.dart';
 

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/screens/user_profile/sections/stats_section.dart';
-import 'package:mywatchlist/screens/user_profile/user_insights.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/charts/distribution_radar.dart';
+import 'package:mywatchlist/ui/features/profile/views/sections/stats_section.dart';
+import 'package:mywatchlist/ui/features/profile/views/user_insights.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/core/widgets/charts/distribution_radar.dart';
 
 InsightRow _row(int id, String status, int score, List<String> genres) => InsightRow(
       id: id,

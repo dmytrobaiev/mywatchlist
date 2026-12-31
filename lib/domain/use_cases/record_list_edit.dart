@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/data/repositories/entry_write_queue_repository.dart';
 import 'package:mywatchlist/data/repositories/work_identity_repository.dart';
 import 'package:mywatchlist/domain/capabilities/entry_patch.dart';
 import 'package:mywatchlist/domain/identity/work_identity.dart';
 import 'package:mywatchlist/domain/use_cases/plan_entry_write.dart';
-import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
-import 'package:mywatchlist/user/user_manager.dart';
+import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/data/services/user/user_manager.dart';
 
 /// Outcome of [RecordListEdit.call].
 @immutable

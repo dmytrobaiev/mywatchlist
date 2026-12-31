@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/enums.dart' show SeasonType;
-import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_rows.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/domain/models/enums.dart' show SeasonType;
+import 'package:mywatchlist/data/services/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/kitsu/kitsu_rows.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
 
 void main() {
   test('every home section kind maps to a Kitsu search or to nothing', () {

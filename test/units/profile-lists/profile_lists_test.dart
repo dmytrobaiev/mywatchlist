@@ -2,12 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:mywatchlist/screens/user_profile/sections/weekly_section.dart';
-import 'package:mywatchlist/screens/user_profile/user_profile_view.dart';
-import 'package:mywatchlist/services/api/MAL/user_anime_statistics.dart' show ListStats;
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
-import 'package:mywatchlist/widgets/user/list/mal_user_list_adapter.dart';
+import 'package:mywatchlist/ui/features/profile/views/sections/weekly_section.dart';
+import 'package:mywatchlist/ui/features/profile/views/user_profile_view.dart';
+import 'package:mywatchlist/data/services/api/MAL/user_anime_statistics.dart' show ListStats;
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/mal_user_list_adapter.dart';
 
 ListEntryView _entry(int id, {BroadcastSlot? slot, ReleaseState state = ReleaseState.releasing}) =>
     ListEntryView(

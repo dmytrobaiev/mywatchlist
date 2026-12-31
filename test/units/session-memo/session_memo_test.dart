@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart';
-import 'package:mywatchlist/services/cache/session_memo.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_episode.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/episodes_page.dart';
+import 'package:mywatchlist/data/cache/session_memo.dart';
 
 void main() {
   group('SessionMemo', () {

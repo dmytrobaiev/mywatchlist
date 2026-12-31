@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_screen.dart' show DetailCollapsedTitle;
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_screen.dart' show DetailCollapsedTitle;
 
 Widget _bar(double current, {double min = 104, double max = 400}) => MaterialApp(
       theme: ThemeData(colorScheme: const ColorScheme.dark(surface: Colors.black)),

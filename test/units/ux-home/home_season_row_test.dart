@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/cache/cachemanager.dart';
-import 'package:mywatchlist/enums.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/widgets/home/home_sections.dart';
+import 'package:mywatchlist/data/cache/cachemanager.dart';
+import 'package:mywatchlist/domain/models/enums.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/ui/features/home/widgets/home_sections.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Anime _anime(int id, String title, int members) =>

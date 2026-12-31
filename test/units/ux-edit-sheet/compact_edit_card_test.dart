@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/tracker_sync_service.dart';
-import 'package:mywatchlist/widgets/user/contenteditwidget.dart';
-import 'package:mywatchlist/widgets/user/cross_tracker_widget.dart';
-import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
-import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
-import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
-import 'package:mywatchlist/widgets/user/edit/quick_edit_sheet.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
+import 'package:mywatchlist/data/services/tracker_sync_service.dart';
+import 'package:mywatchlist/ui/features/library/widgets/contenteditwidget.dart';
+import 'package:mywatchlist/ui/features/library/widgets/cross_tracker_widget.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/edit_rules.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/list_entry.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/list_entry_service.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/quick_edit_sheet.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/sync_entry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../edit-sheet/fixtures.dart';

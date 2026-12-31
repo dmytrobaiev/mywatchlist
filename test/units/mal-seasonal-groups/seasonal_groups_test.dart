@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/enums.dart';
-import 'package:mywatchlist/screens/seasonal/season_utils.dart';
-import 'package:mywatchlist/screens/seasonal/seasonal_data.dart';
+import 'package:mywatchlist/domain/models/enums.dart';
+import 'package:mywatchlist/ui/features/explore/views/seasonal/season_utils.dart';
+import 'package:mywatchlist/ui/features/explore/views/seasonal/seasonal_data.dart';
 
 void main() {
   const fall = SeasonKey(SeasonType.FALL, 2026);

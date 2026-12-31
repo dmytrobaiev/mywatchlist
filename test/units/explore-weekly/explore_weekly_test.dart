@@ -2,13 +2,13 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mwl_commons/mwl_commons.dart' show PageParsers;
-import 'package:mywatchlist/screens/explore/explore_data.dart';
-import 'package:mywatchlist/screens/weekly/weekly_data.dart';
-import 'package:mywatchlist/services/api/MAL/mal_api.dart';
-import 'package:mywatchlist/user/preferences/content_preferences.dart' show TimezonePref;
-import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
-import 'package:mywatchlist/widgets/user/list/list_query.dart';
+import 'package:mywatchlist/ui/features/explore/views/explore_data.dart';
+import 'package:mywatchlist/ui/features/calendar/views/weekly/weekly_data.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/data/services/user/preferences/content_preferences.dart' show TimezonePref;
+import 'package:mywatchlist/ui/core/widgets/common/list_sort_filter.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_query.dart';
 
 import '../../helpers/html_fixtures.dart';
 import 'dart:io';

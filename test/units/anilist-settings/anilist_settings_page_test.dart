@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_settings_page.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_settings_service.dart';
+import 'package:mywatchlist/ui/features/library/views/anilist/anilist_settings_page.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_settings_service.dart';
 
 import '../../helpers/no_network.dart';
 import '../../helpers/pump_app.dart';

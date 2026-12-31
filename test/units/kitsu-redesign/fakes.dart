@@ -3,12 +3,12 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_media_detail.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_catalog.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_graphql.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_http.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_library.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_media_detail.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/kitsu/kitsu_my_library.dart';
 
 /// The title page record of Frieren saved from an anonymous read of kitsu.io on 2026-10-28
 /// (pictures removed so no widget asks the network for one).

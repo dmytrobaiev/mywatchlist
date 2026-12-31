@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
-import 'package:mywatchlist/services/api/SimKl/scrapper/simkl_web_client.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
+import 'package:mywatchlist/data/services/api/SimKl/scrapper/simkl_web_client.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_client.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_detail_service.dart';
 
 String fixture(String name) => File('test/units/simkl-media-page/fixtures/$name').readAsStringSync();
 

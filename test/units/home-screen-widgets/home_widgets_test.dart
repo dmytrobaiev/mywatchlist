@@ -5,16 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/actions/detail_actions.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
-import 'package:mywatchlist/screens/settings/mal_home_settings.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/services/home_widgets/home_widgets.dart';
-import 'package:mywatchlist/services/notifications/notification_models.dart';
-import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
-import 'package:mywatchlist/widgets/calendar/calendar_logic.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/actions/detail_actions.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_data.dart';
+import 'package:mywatchlist/ui/features/settings/views/mal_home_settings.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/data/services/home_widgets/home_widgets.dart';
+import 'package:mywatchlist/data/services/notifications/notification_models.dart';
+import 'package:mywatchlist/data/services/user/MAL/mal_home_preferences_bloc.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/airing_schedule.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/calendar_logic.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class FakePlatform implements HomeWidgetsPlatform {

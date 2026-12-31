@@ -1,5 +1,5 @@
-import 'package:mywatchlist/services/notifications/notification_backend.dart';
-import 'package:mywatchlist/services/notifications/notification_models.dart';
+import 'package:mywatchlist/data/services/notifications/notification_backend.dart';
+import 'package:mywatchlist/data/services/notifications/notification_models.dart';
 
 /// Records every call instead of touching the notification plugin.
 class FakeBackend implements NotificationBackend {

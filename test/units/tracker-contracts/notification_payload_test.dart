@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
-import 'package:mywatchlist/services/notifications/notification_models.dart' show animePayload;
-import 'package:mywatchlist/services/notifications/notification_payload.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
+import 'package:mywatchlist/data/services/notifications/notification_models.dart' show animePayload;
+import 'package:mywatchlist/data/services/notifications/notification_payload.dart';
 
 void main() {
   const mal = AccountType.myanimelist;

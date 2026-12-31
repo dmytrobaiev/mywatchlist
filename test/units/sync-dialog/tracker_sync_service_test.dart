@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart';
-import 'package:mywatchlist/services/tracker_sync_service.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_errors.dart';
+import 'package:mywatchlist/domain/models/constants.dart';
+import 'package:mywatchlist/data/services/tracker_sync_service.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/sync_entry.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/sync_errors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';

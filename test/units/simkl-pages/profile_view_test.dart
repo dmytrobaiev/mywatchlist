@@ -3,12 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_user_prof.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/Simkl/simkl_profile_view.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_client.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_models.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_user_prof.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/simkl/simkl_profile_view.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

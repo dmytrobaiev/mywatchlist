@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/search/search_catalog.dart';
-import 'package:mywatchlist/widgets/user/list/list_query.dart';
+import 'package:mywatchlist/ui/features/search/views/search_catalog.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_query.dart';
 
 void main() {
   test('list genre chips read in French, other names kept (#119)', () async {

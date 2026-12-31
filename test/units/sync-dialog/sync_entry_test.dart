@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
+import 'package:mywatchlist/domain/models/constants.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/sync_entry.dart';
 
 void main() {
   group('StatusMaps', () {

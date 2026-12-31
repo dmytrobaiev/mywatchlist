@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/services/updater/release_service.dart';
-import 'package:mywatchlist/services/updater/update_controller.dart';
+import 'package:mywatchlist/data/services/updater/release_service.dart';
+import 'package:mywatchlist/data/services/updater/update_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeReleases extends ReleaseService {

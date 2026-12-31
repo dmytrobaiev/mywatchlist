@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/settings/about_settings.dart';
-import 'package:mywatchlist/utils/web_launcher.dart';
+import 'package:mywatchlist/ui/features/settings/views/about_settings.dart';
+import 'package:mywatchlist/ui/core/utils/web_launcher.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
-import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
-import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
-import 'package:mywatchlist/services/api/Tenrai/tenrai_params.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_api.dart';
+import 'package:mywatchlist/data/services/api/Tenrai/tenrai_api.dart';
+import 'package:mywatchlist/data/services/api/Tenrai/tenrai_client.dart';
+import 'package:mywatchlist/data/services/api/Tenrai/tenrai_params.dart';
 
 import 'tenrai_fakes.dart';
 
@@ -23,7 +23,7 @@ void main() {
   test('one method per OpenAPI path: 103 paths, no duplicate', () {
     expect(TenraiApi.paths.length, 103);
     expect(TenraiApi.paths.toSet().length, 103);
-    final spec = File('lib/services/api/Tenrai/tenrai_api.dart').readAsStringSync();
+    final spec = File('lib/data/services/api/Tenrai/tenrai_api.dart').readAsStringSync();
     for (final path in TenraiApi.paths) {
       expect(spec.contains('`GET $path`'), isTrue, reason: 'no method documented for $path');
     }

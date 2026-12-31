@@ -4,8 +4,8 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/main.dart' show appNavigatorKey;
-import 'package:mywatchlist/utils/deep_links.dart';
-import 'package:mywatchlist/utils/web_launcher.dart';
+import 'package:mywatchlist/ui/core/utils/deep_links.dart';
+import 'package:mywatchlist/ui/core/utils/web_launcher.dart';
 
 /// System links handed to the app, without the platform channel.
 class _FakeAppLinks implements AppLinks {

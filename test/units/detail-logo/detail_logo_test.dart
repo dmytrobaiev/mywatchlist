@@ -5,15 +5,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/constants/constants.dart' show TitleLang;
+import 'package:mywatchlist/domain/models/constants.dart' show TitleLang;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
-import 'package:mywatchlist/screens/MAL/detail/header/detail_header.dart';
-import 'package:mywatchlist/screens/MAL/detail/header/header_background.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/services/api/meta/meta_api.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_data.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/header/detail_header.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/header/header_background.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/data/services/api/meta/meta_api.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/core/widgets/common/app_image.dart';
 
 import '../../helpers/no_network.dart';
 

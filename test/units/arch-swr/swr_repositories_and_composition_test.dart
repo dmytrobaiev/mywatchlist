@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:mywatchlist/data/repositories/entry_write_queue_repository.dart';

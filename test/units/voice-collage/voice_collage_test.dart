@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/voice_collage_screen.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/character_page.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/voice_collage_screen.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/character_page.dart';
 
 List<VoiceRole> _roles(int n) => [
       for (var i = 0; i < n; i++)

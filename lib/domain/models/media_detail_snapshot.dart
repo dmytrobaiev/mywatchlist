@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/domain/identity/work_identity.dart';
 
 /// Canonical, tracker-agnostic media detail snapshot used by

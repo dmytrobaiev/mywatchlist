@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
-import 'package:mywatchlist/widgets/Anilist/anilist_home_sections.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_rows.dart';
-import 'package:mywatchlist/widgets/Simkl/simkl_home_plan.dart';
+import 'package:mywatchlist/data/services/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/ui/features/library/widgets/anilist/anilist_home_sections.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/kitsu/kitsu_rows.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/simkl/simkl_home_plan.dart';
 
 const _newKinds = [
   SectionType.topAnimeOva,

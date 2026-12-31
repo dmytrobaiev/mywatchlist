@@ -7,12 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/user_profile/sections/comments_section.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
-import 'package:mywatchlist/services/api/MAL/web/profile_comments_api.dart';
-import 'package:mywatchlist/services/auth/mal_authresp.dart';
-import 'package:mywatchlist/services/auth/mal_web_session.dart';
-import 'package:mywatchlist/user/user_mal_v2.dart';
+import 'package:mywatchlist/ui/features/profile/views/sections/comments_section.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/mal_web_client.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/profile_comments_api.dart';
+import 'package:mywatchlist/data/services/auth/mal_authresp.dart';
+import 'package:mywatchlist/data/services/auth/mal_web_session.dart';
+import 'package:mywatchlist/data/services/user/user_mal_v2.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 String _fixture(String name) => File('test/units/mal-session/fixtures/$name').readAsStringSync();

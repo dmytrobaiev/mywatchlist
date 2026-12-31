@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
-import 'package:mywatchlist/widgets/Simkl/simkl_feeds.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_discover_service.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/simkl/simkl_feeds.dart';
 
 import 'fakes.dart';
 

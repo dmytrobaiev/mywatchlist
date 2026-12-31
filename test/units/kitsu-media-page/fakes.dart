@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_media_detail.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_graphql.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_http.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_media_detail.dart';
 
 /// Saved from anonymous read-only calls to kitsu.io on 2026-10-28. Nothing here reaches Kitsu.
 String fixtureText(String name) => File('test/units/kitsu-media-page/fixtures/$name.json').readAsStringSync();

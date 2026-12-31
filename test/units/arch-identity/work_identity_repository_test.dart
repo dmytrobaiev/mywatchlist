@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/domain/models/constants.dart';
 import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:mywatchlist/data/repositories/work_identity_repository.dart';
 import 'package:mywatchlist/domain/identity/work_identity.dart';
-import 'package:mywatchlist/services/tracker_sync_service.dart';
-import 'package:mywatchlist/widgets/user/sync/tracker_clients.dart';
+import 'package:mywatchlist/data/services/tracker_sync_service.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/tracker_clients.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../sync-dialog/fakes.dart';

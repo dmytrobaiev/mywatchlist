@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
-import 'package:mywatchlist/user/language/language_bloc.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_cards.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_format.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_graphql.dart';
+import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/kitsu/kitsu_media_cards.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/kitsu/kitsu_media_format.dart';
 
 import 'fakes.dart';
 

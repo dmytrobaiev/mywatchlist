@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/ui/core/haptics/app_haptics.dart';
 import 'package:mywatchlist/ui/core/sheets/filter_sheet/filter_subview_host.dart';
-import 'package:mywatchlist/widgets/common/list_sort_filter.dart'
+import 'package:mywatchlist/ui/core/widgets/common/list_sort_filter.dart'
     show FilterSheetDragControls, showDraggableFilterModalSheet;
 
 /// One declarative inline sub-view registered in [UnifiedFilterSheet].

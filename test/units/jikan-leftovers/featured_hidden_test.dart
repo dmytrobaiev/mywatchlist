@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/featured_section.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/sections/featured_section.dart';
 
 /// Owner's rule: a title without featured articles has no Featured Articles
 /// section at all (title row and tab), as in DailyAL.

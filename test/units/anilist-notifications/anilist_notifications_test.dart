@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_notifications_page.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_notifications_service.dart';
-import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_bell.dart';
-import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_tile.dart';
+import 'package:mywatchlist/ui/features/library/views/anilist/anilist_notifications_page.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_notifications_service.dart';
+import 'package:mywatchlist/ui/features/social/widgets/anilist/notifications/anilist_notification_bell.dart';
+import 'package:mywatchlist/ui/features/social/widgets/anilist/notifications/anilist_notification_tile.dart';
 
 import '../../helpers/no_network.dart';
 

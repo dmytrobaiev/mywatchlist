@@ -1,0 +1,11 @@
+export 'package:mywatchlist/data/services/api/MAL/models/forum/board.dart';
+export 'package:mywatchlist/data/services/api/MAL/models/forum/categories.dart';
+export 'package:mywatchlist/data/services/api/MAL/models/forum/forum.dart';
+export 'package:mywatchlist/data/services/api/MAL/models/forum/forum_html.dart';
+export 'package:mywatchlist/data/services/api/MAL/models/forum/forum_topic_data.dart';
+export 'package:mywatchlist/data/services/api/MAL/models/forum/forum_topic_poll.dart';
+export 'package:mywatchlist/data/services/api/MAL/models/forum/forum_topic_post.dart';
+export 'package:mywatchlist/data/services/api/MAL/models/forum/forum_topics.dart';
+export 'package:mywatchlist/data/services/api/MAL/models/forum/forum_topics_data.dart';
+export 'package:mywatchlist/data/services/api/MAL/models/forum/forum_user.dart';
+export 'package:mywatchlist/data/services/api/MAL/models/forum/sub_board.dart';

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart';
-import 'package:mywatchlist/utils/file_extensions.dart';
-import 'package:mywatchlist/utils/url_formatter.dart';
+import 'package:mywatchlist/domain/models/constants.dart';
+import 'package:mywatchlist/ui/core/utils/file_extensions.dart';
+import 'package:mywatchlist/ui/core/utils/url_formatter.dart';
 
 void main() {
   group('String.formatForUrl', () {

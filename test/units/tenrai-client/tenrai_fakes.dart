@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
+import 'package:mywatchlist/data/services/api/Tenrai/tenrai_client.dart';
 
 /// Real Tenrai answers (trimmed to two rows per list), saved on 2026-10-28.
 String tenraiFixture(String name) =>

@@ -3,9 +3,9 @@ import 'dart:io' show SocketException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/services/auth/kitsu_auth.dart';
-import 'package:mywatchlist/user/base_user.dart';
-import 'package:mywatchlist/user/user_kitsu_v2.dart';
+import 'package:mywatchlist/data/services/auth/kitsu_auth.dart';
+import 'package:mywatchlist/data/services/user/base_user.dart';
+import 'package:mywatchlist/data/services/user/user_kitsu_v2.dart';
 
 /// #88 item 2: a Kitsu sign in that fails leaves "in progress" at the source, so no caller
 /// has to free the status itself. Fake HTTP only, never the real Kitsu.

@@ -4,12 +4,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_media_page.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
-import 'package:mywatchlist/user/language/language_bloc.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_paged_screen.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/utils/web_launcher.dart';
+import 'package:mywatchlist/ui/features/detail/views/kitsu/kitsu_media_page.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_graphql.dart';
+import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/kitsu/kitsu_paged_screen.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/core/utils/web_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/no_network.dart';

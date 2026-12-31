@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/screens/search/search_queries.dart';
-import 'package:mywatchlist/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/ui/features/search/views/search_queries.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_api.dart';
 
 void main() {
   test('suggested@manga still parses (empty state is served by the API layer)', () {

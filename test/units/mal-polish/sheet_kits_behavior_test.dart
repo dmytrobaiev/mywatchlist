@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/domain/capabilities/tracker_capabilities.dart';
 import 'package:mywatchlist/domain/identity/work_identity.dart';
 import 'package:mywatchlist/ui/core/sheets/filter_sheet/filter_subview_host.dart';
 import 'package:mywatchlist/ui/core/sheets/filter_sheet/unified_filter_sheet.dart';
 import 'package:mywatchlist/ui/core/sheets/quick_edit/unified_quick_edit_sheet.dart';
-import 'package:mywatchlist/widgets/user/edit/quick_edit_sheet.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/quick_edit_sheet.dart';
 
 void main() {
   group('FilterSubViewHost & UnifiedFilterSheet (Items 2 & 4)', () {

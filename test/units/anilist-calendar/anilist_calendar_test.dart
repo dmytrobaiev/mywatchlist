@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/Anilist/calendar/anilist_calendar_page.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
+import 'package:mywatchlist/data/services/api/Anilist/anilist_discover_service.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/anilist/anilist_calendar_page.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart' show ListEntryStatus;
 
 import '../../helpers/no_network.dart';
 

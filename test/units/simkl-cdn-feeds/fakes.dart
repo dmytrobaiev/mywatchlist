@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_cdn.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_cdn.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_client.dart';
 
 /// A saved CDN answer of `fixtures/` (trimmed real files fetched on 2026-10-28).
 String fixture(String name) => File('test/units/simkl-cdn-feeds/fixtures/$name').readAsStringSync();

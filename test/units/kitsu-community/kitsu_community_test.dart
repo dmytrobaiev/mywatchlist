@@ -7,13 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_forum_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_group_page.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_post_page.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
-import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_media_discussion_page.dart';
+import 'package:mywatchlist/ui/features/social/views/kitsu/kitsu_forum_page.dart';
+import 'package:mywatchlist/ui/features/detail/views/kitsu/kitsu_group_page.dart';
+import 'package:mywatchlist/ui/features/detail/views/kitsu/kitsu_post_page.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_feed.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_graphql.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_http.dart';
+import 'package:mywatchlist/ui/features/social/widgets/kitsu/kitsu_media_discussion_page.dart';
 
 /// Saved from anonymous read-only calls to kitsu.io (2026-10-28). Nothing here reaches Kitsu,
 /// nothing writes to a tracker account. Pictures are dropped so no widget fetches one.

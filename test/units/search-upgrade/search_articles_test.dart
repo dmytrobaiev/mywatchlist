@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/screens/search/search_filters.dart';
-import 'package:mywatchlist/screens/search/search_service.dart';
-import 'package:mywatchlist/screens/search/search_articles_parser.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/anime_news_featured.dart';
+import 'package:mywatchlist/ui/features/search/views/search_filters.dart';
+import 'package:mywatchlist/ui/features/search/views/search_service.dart';
+import 'package:mywatchlist/ui/features/search/views/search_articles_parser.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/anime_news_featured.dart';
 
 AnimeNewsOrFeaturedResult _fixture(String name) {
   final body = File('test/units/search-upgrade/fixtures/mal_$name.html').readAsStringSync();

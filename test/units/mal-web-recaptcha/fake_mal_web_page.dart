@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_web_form_submitter.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/mal_web_form_submitter.dart';
 
 /// A fake MAL page for [MalWebFormSubmitter]: no WebView, nothing leaves the test. It records
 /// the cookies, the loaded page, the filled fields and the click, and answers with [answer].

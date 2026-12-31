@@ -6,9 +6,9 @@ import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:mywatchlist/data/repositories/entry_write_queue_repository.dart';
 import 'package:mywatchlist/data/repositories/work_identity_repository.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/settings/diagnostics_screen.dart';
-import 'package:mywatchlist/widgets/common/battery_hint_sheet.dart';
-import 'package:mywatchlist/widgets/common/crash_recovery_screen.dart';
+import 'package:mywatchlist/ui/features/settings/views/diagnostics_screen.dart';
+import 'package:mywatchlist/ui/core/widgets/common/battery_hint_sheet.dart';
+import 'package:mywatchlist/ui/core/widgets/common/crash_recovery_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 

@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
-import 'package:mywatchlist/services/notifications/notification_service.dart';
-import 'package:mywatchlist/widgets/calendar/airing_schedule.dart' show AiringEpisode;
-import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
+import 'package:mywatchlist/data/services/notifications/notification_service.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/airing_schedule.dart' show AiringEpisode;
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../notifications/fakes.dart';

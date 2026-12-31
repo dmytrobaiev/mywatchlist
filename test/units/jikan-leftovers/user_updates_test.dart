@@ -4,9 +4,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mwl_api/handlers/handler_core.dart';
 import 'package:mwl_commons/mwl_commons.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
-import 'package:mywatchlist/services/api/mwl_api.dart';
-import 'package:mywatchlist/widgets/MAL/content/userupdate_widget.dart' show statusKey;
+import 'package:mywatchlist/data/services/api/Jikan/jikan_fallbacks.dart';
+import 'package:mywatchlist/data/services/api/mwl_api.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/userupdate_widget.dart' show statusKey;
 
 import '../../helpers/html_fixtures.dart';
 

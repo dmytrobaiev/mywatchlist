@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
+import 'package:mywatchlist/domain/models/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/home_screen.dart' show ShellBackScope;
-import 'package:mywatchlist/screens/search/general_search_screen.dart';
-import 'package:mywatchlist/screens/search/search_filter_panel.dart';
-import 'package:mywatchlist/screens/search/search_filters.dart';
-import 'package:mywatchlist/widgets/common/scroll_chrome.dart';
-import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
-import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/core/shell/home_screen.dart' show ShellBackScope;
+import 'package:mywatchlist/ui/features/search/views/general_search_screen.dart';
+import 'package:mywatchlist/ui/features/search/views/search_filter_panel.dart';
+import 'package:mywatchlist/ui/features/search/views/search_filters.dart';
+import 'package:mywatchlist/ui/core/widgets/common/scroll_chrome.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/cards/entry_cards.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/cards/entry_parts.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/no_network.dart';

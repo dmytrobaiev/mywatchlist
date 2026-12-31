@@ -5,11 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_news.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
-import 'package:mywatchlist/services/api/Jikan/mal_news_page.dart';
-import 'package:mywatchlist/widgets/MAL/home/show_news.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_news.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_fallbacks.dart';
+import 'package:mywatchlist/data/services/api/Jikan/mal_news_page.dart';
+import 'package:mywatchlist/ui/features/home/widgets/mal/show_news.dart';
 
 import '../../helpers/no_network.dart';
 import '../../helpers/pump_app.dart';

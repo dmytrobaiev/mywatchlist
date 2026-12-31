@@ -6,11 +6,11 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/user_profile/sections/clubs_section.dart';
-import 'package:mywatchlist/screens/user_profile/sections/friends_section.dart';
-import 'package:mywatchlist/screens/user_profile/sections/history_section.dart';
-import 'package:mywatchlist/screens/user_profile/sections/profile_tabs_source.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/user_friends.dart';
+import 'package:mywatchlist/ui/features/profile/views/sections/clubs_section.dart';
+import 'package:mywatchlist/ui/features/profile/views/sections/friends_section.dart';
+import 'package:mywatchlist/ui/features/profile/views/sections/history_section.dart';
+import 'package:mywatchlist/ui/features/profile/views/sections/profile_tabs_source.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/user_friends.dart';
 
 import '../../helpers/no_network.dart';
 

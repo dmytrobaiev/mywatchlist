@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mwl_commons/mwl_commons.dart' hide Constants, ContentType;
-import 'package:mywatchlist/services/api/mwl_api.dart';
+import 'package:mywatchlist/data/services/api/mwl_api.dart';
 
 import '../../helpers/html_fixtures.dart';
 import '../../helpers/no_network.dart';

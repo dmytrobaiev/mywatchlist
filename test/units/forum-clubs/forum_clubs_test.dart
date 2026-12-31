@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/MAL/models/club/club_data.dart';
-import 'package:mywatchlist/widgets/forum/bbcode_widget.dart';
-import 'package:mywatchlist/widgets/forum/club_tiles.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart';
-import 'package:mywatchlist/widgets/forum/forum_paged_list.dart';
+import 'package:mywatchlist/data/services/api/MAL/models/club/club_data.dart';
+import 'package:mywatchlist/ui/features/social/widgets/forum/bbcode_widget.dart';
+import 'package:mywatchlist/ui/features/social/widgets/forum/club_tiles.dart';
+import 'package:mywatchlist/ui/features/social/widgets/forum/forum_common.dart';
+import 'package:mywatchlist/ui/features/social/widgets/forum/forum_paged_list.dart';
 
 import '../../helpers/pump_app.dart';
 

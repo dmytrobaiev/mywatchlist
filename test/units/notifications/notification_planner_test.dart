@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/services/notifications/notification_models.dart';
-import 'package:mywatchlist/services/notifications/notification_planner.dart';
-import 'package:mywatchlist/user/preferences/notification_preferences.dart';
-import 'package:mywatchlist/utils/app_routes.dart' show NotificationRoute, NotificationRouteKind;
-import 'package:mywatchlist/widgets/calendar/airing_schedule.dart' show AiringEpisode;
+import 'package:mywatchlist/data/services/notifications/notification_models.dart';
+import 'package:mywatchlist/data/services/notifications/notification_planner.dart';
+import 'package:mywatchlist/data/services/user/preferences/notification_preferences.dart';
+import 'package:mywatchlist/ui/core/utils/app_routes.dart' show NotificationRoute, NotificationRouteKind;
+import 'package:mywatchlist/ui/features/calendar/widgets/airing_schedule.dart' show AiringEpisode;
 
 import 'fakes.dart';
 

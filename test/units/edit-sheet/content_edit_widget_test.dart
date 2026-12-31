@@ -5,15 +5,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/user/private_notes/private_notes_store.dart';
-import 'package:mywatchlist/widgets/user/contenteditwidget.dart';
-import 'package:mywatchlist/widgets/user/edit/edit_fields.dart'
+import 'package:mywatchlist/data/services/api/MAL/mal_connect.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/data/repositories/private_notes/private_notes_store.dart';
+import 'package:mywatchlist/ui/features/library/widgets/contenteditwidget.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/edit_fields.dart'
     show ExpressiveSegmentedRow;
-import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
-import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
-import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/edit_rules.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/list_entry.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/list_entry_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fixtures.dart';

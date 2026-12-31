@@ -9,17 +9,17 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuDocument;
-import 'package:mywatchlist/services/api/Kitsu/kitsu_profile.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_social.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_profile_view.dart';
-import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_activity_tab.dart';
-import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_category_donut.dart';
-import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_people.dart';
-import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_rows.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_graphql.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_http.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_media.dart' show KitsuDocument;
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_profile.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_social.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/kitsu/kitsu_profile_view.dart';
+import 'package:mywatchlist/ui/features/profile/widgets/kitsu/kitsu_activity_tab.dart';
+import 'package:mywatchlist/ui/features/profile/widgets/kitsu/kitsu_category_donut.dart';
+import 'package:mywatchlist/ui/features/profile/widgets/kitsu/kitsu_people.dart';
+import 'package:mywatchlist/ui/features/profile/widgets/kitsu/kitsu_profile_rows.dart';
 
 /// Saved anonymous read-only answers of kitsu.io (see the kitsu-graphql unit). Nothing here
 /// reaches Kitsu and nothing writes to a tracker account.

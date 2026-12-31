@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/actions/more_info_modal.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/widgets/MAL/content/more_info_widget.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/actions/more_info_modal.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_data.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/more_info_widget.dart';
 
 import '../../helpers/no_network.dart';
 import '../../helpers/pump_app.dart';

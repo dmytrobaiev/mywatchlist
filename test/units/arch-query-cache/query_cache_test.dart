@@ -3,14 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/cache/cached_user_profile.dart';
-import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/data/cache/cached_user_profile.dart';
+import 'package:mywatchlist/domain/models/constants.dart';
 import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/data/db/app_database.dart';
-import 'package:mywatchlist/screens/explore/explore_data.dart';
-import 'package:mywatchlist/services/cache/navigation_memory.dart';
-import 'package:mywatchlist/services/cache/session_memo.dart';
-import 'package:mywatchlist/widgets/home/home_sections.dart';
+import 'package:mywatchlist/ui/features/explore/views/explore_data.dart';
+import 'package:mywatchlist/data/cache/navigation_memory.dart';
+import 'package:mywatchlist/data/cache/session_memo.dart';
+import 'package:mywatchlist/ui/features/home/widgets/home_sections.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 

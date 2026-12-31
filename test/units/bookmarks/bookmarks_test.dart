@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/cache/bookmarks.dart';
+import 'package:mywatchlist/data/cache/bookmarks.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

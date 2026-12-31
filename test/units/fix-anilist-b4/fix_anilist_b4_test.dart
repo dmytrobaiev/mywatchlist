@@ -5,15 +5,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_thread_page.dart';
-import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_profile_service.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/Anilist/anilist_profile_view.dart';
-import 'package:mywatchlist/widgets/Anilist/anilist_user_list_adapter.dart';
-import 'package:mywatchlist/widgets/Anilist/social/anilist_html.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/features/library/views/anilist/anilist_thread_page.dart';
+import 'package:mywatchlist/ui/features/profile/views/user_profile_data.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_profile_service.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_social_service.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/library/widgets/anilist/anilist_profile_view.dart';
+import 'package:mywatchlist/ui/features/library/widgets/anilist/anilist_user_list_adapter.dart';
+import 'package:mywatchlist/ui/features/social/widgets/anilist/social/anilist_html.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 

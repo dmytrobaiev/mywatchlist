@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' as constants;
-import 'package:mywatchlist/constants/constants.dart' show Constants, showConfirmationDialog;
-import 'package:mywatchlist/enums.dart';
+import 'package:mywatchlist/domain/models/constants.dart' as constants;
+import 'package:mywatchlist/domain/models/constants.dart' show Constants, showConfirmationDialog;
+import 'package:mywatchlist/domain/models/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 
 import '../../helpers/pump_app.dart';

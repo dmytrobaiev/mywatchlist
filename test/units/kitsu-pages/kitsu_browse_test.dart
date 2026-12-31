@@ -3,11 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_browse_screen.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_media_page.dart' as title_page;
-import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_media_detail.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
+import 'package:mywatchlist/ui/features/detail/views/kitsu/kitsu_browse_screen.dart';
+import 'package:mywatchlist/ui/features/detail/views/kitsu/kitsu_media_page.dart' as title_page;
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_graphql.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_media_detail.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_catalog.dart';
 
 import 'kitsu_fakes.dart';
 

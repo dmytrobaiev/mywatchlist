@@ -7,15 +7,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/media_section.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/services/api/meta/meta_api.dart';
-import 'package:mywatchlist/services/theme_music/theme_player.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/MAL/content/videowidget.dart';
-import 'package:mywatchlist/widgets/common/theme_music/floating_theme_player.dart';
-import 'package:mywatchlist/widgets/common/theme_music/theme_cards.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_data.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/sections/media_section.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/data/services/api/meta/meta_api.dart';
+import 'package:mywatchlist/data/services/theme_music/theme_player.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/videowidget.dart';
+import 'package:mywatchlist/ui/core/widgets/common/theme_music/floating_theme_player.dart';
+import 'package:mywatchlist/ui/core/widgets/common/theme_music/theme_cards.dart';
 
 import '../../helpers/no_network.dart';
 

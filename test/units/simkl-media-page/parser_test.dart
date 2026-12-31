@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/services/api/SimKl/scrapper/simkl_page_parser.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
+import 'package:mywatchlist/data/services/api/SimKl/scrapper/simkl_page_parser.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_detail_models.dart';
 
 /// Offline: pages saved from simkl.com on 2026-10-28 (scripts, styles and SVGs stripped) and the
 /// examples of Simkl's OpenAPI document (api.simkl.org/openapi.json, "verified against the live API").

@@ -6,14 +6,14 @@ import 'package:http/testing.dart';
 import 'package:mwl_commons/mwl_commons.dart'
     show ContentCharacterHtml, ContentCharactersHtml, VoiceActorHtml;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/characters_staff_screen.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_statistics.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart';
-import 'package:mywatchlist/widgets/MAL/content/adaptation_widget.dart';
-import 'package:mywatchlist/widgets/MAL/content/scorestatisticswidget.dart';
-import 'package:mywatchlist/widgets/MAL/home/animecharacterwidget.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/characters_staff_screen.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_statistics.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_fallbacks.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/anime_detailed_html.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/adaptation_widget.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/scorestatisticswidget.dart';
+import 'package:mywatchlist/ui/features/home/widgets/mal/animecharacterwidget.dart';
 
 import '../../helpers/no_network.dart';
 import '../../helpers/pump_app.dart';

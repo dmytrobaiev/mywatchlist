@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
+import 'package:mywatchlist/domain/models/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
-import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/cards/entry_cards.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/cards/entry_parts.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _app(Widget child, {double textScale = 1}) => MaterialApp(

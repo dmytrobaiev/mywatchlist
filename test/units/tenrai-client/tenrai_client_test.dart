@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
+import 'package:mywatchlist/data/services/api/Tenrai/tenrai_client.dart';
 
 void main() {
   /// A fake clock: `delay` advances `now` instead of sleeping, and records sends.

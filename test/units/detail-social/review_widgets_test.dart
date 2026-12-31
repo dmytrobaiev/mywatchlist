@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
-import 'package:mywatchlist/widgets/MAL/content/show_reviews.dart';
-import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
-import 'package:mywatchlist/widgets/MAL/review/review_detail_page.dart';
-import 'package:mywatchlist/widgets/MAL/review/review_filter_bar.dart';
-import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
-import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
-import 'package:mywatchlist/widgets/MAL/review/review_summary.dart';
-import 'package:mywatchlist/widgets/MAL/review/reviews_feed.dart';
-import 'package:mywatchlist/widgets/MAL/review/reviews_list_screen.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_review.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/show_reviews.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/blocked_reviewers.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/review_detail_page.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/review_filter_bar.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/review_item.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/review_logic.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/review_summary.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/reviews_feed.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/reviews_list_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/pump_app.dart';

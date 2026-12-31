@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/screens/user_profile/sections/about_section.dart'
+import 'package:mywatchlist/ui/features/profile/views/sections/about_section.dart'
     show formatAboutHtml;
 import 'package:mywatchlist/ui/core/text/mal_content_linkifier.dart';
-import 'package:mywatchlist/widgets/forum/bbcode_widget.dart';
+import 'package:mywatchlist/ui/features/social/widgets/forum/bbcode_widget.dart';
 
 void main() {
   group('MalContentLinkifier.labelForUrl', () {

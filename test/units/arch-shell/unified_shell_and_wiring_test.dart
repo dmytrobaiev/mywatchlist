@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:mywatchlist/data/repositories/draft_repository.dart';
@@ -13,12 +13,12 @@ import 'package:mywatchlist/domain/capabilities/entry_patch.dart';
 import 'package:mywatchlist/domain/identity/work_identity.dart';
 import 'package:mywatchlist/domain/use_cases/list_mutation_bridge.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/settings/diagnostics_screen.dart';
+import 'package:mywatchlist/ui/features/settings/views/diagnostics_screen.dart';
 import 'package:mywatchlist/ui/core/shell/offline_bar.dart';
 import 'package:mywatchlist/ui/core/shell/sync_toast.dart';
 import 'package:mywatchlist/ui/core/shell/unified_app_shell.dart';
-import 'package:mywatchlist/widgets/Anilist/social/anilist_composer.dart';
-import 'package:mywatchlist/widgets/user/profile/profile_comments.dart';
+import 'package:mywatchlist/ui/features/social/widgets/anilist/social/anilist_composer.dart';
+import 'package:mywatchlist/ui/features/profile/widgets/profile_comments.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _FakeWriteExecutor implements EntryWriteExecutor {

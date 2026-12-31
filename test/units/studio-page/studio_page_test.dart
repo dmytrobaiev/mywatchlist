@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart' show EntryListTile;
-import 'package:mywatchlist/screens/studios/studio_screen.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/studio_page.dart';
-import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/cards/entry_cards.dart' show EntryListTile;
+import 'package:mywatchlist/ui/features/explore/views/studios/studio_screen.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/studio_page.dart';
+import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 String _fixture() =>

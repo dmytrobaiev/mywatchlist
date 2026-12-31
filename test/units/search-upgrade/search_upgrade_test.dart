@@ -1,11 +1,11 @@
 import 'dart:ui' show Locale;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/enums.dart';
+import 'package:mywatchlist/domain/models/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/search/search_catalog.dart';
-import 'package:mywatchlist/screens/search/search_filters.dart';
-import 'package:mywatchlist/screens/search/search_queries.dart';
-import 'package:mywatchlist/widgets/MAL/search/filtermodal.dart';
+import 'package:mywatchlist/ui/features/search/views/search_catalog.dart';
+import 'package:mywatchlist/ui/features/search/views/search_filters.dart';
+import 'package:mywatchlist/ui/features/search/views/search_queries.dart';
+import 'package:mywatchlist/ui/features/search/widgets/mal/filtermodal.dart';
 
 void main() {
   group('genre names to MAL ids', () {

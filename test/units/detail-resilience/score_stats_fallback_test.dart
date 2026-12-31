@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mwl_commons/mwl_commons.dart' show ContentStatsHtml, ScoreVotesHtml, StatusCountsHtml;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/content_stats_source.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_statistics.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/widgets/MAL/content/scorestatisticswidget.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/sections/content_stats_source.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_statistics.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/scorestatisticswidget.dart';
 
 import '../../helpers/no_network.dart';
 import '../../helpers/pump_app.dart';

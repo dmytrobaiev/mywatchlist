@@ -2,16 +2,16 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
-import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
-import 'package:mywatchlist/services/notifications/notification_service.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/Anilist/anilist_user_list_adapter.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_user_list_adapter.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
-import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
+import 'package:mywatchlist/data/services/api/Anilist/anilist_list_service.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_library.dart';
+import 'package:mywatchlist/data/services/notifications/notification_service.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/library/widgets/anilist/anilist_user_list_adapter.dart';
+import 'package:mywatchlist/ui/features/library/widgets/kitsu/kitsu_user_list_adapter.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/user_list_adapter.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/sync_entry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../anilist-pages/anilist_pages_test.dart' show entry, fakeGql, media;
@@ -101,7 +101,7 @@ void main() {
   });
 
   test('the Simkl list page has its three catalogues and no title workaround', () {
-    final source = File('lib/pages/Simkl/simkl_user_page.dart').readAsStringSync();
+    final source = File('lib/ui/features/library/views/simkl/simkl_user_page.dart').readAsStringSync();
     expect(source, contains("categories = ['tv', 'anime', 'movie']"));
     expect(source, isNot(contains('keepSwitch')));
     expect(source, isNot(contains('defaultCategory')));

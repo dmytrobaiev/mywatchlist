@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_fab.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/widgets/user/contenteditwidget.dart';
-import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
-import 'package:mywatchlist/widgets/user/edit/edit_sections.dart';
-import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
-import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_data.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_fab.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/ui/features/library/widgets/contenteditwidget.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/edit_rules.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/edit_sections.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/list_entry.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/list_entry_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, dynamic> _json({String status = 'watching', int score = 0, int watched = 3}) => {

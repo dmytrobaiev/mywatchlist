@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/domain/capabilities/tracker_capabilities.dart';
 import 'package:mywatchlist/domain/identity/work_identity.dart';
-import 'package:mywatchlist/widgets/user/edit/quick_edit_sheet.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/quick_edit_sheet.dart';
 
 /// Declarative configuration describing what a page wants from Quick Edit.
 ///

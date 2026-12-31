@@ -4,9 +4,9 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_errors.dart';
-import 'package:mywatchlist/widgets/user/sync/tracker_clients.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/sync_entry.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/sync_errors.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/tracker_clients.dart';
 
 /// Sender over a [MockClient]: fakes only, nothing reaches a tracker.
 AuthSender senderFor(

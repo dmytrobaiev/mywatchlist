@@ -5,28 +5,28 @@ import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:mywatchlist/constants/constants.dart'
+import 'package:mywatchlist/domain/models/constants.dart'
     show DisplaySubType, DisplayType, HomePageTileSize, getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/episode_cards.dart' show EpisodeExtras;
-import 'package:mywatchlist/screens/MAL/episodes/episodes_screen.dart'
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/sections/episode_cards.dart' show EpisodeExtras;
+import 'package:mywatchlist/ui/features/detail/views/mal/episodes/episodes_screen.dart'
     show TenraiEpisodesStore, showEpisodeSheet;
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart' show AnimeEpisode;
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart' show AnimeReview;
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart' show AnimeVideos;
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart' show Picture;
-import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart'
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_episode.dart' show AnimeEpisode;
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_review.dart' show AnimeReview;
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_videos.dart' show AnimeVideos;
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart' show Picture;
+import 'package:mywatchlist/data/services/api/MAL/scrapper/anime_detailed_html.dart'
     show CharacterNode, Link;
-import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart' show EpisodeEntry;
-import 'package:mywatchlist/services/api/meta/meta_api.dart' show MetaEpisode;
-import 'package:mywatchlist/widgets/common/app_image.dart' show AppImage;
-import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/MAL/content/animepictures.dart';
-import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart' show InterestStackPictures;
-import 'package:mywatchlist/screens/user_profile/user_profile_view.dart'
+import 'package:mywatchlist/data/services/api/MAL/scrapper/episodes_page.dart' show EpisodeEntry;
+import 'package:mywatchlist/data/services/api/meta/meta_api.dart' show MetaEpisode;
+import 'package:mywatchlist/ui/core/widgets/common/app_image.dart' show AppImage;
+import 'package:mywatchlist/data/services/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/animepictures.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/intereststackwidget.dart' show InterestStackPictures;
+import 'package:mywatchlist/ui/features/profile/views/user_profile_view.dart'
     show ProfileTabStrip, UserProfileTab;
-import 'package:mywatchlist/widgets/MAL/home/animecharacterwidget.dart'
+import 'package:mywatchlist/ui/features/home/widgets/mal/animecharacterwidget.dart'
     show
         StaffCrewSection,
         emptyAvatarIconColor,
@@ -34,28 +34,28 @@ import 'package:mywatchlist/widgets/MAL/home/animecharacterwidget.dart'
         primaryStaffRole,
         sortStaffBySeniority,
         staffRoleSeniority;
-import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
-import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
-import 'package:mywatchlist/widgets/MAL/review/review_detail_page.dart' show ReviewDetailPage;
-import 'package:mywatchlist/widgets/MAL/review/review_logic.dart'
+import 'package:mywatchlist/ui/core/widgets/common/app_popup_menu.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/blocked_reviewers.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/review_detail_page.dart' show ReviewDetailPage;
+import 'package:mywatchlist/ui/features/reviews/widgets/review_logic.dart'
     show formatReviewRelativeTime, malReviewAllTags, malReviewTagIds;
-import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
-import 'package:mywatchlist/widgets/common/app_colors.dart';
-import 'package:mywatchlist/widgets/common/image_preview.dart'
+import 'package:mywatchlist/ui/features/calendar/widgets/calendar_models.dart';
+import 'package:mywatchlist/ui/core/widgets/common/app_colors.dart';
+import 'package:mywatchlist/ui/core/widgets/common/image_preview.dart'
     show previewDampedDragOffset, previewDragScale, zoomInImageList;
-import 'package:mywatchlist/widgets/common/category_toggle.dart';
-import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
-import 'package:mywatchlist/widgets/common/select/select_option.dart';
-import 'package:mywatchlist/widgets/common/sheet_top_bounce.dart';
-import 'package:mywatchlist/widgets/home/home_airing_calendar.dart';
-import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
-import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
-import 'package:mywatchlist/widgets/user/list/list_query.dart';
-import 'package:mywatchlist/widgets/user/list/plan_to_watch_picker.dart'
+import 'package:mywatchlist/ui/core/widgets/common/category_toggle.dart';
+import 'package:mywatchlist/ui/core/widgets/common/list_sort_filter.dart';
+import 'package:mywatchlist/ui/core/widgets/common/select/select_option.dart';
+import 'package:mywatchlist/ui/core/widgets/common/sheet_top_bounce.dart';
+import 'package:mywatchlist/ui/features/home/widgets/home_airing_calendar.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/cards/entry_cards.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/cards/entry_parts.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_query.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/plan_to_watch_picker.dart'
     show pickablePlanEntries;
-import 'package:mywatchlist/widgets/user/list/rapid_step_controller.dart';
-import 'package:mywatchlist/widgets/user/list/user_list_tab.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/rapid_step_controller.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/user_list_tab.dart';
 
 ListEntryView _sampleEntry({
   int id = 1,

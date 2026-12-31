@@ -5,9 +5,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/episodes/episodes_screen.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/episodes/episodes_screen.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_episode.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/episodes_page.dart';
 
 void main() {
   final body = File('test/units/mal-episodes/episode_list.html').readAsStringSync();

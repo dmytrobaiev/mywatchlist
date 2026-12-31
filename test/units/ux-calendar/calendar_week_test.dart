@@ -4,14 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mwl_commons/mwl_commons.dart' show LiveChartEpisode;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
-import 'package:mywatchlist/user/preferences/content_preferences.dart';
-import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
-import 'package:mywatchlist/widgets/calendar/calendar_cubit.dart';
-import 'package:mywatchlist/widgets/calendar/calendar_logic.dart';
-import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
-import 'package:mywatchlist/widgets/calendar/calendar_tiles.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/data/services/user/preferences/content_preferences.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/airing_schedule.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/calendar_cubit.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/calendar_logic.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/calendar_models.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/calendar_tiles.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 CalendarEntry _entry(int id, DateTime at, {int ep = 2, String? status}) => CalendarEntry(

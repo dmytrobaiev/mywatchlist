@@ -5,10 +5,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
-import 'package:mywatchlist/services/auth/mal_authresp.dart';
-import 'package:mywatchlist/services/auth/retry_policy.dart';
-import 'package:mywatchlist/user/base_user.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_connect.dart';
+import 'package:mywatchlist/data/services/auth/mal_authresp.dart';
+import 'package:mywatchlist/data/services/auth/retry_policy.dart';
+import 'package:mywatchlist/data/services/user/base_user.dart';
 
 import 'fake_user.dart';
 

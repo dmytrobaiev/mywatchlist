@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/content_stats_source.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_statistics.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/sections/content_stats_source.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_statistics.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_fallbacks.dart';
 import 'package:mwl_commons/mwl_commons.dart' show ContentStatsHtml, StatusCountsHtml;
 
 /// A Jikan call that never answers (the owner's network).

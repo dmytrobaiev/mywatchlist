@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/services/notifications/notification_service.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/calendar/airing_schedule.dart' show AiringEpisode;
+import 'package:mywatchlist/data/services/notifications/notification_service.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/airing_schedule.dart' show AiringEpisode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';

@@ -8,14 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/SimKl/scrapper/simkl_web_client.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_cdn.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
-import 'package:mywatchlist/user/accounts/account_bloc.dart';
-import 'package:mywatchlist/user/language/language_bloc.dart';
-import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/data/services/api/SimKl/scrapper/simkl_web_client.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_cdn.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_client.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_detail_service.dart';
+import 'package:mywatchlist/data/services/user/accounts/account_bloc.dart';
+import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
+import 'package:mywatchlist/data/services/user/MAL/mal_home_preferences_bloc.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Saved Simkl answers of `fixtures/` (copied from the simkl-media-page unit's real captures).

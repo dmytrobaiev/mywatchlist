@@ -3,14 +3,14 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mwl_commons/mwl_commons.dart' show ImageSet, MalNodeRef, ReviewHtml;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/explore/explore_sections.dart'
+import 'package:mywatchlist/ui/features/explore/views/explore_sections.dart'
     show ReviewCard, reviewHtmlToAnimeReview;
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
-import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart'
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_review.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/intereststackwidget.dart'
     show InterestStackPictures, InterestStackPosterFan;
-import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
-import 'package:mywatchlist/widgets/MAL/review/review_detail_page.dart';
-import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/blocked_reviewers.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/review_detail_page.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/review_item.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _wrap(Widget child) => MaterialApp(

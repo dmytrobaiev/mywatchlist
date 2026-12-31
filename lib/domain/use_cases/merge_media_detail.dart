@@ -1,4 +1,4 @@
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/domain/models/media_detail_snapshot.dart';
 
 /// Pure Domain Use Case implementing Catalogue-style multi-source detail

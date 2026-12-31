@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
-import 'package:mywatchlist/widgets/MAL/review/review_filter_bar.dart';
-import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_review.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/review_filter_bar.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/review_logic.dart';
 
 AnimeReview _review(String user, int overall) => AnimeReview(
       user: User(username: user),

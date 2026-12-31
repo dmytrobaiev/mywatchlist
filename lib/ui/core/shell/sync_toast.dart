@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/data/repositories/entry_write_queue_repository.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_queue_cubit.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_queue_drawer.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/sync_queue_cubit.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/sync_queue_drawer.dart';
 
 /// Non-intrusive floating pill that reacts to [EntryWriteQueueRepository.drainEvents]
 /// and briefly announces completed or failed background sync drains.

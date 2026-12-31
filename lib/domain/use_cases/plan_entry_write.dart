@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/domain/capabilities/entry_patch.dart';
 import 'package:mywatchlist/domain/capabilities/tracker_capabilities.dart';
 import 'package:mywatchlist/domain/identity/work_identity.dart';

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
-import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
-import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
-import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
-import 'package:mywatchlist/widgets/user/list/bulk/list_bulk.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/edit_rules.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/list_entry.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/list_entry_service.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/bulk/list_bulk.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
 
 /// Records the writes; [failing] ids throw like a refused MAL request.
 class _FakeService implements ListEntryService {

@@ -6,14 +6,14 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/constants/constants.dart';
-import 'package:mywatchlist/services/auth/anilist_auth_v2.dart';
-import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
-import 'package:mywatchlist/user/accounts/account_bloc.dart';
-import 'package:mywatchlist/user/base_user.dart';
-import 'package:mywatchlist/user/session_scoped_caches.dart';
-import 'package:mywatchlist/user/user_anilist_v2.dart';
-import 'package:mywatchlist/user/user_mal_v2.dart';
+import 'package:mywatchlist/domain/models/constants.dart';
+import 'package:mywatchlist/data/services/auth/anilist_auth_v2.dart';
+import 'package:mywatchlist/data/services/auth/mal_auth_v2.dart';
+import 'package:mywatchlist/data/services/user/accounts/account_bloc.dart';
+import 'package:mywatchlist/data/services/user/base_user.dart';
+import 'package:mywatchlist/data/cache/session_scoped_caches.dart';
+import 'package:mywatchlist/data/services/user/user_anilist_v2.dart';
+import 'package:mywatchlist/data/services/user/user_mal_v2.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

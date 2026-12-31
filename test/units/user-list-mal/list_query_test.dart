@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
-import 'package:mywatchlist/widgets/user/list/list_query.dart';
+import 'package:mywatchlist/ui/core/widgets/common/list_sort_filter.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_query.dart';
 
 import 'fixtures.dart';
 

@@ -3,12 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/auth/mal_web_session.dart';
-import 'package:mywatchlist/user/accounts/account_bloc.dart';
-import 'package:mywatchlist/user/language/language_bloc.dart';
-import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
+import 'package:mywatchlist/data/services/auth/mal_web_session.dart';
+import 'package:mywatchlist/data/services/user/accounts/account_bloc.dart';
+import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
+import 'package:mywatchlist/ui/features/home/widgets/mal/homeappbar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeCookies implements WebViewCookies {

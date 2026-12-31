@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
-import 'package:mywatchlist/widgets/Simkl/simkl_feeds.dart';
-import 'package:mywatchlist/widgets/Simkl/simkl_home_plan.dart';
+import 'package:mywatchlist/data/services/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/simkl/simkl_feeds.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/simkl/simkl_home_plan.dart';
 
 HomeSectionPreference _s(SectionType type, {bool enabled = true, int count = 15}) =>
     HomeSectionPreference(type: type, enabled: enabled, itemCount: count);

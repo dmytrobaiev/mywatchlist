@@ -6,11 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/user_updates_section.dart';
-import 'package:mywatchlist/services/api/MAL/web/friends_updates_api.dart';
-import 'package:mywatchlist/widgets/MAL/content/userupdate_widget.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
-import 'package:mywatchlist/services/auth/mal_web_session.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/sections/user_updates_section.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/friends_updates_api.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/userupdate_widget.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/mal_web_client.dart';
+import 'package:mywatchlist/data/services/auth/mal_web_session.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 

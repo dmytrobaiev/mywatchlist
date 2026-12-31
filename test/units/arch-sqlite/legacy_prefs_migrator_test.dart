@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/cache/bookmarks.dart';
+import 'package:mywatchlist/data/cache/bookmarks.dart';
 import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:mywatchlist/data/db/legacy_prefs_migrator.dart';
 import 'package:path/path.dart' as p;

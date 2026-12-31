@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
-import 'package:mywatchlist/services/api/MAL/mal_user_prof.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/user_friends.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/user_history.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/user_anime_statistics.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/user_profile_page.dart';
+import 'package:mywatchlist/ui/features/profile/views/user_profile_data.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_user_prof.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/user_friends.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/user_history.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/user_anime_statistics.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/user_profile_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, dynamic> jikanFull({String name = 'neo'}) => {

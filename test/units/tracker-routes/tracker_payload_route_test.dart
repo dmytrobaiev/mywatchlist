@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/domain/models/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/notifications/notification_payload.dart';
-import 'package:mywatchlist/user/accounts/account_bloc.dart';
-import 'package:mywatchlist/user/accounts/models/account.dart';
-import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/data/services/notifications/notification_payload.dart';
+import 'package:mywatchlist/data/services/user/accounts/account_bloc.dart';
+import 'package:mywatchlist/data/services/user/accounts/models/account.dart';
+import 'package:mywatchlist/ui/core/utils/app_routes.dart';
 
 class _FakeAccountBloc extends Fake implements AccountBloc {
   _FakeAccountBloc(AccountType selected)

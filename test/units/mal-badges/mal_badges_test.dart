@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/user_badges.dart';
-import 'package:mywatchlist/widgets/user/profile/profile_badges.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/user_badges.dart';
+import 'package:mywatchlist/ui/features/profile/widgets/profile_badges.dart';
 
 String _fixture() => File('test/units/mal-badges/fixtures/badges_page.html').readAsStringSync();
 

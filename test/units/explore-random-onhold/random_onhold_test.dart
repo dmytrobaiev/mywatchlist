@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/screens/explore/random_picker.dart';
+import 'package:mywatchlist/ui/features/explore/views/random_picker.dart';
 
 void main() {
   test('the on hold list is the same MAL status word for anime and manga', () {

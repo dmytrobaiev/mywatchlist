@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/enums.dart';
+import 'package:mywatchlist/domain/models/enums.dart';
 
 void main() {
   group('season maps', () {

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/home_screen.dart' show HomeShell, HomeTab;
-import 'package:mywatchlist/services/app_shortcuts/app_shortcuts.dart';
-import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/ui/core/shell/home_screen.dart' show HomeShell, HomeTab;
+import 'package:mywatchlist/data/services/app_shortcuts/app_shortcuts.dart';
+import 'package:mywatchlist/ui/core/utils/app_routes.dart';
 
 void main() {
   setUpAll(() async => S.load(const Locale('en')));

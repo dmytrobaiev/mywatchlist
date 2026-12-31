@@ -5,13 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_character_page.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_staff_page.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_studio_page.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_people_service.dart';
-import 'package:mywatchlist/widgets/Anilist/people/anilist_people_ui.dart';
+import 'package:mywatchlist/ui/features/library/views/anilist/anilist_character_page.dart';
+import 'package:mywatchlist/ui/features/library/views/anilist/anilist_staff_page.dart';
+import 'package:mywatchlist/ui/features/library/views/anilist/anilist_studio_page.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_actions.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_people_service.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/anilist/people/anilist_people_ui.dart';
 
 import '../../helpers/no_network.dart';
 

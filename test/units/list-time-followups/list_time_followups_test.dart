@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType, DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
-import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
-import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
-import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
-import 'package:mywatchlist/widgets/user/list/list_query.dart';
-import 'package:mywatchlist/widgets/user/list/user_list_view.dart';
+import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/ui/core/widgets/common/list_sort_filter.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/cards/entry_cards.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/cards/entry_parts.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_query.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/user_list_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../user-list-mal/fixtures.dart';

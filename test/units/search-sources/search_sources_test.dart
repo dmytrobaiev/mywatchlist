@@ -2,18 +2,18 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/screens/studios/studio_screen.dart';
+import 'package:mywatchlist/ui/features/explore/views/studios/studio_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/parser.dart' as html;
 import 'package:mwl_commons/mwl_commons.dart' hide Constants, ContentType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/search/search_filters.dart';
-import 'package:mywatchlist/screens/search/search_service.dart';
-import 'package:mywatchlist/screens/search/search_sources.dart';
-import 'package:mywatchlist/screens/studios/studios_pager.dart';
-import 'package:mywatchlist/screens/studios/studios_screen.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/services/api/mwl_api.dart';
+import 'package:mywatchlist/ui/features/search/views/search_filters.dart';
+import 'package:mywatchlist/ui/features/search/views/search_service.dart';
+import 'package:mywatchlist/ui/features/search/views/search_sources.dart';
+import 'package:mywatchlist/ui/features/explore/views/studios/studios_pager.dart';
+import 'package:mywatchlist/ui/features/explore/views/studios/studios_screen.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/data/services/api/mwl_api.dart';
 
 import '../../helpers/no_network.dart';
 

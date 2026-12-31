@@ -4,9 +4,9 @@ import 'dart:io';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/updater/release_service.dart';
-import 'package:mywatchlist/services/updater/sha1.dart';
-import 'package:mywatchlist/services/updater/update_controller.dart';
+import 'package:mywatchlist/data/services/updater/release_service.dart';
+import 'package:mywatchlist/data/services/updater/sha1.dart';
+import 'package:mywatchlist/data/services/updater/update_controller.dart';
 
 const _tag = '2026.10.2';
 

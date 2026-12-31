@@ -1,0 +1,685 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:mywatchlist/domain/models/constants.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/actions/detail_actions.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/actions/more_info_modal.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_data.dart';
+import 'package:mywatchlist/data/services/api/meta/meta_api.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_edit_panel.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/quick_edit_sheet.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_error.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_fab.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_sections.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/header/detail_header.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/header/detail_title.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/header/next_episode.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/section_frame.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/sections/featured_section.dart' show FeaturedArticles;
+import 'package:mywatchlist/ui/features/search/views/search_history.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_api.dart';
+import 'package:mywatchlist/data/services/api/Tenrai/tenrai_api.dart';
+import 'package:mywatchlist/data/services/api/Tenrai/tenrai_detail_supplement.dart';
+import 'package:mywatchlist/data/services/api/Tenrai/tenrai_stack_hydrator.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_memory.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/data/services/user/accounts/provider/account_manager_singleton.dart';
+import 'package:mywatchlist/data/services/api/mwl_api.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/data/services/user/user_manager.dart';
+import 'package:mywatchlist/data/services/user/user_preference.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/media_platforms.dart' show ScheduleLinks;
+import 'package:mywatchlist/ui/features/detail/widgets/mal/synopsis_widget.dart';
+import 'package:mywatchlist/ui/core/widgets/common/slivers.dart';
+import 'package:scroll_to_index/scroll_to_index.dart';
+
+/// Anime / manga detail page (MyAnimeList data): collapsing header, tab bar
+/// synced with the scroll position, the ordered sections of
+/// [DetailSections] and the floating list editor.
+class ContentDetailedScreen extends StatefulWidget {
+  final Anime? node;
+  final int? id;
+  final String? heroTag;
+
+  /// `anime` or `manga`.
+  final String category;
+
+  const ContentDetailedScreen({
+    super.key,
+    required this.node,
+    this.id,
+    this.category = "anime",
+    this.heroTag,
+  });
+
+  @override
+  State<ContentDetailedScreen> createState() => _ContentDetailedScreenState();
+}
+
+class _ContentDetailedScreenState extends State<ContentDetailedScreen>
+    with TickerProviderStateMixin {
+  final GlobalKey _listKey = GlobalKey();
+  /// Height covered by the pinned app bar once collapsed (status bar,
+  /// toolbar, tab bar), kept up to date by [build]. A tab tap puts its
+  /// section right under it.
+  double _pinnedExtent = DetailHeader.toolbarHeight + DetailHeader.tabBarHeight;
+
+  late final AutoScrollController _scroll = AutoScrollController(
+    viewportBoundaryGetter: () => Rect.fromLTRB(0, _pinnedExtent, 0, 0),
+  );
+
+  late DetailData _data;
+  List<DetailSection> _sections = const [];
+  List<TabType> _tabTypes = const [];
+  late TabController _tabController;
+  final Map<TabType, GlobalKey> _sectionKeys = {};
+
+  StreamSubscription<List<TabType>>? _tabPrefSub;
+  StreamSubscription<TitleLang>? _titlePrefSub;
+  bool _tabSyncScheduled = false;
+  bool _programmaticTabScroll = false;
+  int _tabScrollGen = 0;
+  double _lastSyncOffset = double.negativeInfinity;
+
+  late TitleLang _titleLang;
+  bool _showContentEdit = false;
+  bool _crossTrackerEnabled = true;
+  LiveListStatus? _liveStatus;
+  bool _deletedOptimistically = false;
+  bool _fabExtended = true;
+
+  int get _id => (widget.node?.id ?? widget.id)!;
+
+  @override
+  void initState() {
+    super.initState();
+    final isAnime = widget.category != 'manga';
+    final cachedArt = isAnime ? MetaApi.peekMalArt(_id) : null;
+    _data = DetailData(
+      id: _id,
+      category: widget.category,
+      node: widget.node,
+      heroTag: widget.heroTag,
+      art: cachedArt,
+      artPending: isAnime && cachedArt == null,
+    );
+    _titleLang = Preferences.general.preferredTitle;
+    _tabController = TabController(length: 0, vsync: this);
+    // The only scroll listener of the page, registered once.
+    _scroll.addListener(_onScroll);
+    _tabPrefSub = Preferences.bloc?.stream
+        .map((s) => s.content.visibleTabs(manga: _data.isManga))
+        .distinct(listEquals)
+        .listen((_) => _refreshSections());
+    // The page follows the preferred title language when it changes.
+    _titlePrefSub = Preferences.bloc?.stream
+        .map((s) => s.general.preferredTitle)
+        .distinct()
+        .listen((lang) {
+      if (mounted) setState(() => _titleLang = lang);
+    });
+    _recordVisit(widget.node);
+    _loadCrossTrackerPref();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_onScroll);
+    _tabPrefSub?.cancel();
+    _titlePrefSub?.cancel();
+    _scroll.dispose();
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  // ---- Loading -----------------------------------------------------------
+
+  void _load() {
+    // A page opened again this session shows its details at once; MAL is asked again only
+    // when they are old or the list entry changed since.
+    final kept = DetailMemory.instance.read(widget.category, _id);
+    if (kept != null) _showContent(kept);
+    if (kept == null || !DetailMemory.instance.isFresh(widget.category, _id)) {
+      _loadMal();
+    } else {
+      _checkListEntry(kept);
+    }
+    _loadHtml();
+    if (_data.isAnime) {
+      _loadVideos();
+      _loadScheduleLinks();
+      _loadArt();
+      _loadThemes();
+    }
+  }
+
+  Future<void> _loadThemes() async {
+    final themes = await MetaApi.malThemes(_id);
+    if (!mounted || themes == null || themes.isEmpty) return;
+    _data = _data.copyWith(themes: themes);
+    _refreshSections();
+  }
+
+  Future<void> _loadArt() async {
+    final art = await MetaApi.malArt(_id);
+    if (!mounted) return;
+    final hasArt = art.logos.isNotEmpty || art.background != null;
+    setState(() {
+      _data = _data.copyWith(
+        art: hasArt ? art : null,
+        artPending: false,
+      );
+    });
+  }
+
+  void _retry() {
+    setState(() => _data = _data.copyWith(state: DetailLoadState.loading));
+    _load();
+  }
+
+  Future<void> _loadMal() async {
+    try {
+      final content = _data.isManga
+          ? await MalApi().getMangaDetails(_id)
+          : await MalApi().getAnimeDetails(_id);
+      if (!mounted) return;
+      DetailMemory.instance.write(widget.category, _id, content);
+      final first = !_data.hasContent;
+      _deletedOptimistically = false;
+      _data = _data.copyWith(content: content, state: DetailLoadState.loaded);
+      if (first) _afterContent(content);
+    } catch (e) {
+      debugPrint('Error loading MAL details for $_id: $e');
+      if (!mounted) return;
+      // A failed refresh after an edit keeps the details already shown.
+      if (!_data.hasContent) {
+        _data = _data.copyWith(state: DetailLoadState.failed, error: e);
+      }
+    }
+    _refreshSections();
+  }
+
+  /// Kept details shown: asks MAL for the list entry alone, which may have changed on another
+  /// device (completed from a TV app); the details are read again only when it did.
+  Future<void> _checkListEntry(MalAnime kept) async {
+    if (AccountManagerSingleton().selectedAcc != AccountType.myanimelist) return;
+    try {
+      final entry = await MalApi().getListEntry(_data.isManga ? 'manga' : 'anime', _id);
+      if (!mounted) return;
+      if (DetailMemory.entryChanged(kept.myListStatus, entry)) _loadMal();
+    } catch (_) {
+      // Offline or MAL down: the kept details stay.
+    }
+  }
+
+  /// Shows kept details (from [DetailMemory]) before MAL answers.
+  void _showContent(MalAnime content) {
+    _data = _data.copyWith(content: content, state: DetailLoadState.loaded);
+    _afterContent(content);
+    _refreshSections();
+  }
+
+  /// What follows the first details shown: the visit, the next episode and the featured
+  /// articles.
+  void _afterContent(MalAnime content) {
+    _recordVisit(Anime(
+      id: _id,
+      title: content.title,
+      imageUrl: content.mainPicture?.large ?? content.mainPicture?.medium ?? '',
+      score: content.mean ?? 0.0,
+      members: content.numListUsers ?? 0,
+    ));
+    _loadNextEpisode(content.status);
+    _loadFeatured(content.title);
+  }
+
+  Future<void> _loadHtml() async {
+    // Interest stack cover fans and official Media/Streaming/Resources link
+    // icons (JustWatch / MAL CDN) only exist in MAL HTML; fetch in parallel
+    // with Tenrai's detail supplement so we keep Tenrai's 18-person staff &
+    // structured metadata while rendering official MAL link icons & grouping.
+    unawaited(_loadInterestStacks());
+    final htmlFuture = MwlApi.i
+        .getAnimeDetailedHtml(widget.category, _id)
+        .catchError((Object e) {
+      debugPrint('Error loading HTML details for $_id: $e');
+      return null;
+    });
+
+    Map<String, dynamic>? supplement;
+    try {
+      supplement = await TenraiDetailSupplement.fetch(
+        category: widget.category,
+        id: _id,
+      );
+    } catch (e) {
+      debugPrint('Tenrai detail supplement for $_id failed, falling back to HTML: $e');
+    }
+    if (!mounted) return;
+
+    if (supplement != null) {
+      final merged = Map<String, dynamic>.from(supplement);
+      final existingStacks = _data.html?['interestStacks'];
+      if (existingStacks is List && existingStacks.isNotEmpty) {
+        merged['interestStacks'] = existingStacks;
+      }
+      _data = _data.copyWith(html: merged);
+      _refreshSections();
+    }
+
+    final html = await htmlFuture;
+    if (!mounted || html == null) return;
+
+    if (supplement != null) {
+      // Overlay MAL HTML links (with official icons & categories) and any
+      // missing fields onto the Tenrai supplement.
+      final merged = Map<String, dynamic>.from(_data.html ?? supplement);
+      for (final key in const ['streamingPlatforms', 'availableAt', 'resources']) {
+        final list = html[key];
+        if (list is List && list.isNotEmpty) {
+          merged[key] = list;
+        }
+      }
+      _data = _data.copyWith(html: merged);
+      _refreshSections();
+      return;
+    }
+
+    final merged = Map<String, dynamic>.from(html)..remove('interestStacks');
+    final existingStacks = _data.html?['interestStacks'];
+    if (existingStacks is List && existingStacks.isNotEmpty) {
+      merged['interestStacks'] = existingStacks;
+    }
+    _data = _data.copyWith(html: merged);
+    _refreshSections();
+  }
+
+  Future<void> _loadInterestStacks() async {
+    try {
+      final res = widget.category == 'manga'
+          ? await TenraiApi().getMangaStacks(_id)
+          : await TenraiApi().getAnimeStacks(_id);
+      final stacks = interestStacksFromTenrai(res);
+      if (!mounted || stacks.isEmpty) return;
+      final merged = Map<String, dynamic>.from(_data.html ?? const {});
+      merged['interestStacks'] = [for (final s in stacks) s.toJson()];
+      _data = _data.copyWith(html: merged);
+      _refreshSections();
+    } catch (e) {
+      debugPrint('Error loading Tenrai interest stacks for $_id: $e');
+    }
+  }
+
+  Future<void> _loadScheduleLinks() async {
+    final links = await ScheduleLinks.forMalId(_id);
+    if (!mounted || links == null) return;
+    _data = _data.copyWith(scheduleLinks: links);
+    _refreshSections();
+  }
+
+  Future<void> _loadVideos() async {
+    try {
+      final videos = await JikanApi().getAnimeVideos(_id);
+      if (!mounted) return;
+      _data = _data.copyWith(videos: videos);
+      _refreshSections();
+    } catch (e) {
+      debugPrint('Error loading Jikan videos for $_id: $e');
+    }
+  }
+
+  /// Featured articles, loaded here too so a title without any loses its
+  /// whole section (title row and tab) even before the section is built.
+  /// A failure is left to the section, which shows its error with Retry.
+  Future<void> _loadFeatured(String? title) async {
+    try {
+      final result = await FeaturedArticles.load(_id, _data.category, title ?? _data.title);
+      if (mounted && result.featuredArticles.isEmpty) _refreshSections();
+    } catch (_) {}
+  }
+
+  /// Countdown of an airing or upcoming anime (LiveChart / AniList schedule); once per page.
+  Future<void> _loadNextEpisode(String? status) async {
+    final hasCountdown =
+        status == 'currently_airing' || status == 'not_yet_aired';
+    if (!_data.isAnime || !hasCountdown || _data.nextEpisode != null) {
+      return;
+    }
+    final next = await NextEpisodes.forMalId(_id);
+    if (!mounted || next == null) return;
+    setState(() => _data = _data.copyWith(nextEpisode: next));
+  }
+
+  void _recordVisit(Anime? anime) {
+    if (anime == null) return;
+    if (_data.isManga) {
+      SearchHistory.instance.addRecentManga(anime);
+    } else {
+      SearchHistory.instance.addRecentAnime(anime);
+    }
+  }
+
+  Future<void> _loadCrossTrackerPref() async {
+    final enabled = await UserPreference().getCrossTrackerEnabled();
+    if (mounted) setState(() => _crossTrackerEnabled = enabled);
+  }
+
+  bool get _hasOtherTrackers => UserManager.instance.authenticatedTrackers
+      .any((t) => t != AccountType.myanimelist);
+
+  // ---- Sections and tab sync ---------------------------------------------
+
+  /// Rebuilds the section list from the current data and the saved order.
+  /// The tab controller is replaced only when the tab list changes, keeping
+  /// the selected section; the old one is disposed after the frame that
+  /// stops using it.
+  void _refreshSections() {
+    if (!mounted) return;
+    final sections = DetailSections.build(_data);
+    final tabs = [for (final s in sections) if (s.isTab) s.type];
+    if (!listEquals(tabs, _tabTypes)) {
+      final old = _tabController;
+      final selected = _tabTypes.isEmpty ? null : _tabTypes[old.index];
+      _tabController = TabController(
+        length: tabs.length,
+        vsync: this,
+        initialIndex: selected == null ? 0 : math.max(0, tabs.indexOf(selected)),
+      );
+      _tabTypes = tabs;
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
+    for (final type in tabs) {
+      _sectionKeys.putIfAbsent(type, () => GlobalKey(debugLabel: type.name));
+    }
+    setState(() => _sections = sections);
+  }
+
+  void _onScroll() {
+    final position = _scroll.position;
+    final offset = position.pixels;
+    if (_fabExtended && offset > 56) {
+      setState(() => _fabExtended = false);
+    } else if (!_fabExtended && offset <= 24) {
+      setState(() => _fabExtended = true);
+    }
+
+    // Tab sync: at most once per frame, after a real move, never while a tab
+    // tap is scrolling to its section.
+    if (_tabSyncScheduled || _programmaticTabScroll || _scroll.isAutoScrolling) {
+      return;
+    }
+    if ((position.pixels - _lastSyncOffset).abs() < 24) return;
+    _tabSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _tabSyncScheduled = false;
+      if (!mounted || _programmaticTabScroll || _scroll.isAutoScrolling) return;
+      _lastSyncOffset = _scroll.hasClients ? _scroll.offset : 0;
+      final index = _activeTabIndex();
+      if (index != null && index != _tabController.index) {
+        _tabController.animateTo(index);
+      }
+    });
+  }
+
+  /// Tab whose section sits right under the pinned header bar, matching the
+  /// [AutoScrollPosition.begin] alignment used by [_scrollToTab].
+  int? _activeTabIndex() {
+    if (_tabTypes.isEmpty || !_scroll.hasClients) return null;
+    final position = _scroll.position;
+    if (position.pixels <= 1) return 0;
+    final listBox = _listKey.currentContext?.findRenderObject() as RenderBox?;
+    if (listBox == null || !listBox.hasSize) return null;
+    final top = listBox.localToGlobal(Offset.zero).dy;
+    final bottom = top + listBox.size.height;
+    final anchor = math.max(top, _pinnedExtent) + 24;
+    int? firstVisible;
+    int? lastVisible;
+    int? lastAboveAnchor;
+    for (var i = 0; i < _tabTypes.length; i++) {
+      final box = _sectionKeys[_tabTypes[i]]?.currentContext?.findRenderObject()
+          as RenderBox?;
+      if (box == null || !box.attached || !box.hasSize) continue;
+      final itemTop = box.localToGlobal(Offset.zero).dy;
+      final itemBottom = itemTop + box.size.height;
+      if (itemBottom > top && itemTop < bottom) {
+        firstVisible ??= i;
+        lastVisible = i;
+      }
+      if (itemTop > bottom) break;
+      if (itemTop <= anchor) {
+        lastAboveAnchor = i;
+        if (itemBottom >= anchor) return i;
+      }
+    }
+    if (position.maxScrollExtent > 0 &&
+        position.pixels >= position.maxScrollExtent - 2 &&
+        lastVisible != null) {
+      return lastVisible;
+    }
+    return lastAboveAnchor ?? firstVisible;
+  }
+
+  // ---- Build -------------------------------------------------------------
+
+  String get _title => resolveDetailTitle(_data, _titleLang);
+
+  /// Scrolls to the section of tab [index], its top right under the pinned
+  /// bar. Holds a programmatic-scroll lock across the completion frame so
+  /// `scroll_to_index`'s synchronous `notifyListeners()` cannot race and
+  /// snap the active tab to a neighbouring section.
+  Future<void> _scrollToTab(int index) async {
+    if (index < 0 || index >= _tabController.length) return;
+    final gen = ++_tabScrollGen;
+    _programmaticTabScroll = true;
+    if (_tabController.index != index) {
+      _tabController.animateTo(index);
+    }
+    try {
+      await _scroll.scrollToIndex(index, preferPosition: AutoScrollPosition.begin);
+    } finally {
+      if (mounted && gen == _tabScrollGen) {
+        if (_scroll.hasClients) {
+          _lastSyncOffset = _scroll.offset;
+        }
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || gen != _tabScrollGen) return;
+          if (_scroll.hasClients) {
+            _lastSyncOffset = _scroll.offset;
+          }
+          _programmaticTabScroll = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _pinnedExtent = MediaQuery.paddingOf(context).top +
+        DetailHeader.toolbarHeight +
+        DetailHeader.tabBarHeight;
+    return Scaffold(
+      floatingActionButton: buildDetailFab(
+        data: _data,
+        editOpen: _showContentEdit,
+        extended: _fabExtended,
+        liveStatus: _liveStatus?.status,
+        liveScore: _liveStatus?.score,
+        deletedOptimistically: _deletedOptimistically,
+        onPressed: _openEditSheet,
+      ),
+      floatingActionButtonAnimator: NoScalingAnimation(),
+      body: CustomScrollView(
+        key: _listKey,
+        controller: _scroll,
+        slivers: [
+          _appBar(context),
+          _body(),
+          const SliverWrapper(SizedBox(height: 80)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openEditSheet() async {
+    if (!_data.hasContent || _showContentEdit) return;
+    setState(() => _showContentEdit = true);
+    final previousLive = _liveStatus;
+    final previousDeleted = _deletedOptimistically;
+    Future<void>? optimisticDeleteCommit;
+    try {
+      await showQuickEditModalSheet<void>(
+        context: context,
+        builder: (sheetContext, scrollController, controls) => DetailEditPanel(
+          data: _data,
+          showCrossTracker: _crossTrackerEnabled && _hasOtherTrackers,
+          live: _liveStatus,
+          deletedOptimistically: _deletedOptimistically,
+          scrollController: scrollController,
+          sheetControls: controls,
+          onUpdate: (success) {
+            if (success) _loadMal();
+          },
+          onLiveStatus: (live) {
+            if (mounted) {
+              setState(() {
+                _deletedOptimistically = false;
+                _liveStatus = live;
+              });
+            }
+          },
+          onSaveRollback: () {
+            if (mounted) {
+              setState(() {
+                _deletedOptimistically = previousDeleted;
+                _liveStatus = previousLive;
+              });
+            }
+          },
+          onOptimisticDelete: (commit) {
+            optimisticDeleteCommit = commit;
+            unawaited(commit.then((_) {
+              if (mounted) _loadMal();
+            }).catchError((Object _) {}));
+          },
+          onDeleteRollback: () {
+            if (mounted) {
+              setState(() {
+                _deletedOptimistically = previousDeleted;
+                _liveStatus = previousLive;
+              });
+            }
+          },
+          onDelete: () {
+            DetailMemory.instance.evict(widget.category, _id);
+            if (mounted) {
+              setState(() {
+                _deletedOptimistically = true;
+                _liveStatus = null;
+              });
+              if (optimisticDeleteCommit == null) {
+                _loadMal();
+              }
+            }
+            controls.dismiss();
+          },
+          onClose: controls.dismiss,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _showContentEdit = false);
+    }
+  }
+
+  SliverAppBar _appBar(BuildContext context) {
+    return SliverAppBar(
+      pinned: true,
+      expandedHeight: DetailHeader.extentFor(_data),
+      toolbarHeight: DetailHeader.toolbarHeight,
+      title: DetailCollapsedTitle(title: _title),
+      flexibleSpace: FlexibleSpaceBar(
+        collapseMode: CollapseMode.pin,
+        background: DetailHeader(
+          data: _data,
+          title: _title,
+          titleLang: _titleLang,
+          onTitleLangChanged: (lang) => setState(() => _titleLang = lang),
+          onMoreInfo: _data.hasContent
+              ? () => showMoreInfoModal(context, _data)
+              : null,
+        ),
+      ),
+      bottom: _tabBar(),
+      actions: buildDetailActions(context, _data),
+    );
+  }
+
+  PreferredSizeWidget _tabBar() {
+    if (!_data.hasContent) {
+      return PreferredSize(
+        preferredSize: const Size(double.infinity, DetailHeader.tabBarHeight),
+        child: const SizedBox.shrink(),
+      );
+    }
+    return TabBar(
+      isScrollable: true,
+      controller: _tabController,
+      tabAlignment: TabAlignment.start,
+      onTap: _scrollToTab,
+      tabs: [for (final type in _tabTypes) Tab(text: detailTabLabel(type))],
+    );
+  }
+
+  Widget _body() {
+    if (!_data.hasContent) {
+      if (_data.state == DetailLoadState.failed) {
+        return SliverToBoxAdapter(
+          child: DetailErrorView(error: _data.error, onRetry: _retry),
+        );
+      }
+      return const SliverWrapper(SysonpsisWidget());
+    }
+    return SliverList(
+      delegate: SliverChildBuilderDelegate(
+        (context, index) => _buildSection(index),
+        childCount: _sections.length,
+      ),
+    );
+  }
+
+  Widget _buildSection(int index) {
+    final section = _sections[index];
+    final frame = DetailSectionFrame(section: section, isFirst: index == 0);
+    if (!section.isTab) return frame;
+    return wrapScrollTag(
+      controller: _scroll,
+      index: _tabTypes.indexOf(section.type),
+      child: KeyedSubtree(key: _sectionKeys[section.type], child: frame),
+    );
+  }
+}
+
+/// Fades the detail title into the pinned AppBar as soon as the collapsing
+/// header snaps down to the tab bar (regardless of which tab is active).
+@visibleForTesting
+class DetailCollapsedTitle extends StatelessWidget {
+  final String title;
+
+  const DetailCollapsedTitle({super.key, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final settings =
+        context.dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
+    final collapsed =
+        settings != null && settings.currentExtent <= settings.minExtent + 12.0;
+    return AnimatedOpacity(
+      opacity: collapsed ? 1.0 : 0.0,
+      duration: const Duration(milliseconds: 180),
+      child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
+  }
+}

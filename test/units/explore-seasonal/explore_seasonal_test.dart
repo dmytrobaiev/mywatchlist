@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/cache/top_characters.dart';
-import 'package:mywatchlist/enums.dart';
+import 'package:mywatchlist/data/cache/top_characters.dart';
+import 'package:mywatchlist/domain/models/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/explore/explore_data.dart';
-import 'package:mywatchlist/screens/explore/explore_widgets.dart';
-import 'package:mywatchlist/screens/seasonal/season_utils.dart';
-import 'package:mywatchlist/screens/seasonal/seasonal_data.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/features/explore/views/explore_data.dart';
+import 'package:mywatchlist/ui/features/explore/views/explore_widgets.dart';
+import 'package:mywatchlist/ui/features/explore/views/seasonal/season_utils.dart';
+import 'package:mywatchlist/ui/features/explore/views/seasonal/seasonal_data.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
 
 import '../../helpers/pump_app.dart';
 

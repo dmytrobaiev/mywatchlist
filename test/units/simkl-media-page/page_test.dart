@@ -6,9 +6,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_media_page.dart';
-import 'package:mywatchlist/user/language/language_bloc.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/detail/views/simkl/simkl_media_page.dart';
+import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/no_network.dart';

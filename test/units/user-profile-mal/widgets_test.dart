@@ -4,12 +4,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/language/language_bloc.dart';
-import 'package:mywatchlist/widgets/charts/chart_palette.dart';
-import 'package:mywatchlist/widgets/charts/ranked_bar_list.dart';
-import 'package:mywatchlist/widgets/charts/score_stack_chart.dart';
-import 'package:mywatchlist/widgets/charts/status_bar_chart.dart';
-import 'package:mywatchlist/widgets/user/profile/profile_states.dart';
+import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
+import 'package:mywatchlist/ui/core/widgets/charts/chart_palette.dart';
+import 'package:mywatchlist/ui/core/widgets/charts/ranked_bar_list.dart';
+import 'package:mywatchlist/ui/core/widgets/charts/score_stack_chart.dart';
+import 'package:mywatchlist/ui/core/widgets/charts/status_bar_chart.dart';
+import 'package:mywatchlist/ui/features/profile/widgets/profile_states.dart';
 
 import '../../helpers/pump_app.dart';
 

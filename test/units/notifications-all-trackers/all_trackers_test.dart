@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
-import 'package:mywatchlist/services/notifications/notification_service.dart';
-import 'package:mywatchlist/user/preferences/notification_preferences.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
+import 'package:mywatchlist/data/services/notifications/notification_service.dart';
+import 'package:mywatchlist/data/services/user/preferences/notification_preferences.dart';
 
 AiringCandidate _c(int id, String status) => AiringCandidate(malId: id, title: 'T$id', status: status);
 

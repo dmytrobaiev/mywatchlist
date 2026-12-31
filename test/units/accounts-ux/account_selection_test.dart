@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart';
-import 'package:mywatchlist/user/accounts/account_selection.dart';
-import 'package:mywatchlist/user/base_user.dart' as base;
-import 'package:mywatchlist/user/user.dart' as legacy;
+import 'package:mywatchlist/domain/models/constants.dart';
+import 'package:mywatchlist/data/services/user/accounts/account_selection.dart';
+import 'package:mywatchlist/data/services/user/base_user.dart' as base;
+import 'package:mywatchlist/data/services/user/user.dart' as legacy;
 
 void main() {
   const mal = AccountType.myanimelist;

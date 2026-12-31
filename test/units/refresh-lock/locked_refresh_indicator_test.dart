@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart';
-import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
+import 'package:mywatchlist/domain/models/constants.dart';
+import 'package:mywatchlist/ui/core/widgets/common/locked_refresh_indicator.dart';
 
 void main() {
   testWidgets(

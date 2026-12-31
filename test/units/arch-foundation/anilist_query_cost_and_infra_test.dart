@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/data/services/connectivity_monitor.dart';
 import 'package:mywatchlist/data/services/rate_limit_registry.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/ui/core/scroll/scroll_chrome_controller.dart';
 
 void main() {

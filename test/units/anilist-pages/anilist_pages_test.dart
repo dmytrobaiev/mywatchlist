@@ -2,16 +2,16 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
-import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_profile_service.dart';
-import 'package:mywatchlist/services/tracker_sync_service.dart';
-import 'package:mywatchlist/widgets/Anilist/anilist_user_list_adapter.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
-import 'package:mywatchlist/widgets/user/sync/tracker_clients.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
+import 'package:mywatchlist/data/services/api/Anilist/anilist_discover_service.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_list_service.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_profile_service.dart';
+import 'package:mywatchlist/data/services/tracker_sync_service.dart';
+import 'package:mywatchlist/ui/features/library/widgets/anilist/anilist_user_list_adapter.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/sync_entry.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/tracker_clients.dart';
 
 Map<String, dynamic> media(int id,
         {int? mal, String status = 'FINISHED', String type = 'ANIME', Map? next}) =>

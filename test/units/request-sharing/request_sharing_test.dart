@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/enums.dart' show SeasonType;
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/services/notifications/notification_service.dart';
-import 'package:mywatchlist/widgets/calendar/current_season.dart';
+import 'package:mywatchlist/domain/models/enums.dart' show SeasonType;
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/data/services/notifications/notification_service.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/current_season.dart';
 
 AiringCandidate _c(int id, String status) =>
     AiringCandidate(malId: id, title: 'T$id', status: status);

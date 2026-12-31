@@ -2,11 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/apps/simkl/simkl_settings_page.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/ui/core/shell/adapters/simkl/simkl_settings_page.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/settings/settings_section.dart';
-import 'package:mywatchlist/screens/home_screen.dart';
+import 'package:mywatchlist/ui/features/settings/views/pages/settings_section.dart';
+import 'package:mywatchlist/ui/core/shell/home_screen.dart';
 
 /// The Simkl account is its own app: its own bottom bar (catalogues, calendar, profile, no
 /// forum), search, settings, and a loading screen when the account changes.
@@ -16,7 +16,7 @@ void main() {
   });
 
   test('the home shell delegates to UnifiedAppShell with every Simkl page preserved', () {
-    final source = File('lib/screens/home_screen.dart').readAsStringSync();
+    final source = File('lib/ui/core/shell/home_screen.dart').readAsStringSync();
     expect(source, contains('return UnifiedAppShell('));
     final shell = File('lib/ui/core/shell/unified_app_shell.dart').readAsStringSync();
     for (final page in [

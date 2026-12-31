@@ -3,11 +3,11 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
-import 'package:mywatchlist/user/language/language_bloc.dart';
-import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
-import 'package:mywatchlist/widgets/Simkl/simkl_user_list_adapter.dart';
-import 'package:mywatchlist/widgets/user/list/user_list_view.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_list_service.dart';
+import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
+import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/ui/features/library/widgets/simkl/simkl_user_list_adapter.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/user_list_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';

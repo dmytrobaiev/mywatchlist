@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
-import 'package:mywatchlist/widgets/user/list/list_query.dart' show listTimeSummary;
-import 'package:mywatchlist/widgets/user/list/mal_user_list_adapter.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/list_entry.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_query.dart' show listTimeSummary;
+import 'package:mywatchlist/ui/features/library/widgets/list/mal_user_list_adapter.dart';
 
 Map<String, dynamic> _anime(int id, String status, int watched,
         {int episodes = 12, int seconds = 1440}) =>

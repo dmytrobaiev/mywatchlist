@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/user_profile_page.dart';
-import 'package:mywatchlist/widgets/user/profile/profile_header.dart';
+import 'package:mywatchlist/ui/features/profile/views/user_profile_data.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/user_profile_page.dart';
+import 'package:mywatchlist/ui/features/profile/widgets/profile_header.dart';
 
 /// Real MAL profile pages, saved with a desktop User-Agent (October 2026).
 String fixture(String name) =>

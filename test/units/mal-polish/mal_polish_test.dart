@@ -4,16 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/forums_section.dart';
-import 'package:mywatchlist/screens/settings/mal_session_settings.dart';
-import 'package:mywatchlist/screens/user_profile/sections/about_section.dart';
-import 'package:mywatchlist/services/api/MAL/models/club/club_html.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/user_profile_page.dart';
-import 'package:mywatchlist/services/notifications/mal_hub.dart';
-import 'package:mywatchlist/user/accounts/widgets/account_tile.dart';
-import 'package:mywatchlist/user/accounts/account_status.dart';
-import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
-import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/sections/forums_section.dart';
+import 'package:mywatchlist/ui/features/settings/views/mal_session_settings.dart';
+import 'package:mywatchlist/ui/features/profile/views/sections/about_section.dart';
+import 'package:mywatchlist/data/services/api/MAL/models/club/club_html.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/user_profile_page.dart';
+import 'package:mywatchlist/data/services/notifications/mal_hub.dart';
+import 'package:mywatchlist/ui/features/auth/widgets/account_tile.dart';
+import 'package:mywatchlist/data/services/user/accounts/account_status.dart';
+import 'package:mywatchlist/data/services/user/trackers/models/tracker_model.dart';
+import 'package:mywatchlist/ui/features/home/widgets/mal/homeappbar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _app(Widget home) => MaterialApp(

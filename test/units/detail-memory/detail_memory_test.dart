@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mwl_commons/mwl_commons.dart' show PathMatcher;
-import 'package:mywatchlist/screens/MAL/detail/detail_memory.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_memory.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
 import 'package:mwl_api/cache/cache_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

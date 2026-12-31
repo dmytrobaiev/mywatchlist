@@ -5,15 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mwl_api/client/http_connect.dart';
 import 'package:mwl_commons/mwl_commons.dart'
     show AnimeDetailHtml, HtmlParsers, Trailer;
-import 'package:mywatchlist/constants/constants.dart' show TabType;
+import 'package:mywatchlist/domain/models/constants.dart' show TabType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
-import 'package:mywatchlist/screens/MAL/detail/header/header_meta.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/media_section.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/MAL/content/more_info_widget.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_data.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/header/header_meta.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/sections/media_section.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/data/services/api/MAL/scrapper/episodes_page.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/more_info_widget.dart';
 
 import '../../helpers/html_fixtures.dart';
 import '../../helpers/pump_app.dart';

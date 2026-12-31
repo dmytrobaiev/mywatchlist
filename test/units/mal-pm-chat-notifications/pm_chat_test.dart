@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
-import 'package:mywatchlist/services/notifications/mal_hub_poller.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/mal_messages_api.dart';
+import 'package:mywatchlist/data/services/notifications/mal_hub_poller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Notifier implements MalHubNotifier {

@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
-import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
-import 'package:mywatchlist/services/api/jikan_source.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/data/services/api/Tenrai/tenrai_client.dart';
+import 'package:mywatchlist/data/services/api/jikan_source.dart';
 
 /// How a fake server behaves.
 enum ServerMode { up, refused, silent, error503 }

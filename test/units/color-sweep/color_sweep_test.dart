@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/theme/app_themes.dart';
-import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart' show NodeStatusValue;
-import 'package:mywatchlist/widgets/common/app_colors.dart';
-import 'package:mywatchlist/widgets/loading/shimmercolor.dart' show ShimmerColors;
-import 'package:mywatchlist/widgets/user/edit/edit_labels.dart';
+import 'package:mywatchlist/ui/core/theme/app_themes.dart';
+import 'package:mywatchlist/ui/features/home/widgets/mal/animegridcard.dart' show NodeStatusValue;
+import 'package:mywatchlist/ui/core/widgets/common/app_colors.dart';
+import 'package:mywatchlist/ui/core/widgets/loading/shimmercolor.dart' show ShimmerColors;
+import 'package:mywatchlist/ui/features/library/widgets/edit/edit_labels.dart';
 
 /// Colour sweep: the edit sheet, the sync widget and the home cards read the
 /// list status tokens (DailyAL's hues), and every badge over a cover stays

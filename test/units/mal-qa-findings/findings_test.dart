@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:mwl_commons/mwl_commons.dart' show HtmlParsers;
-import 'package:mywatchlist/constants/constants.dart' show displayTimeAgo;
+import 'package:mywatchlist/domain/models/constants.dart' show displayTimeAgo;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/search/search_tiles.dart' show splitArticleByLine;
-import 'package:mywatchlist/services/api/MAL/scrapper/title_clubs.dart';
-import 'package:mywatchlist/widgets/common/spoiler_text.dart';
+import 'package:mywatchlist/ui/features/search/views/search_tiles.dart' show splitArticleByLine;
+import 'package:mywatchlist/data/services/api/MAL/scrapper/title_clubs.dart';
+import 'package:mywatchlist/ui/core/widgets/common/spoiler_text.dart';
 
 // The title clubs page: MAL's layout table holds the sidebar ("Popularity: #17 Members: …")
 // and the club blocks (`div.borderClass` with a `<small>` count).

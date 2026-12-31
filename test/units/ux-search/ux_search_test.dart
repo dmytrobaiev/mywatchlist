@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/explore/explore_sections.dart' show RankingsRow, SeasonalPicker;
-import 'package:mywatchlist/screens/search/search_filter_panel.dart';
-import 'package:mywatchlist/screens/search/search_filters.dart';
-import 'package:mywatchlist/screens/search/search_history.dart';
-import 'package:mywatchlist/screens/search/search_home_view.dart';
-import 'package:mywatchlist/screens/search/search_tiles.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/widgets/common/list_sort_filter.dart' show FilterSheetDirectionPill;
-import 'package:mywatchlist/widgets/common/select/select.dart';
+import 'package:mywatchlist/ui/features/explore/views/explore_sections.dart' show RankingsRow, SeasonalPicker;
+import 'package:mywatchlist/ui/features/search/views/search_filter_panel.dart';
+import 'package:mywatchlist/ui/features/search/views/search_filters.dart';
+import 'package:mywatchlist/ui/features/search/views/search_history.dart';
+import 'package:mywatchlist/ui/features/search/views/search_home_view.dart';
+import 'package:mywatchlist/ui/features/search/views/search_tiles.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/ui/core/widgets/common/list_sort_filter.dart' show FilterSheetDirectionPill;
+import 'package:mywatchlist/ui/core/widgets/common/select/select.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/no_network.dart';

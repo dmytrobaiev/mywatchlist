@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/cache/dub_info.dart';
-import 'package:mywatchlist/widgets/common/dub_icon.dart';
+import 'package:mywatchlist/data/cache/dub_info.dart';
+import 'package:mywatchlist/ui/core/widgets/common/dub_icon.dart';
 
 import '../../helpers/pump_app.dart';
 

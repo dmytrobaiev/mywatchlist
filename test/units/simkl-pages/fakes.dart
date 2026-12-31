@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_client.dart';
 
 /// One request the fake Simkl server saw.
 class SeenRequest {

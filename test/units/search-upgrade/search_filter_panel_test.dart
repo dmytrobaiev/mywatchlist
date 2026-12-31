@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType;
+import 'package:mywatchlist/domain/models/constants.dart' show DisplaySubType, DisplayType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/search/search_catalog.dart';
-import 'package:mywatchlist/screens/search/search_filter_panel.dart';
-import 'package:mywatchlist/screens/search/search_filters.dart';
-import 'package:mywatchlist/screens/search/search_service.dart';
+import 'package:mywatchlist/ui/features/search/views/search_catalog.dart';
+import 'package:mywatchlist/ui/features/search/views/search_filter_panel.dart';
+import 'package:mywatchlist/ui/features/search/views/search_filters.dart';
+import 'package:mywatchlist/ui/features/search/views/search_service.dart';
 
 SearchPanelResult? _applied;
 

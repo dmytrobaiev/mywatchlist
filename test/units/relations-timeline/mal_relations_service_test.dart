@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/services/api/relations/mal_relations_service.dart';
+import 'package:mywatchlist/data/services/api/relations/mal_relations_service.dart';
 
 class _MemoryGraphStore implements MalRelationsGraphStore {
   final Map<String, Map<String, dynamic>> data = {};

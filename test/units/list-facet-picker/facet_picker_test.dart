@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
-import 'package:mywatchlist/widgets/common/select/select_option.dart';
+import 'package:mywatchlist/ui/core/widgets/common/list_sort_filter.dart';
+import 'package:mywatchlist/ui/core/widgets/common/select/select_option.dart';
 
 const _genres = ListFilterFacet(
   key: 'genre',

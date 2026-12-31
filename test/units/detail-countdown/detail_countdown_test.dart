@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/header/next_episode.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/next_episode_card.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/header/next_episode.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/sections/next_episode_card.dart';
 
 void main() {
   setUpAll(() => S.load(const Locale('en')));

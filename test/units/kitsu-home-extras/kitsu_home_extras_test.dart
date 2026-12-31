@@ -7,16 +7,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuGraphql;
-import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
-import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_media_row.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_media_tile.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_rows.dart';
-import 'package:mywatchlist/widgets/home/home_sections.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_catalog.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_feed.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_graphql.dart' show KitsuGraphql;
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_http.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_media.dart';
+import 'package:mywatchlist/data/services/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/kitsu/kitsu_media_row.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/kitsu/kitsu_media_tile.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/kitsu/kitsu_rows.dart';
+import 'package:mywatchlist/ui/features/home/widgets/home_sections.dart';
 
 /// Fakes only: a [MockClient] answers every request, nothing reaches Kitsu and nothing writes to
 /// a tracker account. The news fixture is a saved anonymous read of group 596 (2026-10-28).

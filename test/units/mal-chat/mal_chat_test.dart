@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_conversations.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_outbox.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_web_form_submitter.dart' show MalWebFormTimeout;
+import 'package:mywatchlist/data/services/api/MAL/web/mal_conversations.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/mal_messages_api.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/mal_outbox.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/mal_web_form_submitter.dart' show MalWebFormTimeout;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Records what would go to MAL; [fail] makes every send throw, [gate] holds them.

@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_memory.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/services/cache/navigation_memory.dart';
-import 'package:mywatchlist/services/cache/session_memo.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_memory.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/data/cache/navigation_memory.dart';
+import 'package:mywatchlist/data/cache/session_memo.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

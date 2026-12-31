@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/enums.dart';
-import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
-import 'package:mywatchlist/user/language/language_bloc.dart';
-import 'package:mywatchlist/user/requests/requests_bloc.dart';
+import 'package:mywatchlist/domain/models/enums.dart';
+import 'package:mywatchlist/data/services/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
+import 'package:mywatchlist/data/services/user/requests/requests_bloc.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

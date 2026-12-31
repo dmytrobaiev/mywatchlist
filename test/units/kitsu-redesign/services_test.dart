@@ -1,12 +1,12 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_user_list_adapter.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_rating.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_catalog.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_graphql.dart';
+import 'package:mywatchlist/ui/features/library/widgets/kitsu/kitsu_user_list_adapter.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/kitsu/kitsu_my_library.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/kitsu/kitsu_rating.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
 
 import '../../helpers/no_network.dart';
 import 'fakes.dart';

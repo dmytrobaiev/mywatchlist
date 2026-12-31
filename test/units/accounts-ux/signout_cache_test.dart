@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart';
-import 'package:mywatchlist/user/accounts/account_bloc.dart';
-import 'package:mywatchlist/user/accounts/account_status.dart';
-import 'package:mywatchlist/user/base_user.dart';
-import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
-import 'package:mywatchlist/user/user_manager.dart';
+import 'package:mywatchlist/domain/models/constants.dart';
+import 'package:mywatchlist/data/services/user/accounts/account_bloc.dart';
+import 'package:mywatchlist/data/services/user/accounts/account_status.dart';
+import 'package:mywatchlist/data/services/user/base_user.dart';
+import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/data/services/user/user_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// #97 item 2: signing out of a tracker forgets that tracker's list status cache, so the

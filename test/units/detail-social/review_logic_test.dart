@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
-import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart';
-import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
-import 'package:mywatchlist/widgets/MAL/review/review_reactions.dart';
-import 'package:mywatchlist/widgets/MAL/review/user_link.dart';
-import 'package:mywatchlist/widgets/common/share_builder.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_review.dart';
+import 'package:mywatchlist/ui/features/detail/widgets/mal/intereststackwidget.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/review_logic.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/review_reactions.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/user_link.dart';
+import 'package:mywatchlist/ui/core/widgets/common/share_builder.dart';
 
 AnimeReview review({int? score, String? text, List<String>? tags, String? user, String? url, Reactions? reactions}) =>
     AnimeReview(

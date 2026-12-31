@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/episodes_section.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_data.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/sections/episodes_section.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
 
 DetailData _data(String? mediaType, {String category = 'anime', int? episodes}) => DetailData(
       id: 32281,

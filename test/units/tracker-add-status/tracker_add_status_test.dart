@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/widgets/common/tracker_add_status.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/core/widgets/common/tracker_add_status.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

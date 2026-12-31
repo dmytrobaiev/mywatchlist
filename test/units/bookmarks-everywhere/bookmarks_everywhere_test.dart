@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/cache/bookmarks.dart';
+import 'package:mywatchlist/data/cache/bookmarks.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/bookmarks_screen.dart';
-import 'package:mywatchlist/widgets/bookmarks/bookmark_card.dart';
-import 'package:mywatchlist/widgets/bookmarks/bookmark_opener.dart';
+import 'package:mywatchlist/ui/features/home/views/bookmarks_screen.dart';
+import 'package:mywatchlist/ui/core/widgets/bookmarks/bookmark_card.dart';
+import 'package:mywatchlist/ui/core/widgets/bookmarks/bookmark_opener.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _pump(WidgetTester tester, Locale locale) async {

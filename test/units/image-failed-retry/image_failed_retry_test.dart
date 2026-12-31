@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/ui/core/widgets/common/app_image.dart';
 
 void main() {
   final evicted = <(String, String?)>[];

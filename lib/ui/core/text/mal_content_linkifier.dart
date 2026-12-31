@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/utils/web_launcher.dart';
+import 'package:mywatchlist/ui/core/utils/web_launcher.dart';
 
 /// Converts bare `https://myanimelist.net/<category>/<id>` links inside user
 /// content (forum posts, reviews, profile bios, comments, stack descriptions)

@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType, TitleLang;
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/user/preferences/tracker_scope.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType, TitleLang;
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/data/services/user/preferences/tracker_scope.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<PreferencesStore> _store([Map<String, Object> values = const {}]) async {

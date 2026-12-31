@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/screens/search/search_service.dart';
+import 'package:mywatchlist/ui/features/search/views/search_service.dart';
 
 /// The "user found" shortcut of the search (gap report E3) asks MyAnimeList's
 /// profile page instead of Jikan's `users/{name}` (Tenrai has no user

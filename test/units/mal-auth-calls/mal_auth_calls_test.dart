@@ -5,17 +5,17 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/constants/constants.dart';
-import 'package:mywatchlist/services/api/MAL/mal_api.dart';
-import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
-import 'package:mywatchlist/services/api/MAL/mal_user.dart';
-import 'package:mywatchlist/services/auth/mal_authresp.dart';
-import 'package:mywatchlist/services/auth/retry_policy.dart';
-import 'package:mywatchlist/user/accounts/provider/account_manager_singleton.dart';
-import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
-import 'package:mywatchlist/user/user_mal_v2.dart';
-import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
-import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
+import 'package:mywatchlist/domain/models/constants.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_connect.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_user.dart';
+import 'package:mywatchlist/data/services/auth/mal_authresp.dart';
+import 'package:mywatchlist/data/services/auth/retry_policy.dart';
+import 'package:mywatchlist/data/services/user/accounts/provider/account_manager_singleton.dart';
+import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/data/services/user/user_mal_v2.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/edit_rules.dart';
+import 'package:mywatchlist/ui/features/library/widgets/edit/list_entry_service.dart';
 
 AuthResponse _auth(String access, {Duration age = Duration.zero}) =>
     AuthResponse(

@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mwl_commons/mwl_commons.dart' show LinkType;
-import 'package:mywatchlist/constants/constants.dart' show DisplayType, TabType, TitleLang;
-import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show DisplayType, TabType, TitleLang;
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<SharedPreferences> _prefs([Map<String, Object> values = const {}]) async {

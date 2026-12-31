@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/screens/studios/studios_screen.dart';
+import 'package:mywatchlist/ui/features/explore/views/studios/studios_screen.dart';
 
 void main() {
   test('the directory logo becomes its 600x600 version, without the small signature', () {

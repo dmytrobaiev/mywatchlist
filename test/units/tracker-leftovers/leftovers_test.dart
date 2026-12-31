@@ -6,15 +6,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_cdn.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart' hide SimklFormat;
-import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
-import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
-import 'package:mywatchlist/widgets/Simkl/simkl_user_list_adapter.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
-import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_cdn.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_client.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_detail_models.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_discover_service.dart' hide SimklFormat;
+import 'package:mywatchlist/data/services/api/SimKl/simkl_list_service.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/simkl/simkl_calendar.dart';
+import 'package:mywatchlist/ui/features/library/widgets/simkl/simkl_user_list_adapter.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/user_list_adapter.dart';
 
 /// Fake signed-in Simkl: answers by path and keeps every request with its JSON body. Never
 /// touches a real account.

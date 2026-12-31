@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show TabType;
+import 'package:mywatchlist/domain/models/constants.dart' show TabType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/content_stats_source.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/stats_section.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_statistics.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/user/preferences/content_preferences.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/detail_data.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/sections/content_stats_source.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/sections/stats_section.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_statistics.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/data/services/user/preferences/content_preferences.dart';
 
 import '../../helpers/no_network.dart';
 import '../../helpers/pump_app.dart';

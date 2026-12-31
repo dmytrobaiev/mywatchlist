@@ -3,11 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/settings/anime_manga_settings.dart';
-import 'package:mywatchlist/screens/settings/list_prefs_settings.dart';
-import 'package:mywatchlist/screens/settings/user_prefs_settings.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
+import 'package:mywatchlist/ui/features/settings/views/anime_manga_settings.dart';
+import 'package:mywatchlist/ui/features/settings/views/list_prefs_settings.dart';
+import 'package:mywatchlist/ui/features/settings/views/user_prefs_settings.dart';
+import 'package:mywatchlist/data/services/user/preferences/preferences.dart';
+import 'package:mywatchlist/ui/core/widgets/common/app_popup_menu.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<PreferencesBloc> _pump(WidgetTester tester, Widget page, {Locale locale = const Locale('en')}) async {

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/widgets/common/app_messenger.dart';
+import 'package:mywatchlist/ui/core/widgets/common/app_messenger.dart';
 
 Widget _app({required void Function(BuildContext) onShow, VoidCallback? onPage}) => MaterialApp(
       builder: (context, child) => AppMessenger(child: child!),

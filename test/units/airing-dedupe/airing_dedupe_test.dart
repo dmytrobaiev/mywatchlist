@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/domain/models/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
 import 'package:mwl_commons/mwl_commons.dart' show LiveChartEpisode;
-import 'package:mywatchlist/screens/MAL/detail/header/next_episode.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
-import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
+import 'package:mywatchlist/ui/features/detail/views/mal/detail/header/next_episode.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_anime.dart';
+import 'package:mywatchlist/ui/features/home/widgets/mal/animegridcard.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/airing_schedule.dart';
 
 import '../../helpers/pump_app.dart';
 

@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/enums.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
-import 'package:mywatchlist/services/api/MAL/mal_api.dart';
-import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
-import 'package:mywatchlist/services/api/jikan_source.dart';
+import 'package:mywatchlist/domain/models/enums.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/data/services/api/Tenrai/tenrai_client.dart';
+import 'package:mywatchlist/data/services/api/jikan_source.dart';
 
 Map<String, dynamic> _anime(int id, String title, int rank) => {
       'mal_id': id,

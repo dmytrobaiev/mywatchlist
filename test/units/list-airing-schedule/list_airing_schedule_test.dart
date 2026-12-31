@@ -3,9 +3,9 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:mwl_commons/mwl_commons.dart' show LiveChartEpisode;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
-import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/airing_schedule.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/cards/entry_parts.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
 
 /// An airing ONA MAL gives no broadcast slot for (Kanojo no Tomodachi).
 ListEntryView _ona({BroadcastSlot? broadcast}) => ListEntryView(

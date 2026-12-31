@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_time_zone.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/mal_messages_api.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/mal_time_zone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 

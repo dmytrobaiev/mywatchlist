@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/settings/data_source_settings.dart';
-import 'package:mywatchlist/services/api/jikan_source.dart';
-import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/ui/features/settings/views/data_source_settings.dart';
+import 'package:mywatchlist/data/services/api/jikan_source.dart';
+import 'package:mywatchlist/ui/core/utils/app_routes.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _pump(WidgetTester tester, JikanSource source, {Locale locale = const Locale('en')}) async {

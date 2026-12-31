@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/accounts/account_status.dart';
-import 'package:mywatchlist/user/language/language_bloc.dart';
-import 'package:mywatchlist/user/trackers/models/tracker_model.dart';
-import 'package:mywatchlist/user/accounts/widgets/account_tile.dart';
-import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
-import 'package:mywatchlist/widgets/common/logout_dialog.dart';
+import 'package:mywatchlist/data/services/user/accounts/account_status.dart';
+import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
+import 'package:mywatchlist/data/services/user/trackers/models/tracker_model.dart';
+import 'package:mywatchlist/ui/features/auth/widgets/account_tile.dart';
+import 'package:mywatchlist/ui/core/widgets/common/app_popup_menu.dart';
+import 'package:mywatchlist/ui/core/widgets/common/logout_dialog.dart';
 
 import '../../helpers/pump_app.dart';
 

@@ -2,12 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/cache/bookmarks.dart';
-import 'package:mywatchlist/cache/cachemanager.dart';
+import 'package:mywatchlist/data/cache/bookmarks.dart';
+import 'package:mywatchlist/data/cache/cachemanager.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/settings/backup_settings.dart';
-import 'package:mywatchlist/screens/settings/storage_settings.dart';
-import 'package:mywatchlist/user/private_notes/private_notes_store.dart';
+import 'package:mywatchlist/ui/features/settings/views/backup_settings.dart';
+import 'package:mywatchlist/ui/features/settings/views/storage_settings.dart';
+import 'package:mywatchlist/data/repositories/private_notes/private_notes_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

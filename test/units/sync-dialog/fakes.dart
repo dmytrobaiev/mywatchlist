@@ -1,8 +1,8 @@
-import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/domain/models/constants.dart';
 import 'package:mywatchlist/domain/capabilities/entry_patch.dart';
-import 'package:mywatchlist/widgets/user/sync/mal_side.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
-import 'package:mywatchlist/widgets/user/sync/tracker_clients.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/mal_side.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/sync_entry.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/tracker_clients.dart';
 
 /// In-memory ends of a sync: no tracker is ever reached.
 class FakeMal implements MalEntrySide {

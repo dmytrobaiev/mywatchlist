@@ -3,9 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/settings/language_settings.dart';
-import 'package:mywatchlist/user/language/language_bloc.dart';
-import 'package:mywatchlist/user/language/language_state.dart';
+import 'package:mywatchlist/ui/features/settings/views/language_settings.dart';
+import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
+import 'package:mywatchlist/data/services/user/language/language_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The same locale wiring as `MyWatchListApp` in lib/main.dart.

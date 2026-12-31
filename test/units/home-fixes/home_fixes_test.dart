@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/domain/models/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
-import 'package:mywatchlist/user/accounts/account_bloc.dart';
-import 'package:mywatchlist/user/accounts/models/account.dart';
-import 'package:mywatchlist/widgets/home/home_sections.dart';
-import 'package:mywatchlist/widgets/home/maintenance_notice.dart';
+import 'package:mywatchlist/data/services/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/data/services/user/accounts/account_bloc.dart';
+import 'package:mywatchlist/data/services/user/accounts/models/account.dart';
+import 'package:mywatchlist/ui/features/home/widgets/home_sections.dart';
+import 'package:mywatchlist/ui/features/home/widgets/maintenance_notice.dart';
 
 class _FakeAccountBloc extends Fake implements AccountBloc {
   final _controller = StreamController<AccountState>.broadcast();

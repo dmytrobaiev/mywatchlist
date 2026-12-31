@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_web_form_submitter.dart';
-import 'package:mywatchlist/services/auth/mal_web_session.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/mal_messages_api.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/mal_web_client.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/mal_web_form_submitter.dart';
+import 'package:mywatchlist/data/services/auth/mal_web_session.dart';
+import 'package:mywatchlist/ui/features/social/widgets/forum/forum_common.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_mal_web_page.dart';

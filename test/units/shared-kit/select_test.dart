@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/widgets/common/select/select.dart';
+import 'package:mywatchlist/ui/core/widgets/common/select/select.dart';
 
 import '../../helpers/pump_app.dart';
 

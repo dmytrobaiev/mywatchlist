@@ -2,9 +2,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/common/avatar_widget.dart';
-import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
+import 'package:mywatchlist/ui/core/widgets/common/app_image.dart';
+import 'package:mywatchlist/ui/core/widgets/common/avatar_widget.dart';
+import 'package:mywatchlist/ui/core/widgets/loading/shimmercolor.dart';
 
 import '../../helpers/pump_app.dart';
 

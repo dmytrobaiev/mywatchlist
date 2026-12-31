@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplayType;
-import 'package:mywatchlist/enums.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType, DisplayType;
+import 'package:mywatchlist/domain/models/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/seasonal/season_utils.dart';
-import 'package:mywatchlist/screens/seasonal/seasonal_data.dart';
-import 'package:mywatchlist/screens/seasonal/seasonal_screen.dart';
-import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
-import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
-import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
-import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
+import 'package:mywatchlist/ui/features/explore/views/seasonal/season_utils.dart';
+import 'package:mywatchlist/ui/features/explore/views/seasonal/seasonal_data.dart';
+import 'package:mywatchlist/ui/features/explore/views/seasonal/seasonal_screen.dart';
+import 'package:mywatchlist/data/cache/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/ui/core/widgets/common/list_sort_filter.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/list_entry_view.dart';
+import 'package:mywatchlist/ui/features/library/widgets/list/user_list_adapter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Records the writes; never touches a real list.

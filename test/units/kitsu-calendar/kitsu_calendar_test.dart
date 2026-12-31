@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
-import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_page.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_library.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/kitsu/kitsu_calendar_page.dart';
 
 import '../../helpers/no_network.dart';
 

@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/open_screen.dart';
-import 'package:mywatchlist/screens/settings/about_settings.dart';
-import 'package:mywatchlist/screens/settings/settings_page.dart';
-import 'package:mywatchlist/user/language/language_bloc.dart';
-import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/ui/core/shell/open_screen.dart';
+import 'package:mywatchlist/ui/features/settings/views/about_settings.dart';
+import 'package:mywatchlist/ui/features/settings/views/settings_page.dart';
+import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
+import 'package:mywatchlist/ui/core/utils/app_routes.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

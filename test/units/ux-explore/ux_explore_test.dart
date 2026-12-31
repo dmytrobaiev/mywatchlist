@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/enums.dart' show SeasonType;
+import 'package:mywatchlist/domain/models/enums.dart' show SeasonType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/explore/explore_sections.dart';
-import 'package:mywatchlist/screens/explore/explore_widgets.dart';
-import 'package:mywatchlist/screens/explore/random_picker.dart';
-import 'package:mywatchlist/screens/seasonal/season_utils.dart';
-import 'package:mywatchlist/widgets/common/custombutton.dart' show ShadowButton;
+import 'package:mywatchlist/ui/features/explore/views/explore_sections.dart';
+import 'package:mywatchlist/ui/features/explore/views/explore_widgets.dart';
+import 'package:mywatchlist/ui/features/explore/views/random_picker.dart';
+import 'package:mywatchlist/ui/features/explore/views/seasonal/season_utils.dart';
+import 'package:mywatchlist/ui/core/widgets/common/custombutton.dart' show ShadowButton;
 
 import '../../helpers/no_network.dart';
 import '../../helpers/pump_app.dart';

@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/settings/theme_settings.dart';
-import 'package:mywatchlist/user/language/language_bloc.dart';
-import 'package:mywatchlist/user/theme/theme_bloc.dart';
-import 'package:mywatchlist/user/theme/theme_event.dart';
+import 'package:mywatchlist/ui/features/settings/views/theme_settings.dart';
+import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
+import 'package:mywatchlist/ui/core/theme/theme_bloc.dart';
+import 'package:mywatchlist/ui/core/theme/theme_event.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<ThemeBloc> _loaded() async {

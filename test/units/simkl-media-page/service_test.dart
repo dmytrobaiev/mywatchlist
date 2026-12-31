@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:mywatchlist/services/api/SimKl/scrapper/simkl_web_client.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
+import 'package:mywatchlist/data/services/api/SimKl/scrapper/simkl_web_client.dart';
+import 'package:mywatchlist/data/services/api/SimKl/simkl_detail_service.dart';
 
 import '../../helpers/no_network.dart';
 import 'fakes.dart';

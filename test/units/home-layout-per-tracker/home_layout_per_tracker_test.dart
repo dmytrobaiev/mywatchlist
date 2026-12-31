@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
-import 'package:mywatchlist/screens/settings/mal_home_settings.dart' show homeSectionAvailable;
-import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
-import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
-import 'package:mywatchlist/user/accounts/account_bloc.dart';
-import 'package:mywatchlist/user/accounts/models/account.dart';
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
+import 'package:mywatchlist/ui/features/settings/views/mal_home_settings.dart' show homeSectionAvailable;
+import 'package:mywatchlist/data/services/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/data/services/user/MAL/mal_home_preferences_bloc.dart';
+import 'package:mywatchlist/data/services/user/accounts/account_bloc.dart';
+import 'package:mywatchlist/data/services/user/accounts/models/account.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeAccountBloc extends Fake implements AccountBloc {

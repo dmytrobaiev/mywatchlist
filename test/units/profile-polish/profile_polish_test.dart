@@ -5,14 +5,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
-import 'package:mywatchlist/services/api/MAL/mal_user_prof.dart';
-import 'package:mywatchlist/user/language/language_bloc.dart';
-import 'package:mywatchlist/user/theme/app_themes.dart';
-import 'package:mywatchlist/widgets/charts/chart_palette.dart';
-import 'package:mywatchlist/widgets/common/app_colors.dart';
-import 'package:mywatchlist/widgets/user/profile/profile_format.dart';
-import 'package:mywatchlist/widgets/user/profile/profile_header.dart';
+import 'package:mywatchlist/ui/features/profile/views/user_profile_data.dart';
+import 'package:mywatchlist/data/services/api/MAL/mal_user_prof.dart';
+import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
+import 'package:mywatchlist/ui/core/theme/app_themes.dart';
+import 'package:mywatchlist/ui/core/widgets/charts/chart_palette.dart';
+import 'package:mywatchlist/ui/core/widgets/common/app_colors.dart';
+import 'package:mywatchlist/ui/features/profile/widgets/profile_format.dart';
+import 'package:mywatchlist/ui/features/profile/widgets/profile_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 MalUserProf _mal() => MalUserProf.fromJson({

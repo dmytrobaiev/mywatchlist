@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mwl_api/client/http_connect.dart';
 import 'package:mwl_api/handlers/handler_core.dart';
 import 'package:mwl_commons/mwl_commons.dart';
-import 'package:mywatchlist/services/api/mwl_api.dart';
+import 'package:mywatchlist/data/services/api/mwl_api.dart';
 
 import '../../helpers/html_fixtures.dart';
 

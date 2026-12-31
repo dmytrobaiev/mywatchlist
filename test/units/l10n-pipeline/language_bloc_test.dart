@@ -3,9 +3,9 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/language/language_bloc.dart';
-import 'package:mywatchlist/user/language/language_event.dart';
-import 'package:mywatchlist/user/language/supported_languages.dart';
+import 'package:mywatchlist/data/services/user/language/language_bloc.dart';
+import 'package:mywatchlist/data/services/user/language/language_event.dart';
+import 'package:mywatchlist/data/services/user/language/supported_languages.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<LanguageBloc> _bloc(Map<String, Object> saved,

@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_forum_page.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
-import 'package:mywatchlist/widgets/Anilist/settings/notification_types_sheet.dart';
-import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/ui/features/library/views/anilist/anilist_forum_page.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_list_service.dart';
+import 'package:mywatchlist/data/services/api/Anilist/anilist_social_service.dart';
+import 'package:mywatchlist/ui/features/settings/widgets/anilist/notification_types_sheet.dart';
+import 'package:mywatchlist/ui/core/widgets/common/app_image.dart';
 
 import '../../helpers/no_network.dart';
 import '../../helpers/pump_app.dart';

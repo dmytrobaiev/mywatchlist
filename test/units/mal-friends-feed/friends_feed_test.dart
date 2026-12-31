@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_web_store.dart';
-import 'package:mywatchlist/services/notifications/mal_hub.dart';
-import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
-import 'package:mywatchlist/widgets/MAL/home/friends_activity_row.dart';
+import 'package:mywatchlist/data/services/api/MAL/web/mal_web_store.dart';
+import 'package:mywatchlist/data/services/notifications/mal_hub.dart';
+import 'package:mywatchlist/data/services/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/ui/features/home/widgets/mal/friends_activity_row.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/no_network.dart';

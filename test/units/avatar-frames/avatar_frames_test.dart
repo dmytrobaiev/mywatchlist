@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/services/frames/avatar_frames.dart';
-import 'package:mywatchlist/widgets/common/framed_avatar.dart';
+import 'package:mywatchlist/data/services/frames/avatar_frames.dart';
+import 'package:mywatchlist/ui/core/widgets/common/framed_avatar.dart';
 
 const _flames = {'id': 'flames', 'imageUrl': 'https://img.test/flames.webp', 'scale': 1.4, 'dx': -0.04, 'dy': -0.08};
 

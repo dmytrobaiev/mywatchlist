@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
+import 'package:mywatchlist/data/services/api/Kitsu/kitsu_http.dart';
 
 /// A [KitsuHttp] over a [MockClient]: fakes only, nothing reaches Kitsu (the owner's account is
 /// on the emulator, tests never write to it).

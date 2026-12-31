@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mwl_api/services/anilist_airing.dart';
 import 'package:mwl_commons/mwl_commons.dart' show LiveChartEpisode;
-import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
+import 'package:mywatchlist/ui/features/calendar/widgets/airing_schedule.dart';
 
 void main() {
   final now = DateTime.utc(2026, 12, 8, 12);

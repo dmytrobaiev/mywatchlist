@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/data/cache/query_cache.dart';
-import 'package:mywatchlist/services/cache/session_memo.dart';
+import 'package:mywatchlist/data/cache/session_memo.dart';
 
 import 'helpers/no_network.dart';
 

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/user/private_notes/private_notes_store.dart';
+import 'package:mywatchlist/data/repositories/private_notes/private_notes_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

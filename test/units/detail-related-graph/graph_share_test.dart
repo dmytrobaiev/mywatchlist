@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/widgets/graph/graph_share.dart';
+import 'package:mywatchlist/ui/core/widgets/graph/graph_share.dart';
 
 void main() {
   group('share helpers', () {

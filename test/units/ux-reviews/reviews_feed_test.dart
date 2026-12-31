@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
-import 'package:mywatchlist/services/api/Tenrai/tenrai_params.dart';
-import 'package:mywatchlist/widgets/MAL/review/reviews_feed.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_anime_review.dart';
+import 'package:mywatchlist/data/services/api/Jikan/jikan_fallbacks.dart';
+import 'package:mywatchlist/data/services/api/Tenrai/tenrai_params.dart';
+import 'package:mywatchlist/ui/features/reviews/widgets/reviews_feed.dart';
 
 AnimeReview _r(int id) => AnimeReview(malId: id, user: User(username: 'u$id'));
 

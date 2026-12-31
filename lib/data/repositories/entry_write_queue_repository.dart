@@ -3,14 +3,14 @@ import 'dart:convert';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/domain/models/constants.dart' show AccountType;
 import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:mywatchlist/data/repositories/work_identity_repository.dart';
 import 'package:mywatchlist/domain/capabilities/entry_patch.dart';
 import 'package:mywatchlist/domain/identity/work_identity.dart';
-import 'package:mywatchlist/services/tracker_sync_service.dart';
-import 'package:mywatchlist/user/user_manager.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_errors.dart';
+import 'package:mywatchlist/data/services/tracker_sync_service.dart';
+import 'package:mywatchlist/data/services/user/user_manager.dart';
+import 'package:mywatchlist/ui/features/library/widgets/sync/sync_errors.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// Lifecycle state of one queued mutation in `pending_writes`.
