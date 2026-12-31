@@ -387,6 +387,16 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       _sectionKeys.putIfAbsent(type, () => GlobalKey(debugLabel: type.name));
     }
     setState(() => _sections = sections);
+    // Sections arrive one after the other: once laid out, the tab follows the
+    // section actually on screen (the synopsis at the top), not the one that
+    // was selected in the previous tab list.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _programmaticTabScroll || _scroll.isAutoScrolling) return;
+      final index = _activeTabIndex();
+      if (index != null && index != _tabController.index) {
+        _tabController.index = index;
+      }
+    });
   }
 
   void _onScroll() {
