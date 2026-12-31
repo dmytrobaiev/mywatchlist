@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mwl_commons/mwl_commons.dart' show UserAboutHtml;
+import 'package:mywatchlist/utils/sidebar_bg_manager.dart';
 import 'package:mywatchlist/cache/bookmarks.dart' show BookmarkKind;
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -335,13 +336,24 @@ class _ProfileBodyState extends State<_ProfileBody> with SingleTickerProviderSta
                 onShare: _share,
                 onOpenInBrowser: () => openInBrowser(context, data.profileUrl),
                 items: [
-                  if (widget.isSelf)
+                  if (widget.isSelf) ...[
                     AppBarMenuItem(
                       label: s.Prof_Edit_Profile,
                       icon: Icons.edit_outlined,
                       onTap: () => openLink(context, 'https://myanimelist.net/editprofile.php'),
-                    )
-                  else ...[
+                    ),
+                    // The banner shared with MyWatchList users (set from the sidebar before).
+                    AppBarMenuItem(
+                      label: S.current.Prof_Banner_Change,
+                      icon: Icons.wallpaper_outlined,
+                      onTap: () => SidebarBackgroundManager.instance.setNewBackgroundImage(context: context),
+                    ),
+                    AppBarMenuItem(
+                      label: S.current.Prof_Banner_Remove,
+                      icon: Icons.hide_image_outlined,
+                      onTap: () => SidebarBackgroundManager.instance.removeBackgroundImage(context: context),
+                    ),
+                  ] else ...[
                     AppBarMenuItem(
                       label: s.Pm_Message,
                       icon: Icons.mail_outline_rounded,

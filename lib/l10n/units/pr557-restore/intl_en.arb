@@ -22,5 +22,7 @@
   "Fcv_Clubs_Search": "Hide clubs in search",
   "Fcv_Clubs_Profiles": "Hide clubs on profiles",
   "Fch_Biography": "Biography",
-  "Asq_Changed_On_Tracker": "Changed on the tracker since this edit: Retry to send it anyway"
+  "Asq_Changed_On_Tracker": "Changed on the tracker since this edit: Retry to send it anyway",
+  "Prof_Banner_Change": "Change banner",
+  "Prof_Banner_Remove": "Remove banner"
 }

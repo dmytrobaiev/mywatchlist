@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mywatchlist/utils/sidebar_bg_manager.dart';
 import 'package:mywatchlist/services/profile/shared_banner.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
@@ -78,11 +79,21 @@ class _ProfileHeaderState extends State<ProfileHeader> {
   /// The banner the user shares through MyWatchList (the sidebar picture), seen by everyone.
   String? _sharedUrl;
 
+  /// This phone's copy of that banner (own profile only), shown before the online one.
+  String? _bannerPath;
+
+  Future<void> _loadBanner() async {
+    final path = await SidebarBackgroundManager.instance.getCurrentBackgroundImagePath();
+    if (mounted && path != _bannerPath) setState(() => _bannerPath = path);
+  }
+
   @override
   void initState() {
     super.initState();
     _loadShared();
     if (widget.isSelf) {
+      SidebarBackgroundManager.changes.addListener(_onBannerChanged);
+      _loadBanner();
       _store.addListener(_onBackgroundChanged);
       _store.load(widget.data.username).then((_) {
         if (mounted) setState(() {});
@@ -92,7 +103,10 @@ class _ProfileHeaderState extends State<ProfileHeader> {
 
   @override
   void dispose() {
-    if (widget.isSelf) _store.removeListener(_onBackgroundChanged);
+    if (widget.isSelf) {
+      _store.removeListener(_onBackgroundChanged);
+      SidebarBackgroundManager.changes.removeListener(_onBannerChanged);
+    }
     super.dispose();
   }
 
@@ -109,13 +123,18 @@ class _ProfileHeaderState extends State<ProfileHeader> {
     });
   }
 
+  void _onBannerChanged() {
+    _loadBanner();
+    _loadShared();
+  }
+
   void _onBackgroundChanged() {
     if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final bgPath = widget.isSelf ? _store.cached(widget.data.username) : null;
+    final bgPath = widget.isSelf ? (_bannerPath ?? _store.cached(widget.data.username)) : null;
     final url = bgPath == null ? _sharedUrl : null;
     final hasPicture = bgPath != null || url != null;
     // The band is built here once per data or picture change; only [_CollapsingBand] reads

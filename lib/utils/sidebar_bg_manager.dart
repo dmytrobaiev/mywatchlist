@@ -28,6 +28,10 @@ class SidebarBackgroundManager {
 
   static const String keySidebarImagePath = 'sidebar_bg_image_path_v1';
 
+  /// Bumped whenever the banner (the sidebar picture) is set, replaced or removed, so the
+  /// profile header shows the new one at once.
+  static final ValueNotifier<int> changes = ValueNotifier<int>(0);
+
   /// Pick and save a new sidebar background image.
   Future<String?> setNewBackgroundImage({
     bool compress = true,
@@ -43,6 +47,7 @@ class SidebarBackgroundManager {
     if (path == null) return null;
     await prefs.setString(keySidebarImagePath, path);
     await _deleteIfUnused(prefs, previous, except: path);
+    changes.value++;
     final notify = onUserChange;
     if (notify != null) unawaited(notify(path));
     if (context != null && context.mounted) {
@@ -86,6 +91,7 @@ class SidebarBackgroundManager {
       final file = File('${dir.path}/sidebar_bg_shared_${DateTime.now().millisecondsSinceEpoch}.jpg');
       await file.writeAsBytes(bytes, flush: true);
       await prefs.setString(keySidebarImagePath, file.path);
+      changes.value++;
       await _deleteIfUnused(prefs, previous, except: file.path);
       return file.path;
     } catch (e) {
@@ -102,6 +108,7 @@ class SidebarBackgroundManager {
     if (current == null) return;
     await prefs.remove(keySidebarImagePath);
     await _deleteIfUnused(prefs, current);
+    changes.value++;
   }
 
   /// Remove the current sidebar background image.
@@ -112,6 +119,7 @@ class SidebarBackgroundManager {
       if (current == null || current.isEmpty) return false;
       await prefs.remove(keySidebarImagePath);
       await _deleteIfUnused(prefs, current);
+      changes.value++;
       final notify = onUserChange;
       if (notify != null) unawaited(notify(null));
       if (context != null && context.mounted) {
