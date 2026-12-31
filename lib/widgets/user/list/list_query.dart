@@ -237,6 +237,19 @@ int? _yearOf(ListEntryView e) {
   return null;
 }
 
+/// MAL age ratings, mildest first.
+const List<String> _ratingOrder = ['g', 'pg', 'pg_13', 'r', 'r+', 'rx'];
+
+String _ratingLabel(String rating) => switch (rating) {
+      'g' => S.current.Mi_Rating_G,
+      'pg' => S.current.Mi_Rating_Pg,
+      'pg_13' => S.current.Mi_Rating_Pg_13,
+      'r' => S.current.Mi_Rating_R,
+      'r+' => S.current.Mi_Rating_R_Plus,
+      'rx' => S.current.Mi_Rating_Rx,
+      _ => rating.replaceAll('_', '-').toUpperCase(),
+    };
+
 String? _ratingOf(ListEntryView e) {
   final r = e.ageRating?.trim().toLowerCase();
   return r == null || r.isEmpty ? null : r;
@@ -331,7 +344,8 @@ List<ListFacetGroup> _groupGenres(
 
 /// Filter facets built from the loaded [entries] in the streamlined sheet order:
 /// Genres, Format, Status, Year, Episodes, Episode length, Score, Priority,
-/// Studio/Author (+ Dub when enabled).
+/// Age rating, Rewatching, New episodes, Source, Studio/Author (+ Dub when
+/// enabled).
 List<ListFilterFacet> facetsFor(
   Iterable<ListEntryView> entries, {
   required bool isAnime,
@@ -343,6 +357,8 @@ List<ListFilterFacet> facetsFor(
   final studios = <String>{};
   final authors = <String>{};
   final sources = <String>{};
+  final ratings = <String>{};
+  var hasRepeating = false;
   var hasYear = false;
   var hasEpisodes = false;
   var hasEpisodeLength = false;
@@ -356,6 +372,9 @@ List<ListFilterFacet> facetsFor(
     authors.addAll(e.authors.where((a) => a.isNotEmpty));
     final source = _sourceOf(e);
     if (source != null) sources.add(source);
+    final rating = _ratingOf(e);
+    if (rating != null) ratings.add(rating);
+    if (e.repeating) hasRepeating = true;
     if (_yearOf(e) != null) hasYear = true;
     if (e.total > 0) hasEpisodes = true;
     if (e.episodeSeconds > 0) hasEpisodeLength = true;
@@ -373,6 +392,12 @@ List<ListFilterFacet> facetsFor(
   final sortedAuthors = authors.toList()..sort(byName);
   final sortedSources = sources.toList()
     ..sort((a, b) => _sourceLabel(a).toLowerCase().compareTo(_sourceLabel(b).toLowerCase()));
+
+  int ratingRank(String r) {
+    final i = _ratingOrder.indexOf(r);
+    return i < 0 ? _ratingOrder.length : i;
+  }
+  final sortedRatings = ratings.toList()..sort((a, b) => ratingRank(a).compareTo(ratingRank(b)));
 
   final currentYear = (now ?? DateTime.now()).year;
   final maxYear = (currentYear + 1).toDouble();
@@ -493,6 +518,30 @@ List<ListFilterFacet> facetsFor(
       icon: Icons.flag_outlined,
       options: [for (final p in const [2, 1, 0]) SelectOption('$p', priorityLabel(p))],
     ),
+    if (sortedRatings.isNotEmpty)
+      ListFilterFacet(
+        key: ListFacetKeys.rating,
+        label: S.current.Ltf_Facet_Rating,
+        icon: Icons.shield_outlined,
+        options: [for (final r in sortedRatings) SelectOption(r, _ratingLabel(r))],
+        allowExclude: true,
+      ),
+    if (hasRepeating)
+      ListFilterFacet(
+        key: ListFacetKeys.repeating,
+        label: isAnime ? S.current.Edit_Rewatching : S.current.Edit_Rereading,
+        icon: Icons.replay_rounded,
+        options: [SelectOption('yes', isAnime ? S.current.Edit_Rewatching : S.current.Edit_Rereading)],
+        allowExclude: true,
+      ),
+    if (isAnime)
+      ListFilterFacet(
+        key: ListFacetKeys.unseen,
+        label: S.current.UserList_Facet_Unseen,
+        icon: Icons.fiber_new_outlined,
+        options: [SelectOption('yes', S.current.UserList_Has_Unseen)],
+        allowExclude: true,
+      ),
     if (sortedSources.isNotEmpty)
       ListFilterFacet(
         key: ListFacetKeys.source,

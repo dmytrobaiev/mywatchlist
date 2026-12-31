@@ -396,12 +396,13 @@ void main() {
       expect(keys.indexOf(ListFacetKeys.episodes),
           lessThan(keys.indexOf(ListFacetKeys.episodeLength)));
       expect(keys.indexOf(ListFacetKeys.episodeLength), lessThan(keys.indexOf(ListFacetKeys.score)));
-      // Removed facets are absent; Source is restored.
+      // Season stays out; Source, and New episodes for anime, are offered.
+      // Age rating and Rewatching only appear when an entry has them.
       expect(keys, isNot(contains(ListFacetKeys.season)));
       expect(keys, contains(ListFacetKeys.source));
       expect(keys, isNot(contains(ListFacetKeys.rating)));
       expect(keys, isNot(contains(ListFacetKeys.repeating)));
-      expect(keys, isNot(contains(ListFacetKeys.unseen)));
+      expect(keys, contains(ListFacetKeys.unseen));
       // Format and Status do not allow negative selection.
       final formatFacet = facets.firstWhere((f) => f.key == ListFacetKeys.media);
       expect(formatFacet.allowExclude, isFalse);
