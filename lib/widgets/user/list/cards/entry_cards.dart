@@ -983,6 +983,16 @@ class EntryGridCard extends StatelessWidget {
                   markTopOffset: myScore != null ? 26 : 0,
                   topBadgesAtStart: true,
                   includeInkWell: false,
+                  extra: [
+                    if (!style.hideUserScoreAndProgress && (entry.status != null || entry.total > 0))
+                      PositionedDirectional(
+                        start: 8,
+                        end: 8,
+                        // Above the priority / badge row when the cover has one.
+                        bottom: ((style.showPriority && entry.priority > 0) || look.cardBadges(entry).isNotEmpty) ? 30 : 6,
+                        child: _gridProgressText(context),
+                      ),
+                  ],
                 ),
               ),
               const SizedBox(height: gridCardBarHeight),
@@ -1126,7 +1136,6 @@ class EntryGridCard extends StatelessWidget {
   /// my-score pill, dropshadowed episode count (`10/12`), status button,
   /// and a footer with 2-line title + neutral avg. score & members line.
   Widget _comfortableNew(BuildContext context) {
-    final tokens = AppColors.of(context);
     final radius = BorderRadius.circular(gridCardNewRadius);
     final locale = Localizations.localeOf(context).toString();
     final hasAiring = style.showAiringInfo && airingText(entry, now, locale) != null;
@@ -1208,29 +1217,7 @@ class EntryGridCard extends StatelessWidget {
                         bottom: 0,
                         child: Padding(
                           padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 4, 6),
-                          child: Text(
-                            _newGridProgressLabel(entry),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.15,
-                              fontWeight: FontWeight.w700,
-                              color: tokens.onImageScrim,
-                              shadows: const [
-                                Shadow(
-                                  offset: Offset(0, 1),
-                                  blurRadius: 3.5,
-                                  color: Color(0xB3000000),
-                                ),
-                                Shadow(
-                                  offset: Offset(0, 0.5),
-                                  blurRadius: 1.5,
-                                  color: Color(0x80000000),
-                                ),
-                              ],
-                            ),
-                          ),
+                          child: _gridProgressText(context),
                         ),
                       ),
                   ],
@@ -1337,6 +1324,24 @@ class EntryGridCard extends StatelessWidget {
       ),
     );
   }
+
+  /// Watched / total on the cover (white text with a soft shadow), as Natural
+  /// prints it; the classic Comfortable grid shows it too.
+  Widget _gridProgressText(BuildContext context) => Text(
+        _newGridProgressLabel(entry),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 12,
+          height: 1.15,
+          fontWeight: FontWeight.w700,
+          color: AppColors.of(context).onImageScrim,
+          shadows: const [
+            Shadow(offset: Offset(0, 1), blurRadius: 3.5, color: Color(0xB3000000)),
+            Shadow(offset: Offset(0, 0.5), blurRadius: 1.5, color: Color(0x80000000)),
+          ],
+        ),
+      );
 
   static String _newGridProgressLabel(ListEntryView entry) {
     if (entry.status != null) {
