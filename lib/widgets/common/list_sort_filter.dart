@@ -1825,7 +1825,8 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final folded = foldForSearch(_facetQuery);
-    final showSearch = facet.groups == null && facet.options.length > 18;
+    // Genres (grouped) get the same search bar as Studios.
+    final showSearch = facet.options.length > (facet.groups == null ? 18 : 8);
 
     bool matches(SelectOption<String> o) =>
         folded.isEmpty || foldForSearch(o.label).contains(folded);
@@ -1893,10 +1894,13 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
             const SizedBox(height: 14),
           ],
           if (facet.groups != null && facet.groups!.isNotEmpty)
-            for (var g = 0; g < facet.groups!.length; g++) ...[
+            for (final (g, group) in [
+              for (final group in facet.groups!)
+                if (group.options.any(matches)) group,
+            ].indexed) ...[
               if (g > 0) const SizedBox(height: 18),
               Text(
-                facet.groups![g].title,
+                group.title,
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
                   fontWeight: FontWeight.w500,
@@ -1907,7 +1911,7 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final o in facet.groups![g].options)
+                  for (final o in group.options.where(matches))
                     FilterSheetPillChip(
                       label: o.label,
                       included: _filter.includedOf(facet.key).contains(o.value),
