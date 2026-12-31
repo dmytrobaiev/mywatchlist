@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mwl_commons/mwl_commons.dart' show UserAboutHtml;
+import 'package:mywatchlist/screens/user_profile/sections/profile_tabs_source.dart';
 import 'package:mywatchlist/utils/sidebar_bg_manager.dart';
 import 'package:mywatchlist/cache/bookmarks.dart' show BookmarkKind;
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
@@ -125,6 +126,9 @@ class _UserProfileViewState extends State<UserProfileView> {
 
   void _reload({bool force = false}) {
     setState(() => _error = null);
+    // A forced reload asks again for the tabs kept for the session too.
+    final name = widget.username ?? _data?.username;
+    if (force && name != null) ProfileTabsSource.forget(name);
     _listen(force: force);
   }
 
@@ -226,11 +230,25 @@ class _ProfileBodyState extends State<_ProfileBody> with SingleTickerProviderSta
   static const double _tabBarHeight = 48;
 
   late final List<UserProfileTab> _tabList = profileTabsFor(isSelf: widget.isSelf);
+
+  /// The tab of the own profile left last: coming back to the Profile tab of the home
+  /// bar (which rebuilds the page) opens it again instead of Stats.
+  static UserProfileTab? _lastSelfTab;
+
   late final TabController _tabs = TabController(
     length: _tabList.length,
-    initialIndex: _tabList.indexOf(openingProfileTab(widget.initialTab, isSelf: widget.isSelf)),
+    initialIndex: _tabList.indexOf(openingProfileTab(
+      widget.isSelf && widget.initialTab == UserProfileTab.stats
+          ? (_lastSelfTab ?? widget.initialTab)
+          : widget.initialTab,
+      isSelf: widget.isSelf,
+    )),
     vsync: this,
-  );
+  )..addListener(_rememberTab);
+
+  void _rememberTab() {
+    if (widget.isSelf && !_tabs.indexIsChanging) _lastSelfTab = _tabList[_tabs.index];
+  }
 
   /// "Details expanded" off = the header opens collapsed (DailyAL `detailsExpanded`).
   late final ScrollController _scroll = ScrollController(

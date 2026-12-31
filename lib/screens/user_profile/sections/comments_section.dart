@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/constants/constants.dart' show gotoPage, showConfirmationDialog;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/user_profile/sections/profile_tab.dart';
@@ -68,10 +69,22 @@ class _CommentsSectionState extends State<CommentsSection> with AutomaticKeepAli
     _lastState = state;
     if (before == null || before == state || state == MalWebSessionState.loading) return;
     if (state == MalWebSessionState.connected || before == MalWebSessionState.connected) {
-      _load();
+      _reload();
     } else if (mounted) {
       setState(() {});
     }
+  }
+
+  /// The first page of each profile's comments, kept for the session (a tab opened again
+  /// shows it at once); posting, deleting or a sign-in change asks MAL again.
+  static final SessionMemo<ProfileCommentsPage> _memo =
+      SessionMemo<ProfileCommentsPage>(keepFor: const Duration(minutes: 15));
+
+  String get _memoKey => widget.username.trim().toLowerCase();
+
+  Future<void> _reload() {
+    _memo.forget(_memoKey);
+    return _load();
   }
 
   Future<void> _load() async {
@@ -83,13 +96,14 @@ class _CommentsSectionState extends State<CommentsSection> with AutomaticKeepAli
     try {
       await _session.ensureLoaded();
       _lastState ??= _session.state;
-      ProfileCommentsPage page;
-      try {
-        page = await _api.profile(widget.username);
-      } on MalWebSessionExpired {
-        // The session is marked expired; read the public page.
-        page = await _api.profile(widget.username);
-      }
+      final page = await _memo.get(_memoKey, () async {
+        try {
+          return await _api.profile(widget.username);
+        } on MalWebSessionExpired {
+          // The session is marked expired; read the public page.
+          return await _api.profile(widget.username);
+        }
+      });
       if (!mounted || generation != _generation) return;
       setState(() {
         _items = page.comments;
@@ -152,7 +166,7 @@ class _CommentsSectionState extends State<CommentsSection> with AutomaticKeepAli
       return false;
     }
     if (mounted) showCommentSnack(context, S.current.Ms_Comment_Posted);
-    await _load();
+    await _reload();
     return true;
   }
 
@@ -174,7 +188,7 @@ class _CommentsSectionState extends State<CommentsSection> with AutomaticKeepAli
       if (_total != null && _total! > 0) _total = _total! - 1;
     });
     showCommentSnack(context, S.current.Ms_Comment_Deleted);
-    await _load();
+    await _reload();
   }
 
   void _reply(ProfileComment comment) {
