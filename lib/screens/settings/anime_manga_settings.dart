@@ -34,6 +34,7 @@ class AnimeMangaSettingsPage extends StatelessWidget {
   static void _reset(PreferencesBloc bloc) {
     const d = ContentPreferences();
     bloc.add(ContentPreferencesChanged((p) => p.copyWith(
+          themePlayerCorner: d.themePlayerCorner,
           showCountdownOnDetail: d.showCountdownOnDetail,
           showDetailBackground: d.showDetailBackground,
           showPrivateNotes: d.showPrivateNotes,
@@ -76,6 +77,19 @@ class AnimeMangaSettingsPage extends StatelessWidget {
               subtitle: s.Prefs_Detail_Bg_Desc,
               read: (p) => p.content.showDetailBackground,
               toEvent: (v) => ContentPreferencesChanged((p) => p.copyWith(showDetailBackground: v)),
+            ),
+            PrefSelectTile<ThemePlayerCorner>(
+              icon: Icons.music_note_outlined,
+              title: s.Ath_Corner,
+              subtitle: s.Ath_Corner_Desc,
+              options: [
+                SelectOption(ThemePlayerCorner.bottomLeft, s.Ath_Corner_Bottom_Left),
+                SelectOption(ThemePlayerCorner.bottomRight, s.Ath_Corner_Bottom_Right),
+                SelectOption(ThemePlayerCorner.topLeft, s.Ath_Corner_Top_Left),
+                SelectOption(ThemePlayerCorner.topRight, s.Ath_Corner_Top_Right),
+              ],
+              read: (p) => p.content.themePlayerCorner,
+              toEvent: (v) => ContentPreferencesChanged((p) => p.copyWith(themePlayerCorner: v)),
             ),
             PrefSwitchTile(
               icon: Icons.notes_rounded,
