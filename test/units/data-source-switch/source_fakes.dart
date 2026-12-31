@@ -66,16 +66,29 @@ class FakeServer {
 
 /// A probe whose answer the test decides; counts its calls.
 class FakeProbe {
-  FakeProbe(this.answer);
+  FakeProbe(this._answer, {bool? later, bool hasLater = false})
+      : _later = later,
+        _hasLater = hasLater;
 
-  /// true: Jikan answers; false: it does not; null: never completes.
-  bool? answer;
+  /// true: Tenrai answers; false: it does not; null: never completes.
+  bool? get answer => _answer;
+  set answer(bool? value) {
+    _answer = value;
+    _hasLater = false;
+  }
+
+  bool? _answer;
+
+  /// The answer after the launch probe (the confirmation of a failed request),
+  /// when it differs from the launch answer; a test setting [answer] drops it.
+  final bool? _later;
+  bool _hasLater;
   int calls = 0;
   Completer<bool>? pending;
 
   Future<bool> call() {
     calls++;
-    final value = answer;
+    final value = calls > 1 && _hasLater ? _later : _answer;
     if (value == null) return (pending = Completer<bool>()).future;
     return Future.value(value);
   }
@@ -96,7 +109,16 @@ class SourceRig {
     inFlight = InFlight();
     jikanServer = FakeServer('jikan', jikan, inFlight);
     tenraiServer = FakeServer('tenrai', tenrai, inFlight);
-    this.probe = FakeProbe(probe);
+    // Once launched, the probe sees the same Tenrai as the requests do.
+    this.probe = FakeProbe(
+      probe,
+      later: switch (tenrai) {
+        ServerMode.up => true,
+        ServerMode.silent => null,
+        _ => false,
+      },
+      hasLater: tenrai != ServerMode.up,
+    );
     source = JikanSource(
       tenrai: TenraiClient(client: tenraiServer.client, minInterval: Duration.zero, requestTimeout: requestTimeout),
       probe: this.probe.call,

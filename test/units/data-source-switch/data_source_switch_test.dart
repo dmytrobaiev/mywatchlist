@@ -173,6 +173,7 @@ void main() {
       expect(rig.source.active, DataSource.tenrai);
 
       final response = await rig.get('/anime/1/full');
+      await rig.source.confirmation;
       expect(response.body, contains('"jikan"'));
       expect(rig.source.active, DataSource.jikan);
       expect(rig.source.tenraiMuted, isTrue);
@@ -207,12 +208,26 @@ void main() {
 
       final online = SourceRig(
         probe: true,
+        tenrai: ServerMode.refused,
         hasConnectivity: () async => true,
         internetReachable: () async => true,
       );
       await online.source.start(await _prefs());
       expect(await online.source.reportTenraiNetworkFailure(), isTrue);
+      await online.source.confirmation;
       expect(online.source.tenraiMuted, isTrue);
+
+      // One route failing while Tenrai itself answers does not mute it.
+      final routeOnly = SourceRig(
+        probe: true,
+        hasConnectivity: () async => true,
+        internetReachable: () async => true,
+      );
+      await routeOnly.source.start(await _prefs());
+      await routeOnly.source.reportTenraiNetworkFailure();
+      await routeOnly.source.confirmation;
+      expect(routeOnly.source.tenraiMuted, isFalse);
+      expect(routeOnly.source.active, DataSource.tenrai);
     });
 
     test('a silent Tenrai: Jikan only after the Tenrai timeout, never in parallel', () async {
@@ -220,6 +235,7 @@ void main() {
       await rig.source.start(await _prefs());
       final watch = Stopwatch()..start();
       final response = await rig.get('/anime/1/statistics');
+      await rig.source.confirmation;
       expect(response.body, contains('"jikan"'));
       expect(watch.elapsed, greaterThanOrEqualTo(const Duration(milliseconds: 60)),
           reason: 'Jikan is asked only once Tenrai gave up, no hedge');
@@ -234,6 +250,7 @@ void main() {
       final answers = await Future.wait([
         for (final p in ['/anime/1/full', '/anime/2/full', '/anime/3/full']) rig.get(p),
       ]);
+      await rig.source.confirmation;
       expect(answers.every((r) => r.body.contains('"jikan"')), isTrue);
       expect(changes, 1);
       for (final p in ['/anime/1/full', '/anime/2/full', '/anime/3/full']) {
@@ -246,10 +263,23 @@ void main() {
       final rig = SourceRig(tenrai: ServerMode.error503);
       await rig.source.start(await _prefs());
       final response = await rig.get('/anime/1/reviews');
+      await rig.source.confirmation;
       expect(response.statusCode, 200);
       expect(response.body, contains('"jikan"'));
       expect(rig.source.active, DataSource.jikan);
       expect(rig.source.tenraiMuted, isTrue);
+    });
+
+    test('one route answering 5xx while Tenrai answers the probe: fallback for that request only',
+        () async {
+      final rig = SourceRig(tenrai: ServerMode.error503);
+      await rig.source.start(await _prefs());
+      rig.probe.answer = true;
+      final response = await rig.get('/anime/1/reviews');
+      await rig.source.confirmation;
+      expect(response.body, contains('"jikan"'));
+      expect(rig.source.active, DataSource.tenrai);
+      expect(rig.source.tenraiMuted, isFalse);
     });
 
     test('Jikan down while Tenrai is muted: the request fails, Tenrai is not asked', () async {
@@ -354,7 +384,9 @@ void main() {
       expect(rig.source.baseFor('/anime/1/full'), JikanSource.tenraiBase);
       expect(rig.source.baseFor('/users/Xinil/full'), JikanSource.jikanBase);
       expect(rig.source.baseFor('/anime/1/userupdates'), JikanSource.jikanBase);
+      rig.probe.answer = false;
       rig.source.tenraiFailed();
+      await rig.source.confirmation;
       expect(rig.source.baseFor('/anime/1/full'), JikanSource.jikanBase);
     });
   });

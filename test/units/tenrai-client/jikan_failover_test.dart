@@ -48,7 +48,7 @@ void main() {
     tenrai = FakeTenrai();
     source = JikanSource(
       tenrai: tenrai.client(),
-      probe: () async => probe,
+      probe: () async => probe && !tenrai.down,
       now: () => now,
     );
     SharedPreferences.setMockInitialValues({});
@@ -76,6 +76,7 @@ void main() {
     expect(anime.malId, 1);
     expect(anime.title, 'from jikan');
     expect(jikan.requests.single.path, endsWith('/anime/1/full'));
+    await source.confirmation;
     expect(source.active, DataSource.jikan);
     expect(source.tenraiMuted, isTrue);
     expect(client.isUnreachable, isFalse, reason: 'jikan-edge answered');

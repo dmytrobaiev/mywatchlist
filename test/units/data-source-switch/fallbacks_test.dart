@@ -342,6 +342,7 @@ void main() {
         return http.Response(fallbackHtml, 200);
       });
       final result = await FeaturedArticles.load(4, 'anime', 'Cowboy Bebop');
+      await rig.source.confirmation;
 
       expect(rig.tenraiServer.requests, hasLength(1));
       expect(rig.source.active, DataSource.jikan, reason: 'network error mutes Tenrai');

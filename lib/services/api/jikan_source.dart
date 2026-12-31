@@ -88,7 +88,7 @@ class JikanSource extends ChangeNotifier {
 
   /// Lightweight reachability check used to distinguish offline devices from a
   /// Tenrai-specific outage before muting Tenrai.
-  static final Uri reachabilityProbeUrl = Uri.parse('$jikanBase/health');
+  static final Uri reachabilityProbeUrl = Uri.parse('$jikanBase/anime/1');
 
   /// Preference keys (device settings, not tracker-scoped).
   static const String mutedUntilKey = 'data_source_tenrai_muted_until_v1';
@@ -207,14 +207,33 @@ class JikanSource extends ChangeNotifier {
     await _saveMute();
   }
 
-  /// Tenrai failed at the server/5xx level or failed while the device is known
-  /// to have working internet: `jikan-edge` becomes the source and Tenrai is
-  /// muted (once, however many requests fail together).
+  /// A Tenrai request failed at the server/5xx level, or while the device is
+  /// known to have working internet. The failing request falls back to
+  /// `jikan-edge` on its own; the source only switches (and Tenrai is muted)
+  /// when the launch probe confirms Tenrai itself is down. One broken route
+  /// (a single title answering 500) no longer mutes Tenrai for the whole app.
+  /// Requests failing together share one confirmation.
   ///
   /// When [verifiedOnline] is false, the failure is ignored so losing Wi-Fi /
   /// mobile connectivity never mutes Tenrai.
   void tenraiFailed({bool verifiedOnline = true}) {
     if (!verifiedOnline) return;
+    if (_active == DataSource.jikan && tenraiMuted) return;
+    _confirming ??= _confirmTenraiDown().whenComplete(() => _confirming = null);
+  }
+
+  Future<void>? _confirming;
+
+  /// Completes when the confirmation started by [tenraiFailed] is over.
+  Future<void> get confirmation => _confirming ?? Future<void>.value();
+
+  Future<void> _confirmTenraiDown() async {
+    final outcome = await _askProbeOutcome();
+    if (outcome == _ProbeOutcome.up) return;
+    if (outcome == _ProbeOutcome.networkError) {
+      final online = await _hasConnectivity() && await _isInternetReachable();
+      if (!online) return;
+    }
     if (_active == DataSource.jikan && tenraiMuted) return;
     _active = DataSource.jikan;
     _mute();
