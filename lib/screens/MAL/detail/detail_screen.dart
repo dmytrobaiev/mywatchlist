@@ -238,54 +238,47 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     _loadFeatured(content.title);
   }
 
+  /// The MAL page first (the fullest source: characters, staff, adaptations, interest
+  /// stacks with their covers, official links); Tenrai only for what it could not give, so
+  /// no section is asked twice.
   Future<void> _loadHtml() async {
-    // Interest stack cover fans and official Media/Streaming/Resources link
-    // icons (JustWatch / MAL CDN) only exist in MAL HTML; fetch in parallel
-    // with Tenrai's detail supplement so we keep Tenrai's 18-person staff &
-    // structured metadata while rendering official MAL link icons & grouping.
-    unawaited(_loadInterestStacks());
-    final htmlFuture = MwlApi.i
-        .getAnimeDetailedHtml(widget.category, _id)
-        .catchError((Object e) {
-      debugPrint('Error loading HTML details for $_id: $e');
-      return null;
-    });
-
-    Map<String, dynamic>? supplement;
+    Map<String, dynamic>? html;
     try {
-      supplement = await TenraiDetailSupplement.fetch(
-        category: widget.category,
-        id: _id,
-      );
+      html = await MwlApi.i.getAnimeDetailedHtml(widget.category, _id);
     } catch (e) {
-      debugPrint('Tenrai detail supplement for $_id failed, falling back to HTML: $e');
+      debugPrint('Error loading HTML details for $_id: $e');
     }
     if (!mounted) return;
 
-    if (supplement != null) {
-      final merged = Map<String, dynamic>.from(supplement);
-      final existingStacks = _data.html?['interestStacks'];
-      if (existingStacks is List && existingStacks.isNotEmpty) {
-        merged['interestStacks'] = existingStacks;
-      }
-      _data = _data.copyWith(html: merged);
+    if (html != null) {
+      _data = _data.copyWith(html: html);
       _refreshSections();
-    }
-
-    final html = await htmlFuture;
-    if (!mounted || html == null) return;
-
-    if (supplement != null) {
-      _data = _data.copyWith(html: mergeDetailHtml(_data.html ?? supplement, html));
-      _refreshSections();
+      final stacks = html['interestStacks'];
+      if (stacks is! List || stacks.isEmpty) unawaited(_loadInterestStacks());
+      // A page read without its cast (MAL changed it, a parse gap): Tenrai fills only that.
+      final cast = html[_data.isManga ? 'mangaCharacters' : 'charactersVoiceActors'];
+      if (cast is! List || cast.isEmpty) unawaited(_loadSupplement(over: html));
       return;
     }
 
-    final merged = Map<String, dynamic>.from(html)..remove('interestStacks');
-    final existingStacks = _data.html?['interestStacks'];
-    if (existingStacks is List && existingStacks.isNotEmpty) {
-      merged['interestStacks'] = existingStacks;
+    // The MAL page did not answer: Tenrai's supplement and stacks instead.
+    unawaited(_loadInterestStacks());
+    await _loadSupplement();
+  }
+
+  /// Tenrai's detail supplement (`/full`, `/characters`, `/staff`); laid under the MAL page
+  /// [over] when there is one (its links and lists win where they have more).
+  Future<void> _loadSupplement({Map<String, dynamic>? over}) async {
+    Map<String, dynamic>? supplement;
+    try {
+      supplement = await TenraiDetailSupplement.fetch(category: widget.category, id: _id);
+    } catch (e) {
+      debugPrint('Tenrai detail supplement for $_id failed: $e');
     }
+    if (!mounted || supplement == null) return;
+    final merged = over == null ? Map<String, dynamic>.from(supplement) : mergeDetailHtml(supplement, over);
+    final stacks = _data.html?['interestStacks'];
+    if (stacks is List && stacks.isNotEmpty) merged['interestStacks'] = stacks;
     _data = _data.copyWith(html: merged);
     _refreshSections();
   }
