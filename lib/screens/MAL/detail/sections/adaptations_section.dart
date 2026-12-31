@@ -1,8 +1,13 @@
+import 'package:mywatchlist/constants/constants.dart' show TabType;
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart';
+import 'package:mywatchlist/widgets/MAL/content/adaptation_widget.dart';
 
-/// Retired section: cross-media adaptations (manga on anime pages, anime on
-/// manga pages) are now surfaced directly inside the Tenrai-backed Related
-/// section. Kept as a null builder so `DetailSections.registry` stays total
-/// over `TabType.values`.
-DetailSection? adaptationsSection(DetailData data) => null;
+/// Adaptations scraped from the MAL page.
+DetailSection? adaptationsSection(DetailData data) {
+  if (data.adaptations.isEmpty) return null;
+  return DetailSection(
+    TabType.Adaptations,
+    AdaptationsWidget(nodes: data.adaptations),
+  );
+}
