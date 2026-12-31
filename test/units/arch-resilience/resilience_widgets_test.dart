@@ -131,7 +131,12 @@ void main() {
           ),
         ),
       );
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      // The SQLite reads run on real time: wait for the table rows (not a
+      // fixed delay, which fails on a busy machine).
+      for (var i = 0; i < 60 && find.text('works').evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
+      }
       await tester.pumpAndSettle();
 
       expect(find.text(S.current.Are_Diag_Title), findsOneWidget);
