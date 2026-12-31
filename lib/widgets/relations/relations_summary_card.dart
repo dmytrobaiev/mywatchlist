@@ -1099,7 +1099,8 @@ List<_RelatedGridItem> _directRelations(List<_RelatedGridItem> items) {
   return [for (final e in indexed) e.$2];
 }
 
-/// Last card of a long Related row: "View All" and the number of relations.
+/// End of a long Related row: "View All (93)" and a chevron in the style of the "Watch order"
+/// link of the section title, centred on the cards' height (no card around it).
 class _SeeAllCard extends StatelessWidget {
   const _SeeAllCard({required this.width, required this.height, required this.count, required this.onTap});
 
@@ -1111,29 +1112,33 @@ class _SeeAllCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final cs = theme.colorScheme;
     return SizedBox(
-      width: width,
       height: height,
-      child: Material(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(gridCardNewRadius),
-        clipBehavior: Clip.antiAlias,
+      child: Center(
         child: InkWell(
+          borderRadius: BorderRadius.circular(10),
           onTap: onTap,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.grid_view_rounded, color: scheme.primary, size: 28),
-              const SizedBox(height: 10),
-              Text(S.current.View_All, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 4),
-              Text(
-                S.current.Rg_Related_Count(count),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${S.current.View_All} ($count)',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: cs.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(Icons.chevron_right_rounded, size: 20, color: cs.onSurfaceVariant),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

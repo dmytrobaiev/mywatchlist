@@ -67,7 +67,7 @@ class RelatedGridScreen extends StatelessWidget {
               IconButton(
                   tooltip: S.current.Rg_Graph,
                   onPressed: onOpenGraph,
-                  icon: const Icon(Icons.hub_outlined)),
+                  icon: const Icon(Icons.account_tree_outlined)),
           ],
           bottom: tabs.length > 1
               ? TabBar(
