@@ -1,142 +1,142 @@
-# Fiche anime MAL : sources de données et appels réseau
+# MAL anime page: data sources and network requests
 
-État de la branche `feat/pr557-restore` (PR #557 et ses corrections), le 31 décembre 2026.
-Ce document liste chaque appel fait par la fiche d'un anime avec un compte MyAnimeList, la
-section qui le déclenche, et la source de secours quand la première échoue.
+State of branch `feat/pr557-restore` (PR #557 and its follow-up fixes), December 31, 2026.
+This document lists every request the page of an anime makes with a MyAnimeList account, the
+section that triggers it, and the fallback used when the first source fails.
 
-## 1. Les sources
+## 1. Sources
 
-| Source | Adresse | Ce qu'elle fournit à la fiche |
+| Source | Address | What it gives the page |
 |---|---|---|
-| **API MAL** (officielle, v2) | `api.myanimelist.net/v2` | Détails du titre (synopsis, en-tête, genres, images, recommandations, relations directes, infos), ton entrée de liste ; parcours de la franchise pour Watch order et le graphe |
-| **Site MAL** (scraping) | `myanimelist.net`, lu par `mwl-api` dans l'app | Page du titre (personnages, staff, adaptations, Interest Stacks, liens officiels, bande-annonce), page des clubs, secours des épisodes, statistiques, critiques, sujets de forum et articles |
-| **Session web MAL** | `myanimelist.net` avec tes cookies | Activité de tes amis (User Updates > Friends) |
-| **Tenrai** | `api.tenrai.org/v1` | Source principale du catalogue : vidéos, épisodes (titres, dates, synopsis), critiques, actualités, sujets de forum d'épisode, articles, statistiques ; secours pour la page MAL |
-| **jikan-edge** (tiers) | `jikan.lucashdo.com/v1` | Secours de Tenrai quand Tenrai est en panne confirmée ; source unique pour `/userupdates` et les forums hors épisodes |
-| **meta.mywatchlist** (notre serveur) | `meta.mywatchlist.goddivor.dev` | `/art` : logos et bannière (TMDB, TheTVDB, Cinemeta) ; `/themes` : openings et endings (AnimeThemes, pochettes Deezer et iTunes) ; `/episodes` : vignettes, titres et résumés d'épisodes (TMDB, Cinemeta) |
-| **Calendrier de diffusion** | `mwl-api` (LiveChart) + AniList GraphQL | Compte à rebours du prochain épisode, liens de streaming de la saison (une requête par session, partagée avec l'accueil) |
+| **MAL API** (official, v2) | `api.myanimelist.net/v2` | Title details (synopsis, header, genres, pictures, recommendations, direct relations, info), your list entry; franchise walk for Watch order and the graph |
+| **MAL website** (scraping) | `myanimelist.net`, read by the in-app `mwl-api` | Title page (characters, staff, adaptations, interest stacks, official links, trailer), clubs page, fallback for episodes, statistics, reviews, forum topics and articles |
+| **MAL web session** | `myanimelist.net` with your cookies | Your friends' activity (User Updates > Friends) |
+| **Tenrai** | `api.tenrai.org/v1` | Primary catalogue source: videos, episodes (titles, dates, synopses), reviews, news, episode forum topics, articles, statistics; fallback for the MAL page |
+| **jikan-edge** (third party) | `jikan.lucashdo.com/v1` | Tenrai's fallback once a Tenrai outage is confirmed; the only source for `/userupdates` and non-episode forums |
+| **meta.mywatchlist** (our server) | `meta.mywatchlist.goddivor.dev` | `/art`: logos and banner (TMDB, TheTVDB, Cinemeta); `/themes`: openings and endings (AnimeThemes, Deezer and iTunes covers); `/episodes`: episode thumbnails, titles and overviews (TMDB, Cinemeta) |
+| **Airing schedule** | `mwl-api` (LiveChart) + AniList GraphQL | Next-episode countdown, the season's streaming links (one request per session, shared with the home page) |
 
-## 2. Ce qui part à l'ouverture de la fiche
+## 2. Requests sent when the page opens
 
 ```mermaid
 flowchart TD
-    open([Ouverture de la fiche]) --> kept{Copie gardée<br/>dans la session ?}
-    kept -- oui --> entry[API MAL : ton entrée de liste seule]
-    kept -- non --> details[API MAL : détails du titre]
-    entry -- l'entrée a changé --> details
+    open([Page opens]) --> kept{Copy kept<br/>this session?}
+    kept -- yes --> entry[MAL API: your list entry only]
+    kept -- no --> details[MAL API: title details]
+    entry -- entry changed --> details
 
-    open --> page[Site MAL : page du titre]
-    page -- réussite --> pageok[Personnages · Staff · Adaptations ·<br/>Interest Stacks · Liens · Bande-annonce]
-    page -- pas de distribution --> supp1[Tenrai : supplément<br/>/full + /characters + /staff]
-    page -- pas d'Interest Stacks --> st1[Tenrai : /stacks]
-    page -- échec --> supp2[Tenrai : supplément] & st2[Tenrai : /stacks]
+    open --> page[MAL website: title page]
+    page -- success --> pageok[Characters · Staff · Adaptations ·<br/>Interest stacks · Links · Trailer]
+    page -- no cast --> supp1[Tenrai: supplement<br/>/full + /characters + /staff]
+    page -- no interest stacks --> st1[Tenrai: /stacks]
+    page -- failure --> supp2[Tenrai: supplement] & st2[Tenrai: /stacks]
 
-    open --> videos[Tenrai : /videos]
-    videos -- échec --> trailer[Bande-annonce de la page MAL]
-    open --> art[meta : /art → logos, bannière]
-    open --> themes[meta : /themes → openings, endings]
-    open --> featured[Tenrai : /articles]
-    featured -- échec --> featmal[Site MAL : articles]
-    open --> sched[Calendrier : saison LiveChart + AniList<br/>compte à rebours, liens de streaming]
+    open --> videos[Tenrai: /videos]
+    videos -- failure --> trailer[Trailer from the MAL page]
+    open --> art[meta: /art → logos, banner]
+    open --> themes[meta: /themes → openings, endings]
+    open --> featured[Tenrai: /articles]
+    featured -- failure --> featmal[MAL website: articles]
+    open --> sched[Schedule: LiveChart season + AniList<br/>countdown, streaming links]
 ```
 
-## 3. Ce qui part quand une section apparaît à l'écran
+## 3. Requests sent when a section comes into view
 
-Les sections sont construites à la demande : leur requête ne part que lorsqu'elles arrivent
-près de l'écran. Une section masquée (réglages) n'est jamais construite, donc jamais demandée.
+Sections are built on demand: their request only starts when they come close to the screen. A
+section hidden in the settings is never built, so it is never requested.
 
 ```mermaid
 flowchart LR
-    subgraph Sans_requete[Aucune requête en plus]
+    subgraph No_extra_request[No extra request]
       syn[Synopsis] & rel[Related] & rec[Recommendations] & pic[Pictures] & info[More Info]
       cha[Characters] & sta[Staff] & ada[Adaptations] & stk[Interest Stacks] & media[Media]
     end
-    syn -. API MAL .-> d((Détails MAL))
-    rel -. API MAL .-> d
-    rec -. API MAL .-> d
-    pic -. API MAL .-> d
-    info -. API MAL .-> d
-    cha -. scraping .-> p((Page MAL))
+    syn -. MAL API .-> d((MAL details))
+    rel -. MAL API .-> d
+    rec -. MAL API .-> d
+    pic -. MAL API .-> d
+    info -. MAL API .-> d
+    cha -. scraping .-> p((MAL page))
     sta -. scraping .-> p
     ada -. scraping .-> p
     stk -. scraping .-> p
     media -. Tenrai .-> v((/videos))
 
-    ep[Episodes] --> te[Tenrai : /episodes] -- échec --> me[Site MAL : tableau des épisodes]
-    ep --> mep[meta : /episodes]
-    rv[Reviews] --> tr[Tenrai : /reviews] -- échec --> mr[Site MAL : critiques] -- échec --> jr[jikan-edge]
-    nw[News] --> tn[Tenrai : /news] -- échec --> jn[jikan-edge]
-    fo[Forums] --> tf[Tenrai/jikan-edge : /forum] -- lent ou échec --> mf[Site MAL : forum du titre]
-    cl[Clubs] --> mc[Site MAL : /_/clubs]
-    uu[User Updates] --> fr[Session MAL : amis]
-    uu --> ju[jikan-edge : /userupdates]
-    ss[Stats + Score Stats] --> ts[Tenrai : /statistics] -- lent ou échec --> ms[Site MAL : page stats]
+    ep[Episodes] --> te[Tenrai: /episodes] -- failure --> me[MAL website: episode table]
+    ep --> mep[meta: /episodes]
+    rv[Reviews] --> tr[Tenrai: /reviews] -- failure --> mr[MAL website: reviews] -- failure --> jr[jikan-edge]
+    nw[News] --> tn[Tenrai: /news] -- failure --> jn[jikan-edge]
+    fo[Forums] --> tf[Tenrai/jikan-edge: /forum] -- slow or failure --> mf[MAL website: title forum]
+    cl[Clubs] --> mc[MAL website: /_/clubs]
+    uu[User Updates] --> fr[MAL session: friends]
+    uu --> ju[jikan-edge: /userupdates]
+    ss[Stats + Score Stats] --> ts[Tenrai: /statistics] -- slow or failure --> ms[MAL website: stats page]
 ```
 
-Les flèches « lent ou échec » sont des courses : la source de secours ne démarre que si la
-première n'a pas répondu au bout de 3 secondes (budget total : 12 secondes).
+"Slow or failure" arrows are races: the fallback only starts when the first source has not
+answered within 3 seconds (12-second budget overall).
 
-## 4. Tableau section par section
+## 4. Section by section
 
-| Section | Données | Appel | Secours |
+| Section | Data | Request | Fallback |
 |---|---|---|---|
-| En-tête (titre, score, rang, infos) | Détails | API MAL (1, à l'ouverture) | Copie gardée dans la session |
-| En-tête (logo, bannière) | Art | meta `/art` (1) | Affiche du titre |
-| Bouton de statut, édition | Ton entrée | Comprise dans les détails ; vérifiée seule si copie gardée | Aucun |
-| Synopsis | Détails | Aucun (déjà chargés) | Aucun |
-| Media : vidéos | Vidéos | Tenrai `/videos` (1) | Bande-annonce de la page MAL |
-| Media : openings, endings | Thèmes | meta `/themes` (1) | Aucun |
-| Media : plateformes | Liens | Page MAL + calendrier (déjà chargés) | Aucun |
-| Related | Relations directes | Aucun (détails MAL) | Tenrai `/relations` si MAL n'en donne aucune |
-| Adaptations | Adaptations | Aucun (page MAL) | Supplément Tenrai |
-| Episodes | Liste, synopsis | Tenrai `/episodes` (1) + meta `/episodes` (1) | Site MAL (tableau) |
-| Reviews | Critiques | Tenrai `/reviews` (1) | Site MAL, puis jikan-edge |
-| Recommendations | Recommandations | Aucun (détails MAL) | Aucun |
-| Interest Stacks | Piles | Aucun (page MAL) | Tenrai `/stacks` |
-| Characters, Staff | Distribution | Aucun (page MAL) | Supplément Tenrai |
-| Forums | Sujets | `/forum` (1) | Site MAL |
-| Clubs | Clubs | Site MAL `/_/clubs` (1) | Aucun |
-| Pictures | Images | Aucun (détails MAL) | Aucun |
-| News | Actualités | Tenrai `/news` (1) | jikan-edge |
-| Featured Articles | Articles | Tenrai `/articles` (1, partagé avec l'ouverture) | Site MAL |
-| User Updates | Activité | Session MAL (amis) ou jikan-edge `/userupdates` (1 selon l'onglet) | Aucun |
-| Stats, Score Stats | Statistiques | Tenrai `/statistics` (1, partagé entre les deux sections) | Site MAL (page stats) |
-| More Info | Infos | Aucun (détails MAL) | Aucun |
+| Header (title, score, rank, info) | Details | MAL API (1, on open) | Copy kept this session |
+| Header (logo, banner) | Art | meta `/art` (1) | Title poster |
+| Status button, edit sheet | Your entry | Part of the details; checked alone when a copy is kept | None |
+| Synopsis | Details | None (already loaded) | None |
+| Media: videos | Videos | Tenrai `/videos` (1) | Trailer from the MAL page |
+| Media: openings, endings | Themes | meta `/themes` (1) | None |
+| Media: platforms | Links | MAL page + schedule (already loaded) | None |
+| Related | Direct relations | None (MAL details) | Tenrai `/relations` when MAL gives none |
+| Adaptations | Adaptations | None (MAL page) | Tenrai supplement |
+| Episodes | List, synopses | Tenrai `/episodes` (1) + meta `/episodes` (1) | MAL website (table) |
+| Reviews | Reviews | Tenrai `/reviews` (1) | MAL website, then jikan-edge |
+| Recommendations | Recommendations | None (MAL details) | None |
+| Interest Stacks | Stacks | None (MAL page) | Tenrai `/stacks` |
+| Characters, Staff | Cast | None (MAL page) | Tenrai supplement |
+| Forums | Topics | `/forum` (1) | MAL website |
+| Clubs | Clubs | MAL website `/_/clubs` (1) | None |
+| Pictures | Pictures | None (MAL details) | None |
+| News | News | Tenrai `/news` (1) | jikan-edge |
+| Featured Articles | Articles | Tenrai `/articles` (1, shared with the page open) | MAL website |
+| User Updates | Activity | MAL session (friends) or jikan-edge `/userupdates` (1, depending on the tab) | None |
+| Stats, Score Stats | Statistics | Tenrai `/statistics` (1, shared by both sections) | MAL website (stats page) |
+| More Info | Info | None (MAL details) | None |
 
-## 5. Combien d'appels
+## 5. Request count
 
-Cas courant (compte MAL, Tenrai et MAL en bonne santé, première ouverture du titre) :
+Usual case (MAL account, Tenrai and MAL healthy, first time the title is opened):
 
-| Moment | Appels |
+| When | Requests |
 |---|---|
-| À l'ouverture | API MAL détails 1 · page MAL 1 · Tenrai `/videos` 1 · meta `/art` 1 · meta `/themes` 1 · Tenrai `/articles` 1 · calendrier 0 à 2 (une fois par session) → **6 à 8** |
-| En faisant défiler toute la fiche | Episodes 2 · Reviews 1 · Forums 1 · News 1 · Clubs 1 · User Updates 1 · Stats 1 → **8** |
-| **Total, fiche entière** | **14 à 16** |
-| Fiche rouverte dans la session | **1** (ton entrée de liste) ; le reste vient de la mémoire |
-| Watch order | API MAL : un appel par titre de la franchise (5 à la fois, gardés 3 jours) |
-| Graphe des relations après Watch order | **0** : il reprend les réponses de Watch order |
+| On open | MAL API details 1 · MAL page 1 · Tenrai `/videos` 1 · meta `/art` 1 · meta `/themes` 1 · Tenrai `/articles` 1 · schedule 0 to 2 (once per session) → **6 to 8** |
+| Scrolling through the whole page | Episodes 2 · Reviews 1 · Forums 1 · News 1 · Clubs 1 · User Updates 1 · Stats 1 → **8** |
+| **Total, whole page** | **14 to 16** |
+| Page opened again this session | **1** (your list entry); the rest comes from memory |
+| Watch order | MAL API: one request per title of the franchise (5 at a time, kept 3 days) |
+| Relation graph after Watch order | **0**: it reuses Watch order's answers |
 
-### Doublons supprimés pendant la reprise de la PR
+### Duplicate requests removed while reworking the PR
 
-| Avant | Maintenant |
+| Before | Now |
 |---|---|
-| Page MAL **et** Tenrai `/full` + `/characters` + `/staff` en parallèle pour les mêmes listes | Page MAL seule ; Tenrai seulement si la page échoue ou n'a pas de distribution (**−3 appels**) |
-| Tenrai `/stacks` alors que la page MAL contient les Interest Stacks avec leurs couvertures | Tenrai `/stacks` seulement si la page n'en a pas (**−1**) |
-| Tenrai `/relations` alors que les détails MAL contiennent déjà toutes les relations | Détails MAL ; Tenrai seulement si MAL n'en donne aucune (**−1**) |
-| Graphe : nouveau parcours complet de la franchise après Watch order | Réutilise les réponses de Watch order (**−N**, N = taille de la franchise) |
-| Synopsis d'épisode lu sur la page de l'épisode (scraping) | Fourni par Tenrai avec la liste des épisodes ; le scraping n'est plus appelé |
+| MAL page **and** Tenrai `/full` + `/characters` + `/staff` in parallel for the same lists | MAL page alone; Tenrai only when the page fails or has no cast (**−3 requests**) |
+| Tenrai `/stacks` although the MAL page holds the interest stacks with their covers | Tenrai `/stacks` only when the page has none (**−1**) |
+| Tenrai `/relations` although the MAL details already hold every relation | MAL details; Tenrai only when MAL gives none (**−1**) |
+| Graph: a second full franchise walk after Watch order | Reuses Watch order's answers (**−N**, N = franchise size) |
+| Episode synopsis read from the episode's own page (scraping) | Given by Tenrai with the episode list; the scraping is no longer called |
 
-## 6. Bascule Tenrai → jikan-edge
+## 6. Tenrai → jikan-edge switch
 
 ```mermaid
 flowchart LR
-    req[Requête catalogue] --> active{Source active}
+    req[Catalogue request] --> active{Active source}
     active -- Tenrai --> t[Tenrai]
-    t -- réponse --> ok([Affichage])
-    t -- erreur sur cette requête --> j1[jikan-edge pour cette requête seulement]
-    t -- erreur --> probe{Sonde Tenrai<br/>/genres/anime}
-    probe -- Tenrai répond --> keep[Tenrai reste la source]
-    probe -- Tenrai en panne --> mute[Tenrai coupé :<br/>jikan-edge devient la source]
+    t -- answer --> ok([Shown])
+    t -- error on this request --> j1[jikan-edge for this request only]
+    t -- error --> probe{Tenrai probe<br/>/genres/anime}
+    probe -- Tenrai answers --> keep[Tenrai stays the source]
+    probe -- Tenrai is down --> mute[Tenrai muted:<br/>jikan-edge becomes the source]
     active -- jikan-edge --> j2[jikan-edge]
-    j2 -- panne réseau --> t2[Tenrai, s'il n'est pas coupé]
+    j2 -- network failure --> t2[Tenrai, unless muted]
 ```
