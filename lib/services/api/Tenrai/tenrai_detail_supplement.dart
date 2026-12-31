@@ -63,6 +63,40 @@ class TenraiDetailSupplement {
     );
   }
 
+  /// Only the cast: `/characters` and (for anime) `/staff`, the full lists the MAL page
+  /// cuts short (about ten characters, four staff). Empty lists when Tenrai fails.
+  static Future<Map<String, dynamic>> fetchCast({
+    required String category,
+    required int id,
+    JikanClient? client,
+  }) async {
+    final httpClient = client ?? JikanClient.instance;
+    final isManga = category == 'manga';
+    final seg = isManga ? 'manga' : 'anime';
+    final charsFuture = _getDataList(
+      httpClient,
+      Uri.parse('${Constants.jikanV4}/$seg/$id/characters'),
+      useCache: true,
+    ).catchError((_) => const <Map<String, dynamic>>[]);
+    final staffFuture = isManga
+        ? Future<List<Map<String, dynamic>>>.value(const [])
+        : _getDataList(
+            httpClient,
+            Uri.parse('${Constants.jikanV4}/anime/$id/staff'),
+            useCache: true,
+          ).catchError((_) => const <Map<String, dynamic>>[]);
+    final chars = await charsFuture;
+    final staff = await staffFuture;
+    return {
+      if (isManga)
+        'mangaCharacters': _mapMangaCharacters(chars)
+      else ...{
+        'charactersVoiceActors': _mapAnimeCharacters(chars),
+        'staff': _mapStaff(staff),
+      },
+    };
+  }
+
   /// Pure converter from decoded `/full`, `/characters`, and `/staff` `data`
   /// payloads into the `DetailData.html` map shape.
   @visibleForTesting

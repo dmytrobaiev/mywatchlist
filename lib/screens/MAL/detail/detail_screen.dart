@@ -238,10 +238,12 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     _loadFeatured(content.title);
   }
 
-  /// The MAL page first (the fullest source: characters, staff, adaptations, interest
-  /// stacks with their covers, official links); Tenrai only for what it could not give, so
-  /// no section is asked twice.
+  /// The MAL page first (characters, staff, adaptations, interest stacks with their
+  /// covers, official links); Tenrai adds only the full cast lists the page cuts short, and
+  /// its `/full` and `/stacks` are asked only when the page did not give them.
   Future<void> _loadHtml() async {
+    final castFuture = TenraiDetailSupplement.fetchCast(category: widget.category, id: _id)
+        .catchError((Object _) => const <String, dynamic>{});
     Map<String, dynamic>? html;
     try {
       html = await MwlApi.i.getAnimeDetailedHtml(widget.category, _id);
@@ -255,9 +257,14 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       _refreshSections();
       final stacks = html['interestStacks'];
       if (stacks is! List || stacks.isEmpty) unawaited(_loadInterestStacks());
-      // A page read without its cast (MAL changed it, a parse gap): Tenrai fills only that.
-      final cast = html[_data.isManga ? 'mangaCharacters' : 'charactersVoiceActors'];
-      if (cast is! List || cast.isEmpty) unawaited(_loadSupplement(over: html));
+      final cast = await castFuture;
+      if (!mounted || cast.isEmpty) return;
+      final current = _data.html ?? html;
+      final merged = mergeDetailHtml(cast, current);
+      final kept = current['interestStacks'];
+      if (kept is List && kept.isNotEmpty) merged['interestStacks'] = kept;
+      _data = _data.copyWith(html: merged);
+      _refreshSections();
       return;
     }
 

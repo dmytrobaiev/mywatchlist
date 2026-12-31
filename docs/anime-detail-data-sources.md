@@ -26,10 +26,10 @@ flowchart TD
     entry -- entry changed --> details
 
     open --> page[MAL website: title page]
-    page -- success --> pageok[Characters · Staff · Adaptations ·<br/>Interest stacks · Links · Trailer]
-    page -- no cast --> supp1[Tenrai: supplement<br/>/full + /characters + /staff]
+    page -- success --> pageok[Adaptations · Interest stacks ·<br/>Links · Trailer · first characters and staff]
     page -- no interest stacks --> st1[Tenrai: /stacks]
-    page -- failure --> supp2[Tenrai: supplement] & st2[Tenrai: /stacks]
+    open --> cast[Tenrai: /characters + /staff<br/>full cast lists]
+    page -- failure --> supp2[Tenrai: /full] & st2[Tenrai: /stacks]
 
     open --> videos[Tenrai: /videos]
     videos -- failure --> trailer[Trailer from the MAL page]
@@ -56,8 +56,8 @@ flowchart LR
     rec -. MAL API .-> d
     pic -. MAL API .-> d
     info -. MAL API .-> d
-    cha -. scraping .-> p((MAL page))
-    sta -. scraping .-> p
+    cha -. Tenrai .-> c((/characters /staff))
+    sta -. Tenrai .-> c
     ada -. scraping .-> p
     stk -. scraping .-> p
     media -. Tenrai .-> v((/videos))
@@ -88,12 +88,12 @@ answered within 3 seconds (12-second budget overall).
 | Media: openings, endings | Themes | meta `/themes` (1) | None |
 | Media: platforms | Links | MAL page + schedule (already loaded) | None |
 | Related | Direct relations | None (MAL details) | Tenrai `/relations` when MAL gives none |
-| Adaptations | Adaptations | None (MAL page) | Tenrai supplement |
+| Adaptations | Adaptations | None (MAL page) | Tenrai `/full` |
 | Episodes | List, synopses | Tenrai `/episodes` (1) + meta `/episodes` (1) | MAL website (table) |
 | Reviews | Reviews | Tenrai `/reviews` (1) | MAL website, then jikan-edge |
 | Recommendations | Recommendations | None (MAL details) | None |
 | Interest Stacks | Stacks | None (MAL page) | Tenrai `/stacks` |
-| Characters, Staff | Cast | None (MAL page) | Tenrai supplement |
+| Characters, Staff | Full cast | Tenrai `/characters` + `/staff` (2, on open) | The first ones from the MAL page |
 | Forums | Topics | `/forum` (1) | MAL website |
 | Clubs | Clubs | MAL website `/_/clubs` (1) | None |
 | Pictures | Pictures | None (MAL details) | None |
@@ -109,9 +109,9 @@ Usual case (MAL account, Tenrai and MAL healthy, first time the title is opened)
 
 | When | Requests |
 |---|---|
-| On open | MAL API details 1 · MAL page 1 · Tenrai `/videos` 1 · meta `/art` 1 · meta `/themes` 1 · Tenrai `/articles` 1 · schedule 0 to 2 (once per session) → **6 to 8** |
+| On open | MAL API details 1 · MAL page 1 · Tenrai `/characters` + `/staff` 2 · Tenrai `/videos` 1 · meta `/art` 1 · meta `/themes` 1 · Tenrai `/articles` 1 · schedule 0 to 2 (once per session) → **8 to 10** |
 | Scrolling through the whole page | Episodes 2 · Reviews 1 · Forums 1 · News 1 · Clubs 1 · User Updates 1 · Stats 1 → **8** |
-| **Total, whole page** | **14 to 16** |
+| **Total, whole page** | **16 to 18** |
 | Page opened again this session | **1** (your list entry); the rest comes from memory |
 | Watch order | MAL API: one request per title of the franchise (5 at a time, kept 3 days) |
 | Relation graph after Watch order | **0**: it reuses Watch order's answers |
@@ -120,7 +120,7 @@ Usual case (MAL account, Tenrai and MAL healthy, first time the title is opened)
 
 | Before | Now |
 |---|---|
-| MAL page **and** Tenrai `/full` + `/characters` + `/staff` in parallel for the same lists | MAL page alone; Tenrai only when the page fails or has no cast (**−3 requests**) |
+| MAL page **and** Tenrai `/full`, which repeats the page (links, adaptations, producers…) | MAL page; Tenrai `/full` only when the page fails (**−1 request**). Tenrai `/characters` and `/staff` stay: the page only shows about ten characters and four staff |
 | Tenrai `/stacks` although the MAL page holds the interest stacks with their covers | Tenrai `/stacks` only when the page has none (**−1**) |
 | Tenrai `/relations` although the MAL details already hold every relation | MAL details; Tenrai only when MAL gives none (**−1**) |
 | Graph: a second full franchise walk after Watch order | Reuses Watch order's answers (**−N**, N = franchise size) |
