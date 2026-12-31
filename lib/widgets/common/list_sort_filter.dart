@@ -1120,7 +1120,12 @@ class _ListSortFilterSheetState extends State<ListSortFilterSheet> {
     final layout = _display.isGrid
         ? S.current.UserList_Layout_Grid
         : S.current.UserList_Layout_List;
-    final style = _subTypeLabel(_display.subType);
+    // Grid + comfortable shows as "Natural" when the new comfortable grid is on, as the
+    // Display page itself does.
+    final natural = _display.isGrid &&
+        _display.subType == DisplaySubType.comfortable &&
+        Preferences.list.newComfortableGrid;
+    final style = natural ? S.current.Upv2_New_Comfortable_Grid : _subTypeLabel(_display.subType);
     return '$layout · $style';
   }
 
