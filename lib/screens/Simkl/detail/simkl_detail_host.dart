@@ -39,8 +39,12 @@ abstract interface class SimklDetailHost {
   void openSeasons();
   void openSeason(int number);
 
-  /// The watch order of the title (relations, collection or franchise).
-  void openWatchOrder();
+  /// The watch order of the title (relations, collection or franchise); completes when it is
+  /// closed.
+  Future<void> openWatchOrder();
+
+  /// How many titles the watch order holds, when the franchise is in memory (no request).
+  int? watchOrderCount();
 
   void openEpisodes();
   void openEpisode(SimklEpisode episode);

@@ -12,7 +12,6 @@
   "Skd_JustWatch": "Offers by JustWatch",
   "Skd_All_Offers": "All offers",
   "Skd_Keywords": "Keywords",
-  "Skd_Watch_Order": "Watch order",
   "Skd_List_Items": "{count, plural, =1{1 title} other{{formatted} titles}}",
   "@Skd_List_Items": {
     "placeholders": {

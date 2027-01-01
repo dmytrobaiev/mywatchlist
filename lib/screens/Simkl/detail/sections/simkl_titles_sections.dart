@@ -10,6 +10,7 @@ import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_title.dart';
 import 'package:mywatchlist/widgets/Simkl/detail/simkl_detail_widgets.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_format.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_lists.dart' show SimklListScreen;
+import 'package:mywatchlist/widgets/Simkl/relations/simkl_related_summary.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
@@ -68,8 +69,9 @@ SimklRelatedSource? simklRelatedSource(SimklDetailData data) {
 }
 
 /// Related: the movies of the collection in release order, the anime / show relations (with
-/// their relation), or TMDB's recommendations for a show without any. "Watch order" opens
-/// step 7's page.
+/// their relation), or TMDB's recommendations for a show without any: the MAL page's Related
+/// section ("Watch order" next to the title, "View All (N)" at the end of the row opens every relation
+/// grouped by type; the graph is in the watch order's app bar).
 SimklDetailSection? simklRelatedSection(SimklDetailData data, SimklDetailHost host) {
   final source = simklRelatedSource(data);
   if (source == null) return null;
@@ -97,41 +99,43 @@ SimklDetailSection? simklRelatedSection(SimklDetailData data, SimklDetailHost ho
   }
   final watchOrder = source != SimklRelatedSource.tmdbRecommendations ||
       t.franchises.any((f) => f.items.any((i) => i.simklId != t.simklId));
+  final seeAll = source == SimklRelatedSource.relations
+      ? (BuildContext context) => openSimklRelatedGrid(
+            context,
+            simklId: t.simklId,
+            kind: data.kind,
+            title: t.title,
+            items: [
+              for (final r in t.relations)
+                SimklRelatedGridItem(
+                  relation: simklRelationWord(r.relationType),
+                  label: SimklFormat.relation(r.relationType),
+                  view: simklLinkedEntry(data, r),
+                  onOpen: () => host.openTitle(r),
+                  onEdit: () => host.editLinked(r),
+                  onQuickAdd: () => host.editLinked(r, quickAdd: true),
+                ),
+            ],
+          )
+      : null;
   return SimklDetailSection(
     SimklSectionType.related,
-    SimklEntryCardRow(
-      entries: entries,
-      onOpen: open,
-      onEdit: edit,
-      onQuickAdd: quickAdd,
-      horizPadding: simklDetailPadding,
+    Builder(
+      builder: (context) => SimklRelatedSummary(
+        horizPadding: simklDetailPadding,
+        onOpenWatchOrder: watchOrder ? host.openWatchOrder : null,
+        entriesCount: host.watchOrderCount,
+        row: SimklEntryCardRow(
+          entries: entries,
+          onOpen: open,
+          onEdit: edit,
+          onQuickAdd: quickAdd,
+          horizPadding: simklDetailPadding,
+          onSeeAll: seeAll == null ? null : () => seeAll(context),
+        ),
+      ),
     ),
-    onViewAll: source == SimklRelatedSource.relations
-        ? (context) => openSimklRelatedGrid(
-              context,
-              simklId: t.simklId,
-              kind: data.kind,
-              title: t.title,
-              items: [
-                for (final r in t.relations)
-                  SimklRelatedGridItem(
-                    relation: simklRelationWord(r.relationType),
-                    label: SimklFormat.relation(r.relationType),
-                    view: simklLinkedEntry(data, r),
-                    onOpen: () => host.openTitle(r),
-                    onEdit: () => host.editLinked(r),
-                    onQuickAdd: () => host.editLinked(r, quickAdd: true),
-                  ),
-              ],
-            )
-        : null,
-    trailing: watchOrder
-        ? IconButton(
-            tooltip: S.current.Skd_Watch_Order,
-            onPressed: host.openWatchOrder,
-            icon: const Icon(Icons.format_list_numbered_rounded),
-          )
-        : null,
+    skipTitle: true,
   );
 }
 

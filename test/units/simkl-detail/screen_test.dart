@@ -121,7 +121,7 @@ void main() {
     expect(find.text('Natsuki Hanae'), findsOneWidget, reason: 'TMDB voice cast');
     expect(find.text('Licensors'), findsOneWidget);
     expect(find.text('Tags'), findsOneWidget);
-    expect(find.byTooltip('Watch order'), findsOneWidget);
+    expect(find.text('Watch order'), findsOneWidget, reason: "MAL's text link next to Related");
     expect(find.text('CapnBlaze'), findsOneWidget, reason: 'simkl.com reviews');
     expect(find.text('RecycledDoom'), findsOneWidget, reason: 'comments in Forums');
 

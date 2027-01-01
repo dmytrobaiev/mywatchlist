@@ -12,7 +12,6 @@
   "Skd_JustWatch": "Offres fournies par JustWatch",
   "Skd_All_Offers": "Toutes les offres",
   "Skd_Keywords": "Mots-clés",
-  "Skd_Watch_Order": "Ordre de visionnage",
   "Skd_List_Items": "{count, plural, =1{1 titre} other{{formatted} titres}}",
   "Skd_Progress": "Progression",
   "Skd_Runtime": "Durée",

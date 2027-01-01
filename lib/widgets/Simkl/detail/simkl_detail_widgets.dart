@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
+import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Simkl/edit/simkl_entry_actions.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
@@ -142,8 +143,16 @@ class SimklEntryCardRow extends StatelessWidget {
   final void Function(int index)? onQuickAdd;
   final double horizPadding;
 
+  /// A last "View All (N)" card calls it, after at most [maxItems] cards (the MAL Related row's,
+  /// on every row: the full page is always reachable); null: every card is drawn, no last card.
+  final VoidCallback? onSeeAll;
+  final int maxItems;
+
   static const double cardWidth = 122;
   static const double cardGap = 10;
+
+  /// Cards drawn before the "View All" card (the MAL Related row's).
+  static const int defaultMaxItems = 12;
 
   const SimklEntryCardRow({
     super.key,
@@ -152,6 +161,8 @@ class SimklEntryCardRow extends StatelessWidget {
     this.onEdit,
     this.onQuickAdd,
     this.horizPadding = 15,
+    this.onSeeAll,
+    this.maxItems = defaultMaxItems,
   });
 
   static bool _newGrid(BuildContext context) {
@@ -180,35 +191,86 @@ class SimklEntryCardRow extends StatelessWidget {
       hideUserScoreAndProgress: true,
     );
     final now = DateTime.now();
+    final seeAll = onSeeAll != null;
+    final visible = seeAll && entries.length > maxItems ? maxItems : entries.length;
     return SizedBox(
       height: height,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         padding: EdgeInsets.symmetric(horizontal: horizPadding),
-        itemCount: entries.length,
+        itemCount: visible + (seeAll ? 1 : 0),
         separatorBuilder: (_, __) => const SizedBox(width: cardGap),
-        itemBuilder: (context, i) => SizedBox(
-          width: cardWidth,
-          height: height,
-          child: EntryGridCard(
-            key: ValueKey('simkl-card-${entries[i].category}-${entries[i].id}-$i'),
-            entry: entries[i],
-            subType: DisplaySubType.comfortable,
-            style: style,
-            now: now,
-            actions: SimklEntryActions(
-              onOpen: (_) => onOpen(i),
-              onEdit: onEdit == null
-                  ? null
-                  : (_) {
-                      HapticFeedback.selectionClick();
-                      onEdit!(i);
-                    },
-              onQuickAdd: onQuickAdd == null ? null : (_) => onQuickAdd!(i),
-              onStep: null,
-              canStep: (_) => false,
-              busy: EntryActions.idleBusy,
+        itemBuilder: (context, i) {
+          if (i == visible) return SimklSeeAllCard(height: height, count: entries.length, onTap: onSeeAll!);
+          return SizedBox(
+            width: cardWidth,
+            height: height,
+            child: EntryGridCard(
+              key: ValueKey('simkl-card-${entries[i].category}-${entries[i].id}-$i'),
+              entry: entries[i],
+              subType: DisplaySubType.comfortable,
+              style: style,
+              now: now,
+              actions: SimklEntryActions(
+                onOpen: (_) => onOpen(i),
+                onEdit: onEdit == null
+                    ? null
+                    : (_) {
+                        HapticFeedback.selectionClick();
+                        onEdit!(i);
+                      },
+                onQuickAdd: onQuickAdd == null ? null : (_) => onQuickAdd!(i),
+                onStep: null,
+                canStep: (_) => false,
+                busy: EntryActions.idleBusy,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// End of a long row: "View All (93)" and a chevron in the style of the "Watch order" link of
+/// the section title, centred on the cards' height (no card around it; the MAL Related row's).
+class SimklSeeAllCard extends StatelessWidget {
+  final double height;
+  final int count;
+  final VoidCallback onTap;
+
+  const SimklSeeAllCard({super.key, required this.height, required this.count, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return SizedBox(
+      height: height,
+      child: Center(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${S.current.View_All} ($count)',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: cs.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(Icons.chevron_right_rounded, size: 20, color: cs.onSurfaceVariant),
+                ],
+              ),
             ),
           ),
         ),

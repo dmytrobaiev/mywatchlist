@@ -26,6 +26,7 @@ import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_relations_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_client.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_lookup.dart';
@@ -391,7 +392,10 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
   }
 
   @override
-  void openWatchOrder() => unawaited(openSimklWatchOrder(context, simklId: widget.simklId, kind: _kind, title: _title));
+  Future<void> openWatchOrder() => openSimklWatchOrder(context, simklId: widget.simklId, kind: _kind, title: _title);
+
+  @override
+  int? watchOrderCount() => SimklRelationsService.instance.peek(widget.simklId, _kind)?.orderFor(_kind).totalCount;
 
   @override
   void openUrl(String url, {bool external = false}) =>
