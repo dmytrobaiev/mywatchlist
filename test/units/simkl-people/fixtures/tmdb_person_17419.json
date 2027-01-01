@@ -1,0 +1,55 @@
+{
+  "adult": false,
+  "also_known_as": ["Брайан Крэнстон", "Bryan Lee Cranston", "ブライアン・クランストン"],
+  "biography": "Bryan Lee Cranston is an American actor, voice actor, writer and director.",
+  "birthday": "1956-03-07",
+  "deathday": null,
+  "gender": 2,
+  "homepage": "https://www.bryancranston.com",
+  "id": 17419,
+  "imdb_id": "nm0186505",
+  "known_for_department": "Acting",
+  "name": "Bryan Cranston",
+  "place_of_birth": "Hollywood, California, USA",
+  "popularity": 23.5,
+  "profile_path": "/7Jahy5LZX2Fo8fGJltMreAI49hC.jpg",
+  "images": {
+    "profiles": [
+      {"aspect_ratio": 0.667, "height": 3000, "file_path": "/7Jahy5LZX2Fo8fGJltMreAI49hC.jpg", "vote_average": 5.6, "vote_count": 20, "width": 2000},
+      {"aspect_ratio": 0.667, "height": 1500, "file_path": "/uwGQELv3FGIGm2KU20tOkcKQ54E.jpg", "vote_average": 5.3, "vote_count": 6, "width": 1000},
+      {"aspect_ratio": 0.667, "height": 900, "file_path": "/npjWqPD1Ex8VNNDjy9bbV7CbWHt.jpg", "vote_average": 5.1, "vote_count": 2, "width": 600}
+    ]
+  },
+  "combined_credits": {
+    "cast": [
+      {"id": 1396, "media_type": "tv", "name": "Breaking Bad", "original_name": "Breaking Bad", "character": "Walter White", "first_air_date": "2008-01-20", "poster_path": "/ztkUQFLlC19CCMYHW9o1zWhJRNq.jpg", "episode_count": 62, "vote_average": 8.9, "vote_count": 15000, "popularity": 400.0, "genre_ids": [18, 80], "credit_id": "a1"},
+      {"id": 1396, "media_type": "tv", "name": "Breaking Bad", "character": "Heisenberg", "first_air_date": "2008-01-20", "poster_path": "/ztkUQFLlC19CCMYHW9o1zWhJRNq.jpg", "episode_count": 10, "vote_average": 8.9, "vote_count": 15000, "popularity": 400.0, "genre_ids": [18, 80], "credit_id": "a2"},
+      {"id": 2004, "media_type": "tv", "name": "Malcolm in the Middle", "character": "Hal", "first_air_date": "2000-01-09", "poster_path": "/ckLLIsNy3Z0Go1PYHA2PHzVymUA.jpg", "episode_count": 151, "vote_average": 8.5, "vote_count": 4000, "popularity": 120.0, "genre_ids": [35], "credit_id": "a3"},
+      {"id": 559969, "media_type": "movie", "title": "El Camino: A Breaking Bad Movie", "character": "Walter White", "release_date": "2019-10-11", "poster_path": "/ePXuKdXZuJx8hHMNr2yM4jY2L7Z.jpg", "vote_average": 7.0, "vote_count": 5200, "popularity": 30.0, "order": 4, "credit_id": "a4"},
+      {"id": 64682, "media_type": "movie", "title": "Drive", "character": "Shannon", "release_date": "2011-09-15", "poster_path": "/602vevIURmpDfzbnv5Ubi6wIkQm.jpg", "vote_average": 7.6, "vote_count": 12000, "popularity": 50.0, "order": 2, "credit_id": "a5"},
+      {"id": 22803, "media_type": "tv", "name": "The Late Show", "character": "Himself", "first_air_date": "2015-09-08", "poster_path": null, "episode_count": 9, "vote_average": 6.4, "vote_count": 99000, "popularity": 300.0, "genre_ids": [10767], "credit_id": "a6"},
+      {"id": 999001, "media_type": "movie", "title": "Untitled Project", "character": "", "release_date": "", "poster_path": null, "vote_average": 0, "vote_count": 0, "popularity": 1.0, "credit_id": "a7"}
+    ],
+    "crew": [
+      {"id": 1396, "media_type": "tv", "name": "Breaking Bad", "job": "Director", "department": "Directing", "first_air_date": "2008-01-20", "poster_path": "/ztkUQFLlC19CCMYHW9o1zWhJRNq.jpg", "episode_count": 3, "vote_average": 8.9, "vote_count": 15000, "popularity": 400.0, "credit_id": "c1"},
+      {"id": 1396, "media_type": "tv", "name": "Breaking Bad", "job": "Producer", "department": "Production", "first_air_date": "2008-01-20", "poster_path": "/ztkUQFLlC19CCMYHW9o1zWhJRNq.jpg", "episode_count": 16, "vote_average": 8.9, "vote_count": 15000, "popularity": 400.0, "credit_id": "c2"},
+      {"id": 70796, "media_type": "tv", "name": "Sneaky Pete", "job": "Writer", "department": "Writing", "first_air_date": "2015-08-07", "poster_path": "/6PSvJ5Ipp6pdhN4bnXZvEjRpDRV.jpg", "episode_count": 1, "vote_average": 7.5, "vote_count": 400, "popularity": 20.0, "credit_id": "c3"}
+    ]
+  },
+  "external_ids": {
+    "imdb_id": "nm0186505",
+    "facebook_id": "BryanCranston",
+    "instagram_id": "bryancranston",
+    "tiktok_id": null,
+    "twitter_id": "BryanCranston",
+    "youtube_id": "",
+    "wikidata_id": "Q23547"
+  },
+  "translations": {
+    "translations": [
+      {"iso_3166_1": "US", "iso_639_1": "en", "name": "English", "english_name": "English", "data": {"biography": "Bryan Lee Cranston is an American actor, voice actor, writer and director."}},
+      {"iso_3166_1": "FR", "iso_639_1": "fr", "name": "Français", "english_name": "French", "data": {"biography": "Bryan Lee Cranston est un acteur américain."}},
+      {"iso_3166_1": "DE", "iso_639_1": "de", "name": "Deutsch", "english_name": "German", "data": {"biography": ""}}
+    ]
+  }
+}

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_cdn.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
@@ -72,6 +73,55 @@ class SimklPage {
   final bool hasMore;
 
   const SimklPage(this.items, {required this.hasMore});
+}
+
+/// One title of a Simkl search answer, with what the search filters read beside [media].
+@immutable
+class SimklSearchHit {
+  final SimklMedia media;
+
+  /// Anime format (`tv`, `movie`, `ova`, `ona`, `special`, `music`), null for shows and movies.
+  final String? format;
+
+  /// `airing`, `ended` or `tba` (not announced yet).
+  final String? status;
+  final int? episodes;
+
+  const SimklSearchHit(this.media, {this.format, this.status, this.episodes});
+
+  /// A feed item (genre browse, best...) as a hit: its format is `anime_type`.
+  factory SimklSearchHit.ofMedia(SimklMedia media) => SimklSearchHit(
+        media,
+        format: media.kind == SimklKind.anime ? media.animeType?.toLowerCase() : null,
+        episodes: media.totalEpisodes,
+      );
+
+  static List<SimklSearchHit> listFrom(Object? data, SimklKind kind) {
+    if (data is! List) return const [];
+    final seen = <int>{};
+    final hits = <SimklSearchHit>[];
+    for (final raw in data) {
+      final media = SimklMedia.fromJson(raw, kind);
+      if (media == null || !seen.add(media.simklId) || raw is! Map) continue;
+      final type = raw['anime_type'] ?? (media.kind == SimklKind.anime ? raw['type'] : null);
+      final eps = raw['ep_count'] ?? raw['total_episodes'];
+      hits.add(SimklSearchHit(
+        media,
+        format: type is String && type.isNotEmpty ? type.toLowerCase() : null,
+        status: raw['status'] is String ? raw['status'] as String : null,
+        episodes: eps is num ? eps.toInt() : int.tryParse('${eps ?? ''}'),
+      ));
+    }
+    return hits;
+  }
+}
+
+/// One page of search hits.
+class SimklSearchResults {
+  final List<SimklSearchHit> hits;
+  final bool hasMore;
+
+  const SimklSearchResults(this.hits, {required this.hasMore});
 }
 
 /// Public Simkl catalogue (no session needed).
@@ -191,18 +241,29 @@ class SimklDiscoverService {
   /// - anime `GET /anime/genres/{genre}/{type}/all/all/{sort}`;
   /// - shows `GET /tv/genres/{genre}/all-types/all-countries/all-networks/all-years/{sort}`;
   /// - movies `GET /movies/genres/{genre}/all-types/all-countries/all-years/{sort}`.
+  ///
+  /// [year] is `all`, `this-year`, a year (`2019`) or a decade (`2010s`); [tvType], [country]
+  /// and [network] narrow the shows (checked against the API on 2026-12-31: Simkl ignores them
+  /// for movies, so movies only take the genre, the year and the order).
   Future<SimklPage> byGenre({
     String genre = 'all',
     SimklFormat format = SimklFormat.all,
     SimklGenreSort sort = SimklGenreSort.popularMonth,
     SimklKind kind = SimklKind.anime,
+    String year = 'all',
+    String tvType = 'all',
+    String country = 'all',
+    String network = 'all',
     int page = 1,
   }) async {
     final type = format == SimklFormat.all ? 'all' : format.api;
+    final years = year == 'all' ? 'all-years' : year;
+    String or(String value, String all) => value == 'all' ? all : value;
     final path = switch (kind) {
-      SimklKind.anime => '/anime/genres/$genre/$type/all/all/${sort.api}',
-      SimklKind.tv => '/tv/genres/$genre/all-types/all-countries/all-networks/all-years/${sort.api}',
-      SimklKind.movie => '/movies/genres/$genre/all-types/all-countries/all-years/${sort.api}',
+      SimklKind.anime => '/anime/genres/$genre/$type/all/$year/${sort.api}',
+      SimklKind.tv => '/tv/genres/$genre/${or(tvType, 'all-types')}/${or(country, 'all-countries')}/'
+          '${or(network, 'all-networks')}/$years/${sort.api}',
+      SimklKind.movie => '/movies/genres/$genre/all-types/all-countries/$years/${sort.api}',
     };
     final data = await _get(path, query: {
       'page': '$page',
@@ -213,15 +274,30 @@ class SimklDiscoverService {
   }
 
   /// `GET /search/{tv|anime|movie}`.
-  Future<List<SimklMedia>> search(String query, {SimklKind kind = SimklKind.anime, int limit = 30}) async {
+  Future<List<SimklMedia>> search(String query, {SimklKind kind = SimklKind.anime, int limit = 30}) async =>
+      [for (final hit in (await searchPage(query, kind: kind, limit: limit)).hits) hit.media];
+
+  /// Most results a page of `GET /search/{type}` holds here.
+  static const int searchPageSize = 50;
+
+  /// One page of `GET /search/{tv|anime|movie}` ([page] counts from 1), with the fields the
+  /// search filters read (format, status, episodes).
+  Future<SimklSearchResults> searchPage(
+    String query, {
+    SimklKind kind = SimklKind.anime,
+    int page = 1,
+    int limit = searchPageSize,
+  }) async {
     final q = query.trim();
-    if (q.isEmpty) return const [];
+    if (q.isEmpty) return const SimklSearchResults([], hasMore: false);
     final data = await _get('/search/${kind.searchKey}', query: {
       'q': q,
+      'page': '$page',
       'limit': '$limit',
       'extended': 'full',
     });
-    return SimklMedia.listFrom(data, kind);
+    final hits = SimklSearchHit.listFrom(data, kind);
+    return SimklSearchResults(hits, hasMore: data is List && data.length >= limit);
   }
 
   /// The MyAnimeList id of a Simkl title (`GET /anime/{id}`), null when Simkl has none.

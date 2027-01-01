@@ -70,7 +70,6 @@ void main() {
     expect(homeSectionAvailable(AccountType.anilist, SectionType.features), isFalse);
     expect(homeSectionAvailable(AccountType.anilist, SectionType.forum), isTrue);
     expect(homeSectionAvailable(AccountType.kitsu, SectionType.forum), isFalse);
-    expect(homeSectionAvailable(AccountType.simkl, SectionType.topManga), isFalse);
-    expect(homeSectionAvailable(AccountType.simkl, SectionType.topScore), isTrue);
+    // Simkl has its own home settings (lib/pages/Simkl/simkl_home_settings_page.dart).
   });
 }

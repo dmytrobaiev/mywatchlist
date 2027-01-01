@@ -1,0 +1,35 @@
+{
+ "id": 1726,
+ "title": "Iron Man",
+ "release_date": "2008-04-30",
+ "collection": {
+  "id": 131292,
+  "name": "Iron Man Collection",
+  "parts": [
+   {
+    "id": 1726,
+    "title": "Iron Man",
+    "release_date": "2008-04-30",
+    "poster_path": "/78lPtwv72eTNqFW9COBYI0dWDJa.jpg",
+    "vote_average": 7.7,
+    "vote_count": 29599
+   },
+   {
+    "id": 10138,
+    "title": "Iron Man 2",
+    "release_date": "2010-04-28",
+    "poster_path": "/6WBeq4fCfn7AN0o21W9qNcRF2l9.jpg",
+    "vote_average": 6.855,
+    "vote_count": 23502
+   },
+   {
+    "id": 68721,
+    "title": "Iron Man 3",
+    "release_date": "2013-04-18",
+    "poster_path": "/qhPtAc1TKbMPqNvcdXSOn9Bn7hZ.jpg",
+    "vote_average": 6.933,
+    "vote_count": 24422
+   }
+  ]
+ }
+}

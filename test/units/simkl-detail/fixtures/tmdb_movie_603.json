@@ -1,0 +1,1951 @@
+{
+ "adult": false,
+ "backdrop_path": "/bFrAd2tAgmuS81EOSrNobqZ0eks.jpg",
+ "belongs_to_collection": {
+  "id": 2344,
+  "name": "The Matrix Collection",
+  "poster_path": "/bV9qTVHTVf0gkW0j7p7M0ILD4pG.jpg",
+  "backdrop_path": "/bRm2DEgUiYciDw3myHuYFInD7la.jpg"
+ },
+ "budget": 63000000,
+ "genres": [
+  {
+   "id": 28,
+   "name": "Action"
+  },
+  {
+   "id": 878,
+   "name": "Science Fiction"
+  }
+ ],
+ "homepage": "http://www.warnerbros.com/matrix",
+ "id": 603,
+ "imdb_id": "tt0133093",
+ "origin_country": [
+  "US"
+ ],
+ "original_language": "en",
+ "original_title": "The Matrix",
+ "overview": "The Matrix tells the story of a computer hacker who joins a group of underground insurgents fighting the vast and powerful computers who now rule the earth.",
+ "popularity": 54.3015,
+ "poster_path": "/dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg",
+ "production_companies": [
+  {
+   "id": 79,
+   "logo_path": "/at4uYdwAAgNRKhZuuFX8ShKSybw.png",
+   "name": "Village Roadshow Pictures",
+   "origin_country": "US"
+  },
+  {
+   "id": 372,
+   "logo_path": null,
+   "name": "Groucho II Film Partnership",
+   "origin_country": ""
+  },
+  {
+   "id": 1885,
+   "logo_path": "/xlvoOZr4s1PygosrwZyolIFe5xs.png",
+   "name": "Silver Pictures",
+   "origin_country": "US"
+  },
+  {
+   "id": 174,
+   "logo_path": "/zhD3hhtKB5qyv7ZeL4uLpNxgMVU.png",
+   "name": "Warner Bros. Pictures",
+   "origin_country": "US"
+  }
+ ],
+ "production_countries": [
+  {
+   "iso_3166_1": "US",
+   "name": "United States"
+  }
+ ],
+ "release_date": "1999-03-31",
+ "revenue": 463517383,
+ "runtime": 136,
+ "softcore": false,
+ "spoken_languages": [
+  {
+   "english_name": "English",
+   "iso_639_1": "en",
+   "name": "English"
+  }
+ ],
+ "status": "Released",
+ "tagline": "Believe the unbelievable.",
+ "title": "The Matrix",
+ "video": false,
+ "vote_average": 8.269,
+ "vote_count": 29689,
+ "credits": {
+  "cast": [
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 6384,
+    "known_for_department": "Acting",
+    "name": "Keanu Reeves",
+    "original_name": "Keanu Reeves",
+    "popularity": 10.1867,
+    "profile_path": "/8RZLOyYGsoRe9p44q3xin9QkMHv.jpg",
+    "cast_id": 34,
+    "character": "Neo",
+    "credit_id": "52fe425bc3a36847f80181c1",
+    "order": 0
+   },
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 2975,
+    "known_for_department": "Acting",
+    "name": "Laurence Fishburne",
+    "original_name": "Laurence Fishburne",
+    "popularity": 3.5293,
+    "profile_path": "/2GbXERENPpl5MmlqOLlPVaVtifD.jpg",
+    "cast_id": 21,
+    "character": "Morpheus",
+    "credit_id": "52fe425bc3a36847f801818d",
+    "order": 1
+   },
+   {
+    "adult": false,
+    "gender": 1,
+    "id": 530,
+    "known_for_department": "Acting",
+    "name": "Carrie-Anne Moss",
+    "original_name": "Carrie-Anne Moss",
+    "popularity": 4.6908,
+    "profile_path": "/9zya72vRZYBQILfetACsnmCBgdj.jpg",
+    "cast_id": 22,
+    "character": "Trinity",
+    "credit_id": "52fe425bc3a36847f8018191",
+    "order": 2
+   },
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 1331,
+    "known_for_department": "Acting",
+    "name": "Hugo Weaving",
+    "original_name": "Hugo Weaving",
+    "popularity": 5.9749,
+    "profile_path": "/lSC8Et0PYi5zeQb3IpPkFje7hgR.jpg",
+    "cast_id": 23,
+    "character": "Agent Smith",
+    "credit_id": "52fe425bc3a36847f8018195",
+    "order": 3
+   },
+   {
+    "adult": false,
+    "gender": 1,
+    "id": 9364,
+    "known_for_department": "Acting",
+    "name": "Gloria Foster",
+    "original_name": "Gloria Foster",
+    "popularity": 1.2064,
+    "profile_path": "/AriGXtC9fjBOia9Zr8CZjn4o3rx.jpg",
+    "cast_id": 24,
+    "character": "Oracle",
+    "credit_id": "52fe425bc3a36847f8018199",
+    "order": 4
+   },
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 532,
+    "known_for_department": "Acting",
+    "name": "Joe Pantoliano",
+    "original_name": "Joe Pantoliano",
+    "popularity": 3.5947,
+    "profile_path": "/3OHUI3nX4SYGGItDk3xqeIvWtIf.jpg",
+    "cast_id": 25,
+    "character": "Cypher",
+    "credit_id": "52fe425bc3a36847f801819d",
+    "order": 5
+   },
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 9372,
+    "known_for_department": "Acting",
+    "name": "Marcus Chong",
+    "original_name": "Marcus Chong",
+    "popularity": 1.1535,
+    "profile_path": "/q9HQttibTj2MoXVtLjq2kKqmPrE.jpg",
+    "cast_id": 26,
+    "character": "Tank",
+    "credit_id": "52fe425bc3a36847f80181a1",
+    "order": 6
+   },
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 7244,
+    "known_for_department": "Acting",
+    "name": "Julian Arahanga",
+    "original_name": "Julian Arahanga",
+    "popularity": 0.8986,
+    "profile_path": "/g2YkF3PWSJU1vTKuURBH0DOMblm.jpg",
+    "cast_id": 27,
+    "character": "Apoc",
+    "credit_id": "52fe425bc3a36847f80181a5",
+    "order": 7
+   },
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 9374,
+    "known_for_department": "Acting",
+    "name": "Matt Doran",
+    "original_name": "Matt Doran",
+    "popularity": 1.0079,
+    "profile_path": "/4HtMShAbsZ2AyFtq5z3bOVrvw2s.jpg",
+    "cast_id": 28,
+    "character": "Mouse",
+    "credit_id": "52fe425bc3a36847f80181a9",
+    "order": 8
+   },
+   {
+    "adult": false,
+    "gender": 1,
+    "id": 9376,
+    "known_for_department": "Acting",
+    "name": "Belinda McClory",
+    "original_name": "Belinda McClory",
+    "popularity": 1.201,
+    "profile_path": "/wfTCwkIDJjH5k5DtuvcjP52PrLc.jpg",
+    "cast_id": 29,
+    "character": "Switch",
+    "credit_id": "52fe425bc3a36847f80181ad",
+    "order": 9
+   }
+  ],
+  "crew": [
+   {
+    "adult": false,
+    "gender": 1,
+    "id": 9340,
+    "known_for_department": "Directing",
+    "name": "Lana Wachowski",
+    "original_name": "Lana Wachowski",
+    "popularity": 2.6514,
+    "profile_path": "/4nE4ttPQBuw1virOz0LYT08c1Vm.jpg",
+    "credit_id": "6969712e4643f373c87f1c5f",
+    "department": "Directing",
+    "job": "Director"
+   },
+   {
+    "adult": false,
+    "gender": 1,
+    "id": 9339,
+    "known_for_department": "Directing",
+    "name": "Lilly Wachowski",
+    "original_name": "Lilly Wachowski",
+    "popularity": 1.9798,
+    "profile_path": "/rCScAjSpeKA19BLNR07MqNNeeTT.jpg",
+    "credit_id": "696ab52c7f6c9ab39b5a1110",
+    "department": "Directing",
+    "job": "Director"
+   },
+   {
+    "adult": false,
+    "gender": 1,
+    "id": 9340,
+    "known_for_department": "Directing",
+    "name": "Lana Wachowski",
+    "original_name": "Lana Wachowski",
+    "popularity": 2.6514,
+    "profile_path": "/4nE4ttPQBuw1virOz0LYT08c1Vm.jpg",
+    "credit_id": "6969718ca1d897ce25d6657e",
+    "department": "Writing",
+    "job": "Writer"
+   },
+   {
+    "adult": false,
+    "gender": 1,
+    "id": 9339,
+    "known_for_department": "Directing",
+    "name": "Lilly Wachowski",
+    "original_name": "Lilly Wachowski",
+    "popularity": 1.9798,
+    "profile_path": "/rCScAjSpeKA19BLNR07MqNNeeTT.jpg",
+    "credit_id": "696ab513963c17f6a3094d04",
+    "department": "Writing",
+    "job": "Writer"
+   },
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 4949,
+    "known_for_department": "Sound",
+    "name": "Don Davis",
+    "original_name": "Don Davis",
+    "popularity": 0.4223,
+    "profile_path": "/39dDBsvnw05JCw1Qft9h6wMgVB2.jpg",
+    "credit_id": "52fe425bc3a36847f8018135",
+    "department": "Sound",
+    "job": "Original Music Composer"
+   },
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 1091,
+    "known_for_department": "Production",
+    "name": "Joel Silver",
+    "original_name": "Joel Silver",
+    "popularity": 1.1765,
+    "profile_path": null,
+    "credit_id": "52fe425bc3a36847f801812f",
+    "department": "Production",
+    "job": "Producer"
+   },
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 4671,
+    "known_for_department": "Editing",
+    "name": "Zach Staenberg",
+    "original_name": "Zach Staenberg",
+    "popularity": 0.691,
+    "profile_path": "/fTE4gvedUe9xJRAdKUnCM09TkwZ.jpg",
+    "credit_id": "52fe425bc3a36847f8018141",
+    "department": "Editing",
+    "job": "Editor"
+   },
+   {
+    "adult": false,
+    "gender": 1,
+    "id": 1262,
+    "known_for_department": "Production",
+    "name": "Mali Finn",
+    "original_name": "Mali Finn",
+    "popularity": 0.4689,
+    "profile_path": null,
+    "credit_id": "52fe425bc3a36847f8018147",
+    "department": "Production",
+    "job": "Casting"
+   },
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 9344,
+    "known_for_department": "Art",
+    "name": "Hugh Bateup",
+    "original_name": "Hugh Bateup",
+    "popularity": 0.8363,
+    "profile_path": null,
+    "credit_id": "52fe425bc3a36847f8018159",
+    "department": "Art",
+    "job": "Art Direction"
+   },
+   {
+    "adult": false,
+    "gender": 1,
+    "id": 6209,
+    "known_for_department": "Costume & Make-Up",
+    "name": "Kym Barrett",
+    "original_name": "Kym Barrett",
+    "popularity": 0.6,
+    "profile_path": "/cZ3jE9PNY6kiI45kFUOIjeyxPlU.jpg",
+    "credit_id": "52fe425bc3a36847f801816b",
+    "department": "Costume & Make-Up",
+    "job": "Costume Design"
+   }
+  ]
+ },
+ "images": {
+  "backdrops": [
+   {
+    "aspect_ratio": 1.778,
+    "height": 2160,
+    "iso_3166_1": null,
+    "iso_639_1": null,
+    "file_path": "/bFrAd2tAgmuS81EOSrNobqZ0eks.jpg",
+    "vote_average": 8.034,
+    "vote_count": 5,
+    "width": 3840
+   },
+   {
+    "aspect_ratio": 1.778,
+    "height": 1440,
+    "iso_3166_1": null,
+    "iso_639_1": null,
+    "file_path": "/lrtSb1skJayPydZk0OSMAKjBOVe.jpg",
+    "vote_average": 5.786,
+    "vote_count": 7,
+    "width": 2560
+   },
+   {
+    "aspect_ratio": 1.778,
+    "height": 2160,
+    "iso_3166_1": null,
+    "iso_639_1": null,
+    "file_path": "/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+    "vote_average": 5.616,
+    "vote_count": 13,
+    "width": 3840
+   },
+   {
+    "aspect_ratio": 1.778,
+    "height": 1080,
+    "iso_3166_1": null,
+    "iso_639_1": null,
+    "file_path": "/ncEsesgOJDNrTUED89hYbA117wo.jpg",
+    "vote_average": 4.572,
+    "vote_count": 21,
+    "width": 1920
+   },
+   {
+    "aspect_ratio": 1.778,
+    "height": 1080,
+    "iso_3166_1": null,
+    "iso_639_1": null,
+    "file_path": "/8K9qHeM6G6QjQN0C5XKFGvK5lzM.jpg",
+    "vote_average": 3.92,
+    "vote_count": 25,
+    "width": 1920
+   }
+  ],
+  "logos": [
+   {
+    "aspect_ratio": 5.958,
+    "height": 24,
+    "iso_3166_1": "US",
+    "iso_639_1": "en",
+    "file_path": "/xslT5YyQOaqcVKAZxcoq2YbcbEf.svg",
+    "vote_average": 3.334,
+    "vote_count": 1,
+    "width": 143
+   },
+   {
+    "aspect_ratio": 6.435,
+    "height": 124,
+    "iso_3166_1": "US",
+    "iso_639_1": "en",
+    "file_path": "/iWxxHjuJ1vCLQcg3iiOMucvbrF1.png",
+    "vote_average": 2.066,
+    "vote_count": 5,
+    "width": 798
+   },
+   {
+    "aspect_ratio": 5.97,
+    "height": 335,
+    "iso_3166_1": "US",
+    "iso_639_1": "en",
+    "file_path": "/diwwHcWgTMdb7hXbWVwrRluuoBL.png",
+    "vote_average": 1.75,
+    "vote_count": 2,
+    "width": 2000
+   },
+   {
+    "aspect_ratio": 5.369,
+    "height": 149,
+    "iso_3166_1": "US",
+    "iso_639_1": "en",
+    "file_path": "/sas6S70fOJIeMTtFUMyRn9GkIOU.png",
+    "vote_average": 1.75,
+    "vote_count": 2,
+    "width": 800
+   },
+   {
+    "aspect_ratio": 5.975,
+    "height": 723,
+    "iso_3166_1": "US",
+    "iso_639_1": "en",
+    "file_path": "/qcJrhyBonM2WvkPFc3aMxxUbdtT.png",
+    "vote_average": 1.75,
+    "vote_count": 2,
+    "width": 4320
+   }
+  ],
+  "posters": [
+   {
+    "aspect_ratio": 0.667,
+    "height": 2250,
+    "iso_3166_1": "US",
+    "iso_639_1": "en",
+    "file_path": "/dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg",
+    "vote_average": 6.472,
+    "vote_count": 35,
+    "width": 1500
+   },
+   {
+    "aspect_ratio": 0.667,
+    "height": 3000,
+    "iso_3166_1": "US",
+    "iso_639_1": "en",
+    "file_path": "/aOIuZAjPaRIE6CMzbazvcHuHXDc.jpg",
+    "vote_average": 6,
+    "vote_count": 38,
+    "width": 2000
+   },
+   {
+    "aspect_ratio": 0.667,
+    "height": 3000,
+    "iso_3166_1": "US",
+    "iso_639_1": "en",
+    "file_path": "/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg",
+    "vote_average": 5.898,
+    "vote_count": 45,
+    "width": 2000
+   },
+   {
+    "aspect_ratio": 0.667,
+    "height": 3000,
+    "iso_3166_1": "US",
+    "iso_639_1": "en",
+    "file_path": "/sRaupdJawe6UTS0t77vwJoLjd7h.jpg",
+    "vote_average": 5.682,
+    "vote_count": 12,
+    "width": 2000
+   },
+   {
+    "aspect_ratio": 0.667,
+    "height": 3000,
+    "iso_3166_1": "US",
+    "iso_639_1": "en",
+    "file_path": "/p96dm7sCMn4VYAStA6siNz30G1r.jpg",
+    "vote_average": 5.682,
+    "vote_count": 12,
+    "width": 2000
+   }
+  ]
+ },
+ "videos": {
+  "results": [
+   {
+    "iso_639_1": "en",
+    "iso_3166_1": "US",
+    "name": "How KEANU REEVES prepared for THE MATRIX",
+    "key": "w-efbYj1YHA",
+    "site": "YouTube",
+    "size": 1080,
+    "type": "Featurette",
+    "official": true,
+    "id": "6a5232288f6851b82c66c30b",
+    "published_at": "2026-07-10T19:00:28.000Z"
+   },
+   {
+    "iso_639_1": "en",
+    "iso_3166_1": "US",
+    "name": "Why The Wachowskis Invented \"Bullet Time” for 'The Matrix'",
+    "key": "CF5bBZ2t130",
+    "site": "YouTube",
+    "size": 1080,
+    "type": "Featurette",
+    "official": true,
+    "id": "68f8cda9fa57a24031dbc45d",
+    "published_at": "2025-10-02T16:00:30.000Z"
+   },
+   {
+    "iso_639_1": "en",
+    "iso_3166_1": "US",
+    "name": "How ‘The Matrix’ Almost Didn’t Get Made!",
+    "key": "-_Rup7zDPGc",
+    "site": "YouTube",
+    "size": 1080,
+    "type": "Featurette",
+    "official": true,
+    "id": "68d58922f3632c88f469c5b5",
+    "published_at": "2025-09-25T16:00:01.000Z"
+   },
+   {
+    "iso_639_1": "en",
+    "iso_3166_1": "US",
+    "name": "You’ll Never Believe How This 'Matrix' Shot Was Done!",
+    "key": "fadsla_mVxk",
+    "site": "YouTube",
+    "size": 1080,
+    "type": "Behind the Scenes",
+    "official": true,
+    "id": "687e9e0fe20a3e8dabf76d13",
+    "published_at": "2025-07-18T16:01:12.000Z"
+   },
+   {
+    "iso_639_1": "en",
+    "iso_3166_1": "US",
+    "name": "Official 25th Anniversary Trailer #3",
+    "key": "FVI84Dfx2-I",
+    "site": "YouTube",
+    "size": 2160,
+    "type": "Trailer",
+    "official": true,
+    "id": "66ed9040beb947a007fe1096",
+    "published_at": "2024-09-17T17:49:33.000Z"
+   },
+   {
+    "iso_639_1": "en",
+    "iso_3166_1": "US",
+    "name": "25th Anniversary Spot",
+    "key": "H5Xwfk1Tugw",
+    "site": "YouTube",
+    "size": 2160,
+    "type": "Teaser",
+    "official": true,
+    "id": "66d0d50fea73a4fe1094189f",
+    "published_at": "2024-08-13T15:00:21.000Z"
+   }
+  ]
+ },
+ "keywords": {
+  "keywords": [
+   {
+    "id": 312,
+    "name": "man vs machine"
+   },
+   {
+    "id": 779,
+    "name": "martial arts"
+   },
+   {
+    "id": 663,
+    "name": "fortune teller"
+   },
+   {
+    "id": 310,
+    "name": "artificial intelligence (a.i.)"
+   },
+   {
+    "id": 83,
+    "name": "saving the world"
+   },
+   {
+    "id": 530,
+    "name": "prophecy"
+   },
+   {
+    "id": 490,
+    "name": "philosophy"
+   },
+   {
+    "id": 4565,
+    "name": "dystopia"
+   }
+  ]
+ },
+ "release_dates": {
+  "results": [
+   {
+    "iso_3166_1": "DE",
+    "release_dates": [
+     {
+      "certification": "16",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "",
+      "release_date": "1999-06-17T00:00:00.000Z",
+      "type": 3
+     },
+     {
+      "certification": "16",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "",
+      "release_date": "1999-11-25T00:00:00.000Z",
+      "type": 5
+     },
+     {
+      "certification": "",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "Re-Release",
+      "release_date": "2003-05-29T00:00:00.000Z",
+      "type": 3
+     }
+    ]
+   },
+   {
+    "iso_3166_1": "FR",
+    "release_dates": [
+     {
+      "certification": "TP",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "",
+      "release_date": "1999-06-23T00:00:00.000Z",
+      "type": 3
+     },
+     {
+      "certification": "TP",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "DVD / VHS",
+      "release_date": "2000-03-23T00:00:00.000Z",
+      "type": 5
+     },
+     {
+      "certification": "",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "Canal+",
+      "release_date": "2001-03-19T00:00:00.000Z",
+      "type": 6
+     },
+     {
+      "certification": "",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "France 2",
+      "release_date": "2003-05-18T00:00:00.000Z",
+      "type": 6
+     },
+     {
+      "certification": "",
+      "descriptors": [],
+      "iso_639_1": "fr",
+      "note": "Canal+ Grand Écran",
+      "release_date": "2026-04-04T00:00:00.000Z",
+      "type": 6
+     },
+     {
+      "certification": "",
+      "descriptors": [],
+      "iso_639_1": "en",
+      "note": "Mondes possibles : la science-fiction sur grand écran, Institut Lumière, Lyon",
+      "release_date": "2026-06-21T00:00:00.000Z",
+      "type": 3
+     },
+     {
+      "certification": "",
+      "descriptors": [],
+      "iso_639_1": "en",
+      "note": "Mondes possibles : la science-fiction sur grand écran, Institut Lumière, Lyon",
+      "release_date": "2026-06-27T00:00:00.000Z",
+      "type": 3
+     },
+     {
+      "certification": "",
+      "descriptors": [],
+      "iso_639_1": "en",
+      "note": "Mondes possibles : la science-fiction sur grand écran, Institut Lumière, Lyon",
+      "release_date": "2026-07-13T00:00:00.000Z",
+      "type": 3
+     },
+     {
+      "certification": "",
+      "descriptors": [],
+      "iso_639_1": "fr",
+      "note": "Canal+ Grand Écran",
+      "release_date": "2026-08-29T00:00:00.000Z",
+      "type": 6
+     }
+    ]
+   },
+   {
+    "iso_3166_1": "GB",
+    "release_dates": [
+     {
+      "certification": "15",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "",
+      "release_date": "1999-06-11T00:00:00.000Z",
+      "type": 3
+     },
+     {
+      "certification": "15",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "Re-Release",
+      "release_date": "2021-12-03T00:00:00.000Z",
+      "type": 3
+     }
+    ]
+   },
+   {
+    "iso_3166_1": "JP",
+    "release_dates": [
+     {
+      "certification": "PG12",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "",
+      "release_date": "1999-09-11T00:00:00.000Z",
+      "type": 3
+     }
+    ]
+   },
+   {
+    "iso_3166_1": "US",
+    "release_dates": [
+     {
+      "certification": "R",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "",
+      "release_date": "1999-03-31T00:00:00.000Z",
+      "type": 3
+     },
+     {
+      "certification": "R",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "Westwood, California",
+      "release_date": "1999-03-24T00:00:00.000Z",
+      "type": 1
+     },
+     {
+      "certification": "R",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "4K Ultra HD",
+      "release_date": "2018-05-22T00:00:00.000Z",
+      "type": 5
+     },
+     {
+      "certification": "R",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "Dolby Cinema Re-Release",
+      "release_date": "2024-03-20T00:00:00.000Z",
+      "type": 3
+     },
+     {
+      "certification": "R",
+      "descriptors": [],
+      "iso_639_1": "",
+      "note": "Peacock",
+      "release_date": "2020-07-15T00:00:00.000Z",
+      "type": 4
+     }
+    ]
+   }
+  ]
+ },
+ "external_ids": {
+  "imdb_id": "tt0133093",
+  "wikidata_id": "Q83495",
+  "facebook_id": "TheMatrixMovie",
+  "instagram_id": "thematrixmovie",
+  "twitter_id": "thematrixmovie"
+ },
+ "recommendations": {
+  "page": 1,
+  "results": [
+   {
+    "adult": false,
+    "backdrop_path": "/ihOJcrorpDQtHTzIOrobbOhpJsj.jpg",
+    "genre_ids": [
+     28,
+     53,
+     878
+    ],
+    "id": 604,
+    "title": "The Matrix Reloaded",
+    "original_language": "en",
+    "original_title": "The Matrix Reloaded",
+    "overview": "The Resistance builds in numbers as humans are freed from the Matrix and brought to the city of Zion. Neo discovers his ",
+    "popularity": 18.1005,
+    "poster_path": "/8xEVAe84zlL9rkfYT6dZXero4KK.jpg",
+    "release_date": "2003-05-15",
+    "softcore": false,
+    "video": false,
+    "vote_average": 7.1,
+    "vote_count": 12742,
+    "media_type": "movie"
+   },
+   {
+    "adult": false,
+    "backdrop_path": "/wvlIoof1FnKPLv9jAYanuP31V0C.jpg",
+    "genre_ids": [
+     878,
+     28,
+     53
+    ],
+    "id": 87101,
+    "title": "Terminator Genisys",
+    "original_language": "en",
+    "original_title": "Terminator Genisys",
+    "overview": "The year is 2029. John Connor, leader of the resistance continues the war against the machines. At the Los Angeles offen",
+    "popularity": 13.4775,
+    "poster_path": "/oZRVDpNtmHk8M1VYy1aeOWUXgbC.jpg",
+    "release_date": "2015-06-23",
+    "softcore": false,
+    "video": false,
+    "vote_average": 5.964,
+    "vote_count": 9407,
+    "media_type": "movie"
+   },
+   {
+    "adult": false,
+    "backdrop_path": "/kjQBrc00fB2RjHZB3PGR4w9ibpz.jpg",
+    "genre_ids": [
+     878,
+     28,
+     12
+    ],
+    "id": 670292,
+    "title": "The Creator",
+    "original_language": "en",
+    "original_title": "The Creator",
+    "overview": "Amid a future war between the human race and the forces of artificial intelligence, a hardened ex-special forces agent g",
+    "popularity": 13.4043,
+    "poster_path": "/3dSivDtOuyxLDxPH4v2tcNG1fP7.jpg",
+    "release_date": "2023-09-27",
+    "softcore": false,
+    "video": false,
+    "vote_average": 7.011,
+    "vote_count": 4408,
+    "media_type": "movie"
+   },
+   {
+    "adult": false,
+    "backdrop_path": "/2n7lYEeIbucsEQCswRcVB6ZYmMP.jpg",
+    "genre_ids": [
+     28,
+     12,
+     878
+    ],
+    "id": 777443,
+    "title": "The Electric State",
+    "original_language": "en",
+    "original_title": "The Electric State",
+    "overview": "An orphaned teen hits the road with a mysterious robot to find her long-lost brother, teaming up with a smuggler and his",
+    "popularity": 6.7071,
+    "poster_path": "/tn6gDIrQMwHSivF01igLfbggmYD.jpg",
+    "release_date": "2025-02-24",
+    "softcore": false,
+    "video": false,
+    "vote_average": 6.433,
+    "vote_count": 1949,
+    "media_type": "movie"
+   },
+   {
+    "adult": false,
+    "backdrop_path": "/1uPcQNsgZIMRZl07rbIuw7EEtwX.jpg",
+    "genre_ids": [
+     28,
+     878,
+     53
+    ],
+    "id": 1738,
+    "title": "Next",
+    "original_language": "en",
+    "original_title": "Next",
+    "overview": "Las Vegas showroom magician Cris Johnson has a secret which torments him: he can see a few minutes into the future. Sick",
+    "popularity": 7.8003,
+    "poster_path": "/wtBOCJBCP0MWNjmBwjMAzbwgtTK.jpg",
+    "release_date": "2007-04-25",
+    "softcore": false,
+    "video": false,
+    "vote_average": 6.158,
+    "vote_count": 3505,
+    "media_type": "movie"
+   },
+   {
+    "adult": false,
+    "backdrop_path": "/kIBK5SKwgqIIuRKhhWrJn3XkbPq.jpg",
+    "genre_ids": [
+     28,
+     12,
+     878
+    ],
+    "id": 99861,
+    "title": "Avengers: Age of Ultron",
+    "original_language": "en",
+    "original_title": "Avengers: Age of Ultron",
+    "overview": "When Tony Stark tries to jumpstart a dormant peacekeeping program, things go awry and Earth’s Mightiest Heroes are put t",
+    "popularity": 40.9915,
+    "poster_path": "/4ssDuvEDkSArWEdyBl2X5EHvYKU.jpg",
+    "release_date": "2015-04-22",
+    "softcore": false,
+    "video": false,
+    "vote_average": 7.276,
+    "vote_count": 25665,
+    "media_type": "movie"
+   }
+  ],
+  "total_pages": 34,
+  "total_results": 675
+ },
+ "similar": {
+  "page": 1,
+  "results": [
+   {
+    "adult": false,
+    "backdrop_path": "/WcmrlndXAPw3a2l9VJw9hHeKOo.jpg",
+    "genre_ids": [
+     27,
+     28,
+     878
+    ],
+    "id": 1576,
+    "title": "Resident Evil",
+    "original_language": "en",
+    "original_title": "Resident Evil",
+    "overview": "When a virus leaks from a top-secret facility, turning all resident researchers into ravenous zombies and their lab anim",
+    "popularity": 6.9046,
+    "poster_path": "/lYz5UzMJX6pNtu8yAOBxQ32L9Nm.jpg",
+    "release_date": "2002-03-15",
+    "softcore": false,
+    "video": false,
+    "vote_average": 6.685,
+    "vote_count": 7450
+   },
+   {
+    "adult": false,
+    "backdrop_path": "/9ISeQW8JpObgBJi9m9jdmgIJrY8.jpg",
+    "genre_ids": [
+     27,
+     28,
+     878
+    ],
+    "id": 1577,
+    "title": "Resident Evil: Apocalypse",
+    "original_language": "en",
+    "original_title": "Resident Evil: Apocalypse",
+    "overview": "As the city is locked down under quarantine, Alice finds out that the people that died from the previous incident at the",
+    "popularity": 5.5145,
+    "poster_path": "/qZkjglcHFEy58KZeFRMXtTLGeWd.jpg",
+    "release_date": "2004-09-10",
+    "softcore": false,
+    "video": false,
+    "vote_average": 6.4,
+    "vote_count": 5138
+   },
+   {
+    "adult": false,
+    "backdrop_path": "/zZZ1FDl5FPClZ9OnMrlaPA4Iuxv.jpg",
+    "genre_ids": [
+     28,
+     53,
+     878
+    ],
+    "id": 1635,
+    "title": "The Island",
+    "original_language": "en",
+    "original_title": "The Island",
+    "overview": "In 2019, Lincoln Six-Echo is a resident of a seemingly \"Utopian\" but contained facility. Like all of the inhabitants of ",
+    "popularity": 10.5179,
+    "poster_path": "/9MaZYEyFmQwNeDTxZGQEN8E0e4p.jpg",
+    "release_date": "2005-07-21",
+    "softcore": false,
+    "video": false,
+    "vote_average": 6.697,
+    "vote_count": 6278
+   },
+   {
+    "adult": false,
+    "backdrop_path": "/sC0ITiz6XafgQldaygu9PYumXbX.jpg",
+    "genre_ids": [
+     28
+    ],
+    "id": 272461,
+    "title": "The True Game of Death",
+    "original_language": "zh",
+    "original_title": "決鬥死亡塔",
+    "overview": "The film begins with footage of Bruce Lee's funeral. The narrator then says that there is a new actor \"who looks quite l",
+    "popularity": 1.3766,
+    "poster_path": "/kZ2FCR5KQwUNRjWF2koU5fc5FqF.jpg",
+    "release_date": "1978-03-23",
+    "softcore": false,
+    "video": false,
+    "vote_average": 5.9,
+    "vote_count": 12
+   },
+   {
+    "adult": false,
+    "backdrop_path": "/9a59H9qoAzMcj1NWurMgvg9iLaT.jpg",
+    "genre_ids": [
+     28,
+     12,
+     14
+    ],
+    "id": 1729,
+    "title": "The Forbidden Kingdom",
+    "original_language": "en",
+    "original_title": "The Forbidden Kingdom",
+    "overview": "An American teenager who is obsessed with Hong Kong cinema and kung-fu classics makes an extraordinary discovery in a Ch",
+    "popularity": 6.2494,
+    "poster_path": "/z8chF1Z7hyuSVqLYTgElkQZh2VB.jpg",
+    "release_date": "2008-04-17",
+    "softcore": false,
+    "video": false,
+    "vote_average": 6.652,
+    "vote_count": 2071
+   },
+   {
+    "adult": false,
+    "backdrop_path": "/mGEPgjC2pHHOI74byK7viX2Q0cl.jpg",
+    "genre_ids": [
+     878,
+     18,
+     53
+    ],
+    "id": 1651711,
+    "title": "No Kings",
+    "original_language": "en",
+    "original_title": "No Kings",
+    "overview": "A son returns home to confront his father, a grief-stricken leader in a fractured world, willing to sacrifice everything",
+    "popularity": 1.0064,
+    "poster_path": "/8uS92NpsUBsov6T1pf8Ixq5qVDy.jpg",
+    "release_date": "",
+    "softcore": false,
+    "video": false,
+    "vote_average": 0,
+    "vote_count": 0
+   }
+  ],
+  "total_pages": 1001,
+  "total_results": 20001
+ },
+ "reviews": {
+  "page": 1,
+  "results": [
+   {
+    "author": "GeekMasher",
+    "author_details": {
+     "name": "",
+     "username": "GeekMasher",
+     "avatar_path": null,
+     "rating": 9.5
+    },
+    "content": "The Martix is a great example of a movie that will live for ever or a very log time. The story and concept are out of this world. Keanu Reeves plays his role with utter brilliance, the cast was very well put together and the graphics are still to this day amazing. All in all one of the best movies of all time.",
+    "created_at": "2013-03-15T04:12:36Z",
+    "id": "51429fb419c29552f00f2f7b",
+    "updated_at": "2021-06-23T15:57:20Z",
+    "url": "https://www.themoviedb.org/review/51429fb419c29552f00f2f7b"
+   },
+   {
+    "author": "NeoBrowser",
+    "author_details": {
+     "name": "",
+     "username": "NeoBrowser",
+     "avatar_path": null,
+     "rating": 10
+    },
+    "content": "Get this: what if all we know as reality was, in fact, virtual reality? Reality itself is a ravaged dystopia run by technocrat Artificial Intelligence where humankind vegetates in billions of gloop-filled tanks - mere battery packs for the machineworld - being fed this late '90s VR (known as The Matrix - you with us here?) through an ugly great cable stuck in the back of our heads. And what if the",
+    "created_at": "2013-07-20T08:27:42Z",
+    "id": "51ea49fe760ee35ab1463677",
+    "updated_at": "2021-06-23T15:57:21Z",
+    "url": "https://www.themoviedb.org/review/51ea49fe760ee35ab1463677"
+   },
+   {
+    "author": "StbMDB",
+    "author_details": {
+     "name": "",
+     "username": "StbMDB",
+     "avatar_path": "/86OgqrM51eZLQXYhBuFtLpkRSQu.jpg",
+     "rating": 10
+    },
+    "content": "It was around 2001 that I first watched this film and recently giving it another go, ever since, doesn't change the fact for me that this movie is an timeless piece of filmaking. From the characters to the striking and thought-provoking story, it basically has everything to make an action film a 10/10 in a book.",
+    "created_at": "2017-07-23T03:05:26Z",
+    "id": "59741276c3a3685dd800b2d8",
+    "updated_at": "2021-06-23T15:57:59Z",
+    "url": "https://www.themoviedb.org/review/59741276c3a3685dd800b2d8"
+   },
+   {
+    "author": "tmdb44006625",
+    "author_details": {
+     "name": "",
+     "username": "tmdb44006625",
+     "avatar_path": null,
+     "rating": null
+    },
+    "content": "Finally got to see this on the big screen thanks to the TIFF Bell Lightbox in glorious 35mm. My reaction: whoa!\r\n\r\nOn top of that, I was able to participate in a round table discussion over the film's technical innovations, thematic philosophies, religious metaphors, undertones of gender politics, and absolute ass-kicking action. Can a movie be any more perfect?",
+    "created_at": "2019-03-09T21:08:28Z",
+    "id": "5c842b4c92514127601f8033",
+    "updated_at": "2021-06-23T15:58:19Z",
+    "url": "https://www.themoviedb.org/review/5c842b4c92514127601f8033"
+   }
+  ],
+  "total_pages": 1,
+  "total_results": 10
+ },
+ "lists": {
+  "page": 1,
+  "results": [
+   {
+    "average_rating": 6.1,
+    "backdrop_path": null,
+    "description": "",
+    "favorite_count": 0,
+    "id": 8665054,
+    "item_count": 5799,
+    "iso_639_1": "en",
+    "iso_3166_1": "US",
+    "list_type": "movie",
+    "name": "New English Movies",
+    "poster_path": null,
+    "public": true,
+    "revenue": 324963166505,
+    "runtime": 600203,
+    "updated_at": "2026-12-31T16:42:51Z"
+   },
+   {
+    "average_rating": 6.3,
+    "backdrop_path": null,
+    "description": "",
+    "favorite_count": 0,
+    "id": 8665052,
+    "item_count": 7054,
+    "iso_639_1": "en",
+    "iso_3166_1": "US",
+    "list_type": "movie",
+    "name": "New in English",
+    "poster_path": null,
+    "public": true,
+    "revenue": 324905679607,
+    "runtime": 599910,
+    "updated_at": "2026-12-31T16:42:51Z"
+   },
+   {
+    "average_rating": 6.1,
+    "backdrop_path": null,
+    "description": "Automated renaming to: Dual Audio Hindi Movies",
+    "favorite_count": 0,
+    "id": 8665064,
+    "item_count": 6956,
+    "iso_639_1": "en",
+    "iso_3166_1": "US",
+    "list_type": "movie",
+    "name": "Dual Audio Hindi Movies",
+    "poster_path": null,
+    "public": true,
+    "revenue": 443240328413,
+    "runtime": 718807,
+    "updated_at": "2026-12-31T16:40:20Z"
+   },
+   {
+    "average_rating": 7.3,
+    "backdrop_path": null,
+    "description": "Automated renaming to: Dual Audio Hindi Movies Above 7",
+    "favorite_count": 0,
+    "id": 8665066,
+    "item_count": 993,
+    "iso_639_1": "en",
+    "iso_3166_1": "US",
+    "list_type": "movie",
+    "name": "Dual Audio Hindi Movies Above 7",
+    "poster_path": null,
+    "public": true,
+    "revenue": 181980079602,
+    "runtime": 119642,
+    "updated_at": "2026-12-31T16:39:50Z"
+   },
+   {
+    "average_rating": 6,
+    "backdrop_path": null,
+    "description": "",
+    "favorite_count": 0,
+    "id": 8580201,
+    "item_count": 1236,
+    "iso_639_1": "en",
+    "iso_3166_1": "US",
+    "list_type": "movie",
+    "name": "Movie Night Bingo",
+    "poster_path": null,
+    "public": true,
+    "revenue": 71754276910,
+    "runtime": 123119,
+    "updated_at": "2026-12-31T16:15:20Z"
+   },
+   {
+    "average_rating": 6.8,
+    "backdrop_path": null,
+    "description": "Movies I have watched (managed by Movie Tracker).",
+    "favorite_count": 0,
+    "id": 8678795,
+    "item_count": 1416,
+    "iso_639_1": "en",
+    "iso_3166_1": "US",
+    "list_type": "movie",
+    "name": "Movie Tracker - Watched",
+    "poster_path": null,
+    "public": true,
+    "revenue": 282761113103,
+    "runtime": 157935,
+    "updated_at": "2026-12-31T14:49:50Z"
+   }
+  ],
+  "total_pages": 144,
+  "total_results": 2865
+ },
+ "translations": {
+  "translations": [
+   {
+    "iso_3166_1": "US",
+    "iso_639_1": "en",
+    "name": "English",
+    "english_name": "English",
+    "data": {
+     "homepage": "http://www.warnerbros.com/matrix",
+     "overview": "The Matrix tells the story of a computer hacker who joins a group of underground insurgents fighting the vast and powerful computers who now rule the earth.",
+     "runtime": 136,
+     "tagline": "Believe the unbelievable.",
+     "title": ""
+    }
+   }
+  ]
+ },
+ "alternative_titles": {
+  "titles": [
+   {
+    "iso_3166_1": "TH",
+    "title": "เพาะพันธุ์มนุษย์เหนือโลก",
+    "type": ""
+   },
+   {
+    "iso_3166_1": "GR",
+    "title": "Μάτριξ",
+    "type": ""
+   },
+   {
+    "iso_3166_1": "KR",
+    "title": "매트릭스",
+    "type": ""
+   },
+   {
+    "iso_3166_1": "HK",
+    "title": "廿二世紀殺人網絡",
+    "type": ""
+   },
+   {
+    "iso_3166_1": "TW",
+    "title": "廿二世紀殺人網絡",
+    "type": ""
+   },
+   {
+    "iso_3166_1": "CN",
+    "title": "廿二世紀殺人網絡",
+    "type": ""
+   }
+  ]
+ },
+ "watch_providers": {
+  "results": {
+   "DE": {
+    "link": "https://www.themoviedb.org/movie/603-the-matrix/watch?locale=DE",
+    "buy": [
+     {
+      "logo_path": "/r2TvTKOnkn3zNco2GsmR1IcvUdK.png",
+      "provider_id": 2,
+      "provider_name": "Apple TV Store",
+      "display_priority": 8
+     },
+     {
+      "logo_path": "/yWBzCH5EICpJ10dOl5iyg6uEthy.png",
+      "provider_id": 10,
+      "provider_name": "Amazon Video",
+      "display_priority": 10
+     },
+     {
+      "logo_path": "/azVokk6IrHkDzb0HdxP8Hv2UdRL.png",
+      "provider_id": 192,
+      "provider_name": "YouTube",
+      "display_priority": 14
+     },
+     {
+      "logo_path": "/nq4hlA7UaDkZNDR9GE2piRYYULn.png",
+      "provider_id": 178,
+      "provider_name": "MagentaTV",
+      "display_priority": 19
+     },
+     {
+      "logo_path": "/dSn3bcjWtChxTRzyZCgzJlScmLt.png",
+      "provider_id": 20,
+      "provider_name": "maxdome Store",
+      "display_priority": 22
+     },
+     {
+      "logo_path": "/uF182ClYT4AyO1BsaEQFzzwVOMp.png",
+      "provider_id": 130,
+      "provider_name": "Sky Store",
+      "display_priority": 24
+     },
+     {
+      "logo_path": "/t0q9c8oABop8dkiTlDUI75hEsVq.png",
+      "provider_id": 35,
+      "provider_name": "Rakuten TV",
+      "display_priority": 26
+     },
+     {
+      "logo_path": "/p2iq3XEVLWgJYsyJDPzvharCAKn.png",
+      "provider_id": 1993,
+      "provider_name": "Videoload",
+      "display_priority": 105
+     }
+    ],
+    "flatrate": [
+     {
+      "logo_path": "/726xnvmkuvv7jkz1byAdffROEX4.png",
+      "provider_id": 1899,
+      "provider_name": "HBO Max",
+      "display_priority": 216
+     },
+     {
+      "logo_path": "/m7cewZTFp8XPc8srBKeEwdnOQCv.png",
+      "provider_id": 1825,
+      "provider_name": "HBO Max Amazon Channel",
+      "display_priority": 217
+     }
+    ],
+    "rent": [
+     {
+      "logo_path": "/r2TvTKOnkn3zNco2GsmR1IcvUdK.png",
+      "provider_id": 2,
+      "provider_name": "Apple TV Store",
+      "display_priority": 8
+     },
+     {
+      "logo_path": "/yWBzCH5EICpJ10dOl5iyg6uEthy.png",
+      "provider_id": 10,
+      "provider_name": "Amazon Video",
+      "display_priority": 10
+     },
+     {
+      "logo_path": "/azVokk6IrHkDzb0HdxP8Hv2UdRL.png",
+      "provider_id": 192,
+      "provider_name": "YouTube",
+      "display_priority": 14
+     },
+     {
+      "logo_path": "/nq4hlA7UaDkZNDR9GE2piRYYULn.png",
+      "provider_id": 178,
+      "provider_name": "MagentaTV",
+      "display_priority": 19
+     },
+     {
+      "logo_path": "/dSn3bcjWtChxTRzyZCgzJlScmLt.png",
+      "provider_id": 20,
+      "provider_name": "maxdome Store",
+      "display_priority": 22
+     },
+     {
+      "logo_path": "/uF182ClYT4AyO1BsaEQFzzwVOMp.png",
+      "provider_id": 130,
+      "provider_name": "Sky Store",
+      "display_priority": 24
+     },
+     {
+      "logo_path": "/t0q9c8oABop8dkiTlDUI75hEsVq.png",
+      "provider_id": 35,
+      "provider_name": "Rakuten TV",
+      "display_priority": 26
+     },
+     {
+      "logo_path": "/p2iq3XEVLWgJYsyJDPzvharCAKn.png",
+      "provider_id": 1993,
+      "provider_name": "Videoload",
+      "display_priority": 105
+     },
+     {
+      "logo_path": "/jcH5DbyY5q0fxgc445sns9U6c13.png",
+      "provider_id": 2209,
+      "provider_name": "Freenet meinVOD",
+      "display_priority": 127
+     }
+    ]
+   },
+   "FR": {
+    "link": "https://www.themoviedb.org/movie/603-the-matrix/watch?locale=FR",
+    "buy": [
+     {
+      "logo_path": "/r2TvTKOnkn3zNco2GsmR1IcvUdK.png",
+      "provider_id": 2,
+      "provider_name": "Apple TV Store",
+      "display_priority": 7
+     },
+     {
+      "logo_path": "/kpeiJBYIghBIRUTPVFp3OUN7bZ6.png",
+      "provider_id": 61,
+      "provider_name": "Orange VOD",
+      "display_priority": 14
+     },
+     {
+      "logo_path": "/azVokk6IrHkDzb0HdxP8Hv2UdRL.png",
+      "provider_id": 192,
+      "provider_name": "YouTube",
+      "display_priority": 16
+     },
+     {
+      "logo_path": "/t0q9c8oABop8dkiTlDUI75hEsVq.png",
+      "provider_id": 35,
+      "provider_name": "Rakuten TV",
+      "display_priority": 18
+     },
+     {
+      "logo_path": "/b65JunhjMeaifmpiUqT3iKoF2FK.png",
+      "provider_id": 58,
+      "provider_name": "Canal VOD",
+      "display_priority": 19
+     },
+     {
+      "logo_path": "/cnAQlpja7SGxJc5HGsqDLl7ULi.png",
+      "provider_id": 389,
+      "provider_name": "Sooner",
+      "display_priority": 23
+     },
+     {
+      "logo_path": "/yWBzCH5EICpJ10dOl5iyg6uEthy.png",
+      "provider_id": 10,
+      "provider_name": "Amazon Video",
+      "display_priority": 37
+     },
+     {
+      "logo_path": "/uKEdMGXKDWXesFUiKMJZmHU4xIO.png",
+      "provider_id": 2601,
+      "provider_name": "Pathé Home",
+      "display_priority": 54
+     },
+     {
+      "logo_path": "/u79ftVrmbc01axfPMVZhU83jaY8.png",
+      "provider_id": 2286,
+      "provider_name": "VIVA by videofutur",
+      "display_priority": 77
+     },
+     {
+      "logo_path": "/k5Oi9CXavFUYEwngbMuDyadwvZx.png",
+      "provider_id": 2307,
+      "provider_name": "Premiere Max",
+      "display_priority": 79
+     },
+     {
+      "logo_path": "/tqAoSDqPcgEPCCV7goHWliFeiN8.png",
+      "provider_id": 2671,
+      "provider_name": "ARTE VOD",
+      "display_priority": 100
+     }
+    ],
+    "flatrate": [
+     {
+      "logo_path": "/726xnvmkuvv7jkz1byAdffROEX4.png",
+      "provider_id": 1899,
+      "provider_name": "HBO Max",
+      "display_priority": 73
+     },
+     {
+      "logo_path": "/m7cewZTFp8XPc8srBKeEwdnOQCv.png",
+      "provider_id": 1825,
+      "provider_name": "HBO Max Amazon Channel",
+      "display_priority": 103
+     }
+    ],
+    "rent": [
+     {
+      "logo_path": "/r2TvTKOnkn3zNco2GsmR1IcvUdK.png",
+      "provider_id": 2,
+      "provider_name": "Apple TV Store",
+      "display_priority": 7
+     },
+     {
+      "logo_path": "/kpeiJBYIghBIRUTPVFp3OUN7bZ6.png",
+      "provider_id": 61,
+      "provider_name": "Orange VOD",
+      "display_priority": 14
+     },
+     {
+      "logo_path": "/azVokk6IrHkDzb0HdxP8Hv2UdRL.png",
+      "provider_id": 192,
+      "provider_name": "YouTube",
+      "display_priority": 16
+     },
+     {
+      "logo_path": "/t0q9c8oABop8dkiTlDUI75hEsVq.png",
+      "provider_id": 35,
+      "provider_name": "Rakuten TV",
+      "display_priority": 18
+     },
+     {
+      "logo_path": "/b65JunhjMeaifmpiUqT3iKoF2FK.png",
+      "provider_id": 58,
+      "provider_name": "Canal VOD",
+      "display_priority": 19
+     },
+     {
+      "logo_path": "/cnAQlpja7SGxJc5HGsqDLl7ULi.png",
+      "provider_id": 389,
+      "provider_name": "Sooner",
+      "display_priority": 23
+     },
+     {
+      "logo_path": "/yWBzCH5EICpJ10dOl5iyg6uEthy.png",
+      "provider_id": 10,
+      "provider_name": "Amazon Video",
+      "display_priority": 37
+     },
+     {
+      "logo_path": "/uKEdMGXKDWXesFUiKMJZmHU4xIO.png",
+      "provider_id": 2601,
+      "provider_name": "Pathé Home",
+      "display_priority": 54
+     },
+     {
+      "logo_path": "/u79ftVrmbc01axfPMVZhU83jaY8.png",
+      "provider_id": 2286,
+      "provider_name": "VIVA by videofutur",
+      "display_priority": 77
+     },
+     {
+      "logo_path": "/k5Oi9CXavFUYEwngbMuDyadwvZx.png",
+      "provider_id": 2307,
+      "provider_name": "Premiere Max",
+      "display_priority": 79
+     },
+     {
+      "logo_path": "/tqAoSDqPcgEPCCV7goHWliFeiN8.png",
+      "provider_id": 2671,
+      "provider_name": "ARTE VOD",
+      "display_priority": 100
+     }
+    ]
+   },
+   "GB": {
+    "link": "https://www.themoviedb.org/movie/603-the-matrix/watch?locale=GB",
+    "buy": [
+     {
+      "logo_path": "/r2TvTKOnkn3zNco2GsmR1IcvUdK.png",
+      "provider_id": 2,
+      "provider_name": "Apple TV Store",
+      "display_priority": 8
+     },
+     {
+      "logo_path": "/t0q9c8oABop8dkiTlDUI75hEsVq.png",
+      "provider_id": 35,
+      "provider_name": "Rakuten TV",
+      "display_priority": 9
+     },
+     {
+      "logo_path": "/yWBzCH5EICpJ10dOl5iyg6uEthy.png",
+      "provider_id": 10,
+      "provider_name": "Amazon Video",
+      "display_priority": 12
+     },
+     {
+      "logo_path": "/uF182ClYT4AyO1BsaEQFzzwVOMp.png",
+      "provider_id": 130,
+      "provider_name": "Sky Store",
+      "display_priority": 22
+     },
+     {
+      "logo_path": "/azVokk6IrHkDzb0HdxP8Hv2UdRL.png",
+      "provider_id": 192,
+      "provider_name": "YouTube",
+      "display_priority": 27
+     }
+    ],
+    "flatrate": [
+     {
+      "logo_path": "/gkBLKY6aHLKHmlyUlZW21l6hW4X.png",
+      "provider_id": 8,
+      "provider_name": "Netflix",
+      "display_priority": 1
+     },
+     {
+      "logo_path": "/hZcSuXWwGHuXFqlxbDa4Vg4ry3S.png",
+      "provider_id": 9,
+      "provider_name": "Amazon Prime Video",
+      "display_priority": 4
+     },
+     {
+      "logo_path": "/m7cewZTFp8XPc8srBKeEwdnOQCv.png",
+      "provider_id": 1825,
+      "provider_name": "HBO Max Amazon Channel",
+      "display_priority": 17
+     },
+     {
+      "logo_path": "/5LI5vushNklC7TYvvKit2uLZP38.png",
+      "provider_id": 1796,
+      "provider_name": "Netflix Standard with Ads",
+      "display_priority": 87
+     },
+     {
+      "logo_path": "/qJ89rOiDeDFVbEwjTZv1QlCh0Ov.png",
+      "provider_id": 2100,
+      "provider_name": "Amazon Prime Video with Ads",
+      "display_priority": 99
+     },
+     {
+      "logo_path": "/726xnvmkuvv7jkz1byAdffROEX4.png",
+      "provider_id": 1899,
+      "provider_name": "HBO Max",
+      "display_priority": 176
+     }
+    ],
+    "rent": [
+     {
+      "logo_path": "/r2TvTKOnkn3zNco2GsmR1IcvUdK.png",
+      "provider_id": 2,
+      "provider_name": "Apple TV Store",
+      "display_priority": 8
+     },
+     {
+      "logo_path": "/t0q9c8oABop8dkiTlDUI75hEsVq.png",
+      "provider_id": 35,
+      "provider_name": "Rakuten TV",
+      "display_priority": 9
+     },
+     {
+      "logo_path": "/yWBzCH5EICpJ10dOl5iyg6uEthy.png",
+      "provider_id": 10,
+      "provider_name": "Amazon Video",
+      "display_priority": 12
+     },
+     {
+      "logo_path": "/uF182ClYT4AyO1BsaEQFzzwVOMp.png",
+      "provider_id": 130,
+      "provider_name": "Sky Store",
+      "display_priority": 22
+     },
+     {
+      "logo_path": "/azVokk6IrHkDzb0HdxP8Hv2UdRL.png",
+      "provider_id": 192,
+      "provider_name": "YouTube",
+      "display_priority": 27
+     }
+    ]
+   },
+   "JP": {
+    "link": "https://www.themoviedb.org/movie/603-the-matrix/watch?locale=JP",
+    "buy": [
+     {
+      "logo_path": "/yWBzCH5EICpJ10dOl5iyg6uEthy.png",
+      "provider_id": 10,
+      "provider_name": "Amazon Video",
+      "display_priority": 9
+     },
+     {
+      "logo_path": "/r2TvTKOnkn3zNco2GsmR1IcvUdK.png",
+      "provider_id": 2,
+      "provider_name": "Apple TV Store",
+      "display_priority": 10
+     }
+    ],
+    "flatrate": [
+     {
+      "logo_path": "/liS0wrb71JJQaA3aAx1CqdXl04v.png",
+      "provider_id": 15,
+      "provider_name": "Hulu",
+      "display_priority": 7
+     },
+     {
+      "logo_path": "/aYpxo7KkyBhLPiIkSPv00WXoMbM.png",
+      "provider_id": 84,
+      "provider_name": "U-NEXT",
+      "display_priority": 8
+     },
+     {
+      "logo_path": "/bOKFIpqI0XnxrvKOvPhK81vBRq8.png",
+      "provider_id": 2284,
+      "provider_name": "HBO Max on U-Next",
+      "display_priority": 28
+     }
+    ],
+    "rent": [
+     {
+      "logo_path": "/yWBzCH5EICpJ10dOl5iyg6uEthy.png",
+      "provider_id": 10,
+      "provider_name": "Amazon Video",
+      "display_priority": 9
+     },
+     {
+      "logo_path": "/r2TvTKOnkn3zNco2GsmR1IcvUdK.png",
+      "provider_id": 2,
+      "provider_name": "Apple TV Store",
+      "display_priority": 10
+     },
+     {
+      "logo_path": "/qiuxuN8lyOZevYtrWrlaxteoGli.png",
+      "provider_id": 2683,
+      "provider_name": "FOD",
+      "display_priority": 80
+     }
+    ]
+   },
+   "US": {
+    "link": "https://www.themoviedb.org/movie/603-the-matrix/watch?locale=US",
+    "ads": [
+     {
+      "logo_path": "/7tzScXyBQRd9wasxm7Qk3MRDZ6J.png",
+      "provider_id": 300,
+      "provider_name": "Pluto TV",
+      "display_priority": 79
+     }
+    ],
+    "buy": [
+     {
+      "logo_path": "/yWBzCH5EICpJ10dOl5iyg6uEthy.png",
+      "provider_id": 10,
+      "provider_name": "Amazon Video",
+      "display_priority": 13
+     },
+     {
+      "logo_path": "/r2TvTKOnkn3zNco2GsmR1IcvUdK.png",
+      "provider_id": 2,
+      "provider_name": "Apple TV Store",
+      "display_priority": 14
+     },
+     {
+      "logo_path": "/qk0A1yXeGlXiQlHuwmVBWg3Zr3x.png",
+      "provider_id": 3,
+      "provider_name": "Google Play Movies",
+      "display_priority": 27
+     },
+     {
+      "logo_path": "/azVokk6IrHkDzb0HdxP8Hv2UdRL.png",
+      "provider_id": 192,
+      "provider_name": "YouTube",
+      "display_priority": 28
+     },
+     {
+      "logo_path": "/cnha7RGoPnPDfyYFDWRO1ue4nQv.png",
+      "provider_id": 7,
+      "provider_name": "Fandango At Home",
+      "display_priority": 44
+     }
+    ],
+    "flatrate": [
+     {
+      "logo_path": "/8IZzPSbNeBX72X5Jb3iRUVbSnK7.png",
+      "provider_id": 2528,
+      "provider_name": "YouTube TV",
+      "display_priority": 45
+     }
+    ],
+    "rent": [
+     {
+      "logo_path": "/yWBzCH5EICpJ10dOl5iyg6uEthy.png",
+      "provider_id": 10,
+      "provider_name": "Amazon Video",
+      "display_priority": 13
+     },
+     {
+      "logo_path": "/r2TvTKOnkn3zNco2GsmR1IcvUdK.png",
+      "provider_id": 2,
+      "provider_name": "Apple TV Store",
+      "display_priority": 14
+     },
+     {
+      "logo_path": "/qk0A1yXeGlXiQlHuwmVBWg3Zr3x.png",
+      "provider_id": 3,
+      "provider_name": "Google Play Movies",
+      "display_priority": 27
+     },
+     {
+      "logo_path": "/azVokk6IrHkDzb0HdxP8Hv2UdRL.png",
+      "provider_id": 192,
+      "provider_name": "YouTube",
+      "display_priority": 28
+     },
+     {
+      "logo_path": "/cnha7RGoPnPDfyYFDWRO1ue4nQv.png",
+      "provider_id": 7,
+      "provider_name": "Fandango At Home",
+      "display_priority": 44
+     },
+     {
+      "logo_path": "/gpijFQEkC53P6LWgZNvSPi0jX2P.png",
+      "provider_id": 486,
+      "provider_name": "Spectrum On Demand",
+      "display_priority": 126
+     },
+     {
+      "logo_path": "/c9uUCqNjgwqgv9K6NlwDpmDQSjg.png",
+      "provider_id": 538,
+      "provider_name": "Plex",
+      "display_priority": 131
+     }
+    ]
+   }
+  }
+ },
+ "collection": {
+  "id": 2344,
+  "name": "The Matrix Collection",
+  "original_language": "en",
+  "original_name": "The Matrix Collection",
+  "overview": "The Matrix collection depicts a complex science fiction story incorporating many philosophical elements. Written and directed by the Wachowskis and produced by Joel Silver.",
+  "poster_path": "/bV9qTVHTVf0gkW0j7p7M0ILD4pG.jpg",
+  "backdrop_path": "/bRm2DEgUiYciDw3myHuYFInD7la.jpg",
+  "parts": [
+   {
+    "adult": false,
+    "backdrop_path": "/bFrAd2tAgmuS81EOSrNobqZ0eks.jpg",
+    "id": 603,
+    "title": "The Matrix",
+    "original_language": "en",
+    "original_title": "The Matrix",
+    "overview": "The Matrix tells the story of a computer hacker who joins a group of underground",
+    "poster_path": "/dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg",
+    "media_type": "movie",
+    "genre_ids": [
+     28,
+     878
+    ],
+    "popularity": 54.3015,
+    "release_date": "1999-03-31",
+    "softcore": false,
+    "video": false,
+    "vote_average": 8.269,
+    "vote_count": 29690
+   },
+   {
+    "adult": false,
+    "backdrop_path": "/ihOJcrorpDQtHTzIOrobbOhpJsj.jpg",
+    "id": 604,
+    "title": "The Matrix Reloaded",
+    "original_language": "en",
+    "original_title": "The Matrix Reloaded",
+    "overview": "The Resistance builds in numbers as humans are freed from the Matrix and brought",
+    "poster_path": "/8xEVAe84zlL9rkfYT6dZXero4KK.jpg",
+    "media_type": "movie",
+    "genre_ids": [
+     28,
+     53,
+     878
+    ],
+    "popularity": 18.1005,
+    "release_date": "2003-05-15",
+    "softcore": false,
+    "video": false,
+    "vote_average": 7.1,
+    "vote_count": 12742
+   },
+   {
+    "adult": false,
+    "backdrop_path": "/533xAMhhVyjTy8hwMUFEt5TuDfR.jpg",
+    "id": 605,
+    "title": "The Matrix Revolutions",
+    "original_language": "en",
+    "original_title": "The Matrix Revolutions",
+    "overview": "The human city of Zion defends itself against the massive invasion of the machin",
+    "poster_path": "/qEWiBXJGXK28jGBAm8oFKKTB0WD.jpg",
+    "media_type": "movie",
+    "genre_ids": [
+     28,
+     53,
+     878
+    ],
+    "popularity": 13.0856,
+    "release_date": "2003-11-05",
+    "softcore": false,
+    "video": false,
+    "vote_average": 6.767,
+    "vote_count": 11507
+   },
+   {
+    "adult": false,
+    "backdrop_path": "/eNI7PtK6DEYgZmHWP9gQNuff8pv.jpg",
+    "id": 624860,
+    "title": "The Matrix Resurrections",
+    "original_language": "en",
+    "original_title": "The Matrix Resurrections",
+    "overview": "Plagued by strange memories, Neo's life takes an unexpected turn when he finds h",
+    "poster_path": "/8c4a8kE7PizaGQQnditMmI1xbRp.jpg",
+    "media_type": "movie",
+    "genre_ids": [
+     878,
+     28,
+     12
+    ],
+    "popularity": 12.5757,
+    "release_date": "2021-12-16",
+    "softcore": false,
+    "video": false,
+    "vote_average": 6.289,
+    "vote_count": 7008
+   }
+  ]
+ }
+}

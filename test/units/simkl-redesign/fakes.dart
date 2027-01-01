@@ -7,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:mywatchlist/user/Simkl/simkl_home_preferences_cubit.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/scrapper/simkl_web_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_cdn.dart';
@@ -126,6 +127,7 @@ Map<String, dynamic> listItem({
 /// Pumps [page] in a MaterialApp with the app's blocs, at 360 dp wide.
 Future<void> pumpPage(WidgetTester tester, Widget page, {String locale = 'en', double height = 4000}) async {
   SharedPreferences.setMockInitialValues({});
+  SimklHomePreferencesCubit.resetInstance();
   await LanguageBloc.apply(locale);
   final prefs = PreferencesBloc(store: PreferencesStore(await SharedPreferences.getInstance()));
   addTearDown(prefs.close);

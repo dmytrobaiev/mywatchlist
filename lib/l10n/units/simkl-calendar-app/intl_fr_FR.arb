@@ -1,0 +1,18 @@
+{
+  "@@locale": "fr_FR",
+  "Skca_Daily_Posters": "Affiches du jour",
+  "Skca_Unit_Days": "{count, plural, one{jour} other{jours}}",
+  "Skca_Unit_Hours": "{count, plural, one{heure} other{heures}}",
+  "Skca_Unit_Min": "min",
+  "Skca_To_Watch": "{count} à voir",
+  "Skca_Season_Premiere": "Début de la saison {number}",
+  "Skca_Go_To_Date": "Aller à une date",
+  "Skca_Previous_Month": "Mois précédent",
+  "Skca_Next_Month": "Mois suivant",
+  "Skca_Previous_Week": "Semaine précédente",
+  "Skca_Next_Week": "Semaine suivante",
+  "Skca_Show_Week": "Afficher la semaine",
+  "Skca_Show_Month": "Afficher le mois",
+  "Skca_Titles_Filter": "Quels titres",
+  "Skca_Nothing_This_Day": "Rien ne sort ce jour-là"
+}

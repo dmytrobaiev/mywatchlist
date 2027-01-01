@@ -30,3 +30,20 @@ class SimklSignInPrompt extends StatelessWidget {
     );
   }
 }
+
+/// What a Simkl cover shows while it loads or when it cannot load: Simkl's logo in a circle,
+/// where MyAnimeList's pages show MyAnimeList's.
+class SimklCoverLogo extends StatelessWidget {
+  final double size;
+
+  const SimklCoverLogo({super.key, this.size = 50});
+
+  static const String asset = 'assets/images/simkl-icon.png';
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: ClipOval(
+          child: Image.asset(asset, width: size, height: size, fit: BoxFit.cover, cacheWidth: 150),
+        ),
+      );
+}

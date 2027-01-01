@@ -1,0 +1,6 @@
+{
+  "@@locale": "en",
+  "Skr_Rate_Limited": "Simkl is limiting requests: the order shows what has loaded so far.",
+  "Skr_Rate_Limited_Root": "Simkl is limiting requests. Wait a minute, then try again.",
+  "Skr_Related_Titles": "Related titles"
+}

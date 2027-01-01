@@ -1,0 +1,23 @@
+{
+  "@@locale": "en",
+  "Skh_Type_Best": "Best rated",
+  "Skh_Kind_All": "All",
+  "Skh_Kind": "Catalogue",
+  "Skh_Airing_Tv": "TV shows airing today",
+  "Skh_Airing_Anime": "Anime airing today",
+  "Skh_With_Kind": "{title} ({kind})",
+  "@Skh_With_Kind": { "placeholders": { "title": { "type": "String" }, "kind": { "type": "String" } } },
+  "Skh_Planned_Tv": "TV shows to watch",
+  "Skh_Planned_Anime": "Anime to watch",
+  "Skh_Planned_Movies": "Movies to watch",
+  "Skh_Planned_Empty": "Nothing planned yet",
+  "Skh_Trending_Tv": "Trending TV shows",
+  "Skh_Trending_Anime": "Trending anime",
+  "Skh_Trending_Movies": "Trending movies",
+  "Skh_Premieres_Tv": "New TV shows",
+  "Skh_Premieres_Anime": "New anime",
+  "Skh_Soon_Tv": "Upcoming TV shows",
+  "Skh_Soon_Anime": "Upcoming anime",
+  "Skh_Best_Tv": "Best TV shows",
+  "Skh_Settings_Desc": "Sections, their order and the size of the cards"
+}

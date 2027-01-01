@@ -1,0 +1,22 @@
+{
+  "@@locale": "fr_FR",
+  "Sxp_Best_Shows": "Meilleures séries",
+  "Sxp_Best_Movies": "Meilleurs films",
+  "Sxp_By_Year": "Par année",
+  "Sxp_Country": "Pays",
+  "Sxp_Country_Us": "États-Unis",
+  "Sxp_Country_Uk": "Royaume-Uni",
+  "Sxp_Country_Ca": "Canada",
+  "Sxp_Country_Kr": "Corée du Sud",
+  "Sxp_Country_Jp": "Japon",
+  "Sxp_Decade": "Années {decade}",
+  "Sxp_Formats": "Formats",
+  "Sxp_Network": "Chaîne",
+  "Sxp_Picking_Random": "Choix d’un titre au hasard…",
+  "Sxp_Rankings_Of": "Classements : {catalogue}",
+  "Sxp_Recent_Titles": "Titres ouverts récemment",
+  "Sxp_Sign_In_To_Pick": "Connectez-vous à Simkl pour piocher dans vos listes",
+  "Sxp_Type_Series": "Séries",
+  "Sxp_Type_Entertainment": "Divertissement",
+  "Sxp_Type_Documentaries": "Documentaires"
+}

@@ -1,0 +1,22 @@
+{
+  "@@locale": "en",
+  "Skca_Daily_Posters": "Daily posters",
+  "Skca_Unit_Days": "{count, plural, one{day} other{days}}",
+  "@Skca_Unit_Days": { "placeholders": { "count": { "type": "int" } } },
+  "Skca_Unit_Hours": "{count, plural, one{hour} other{hours}}",
+  "@Skca_Unit_Hours": { "placeholders": { "count": { "type": "int" } } },
+  "Skca_Unit_Min": "min",
+  "Skca_To_Watch": "{count} to watch",
+  "@Skca_To_Watch": { "placeholders": { "count": { "type": "int" } } },
+  "Skca_Season_Premiere": "Season {number} premiere",
+  "@Skca_Season_Premiere": { "placeholders": { "number": { "type": "int" } } },
+  "Skca_Go_To_Date": "Go to date",
+  "Skca_Previous_Month": "Previous month",
+  "Skca_Next_Month": "Next month",
+  "Skca_Previous_Week": "Previous week",
+  "Skca_Next_Week": "Next week",
+  "Skca_Show_Week": "Show the week",
+  "Skca_Show_Month": "Show the month",
+  "Skca_Titles_Filter": "Which titles",
+  "Skca_Nothing_This_Day": "Nothing airs this day"
+}

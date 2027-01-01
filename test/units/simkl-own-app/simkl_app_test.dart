@@ -8,8 +8,8 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/settings/settings_section.dart';
 import 'package:mywatchlist/screens/home_screen.dart';
 
-/// The Simkl account is its own app: its own bottom bar (catalogues, calendar, profile, no
-/// forum), search, settings, and a loading screen when the account changes.
+/// The Simkl account is its own app: its own pages behind MyAnimeList's shell (no forum), its
+/// own search and settings, and a loading screen when the account changes.
 void main() {
   setUpAll(() async {
     await S.load(const Locale('en'));
@@ -20,7 +20,7 @@ void main() {
     expect(source, contains('if (tracker == AccountType.simkl) return const SimklApp();'));
     final app = File('lib/apps/simkl/simkl_app.dart').readAsStringSync();
     expect(app, isNot(contains('Forum')), reason: 'Simkl has no forum');
-    expect(app, contains('SimklExplorePage(kind: kind)'), reason: 'the search is Simkl\'s, in the catalogue');
+    expect(app, contains('SimklSearchAllPage()'), reason: 'the search tab is Simkl\'s, over every catalogue');
   });
 
   test('the Simkl settings have no MyAnimeList-only page', () {

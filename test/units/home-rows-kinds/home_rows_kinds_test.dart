@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_home_sections.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_rows.dart';
-import 'package:mywatchlist/widgets/Simkl/simkl_home_plan.dart';
 
 const _newKinds = [
   SectionType.topAnimeOva,
@@ -77,10 +76,5 @@ void main() {
       expect(sub(SectionType.topOneshots), 'oneshot');
       expect(sub(SectionType.topDoujin), 'doujin');
     });
-  });
-
-  test('Simkl hides every new kind', () {
-    final plan = simklHomePlan([for (final t in _newKinds) _pref(t)]);
-    expect(plan.where((b) => b.feed != null), isEmpty);
   });
 }

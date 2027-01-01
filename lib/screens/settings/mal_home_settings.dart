@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
-import 'package:mywatchlist/widgets/Simkl/simkl_home_plan.dart' show simklHomePlan;
 import 'package:mywatchlist/widgets/Kitsu/kitsu_rows.dart' show kitsuSectionSupported;
 import 'package:mywatchlist/widgets/Anilist/anilist_home_sections.dart' show anilistShowsSection;
 import 'package:flutter/services.dart';
@@ -817,14 +816,12 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
 }
 
 /// Whether [tracker]'s home can draw a section of [type] (#348): the settings only offer those.
-/// MyAnimeList (and an unknown tracker) draws them all.
+/// MyAnimeList (and an unknown tracker) draws them all. Simkl has its own home settings.
 bool homeSectionAvailable(AccountType? tracker, SectionType type) {
   final section = HomeSectionPreference(type: type);
   return switch (tracker) {
     AccountType.anilist => anilistShowsSection(section),
     AccountType.kitsu => kitsuSectionSupported(section),
-    AccountType.simkl => type == SectionType.userList ||
-        simklHomePlan([HomeSectionPreference(type: SectionType.userList), section]).length > 1,
     _ => true,
   };
 }

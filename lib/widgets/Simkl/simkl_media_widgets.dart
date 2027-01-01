@@ -3,12 +3,11 @@ import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_media_page.dart';
+import 'package:mywatchlist/screens/Simkl/detail/simkl_detail_screen.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
-/// Opens a Simkl title on the app's native Simkl page (Simkl's own data only; the page keeps
-/// "Open on MyAnimeList" in its menu when the title has a MyAnimeList id).
+/// Opens a Simkl title on the app's Simkl title page (Simkl and TMDB data only).
 Future<void> openSimklMedia(
   BuildContext context,
   SimklMedia media, {
@@ -23,7 +22,7 @@ Future<void> openSimklMedia(
       posterUrl: media.posterUrl,
     );
 
-/// Opens the native Simkl page of [simklId]; [title] and [posterUrl] show while it loads.
+/// Opens the Simkl title page of [simklId]; [title] and [posterUrl] show while it loads.
 Future<void> openSimklTitle(
   BuildContext context, {
   required int simklId,
@@ -33,7 +32,7 @@ Future<void> openSimklTitle(
   String? posterUrl,
 }) =>
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => SimklMediaPage(simklId: simklId, kind: kind, slug: slug, title: title, posterUrl: posterUrl),
+      builder: (_) => SimklDetailScreen(simklId: simklId, kind: kind, slug: slug, title: title, posterUrl: posterUrl),
     ));
 
 /// A poster card of the discover rows and grids: cover, a two-line title, and the rating or the

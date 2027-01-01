@@ -1,0 +1,16 @@
+{
+  "id": 1396,
+  "name": "Breaking Bad",
+  "first_air_date": "2008-01-20",
+  "aggregate_credits": {
+    "cast": [
+      {"adult": false, "gender": 2, "id": 84497, "known_for_department": "Acting", "name": "Aaron Paul", "original_name": "Aaron Paul", "popularity": 20.0, "profile_path": "/8Ac9uuoYwZoYVAIJfRLzzLsGGJn.jpg", "roles": [{"credit_id": "r1", "character": "Jesse Pinkman", "episode_count": 62}], "total_episode_count": 62, "order": 1},
+      {"adult": false, "gender": 2, "id": 17419, "known_for_department": "Acting", "name": "Bryan Cranston", "original_name": "Bryan Cranston", "popularity": 23.5, "profile_path": "/7Jahy5LZX2Fo8fGJltMreAI49hC.jpg", "roles": [{"credit_id": "r2", "character": "Walter White", "episode_count": 62}, {"credit_id": "r3", "character": "Heisenberg", "episode_count": 10}], "total_episode_count": 62, "order": 0}
+    ],
+    "crew": [
+      {"adult": false, "gender": 2, "id": 66633, "known_for_department": "Writing", "name": "Vince Gilligan", "profile_path": "/z3E0DhBg1V1PZVEtS9vfFPzOWYB.jpg", "jobs": [{"credit_id": "j1", "job": "Executive Producer", "episode_count": 62}, {"credit_id": "j2", "job": "Producer", "episode_count": 2}], "department": "Production", "total_episode_count": 62},
+      {"adult": false, "gender": 2, "id": 66633, "known_for_department": "Writing", "name": "Vince Gilligan", "profile_path": "/z3E0DhBg1V1PZVEtS9vfFPzOWYB.jpg", "jobs": [{"credit_id": "j3", "job": "Writer", "episode_count": 13}], "department": "Writing", "total_episode_count": 13},
+      {"adult": false, "gender": 2, "id": 17419, "known_for_department": "Acting", "name": "Bryan Cranston", "profile_path": "/7Jahy5LZX2Fo8fGJltMreAI49hC.jpg", "jobs": [{"credit_id": "j4", "job": "Director", "episode_count": 3}], "department": "Directing", "total_episode_count": 3}
+    ]
+  }
+}

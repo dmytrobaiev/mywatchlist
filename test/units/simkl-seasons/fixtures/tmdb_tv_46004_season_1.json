@@ -1,0 +1,506 @@
+{
+ "id": 60758,
+ "air_date": "2013-04-06",
+ "episodes": [
+  {
+   "air_date": "2013-04-06",
+   "episode_number": 1,
+   "episode_type": "standard",
+   "id": 984486,
+   "name": "April 1X",
+   "overview": "Shido Itsuka is an ordinary high school student living with his little sister in Tengu City, a city that is often disrupted by \"spatial quakes\". During a spatial quake at the beginning of the school year, he meets a beautiful and mysterious \"Spirit\".",
+   "production_code": null,
+   "runtime": 24,
+   "season_number": 1,
+   "show_id": 46004,
+   "still_path": "/y7jFgDkgiuVp2VBECPnSqTJkbTb.jpg",
+   "vote_average": 8.6,
+   "vote_count": 11,
+   "crew": [
+    {
+     "department": "Directing",
+     "job": "Director",
+     "credit_id": "58e1ae87c3a36872af006164",
+     "adult": false,
+     "gender": 2,
+     "id": 1408426,
+     "known_for_department": "Directing",
+     "name": "Keitaro Motonaga",
+     "original_name": "元永慶太郎",
+     "popularity": 1.8709,
+     "profile_path": null
+    },
+    {
+     "job": "Sound Director",
+     "department": "Sound",
+     "credit_id": "5fa2ec95bb1057003c5c2426",
+     "adult": false,
+     "gender": 2,
+     "id": 1520773,
+     "known_for_department": "Sound",
+     "name": "Yasunori Ebina",
+     "original_name": "えびなやすのり",
+     "popularity": 2.4329,
+     "profile_path": null
+    },
+    {
+     "job": "Writer",
+     "department": "Writing",
+     "credit_id": "607e4bde9f37b00057ab168e",
+     "adult": false,
+     "gender": 2,
+     "id": 1335525,
+     "known_for_department": "Writing",
+     "name": "Hideki Shirane",
+     "original_name": "白根秀樹",
+     "popularity": 0.3927,
+     "profile_path": null
+    },
+    {
+     "job": "Storyboard Artist",
+     "department": "Art",
+     "credit_id": "687a35cf80aff51a8555c28f",
+     "adult": false,
+     "gender": 2,
+     "id": 1408426,
+     "known_for_department": "Directing",
+     "name": "Keitaro Motonaga",
+     "original_name": "元永慶太郎",
+     "popularity": 1.8709,
+     "profile_path": null
+    },
+    {
+     "job": "Storyboard Assistant",
+     "department": "Art",
+     "credit_id": "687a35d6256e60aa3c5281b1",
+     "adult": false,
+     "gender": 2,
+     "id": 2392824,
+     "known_for_department": "Art",
+     "name": "Goichi Iwahata",
+     "original_name": "岩畑剛一",
+     "popularity": 0.7284,
+     "profile_path": null
+    }
+   ],
+   "guest_stars": [
+    {
+     "character": "Kawagoe (voice)",
+     "credit_id": "6182a8abe54d5d0064c07e6c",
+     "order": 512,
+     "adult": false,
+     "gender": 2,
+     "id": 1254837,
+     "known_for_department": "Acting",
+     "name": "Go Inoue",
+     "original_name": "井上剛",
+     "popularity": 2.0364,
+     "profile_path": "/pfflyhOaWISQwwlNBfb4oG6Fk95.jpg"
+    },
+    {
+     "character": "Nakatsugawa (voice)",
+     "credit_id": "6182a9174a4bfc0065897e78",
+     "order": 516,
+     "adult": false,
+     "gender": 2,
+     "id": 1860274,
+     "known_for_department": "Acting",
+     "name": "Gorgeous",
+     "original_name": "ゴー☆ジャス",
+     "popularity": 0.245,
+     "profile_path": "/zyZ2PhCKBsnzZKXiQAOcFFrJIpF.jpg"
+    },
+    {
+     "character": "Shiizaki (voice)",
+     "credit_id": "6182a8dfcb6db5008d50270c",
+     "order": 519,
+     "adult": false,
+     "gender": 1,
+     "id": 1252386,
+     "known_for_department": "Acting",
+     "name": "Satomi Akesaka",
+     "original_name": "明坂聡美",
+     "popularity": 2.1381,
+     "profile_path": "/lzNjOMm9jomHb7XlVsjJy53a4CC.jpg"
+    },
+    {
+     "character": "Ai (voice)",
+     "credit_id": "6182aa21cb6db50042baf1e1",
+     "order": 520,
+     "adult": false,
+     "gender": 1,
+     "id": 1860263,
+     "known_for_department": "Acting",
+     "name": "Risako Murai",
+     "original_name": "村井理沙子",
+     "popularity": 0.8117,
+     "profile_path": "/y8alBsN89iKmKEs8gZmCw8slwjK.jpg"
+    }
+   ]
+  },
+  {
+   "air_date": "2013-04-13",
+   "episode_number": 2,
+   "episode_type": "standard",
+   "id": 984487,
+   "name": "Another Close Encounter",
+   "overview": "Shido practices making women fall in love with him and has another encounter with the Spirit \"Princess\".",
+   "production_code": null,
+   "runtime": 24,
+   "season_number": 1,
+   "show_id": 46004,
+   "still_path": "/AmsQNyJdDiJmbplrVejFogtEqGy.jpg",
+   "vote_average": 7.2,
+   "vote_count": 14,
+   "crew": [
+    {
+     "job": "Writer",
+     "department": "Writing",
+     "credit_id": "607e4bde9f37b00057ab168e",
+     "adult": false,
+     "gender": 2,
+     "id": 1335525,
+     "known_for_department": "Writing",
+     "name": "Hideki Shirane",
+     "original_name": "白根秀樹",
+     "popularity": 0.3927,
+     "profile_path": null
+    },
+    {
+     "job": "Director",
+     "department": "Directing",
+     "credit_id": "607e4d3b1b1f3c0029495de9",
+     "adult": false,
+     "gender": 2,
+     "id": 2381347,
+     "known_for_department": "Directing",
+     "name": "Takashi Ando",
+     "original_name": "安藤貴史",
+     "popularity": 1.0339,
+     "profile_path": null
+    },
+    {
+     "job": "Key Animation",
+     "department": "Visual Effects",
+     "credit_id": "645bbbc73fe16000e329af45",
+     "adult": false,
+     "gender": 0,
+     "id": 4054938,
+     "known_for_department": "Visual Effects",
+     "name": "Akiyoshi Fukamachi",
+     "original_name": "Akiyoshi Fukamachi",
+     "popularity": 0.0569,
+     "profile_path": null
+    },
+    {
+     "job": "Storyboard Artist",
+     "department": "Art",
+     "credit_id": "687a35c51bc0fd1b57d98290",
+     "adult": false,
+     "gender": 2,
+     "id": 1429140,
+     "known_for_department": "Art",
+     "name": "Hiroshi Kugimiya",
+     "original_name": "釘宮洋",
+     "popularity": 0.4636,
+     "profile_path": null
+    },
+    {
+     "job": "Storyboard Artist",
+     "department": "Art",
+     "credit_id": "687a35c97ba2f888ac55c1e5",
+     "adult": false,
+     "gender": 2,
+     "id": 2392824,
+     "known_for_department": "Art",
+     "name": "Goichi Iwahata",
+     "original_name": "岩畑剛一",
+     "popularity": 0.7284,
+     "profile_path": null
+    }
+   ],
+   "guest_stars": [
+    {
+     "character": "Kawagoe (voice)",
+     "credit_id": "6182a8abe54d5d0064c07e6c",
+     "order": 512,
+     "adult": false,
+     "gender": 2,
+     "id": 1254837,
+     "known_for_department": "Acting",
+     "name": "Go Inoue",
+     "original_name": "井上剛",
+     "popularity": 2.0364,
+     "profile_path": "/pfflyhOaWISQwwlNBfb4oG6Fk95.jpg"
+    },
+    {
+     "character": "Mikimoto (voice)",
+     "credit_id": "6182aa8af6596f00615ddb00",
+     "order": 513,
+     "adult": false,
+     "gender": 2,
+     "id": 1845268,
+     "known_for_department": "Acting",
+     "name": "Kentaro Tone",
+     "original_name": "利根健太朗",
+     "popularity": 2.5598,
+     "profile_path": "/9IZ9SpSV0P4bJBN8ALll7IYMLG2.jpg"
+    },
+    {
+     "character": "Nakatsugawa (voice)",
+     "credit_id": "6182a9174a4bfc0065897e78",
+     "order": 516,
+     "adult": false,
+     "gender": 2,
+     "id": 1860274,
+     "known_for_department": "Acting",
+     "name": "Gorgeous",
+     "original_name": "ゴー☆ジャス",
+     "popularity": 0.245,
+     "profile_path": "/zyZ2PhCKBsnzZKXiQAOcFFrJIpF.jpg"
+    },
+    {
+     "character": "Ai (voice)",
+     "credit_id": "6182aa21cb6db50042baf1e1",
+     "order": 520,
+     "adult": false,
+     "gender": 1,
+     "id": 1860263,
+     "known_for_department": "Acting",
+     "name": "Risako Murai",
+     "original_name": "村井理沙子",
+     "popularity": 0.8117,
+     "profile_path": "/y8alBsN89iKmKEs8gZmCw8slwjK.jpg"
+    }
+   ]
+  },
+  {
+   "air_date": "2013-04-20",
+   "episode_number": 3,
+   "episode_type": "standard",
+   "id": 984488,
+   "name": "For the Sky and the Sword",
+   "overview": "With the support of Ratatoskr, Shido goes on a date with Tohka as Origami watches from afar.",
+   "production_code": null,
+   "runtime": 24,
+   "season_number": 1,
+   "show_id": 46004,
+   "still_path": "/hgpIPLl9TcGFDs2ISztwSw3O7p1.jpg",
+   "vote_average": 7.5,
+   "vote_count": 11,
+   "crew": [
+    {
+     "job": "Writer",
+     "department": "Writing",
+     "credit_id": "607e4bde9f37b00057ab168e",
+     "adult": false,
+     "gender": 2,
+     "id": 1335525,
+     "known_for_department": "Writing",
+     "name": "Hideki Shirane",
+     "original_name": "白根秀樹",
+     "popularity": 0.3927,
+     "profile_path": null
+    },
+    {
+     "job": "Director",
+     "department": "Directing",
+     "credit_id": "607e4d3b1b1f3c0029495de9",
+     "adult": false,
+     "gender": 2,
+     "id": 2381347,
+     "known_for_department": "Directing",
+     "name": "Takashi Ando",
+     "original_name": "安藤貴史",
+     "popularity": 1.0339,
+     "profile_path": null
+    }
+   ],
+   "guest_stars": [
+    {
+     "character": "Kawagoe (voice)",
+     "credit_id": "6182a8abe54d5d0064c07e6c",
+     "order": 512,
+     "adult": false,
+     "gender": 2,
+     "id": 1254837,
+     "known_for_department": "Acting",
+     "name": "Go Inoue",
+     "original_name": "井上剛",
+     "popularity": 2.0364,
+     "profile_path": "/pfflyhOaWISQwwlNBfb4oG6Fk95.jpg"
+    },
+    {
+     "character": "Mikimoto (voice)",
+     "credit_id": "6182aa8af6596f00615ddb00",
+     "order": 513,
+     "adult": false,
+     "gender": 2,
+     "id": 1845268,
+     "known_for_department": "Acting",
+     "name": "Kentaro Tone",
+     "original_name": "利根健太朗",
+     "popularity": 2.5598,
+     "profile_path": "/9IZ9SpSV0P4bJBN8ALll7IYMLG2.jpg"
+    },
+    {
+     "character": "Nakatsugawa (voice)",
+     "credit_id": "6182a9174a4bfc0065897e78",
+     "order": 516,
+     "adult": false,
+     "gender": 2,
+     "id": 1860274,
+     "known_for_department": "Acting",
+     "name": "Gorgeous",
+     "original_name": "ゴー☆ジャス",
+     "popularity": 0.245,
+     "profile_path": "/zyZ2PhCKBsnzZKXiQAOcFFrJIpF.jpg"
+    },
+    {
+     "character": "Shiizaki (voice)",
+     "credit_id": "6182a8dfcb6db5008d50270c",
+     "order": 519,
+     "adult": false,
+     "gender": 1,
+     "id": 1252386,
+     "known_for_department": "Acting",
+     "name": "Satomi Akesaka",
+     "original_name": "明坂聡美",
+     "popularity": 2.1381,
+     "profile_path": "/lzNjOMm9jomHb7XlVsjJy53a4CC.jpg"
+    }
+   ]
+  }
+ ],
+ "name": "Date A Live",
+ "networks": [
+  {
+   "id": 614,
+   "logo_path": "/hSdroyVthq3CynxTIIY7lnS8w1.png",
+   "name": "TOKYO MX",
+   "origin_country": "JP"
+  }
+ ],
+ "overview": "Thirty years ago a strange phenomenon called a \"spacequake\" devastated the center of Eurasia, claiming the lives of at least 150 million people. Since then, smaller spacequakes plague the world on an irregular basis. Shido Itsuka, a seemingly ordinary high schooler comes across a mysterious girl at the ground zero of a spacequake and learns from his sister Kotori she is one of the \"Spirits\" who are the real cause of the spacequakes that occur when they manifest themselves in the world. He also learns that Kotori is the commander of the airship Fraxinus, crewed by the organization Ratatoskr, and is recruited to make use of his mysterious ability to seal the Spirits' powers thus stopping them from being a threat to mankind. However, there is a catch: to seal a Spirit's power, he must make her fall in love with him and kiss him.",
+ "poster_path": "/jEsSkCo10RG5p5tcWu7GYICTkTq.jpg",
+ "season_number": 1,
+ "vote_average": 8.1,
+ "credits": {
+  "cast": [
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 1210634,
+    "known_for_department": "Acting",
+    "name": "Nobunaga Shimazaki",
+    "original_name": "島﨑信長",
+    "popularity": 4.6425,
+    "profile_path": "/qke5rZusHsjSlvB0NKlJ5dQF5D.jpg",
+    "character": "Shido Itsuka (voice)",
+    "credit_id": "58e1a6c6c3a36872ee00696b",
+    "order": 0
+   },
+   {
+    "adult": false,
+    "gender": 1,
+    "id": 90135,
+    "known_for_department": "Acting",
+    "name": "Marina Inoue",
+    "original_name": "井上麻里奈",
+    "popularity": 3.8378,
+    "profile_path": "/f7PuEx1h2g4FLgMzk9wCrWuS9Eu.jpg",
+    "character": "Tohka Yatogami (voice)",
+    "credit_id": "58e1a6f2c3a36872de0069c6",
+    "order": 1
+   },
+   {
+    "adult": false,
+    "gender": 1,
+    "id": 1316009,
+    "known_for_department": "Acting",
+    "name": "Misuzu Togashi",
+    "original_name": "富樫美鈴",
+    "popularity": 2.8301,
+    "profile_path": "/7p3PwKmvSyLb2zM9DfWPJeMpI2O.jpg",
+    "character": "Origami Tobiichi (voice)",
+    "credit_id": "58e1a78292514127f00069ae",
+    "order": 2
+   }
+  ],
+  "crew": [
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 1691554,
+    "known_for_department": "Sound",
+    "name": "Go Sakabe",
+    "original_name": "坂部剛",
+    "popularity": 0.8375,
+    "profile_path": "/KhQLJlvX4BufgF8mWKvJiXFn7w.jpg",
+    "credit_id": "62506f83a055ef009dd38b91",
+    "department": "Sound",
+    "job": "Original Music Composer"
+   },
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 2759731,
+    "known_for_department": "Production",
+    "name": "Satoshi Motonaga",
+    "original_name": "元長聡",
+    "popularity": 0.2738,
+    "profile_path": null,
+    "credit_id": "67bce24c23fe117ee6a4868f",
+    "department": "Production",
+    "job": "Producer"
+   },
+   {
+    "adult": false,
+    "gender": 1,
+    "id": 1522612,
+    "known_for_department": "Production",
+    "name": "Chiaki Kurakane",
+    "original_name": "倉兼千晶",
+    "popularity": 0.1789,
+    "profile_path": null,
+    "credit_id": "67bce2729c230b52e599a898",
+    "department": "Production",
+    "job": "Producer"
+   }
+  ]
+ },
+ "images": {
+  "posters": [
+   {
+    "aspect_ratio": 0.667,
+    "height": 3000,
+    "iso_3166_1": "JP",
+    "iso_639_1": "ja",
+    "file_path": "/vzaf5B2S00Ww3CwUck9IryUuFqP.jpg",
+    "vote_average": 5.238,
+    "vote_count": 0,
+    "width": 2000
+   },
+   {
+    "aspect_ratio": 0.68,
+    "height": 1000,
+    "iso_3166_1": "JP",
+    "iso_639_1": "ja",
+    "file_path": "/hBqhCFvzYUPMdVRYygl1PlnZ7gY.jpg",
+    "vote_average": 0,
+    "vote_count": 0,
+    "width": 680
+   },
+   {
+    "aspect_ratio": 0.68,
+    "height": 1000,
+    "iso_3166_1": "US",
+    "iso_639_1": "en",
+    "file_path": "/jEsSkCo10RG5p5tcWu7GYICTkTq.jpg",
+    "vote_average": 0,
+    "vote_count": 0,
+    "width": 680
+   }
+  ]
+ }
+}

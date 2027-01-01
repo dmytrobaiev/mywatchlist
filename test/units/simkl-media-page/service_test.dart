@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/services/api/SimKl/scrapper/simkl_browser_page.dart';
 import 'package:mywatchlist/services/api/SimKl/scrapper/simkl_web_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
 
@@ -106,5 +107,48 @@ void main() {
     );
     await web.page('https://simkl.com/anime/1');
     expect(sent['User-Agent'], contains('Mozilla/5.0 (X11; Linux x86_64)'));
+  });
+
+  test('a Cloudflare challenge switches the web client to the browser for the session', () async {
+    var plain = 0;
+    final browsed = <String>[];
+    final web = SimklWebClient(
+      get: (uri, h) async {
+        plain++;
+        return http.Response('<title>Just a moment...</title>', 403);
+      },
+      browser: (uri, timeout) async {
+        browsed.add(uri.path);
+        return SimklBrowserAnswer(200, '<html>${uri.path}</html>');
+      },
+      sleep: (_) async {},
+    );
+    expect(await web.page('https://simkl.com/tv/1'), '<html>/tv/1</html>');
+    expect(await web.page('https://simkl.com/tv/1/comments'), '<html>/tv/1/comments</html>');
+    expect(plain, 1);
+    expect(browsed, ['/tv/1', '/tv/1/comments']);
+  });
+
+  test('a page the browser cannot read still throws SimklPageUnavailable', () async {
+    final web = SimklWebClient(
+      get: (uri, h) async => http.Response('', 403),
+      browser: (uri, timeout) async => const SimklBrowserAnswer(404, ''),
+      sleep: (_) async {},
+    );
+    expect(() => web.page('https://simkl.com/tv/1'), throwsA(isA<SimklPageUnavailable>()));
+  });
+
+  test('a 404 does not start the browser', () async {
+    var browsed = false;
+    final web = SimklWebClient(
+      get: (uri, h) async => http.Response('', 404),
+      browser: (uri, timeout) async {
+        browsed = true;
+        return const SimklBrowserAnswer(200, '');
+      },
+      sleep: (_) async {},
+    );
+    await expectLater(web.page('https://simkl.com/tv/1'), throwsA(isA<SimklPageUnavailable>()));
+    expect(browsed, isFalse);
   });
 }

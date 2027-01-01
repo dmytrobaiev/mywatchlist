@@ -42,7 +42,7 @@ import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_profile_view.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_profile_view.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
-import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
+import 'package:mywatchlist/pages/Simkl/simkl_calendar_screen.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_media_widgets.dart' show openSimklTitle;
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/notifications/simkl_release_planner.dart' show parseSimklTitlePayload;
@@ -132,12 +132,12 @@ abstract final class AppRoutes {
       push<void>(context, BookmarksScreen(tracker: _activeTracker(context)));
 
   /// Opens the weekly airing calendar (`lib/screens/calendar/calendar_screen.dart`); a Simkl
-  /// account gets Simkl's own calendar (`SimklCalendarPage`).
+  /// account gets Simkl's own calendar (`SimklCalendarScreen`, with its kind switch).
   static Future<void> openCalendar(BuildContext context, {int? initialWeekday}) =>
       push<void>(
           context,
           switch (_activeTracker(context)) {
-            AccountType.simkl => const SimklCalendarPage(),
+            AccountType.simkl => const SimklCalendarScreen(),
             AccountType.anilist => const AnilistCalendarPage(),
             AccountType.kitsu => const KitsuCalendarPage(),
             _ => CalendarScreen(initialWeekday: initialWeekday),

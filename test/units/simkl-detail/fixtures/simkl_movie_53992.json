@@ -1,0 +1,425 @@
+{
+ "title": "The Matrix",
+ "year": 1999,
+ "type": "movie",
+ "ids": {
+  "simkl": 53992,
+  "slug": "the-matrix",
+  "tmdb": "603",
+  "imdb": "tt0133093",
+  "tvdb": "169",
+  "tvdbslug": "the-matrix",
+  "traktslug": "the-matrix-1999",
+  "letterboxd": "the-matrix"
+ },
+ "rank": 33,
+ "droprate": "0.1%",
+ "poster": "80/8008234e702d8ed33",
+ "fanart": "16/16389031d445bdd5c4",
+ "logo": "21/211160116990cbb64b",
+ "released": "1999-03-31",
+ "runtime": 136,
+ "director": "Lana Wachowski",
+ "certification": "R",
+ "budget": 63000000,
+ "revenue": 463517383,
+ "overview": "The Matrix tells the story of a computer hacker who joins a group of underground insurgents fighting the vast and powerful computers who now rule the earth.",
+ "genres": [
+  "Action",
+  "Science Fiction"
+ ],
+ "country": "US",
+ "language": "EN",
+ "original_language": "en",
+ "alt_titles": [
+  {
+   "name": "Матрица",
+   "lang": 22,
+   "type": "official"
+  },
+  {
+   "name": "The Matrix",
+   "lang": 22,
+   "type": "official"
+  },
+  {
+   "name": "매트릭스",
+   "lang": 32,
+   "type": "official"
+  },
+  {
+   "name": "Matrix",
+   "lang": 14,
+   "type": "official"
+  },
+  {
+   "name": "Matrix",
+   "lang": 16,
+   "type": "official"
+  },
+  {
+   "name": "La matrice",
+   "lang": 17,
+   "type": "official"
+  }
+ ],
+ "ratings": {
+  "simkl": {
+   "rating": 8.6,
+   "votes": 13693
+  },
+  "imdb": {
+   "rating": 8.7,
+   "votes": 2304222
+  }
+ },
+ "trailers": [
+  {
+   "name": "Official 4K Trailer",
+   "youtube": "nUEQNVV3Gfs",
+   "size": 2160,
+   "type": "trailer"
+  },
+  {
+   "name": "Official 25th Anniversary Trailer #3",
+   "youtube": "FVI84Dfx2-I",
+   "size": 2160,
+   "type": "trailer"
+  },
+  {
+   "name": "20th Anniversary UK Trailer",
+   "youtube": "L0fw0WzFaBM",
+   "size": 1080,
+   "type": "trailer"
+  },
+  {
+   "name": "25th Anniversary Official Trailer",
+   "youtube": "d0XTFAMmhrE",
+   "size": 1080,
+   "type": "trailer"
+  },
+  {
+   "name": "25th Anniversary Spot",
+   "youtube": "H5Xwfk1Tugw",
+   "size": 2160,
+   "type": "teaser"
+  },
+  {
+   "name": "Full Movie Preview",
+   "youtube": "RZ-MXBjvA38",
+   "size": 1080,
+   "type": "clip"
+  },
+  {
+   "name": "Ten Minute Preview",
+   "youtube": "5N2vSvlMp_0",
+   "size": 1080,
+   "type": "clip"
+  },
+  {
+   "name": "Clip",
+   "youtube": "3rgBRG31Qa0",
+   "size": 1080,
+   "type": "clip"
+  },
+  {
+   "name": "Neo Starts to Wake Up",
+   "youtube": "vqG6-Z2bGX4",
+   "size": 1080,
+   "type": "clip"
+  },
+  {
+   "name": "System Failure",
+   "youtube": "Ctrq8eioC_U",
+   "size": 1080,
+   "type": "clip"
+  },
+  {
+   "name": "The Red Pill or The Blue Pill",
+   "youtube": "ky7ksownEEE",
+   "size": 1080,
+   "type": "clip"
+  },
+  {
+   "name": "I Know Kung Fu",
+   "youtube": "ozS_6vqnJ8w",
+   "size": 1080,
+   "type": "clip"
+  },
+  {
+   "name": "The Subway Showdown",
+   "youtube": "VdwDTmcCgDQ",
+   "size": 1080,
+   "type": "clip"
+  },
+  {
+   "name": "The Lobby Shoot Out",
+   "youtube": "HNLiTxPMX9U",
+   "size": 1080,
+   "type": "clip"
+  },
+  {
+   "name": "Rescuing Morpheus Clip",
+   "youtube": "dHqixkhaMpc",
+   "size": 1080,
+   "type": "clip"
+  },
+  {
+   "name": "My Name is Neo Clip",
+   "youtube": "LUC0V6f1Is4",
+   "size": 1080,
+   "type": "clip"
+  },
+  {
+   "name": "'Down the Rabbit Hole' Clip",
+   "youtube": "BqlrNLCFaa0",
+   "size": 1080,
+   "type": "clip"
+  },
+  {
+   "name": "'Welcome To The Desert Of The Real' Clip",
+   "youtube": "buz7P6oKvDY",
+   "size": 1080,
+   "type": "clip"
+  },
+  {
+   "name": "Cáel Keegan on THE MATRIX",
+   "youtube": "ogNgzDg54uw",
+   "size": 1080,
+   "type": "featurette"
+  },
+  {
+   "name": "Cinematographer Bill Pope on Making The Matrix",
+   "youtube": "rYC5gD-Yn8k",
+   "size": 1080,
+   "type": "featurette"
+  },
+  {
+   "name": "How ‘The Matrix’ Almost Didn’t Get Made!",
+   "youtube": "-_Rup7zDPGc",
+   "size": 1080,
+   "type": "featurette"
+  },
+  {
+   "name": "Why The Wachowskis Invented \"Bullet Time” for 'The Matrix'",
+   "youtube": "CF5bBZ2t130",
+   "size": 1080,
+   "type": "featurette"
+  },
+  {
+   "name": "How KEANU REEVES prepared for THE MATRIX",
+   "youtube": "w-efbYj1YHA",
+   "size": 1080,
+   "type": "featurette"
+  },
+  {
+   "name": "Lorraine Toussaint Introduces The Matrix | AFI Movie Club",
+   "youtube": "h0kr01-yswU",
+   "size": 720,
+   "type": "featurette"
+  },
+  {
+   "name": "Keanu Reeves on Reading the Script for THE MATRIX",
+   "youtube": "RMxEDx7tiBY",
+   "size": 720,
+   "type": "featurette"
+  },
+  {
+   "name": "\"The Matrix\" winning Oscars® for Sound Effects Editing and Visual Effects",
+   "youtube": "HZkeX6TIQWA",
+   "size": 480,
+   "type": "featurette"
+  },
+  {
+   "name": "The Matrix Wins Best Sound: 2000 Oscars",
+   "youtube": "J4CL9v_IMew",
+   "size": 480,
+   "type": "featurette"
+  },
+  {
+   "name": "The Matrix Wins Film Editing: 2000 Oscars",
+   "youtube": "JfJrEXwsCBQ",
+   "size": 480,
+   "type": "featurette"
+  },
+  {
+   "name": "You’ll Never Believe How This 'Matrix' Shot Was Done!",
+   "youtube": "fadsla_mVxk",
+   "size": 1080,
+   "type": "behind_the_scenes"
+  }
+ ],
+ "release_dates": [
+  {
+   "iso_3166_1": "AE",
+   "results": [
+    {
+     "type": 4,
+     "release_date": "2016-01-07"
+    }
+   ]
+  },
+  {
+   "iso_3166_1": "AR",
+   "results": [
+    {
+     "type": 3,
+     "release_date": "1999-06-10"
+    }
+   ]
+  }
+ ],
+ "detail_ref": "ayoq9Q",
+ "users_stats": {
+  "plan_to_watch": 4567,
+  "completed": 47931,
+  "dropped": 49,
+  "total": 52547
+ },
+ "users_recommendations": [
+  {
+   "title": "Inception",
+   "year": 2010,
+   "poster": "13/134621776735ba40e1",
+   "fanart": "12/12560139622dc9c7e6",
+   "logo": "21/2115465951840e4fe9",
+   "type": "movie",
+   "ids": {
+    "simkl": 472214,
+    "slug": "inception",
+    "imdb": "tt1375666",
+    "tmdb": "27205",
+    "tvdb": "113",
+    "tvdbslug": "inception",
+    "traktslug": "inception-2010",
+    "letterboxd": "inception"
+   }
+  },
+  {
+   "title": "Interstellar",
+   "year": 2014,
+   "poster": "20/2052598c2716ef054",
+   "fanart": "15/15255183c8d12b92a6",
+   "logo": "21/2115272748103f0c5c",
+   "type": "movie",
+   "ids": {
+    "simkl": 250822,
+    "slug": "interstellar",
+    "imdb": "tt0816692",
+    "tmdb": "157336",
+    "tvdb": "131079",
+    "tvdbslug": "interstellar",
+    "traktslug": "interstellar-2014",
+    "letterboxd": "interstellar"
+   }
+  },
+  {
+   "title": "The Empire Strikes Back",
+   "year": 1980,
+   "poster": "13/13908887d89f819d2b",
+   "fanart": "15/15952487179df32e85",
+   "logo": "21/211172517a3a3031f8",
+   "type": "movie",
+   "ids": {
+    "simkl": 55516,
+    "slug": "the-empire-strikes-back",
+    "imdb": "tt0080684",
+    "tmdb": "1891",
+    "tvdb": "466",
+    "tvdbslug": "the-empire-strikes-back",
+    "traktslug": "the-empire-strikes-back-1980",
+    "letterboxd": "the-empire-strikes-back"
+   }
+  },
+  {
+   "title": "The Matrix Reloaded",
+   "year": 2003,
+   "poster": "57/573166656066396ee",
+   "fanart": "94/9410496d06aaa688f",
+   "logo": "21/211160139f75f1d590",
+   "type": "movie",
+   "ids": {
+    "simkl": 53994,
+    "slug": "the-matrix-reloaded",
+    "imdb": "tt0234215",
+    "tmdb": "604",
+    "tvdb": "553",
+    "tvdbslug": "the-matrix-reloaded",
+    "traktslug": "the-matrix-reloaded-2003",
+    "letterboxd": "the-matrix-reloaded"
+   }
+  }
+ ],
+ "similar": [
+  {
+   "title": "The Matrix Reloaded",
+   "year": 2003,
+   "poster": "57/573166656066396ee",
+   "fanart": "94/9410496d06aaa688f",
+   "logo": "21/211160139f75f1d590",
+   "type": "movie",
+   "ids": {
+    "simkl": 53994,
+    "slug": "the-matrix-reloaded",
+    "imdb": "tt0234215",
+    "tmdb": "604",
+    "tvdb": "553",
+    "tvdbslug": "the-matrix-reloaded",
+    "traktslug": "the-matrix-reloaded-2003",
+    "letterboxd": "the-matrix-reloaded"
+   }
+  },
+  {
+   "title": "The Matrix Revolutions",
+   "year": 2003,
+   "poster": "10/1026015070e9396f7f",
+   "fanart": "10/102684826df9393e35",
+   "logo": "21/21116015798691870b",
+   "type": "movie",
+   "ids": {
+    "simkl": 53996,
+    "slug": "the-matrix-revolutions",
+    "imdb": "tt0242653",
+    "tmdb": "605",
+    "tvdb": "687",
+    "tvdbslug": "the-matrix-revolutions",
+    "traktslug": "the-matrix-revolutions-2003",
+    "letterboxd": "the-matrix-revolutions"
+   }
+  },
+  {
+   "title": "The Animatrix",
+   "year": 2003,
+   "poster": "11/11740062ae7a209486",
+   "fanart": "15/15685437e412b76263",
+   "logo": "21/21266695f51b74d616",
+   "type": "movie",
+   "ids": {
+    "simkl": 517702,
+    "slug": "the-animatrix",
+    "imdb": "tt0328832",
+    "tmdb": "55931",
+    "traktslug": "the-animatrix-2003",
+    "letterboxd": "the-animatrix"
+   }
+  },
+  {
+   "title": "The Matrix Resurrections",
+   "year": 2021,
+   "poster": "11/119857599c6ec72b1f",
+   "fanart": "12/12096971c8ba1c6ec8",
+   "logo": "21/211522153571464b21",
+   "type": "movie",
+   "ids": {
+    "simkl": 1154086,
+    "slug": "the-matrix-resurrections",
+    "imdb": "tt10838180",
+    "tmdb": "624860",
+    "tvdb": "131590",
+    "tvdbslug": "the-matrix-4",
+    "traktslug": "the-matrix-resurrections-2021",
+    "letterboxd": "the-matrix-resurrections"
+   }
+  }
+ ]
+}

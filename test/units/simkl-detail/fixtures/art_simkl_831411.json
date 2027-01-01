@@ -1,0 +1,100 @@
+{
+ "ids": {
+  "mal": 38000,
+  "anilist": 101922,
+  "kitsu": 41370,
+  "simkl": 831411,
+  "tvdb": 348545,
+  "tmdb": 85937,
+  "tmdbType": "tv",
+  "imdb": "tt9335498",
+  "season": 1,
+  "episodeOffset": 0
+ },
+ "logo": "https://image.tmdb.org/t/p/w500/ecghlDeabR3X3Vv8tXIOeXHQvQe.png",
+ "logos": [
+  {
+   "url": "https://image.tmdb.org/t/p/w500/ecghlDeabR3X3Vv8tXIOeXHQvQe.png",
+   "language": "en",
+   "source": "tmdb"
+  },
+  {
+   "url": "https://image.tmdb.org/t/p/w500/v5BvSzsYnFjoSesXHL3nR4er6kD.png",
+   "language": "en",
+   "source": "tmdb"
+  },
+  {
+   "url": "https://image.tmdb.org/t/p/w500/mrhydE7gus0t83Or2ouRIYjIveY.png",
+   "language": "en",
+   "source": "tmdb"
+  }
+ ],
+ "clearart": "https://artworks.thetvdb.com/banners/v4/series/348545/clearart/611c7fb289472.png",
+ "cleararts": [
+  {
+   "url": "https://artworks.thetvdb.com/banners/v4/series/348545/clearart/611c7fb289472.png",
+   "language": "eng",
+   "source": "thetvdb"
+  },
+  {
+   "url": "https://artworks.thetvdb.com/banners/v4/series/348545/clearart/611c7fb569d5b.png",
+   "language": "eng",
+   "source": "thetvdb"
+  }
+ ],
+ "background": "https://image.tmdb.org/t/p/w1280/nTvM4mhqNlHIvUkI1gVnW6XP7GG.jpg",
+ "backgroundSource": "tmdb",
+ "backgrounds": [
+  {
+   "url": "https://image.tmdb.org/t/p/w1280/nTvM4mhqNlHIvUkI1gVnW6XP7GG.jpg",
+   "language": null,
+   "source": "tmdb"
+  },
+  {
+   "url": "https://image.tmdb.org/t/p/w1280/3GQKYh6Trm8pxd2AypovoYQf4Ay.jpg",
+   "language": null,
+   "source": "tmdb"
+  },
+  {
+   "url": "https://image.tmdb.org/t/p/w1280/iBAtBLqCMON3NPIjyQ1wdMbpTAk.jpg",
+   "language": null,
+   "source": "tmdb"
+  },
+  {
+   "url": "https://image.tmdb.org/t/p/w1280/oSenodA8I9coXCvuZWQb9QTUCy5.jpg",
+   "language": null,
+   "source": "tmdb"
+  },
+  {
+   "url": "https://image.tmdb.org/t/p/w1280/zGXkvNSnvlHsbTxRfHZXAL1HPMp.jpg",
+   "language": null,
+   "source": "tmdb"
+  },
+  {
+   "url": "https://image.tmdb.org/t/p/w1280/xvNrTu0J4yUah1prvL7yH8falJw.jpg",
+   "language": null,
+   "source": "tmdb"
+  },
+  {
+   "url": "https://image.tmdb.org/t/p/w1280/adAURIlyNNqqXgC5P1KWliHCZpS.jpg",
+   "language": null,
+   "source": "tmdb"
+  },
+  {
+   "url": "https://image.tmdb.org/t/p/w1280/7e9maFsRJanwrR7YFgn6rEmudiX.jpg",
+   "language": null,
+   "source": "tmdb"
+  },
+  {
+   "url": "https://image.tmdb.org/t/p/w1280/5iilESGDr44JUO5as6KzejxkvJd.jpg",
+   "language": null,
+   "source": "tmdb"
+  },
+  {
+   "url": "https://image.tmdb.org/t/p/w1280/b9PEZeiSu1Ux2oweuoaeHmpaFIC.jpg",
+   "language": null,
+   "source": "tmdb"
+  }
+ ],
+ "poster": "https://image.tmdb.org/t/p/w500/xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg"
+}

@@ -9,7 +9,6 @@ import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_format.dart';
-import 'package:mywatchlist/widgets/Simkl/media/simkl_media_header.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_progress.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_profile_view.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_user_list_adapter.dart';
@@ -65,10 +64,6 @@ void main() {
       const plain = SimklTitle(simklId: 2, title: 'Plain', status: 'ended');
       expect(simklNextUp(title: plain, episodes: const [], entry: done, now: now), isNull);
     });
-  });
-
-  test('the meta line mirrors the site header', () {
-    expect(SimklTitleBlock.metaLine(kimetsu), '2019 – 2024 · Fuji TV · 22h 55m · 55 eps · TV · TV-MA');
   });
 
   group('calendar', () {
