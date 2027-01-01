@@ -137,13 +137,14 @@ class _HomeAsyncState<T extends Object> extends State<HomeAsync<T>> {
   }
 
   Future<void> _start({required bool force}) async {
+    // Any load still running is for an older key or request: its answer must not land here.
+    final token = ++_token;
     final cached = force ? null : HomeSectionCache.fresh<T>(widget.cacheKey, widget.maxAge);
     if (cached != null) {
       _data = cached;
       _failed = false;
       return;
     }
-    final token = ++_token;
     final key = widget.cacheKey; // the widget may point to another key when the answer comes
     if (_failed) setState(() => _failed = false);
     try {

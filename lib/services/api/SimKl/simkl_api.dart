@@ -14,9 +14,9 @@ class SimklApi {
         _signedIn = signedIn ?? _hasSession;
 
   /// Client whose client id follows the session's AUTH version (a token only works with the
-  /// client id it was issued for). Shared by the auth flow and the sync clients.
-  static final SimklClient sessionClient =
-      SimklClient(clientId: () => UserSimklV2.instance.apiClientId);
+  /// client id it was issued for). Shared by the auth flow and the sync clients: it is
+  /// [SimklClient.instance], so a 429 pauses every Simkl call of the app, not half of them.
+  static SimklClient get sessionClient => SimklClient.instance;
 
   final SimklClient _client;
   final bool Function() _signedIn;

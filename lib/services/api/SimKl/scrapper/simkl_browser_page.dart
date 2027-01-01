@@ -19,7 +19,12 @@ class SimklBrowserAnswer {
 /// parsers get the server's raw markup (not the DOM after simkl.com's own scripts ran).
 /// The WebView never leaves simkl.com and nothing is written.
 class SimklBrowserPage {
-  SimklBrowserPage({required this.userAgent, this.challengeTimeout = const Duration(seconds: 30)});
+  SimklBrowserPage({
+    required this.userAgent,
+    this.challengeTimeout = const Duration(seconds: 30),
+    this.blockedFor = const Duration(minutes: 10),
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
 
   static const String host = 'simkl.com';
   static const String _channel = 'MwlSimklFetch';
@@ -28,12 +33,18 @@ class SimklBrowserPage {
   final String userAgent;
   final Duration challengeTimeout;
 
+  /// After a challenge that did not pass, how long pages are refused at once (an interactive
+  /// challenge never passes in a hidden WebView: no 30 s of Cloudflare script per page).
+  final Duration blockedFor;
+  final DateTime Function() _now;
+
   WebViewController? _controller;
   Future<void>? _ready;
 
   /// The origin is cleared: same-origin fetches pass Cloudflare.
   bool _cleared = false;
   Future<void>? _clearing;
+  DateTime? _blockedUntil;
 
   int _nextId = 0;
   final Map<int, Completer<SimklBrowserAnswer>> _waiting = {};
@@ -58,42 +69,86 @@ class SimklBrowserPage {
     ));
   }
 
+  /// A failed start is not kept: the next page tries again.
+  Future<void> _ensureReady() => _ready ??= _init().catchError((Object e, StackTrace st) {
+        _ready = null;
+        _controller = null;
+        Error.throwWithStackTrace(e, st);
+      });
+
+  /// Reads one answer of the page script, `id \n status \n body`: no JSON to decode on the UI
+  /// isolate for a page of several hundred KB.
+  @visibleForTesting
+  static ({int id, SimklBrowserAnswer answer})? decodeMessage(String message) {
+    final a = message.indexOf('\n');
+    if (a < 0) return null;
+    final b = message.indexOf('\n', a + 1);
+    if (b < 0) return null;
+    final id = int.tryParse(message.substring(0, a));
+    if (id == null) return null;
+    final status = int.tryParse(message.substring(a + 1, b)) ?? 0;
+    return (id: id, answer: SimklBrowserAnswer(status, message.substring(b + 1)));
+  }
+
   void _answer(String message) {
-    try {
-      final data = jsonDecode(message) as Map<String, dynamic>;
-      final waiting = _waiting.remove(data['id'] as int);
-      if (waiting == null || waiting.isCompleted) return;
-      final status = data['status'] as int? ?? 0;
-      waiting.complete(SimklBrowserAnswer(status, data['body'] as String? ?? ''));
-    } catch (e) {
-      debugPrint('Simkl browser answer not read: $e');
+    final read = decodeMessage(message);
+    if (read == null) {
+      debugPrint('Simkl browser answer not read');
+      return;
     }
+    final waiting = _waiting.remove(read.id);
+    if (waiting == null || waiting.isCompleted) return;
+    waiting.complete(read.answer);
+  }
+
+  /// Whether the document shown is a simkl.com page past Cloudflare's challenge: a real title
+  /// (it is empty while Cloudflare redirects) on simkl.com (not the WebView's offline page).
+  @visibleForTesting
+  static bool isPastChallenge(String? title, String? hostname) {
+    if (title == null || title.trim().isEmpty || title.contains(_challengeTitle)) return false;
+    final h = hostname ?? '';
+    return h == host || h.endsWith('.$host');
   }
 
   /// Opens [url] in the WebView and waits until Cloudflare's challenge page is gone.
   Future<void> _clear(Uri url) async {
     final c = _controller!;
+    // Loading a page ends the fetches of the current one: they are told at once, not in 20 s.
+    _failWaiting();
     _loaded = Completer<void>();
-    await c.loadRequest(url);
-    final deadline = DateTime.now().add(challengeTimeout);
-    await _loaded!.future.timeout(challengeTimeout, onTimeout: () {});
-    while (DateTime.now().isBefore(deadline)) {
-      final title = await _title(c);
-      if (title != null && !title.contains(_challengeTitle)) {
-        _cleared = true;
-        return;
+    try {
+      await c.loadRequest(url);
+      final deadline = _now().add(challengeTimeout);
+      await _loaded!.future.timeout(challengeTimeout, onTimeout: () {});
+      while (_now().isBefore(deadline)) {
+        if (isPastChallenge(await _js(c, 'document.title'), await _js(c, 'location.hostname'))) {
+          _cleared = true;
+          _blockedUntil = null;
+          return;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 500));
       }
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+      throw TimeoutException('simkl.com challenge not passed', challengeTimeout);
+    } catch (_) {
+      _blockedUntil = _now().add(blockedFor);
+      rethrow;
     }
-    throw TimeoutException('simkl.com challenge not passed', challengeTimeout);
   }
 
-  Future<String?> _title(WebViewController c) async {
+  void _failWaiting() {
+    final waiting = _waiting.values.toList();
+    _waiting.clear();
+    for (final w in waiting) {
+      if (!w.isCompleted) w.completeError(const _PageReloaded());
+    }
+  }
+
+  Future<String?> _js(WebViewController c, String expression) async {
     try {
-      final raw = await c.runJavaScriptReturningResult('document.title');
-      var title = raw.toString();
-      if (title.startsWith('"')) title = jsonDecode(title) as String;
-      return title;
+      final raw = await c.runJavaScriptReturningResult(expression);
+      var value = raw.toString();
+      if (value.startsWith('"')) value = jsonDecode(value) as String;
+      return value;
     } catch (_) {
       return null;
     }
@@ -111,8 +166,8 @@ class SimklBrowserPage {
     final target = jsonEncode(url.toString());
     await _controller!.runJavaScript('''
 fetch($target, {credentials: 'include', headers: {'Accept': 'text/html,application/xhtml+xml'}})
-  .then(r => r.text().then(t => $_channel.postMessage(JSON.stringify({id: $id, status: r.status, body: t}))))
-  .catch(e => $_channel.postMessage(JSON.stringify({id: $id, status: 0, body: String(e)})));
+  .then(r => r.text().then(t => $_channel.postMessage('$id\\n' + r.status + '\\n' + t)))
+  .catch(e => $_channel.postMessage('$id\\n0\\n' + String(e)));
 ''');
     return waiting.future.timeout(timeout, onTimeout: () {
       _waiting.remove(id);
@@ -121,16 +176,36 @@ fetch($target, {credentials: 'include', headers: {'Accept': 'text/html,applicati
   }
 
   /// The raw HTML of [url] with its status; passes Cloudflare's challenge first when needed.
+  /// While a failed challenge is recent, answers 403 at once without touching the WebView.
   Future<SimklBrowserAnswer> get(Uri url, {Duration timeout = const Duration(seconds: 20)}) async {
-    await (_ready ??= _init());
-    await _ensureCleared(url);
-    var answer = await _fetch(url, timeout);
-    if (answer.statusCode == 403) {
-      // The clearance expired: solve the challenge again, once.
-      _cleared = false;
-      await _ensureCleared(url);
-      answer = await _fetch(url, timeout);
+    final blocked = _blockedUntil;
+    if (blocked != null && _now().isBefore(blocked)) return const SimklBrowserAnswer(403, '');
+    await _ensureReady();
+    var retried = false;
+    while (true) {
+      try {
+        await _ensureCleared(url);
+      } catch (_) {
+        return const SimklBrowserAnswer(403, ''); // the challenge did not pass
+      }
+      try {
+        final answer = await _fetch(url, timeout);
+        if (answer.statusCode != 403 || retried) return answer;
+        // The clearance expired: solve the challenge again, once.
+        _cleared = false;
+      } on _PageReloaded {
+        // Another page's challenge reloaded the WebView under this fetch: read it again, once.
+        if (retried) return const SimklBrowserAnswer(0, '');
+      }
+      retried = true;
     }
-    return answer;
   }
+}
+
+/// The WebView loaded a page while a fetch was running: that fetch will never answer.
+class _PageReloaded implements Exception {
+  const _PageReloaded();
+
+  @override
+  String toString() => 'simkl.com page reloaded';
 }

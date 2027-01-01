@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
@@ -248,9 +249,19 @@ void main() {
       );
     }
 
+    testWidgets("the menu has no banner options: the banner is Simkl's, MAL's stays on MAL", (tester) async {
+      final f = fakes();
+      await pump(tester, SimklProfileView(loader: f.loader));
+      await tester.tap(find.byType(AppBarMenu));
+      await tester.pumpAndSettle();
+      expect(find.text(S.current.Prof_Edit_Profile), findsOneWidget);
+      expect(find.text(S.current.Prof_Banner_Change), findsNothing);
+      expect(find.text(S.current.Prof_Banner_Remove), findsNothing);
+    });
+
     testWidgets('has MAL\'s four tabs: Stats, Lists, Top rated, History', (tester) async {
       final f = fakes();
-      await pump(tester, SimklProfileView(loader: f.loader, bannerPath: () async => null));
+      await pump(tester, SimklProfileView(loader: f.loader));
       expect(find.text('Stats'), findsOneWidget, reason: 'the selected tab shows its label');
       for (final icon in [
         Icons.stacked_bar_chart_rounded,
@@ -291,7 +302,7 @@ void main() {
 
     testWidgets('a free account is told custom lists come with PRO and VIP', (tester) async {
       final f = fakes(plan: 'free');
-      await pump(tester, SimklProfileView(loader: f.loader, bannerPath: () async => null));
+      await pump(tester, SimklProfileView(loader: f.loader));
       await tester.tap(find.byIcon(Icons.collections_bookmark_rounded));
       await tester.pumpAndSettle();
       expect(find.text('Custom lists come with Simkl PRO and VIP.'), findsOneWidget);
@@ -300,7 +311,7 @@ void main() {
     testWidgets('a custom list opens its titles, kept for the session', (tester) async {
       final f = fakes(custom: const [SimklCustomList(id: 31, name: 'Cozy', count: 1)]);
       final memo = SimklProfileMemo();
-      await pump(tester, SimklProfileView(loader: f.loader, memo: memo, listService: f.stats, bannerPath: () async => null));
+      await pump(tester, SimklProfileView(loader: f.loader, memo: memo, listService: f.stats));
       await tester.tap(find.byIcon(Icons.collections_bookmark_rounded));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cozy'));
@@ -317,14 +328,14 @@ void main() {
     testWidgets('coming back within 30 minutes asks nothing and opens the tab left last', (tester) async {
       final f = fakes();
       final memo = SimklProfileMemo();
-      await pump(tester, SimklProfileView(loader: f.loader, memo: memo, bannerPath: () async => null));
+      await pump(tester, SimklProfileView(loader: f.loader, memo: memo));
       final first = f.calls.count;
       expect(first, greaterThan(0));
       await tester.tap(find.byIcon(Icons.history_rounded));
       await tester.pumpAndSettle();
 
       await pump(tester, const SizedBox());
-      await pump(tester, SimklProfileView(loader: f.loader, memo: memo, bannerPath: () async => null));
+      await pump(tester, SimklProfileView(loader: f.loader, memo: memo));
       expect(f.calls.count, first, reason: 'the memo answers, no request');
       expect(find.text('History'), findsOneWidget, reason: 'the tab left last is open');
       expect(find.text('Title 1'), findsOneWidget);
@@ -333,7 +344,7 @@ void main() {
     testWidgets('pull to refresh asks Simkl again, forcing the lists', (tester) async {
       final f = fakes();
       final memo = SimklProfileMemo();
-      await pump(tester, SimklProfileView(loader: f.loader, memo: memo, bannerPath: () async => null));
+      await pump(tester, SimklProfileView(loader: f.loader, memo: memo));
       final first = f.calls.count;
       await tester.fling(find.text('Watch time'), const Offset(0, 600), 1500);
       await tester.pumpAndSettle();

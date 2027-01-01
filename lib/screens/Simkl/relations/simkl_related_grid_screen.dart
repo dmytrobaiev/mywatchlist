@@ -9,6 +9,7 @@ import 'package:mywatchlist/widgets/Simkl/edit/simkl_entry_actions.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart' show EntryGridCard;
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart' show EntryActions, EntryCardStyle;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart' show ListEditRemoved, ListEditUpdated;
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart' show dynamicGridCardHeightForWidth;
 
 /// One related title of the grid: its relation (the tab it goes in), its card, and what a tap
@@ -22,10 +23,14 @@ class SimklRelatedGridItem {
   final String label;
   final ListEntryView view;
   final VoidCallback onOpen;
-  final VoidCallback? onEdit;
+
+  /// The list editor. When it returns (or completes with) a `ListEditResult`, the card shows
+  /// the saved entry; any other result (void) leaves the card as it is.
+  final dynamic Function()? onEdit;
 
   /// The "+" of a title off the list (Simkl's "Add to list action"); [onEdit] when null.
-  final VoidCallback? onQuickAdd;
+  /// Its result is read like [onEdit]'s.
+  final dynamic Function()? onQuickAdd;
 
   const SimklRelatedGridItem({
     required this.relation,
@@ -40,11 +45,14 @@ class SimklRelatedGridItem {
 /// Every related title of a Simkl page as a grid (MAL's `RelatedGridScreen`): "All" then one
 /// tab per relation, the cards with the user's list status; the app bar opens the relation
 /// graph.
-class SimklRelatedGridScreen extends StatelessWidget {
+class SimklRelatedGridScreen extends StatefulWidget {
   final List<SimklRelatedGridItem> items;
   final VoidCallback? onOpenGraph;
 
   const SimklRelatedGridScreen({super.key, required this.items, this.onOpenGraph});
+
+  @override
+  State<SimklRelatedGridScreen> createState() => _SimklRelatedGridScreenState();
 
   /// The relations in the order they first appear, each title once per relation.
   static List<(String, List<SimklRelatedGridItem>)> groupsOf(List<SimklRelatedGridItem> items) {
@@ -60,10 +68,51 @@ class SimklRelatedGridScreen extends StatelessWidget {
     }
     return [for (final r in order) (r, byRelation[r]!)];
   }
+}
+
+class _SimklRelatedGridScreenState extends State<SimklRelatedGridScreen> {
+  /// The cards edited here, by `category:id`: the saved entry (null status when removed).
+  final Map<String, ListEntryView> _edited = {};
+
+  static String _keyOf(ListEntryView v) => '${v.category}:${v.id}';
+
+  /// [item] with the card it shows now, and its edits routed through [_run].
+  SimklRelatedGridItem _current(SimklRelatedGridItem item) {
+    final edited = _edited[_keyOf(item.view)];
+    final edit = item.onEdit;
+    final quickAdd = item.onQuickAdd;
+    return SimklRelatedGridItem(
+      relation: item.relation,
+      label: item.label,
+      view: edited ?? item.view,
+      onOpen: item.onOpen,
+      onEdit: edit == null ? null : () => _run(item.view, edit),
+      onQuickAdd: quickAdd == null ? null : () => _run(item.view, quickAdd),
+    );
+  }
+
+  Future<void> _run(ListEntryView original, dynamic Function() action) async {
+    Object? result = action();
+    if (result is Future) result = await result;
+    if (!mounted) return;
+    final base = _edited[_keyOf(original)] ?? original;
+    final ListEntryView next;
+    switch (result) {
+      case ListEditUpdated(entry: final saved):
+        next = saved;
+      case ListEditRemoved():
+        next = base.copyWith(clearStatus: true, score: 0, progress: 0);
+      default:
+        return;
+    }
+    setState(() => _edited[_keyOf(original)] = next);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final groups = groupsOf(items);
+    final items = [for (final item in widget.items) _current(item)];
+    final onOpenGraph = widget.onOpenGraph;
+    final groups = SimklRelatedGridScreen.groupsOf(items);
     final seen = <String>{};
     final all = [
       for (final item in items)

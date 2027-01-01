@@ -44,12 +44,12 @@ class _SimklHomePageState extends State<SimklHomePage> {
   void initState() {
     super.initState();
     _preferences.ensureLoaded();
-    // The profile's title language (once per run); the rows reload when it is not the default.
+    // The profile's title language (once per run). Only the CDN rows are titled in it: their
+    // keys carry the language, so a rebuild reads them again from the CDN cache, without a
+    // request, and the other rows keep their answers.
     if (simklSignedIn) {
       SimklTitlePreference.ensureLoaded().then((_) {
-        if (mounted && SimklTitlePreference.language != SimklTitleLanguage.english) {
-          setState(() => _refresh++);
-        }
+        if (mounted && SimklTitlePreference.language != SimklTitleLanguage.english) setState(() {});
       });
     }
   }
@@ -66,7 +66,16 @@ class _SimklHomePageState extends State<SimklHomePage> {
     SimklDiscoverService.instance.cdn.invalidate();
     SimklTmdbClient.instance.forgetLists();
     setState(() => _refresh++);
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    // The spinner stays until the user's lists are read again (the sections ask for them too:
+    // the requests are shared), at least 600 ms and at most 10 s.
+    final lists = <Future<Object?>>[];
+    if (simklSignedIn) {
+      SimklListService.forEach((s) => lists.add(s.entries().then<Object?>((v) => v, onError: (Object _) => null)));
+    }
+    await Future.wait<Object?>([
+      Future<void>.delayed(const Duration(milliseconds: 600)),
+      Future.any<Object?>([Future.wait(lists), Future<void>.delayed(const Duration(seconds: 10))]),
+    ]);
   }
 
   @override

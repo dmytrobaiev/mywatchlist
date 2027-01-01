@@ -11,14 +11,14 @@ import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
 /// The day an activity of [at] falls on, as the History tab heads it: "Today", "Yesterday",
 /// then the date.
-String simklHistoryDay(DateTime at, {DateTime? now}) {
+String simklHistoryDay(DateTime at, {DateTime? now, DateFormat? format}) {
   final local = at.toLocal();
   final today = (now ?? DateTime.now()).toLocal();
   final day = DateTime(local.year, local.month, local.day);
   final diff = DateTime(today.year, today.month, today.day).difference(day).inDays;
   if (diff == 0) return S.current.Prof_Today;
   if (diff == 1) return S.current.Prof_Yesterday;
-  return DateFormat.yMMMEd().format(day);
+  return (format ?? DateFormat.yMMMEd()).format(day);
 }
 
 /// The History tab (MAL's): the latest list activity of every catalogue, by day, with an
@@ -37,8 +37,37 @@ class SimklHistorySection extends StatefulWidget {
 class _SimklHistorySectionState extends State<SimklHistorySection> with AutomaticKeepAliveClientMixin {
   SimklKind? _kind;
 
+  /// The rows of the last build and what they were made from (a keep-alive or a theme rebuild
+  /// does not walk the history again).
+  List<Widget>? _rows;
+  (SimklProfileData, SimklKind?, String)? _rowsOf;
+
   @override
   bool get wantKeepAlive => true;
+
+  List<Widget> _buildRows(List<ListEntryView> all) {
+    final key = (widget.data, _kind, Intl.getCurrentLocale());
+    final kept = _rows;
+    if (kept != null && _rowsOf == key) return kept;
+    final format = DateFormat.yMMMEd();
+    final now = DateTime.now();
+    final shown = [for (final e in all) if (_kind == null || SimklKind.ofCategory(e.category) == _kind) e];
+    final days = [for (final e in shown) simklHistoryDay(e.updatedAt!, now: now, format: format)];
+    final rows = <Widget>[];
+    for (var i = 0; i < shown.length; i++) {
+      final d = days[i];
+      if (i == 0 || days[i - 1] != d) {
+        var count = 1;
+        while (i + count < shown.length && days[i + count] == d) {
+          count++;
+        }
+        rows.add(_DayHeader(title: d, count: count));
+      }
+      rows.add(_HistoryTile(entry: shown[i]));
+    }
+    _rowsOf = key;
+    return _rows = rows;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,18 +81,7 @@ class _SimklHistorySectionState extends State<SimklHistorySection> with Automati
       );
     }
     final kinds = {for (final e in all) SimklKind.ofCategory(e.category)};
-    final shown = [for (final e in all) if (_kind == null || SimklKind.ofCategory(e.category) == _kind) e];
-    final rows = <Widget>[];
-    String? day;
-    for (final (i, e) in shown.indexed) {
-      final d = simklHistoryDay(e.updatedAt!);
-      if (d != day) {
-        day = d;
-        final count = shown.skip(i).takeWhile((x) => simklHistoryDay(x.updatedAt!) == d).length;
-        rows.add(_DayHeader(title: d, count: count));
-      }
-      rows.add(_HistoryTile(entry: e));
-    }
+    final rows = _buildRows(all);
     return SimklProfileTabScroll(
       storageKey: widget.storageKey,
       slivers: [

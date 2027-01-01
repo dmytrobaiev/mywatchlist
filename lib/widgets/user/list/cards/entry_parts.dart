@@ -423,6 +423,7 @@ class EntryEpisodeBadges extends StatefulWidget {
 class _EntryEpisodeBadgesState extends State<EntryEpisodeBadges> {
   bool get _usesSchedule =>
       widget.listen &&
+      !widget.entry.ownSchedule &&
       widget.entry.isAnime &&
       widget.entry.malId != null &&
       widget.entry.releaseState == ReleaseState.releasing;
@@ -525,7 +526,9 @@ class AiringScheduleListener extends StatefulWidget {
 
 class _AiringScheduleListenerState extends State<AiringScheduleListener> {
   bool get _airing =>
-      widget.entry.isAnime && widget.entry.releaseState == ReleaseState.releasing;
+      !widget.entry.ownSchedule &&
+      widget.entry.isAnime &&
+      widget.entry.releaseState == ReleaseState.releasing;
 
   @override
   void initState() {

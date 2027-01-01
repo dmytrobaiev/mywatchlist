@@ -31,7 +31,7 @@ class SimklUserPage extends StatefulWidget {
 class _SimklUserPageState extends State<SimklUserPage> {
   // Rows carry the next airing from Simkl's free calendar file (progress, next episode, countdown).
   final SimklUserListAdapter _adapter =
-      SimklUserListAdapter(schedule: () => SimklDiscoverService.instance.calendar());
+      SimklUserListAdapter(scheduleOf: (kind) => SimklDiscoverService.instance.calendar(kind: kind));
 
   /// The header of MyAnimeList's My List: the switch alone, no shortcut buttons (the Simkl
   /// search and the rest are on the other tabs).

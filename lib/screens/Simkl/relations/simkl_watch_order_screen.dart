@@ -57,6 +57,12 @@ class _SimklWatchOrderScreenState extends State<SimklWatchOrderScreen> {
   double _lastHeaderSnapExtent = 0.0;
   SimklListStatuses _lists = SimklListStatuses.empty;
 
+  /// The user's lists were read (the graph reads them itself until then).
+  bool _listsLoaded = false;
+
+  /// A forced walk is running over the franchise shown (the notice's Retry waits on it).
+  bool _reloading = false;
+
   SimklRelationsService get _service => widget.links.service;
 
   Set<String> _expandedFor(SimklKind kind) => _expanded.putIfAbsent(kind, () => <String>{});
@@ -98,10 +104,11 @@ class _SimklWatchOrderScreenState extends State<SimklWatchOrderScreen> {
   }
 
   Future<void> _loadLists(SimklFranchiseGraph graph) async {
-    final lists = await widget.links.statuses(graph.kinds);
+    final lists = await widget.links.statuses(graph.kinds, unresolved: graph.nodes.values);
     if (!mounted) return;
     setState(() {
       _lists = lists;
+      _listsLoaded = true;
       _progress.clear();
     });
   }
@@ -125,7 +132,12 @@ class _SimklWatchOrderScreenState extends State<SimklWatchOrderScreen> {
   }
 
   Future<void> _load({bool force = false}) async {
-    if (!force) setState(() => _state = _LoadState.loading);
+    if (_reloading) return;
+    if (_graph == null) {
+      setState(() => _state = _LoadState.loading);
+    } else {
+      setState(() => _reloading = true);
+    }
     try {
       final graph = await _service.load(widget.simklId, widget.kind, force: force);
       if (!mounted) return;
@@ -138,6 +150,8 @@ class _SimklWatchOrderScreenState extends State<SimklWatchOrderScreen> {
       if (mounted && _graph == null) setState(() => _state = _LoadState.rateLimited);
     } catch (_) {
       if (mounted && _graph == null) setState(() => _state = _LoadState.failed);
+    } finally {
+      if (mounted && _reloading) setState(() => _reloading = false);
     }
   }
 
@@ -205,7 +219,7 @@ class _SimklWatchOrderScreenState extends State<SimklWatchOrderScreen> {
         simklId: widget.simklId,
         kind: widget.kind,
         title: widget.title,
-        statuses: _lists,
+        statuses: _listsLoaded ? _lists : null,
         links: widget.links,
       );
 
@@ -303,9 +317,12 @@ class _SimklWatchOrderScreenState extends State<SimklWatchOrderScreen> {
     final rows = _buildTimelineDescriptors(order, neutralLine: neutralLine, completedLine: completedLine);
     final notice = graph.rateLimited
         ? s.Skr_Rate_Limited
-        : graph.bounded
-            ? s.Mgl_Bounded(graph.nodes.length)
-            : null;
+        : graph.failed
+            ? s.Skra_Partial_Failed
+            : graph.bounded
+                ? s.Mgl_Bounded(graph.nodes.length)
+                : null;
+    final canRetry = graph.rateLimited || graph.failed;
 
     return FocusTraversalGroup(
       policy: OrderedTraversalPolicy(),
@@ -393,7 +410,11 @@ class _SimklWatchOrderScreenState extends State<SimklWatchOrderScreen> {
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: EdgeInsets.fromLTRB(16 + horizontalMargin, 8, 16 + horizontalMargin, 0),
-                        child: _PartialNotice(text: notice),
+                        child: _PartialNotice(
+                          text: notice,
+                          onRetry: !canRetry || _reloading ? null : () => _load(force: true),
+                          busy: _reloading,
+                        ),
                       ),
                     ),
                   if (order.mainStory.isNotEmpty)
@@ -583,8 +604,12 @@ class _SimklWatchOrderScreenState extends State<SimklWatchOrderScreen> {
 /// A strip above a franchise that loaded only in part.
 class _PartialNotice extends StatelessWidget {
   final String text;
+  final VoidCallback? onRetry;
 
-  const _PartialNotice({required this.text});
+  /// A retry is running.
+  final bool busy;
+
+  const _PartialNotice({required this.text, this.onRetry, this.busy = false});
 
   @override
   Widget build(BuildContext context) {
@@ -600,6 +625,20 @@ class _PartialNotice extends StatelessWidget {
             Expanded(
               child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: warning.onContainer)),
             ),
+            if (busy)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 12),
+                child: SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: warning.onContainer),
+                ),
+              )
+            else if (onRetry != null)
+              TextButton(
+                onPressed: onRetry,
+                style: TextButton.styleFrom(foregroundColor: warning.onContainer),
+                child: Text(S.current.Rg_Retry),
+              ),
           ],
         ),
       ),
@@ -1193,6 +1232,21 @@ class _TimelineDetourBranchState extends State<_TimelineDetourBranch>
     value: widget.expanded ? 1.0 : 0.0,
   );
 
+  // The fades of the flight, driven by the controller: the rows under the flying posters are
+  // built once per flight and only repainted, never rebuilt, on each frame.
+  late final Animation<double> _contentFade =
+      CurvedAnimation(parent: _controller, curve: const Interval(0.25, 1.0));
+  late final Animation<double> _extraRowsFade =
+      CurvedAnimation(parent: _controller, curve: const Interval(0.35, 1.0));
+  late final Animation<double> _collapsedFade =
+      ReverseAnimation(CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.35)));
+
+  /// Built on the first frame of a flight, reused by the next ones (reset by [build]).
+  Widget? _flightExpanded;
+  Widget? _flightCollapsed;
+  Color? _flightGroupTick;
+  List<Color>? _flightTickColors;
+
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _expandedColumnKey = GlobalKey();
   final List<GlobalKey> _expandedPosterKeys =
@@ -1365,6 +1419,11 @@ class _TimelineDetourBranchState extends State<_TimelineDetourBranch>
   @override
   Widget build(BuildContext context) {
     _syncPosterProviders(context);
+    // New data or a new theme: the next flight frame builds its rows again.
+    _flightExpanded = null;
+    _flightCollapsed = null;
+    _flightGroupTick = null;
+    _flightTickColors = null;
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
@@ -1385,8 +1444,6 @@ class _TimelineDetourBranchState extends State<_TimelineDetourBranch>
             child: _buildExpandedGroup(
               context,
               hideFlyingPosters: false,
-              contentOpacity: 1.0,
-              extraRowsOpacity: 1.0,
               showSpine: true,
             ),
           );
@@ -1415,24 +1472,44 @@ class _TimelineDetourBranchState extends State<_TimelineDetourBranch>
         (_estimatedRowH * entries.length + _estimatedFooterH);
     final heightT = Curves.easeInOutCubic.transform(t);
     final currentH = lerpDouble(collapsedH, expandedH, heightT)!;
-    final collapsedOpacity = (1.0 - (t / 0.35)).clamp(0.0, 1.0);
-    final expandedContentOpacity = ((t - 0.25) / 0.75).clamp(0.0, 1.0);
-    final extraRowsOpacity = ((t - 0.35) / 0.65).clamp(0.0, 1.0);
 
     final targetTickYs = List<double>.generate(
       entries.length,
       (i) => (i < _capturedTickYs.length ? _capturedTickYs[i] : null) ??
           (_estimatedRowH * i + _estimatedRowH * 0.5),
     );
-    final collapsedTickColor = simklDetourGroupTickColor(
+    final collapsedTickColor = _flightGroupTick ??= simklDetourGroupTickColor(
       context,
       widget.group,
       widget.statusOf,
     );
-    final targetTickColors = [
+    final targetTickColors = _flightTickColors ??= [
       for (final entry in entries)
         simklDetourTickColor(context, widget.statusOf(entry)),
     ];
+    final expandedRows = _flightExpanded ??= IgnorePointer(
+      child: ExcludeSemantics(
+        child: _buildExpandedGroup(
+          context,
+          hideFlyingPosters: true,
+          contentFade: _contentFade,
+          extraRowsFade: _extraRowsFade,
+          showSpine: false,
+        ),
+      ),
+    );
+    final collapsedRow = _flightCollapsed ??= IgnorePointer(
+      child: ExcludeSemantics(
+        child: FadeTransition(
+          opacity: _collapsedFade,
+          child: _buildCollapsedRow(
+            context,
+            hideCovers: true,
+            showSpine: false,
+          ),
+        ),
+      ),
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1455,37 +1532,15 @@ class _TimelineDetourBranchState extends State<_TimelineDetourBranch>
                   top: 0,
                   left: 0,
                   right: 0,
-                  child: IgnorePointer(
-                    child: ExcludeSemantics(
-                      child: _buildExpandedGroup(
-                        context,
-                        hideFlyingPosters: true,
-                        contentOpacity: expandedContentOpacity,
-                        extraRowsOpacity: extraRowsOpacity,
-                        showSpine: false,
-                      ),
-                    ),
-                  ),
+                  child: expandedRows,
                 ),
                 // Collapsed branch text fading out/in; preview covers & spine hidden.
-                if (collapsedOpacity > 0.0)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: IgnorePointer(
-                      child: ExcludeSemantics(
-                        child: Opacity(
-                          opacity: collapsedOpacity,
-                          child: _buildCollapsedRow(
-                            context,
-                            hideCovers: true,
-                            showSpine: false,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: collapsedRow,
+                ),
                 // Single unbroken vertical spine + cascading status-colored ticks.
                 PositionedDirectional(
                   start: kRelationsRailOuterPad,
@@ -1739,8 +1794,8 @@ class _TimelineDetourBranchState extends State<_TimelineDetourBranch>
   Widget _buildExpandedGroup(
     BuildContext context, {
     required bool hideFlyingPosters,
-    required double contentOpacity,
-    required double extraRowsOpacity,
+    Animation<double>? contentFade,
+    Animation<double>? extraRowsFade,
     required bool showSpine,
   }) {
     final entries = widget.group.entries;
@@ -1761,7 +1816,7 @@ class _TimelineDetourBranchState extends State<_TimelineDetourBranch>
               coverWidth: _coverW,
               coverHeight: _coverH,
               hidePoster: hideFlyingPosters && i < 3,
-              contentOpacity: i < 3 ? contentOpacity : extraRowsOpacity,
+              contentFade: i < 3 ? contentFade : extraRowsFade,
               showSpine: showSpine,
               status: widget.statusOf(entries[i]),
               spineColor: widget.spineColor,
@@ -1781,7 +1836,7 @@ class _TimelineDetourBranchState extends State<_TimelineDetourBranch>
           spineColor: widget.spineColor,
           drawSpine: showSpine && widget.drawBottom,
           upcoming: widget.group.upcoming,
-          opacity: contentOpacity,
+          fade: contentFade,
           onCollapse: widget.onToggle,
         ),
       ],
@@ -1797,7 +1852,8 @@ class _DetourCollapseFooterRow extends StatelessWidget {
   final Color spineColor;
   final bool drawSpine;
   final bool upcoming;
-  final double opacity;
+  /// The fade of a flight (null: shown).
+  final Animation<double>? fade;
   final VoidCallback onCollapse;
 
   const _DetourCollapseFooterRow({
@@ -1806,7 +1862,7 @@ class _DetourCollapseFooterRow extends StatelessWidget {
     required this.spineColor,
     required this.drawSpine,
     required this.upcoming,
-    required this.opacity,
+    this.fade,
     required this.onCollapse,
   });
 
@@ -1869,9 +1925,7 @@ class _DetourCollapseFooterRow extends StatelessWidget {
                 : const SizedBox.shrink(),
           ),
           Expanded(
-            child: opacity < 1.0
-                ? Opacity(opacity: opacity, child: footerAction)
-                : footerAction,
+            child: fade == null ? footerAction : FadeTransition(opacity: fade!, child: footerAction),
           ),
         ],
       ),
@@ -2004,7 +2058,8 @@ class _DetourEntryRow extends StatelessWidget {
   final double coverWidth;
   final double coverHeight;
   final bool hidePoster;
-  final double contentOpacity;
+  /// The fade of a flight (null: shown).
+  final Animation<double>? contentFade;
   final bool showSpine;
   final ListEntryView? status;
   final Color spineColor;
@@ -2025,7 +2080,7 @@ class _DetourEntryRow extends StatelessWidget {
     required this.coverWidth,
     required this.coverHeight,
     this.hidePoster = false,
-    this.contentOpacity = 1.0,
+    this.contentFade,
     this.showSpine = true,
     required this.status,
     required this.spineColor,
@@ -2036,6 +2091,9 @@ class _DetourEntryRow extends StatelessWidget {
     this.onEdit,
     this.onStatusTap,
   });
+
+  static Widget _fade(Animation<double>? fade, Widget child) =>
+      fade == null ? child : FadeTransition(opacity: fade, child: child);
 
   @override
   Widget build(BuildContext context) {
@@ -2121,9 +2179,9 @@ class _DetourEntryRow extends StatelessWidget {
                           maintainSize: true,
                           maintainAnimation: true,
                           maintainState: true,
-                          child: Opacity(
-                            opacity: hidePoster ? 0.0 : contentOpacity,
-                            child: KeyedSubtree(
+                          child: _fade(
+                            hidePoster ? null : contentFade,
+                            KeyedSubtree(
                               key: posterKey,
                               child: _DetourCoverImage(
                                 provider: posterProvider,
@@ -2137,29 +2195,18 @@ class _DetourEntryRow extends StatelessWidget {
                         ),
                         const SizedBox(width: 11),
                         Expanded(
-                          child: contentOpacity < 1.0
-                              ? Opacity(
-                                  opacity: contentOpacity,
-                                  child: textColumn,
-                                )
-                              : textColumn,
+                          child: _fade(contentFade, textColumn),
                         ),
                         if (onEdit != null) ...[
                           const SizedBox(width: 6),
-                          contentOpacity < 1.0
-                              ? Opacity(
-                                  opacity: contentOpacity,
-                                  child: _ComfortableStatusButton(
-                                    status: status,
-                                    entryTitle: displayTitle,
-                                    onPressed: onStatusTap ?? onEdit!,
-                                  ),
-                                )
-                              : _ComfortableStatusButton(
-                                  status: status,
-                                  entryTitle: displayTitle,
-                                  onPressed: onStatusTap ?? onEdit!,
-                                ),
+                          _fade(
+                            contentFade,
+                            _ComfortableStatusButton(
+                              status: status,
+                              entryTitle: displayTitle,
+                              onPressed: onStatusTap ?? onEdit!,
+                            ),
+                          ),
                         ],
                       ],
                     ),

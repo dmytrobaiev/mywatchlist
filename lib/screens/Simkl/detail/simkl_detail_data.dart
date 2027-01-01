@@ -203,8 +203,7 @@ class SimklDetailData {
   List<String> get galleryUrls {
     final urls = <String>[
       if (coverUrl case final c?) c,
-      for (final p in tmdb?.posters ?? const <SimklTmdbImage>[])
-        if (p.large case final u?) u,
+      ...?tmdb?.posterUrls,
     ];
     return urls.toSet().toList();
   }

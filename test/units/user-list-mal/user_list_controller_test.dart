@@ -138,4 +138,21 @@ void main() {
     expect(c.entries, hasLength(2));
     c.dispose();
   });
+
+  test('an entry changed elsewhere follows the status cache, with no request', () async {
+    final adapter = FakeListAdapter(_many(3));
+    final c = controller(adapter, status: ListEntryStatus.current, pageSize: 300);
+    await c.refresh();
+    final calls = adapter.calls.length;
+    // A calendar marked episode 5 of title 2 and another screen completed title 3.
+    cache.put(2, const CachedListStatus(status: 'watching', progress: 5), category: 'anime');
+    cache.put(3, const CachedListStatus(status: 'completed', score: 8), category: 'anime');
+    final moved = c.followCache();
+    expect(moved, isTrue);
+    expect(c.entries.firstWhere((e) => e.id == 2).progress, 5);
+    expect(c.entries.any((e) => e.id == 3), isFalse, reason: 'completed left the Watching tab');
+    expect(adapter.calls.length, calls);
+    expect(c.followCache(), isFalse, reason: 'nothing left to follow');
+    c.dispose();
+  });
 }

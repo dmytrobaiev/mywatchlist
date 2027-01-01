@@ -23,6 +23,8 @@ Future<ListEditResult> showSimklEditSheet(
   SimklListService? service,
 }) async {
   final lists = service ?? SimklListService.of(SimklKind.ofCategory(entry.category));
+  // A save that failed halfway already changed Simkl: a swipe away still reports it.
+  ListEntryView? confirmed;
   final result = await showQuickEditModalSheet<ListEditResult>(
     context: context,
     builder: (_, scrollController, controls) => SimklEditor(
@@ -30,9 +32,12 @@ Future<ListEditResult> showSimklEditSheet(
       service: lists,
       scrollController: scrollController,
       controls: controls,
+      onConfirmed: (saved) => confirmed = saved,
     ),
   );
-  return result ?? const ListEditUnchanged();
+  if (result != null) return result;
+  final saved = confirmed;
+  return saved == null ? const ListEditUnchanged() : ListEditUpdated(saved);
 }
 
 final Set<String> _adding = {};

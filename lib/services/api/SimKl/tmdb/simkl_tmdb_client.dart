@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -15,6 +17,11 @@ export 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_title.dart';
 /// One GET of the metadata API; tests pass a fake.
 typedef SimklTmdbFetch = Future<http.Response> Function(Uri uri);
 
+/// Runs a parsing job: on a background isolate by default ([SimklTmdbClient.background]),
+/// inline in widget tests ([SimklTmdbClient.inline]: their fake clock never lets an isolate
+/// answer).
+typedef SimklTmdbParse = Future<R> Function<R>(R Function() job);
+
 /// TMDB data of the Simkl pages, through MyWatchList's metadata API
 /// (`meta.mywatchlist.goddivor.dev/tmdb/...`, which holds the TMDB key):
 ///
@@ -26,13 +33,30 @@ typedef SimklTmdbFetch = Future<http.Response> Function(Uri uri);
 /// - `/tmdb/search/person?q=&page=`: one page of the people search.
 ///
 /// Every route gets `lang` (the app's language, as [MetaApi.language] writes it). Answers are
-/// kept for the session, and a request already running is shared. A failure or a 404 gives
-/// null (not kept: the next page asks again).
+/// kept for the session (the last [maxTitles] titles and people, the last [maxAnswers] raw
+/// answers), and a request already running is shared. A failure or a 404 gives null (not
+/// kept: the next page asks again).
+///
+/// A title bundle (hundreds of kB of credits, images, providers...) is decoded and parsed on
+/// a background isolate, and only the parsed [SimklTmdbTitle] is kept, never its raw JSON.
 class SimklTmdbClient {
-  SimklTmdbClient({SimklTmdbFetch? fetch, String Function()? language, String? host})
+  SimklTmdbClient({SimklTmdbFetch? fetch, String Function()? language, String? host, SimklTmdbParse? parse})
       : _fetch = fetch ?? _defaultFetch,
         _language = language ?? (() => MetaApi.language),
-        _host = host ?? MetaApi.host;
+        _host = host ?? MetaApi.host,
+        _parse = parse ?? background;
+
+  /// Titles and people kept (the detail service keeps as many titles).
+  static const maxTitles = 24;
+
+  /// Raw answers kept (list pages, people's JSON, seasons).
+  static const maxAnswers = 48;
+
+  /// Runs [job] on a new isolate; only its result is copied back.
+  static Future<R> background<R>(R Function() job) => Isolate.run(job);
+
+  /// Runs [job] at once on the calling isolate (widget tests).
+  static Future<R> inline<R>(R Function() job) async => job();
 
   /// Shared instance; tests build their own (or replace this one) with a fake fetch.
   static SimklTmdbClient instance = SimklTmdbClient();
@@ -40,11 +64,14 @@ class SimklTmdbClient {
   final SimklTmdbFetch _fetch;
   final String Function() _language;
   final String _host;
+  final SimklTmdbParse _parse;
 
-  final Map<String, Object> _done = {};
+  // Insertion-ordered: a read moves the entry last ([_touch]), [_trim] drops the first ones.
+  final LinkedHashMap<String, Object> _done = LinkedHashMap();
   final Map<String, Future<Object?>> _running = {};
-  final Map<String, SimklTmdbPerson> _people = {};
-  final Map<String, SimklTmdbTitle> _titles = {};
+  final LinkedHashMap<String, SimklTmdbPerson> _people = LinkedHashMap();
+  final LinkedHashMap<String, _TitleEntry> _titles = LinkedHashMap();
+  final Map<String, Future<SimklTmdbTitle?>> _runningTitles = {};
   final Map<int, MetaArt> _art = {};
 
   /// Number of network requests made (tests).
@@ -64,20 +91,30 @@ class SimklTmdbClient {
   Future<SimklTmdbPerson?> person(int id) async {
     final lang = language;
     final key = '$id:$lang';
-    final known = _people[key];
+    final known = _touch(_people, key);
     if (known != null) return known;
     final json = await _map('/tmdb/person/$id');
     final person = SimklTmdbPerson.fromJson(json, language: lang);
-    if (person != null) _people[key] = person;
+    if (person != null) {
+      _people[key] = person;
+      _trim(_people, maxTitles);
+    }
     return person;
   }
 
   /// The person when it is already loaded this session (no request).
   SimklTmdbPerson? peekPerson(int id) => _people['$id:$language'];
 
+  /// The raw JSON of `/tmdb/movie/{id}` (asked again when only the parsed [title] is kept).
   Future<Map<String, Object?>?> movie(int id) => _map('/tmdb/movie/$id');
 
-  Future<Map<String, Object?>?> tv(int id) => _map('/tmdb/tv/$id');
+  /// The raw JSON of `/tmdb/tv/{id}`. Once the show was loaded through [title], this is only
+  /// its seasons part (what [SimklTmdbShowSeasons.fromJson] reads), without a new request.
+  Future<Map<String, Object?>?> tv(int id) {
+    final seasons = _touch(_titles, _titleKey('/tmdb/tv/$id'))?.seasons;
+    if (seasons != null) return Future.value(seasons);
+    return _map('/tmdb/tv/$id');
+  }
 
   Future<Map<String, Object?>?> season(int tvId, int number) => _map('/tmdb/tv/$tvId/season/$number');
 
@@ -97,29 +134,71 @@ class SimklTmdbClient {
   }
 
   /// Cast and crew of a movie (`credits`) or a show (`aggregate_credits`); null on failure.
+  /// Those of a title already loaded through [title] need no request.
   Future<SimklTmdbCredits?> credits(int tmdbId, {required bool isTv}) async {
-    final json = isTv ? await tv(tmdbId) : await movie(tmdbId);
+    final target = SimklTmdbTarget(tmdbId, isTv: isTv);
+    final key = _titleKey(target.path);
+    final known = _touch(_titles, key)?.title ?? await _runningTitles[key];
+    if (known != null) return known.credits;
+    final json = await _map(target.path);
     return json == null ? null : SimklTmdbCredits.fromJson(json);
   }
 
-  /// The TMDB movie or show of a title page (the whole bundle, parsed once per language);
-  /// null when the API does not answer or TMDB has no such entry.
-  Future<SimklTmdbTitle?> title(SimklTmdbTarget target) async {
-    final key = '${target.path}:$language';
-    final known = _titles[key];
-    if (known != null) return known;
-    final json = await _map(target.path);
-    final parsed = SimklTmdbTitle.fromJson(json, isTv: target.isTv);
-    if (parsed != null) _titles[key] = parsed;
-    return parsed;
+  String _titleKey(String path) => '$path:$language';
+
+  /// The TMDB movie or show of a title page (the whole bundle, decoded and parsed off the UI
+  /// isolate once per language); null when the API does not answer or TMDB has no such entry.
+  /// [force] asks again (pull to refresh).
+  Future<SimklTmdbTitle?> title(SimklTmdbTarget target, {bool force = false}) {
+    final key = _titleKey(target.path);
+    if (force) {
+      _titles.remove(key);
+      _done.removeWhere((k, _) => k.startsWith('${target.path}?'));
+    }
+    final known = _touch(_titles, key)?.title;
+    if (known != null) return Future.value(known);
+    final running = _runningTitles[key];
+    if (running != null) return running;
+    final future = _loadTitle(target, key).whenComplete(() {
+      _runningTitles.remove(key);
+    });
+    _runningTitles[key] = future;
+    return future;
+  }
+
+  Future<SimklTmdbTitle?> _loadTitle(SimklTmdbTarget target, String key) async {
+    final lang = language;
+    // Already fetched raw (a seasons page opened first): parse that map, no request.
+    final raw = _done['${target.path}?${Uri(queryParameters: {'lang': lang}).query}'];
+    _TitleEntry? entry;
+    try {
+      if (raw != null) {
+        entry = await _parse(_mapJob(raw, target.isTv));
+      } else {
+        final bytes = await _bytes(Uri.https(_host, target.path, {'lang': lang}));
+        if (bytes == null) return null;
+        entry = await _parse(_bundleJob(bytes, target.isTv));
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('SimklTmdbClient: ${target.path}: $e');
+      return null;
+    }
+    if (entry == null) return null;
+    _titles[key] = entry;
+    _trim(_titles, maxTitles);
+    return entry.title;
   }
 
   /// The title when it is already loaded this session (no request).
-  SimklTmdbTitle? peekTitle(SimklTmdbTarget target) => _titles['${target.path}:$language'];
+  SimklTmdbTitle? peekTitle(SimklTmdbTarget target) => _titles[_titleKey(target.path)]?.title;
 
   /// Logos and banner of the Simkl title [simklId] (`/art/simkl/{id}`); empty when the API has
-  /// none or does not answer (a failure is asked again next time).
-  Future<MetaArt> art(int simklId) async {
+  /// none or does not answer (a failure is asked again next time). [force] asks again.
+  Future<MetaArt> art(int simklId, {bool force = false}) async {
+    if (force) {
+      _art.remove(simklId);
+      _done.removeWhere((k, _) => k.startsWith('/art/simkl/$simklId?'));
+    }
     final known = _art[simklId];
     if (known != null) return known;
     final json = await _map('/art/simkl/$simklId');
@@ -153,12 +232,15 @@ class SimklTmdbClient {
     final lang = language;
     final params = {...query, 'lang': lang};
     final key = '$path?${Uri(queryParameters: params).query}';
-    final done = _done[key];
-    if (done != null) return SynchronousFuture<Object?>(done);
+    final done = _touch(_done, key);
+    if (done != null) return Future<Object?>.value(done);
     final running = _running[key];
     if (running != null) return running;
     final future = _load(Uri.https(_host, path, params)).then((value) {
-      if (value != null) _done[key] = value;
+      if (value != null) {
+        _done[key] = value;
+        _trim(_done, maxAnswers);
+      }
       return value;
     }).whenComplete(() {
       _running.remove(key); // a block: returning the removed future would wait on itself
@@ -168,11 +250,10 @@ class SimklTmdbClient {
   }
 
   Future<Object?> _load(Uri uri) async {
-    requests++;
+    final bytes = await _bytes(uri);
+    if (bytes == null) return null;
     try {
-      final res = await _fetch(uri);
-      if (res.statusCode != 200) return null;
-      final text = utf8.decode(res.bodyBytes);
+      final text = utf8.decode(bytes);
       // A person with a long filmography is a few hundred kB: decode it off the UI isolate.
       return text.length > 128 * 1024 ? await compute(_decode, text) : _decode(text);
     } catch (e) {
@@ -180,6 +261,56 @@ class SimklTmdbClient {
       return null;
     }
   }
+
+  /// The body of a 200 answer, null otherwise.
+  Future<Uint8List?> _bytes(Uri uri) async {
+    requests++;
+    try {
+      final res = await _fetch(uri);
+      return res.statusCode == 200 ? res.bodyBytes : null;
+    } catch (e) {
+      if (kDebugMode) debugPrint('SimklTmdbClient: $uri: $e');
+      return null;
+    }
+  }
+
+  /// The value of [key], moved last so that [_trim] drops it last.
+  static V? _touch<V>(LinkedHashMap<String, V> map, String key) {
+    final value = map.remove(key);
+    if (value != null) map[key] = value;
+    return value;
+  }
+
+  static void _trim(LinkedHashMap<String, Object> map, int max) {
+    while (map.length > max) {
+      map.remove(map.keys.first);
+    }
+  }
 }
 
 Object? _decode(String body) => jsonDecode(body);
+
+/// A parsed title bundle: the title, and for a show the few keys of its seasons ([tv]).
+typedef _TitleEntry = ({SimklTmdbTitle title, Map<String, Object?>? seasons});
+
+// The jobs are built here, at the top level, so that the closure sent to the isolate holds
+// nothing but its arguments.
+
+_TitleEntry? Function() _bundleJob(Uint8List bytes, bool isTv) => () => _entry(jsonDecode(utf8.decode(bytes)), isTv);
+
+_TitleEntry? Function() _mapJob(Object raw, bool isTv) => () => _entry(raw, isTv);
+
+/// The keys of a show that [SimklTmdbShowSeasons.fromJson] reads.
+const _seasonKeys = {
+  'id', 'name', 'original_name', 'poster_path', 'seasons', 'external_ids', //
+  'last_episode_to_air', 'next_episode_to_air',
+};
+
+_TitleEntry? _entry(Object? json, bool isTv) {
+  final title = SimklTmdbTitle.fromJson(json, isTv: isTv);
+  if (title == null) return null;
+  final seasons = isTv && json is Map
+      ? <String, Object?>{for (final k in _seasonKeys) if (json.containsKey(k)) k: json[k]}
+      : null;
+  return (title: title, seasons: seasons);
+}

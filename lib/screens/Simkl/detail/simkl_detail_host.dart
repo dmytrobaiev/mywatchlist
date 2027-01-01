@@ -2,6 +2,7 @@ import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart' show SimklNextToWatch;
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_client.dart';
+import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart' show ListEditResult;
 
 /// What the sections of the Simkl title page ask the screen to do: open another page, write
 /// to the user's list (only on the user's tap), load the lazy sub-pages. The screen implements
@@ -17,6 +18,9 @@ abstract interface class SimklDetailHost {
   bool get marking;
   bool get checkingIn;
 
+  /// Bumped by a pull to refresh: the lazy Forums blocks load again.
+  int get forumsGeneration;
+
   /// Simkl's own next episode to watch of [simklId], from the last list pull.
   SimklNextToWatch? nextToWatch(int simklId);
 
@@ -27,7 +31,8 @@ abstract interface class SimklDetailHost {
 
   /// Opens the list editor of another title (long press on a card). With [quickAdd] (the "+" of
   /// a card off the list), Simkl's "Add to list action" decides: added at once, or the editor.
-  void editLinked(SimklLinkedTitle item, {bool quickAdd = false});
+  /// Completes with what the editor saved (null when nothing opened).
+  Future<ListEditResult?> editLinked(SimklLinkedTitle item, {bool quickAdd = false});
 
   void openPerson(int tmdbPersonId, String name);
   void openFullCast();

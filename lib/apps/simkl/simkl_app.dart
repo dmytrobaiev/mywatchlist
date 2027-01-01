@@ -29,6 +29,13 @@ class _SimklAppState extends State<SimklApp> {
   /// Opens on the start page of the Simkl settings (Home by default).
   late int _index = SimklStartTab.instance.value.index;
   final Map<int, Widget> _built = {};
+
+  /// No tab is built before the saved start page is known: Home would start all its requests
+  /// and show for a frame before the saved page replaces it.
+  bool _ready = false;
+
+  /// A tab picked before then (a shortcut, a notification) wins over the saved one.
+  bool _picked = false;
   final ValueNotifier<bool> _noSidebar = ValueNotifier(false);
 
   /// The bar slides away while the list scrolls, as on MyAnimeList.
@@ -42,9 +49,12 @@ class _SimklAppState extends State<SimklApp> {
     _previousSelectActive = HomeShell.selectActive;
     HomeShell.selectActive = _select;
     SimklStartTab.instance.ensureLoaded().then((_) {
-      // The saved start page, unless a tab was already picked meanwhile.
-      if (!mounted || _built.length > 1) return;
-      setState(() => _index = SimklStartTab.instance.value.index);
+      if (!mounted || _ready) return;
+      setState(() {
+        // The saved start page, unless a tab was already picked meanwhile.
+        if (!_picked) _index = SimklStartTab.instance.value.index;
+        _ready = true;
+      });
     });
   }
 
@@ -65,15 +75,20 @@ class _SimklAppState extends State<SimklApp> {
       };
 
   void _select(int i) {
-    if (!mounted || i < 0 || i >= SimklApp.tabs || i == _index) return;
+    if (!mounted || i < 0 || i >= SimklApp.tabs) return;
+    _picked = true;
+    if (i == _index && _ready) return;
     _navVisible.value = true;
-    setState(() => _index = i);
+    setState(() {
+      _index = i;
+      _ready = true;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     // Tabs are built the first time they are opened, then kept.
-    _built.putIfAbsent(_index, () => _page(_index));
+    if (_ready) _built.putIfAbsent(_index, () => _page(_index));
     return HomeShell(
       openSidebar: () {},
       selectTab: _select,

@@ -82,7 +82,7 @@ class _SimklOverviewSectionState extends State<SimklOverviewSection> with Automa
       context.select((PreferencesBloc bloc) => bloc.state.general.statsChartColors),
     );
     final labels = simklStatusLabels(s);
-    final above = simklAboveMean(part.entries);
+    final above = simklAboveMeanOf(part.entries);
     return SimklProfileTabScroll(
       storageKey: widget.storageKey,
       slivers: [
@@ -161,7 +161,7 @@ class _SimklOverviewSectionState extends State<SimklOverviewSection> with Automa
             ),
           if (above.isNotEmpty) SliverToBoxAdapter(child: _AboveMeanShelf(entries: above)),
           for (final by in SimklBreakdown.values)
-            if (simklBreakdown(part.entries, by).isNotEmpty)
+            if (simklBreakdownOf(part.entries, by).isNotEmpty)
               SliverToBoxAdapter(
                 child: _BreakdownCard(
                   key: ValueKey('breakdown_${by.name}_${kind.name}'),
@@ -566,7 +566,7 @@ class _BreakdownCardState extends State<_BreakdownCard> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final items = simklBreakdown(widget.entries, widget.by, status: _status, byMean: _byMean);
+    final items = simklBreakdownOf(widget.entries, widget.by, status: _status, byMean: _byMean);
     final statuses = SimklListStats.statusOrder;
     return ChartCard(
       title: widget.by == SimklBreakdown.genre ? s.Prof_Dist_Genres : s.Prof_Dist_Media,

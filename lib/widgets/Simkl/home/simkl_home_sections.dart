@@ -158,7 +158,7 @@ class _AiringSection extends StatelessWidget {
   const _AiringSection({required this.section, required this.cardWidth, required this.cardHeight, required this.refresh});
 
   static Future<_AiringData> _load(List<SimklKind> kinds) async {
-    final list = simklListById();
+    final list = simklListByIdOf(kinds);
     final answers = await Future.wait([
       for (final k in kinds)
         SimklFeed.airing.load(SimklDiscoverService.instance, k).then<List<SimklMedia>?>(
@@ -207,7 +207,7 @@ class _AiringSection extends StatelessWidget {
         )),
       ),
       body: HomeAsync<_AiringData>(
-        cacheKey: 'simkl_home_airing_${section.kind.name}',
+        cacheKey: simklDayKey(simklTitledKey('simkl_home_airing_${section.kind.name}')),
         maxAge: const Duration(minutes: 30),
         refresh: refresh,
         load: () => _load(kinds),
@@ -359,17 +359,20 @@ class _ContinueSection extends StatelessWidget {
   /// leaves the rows without them.
   static Future<_UserRows> _load(SimklKind kind, int limit) async {
     final service = SimklListService.of(kind);
-    final all = await service.entries();
-    var sessions = const <SimklPlayback>[];
-    try {
-      sessions = await service.playback();
-    } on SimklSessionExpired {
-      rethrow;
-    } catch (_) {}
-    var calendar = const <SimklMedia>[];
-    try {
-      calendar = await SimklDiscoverService.instance.calendar(kind: kind);
-    } catch (_) {}
+    // The list, the paused sessions and the calendar do not depend on each other.
+    final answers = await Future.wait<Object>([
+      service.entries(),
+      service.playback().then<List<SimklPlayback>>((v) => v, onError: (Object e) {
+        if (e is SimklSessionExpired) throw e;
+        return const <SimklPlayback>[];
+      }),
+      SimklDiscoverService.instance
+          .calendar(kind: kind)
+          .then<List<SimklMedia>>((v) => v, onError: (Object _) => const <SimklMedia>[]),
+    ]);
+    final all = answers[0] as List<ListEntryView>;
+    final sessions = answers[1] as List<SimklPlayback>;
+    final calendar = answers[2] as List<SimklMedia>;
     final byId = {for (final e in all) e.id: e};
     final items = <_ContinueItem>[];
     final seen = <int>{};
@@ -401,18 +404,13 @@ class _ContinueSection extends StatelessWidget {
       airing.putIfAbsent(m.simklId, () => m);
     }
     final shown = watching.take(limit).toList();
-    // Shows count episodes per season: each one's episode list (public, cached by Simkl) names
-    // the next episode ("S2E9"); a list that fails leaves the plain number.
-    final codes = <int, SimklEpisode>{};
-    if (kind == SimklKind.tv) {
-      await Future.wait([
-        for (final e in shown)
-          SimklDetailService.instance.episodes(e.id, kind: kind).then((list) {
-            final regular = regularEpisodes(list);
-            if (e.progress < regular.length) codes[e.id] = regular[e.progress];
-          }, onError: (Object _) {}),
-      ]);
-    }
+    final codes = kind == SimklKind.tv
+        ? await simklUpNextEpisodes(
+            shown,
+            nextToWatch: service.nextToWatch,
+            episodes: (id) => SimklDetailService.instance.episodes(id, kind: kind),
+          )
+        : const <int, SimklEpisode>{};
     return _UserRows(
       items.take(limit).toList(),
       shown,
@@ -422,6 +420,60 @@ class _ContinueSection extends StatelessWidget {
     );
   }
 }
+
+/// Shows: the next episode of each title of [shown] that Simkl's own "next to watch" (from the
+/// list pull) does not name, from its episode list (public, cached by Simkl). A list that fails
+/// leaves the title out (the card then shows the plain number).
+@visibleForTesting
+Future<Map<int, SimklEpisode>> simklUpNextEpisodes(
+  List<ListEntryView> shown, {
+  required SimklNextToWatch? Function(int simklId) nextToWatch,
+  required Future<List<SimklEpisode>> Function(int simklId) episodes,
+}) async {
+  final codes = <int, SimklEpisode>{};
+  await Future.wait([
+    for (final e in shown)
+      if (nextToWatch(e.id)?.season == null)
+        episodes(e.id).then((list) {
+          final next = simklEpisodeAfter(list, e.progress);
+          if (next != null) codes[e.id] = next;
+        }, onError: (Object _) {}),
+  ]);
+  return codes;
+}
+
+/// The regular episode that follows [progress] watched ones in Simkl's watch order, null past
+/// the end.
+SimklEpisode? simklEpisodeAfter(List<SimklEpisode> list, int progress) {
+  final regular = regularEpisodes(list);
+  return progress >= 0 && progress < regular.length ? regular[progress] : null;
+}
+
+/// Whether a mark made on the home ([saved]) still holds once the row gets [incoming] (the
+/// entry of a new list answer, null when the title left the row). Only an answer older than the
+/// mark (a load started before it) keeps it; anything else is newer data and wins, so a tick
+/// never writes an episode from a stale entry.
+@visibleForTesting
+bool simklKeepsLocalMark(ListEntryView saved, ListEntryView? incoming) {
+  if (incoming == null || incoming.progress >= saved.progress) return false;
+  final at = saved.updatedAt;
+  final seen = incoming.updatedAt;
+  return at != null && (seen == null || !seen.isAfter(at));
+}
+
+/// The "Up next" row alone, for tests: [kinds] gives the catalogue of each entry.
+@visibleForTesting
+Widget simklUpNextRowForTest(
+  List<ListEntryView> upNext, {
+  required Map<int, SimklKind> kinds,
+  Map<int, SimklMedia> airing = const {},
+  Map<int, SimklEpisode> nextEpisodes = const {},
+}) =>
+    _UpNextRow(
+      rows: _UserRows(const [], upNext, kinds, airing, nextEpisodes),
+      cardWidth: 120,
+      cardHeight: 200,
+    );
 
 class _UserRows {
   final List<_ContinueItem> sessions;
@@ -482,17 +534,47 @@ class _UpNextRow extends StatefulWidget {
 }
 
 class _UpNextRowState extends State<_UpNextRow> {
+  /// Marks made here, by Simkl id, until a newer list answer replaces them.
   final Map<int, ListEntryView> _saved = {};
+
+  /// Shows: the episode that follows a mark made here, from the show's episode list.
+  final Map<int, SimklEpisode> _nextAfterMark = {};
   final Set<int> _busy = {};
 
   SimklKind _kindOf(int id) => widget.rows.kinds[id] ?? SimklKind.anime;
 
+  @override
+  void didUpdateWidget(covariant _UpNextRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.rows, widget.rows)) return;
+    final incoming = {for (final e in widget.rows.upNext) e.id: e};
+    _saved.removeWhere((id, saved) => !simklKeepsLocalMark(saved, incoming[id]));
+    _nextAfterMark.removeWhere((id, _) => !_saved.containsKey(id));
+  }
+
   Future<void> _mark(ListEntryView e) async {
     setState(() => _busy.add(e.id));
     try {
-      final saved = await SimklListService.of(_kindOf(e.id)).step(e, 1);
+      final kind = _kindOf(e.id);
+      final saved = await SimklListService.of(kind).step(e, 1);
       HomeSectionCache.clearPrefix(simklContinueCacheKey);
-      if (mounted) setState(() => _saved[e.id] = saved);
+      SimklEpisode? next;
+      if (kind == SimklKind.tv) {
+        // The mark read the show's episodes: they are cached, and name the one after it.
+        try {
+          next = simklEpisodeAfter(await SimklDetailService.instance.episodes(e.id, kind: kind), saved.progress);
+        } catch (_) {}
+      }
+      if (mounted) {
+        setState(() {
+          _saved[e.id] = saved;
+          if (next != null) {
+            _nextAfterMark[e.id] = next;
+          } else {
+            _nextAfterMark.remove(e.id);
+          }
+        });
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(S.current.Sk_Edit_Failed)));
@@ -511,20 +593,26 @@ class _UpNextRowState extends State<_UpNextRow> {
       cardWidth: widget.cardWidth,
       cardHeight: widget.cardHeight,
       itemBuilder: (context, i) {
-        final e = _saved[entries[i].id] ?? entries[i];
+        final saved = _saved[entries[i].id];
+        final e = saved ?? entries[i];
         final kind = _kindOf(e.id);
         final next = e.progress + 1;
         final done = e.total > 0 && next > e.total;
         final air = widget.rows.airing[e.id];
-        final tv = kind == SimklKind.tv && !_saved.containsKey(e.id);
-        // Shows count episodes per season: Simkl's own "next to watch" names the episode, and
-        // only a calendar entry for that very episode makes it upcoming.
-        final fromList = tv ? SimklListService.of(kind).nextToWatch(e.id) : null;
-        final ep = tv ? widget.rows.nextEpisodes[e.id] : null;
+        final tv = kind == SimklKind.tv;
+        // Shows count episodes per season: Simkl's own "next to watch" names the episode (the
+        // episode list when it does not, or after a mark made here), and only a calendar entry
+        // for that very episode makes it upcoming.
+        final fromList = tv && saved == null ? SimklListService.of(kind).nextToWatch(e.id) : null;
+        final ep = !tv
+            ? null
+            : saved == null
+                ? widget.rows.nextEpisodes[e.id]
+                : _nextAfterMark[e.id];
         final info = fromList?.season != null
             ? fromList
             : ep?.season != null && ep?.number != null
-                ? SimklNextToWatch(season: ep!.season, episode: ep.number!, title: ep.title)
+                ? SimklNextToWatch(season: ep!.season, episode: ep.number!, title: ep.title, date: ep.date)
                 : null;
         final upcoming = (air != null &&
                 air.episode != null &&
@@ -533,7 +621,7 @@ class _UpNextRowState extends State<_UpNextRow> {
                     ? info != null && info.season == air.season && info.episode == air.episode
                     : air.episode! <= next)) ||
             // A show's next episode that has not aired yet cannot be marked.
-            (ep?.date?.isAfter(now) ?? false);
+            (info?.date?.isAfter(now) ?? false);
         final episodeLabel =
             info?.season != null ? 'S${info!.season}E${info.episode}' : S.current.Sk_Episode_Short(next);
         final media = SimklMedia(simklId: e.id, kind: kind, malId: e.malId, title: e.title, posterUrl: e.imageUrl);
@@ -547,7 +635,7 @@ class _UpNextRowState extends State<_UpNextRow> {
           band: done
               ? S.current.Smp_Completed
               : upcoming
-                  ? '$episodeLabel · ${SimklFormat.countdown((air?.airDate ?? ep?.date)!, now) ?? ''}'
+                  ? '$episodeLabel · ${SimklFormat.countdown((air?.airDate ?? info?.date)!, now) ?? ''}'
                   : episodeLabel,
           action: busy
               ? const Padding(

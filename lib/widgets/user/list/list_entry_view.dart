@@ -209,6 +209,10 @@ class ListEntryView {
   final int? nextEpisode;
   final DateTime? nextAiringAt;
 
+  /// The tracker gives the airing itself ([nextEpisode], [nextAiringAt]; Simkl's calendar): the
+  /// shared [AiringSchedule] (LiveChart, then AniList, by [malId]) is never read or loaded for it.
+  final bool ownSchedule;
+
   /// The user's list fields.
   final ListEntryStatus? status;
   final int score;
@@ -266,6 +270,7 @@ class ListEntryView {
     this.broadcast,
     this.nextEpisode,
     this.nextAiringAt,
+    this.ownSchedule = false,
     this.status,
     this.score = 0,
     this.progress = 0,
@@ -307,11 +312,18 @@ class ListEntryView {
   /// 1. airing anime: the real schedule ([AiringSchedule.nextEpisode] of
   ///    [malId]: LiveChart, then AniList; next episode − 1). Never a weekly
   ///    estimate from the premiere: a break would make it announce episodes
-  ///    that did not air;
+  ///    that did not air. With [ownSchedule], the tracker's [nextEpisode] instead;
   /// 2. finished anime or manga: [total] when known.
   int? releasedCount(DateTime now) {
     if (releaseState == ReleaseState.finished) return total > 0 ? total : null;
     if (!isAnime || releaseState != ReleaseState.releasing) return null;
+    if (ownSchedule) {
+      final episode = nextEpisode;
+      if (episode == null) return null;
+      final at = nextAiringAt;
+      final aired = at != null && !at.isAfter(now.toUtc()) ? episode : episode - 1;
+      return aired < 0 ? 0 : aired;
+    }
     final next = AiringSchedule.instance.nextEpisode(malId, now: now);
     if (next != null) {
       final aired = next.episode - 1;
@@ -323,10 +335,10 @@ class ListEntryView {
   /// Next air time after [now] (UTC) of an airing anime, or null: the real
   /// schedule first ([AiringSchedule]: LiveChart, then AniList), then the
   /// tracker's own [nextAiringAt]. Never MAL's weekly [broadcast] slot: a
-  /// series on hiatus keeps it.
+  /// series on hiatus keeps it. With [ownSchedule], only [nextAiringAt].
   DateTime? upcomingAiring(DateTime now) {
     if (!isAnime || releaseState != ReleaseState.releasing) return null;
-    final scheduled = AiringSchedule.instance.nextEpisode(malId, now: now);
+    final scheduled = ownSchedule ? null : AiringSchedule.instance.nextEpisode(malId, now: now);
     if (scheduled != null) return scheduled.airingAt;
     final exact = nextAiringAt;
     if (exact != null && exact.isAfter(now.toUtc())) return exact;
@@ -377,6 +389,8 @@ class ListEntryView {
   }
 
   ListEntryView copyWith({
+    double? meanScore,
+    int? scoringUsers,
     ListEntryStatus? status,
     bool clearStatus = false,
     int? score,
@@ -404,9 +418,9 @@ class ListEntryView {
         largeImageUrl: largeImageUrl,
         mediaType: mediaType,
         releaseState: releaseState,
-        meanScore: meanScore,
+        meanScore: meanScore ?? this.meanScore,
         members: members,
-        scoringUsers: scoringUsers,
+        scoringUsers: scoringUsers ?? this.scoringUsers,
         popularity: popularity,
         total: total,
         totalVolumes: totalVolumes,
@@ -416,6 +430,7 @@ class ListEntryView {
         broadcast: broadcast,
         nextEpisode: nextEpisode,
         nextAiringAt: nextAiringAt,
+        ownSchedule: ownSchedule,
         status: clearStatus ? null : (status ?? this.status),
         score: score ?? this.score,
         progress: progress ?? this.progress,

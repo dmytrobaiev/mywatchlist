@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType, TitleLang, wrapScrollTag;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -19,6 +20,7 @@ import 'package:mywatchlist/screens/Simkl/detail/simkl_detail_sections.dart';
 import 'package:mywatchlist/screens/Simkl/detail/simkl_section_prefs.dart';
 import 'package:mywatchlist/screens/Simkl/person/simkl_person_routes.dart';
 import 'package:mywatchlist/screens/Simkl/relations/simkl_relations_routes.dart';
+import 'package:mywatchlist/screens/Simkl/detail/simkl_title_episode_sheet.dart';
 import 'package:mywatchlist/screens/Simkl/seasons/simkl_seasons_routes.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
@@ -115,7 +117,11 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
 
   TitleLang? _titleLang;
   bool _langPicked = false;
-  bool _fabExtended = true;
+  final ValueNotifier<bool> _fabExtended = ValueNotifier(true);
+  bool _refreshScheduled = false;
+
+  /// Bumped by a pull to refresh: the Forums blocks load again ([forumsGeneration]).
+  int _forumsGeneration = 0;
   bool _editing = false;
   bool _marking = false;
   bool _checkingIn = false;
@@ -136,6 +142,8 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
   bool get marking => _marking;
   @override
   bool get checkingIn => _checkingIn;
+  @override
+  int get forumsGeneration => _forumsGeneration;
 
   @override
   SimklNextToWatch? nextToWatch(int simklId) => _data.listKnown ? _lists.nextToWatch(simklId) : null;
@@ -181,6 +189,7 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
     _tabController.dispose();
+    _fabExtended.dispose();
     super.dispose();
   }
 
@@ -199,11 +208,18 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
     _langPicked = _data.tmdbTarget == null || _data.tmdb != null;
   }
 
+  /// Keeps [data]; the answers that arrive before the next frame share one rebuild.
   void _update(SimklDetailData data) {
     if (!mounted) return;
     _data = data;
     _pickLang();
-    _refreshSections();
+    if (_refreshScheduled) return;
+    _refreshScheduled = true;
+    SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _refreshScheduled = false;
+      _refreshSections();
+    });
+    SchedulerBinding.instance.ensureVisualUpdate();
   }
 
   Future<void> _load({bool force = false}) async {
@@ -211,23 +227,25 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
     if (force) {
       service.invalidate(id);
       _lists.invalidate();
+      _forumsGeneration++;
     }
-    if (widget.readTitleLanguage && _signedIn && widget.service == null) {
-      await SimklTitlePreference.ensureLoaded();
-    }
-    final record = service.title(id, kind: _kind, force: force);
-    unawaited(service.episodes(id, kind: _kind, force: force).then(
-          (v) => _update(_data.copyWith(episodes: v)),
-          onError: (Object _) => _update(_data.copyWith(episodes: const [])),
-        ));
+    // Only the record is parsed with the profile's title language: the other sources start
+    // at once.
+    final language = widget.readTitleLanguage && _signedIn && widget.service == null
+        ? SimklTitlePreference.ensureLoaded().catchError((Object _) {})
+        : null;
+    final record = language == null
+        ? service.title(id, kind: _kind, force: force)
+        : language.then((_) => service.title(id, kind: _kind, force: force));
+    unawaited(_loadEpisodes(record, force));
     final slug = widget.slug != null ? Future.value(widget.slug) : record.then((t) => t.slug, onError: (Object _) => null);
     unawaited(_loadPage(slug, force));
-    unawaited(_loadArt());
+    unawaited(_loadArt(force: force));
     unawaited(_loadListEntry(force: force));
     try {
       final t = await record;
       _update(_data.copyWith(title: t, state: SimklDetailLoadState.loaded));
-      unawaited(_loadTmdb());
+      unawaited(_loadTmdb(force: force));
     } on SimklTitleNotFound {
       if (_data.title == null) _update(_data.copyWith(state: SimklDetailLoadState.notFound));
     } catch (e) {
@@ -235,20 +253,42 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
     }
   }
 
-  Future<void> _loadTmdb() async {
+  /// The episodes, once the record says the title has some: a movie, or an anime of type
+  /// movie, has none to ask for.
+  Future<void> _loadEpisodes(Future<SimklTitle> record, bool force) async {
+    final id = widget.simklId;
+    final SimklTitle title;
+    try {
+      title = await record;
+    } catch (_) {
+      return; // the page shows the error
+    }
+    if (title.animeType?.toLowerCase() == 'movie') {
+      _update(_data.copyWith(episodes: const []));
+      return;
+    }
+    try {
+      final episodes = await service.episodes(id, kind: _kind, force: force);
+      _update(_data.copyWith(episodes: episodes));
+    } catch (_) {
+      _update(_data.copyWith(episodes: const []));
+    }
+  }
+
+  Future<void> _loadTmdb({bool force = false}) async {
     final target = _data.tmdbTarget;
     if (target == null) {
       _update(_data.copyWith(tmdbPending: false));
       return;
     }
     if (_data.tmdb == null) _data = _data.copyWith(tmdbPending: true);
-    final tm = await tmdbClient.title(target);
+    final tm = await tmdbClient.title(target, force: force);
     _update(_data.copyWith(tmdb: tm ?? _data.tmdb, tmdbPending: false));
   }
 
-  Future<void> _loadArt() async {
-    if (_data.art != null) return;
-    final art = await tmdbClient.art(widget.simklId);
+  Future<void> _loadArt({bool force = false}) async {
+    if (_data.art != null && !force) return;
+    final art = await tmdbClient.art(widget.simklId, force: force);
     final has = art.logos.isNotEmpty || art.background != null;
     _update(_data.copyWith(art: has ? art : null, artPending: false));
   }
@@ -286,12 +326,14 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
 
   // ---- Host --------------------------------------------------------------
 
-  void _push(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  Future<void> _push(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
+  /// Opens a linked title; back from it, the list is read again so that the cards show what
+  /// was changed on its page (a cheap check when nothing was).
   @override
-  void openTitle(SimklLinkedTitle item) {
+  Future<void> openTitle(SimklLinkedTitle item) async {
     final kind = item.kind ?? _kind;
-    _push(SimklDetailScreen(
+    await _push(SimklDetailScreen(
       simklId: item.simklId,
       kind: kind,
       slug: item.slug,
@@ -304,6 +346,7 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
       clock: widget.clock,
       readTitleLanguage: widget.readTitleLanguage,
     ));
+    if (mounted && kind == _kind) await _loadListEntry();
   }
 
   @override
@@ -327,7 +370,15 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
     final target = _data.tmdbTarget;
     if (target == null || !target.isTv) return;
     unawaited(openSimklSeasons(context,
-        tmdbTvId: target.id, simklId: widget.simklId, title: _title, kind: widget.kind));
+            tmdbTvId: target.id, simklId: widget.simklId, title: _title, kind: widget.kind)
+        .then(_keepSeasonMarks));
+  }
+
+  /// The list entry the seasons screens wrote (episodes marked there), null when nothing was
+  /// written: the page shows the new progress at once.
+  void _keepSeasonMarks(ListEntryView? saved) {
+    if (saved == null || !mounted) return;
+    _update(_data.copyWith(byId: {..._data.byId, saved.id: saved}));
   }
 
   @override
@@ -335,7 +386,8 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
     final target = _data.tmdbTarget;
     if (target == null || !target.isTv) return;
     unawaited(openSimklSeason(context,
-        tmdbTvId: target.id, seasonNumber: number, simklId: widget.simklId, title: _title, kind: widget.kind));
+            tmdbTvId: target.id, seasonNumber: number, simklId: widget.simklId, title: _title, kind: widget.kind)
+        .then(_keepSeasonMarks));
   }
 
   @override
@@ -353,15 +405,51 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
         outside: () => launchWebView(url, context: context, external: true),
       ));
 
+  bool _openingEpisode = false;
+
+  /// A show's episode opens TMDB's episode sheet (guest stars, crew, marks); an anime's, or one
+  /// TMDB does not have, opens the Simkl sheet (the API's episode, then its simkl.com page).
   @override
   void openEpisode(SimklEpisode e) {
-    final n = e.number;
-    final base = _data.pageUrl;
-    openUrl(n == null || e.isSpecial
-        ? base
-        : e.season != null
-            ? '$base/season-${e.season}/episode-$n/'
-            : '$base/episode-$n/');
+    if (_openingEpisode) return;
+    _openingEpisode = true;
+    unawaited(_openEpisode(e).whenComplete(() => _openingEpisode = false));
+  }
+
+  Future<void> _openEpisode(SimklEpisode e) async {
+    final target = _data.tmdbTarget;
+    final season = e.season;
+    final number = e.number;
+    if (_kind == SimklKind.tv && target != null && target.isTv && season != null && number != null) {
+      var opened = false;
+      try {
+        final (shown, saved) = await openSimklTmdbEpisode(context,
+            tmdbTvId: target.id,
+            seasonNumber: season,
+            number: number,
+            simklId: widget.simklId,
+            kind: _kind,
+            client: tmdbClient);
+        opened = shown;
+        _keepSeasonMarks(saved);
+      } catch (_) {
+        // TMDB unreachable: the Simkl sheet below still shows the episode.
+      }
+      if (opened || !mounted) return;
+    }
+    final episodes = _data.episodes ?? const <SimklEpisode>[];
+    final all = episodes.contains(e) ? episodes : [e];
+    final slug = _slug;
+    await showSimklTitleEpisodeSheet(
+      context,
+      episodes: all,
+      index: all.indexOf(e),
+      load: (ep) => service.episodePage(widget.simklId, slug, ep, kind: _kind),
+      pageUrl: (ep) => SimklDetailService.episodeUrl(widget.simklId, slug, ep, _kind),
+      watched: (ep) => simklEpisodeWatched(_data, ep),
+      fallbackUrl: _data.coverUrl,
+      now: now,
+    );
   }
 
   @override
@@ -452,8 +540,8 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
   }
 
   @override
-  Future<void> editLinked(SimklLinkedTitle item, {bool quickAdd = false}) async {
-    if (!_signedIn) return;
+  Future<ListEditResult?> editLinked(SimklLinkedTitle item, {bool quickAdd = false}) async {
+    if (!_signedIn) return null;
     final kind = item.kind ?? _kind;
     final lists = kind == _kind ? _lists : SimklListService.of(kind);
     final entry = (kind == _kind ? _data.byId[item.simklId] : null) ??
@@ -470,7 +558,7 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
     final result = quickAdd
         ? await simklAddOrEdit(context, entry, service: lists)
         : await showSimklEditSheet(context, entry, service: lists);
-    if (kind != _kind) return;
+    if (kind != _kind || !mounted) return result;
     switch (result) {
       case ListEditUpdated(entry: final saved):
         _update(_data.copyWith(byId: {..._data.byId, saved.id: saved}));
@@ -479,6 +567,7 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
       case ListEditUnchanged():
         break;
     }
+    return result;
   }
 
   @override
@@ -581,10 +670,11 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
   void _onScroll() {
     final position = _scroll.position;
     final offset = position.pixels;
-    if (_fabExtended && offset > 56) {
-      setState(() => _fabExtended = false);
-    } else if (!_fabExtended && offset <= 24) {
-      setState(() => _fabExtended = true);
+    // A notifier, not setState: only the button rebuilds.
+    if (_fabExtended.value && offset > 56) {
+      _fabExtended.value = false;
+    } else if (!_fabExtended.value && offset <= 24) {
+      _fabExtended.value = true;
     }
     if (_tabSyncScheduled || _programmaticTabScroll || _scroll.isAutoScrolling) return;
     if ((position.pixels - _lastSyncOffset).abs() < 24) return;
@@ -683,6 +773,7 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
   }
 
   bool _onUserScroll(UserScrollNotification notification) {
+    if (notification.depth != 0) return false; // a sideways strip inside a section
     if (notification.direction != ScrollDirection.idle) _heldTab = null;
     return false;
   }
@@ -726,6 +817,7 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
   }
 
   bool _onMetricsChanged(ScrollMetricsNotification notification) {
+    if (notification.depth != 0) return false; // a sideways strip inside a section
     if (_holdTappedSection()) return false;
     if (_tabSyncScheduled || _programmaticTabScroll || _scroll.isAutoScrolling) return false;
     _tabSyncScheduled = true;
@@ -746,14 +838,21 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     _pinnedExtent = top + SimklDetailHeader.toolbarHeight + SimklDetailHeader.tabBarHeight;
+    final fabLoading = !_data.hasContent && _data.state == SimklDetailLoadState.loading && _signedIn;
+    final fabAvailable = _data.hasContent && _signedIn && _data.listKnown;
     return Scaffold(
-      floatingActionButton: buildSimklDetailFab(
-        loading: !_data.hasContent && _data.state == SimklDetailLoadState.loading && _signedIn,
-        available: _data.hasContent && _signedIn && _data.listKnown,
-        entry: _data.entry,
-        extended: _fabExtended,
-        onPressed: _editList,
-      ),
+      floatingActionButton: !fabLoading && !fabAvailable
+          ? null
+          : ValueListenableBuilder<bool>(
+              valueListenable: _fabExtended,
+              builder: (context, extended, _) => buildSimklDetailFab(
+                loading: fabLoading,
+                available: fabAvailable,
+                entry: _data.entry,
+                extended: extended,
+                onPressed: _editList,
+              )!,
+            ),
       floatingActionButtonAnimator: SimklNoScalingAnimation(),
       body: RefreshIndicator(
         edgeOffset: _pinnedExtent,

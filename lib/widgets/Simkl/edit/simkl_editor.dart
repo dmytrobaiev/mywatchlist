@@ -31,12 +31,16 @@ ListEntryStatus simklAddStatusFor(ListEntryView entry) {
 ///
 /// Edits stay local until Save: the episodes go to the watch history first, then the status and
 /// the score, and the sheet closes with the entry Simkl now has. A failed write keeps the sheet
-/// open with the reason.
+/// open with the reason; what was already written counts as saved (a retry does not send it
+/// again, and closing the sheet reports it through [onConfirmed] and Cancel).
 class SimklEditor extends StatefulWidget {
   final ListEntryView entry;
   final SimklListService service;
   final ScrollController scrollController;
   final QuickEditSheetControls controls;
+
+  /// The entry as Simkl has it after each successful write (a save that failed halfway).
+  final ValueChanged<ListEntryView>? onConfirmed;
 
   const SimklEditor({
     super.key,
@@ -44,6 +48,7 @@ class SimklEditor extends StatefulWidget {
     required this.service,
     required this.scrollController,
     required this.controls,
+    this.onConfirmed,
   });
 
   @override
@@ -66,7 +71,10 @@ class _SimklEditorState extends State<SimklEditor> {
   double _headerH = 0;
   double _bodyH = 0;
 
-  ListEntryView get _entry => widget.entry;
+  /// The entry as Simkl last confirmed it: the sheet's entry, then each write's answer.
+  late ListEntryView _base = widget.entry;
+
+  ListEntryView get _entry => _base;
   bool get _isNew => _entry.status == null;
   bool get _busy => _saving || _deleting;
   int? get _max => _entry.total > 0 ? _entry.total : null;
@@ -101,7 +109,20 @@ class _SimklEditorState extends State<SimklEditor> {
     _confirmingDelete = false;
   }
 
-  void _changeStatus(ListEntryStatus status) => _edit(() => _status = status);
+  /// Completed on a finished title with a known total watches the episodes left, as
+  /// MyAnimeList's sheet does, so Simkl's history and the entry agree.
+  void _changeStatus(ListEntryStatus status) => _edit(() {
+        _status = status;
+        final max = _max;
+        if (status == ListEntryStatus.completed &&
+            !_movie &&
+            max != null &&
+            _progress < max &&
+            _entry.releaseState != ReleaseState.releasing) {
+          _progress = max;
+          _progressController.text = '$_progress';
+        }
+      });
 
   /// Episodes move the status as Simkl does: a planned title starts watching, the last known
   /// episode of a finished title completes it.
@@ -140,6 +161,7 @@ class _SimklEditorState extends State<SimklEditor> {
       var updated = _entry;
       if (!_movie && _progress != _entry.progress) {
         updated = await widget.service.setProgress(updated, _progress);
+        _confirm(updated);
       }
       final scoreChanged = _score != _entry.score;
       if (_isNew || _status != updated.status || scoreChanged) {
@@ -149,6 +171,7 @@ class _SimklEditorState extends State<SimklEditor> {
           score: scoreChanged || _isNew ? _score : null,
         );
       }
+      _confirm(updated);
       if (mounted) Navigator.of(context).pop(ListEditUpdated(updated));
     } catch (e) {
       if (mounted) {
@@ -159,6 +182,16 @@ class _SimklEditorState extends State<SimklEditor> {
       }
     }
   }
+
+  void _confirm(ListEntryView saved) {
+    if (identical(saved, _base)) return;
+    _base = saved;
+    widget.onConfirmed?.call(saved);
+  }
+
+  /// Cancel: nothing saved, or what a save that failed halfway already wrote.
+  ListEditResult get _cancelResult =>
+      identical(_base, widget.entry) ? const ListEditUnchanged() : ListEditUpdated(_base);
 
   Future<void> _delete() async {
     if (_busy || _isNew) return;
@@ -288,7 +321,7 @@ class _SimklEditorState extends State<SimklEditor> {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
                 key: const ValueKey('simkl-edit-cancel'),
-                onPressed: _busy ? null : () => Navigator.of(context).pop(const ListEditUnchanged()),
+                onPressed: _busy ? null : () => Navigator.of(context).pop(_cancelResult),
                 style: TextButton.styleFrom(
                   foregroundColor: scheme.onSurface,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

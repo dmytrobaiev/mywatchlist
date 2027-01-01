@@ -692,3 +692,51 @@ List<({String name, String url})> simklExternalLinks(
     if (id('anidb') case final v?) (name: 'AniDB', url: 'https://anidb.net/anime/$v'),
   ];
 }
+
+/// One reaction of an episode page's "What do you think?" box: its name as Simkl prints it
+/// (`Upvote`, `Funny`, `Love`, `Surprised`, `Angry`, `Sad`) and how many people picked it.
+@immutable
+class SimklReaction {
+  final String name;
+  final int count;
+
+  const SimklReaction(this.name, this.count);
+
+  /// Simkl's emoji for the reaction (`https://eu.simkl.in/emoji/upvote-512x512.png`).
+  String get emojiUrl => 'https://eu.simkl.in/emoji/${name.toLowerCase()}-512x512.png';
+}
+
+/// What an episode page of simkl.com adds to the API's episode: its other titles (romaji,
+/// native, alternative), the content rating, the network, the reactions. Also the title,
+/// synopsis, picture, date and runtime the page shows, for an episode the API has no copy of.
+/// Each field is null (or empty) when its block was not found.
+@immutable
+class SimklEpisodePage {
+  final String? title;
+  final List<String> otherTitles;
+  final String? description;
+  final String? imageUrl;
+  final String? aired;
+  final String? rating;
+  final int? runtime;
+  final String? network;
+  final List<SimklReaction> reactions;
+
+  /// "6 responses": the people who reacted.
+  final int? responses;
+
+  const SimklEpisodePage({
+    this.title,
+    this.otherTitles = const [],
+    this.description,
+    this.imageUrl,
+    this.aired,
+    this.rating,
+    this.runtime,
+    this.network,
+    this.reactions = const [],
+    this.responses,
+  });
+
+  int get reactionCount => reactions.fold(0, (sum, r) => sum + r.count);
+}

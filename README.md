@@ -89,6 +89,7 @@ One app, four trackers: each connected account works as its own app, with its ow
 ## 📚 Documentation
 
 - [MAL anime page: data sources and network requests](docs/anime-detail-data-sources.md): every request the anime page makes, the section behind it, the source tried first and its fallbacks (MAL API, MAL website, Tenrai, jikan-edge, the meta server, the airing schedule).
+- [Simkl tracker: data sources and network requests](docs/simkl-data-sources.md): every request of the Simkl app (home, list and writes, title page, episodes, Watch order, search, explore, calendar, profile), its cache and its fallback (Simkl API, Simkl CDN, simkl.com, TMDB through the meta server).
 
 ## 🤝 Contributing
 

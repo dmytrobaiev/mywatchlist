@@ -90,7 +90,7 @@ void main() {
     });
   });
 
-  test('list rows take the next airing of the calendar as a Japan-time weekly slot', () {
+  test('list rows take the next airing of the calendar as their own next episode', () {
     const entries = [
       ListEntryView(id: 1, category: 'anime', title: 'Airing', status: ListEntryStatus.current, progress: 3, total: 12, score: 8),
       ListEntryView(id: 2, category: 'anime', title: 'Not in the calendar', releaseState: ReleaseState.finished),
@@ -102,11 +102,14 @@ void main() {
     ];
     final out = simklWithAiring(entries, calendar, now);
     expect(out[0].releaseState, ReleaseState.releasing);
-    expect(out[0].broadcast, const BroadcastSlot(DateTime.thursday, 0));
-    expect(out[0].broadcast!.nextAiring(now), DateTime.utc(2026, 10, 28, 15));
+    expect(out[0].nextAiringAt, DateTime.utc(2026, 10, 28, 15));
+    expect(out[0].nextEpisode, 4);
+    expect(out[0].ownSchedule, isTrue);
     expect(out[0].score, 8, reason: 'the rest of the entry is kept');
     expect(out[0].progress, 3);
-    expect(identical(out[1], entries[1]), isTrue);
+    expect(out[1].ownSchedule, isTrue);
+    expect(out[1].nextAiringAt, isNull);
+    expect(out[1].releaseState, ReleaseState.finished);
   });
 
   test('countdowns and durations read in the app language', () {

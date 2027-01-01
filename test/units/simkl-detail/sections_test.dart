@@ -32,6 +32,8 @@ class FakeHost implements SimklDetailHost {
   @override
   bool get checkingIn => false;
   @override
+  int get forumsGeneration => 0;
+  @override
   SimklNextToWatch? nextToWatch(int simklId) => null;
   @override
   dynamic noSuchMethod(Invocation invocation) => null;

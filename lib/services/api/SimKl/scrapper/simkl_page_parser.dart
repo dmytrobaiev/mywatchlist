@@ -35,6 +35,12 @@ List<SimklComment>? parseSimklComments(String html) => _guard(() => _comments(ht
 /// Memos page `…/memos/` (C5): every memo with the rating bucket of its column.
 List<SimklMemo>? parseSimklMemos(String html) => _guard(() => _memos(html_parser.parse(html)));
 
+/// Episode page `…/episode-{n}/` (anime) or `…/season-{s}/episode-{n}/` (shows): the titles,
+/// the short info line (`Episode 5 | Aired on October 6, 2023 | PG-13 | 25 min. | Nippon TV`),
+/// the synopsis, the picture and the reactions. Read 2027-01-01 on Frieren episode 5 and Game of
+/// Thrones S1E3. The episode's comments load by script: they are not in the page.
+SimklEpisodePage? parseSimklEpisodePage(String html) => _guard(() => _episodePage(html_parser.parse(html)));
+
 T? _guard<T>(T? Function() read) {
   try {
     return read();
@@ -353,4 +359,62 @@ List<SimklMemo>? _memos(Document doc) {
     }
   }
   return out;
+}
+
+SimklEpisodePage? _episodePage(Document doc) {
+  final info = doc.querySelector('.SimklTVDetailEpisodeSeriesEpisodeShortInfo');
+  final titleEl = doc.querySelector('.SimklTVDetailEpisodeSeriesTitle .episode-title-spoiler') ??
+      doc.querySelector('.SimklTVDetailEpisodeMobileSubtitle');
+  final description = _guard(() => _text(doc.querySelector('.episode-description-text')));
+  if (info == null && titleEl == null && description == null) return null;
+
+  final title = _text(titleEl);
+  final others = <String>[];
+  for (final h in doc.querySelectorAll('.SimklTVDetailEpisodeDescTitle h3')) {
+    final t = _clean(h.text);
+    if (t.isNotEmpty && t != title && !others.contains(t)) others.add(t);
+  }
+
+  String? aired, rating, network;
+  int? runtime;
+  if (info != null) {
+    network = _text(info.querySelector('a[href*="network"]'));
+    aired = _text(info.querySelector('a[href*="/today/"]'));
+    for (final raw in _clean(info.text).split('|')) {
+      final part = raw.trim();
+      final minutes = RegExp(r'^(\d+)\s*min').firstMatch(part);
+      if (minutes != null) {
+        runtime = int.tryParse(minutes.group(1)!);
+      } else if (rating == null && RegExp(r'^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*\+?$').hasMatch(part) && part != network) {
+        rating = part;
+      }
+    }
+  }
+
+  final image = doc.querySelector('#detailScreenImg') ?? doc.querySelector('.SimklTVDetailEpisodeImage');
+  final reactions = <SimklReaction>[];
+  for (final item in doc.querySelectorAll('.SimklTVCommentsEmotionsIcons .SimklTVCommentsEmotionsItem')) {
+    final name = _text(item.querySelector('.SimklTVCommentsEmotionsItemTitle'));
+    if (name == null) continue;
+    reactions.add(SimklReaction(name, _firstInt(item.querySelector('.SimklTVCommentsEmotionsItemNumber')?.text) ?? 0));
+  }
+
+  return SimklEpisodePage(
+    title: title,
+    otherTitles: others,
+    description: description,
+    imageUrl: _abs(image?.attributes['src']),
+    aired: aired,
+    rating: rating,
+    runtime: runtime,
+    network: network,
+    reactions: reactions,
+    responses: _firstInt(doc.querySelector('.SimklTVCommentsEmotionsDesc')?.text),
+  );
+}
+
+/// The cleaned text of [e], null when absent or blank.
+String? _text(Element? e) {
+  final t = _clean(e?.text);
+  return t.isEmpty ? null : t;
 }

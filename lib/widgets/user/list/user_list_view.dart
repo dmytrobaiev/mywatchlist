@@ -162,10 +162,17 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     }
   }
 
-  /// Drops any entries deleted from outside My List (e.g. Details, Home, Search)
-  /// from mounted tab controllers immediately so removed titles never linger.
+  /// Follows entries changed from outside My List (e.g. Details, Home, Calendar) and drops
+  /// the ones deleted there from mounted tab controllers, so the tabs never show old data.
   void _onCacheChanged() {
     if (!mounted || !_ready) return;
+    for (final tabs in _controllers.entries) {
+      var moved = false;
+      for (final controller in tabs.value.values) {
+        if (controller.followCache()) moved = true;
+      }
+      if (moved) unawaited(_reloadCounts(tabs.key));
+    }
     for (final entry in _controllers.entries) {
       final category = entry.key;
       final removedIds = _cache.removedIdsOf(

@@ -4,11 +4,12 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/data/cache/query_cache.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_client.dart' show SimklRateLimited;
+import 'package:mywatchlist/services/api/SimKl/simkl_client.dart' show SimklClient, SimklRateLimited;
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_relations_model.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_client.dart';
 
 export 'package:mywatchlist/services/api/SimKl/simkl_relations_model.dart';
@@ -87,10 +88,12 @@ class SimklFranchiseGraph {
   final Map<int, SimklRelationEntry> nodes;
   final List<SimklRelationEdge> edges;
 
-  /// False when the walk stopped early ([rateLimited], or [bounded] by the node limit): shown,
-  /// never written to disk.
+  /// Not [complete] when the walk stopped early ([rateLimited], or [bounded] by the node
+  /// limit) or a title could not be read ([failed]: network, server error): shown, never
+  /// aliased nor written to disk.
   final bool rateLimited;
   final bool bounded;
+  final bool failed;
 
   final Map<(SimklKind, int, int), SimklWatchOrder> _orders = {};
 
@@ -102,9 +105,10 @@ class SimklFranchiseGraph {
     required this.edges,
     this.rateLimited = false,
     this.bounded = false,
+    this.failed = false,
   });
 
-  bool get complete => !rateLimited && !bounded;
+  bool get complete => !rateLimited && !bounded && !failed;
 
   /// The kinds of the franchise, the opened title's first.
   List<SimklKind> get kinds {
@@ -195,20 +199,28 @@ class SimklRelationsService {
     this.concurrency = 5,
     this.maxGraphs = 32,
     this.diskMaxAge = const Duration(days: 3),
+    this.partialMaxAge = const Duration(minutes: 1),
+    this.maxTitles = 200,
+    String Function()? language,
+    DateTime Function()? now,
   })  : _fetch = fetch ?? _detailFetch,
+        _language = language ?? _appLanguage,
+        _now = now ?? DateTime.now,
         _peek = peek ?? _detailPeek,
         _tmdbTitle = tmdbTitle ?? SimklTmdbClient.instance.title,
         _store = store;
 
   static SimklRelationsService instance = SimklRelationsService();
 
+  /// The record straight from Simkl (`GET /{kind}/{id}`): a walk reads up to [maxNodes] of
+  /// them, which would evict the title pages' episodes, pages and reviews from their cache.
   static Future<SimklTitle?> _detailFetch(int id, SimklKind kind) async {
-    try {
-      return await SimklDetailService.instance.title(id, kind: kind);
-    } on SimklTitleNotFound {
-      return null;
-    }
+    final data = await SimklClient.instance.getPublic('/${kind.api}/$id');
+    return SimklTitle.fromJson(data, fallbackId: id, language: SimklTitlePreference.language, kind: kind);
   }
+
+  /// The titles' languages: Simkl's title language and TMDB's (collection parts).
+  static String _appLanguage() => '${SimklTitlePreference.language.name}.${SimklTmdbClient.instance.language}';
 
   static SimklTitle? _detailPeek(int id, SimklKind kind) =>
       SimklDetailService.instance.peek<SimklTitle>(SimklDetailService.titleKey(id, kind));
@@ -222,25 +234,52 @@ class SimklRelationsService {
   final int maxGraphs;
   final Duration diskMaxAge;
 
+  /// A franchise that loaded only in part is walked again after this.
+  final Duration partialMaxAge;
+
+  /// Records kept for the walks (the oldest go first).
+  final int maxTitles;
+
+  final String Function() _language;
+  final DateTime Function() _now;
+
   /// Records fetched (not found in memory) since the service was made (tests, diagnostics).
   int fetches = 0;
 
-  final Map<String, SimklTitle> _titles = {};
+  final LinkedHashMap<String, SimklTitle> _titles = LinkedHashMap();
   final LinkedHashMap<String, SimklFranchiseGraph> _graphs = LinkedHashMap();
+  final Expando<DateTime> _partialAt = Expando('simkl partial franchise');
   final Map<String, Future<SimklFranchiseGraph?>> _inflight = {};
   final Map<String, ValueNotifier<int>> _progress = {};
   int _generation = 0;
 
-  static String _key(int id, SimklKind kind) => '${kind.name}:$id';
+  /// The key of a title: its titles are in the current languages, so another language is
+  /// another key.
+  String _key(int id, SimklKind kind) => '${_language()}:${kind.name}:$id';
+
+  static String _diskKey(String key) => 'rel:simkl:$key';
+  static String _aliasKey(String key) => 'rel:simkl:alias:$key';
 
   /// The record of [simklId] read by a walk this session, or by the title pages.
   SimklTitle? cachedTitle(int simklId, SimklKind kind) => _titles[_key(simklId, kind)] ?? _peek(simklId, kind);
 
-  /// The franchise of [simklId] when it is in memory (no request).
+  void _keepTitle(String key, SimklTitle t) {
+    _titles.remove(key);
+    _titles[key] = t;
+    while (_titles.length > maxTitles) {
+      _titles.remove(_titles.keys.first);
+    }
+  }
+
+  /// The franchise of [simklId] when it is in memory (no request). A franchise that loaded
+  /// only in part is forgotten after [partialMaxAge], so the next open walks it again.
   SimklFranchiseGraph? peek(int simklId, SimklKind kind) {
     final key = _key(simklId, kind);
     final g = _graphs.remove(key);
-    if (g != null) _graphs[key] = g; // most recent last
+    if (g == null) return null;
+    final partialAt = _partialAt[g];
+    if (partialAt != null && _now().difference(partialAt) > partialMaxAge) return null;
+    _graphs[key] = g; // most recent last
     return g;
   }
 
@@ -263,7 +302,7 @@ class SimklRelationsService {
     final key = _key(simklId, kind);
     if (!force) {
       final hit = peek(simklId, kind);
-      if (hit != null) return SynchronousFuture(hit);
+      if (hit != null) return Future.value(hit);
       final running = _inflight[key];
       if (running != null) return running;
     }
@@ -279,7 +318,12 @@ class SimklRelationsService {
   Future<SimklFranchiseGraph?> _load(int id, SimklKind kind, bool force, int generation) async {
     final key = _key(id, kind);
     if (!force) {
-      final saved = await _store.read('rel:simkl:$key', diskMaxAge);
+      var saved = await _store.read(_diskKey(key), diskMaxAge);
+      if (saved == null) {
+        // Another title of a franchise walked in an earlier session.
+        final alias = (await _store.read(_aliasKey(key), diskMaxAge))?['alias'];
+        if (alias is String) saved = await _store.read(_diskKey(alias), diskMaxAge);
+      }
       final restored = saved == null ? null : SimklFranchiseGraph.fromJson(saved);
       if (restored != null) {
         if (generation == _generation) _put(key, restored);
@@ -292,26 +336,35 @@ class SimklRelationsService {
     if (root == null) return null;
 
     SimklFranchiseGraph? graph;
-    final isMovie = root.kind == SimklKind.movie || root.animeType?.toLowerCase() == 'movie';
-    if (isMovie) graph = await _collection(root);
+    // An anime film walks its Simkl relations (its series, OVAs, other films); the TMDB
+    // collection only stands in when it has none.
+    final animeMovie = root.kind == SimklKind.anime && root.animeType?.toLowerCase() == 'movie';
+    if (root.kind == SimklKind.movie || (animeMovie && root.relations.isEmpty)) graph = await _collection(root);
     if (graph == null && root.relations.isNotEmpty) graph = await walk.relations(root);
     graph ??= _franchise(root);
 
     if (generation == _generation) {
       _put(key, graph);
-      if (graph.complete) unawaited(_store.write('rel:simkl:$key', graph.toJson(), diskMaxAge));
+      if (graph.complete) {
+        unawaited(_store.write(_diskKey(key), graph.toJson(), diskMaxAge));
+        for (final alias in _aliasesOf(graph)) {
+          if (alias != key) unawaited(_store.write(_aliasKey(alias), {'v': 1, 'alias': key}, diskMaxAge));
+        }
+      }
     }
     return graph;
   }
 
+  /// The keys of the titles that open [graph] too: any title of a complete walked franchise.
+  Set<String> _aliasesOf(SimklFranchiseGraph graph) => {
+        if (graph.source != SimklFranchiseSource.franchise && graph.complete)
+          for (final n in graph.nodes.values)
+            if (n.simklId != null) _key(n.simklId!, n.kind),
+      };
+
   void _put(String rootKey, SimklFranchiseGraph graph) {
-    final keys = <String>{rootKey};
-    // Any title of a walked franchise opens the same franchise.
-    if (graph.source != SimklFranchiseSource.franchise && graph.complete) {
-      for (final n in graph.nodes.values) {
-        if (n.simklId != null) keys.add(_key(n.simklId!, n.kind));
-      }
-    }
+    if (!graph.complete) _partialAt[graph] ??= _now();
+    final keys = <String>{rootKey, ..._aliasesOf(graph)};
     for (final k in keys) {
       _graphs.remove(k);
       _graphs[k] = graph;
@@ -441,6 +494,7 @@ class _Walk {
   final Map<int, Future<SimklTitle?>> _asked = {};
   bool rateLimited = false;
   bool bounded = false;
+  bool failed = false;
 
   Future<SimklTitle?> fetchRoot(int id, SimklKind kind) async {
     try {
@@ -453,7 +507,7 @@ class _Walk {
   Future<SimklTitle?> _get(int id, SimklKind kind, {bool root = false}) {
     final known = _asked[id];
     if (known != null) return known;
-    final key = SimklRelationsService._key(id, kind);
+    final key = service._key(id, kind);
     if (!force || !root) {
       final kept = service._titles[key] ?? (force ? null : service._peek(id, kind));
       if (kept != null) return _asked[id] = Future.value(kept);
@@ -465,7 +519,7 @@ class _Walk {
     if (rateLimited) return Future.value(null);
     service.fetches++;
     return _asked[id] = service._fetch(id, kind).then((t) {
-      if (t != null && service._generation == generation) service._titles[key] = t;
+      if (t != null && service._generation == generation) service._keepTitle(key, t);
       return t;
     });
   }
@@ -477,7 +531,9 @@ class _Walk {
       rateLimited = true;
       return null;
     } catch (e) {
+      // Network or server error: the franchise is shown without this title, never kept as whole.
       if (kDebugMode) debugPrint('SimklRelationsService: $id failed: $e');
+      failed = true;
       return null;
     }
   }
@@ -542,6 +598,7 @@ class _Walk {
       ]),
       rateLimited: rateLimited,
       bounded: bounded,
+      failed: failed,
     );
   }
 }

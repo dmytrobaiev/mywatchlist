@@ -26,8 +26,8 @@ Future<R> _computeRunner<Q, R>(R Function(Q input) parse, Q input) => compute(pa
 /// - the record (`GET /{tv|anime|movies}/{id}`) and the episodes (`GET /{tv|anime}/episodes/{id}`,
 ///   none for a movie) through
 ///   [SimklClient] (Cloudflare-cached by Simkl, not counted against the quota);
-/// - the title page and its `reviews/`, `comments/`, `memos/` sub-pages from simkl.com through
-///   [SimklWebClient] (desktop User-Agent, one request per second), parsed off the UI isolate.
+/// - the title page, its `reviews/`, `comments/`, `memos/` sub-pages and its episode pages from
+///   simkl.com through [SimklWebClient] (desktop User-Agent, one request per second), parsed off the UI isolate.
 ///
 /// Answers are kept in memory for [ttl] (the last [maxEntries] of each kind) and concurrent
 /// asks for the same thing share one request.
@@ -95,12 +95,16 @@ class SimklDetailService {
     _kept.removeWhere((k, _) => k.endsWith(':$simklId'));
   }
 
-  static String titleKey(int id, [SimklKind kind = SimklKind.anime]) => '${kind.name}:title:$id';
+  /// The record is titled for the profile's language: each language has its own entry.
+  static String titleKey(int id, [SimklKind kind = SimklKind.anime, SimklTitleLanguage? lang]) =>
+      '${kind.name}:title:${(lang ?? SimklTitlePreference.language).name}:$id';
   static String episodesKey(int id, [SimklKind kind = SimklKind.anime]) => '${kind.name}:episodes:$id';
   static String pageKey(int id, [SimklKind kind = SimklKind.anime]) => '${kind.name}:page:$id';
   static String reviewsKey(int id, [SimklKind kind = SimklKind.anime]) => '${kind.name}:reviews:$id';
   static String commentsKey(int id, [SimklKind kind = SimklKind.anime]) => '${kind.name}:comments:$id';
   static String memosKey(int id, [SimklKind kind = SimklKind.anime]) => '${kind.name}:memos:$id';
+  static String episodePageKey(int id, SimklEpisode e, [SimklKind kind = SimklKind.anime]) =>
+      '${kind.name}:episode:${e.season ?? '-'}x${e.number}:$id';
 
   /// `https://simkl.com/{tv|anime|movies}/{id}/{slug}` (no trailing slash: that form redirects).
   static String pageUrl(int id, String? slug, [SimklKind kind = SimklKind.anime]) => kind.pageUrl(id, slug);
@@ -108,19 +112,30 @@ class SimklDetailService {
   static String subPageUrl(int id, String? slug, String sub, [SimklKind kind = SimklKind.anime]) =>
       '${pageUrl(id, slug, kind)}/$sub/';
 
+  /// The page of episode [e] on simkl.com: `…/season-{s}/episode-{n}/` for a show,
+  /// `…/episode-{n}/` for an anime; the title page itself for a special or an unnumbered one.
+  static String episodeUrl(int id, String? slug, SimklEpisode e, [SimklKind kind = SimklKind.anime]) {
+    final base = pageUrl(id, slug, kind);
+    final n = e.number;
+    if (n == null || e.isSpecial) return base;
+    return e.season != null ? '$base/season-${e.season}/episode-$n/' : '$base/episode-$n/';
+  }
+
   /// The full record. Throws [SimklTitleNotFound] for an unknown id.
-  Future<SimklTitle> title(int id, {SimklKind kind = SimklKind.anime, bool force = false}) =>
-      _cached(titleKey(id, kind), () async {
+  Future<SimklTitle> title(int id, {SimklKind kind = SimklKind.anime, bool force = false}) {
+    final lang = SimklTitlePreference.language;
+    return _cached(titleKey(id, kind, lang), () async {
         final data = await _client.getPublic('/${kind.api}/$id');
         final title = SimklTitle.fromJson(
           data,
           fallbackId: id,
-          language: SimklTitlePreference.language,
+          language: lang,
           kind: kind,
         );
         if (title == null) throw SimklTitleNotFound(id);
         return title;
       }, force: force);
+  }
 
   /// The episodes and specials, in Simkl's order (a movie has none).
   Future<List<SimklEpisode>> episodes(int id, {SimklKind kind = SimklKind.anime, bool force = false}) {
@@ -151,6 +166,17 @@ class SimklDetailService {
         final html = await _web.page(subPageUrl(id, slug, 'comments', kind));
         return _run(parseSimklComments, html);
       }, force: force);
+
+  /// What the episode page adds to the API's episode [e] (null when the markup is not
+  /// recognised, or for a special, which has no page of its own).
+  Future<SimklEpisodePage?> episodePage(int id, String? slug, SimklEpisode e,
+      {SimklKind kind = SimklKind.anime, bool force = false}) {
+    if (e.number == null || e.isSpecial) return Future.value(null);
+    return _cached(episodePageKey(id, e, kind), () async {
+      final html = await _web.page(episodeUrl(id, slug, e, kind));
+      return _run(parseSimklEpisodePage, html);
+    }, force: force);
+  }
 
   /// Members' memos (null when the markup is not recognised).
   Future<List<SimklMemo>?> memos(int id, String? slug, {SimklKind kind = SimklKind.anime, bool force = false}) => _cached(memosKey(id, kind), () async {

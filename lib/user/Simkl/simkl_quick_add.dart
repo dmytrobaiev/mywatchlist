@@ -15,6 +15,9 @@ abstract final class SimklQuickAdd {
   static final ValueNotifier<SimklQuickAddAction> _value = ValueNotifier(fallback);
   static Future<SimklQuickAddAction>? _loading;
 
+  /// The user picked a choice: the saved one, read after, must not replace it.
+  static bool _changed = false;
+
   /// The choice, to listen to (the saved one is read in the background on first access).
   static ValueNotifier<SimklQuickAddAction> get notifier {
     load().ignore();
@@ -30,7 +33,7 @@ abstract final class SimklQuickAdd {
           final prefs = await SharedPreferences.getInstance();
           final saved = prefs.getString(prefKey);
           final action = SimklQuickAddAction.values.where((a) => a.name == saved).firstOrNull;
-          if (action != null) _value.value = action;
+          if (action != null && !_changed) _value.value = action;
         } catch (_) {
           // nothing saved: the fallback
         }
@@ -38,6 +41,7 @@ abstract final class SimklQuickAdd {
       }();
 
   static void set(SimklQuickAddAction action) {
+    _changed = true;
     _loading ??= Future.value(action);
     if (_value.value == action) return;
     _value.value = action;
@@ -48,6 +52,7 @@ abstract final class SimklQuickAdd {
   @visibleForTesting
   static void reset() {
     _loading = null;
+    _changed = false;
     _value.value = fallback;
   }
 }

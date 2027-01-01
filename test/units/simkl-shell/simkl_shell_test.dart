@@ -192,7 +192,8 @@ void main() {
     SimklStartTab.instance.unload();
     await pumpApp(tester);
     expect(find.byType(SimklUserPage), findsOneWidget);
-    expect(find.byType(SimklHomePage), findsNothing);
+    expect(find.byType(SimklHomePage, skipOffstage: false), findsNothing,
+        reason: 'Home is never built (nor its requests started) before the saved page is known');
   });
 
   testWidgets('a start page this build does not know, and the old start catalogue, open Home', (tester) async {

@@ -53,7 +53,6 @@ class SimklSettingsPage extends StatelessWidget {
     final image = context.select<AccountBloc, String?>(
       (bloc) => bloc.state is AccountLoaded ? (bloc.state as AccountLoaded).profileImageUrl : null,
     );
-    final name = UserSimklV2.instance.username;
     return Scaffold(
       body: CustomScrollView(
         slivers: [
@@ -72,12 +71,16 @@ class SimklSettingsPage extends StatelessWidget {
           ),
           SliverToBoxAdapter(child: SimklSettingsHeader(s.Settings_Section_Account)),
           SliverToBoxAdapter(
-            child: SimklSettingsTile(
-              key: const ValueKey('simkl-account'),
-              leading: AvatarWidget(url: image, isNetworkImage: image != null, height: 40, width: 40),
-              title: name ?? 'Simkl',
-              subtitle: s.Skm_Settings_Account,
-              onTap: () => AppRoutes.openManageAccounts(context),
+            // The name follows a new sign-in from "Manage accounts".
+            child: ListenableBuilder(
+              listenable: UserSimklV2.instance,
+              builder: (context, _) => SimklSettingsTile(
+                key: const ValueKey('simkl-account'),
+                leading: AvatarWidget(url: image, isNetworkImage: image != null, height: 40, width: 40),
+                title: UserSimklV2.instance.username ?? 'Simkl',
+                subtitle: s.Skm_Settings_Account,
+                onTap: () => AppRoutes.openManageAccounts(context),
+              ),
             ),
           ),
           const SliverToBoxAdapter(child: SimklSettingsHeader('Simkl')),

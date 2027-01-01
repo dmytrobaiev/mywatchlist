@@ -33,16 +33,20 @@ class SimklHomePreferencesCubit extends Cubit<SimklHomeState> {
 
   Future<void>? _loading;
 
+  /// A change was made: a saved layout read after it must not replace it.
+  bool _changed = false;
+
   /// Reads the saved layout once.
   Future<void> ensureLoaded() => _loading ??= _load();
 
   Future<void> _load() async {
     final saved = await SimklHomePreferences.load();
-    if (!isClosed) emit(SimklHomeState(saved, loaded: true));
+    if (!isClosed && !_changed) emit(SimklHomeState(saved, loaded: true));
   }
 
   /// Shows [preferences] and saves them.
   Future<void> update(SimklHomePreferences preferences) async {
+    _changed = true;
     _loading ??= Future<void>.value();
     emit(SimklHomeState(preferences, loaded: true));
     try {

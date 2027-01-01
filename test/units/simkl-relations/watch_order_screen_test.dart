@@ -71,7 +71,7 @@ void main() {
     expect(p.watchedUnits, 25 + 12 + 4);
   });
 
-  test('a collection movie without Simkl id matches the list by title and year', () {
+  test('a collection movie without Simkl id matches the list by its looked-up id, never by title', () {
     const entry = SimklRelationEntry(
       id: -10138,
       tmdbId: 10138,
@@ -82,7 +82,9 @@ void main() {
     );
     final mine = ListEntryView(id: 63500, category: 'movie', title: 'Iron Man 2', releaseStart: '2010', status: ListEntryStatus.completed);
     final lists = SimklListStatuses({SimklKind.movie: {63500: mine}});
-    expect(lists.of(entry)?.id, 63500);
+    expect(lists.of(entry), isNull);
+    final looked = SimklListStatuses({SimklKind.movie: {63500: mine}}, tmdbToSimkl: {10138: 63500});
+    expect(looked.of(entry)?.id, 63500);
   });
 
   testWidgets('watch order: timeline, progress, then the graph without a new request', (tester) async {

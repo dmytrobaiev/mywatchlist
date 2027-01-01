@@ -1,11 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_stats_service.dart' show simklIsPaid;
 import 'package:mywatchlist/user/user_simkl_v2.dart';
-import 'package:mywatchlist/utils/sidebar_bg_manager.dart';
 import 'package:mywatchlist/widgets/Simkl/profile/simkl_profile_data.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
@@ -27,60 +24,27 @@ String? simklProfilePicture(SimklProfileData data) {
 /// place, in the band between the toolbar and the tab strip of the profile app bar, sliding
 /// under the toolbar as it collapses.
 ///
-/// The banner behind the whole header is the picture the user chose (the app's banner, the
-/// one MAL's profile and the sidebar show), else the fanart of what the user watches now on
-/// Simkl; without either the header sits on the surface.
-class SimklProfileHeader extends StatefulWidget {
+/// The banner behind the whole header is Simkl's: the fanart of what the user watches now
+/// (`/users/recently-watched-background`), as on the user's simkl.com profile. The app's own
+/// banner belongs to MAL's profile and is not shown here. Without a fanart the header sits on
+/// the surface.
+class SimklProfileHeader extends StatelessWidget {
   final SimklProfileData data;
   final double bottomInset;
 
-  /// Test hook: the chosen banner's file (null = ask [SidebarBackgroundManager]).
-  final Future<String?> Function()? bannerPath;
-
-  const SimklProfileHeader({super.key, required this.data, this.bottomInset = 0, this.bannerPath});
+  const SimklProfileHeader({super.key, required this.data, this.bottomInset = 0});
 
   /// Height of the band (avatar, name, details) inside the profile app bar.
   static const double bandHeight = 120;
 
   @override
-  State<SimklProfileHeader> createState() => _SimklProfileHeaderState();
-}
-
-class _SimklProfileHeaderState extends State<SimklProfileHeader> {
-  String? _bannerPath;
-
-  @override
-  void initState() {
-    super.initState();
-    SidebarBackgroundManager.changes.addListener(_loadBanner);
-    _loadBanner();
-  }
-
-  @override
-  void dispose() {
-    SidebarBackgroundManager.changes.removeListener(_loadBanner);
-    super.dispose();
-  }
-
-  Future<void> _loadBanner() async {
-    String? path;
-    try {
-      path = await (widget.bannerPath ?? SidebarBackgroundManager.instance.getCurrentBackgroundImagePath)();
-    } catch (_) {
-      path = null;
-    }
-    if (mounted && path != _bannerPath) setState(() => _bannerPath = path);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final path = _bannerPath;
-    final cover = widget.data.nowWatching?.coverUrl;
-    final url = path == null && cover != null && cover.isNotEmpty ? cover : null;
-    final hasPicture = path != null || url != null;
+    final cover = data.nowWatching?.coverUrl;
+    final url = cover != null && cover.isNotEmpty ? cover : null;
+    final hasPicture = url != null;
     final band = _CollapsingBand(
-      bottomInset: widget.bottomInset,
-      child: SimklProfileHeaderBand(data: widget.data, onPicture: hasPicture),
+      bottomInset: bottomInset,
+      child: SimklProfileHeaderBand(data: data, onPicture: hasPicture),
     );
     if (!hasPicture) return band;
     final tokens = AppColors.of(context);
@@ -88,11 +52,11 @@ class _SimklProfileHeaderState extends State<SimklProfileHeader> {
       fit: StackFit.expand,
       children: [
         Padding(
-          padding: EdgeInsets.only(bottom: widget.bottomInset),
+          padding: EdgeInsets.only(bottom: bottomInset),
           child: Stack(
             fit: StackFit.expand,
             children: [
-              ExcludeSemantics(child: _Picture(path: path, url: url)),
+              ExcludeSemantics(child: _Picture(url: url)),
               // MAL's two plain gradients: the top one for the toolbar icons, the bottom one
               // for the name.
               Align(
@@ -305,31 +269,22 @@ class _Avatar extends StatelessWidget {
 }
 
 class _Picture extends StatelessWidget {
-  final String? path;
   final String? url;
 
-  const _Picture({this.path, this.url});
+  const _Picture({this.url});
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final path = this.path;
-    if (path == null) {
-      final link = url;
-      if (link == null || link.isEmpty) return ColoredBox(color: cs.surfaceContainerHighest);
-      // Decoded once at the screen width (MAL's header: a layout-sized decode changed on every
-      // scrolled frame).
-      final media = MediaQuery.of(context);
-      return Image(
-        image: AppImage.provider(link, logicalWidth: media.size.width, devicePixelRatio: media.devicePixelRatio),
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
-        errorBuilder: (_, __, ___) => ColoredBox(color: cs.surfaceContainerHighest),
-      );
-    }
+    final link = url;
+    if (link == null || link.isEmpty) return ColoredBox(color: cs.surfaceContainerHighest);
+    // Decoded once at the screen width (MAL's header: a layout-sized decode changed on every
+    // scrolled frame).
+    final media = MediaQuery.of(context);
     return Image(
-      image: ResizeImage(FileImage(File(path)), width: 1080),
+      image: AppImage.provider(link, logicalWidth: media.size.width, devicePixelRatio: media.devicePixelRatio),
       fit: BoxFit.cover,
+      gaplessPlayback: true,
       errorBuilder: (_, __, ___) => ColoredBox(color: cs.surfaceContainerHighest),
     );
   }

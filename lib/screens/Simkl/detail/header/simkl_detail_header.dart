@@ -89,7 +89,9 @@ class SimklDetailHeader extends StatelessWidget {
       ),
     );
     final banner = data.bannerUrl;
-    final waiting = banner == null && (data.artPending || data.tmdbPending);
+    // Until the record is in, TMDB's backdrop may still come: no cover in between.
+    final waiting = banner == null &&
+        (data.artPending || data.tmdbPending || (!data.hasContent && data.state == SimklDetailLoadState.loading));
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -524,8 +526,9 @@ String? simklNextAiring(SimklDetailData data, DateTime now) {
   final next = data.tmdb?.nextEpisode;
   final date = next?.airDate;
   if (next == null || date == null) return null;
-  final at = DateTime.utc(date.year, date.month, date.day);
+  // A calendar day without time: the local day, not midnight UTC.
+  final at = DateTime(date.year, date.month, date.day);
   final when = at.isAfter(now) ? SimklFormat.countdown(at, now) : null;
   final code = 'S${next.season}E${next.number}';
-  return when == null ? '$code · ${SimklFormat.episodeDate(at)}' : '$code · $when';
+  return when == null ? '$code · ${SimklFormat.calendarDay(at)}' : '$code · $when';
 }

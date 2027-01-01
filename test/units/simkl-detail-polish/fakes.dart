@@ -20,6 +20,8 @@ class FakeHost implements SimklDetailHost {
   @override
   bool get checkingIn => false;
   @override
+  int get forumsGeneration => 0;
+  @override
   SimklNextToWatch? nextToWatch(int simklId) => null;
   @override
   void openUrl(String url, {bool external = false}) => opened.add(url);

@@ -9,6 +9,7 @@ import 'package:mywatchlist/screens/Simkl/detail/simkl_detail_data.dart';
 import 'package:mywatchlist/screens/Simkl/detail/simkl_detail_host.dart';
 import 'package:mywatchlist/screens/Simkl/detail/simkl_detail_sections.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_title.dart';
 import 'package:mywatchlist/widgets/Simkl/detail/simkl_detail_widgets.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_format.dart';
@@ -73,6 +74,8 @@ SimklDetailSection? simklForumsSection(SimklDetailData data, SimklDetailHost hos
       children: [
         if (comments)
           SimklLazyLoad<List<SimklComment>>(
+            key: ValueKey(('comments', host.forumsGeneration)),
+            initial: () => host.service.peek<List<SimklComment>>(SimklDetailService.commentsKey(data.simklId, data.kind)),
             load: () => host.service.comments(data.simklId, slug, kind: data.kind),
             builder: (context, items, done) {
               if (!done) return const SimklBlockSkeleton(height: 120);
@@ -86,6 +89,8 @@ SimklDetailSection? simklForumsSection(SimklDetailData data, SimklDetailHost hos
           ),
         if (memos)
           SimklLazyLoad<List<SimklMemo>>(
+            key: ValueKey(('memos', host.forumsGeneration)),
+            initial: () => host.service.peek<List<SimklMemo>>(SimklDetailService.memosKey(data.simklId, data.kind)),
             load: () => host.service.memos(data.simklId, slug, kind: data.kind),
             builder: (context, items, done) {
               if (!done) return const SimklBlockSkeleton(height: 120);

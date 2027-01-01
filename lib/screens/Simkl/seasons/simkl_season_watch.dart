@@ -16,7 +16,9 @@ import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 ///   Simkl's watch order ([regularEpisodes], seasons one after the other, specials left out)
 ///   is the progress it takes. It is watched when that place is at most `progress`, and
 ///   marking it watched sets the progress to that place ([SimklListService.setProgress], which
-///   adds every episode before it to the history, as the title page does).
+///   adds every episode before it to the history, as the title page does). Marking one
+///   unwatched takes only that episode off the history; the gap it leaves is kept here for the
+///   session (Simkl's list keeps a count, not which episodes).
 /// - **Anime**: Simkl numbers the episodes of an entry from 1, while TMDB usually groups the
 ///   cours of a franchise as seasons of one show. Episode `n` of TMDB season [animeSeason] is
 ///   Simkl's episode `n`; other seasons are not mapped (no marks). [animeSeason] defaults to 1
@@ -50,11 +52,49 @@ class SimklSeasonWatch extends ChangeNotifier {
 
   ListEntryView? _entry;
   List<SimklEpisode> _order = const [];
+
+  /// TV: the place of each `(season, number)` in [_order] (1 = first).
+  Map<(int, int), int> _place = const {};
+
+  /// The last watched place, and the places below it taken off the history one by one.
+  int _top = 0;
+  final Set<int> _holes = {};
   bool _loaded = false;
   bool _busy = false;
+  bool _changed = false;
 
   /// The list entry of the title, null when it is not on the user's list (or signed out).
   ListEntryView? get entry => _entry;
+
+  /// A mark was written to Simkl: the title page should show [entry].
+  bool get changed => _changed;
+
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    // A load may end after its screen closed.
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  void _setEntry(ListEntryView? e) {
+    _entry = e;
+    _top = e?.progress ?? 0;
+    _holes.clear();
+  }
+
+  void _setOrder(List<SimklEpisode> episodes) {
+    _order = regularEpisodes(episodes);
+    _place = {
+      for (var i = 0; i < _order.length; i++) ((_order[i].season ?? 1), _order[i].number ?? 0): i + 1,
+    };
+  }
 
   /// Whether the list was read (marks can be shown).
   bool get loaded => _loaded;
@@ -71,9 +111,9 @@ class SimklSeasonWatch extends ChangeNotifier {
     }
     try {
       final list = await lists.entries(force: force);
-      _entry = list.where((e) => e.id == simklId).firstOrNull;
+      _setEntry(list.where((e) => e.id == simklId).firstOrNull);
       if (_entry != null && kind == SimklKind.tv) {
-        _order = regularEpisodes(await details.episodes(simklId, kind: kind));
+        _setOrder(await details.episodes(simklId, kind: kind));
       }
     } catch (e) {
       if (kDebugMode) debugPrint('SimklSeasonWatch($simklId): $e');
@@ -85,8 +125,8 @@ class SimklSeasonWatch extends ChangeNotifier {
   /// Sets the state directly (tests, or a caller that already holds it).
   @visibleForTesting
   void seed({ListEntryView? entry, List<SimklEpisode> episodes = const []}) {
-    _entry = entry;
-    _order = regularEpisodes(episodes);
+    _setEntry(entry);
+    _setOrder(episodes);
     _loaded = true;
     notifyListeners();
   }
@@ -97,8 +137,7 @@ class SimklSeasonWatch extends ChangeNotifier {
     if (season <= 0 || number <= 0) return null;
     switch (kind) {
       case SimklKind.tv:
-        final i = _order.indexWhere((e) => (e.season ?? 1) == season && e.number == number);
-        return i < 0 ? null : i + 1;
+        return _place[(season, number)];
       case SimklKind.anime:
         return animeSeason == season ? number : null;
       case SimklKind.movie:
@@ -111,7 +150,7 @@ class SimklSeasonWatch extends ChangeNotifier {
     final e = _entry;
     final order = orderOf(season, number);
     if (e == null || e.status == null || order == null) return false;
-    return order <= e.progress;
+    return order <= _top && !_holes.contains(order);
   }
 
   /// Whether it is the next episode to watch of a title being watched.
@@ -119,7 +158,7 @@ class SimklSeasonWatch extends ChangeNotifier {
     final e = _entry;
     final order = orderOf(season, number);
     if (e == null || e.status == null || order == null) return false;
-    return order == e.progress + 1;
+    return order == _top + 1;
   }
 
   /// Whether the sheet can mark it: a show on the list with the episode mapped.
@@ -138,8 +177,9 @@ class SimklSeasonWatch extends ChangeNotifier {
     return n;
   }
 
-  /// Marks the episode watched (progress up to it) or, when it is, unwatched (progress to the
-  /// one before it). Throws when Simkl refuses.
+  /// Marks the episode watched (every unwatched one up to it, as the title page does; a gap
+  /// only itself) or, when it is, unwatched: only this episode leaves the Simkl history.
+  /// Throws when Simkl refuses.
   Future<void> toggle(int season, int number) async {
     final e = _entry;
     final order = orderOf(season, number);
@@ -147,7 +187,29 @@ class SimklSeasonWatch extends ChangeNotifier {
     _busy = true;
     notifyListeners();
     try {
-      _entry = await lists.setProgress(e, isWatched(season, number) ? order - 1 : order);
+      // setProgress writes the episodes between the entry's progress and the target: seen from
+      // a progress next to [order], that is [order] alone (or the run after the last watched).
+      final ListEntryView saved;
+      if (isWatched(season, number)) {
+        saved = await lists.setProgress(e.copyWith(progress: order), order - 1);
+        if (order == _top) {
+          _top--;
+          while (_holes.remove(_top)) {
+            _top--;
+          }
+        } else {
+          _holes.add(order);
+        }
+      } else if (order <= _top) {
+        saved = await lists.setProgress(e.copyWith(progress: order - 1), order);
+        _holes.remove(order);
+      } else {
+        saved = await lists.setProgress(e.copyWith(progress: _top), order);
+        _top = order;
+      }
+      // Simkl counts the episodes watched.
+      _entry = saved.copyWith(progress: _top - _holes.length);
+      _changed = true;
     } finally {
       _busy = false;
       notifyListeners();

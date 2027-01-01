@@ -47,8 +47,9 @@ class _SimklFeedBrowsePageState extends State<SimklFeedBrowsePage> {
   final Map<SimklFeed, SimklFeedQuery> _perFeed = {};
   late SimklFeedQuery _query = widget.initial;
   _Load _feedState = _Load.loading;
-  bool _loadingMore = false;
-  bool _moreFailed = false;
+  /// The queries whose next page is loading, or failed to: each list keeps its own.
+  final Set<SimklFeedQuery> _loadingMore = {};
+  final Set<SimklFeedQuery> _moreFailed = {};
   int _token = 0;
 
   /// The user's list by Simkl id, for the schedule (My shows, status dots, finale badges).
@@ -63,15 +64,24 @@ class _SimklFeedBrowsePageState extends State<SimklFeedBrowsePage> {
   void initState() {
     super.initState();
     _loadFeed();
-    if (simklSignedIn) {
-      simklListById().then((list) {
-        if (mounted) setState(() => _list = list);
-      });
-    }
+  }
+
+  /// The user's list of the catalogue, read only for the schedule (the one list that shows it).
+  bool _listAsked = false;
+
+  void _loadList() {
+    if (_listAsked || _query.feed != SimklFeed.airing || !simklSignedIn) return;
+    _listAsked = true;
+    simklListByIdOf([_kind]).then((list) {
+      if (mounted) setState(() => _list = list);
+    });
   }
 
   Future<void> _loadFeed({bool force = false}) async {
     final query = _query;
+    _loadList();
+    // Any older load is now stale, even when this list is served from memory.
+    final token = ++_token;
     if (!force) {
       final kept = _loaded[query];
       final cached = kept == null ? HomeSectionCache.fresh<List<SimklMedia>>(query.cacheKey, const Duration(minutes: 30)) : null;
@@ -83,10 +93,9 @@ class _SimklFeedBrowsePageState extends State<SimklFeedBrowsePage> {
     } else {
       _service.cdn.invalidate();
     }
-    final token = ++_token;
     setState(() {
       _feedState = _Load.loading;
-      _moreFailed = false;
+      _moreFailed.remove(query);
     });
     try {
       final page = await query.load(_service);
@@ -106,10 +115,10 @@ class _SimklFeedBrowsePageState extends State<SimklFeedBrowsePage> {
   Future<void> _loadMore() async {
     final query = _query;
     final current = _loaded[query];
-    if (_loadingMore || current == null || !current.hasMore) return;
+    if (_loadingMore.contains(query) || current == null || !current.hasMore) return;
     setState(() {
-      _loadingMore = true;
-      _moreFailed = false;
+      _loadingMore.add(query);
+      _moreFailed.remove(query);
     });
     try {
       final next = await query.load(_service, page: current.page + 1);
@@ -121,13 +130,13 @@ class _SimklFeedBrowsePageState extends State<SimklFeedBrowsePage> {
           current.page + 1,
           next.hasMore,
         );
-        _loadingMore = false;
+        _loadingMore.remove(query);
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _loadingMore = false;
-        _moreFailed = true;
+        _loadingMore.remove(query);
+        _moreFailed.add(query);
       });
     }
   }
@@ -242,7 +251,7 @@ class _SimklFeedBrowsePageState extends State<SimklFeedBrowsePage> {
           SimklMediaGrid(items: items, onTap: (media) => openSimklMedia(context, media, service: _service)),
           if (pages != null && pages.hasMore)
             SliverToBoxAdapter(
-              child: _moreFailed
+              child: _moreFailed.contains(_query)
                   ? HomeMessage(
                       icon: Icons.cloud_off_outlined,
                       text: s.Sk_Load_Failed,

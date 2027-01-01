@@ -76,6 +76,9 @@ class SimklSearchAllPage extends StatefulWidget {
   State<SimklSearchAllPage> createState() => _SimklSearchAllPageState();
 }
 
+/// Pages of a catalogue read at most when the filters checked on the app side leave them empty.
+const int simklSearchEmptyPages = 3;
+
 /// The loaded pages of one catalogue.
 class _KindResults {
   final List<SimklSearchHit> hits;
@@ -167,15 +170,16 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
   void _onChanged(String value) {
     final text = value.trim();
     _suggestTimer?.cancel();
-    setState(() {
-      // Typing again goes back to the autocomplete.
-      if (_stage != SimklSearchStage.notStarted && text != _query) {
+    // An answer for an older text must not replace the one being typed.
+    _suggestToken++;
+    // Typing again goes back to the autocomplete (the bar follows the text on its own).
+    if (_stage != SimklSearchStage.notStarted && text != _query) {
+      setState(() {
         _token++;
         _stage = SimklSearchStage.notStarted;
-      }
-    });
+      });
+    }
     if (text.isEmpty) {
-      _suggestToken++;
       _suggestions.value = SimklSuggestions.idle;
       return;
     }
@@ -230,13 +234,18 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
       _query = query;
       _stage = SimklSearchStage.started;
       _results.clear();
+      _loadingMore = false;
       _moreFailed = false;
     });
+    // Kept apart until this search is known to be the current one: an older search that
+    // answers late must not write into it.
+    final fresh = <SimklKind, _KindResults>{};
     final failed = <SimklKind>{};
+    final filters = _filters;
     await Future.wait([
       for (final k in kinds)
-        _filters.load(_service, query: query, kind: k).then((r) {
-          _results[k] = _KindResults(r.hits, 1, r.hasMore);
+        _firstResults(filters, query, k, token).then((r) {
+          fresh[k] = r;
         }, onError: (Object _) {
           failed.add(k);
         }),
@@ -244,9 +253,12 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
     if (!mounted || token != _token) return;
     final tabs = [
       for (final k in kinds)
-        if (_results[k]?.hits.isNotEmpty ?? false) k
+        if (fresh[k]?.hits.isNotEmpty ?? false) k
     ];
     setState(() {
+      _results
+        ..clear()
+        ..addAll(fresh);
       _tabController?.dispose();
       _tabController = null;
       if (failed.length == kinds.length) {
@@ -259,6 +271,18 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
         if (_filters.kind == null) _tabController = TabController(length: tabs.length, vsync: this);
       }
     });
+  }
+
+  /// The first results of [kind]: page 1, or the first of the next pages with a hit when the
+  /// filters checked here leave page 1 empty (at most [simklSearchEmptyPages] pages).
+  Future<_KindResults> _firstResults(SimklSearchFilters filters, String query, SimklKind kind, int token) async {
+    var page = 1;
+    var r = await filters.load(_service, query: query, kind: kind);
+    while (r.hits.isEmpty && r.hasMore && page < simklSearchEmptyPages && mounted && token == _token) {
+      page++;
+      r = await filters.load(_service, query: query, kind: kind, page: page);
+    }
+    return _KindResults(r.hits, page, r.hasMore);
   }
 
   /// The first page of the people named [query].
@@ -402,6 +426,8 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
       _query = '';
       _stage = SimklSearchStage.notStarted;
       _results.clear();
+      _loadingMore = false;
+      _moreFailed = false;
     });
   }
 
@@ -454,7 +480,8 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
       backgroundColor: Theme.of(context).colorScheme.surface,
       body: Column(
         children: [
-          _bar(context),
+          // The bar follows the typed text (clear button, title); the page does not rebuild.
+          ListenableBuilder(listenable: _controller, builder: (context, _) => _bar(context)),
           Expanded(child: _body(context)),
         ],
       ),

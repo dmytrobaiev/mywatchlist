@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_http.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -20,7 +21,10 @@ class SimklSessionExpired implements Exception {
 /// Status codes: https://api.simkl.org/conventions/errors
 class SimklHttpError implements Exception {
   final int statusCode;
-  const SimklHttpError(this.statusCode);
+
+  /// The start of the answer's body, when there was one (Simkl names the error there).
+  final String? body;
+  const SimklHttpError(this.statusCode, [this.body]);
 
   @override
   String toString() => 'SimklHttpError($statusCode)';
@@ -48,6 +52,13 @@ typedef SimklSender = Future<http.Response?> Function(
   bool? idempotent,
 });
 
+/// [SimklSender] that also takes the overall deadline of the call, retries included.
+typedef SimklTimedSender = Future<http.Response?> Function(
+  Future<http.Response> Function(http.Client client, String token) send, {
+  bool? idempotent,
+  Duration? timeout,
+});
+
 /// Plain request without a session (public Simkl endpoints).
 typedef SimklPublicGet = Future<http.Response> Function(Uri uri, Map<String, String> headers);
 
@@ -60,11 +71,15 @@ typedef SimklPublicGet = Future<http.Response> Function(Uri uri, Map<String, Str
 class SimklClient {
   SimklClient({
     SimklSender? auth,
+    SimklTimedSender? timedAuth,
     SimklPublicGet? publicGet,
     String Function()? clientId,
     Future<String> Function()? appVersion,
     DateTime Function()? now,
-  })  : _auth = auth ?? UserSimklV2.instance.sendAuthenticated,
+  })  : _auth = timedAuth ??
+            (auth == null
+                ? UserSimklV2.instance.sendAuthenticated
+                : (send, {idempotent, timeout}) => auth(send, idempotent: idempotent)),
         _publicGet = publicGet ?? _defaultGet,
         _clientId = clientId ?? (() => UserSimklV2.instance.apiClientId),
         _appVersion = appVersion ?? _packageVersion,
@@ -82,7 +97,13 @@ class SimklClient {
   /// Shared instance; tests build their own with fakes.
   static SimklClient instance = SimklClient();
 
-  final SimklSender _auth;
+  /// Overall deadline of a signed-in read, retries included (a whole list can be a few MB).
+  static const Duration authGetTimeout = Duration(seconds: 45);
+
+  /// Overall deadline of a write, retries included.
+  static const Duration authPostTimeout = Duration(seconds: 30);
+
+  final SimklTimedSender _auth;
   final SimklPublicGet _publicGet;
   final String Function() _clientId;
   final Future<String> Function() _appVersion;
@@ -104,7 +125,7 @@ class SimklClient {
   }
 
   static Future<http.Response> _defaultGet(Uri uri, Map<String, String> headers) =>
-      http.get(uri, headers: headers).timeout(const Duration(seconds: 25));
+      SimklHttp.get(uri, headers, timeout: const Duration(seconds: 25));
 
   /// The URL of [path] with [query] plus `app-name` and `app-version`. The version is read from
   /// the package info on the first call of the client; before that it is `0.0.0`.
@@ -139,19 +160,41 @@ class SimklClient {
   Future<dynamic> getAuth(String path, {Map<String, String>? query}) async {
     await _prepare();
     final target = uri(path, query);
-    final response = await _auth((c, t) => c.get(target, headers: _headers(t)), idempotent: true);
+    final response = await _auth(
+      (c, t) => c.get(target, headers: _headers(t)),
+      idempotent: true,
+      timeout: authGetTimeout,
+    );
     return _decode(response);
   }
 
+  /// GET with the signed-in session, decoded and turned into [parse]'s result in one go: off the
+  /// UI isolate for a large answer (a whole list). [parse] must not capture an instance (a
+  /// top-level or static function, or a closure made in one).
+  Future<R> getAuthParsed<R>(String path, R Function(Object? data) parse, {Map<String, String>? query}) async {
+    await _prepare();
+    final target = uri(path, query);
+    final response = await _auth(
+      (c, t) => c.get(target, headers: _headers(t)),
+      idempotent: true,
+      timeout: authGetTimeout,
+    );
+    final body = _checked(response);
+    if (body.trim().isEmpty) return parse(null);
+    return body.length > 32 * 1024 ? compute(_decodeAndParse<R>, (body: body, parse: parse)) : parse(_decodeJson(body));
+  }
+
   /// POST with the signed-in session; the decoded JSON body (null for an empty one).
-  /// Simkl writes are idempotent (add-to-list, history), so a lost answer may be replayed.
-  Future<dynamic> postAuth(String path, Object body) async {
+  /// Simkl's list and history writes are idempotent (add-to-list, history), so a lost answer may
+  /// be replayed; a call that is not (a check-in) passes [idempotent] false.
+  Future<dynamic> postAuth(String path, Object body, {bool idempotent = true}) async {
     await _prepare();
     final target = uri(path);
     final encoded = jsonEncode(body);
     final response = await _auth(
       (c, t) => c.post(target, headers: _headers(t), body: encoded),
-      idempotent: true,
+      idempotent: idempotent,
+      timeout: authPostTimeout,
     );
     return _decode(response);
   }
@@ -187,19 +230,27 @@ class SimklClient {
   }
 
   Future<dynamic> _decode(http.Response? response) async {
+    final body = _checked(response);
+    if (body.trim().isEmpty) return null;
+    // A whole anime list can be several MB: decode it off the UI isolate.
+    return body.length > 32 * 1024 ? compute(_decodeJson, body) : _decodeJson(body);
+  }
+
+  /// The body of a 2xx answer; the errors (session, 429, status) are thrown.
+  String _checked(http.Response? response) {
     if (response == null) throw const SimklSessionExpired();
     _readRateLimit(response);
     if (response.statusCode == 401) throw const SimklSessionExpired();
     if (response.statusCode == 429) throw _backOff(response);
     _consecutive429 = 0;
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw SimklHttpError(response.statusCode);
+      final text = response.body;
+      throw SimklHttpError(response.statusCode, text.isEmpty ? null : text.substring(0, text.length.clamp(0, 500)));
     }
-    final body = response.body;
-    if (body.trim().isEmpty) return null;
-    // A whole anime list can be several MB: decode it off the UI isolate.
-    return body.length > 32 * 1024 ? compute(_decodeJson, body) : _decodeJson(body);
+    return response.body;
   }
 }
 
 dynamic _decodeJson(String body) => json.decode(body);
+
+R _decodeAndParse<R>(({String body, R Function(Object? data) parse}) input) => input.parse(_decodeJson(input.body));

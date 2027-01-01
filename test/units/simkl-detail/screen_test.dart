@@ -9,6 +9,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/Simkl/detail/simkl_detail_screen.dart';
 import 'package:mywatchlist/screens/Simkl/detail/simkl_section_prefs.dart';
+import 'package:mywatchlist/screens/Simkl/detail/simkl_title_episode_sheet.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_client.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
@@ -128,6 +129,19 @@ void main() {
     expect(s.pageCalls.map((u) => u.toString()).toSet(), {base, '$base/comments/', '$base/memos/'});
     expect(m.calls.map((u) => u.path).toSet(), {'/art/simkl/831411', '/tmdb/tv/85937'});
     expect(m.calls.every((u) => u.host == 'meta.mywatchlist.goddivor.dev'), isTrue);
+  });
+
+  testWidgets('an anime episode opens the Simkl episode sheet, never the website', (tester) async {
+    final s = site();
+    await pump(tester, anime(s, meta().client()));
+    await tester.ensureVisible(find.text('Cruelty'));
+    await tester.tap(find.text('Cruelty'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SimklTitleEpisodeSheet), findsOneWidget);
+    expect(find.text('1. Cruelty'), findsOneWidget);
+    expect(find.text('Open on Simkl'), findsOneWidget);
+    // Its simkl.com page is asked (the fake has none: the sheet keeps the API's episode).
+    expect(s.pageCalls.map((u) => u.toString()), contains('$base/episode-1/'));
   });
 
   testWidgets('opened again in the session: no new request', (tester) async {

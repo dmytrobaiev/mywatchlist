@@ -49,7 +49,8 @@ class _SimklTmdbFeedPageState extends State<SimklTmdbFeedPage> {
   }
 
   void _onScroll() {
-    if (!_scroll.hasClients) return;
+    // After a failure only the retry button asks again, not every scroll tick.
+    if (!_scroll.hasClients || _failed) return;
     final position = _scroll.position;
     if (position.pixels >= position.maxScrollExtent - 600) _next();
   }

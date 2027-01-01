@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart' show SimklClient, SimklHttpError;
+import 'package:mywatchlist/services/api/SimKl/simkl_http.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
@@ -65,6 +66,9 @@ class SimklCdn {
   final Map<String, ({DateTime at, List<SimklMedia> items})> _kept = {};
   final Map<String, Future<List<SimklMedia>>> _running = {};
 
+  /// The last titled copy of each kept answer, for the language it was made for.
+  final Map<String, ({List<SimklMedia> source, SimklTitleLanguage lang, List<SimklMedia> items})> _retitled = {};
+
   static Future<String> _packageVersion() async {
     try {
       return (await PackageInfo.fromPlatform().timeout(const Duration(seconds: 2))).version;
@@ -74,7 +78,7 @@ class SimklCdn {
   }
 
   static Future<http.Response> _defaultGet(Uri uri, Map<String, String> headers) =>
-      http.get(uri, headers: headers).timeout(const Duration(seconds: 25));
+      SimklHttp.get(uri, headers, timeout: const Duration(seconds: 25));
 
   /// The URL of [path] with the identification Simkl asks for on every request (the CDN does
   /// not check it, but the docs list it).
@@ -85,34 +89,47 @@ class SimklCdn {
       });
 
   /// The trending titles of [kind] in [window], most watched first (100 titles).
-  Future<List<SimklMedia>> trending(SimklTrendingWindow window, {SimklKind kind = SimklKind.anime}) =>
-      _cached('${kind.name}_trending_${window.file}', trendingTtl, () async {
-        final body = await _fetch('/discover/trending/${kind.api}/${window.file}_100.json');
-        return [for (final m in await _parse(parseSimklTrending, body)) m.ofKind(kind)];
-      }).then(_titled);
+  Future<List<SimklMedia>> trending(SimklTrendingWindow window, {SimklKind kind = SimklKind.anime}) {
+    final key = '${kind.name}_trending_${window.file}';
+    return _cached(key, trendingTtl, () async {
+      final body = await _fetch('/discover/trending/${kind.api}/${window.file}_100.json');
+      return [for (final m in await _parse(parseSimklTrending, body)) m.ofKind(kind)];
+    }).then((items) => _titled(key, items));
+  }
 
   /// Every episode of the calendar file, by air time; each item carries its episode number and
   /// air date ([SimklMedia.episode], [SimklMedia.airDate], UTC).
   /// [kind] movie: the releases (no episode).
-  Future<List<SimklMedia>> calendar({SimklKind kind = SimklKind.anime}) =>
-      _cached('${kind.name}_calendar', calendarTtl, () async {
-        final file = switch (kind) { SimklKind.tv => 'tv', SimklKind.anime => 'anime', SimklKind.movie => 'movie_release' };
-        final body = await _fetch('/calendar/v2/$file.json');
-        return [for (final m in await _parse(parseSimklCalendar, body)) m.ofKind(kind)];
-      }).then(_titled);
+  Future<List<SimklMedia>> calendar({SimklKind kind = SimklKind.anime}) {
+    final key = '${kind.name}_calendar';
+    return _cached(key, calendarTtl, () async {
+      final file = switch (kind) { SimklKind.tv => 'tv', SimklKind.anime => 'anime', SimklKind.movie => 'movie_release' };
+      final body = await _fetch('/calendar/v2/$file.json');
+      return [for (final m in await _parse(parseSimklCalendar, body)) m.ofKind(kind)];
+    }).then((items) => _titled(key, items));
+  }
 
   /// The calendar episodes (or movie releases) airing on the local day of [day].
   Future<List<SimklMedia>> airingOn(DateTime day, {SimklKind kind = SimklKind.anime}) async =>
       episodesOn(await calendar(kind: kind), day);
 
   /// The items titled for the Simkl profile's language (the kept answers stay as Simkl sent them).
-  static List<SimklMedia> _titled(List<SimklMedia> items) {
+  /// Made once per answer and language, then reused: the calendars hold thousands of episodes.
+  List<SimklMedia> _titled(String key, List<SimklMedia> items) {
     final lang = SimklTitlePreference.language;
-    return lang == SimklTitleLanguage.english ? items : [for (final m in items) m.retitled(lang)];
+    if (lang == SimklTitleLanguage.english) return items;
+    final done = _retitled[key];
+    if (done != null && identical(done.source, items) && done.lang == lang) return done.items;
+    final out = [for (final m in items) m.retitled(lang)];
+    _retitled[key] = (source: items, lang: lang, items: out);
+    return out;
   }
 
   /// Forgets the kept answers (pull to refresh).
-  void invalidate() => _kept.clear();
+  void invalidate() {
+    _kept.clear();
+    _retitled.clear();
+  }
 
   Future<List<SimklMedia>> _cached(
     String key,

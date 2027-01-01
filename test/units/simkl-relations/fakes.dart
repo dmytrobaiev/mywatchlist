@@ -111,4 +111,5 @@ SimklRelationsService relationsService(
       tmdbTitle: (tmdb ?? FakeTmdb()).title,
       store: store ?? MemoryRelationsStore(),
       maxNodes: maxNodes,
+      language: () => 'en',
     );

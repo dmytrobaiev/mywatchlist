@@ -29,6 +29,7 @@ Object? withoutPictures(Object? json) {
 /// A TMDB client answering from the fixtures, recording the paths asked.
 SimklTmdbClient fakeTmdb({List<String>? calls}) => SimklTmdbClient(
       language: () => 'en',
+      parse: SimklTmdbClient.inline,
       fetch: (uri) async {
         calls?.add(uri.path);
         final file = switch (uri.path) {

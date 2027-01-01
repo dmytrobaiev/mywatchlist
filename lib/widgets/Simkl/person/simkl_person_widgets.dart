@@ -203,7 +203,10 @@ class SimklPersonGallery extends StatefulWidget {
   final List<String> pictures;
   final String heroPrefix;
 
-  const SimklPersonGallery({super.key, required this.pictures, this.heroPrefix = 'simkl-person'});
+  /// True while the header is scrolled away: the auto-play waits.
+  final ValueListenable<bool>? paused;
+
+  const SimklPersonGallery({super.key, required this.pictures, this.heroPrefix = 'simkl-person', this.paused});
 
   @override
   State<SimklPersonGallery> createState() => _SimklPersonGalleryState();
@@ -214,6 +217,9 @@ class _SimklPersonGalleryState extends State<SimklPersonGallery> {
   Timer? _timer;
   int _index = 0;
   int? _previewIndex;
+
+  /// On screen in the current route with tickers on (read in [build]).
+  bool _visible = true;
 
   @override
   void initState() {
@@ -240,6 +246,8 @@ class _SimklPersonGalleryState extends State<SimklPersonGallery> {
     if (count <= 1) return;
     _timer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted || !_controller.hasClients || _previewIndex != null) return;
+      // Off screen: under another route, in a muted subtree, or scrolled away.
+      if (!_visible || (widget.paused?.value ?? false)) return;
       _controller.animateToPage(
         (_index + 1) % count,
         duration: const Duration(milliseconds: 280),
@@ -250,6 +258,7 @@ class _SimklPersonGalleryState extends State<SimklPersonGallery> {
 
   @override
   Widget build(BuildContext context) {
+    _visible = TickerMode.valuesOf(context).enabled && (ModalRoute.of(context)?.isCurrent ?? true);
     final scheme = Theme.of(context).colorScheme;
     final pictures = widget.pictures;
     if (pictures.isEmpty) {

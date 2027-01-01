@@ -10,6 +10,8 @@ import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/user/Simkl/simkl_home_preferences.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
 import 'package:mywatchlist/widgets/Simkl/home/simkl_home_card.dart';
+import 'package:mywatchlist/widgets/Simkl/simkl_feeds.dart' show simklDayKey, simklTitledKey;
+import 'package:mywatchlist/widgets/Simkl/simkl_states.dart' show simklListByIdOf;
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeAsync;
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
@@ -68,7 +70,7 @@ class SimklHomeWeekSection extends StatelessWidget {
       };
 
   Future<Map<int, List<SimklAiring>>> _load() async {
-    final list = simklListById();
+    final list = simklListByIdOf(_kinds);
     final answers = await Future.wait([
       for (final k in _kinds)
         SimklDiscoverService.instance.cdn.calendar(kind: k).then<List<SimklMedia>?>(
@@ -129,7 +131,7 @@ class SimklHomeWeekSection extends StatelessWidget {
           SimklHomeHeader(title: section.displayTitle, onTap: () => _open(context)),
           const SizedBox(height: 6),
           HomeAsync<Map<int, List<SimklAiring>>>(
-            cacheKey: 'simkl_home_week_${section.kind.name}',
+            cacheKey: simklDayKey(simklTitledKey('simkl_home_week_${section.kind.name}')),
             maxAge: const Duration(minutes: 30),
             refresh: refresh,
             load: load ?? _load,

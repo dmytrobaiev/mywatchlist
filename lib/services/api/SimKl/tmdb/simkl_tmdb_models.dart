@@ -549,8 +549,12 @@ class SimklTmdbCredits {
   }
 
   /// The crew by department, in TMDB's usual order (Directing, Writing, Production...), then
-  /// the others alphabetically.
-  Map<String, List<SimklTmdbCrewMember>> get crewByDepartment {
+  /// the others alphabetically (computed once).
+  Map<String, List<SimklTmdbCrewMember>> get crewByDepartment => _crewByDepartment[this] ??= _groupCrew();
+
+  static final _crewByDepartment = Expando<Map<String, List<SimklTmdbCrewMember>>>();
+
+  Map<String, List<SimklTmdbCrewMember>> _groupCrew() {
     const order = [
       'Directing', 'Writing', 'Production', 'Creator', 'Sound', 'Camera', 'Editing', 'Art',
       'Visual Effects', 'Costume & Make-Up', 'Lighting', 'Crew',

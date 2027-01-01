@@ -28,11 +28,13 @@ class SimklUserListAdapter extends UserListAdapter {
     SimklListService Function(SimklKind kind)? serviceOf,
     String? Function()? owner,
     this.schedule,
+    Future<List<SimklMedia>> Function(SimklKind kind)? scheduleOf,
     DateTime Function()? now,
   })  : _serviceOf = serviceOf ??
             (service == null
                 ? SimklListService.of
                 : (kind) => kind == service.kind ? service : SimklListService.of(kind)),
+        _scheduleOf = scheduleOf,
         _owner = owner ?? (() => UserSimklV2.instance.username),
         _now = now ?? DateTime.now;
 
@@ -43,9 +45,15 @@ class SimklUserListAdapter extends UserListAdapter {
   final String? Function() _owner;
   final DateTime Function() _now;
 
-  /// Simkl's airing calendar (the CDN file, free); null = rows without airing times. Its next
-  /// episode of each title gives the row's airing line ("Ep. 8 · Sat 23:30 · in 2 d 4 h").
+  /// Simkl's anime airing calendar (the CDN file, free); null = rows without airing times. Its
+  /// next episode of each title gives the row's airing line ("Ep. 8 · Sat 23:30 · in 2 d 4 h").
+  /// [_scheduleOf], when given, replaces it and serves the anime and the TV calendars.
   final Future<List<SimklMedia>> Function()? schedule;
+  final Future<List<SimklMedia>> Function(SimklKind kind)? _scheduleOf;
+
+  /// The rows of each category as last joined with the calendar, reused while the list and the
+  /// calendar are the same objects (every status tab and quiet reload fetches again).
+  final Map<String, _Joined> _joined = {};
 
   @override
   AccountType get tracker => AccountType.simkl;
@@ -99,28 +107,36 @@ class SimklUserListAdapter extends UserListAdapter {
     // Simkl has no manga: that category is an empty list, never an error.
     if (category == 'manga') return const ListPage([], hasMore: false);
     final list = await _service(category).entries();
-    final all = category == 'anime' ? await _withSchedule(list) : list;
+    final calendar = await _calendar(SimklKind.ofCategory(category));
+    final now = _now();
+    var joined = _joined[category];
+    if (joined == null || !joined.fits(list, calendar, now)) {
+      joined = _Joined(list, calendar, now, simklWithAiring(list, calendar ?? const [], now)..sort(_byUpdated));
+      _joined[category] = joined;
+    }
     final matching = [
-      for (final e in all)
+      for (final e in joined.rows)
         if (status == null || e.status == status) e,
-    ]..sort(_byUpdated);
+    ];
     final end = (offset + limit).clamp(0, matching.length);
     final start = offset.clamp(0, end);
     return ListPage(matching.sublist(start, end), hasMore: end < matching.length);
   }
 
-  /// Puts the next airing of Simkl's calendar on the titles it lists. A calendar failure leaves
-  /// the list as it is.
-  Future<List<ListEntryView>> _withSchedule(List<ListEntryView> list) async {
-    final load = schedule;
-    if (load == null || list.isEmpty) return list;
-    List<SimklMedia> calendar;
+  /// Simkl's airing calendar of [kind] (anime, and TV shows with [_scheduleOf]), or null (none
+  /// given, a movie, or a failure: the rows then have no airing line).
+  Future<List<SimklMedia>?> _calendar(SimklKind kind) async {
+    final Future<List<SimklMedia>> Function()? load = switch (kind) {
+      SimklKind.anime => _scheduleOf == null ? schedule : () => _scheduleOf(kind),
+      SimklKind.tv => _scheduleOf == null ? null : () => _scheduleOf(kind),
+      _ => null,
+    };
+    if (load == null) return null;
     try {
-      calendar = await load();
+      return await load();
     } catch (_) {
-      return list;
+      return null;
     }
-    return simklWithAiring(list, calendar, _now());
   }
 
   static int _byUpdated(ListEntryView a, ListEntryView b) {
@@ -155,8 +171,14 @@ class SimklUserListAdapter extends UserListAdapter {
   }
 
   @override
-  Future<ListEditResult> edit(BuildContext context, ListEntryView entry) =>
-      showSimklEditSheet(context, entry, service: _of(entry));
+  Future<ListEditResult> edit(BuildContext context, ListEntryView entry) async =>
+      switch (await showSimklEditSheet(context, entry, service: _of(entry))) {
+        ListEditUpdated(entry: final saved, :final commit) => ListEditUpdated(
+            simklKeepAiring(saved, entry),
+            commit: commit?.then((saved) => simklKeepAiring(saved, entry)),
+          ),
+        final other => other,
+      };
 
   /// Simkl rates out of 10 everywhere: "8/10" for the user, "8.2/10" for the community.
   @override
@@ -176,7 +198,8 @@ class SimklUserListAdapter extends UserListAdapter {
   bool canStep(ListEntryView entry) => entry.status != null && entry.category != 'movie';
 
   @override
-  Future<ListEntryView> step(ListEntryView entry, int delta) => _of(entry).step(entry, delta);
+  Future<ListEntryView> step(ListEntryView entry, int delta) async =>
+      simklKeepAiring(await _of(entry).step(entry, delta), entry);
 
   @override
   bool isSessionExpired(Object error) => error is SimklSessionExpired;
@@ -186,28 +209,54 @@ class SimklUserListAdapter extends UserListAdapter {
       AppRoutes.signInAgain(context, AccountType.simkl);
 }
 
-/// [list] with the next airing of each title found in [calendar] (Simkl id, air time after
-/// [now]) as its weekly slot, and marked as airing. Titles absent from the calendar are kept
-/// as they are.
+class _Joined {
+  _Joined(this.list, this.calendar, this.at, this.rows);
+  final List<ListEntryView> list;
+  final List<SimklMedia>? calendar;
+  final DateTime at;
+  final List<ListEntryView> rows;
+
+  /// Same list and calendar, and joined less than a minute ago (an episode that aired since
+  /// gives way to the next one).
+  bool fits(List<ListEntryView> list, List<SimklMedia>? calendar, DateTime now) =>
+      identical(list, this.list) &&
+      identical(calendar, this.calendar) &&
+      now.difference(at).abs() < const Duration(minutes: 1);
+}
+
+/// [list] as Simkl rows: each one keeps its own airing ([ListEntryView.ownSchedule], so a card
+/// never loads LiveChart or AniList for it), and a title of [calendar] (Simkl id) airing after
+/// [now] gets that next episode ([ListEntryView.nextAiringAt], and [ListEntryView.nextEpisode]
+/// for an anime: a show's number counts inside its season) and is marked as airing.
 List<ListEntryView> simklWithAiring(List<ListEntryView> list, List<SimklMedia> calendar, DateTime now) {
   final utcNow = now.toUtc();
-  final next = <int, DateTime>{};
+  final next = <int, SimklMedia>{};
   for (final m in calendar) {
     final at = m.airDate;
     if (at == null || !at.isAfter(utcNow)) continue;
-    final kept = next[m.simklId];
-    if (kept == null || at.isBefore(kept)) next[m.simklId] = at;
+    final kept = next[m.simklId]?.airDate;
+    if (kept == null || at.isBefore(kept)) next[m.simklId] = m;
   }
-  if (next.isEmpty) return list;
-  return [
-    for (final e in list)
-      if (next[e.id] case final at?) _airing(e, at) else e,
-  ];
+  return [for (final e in list) _own(e, next[e.id])];
 }
 
-/// [e] airing at [utc]: `BroadcastSlot` is a weekly slot in Japan time (UTC+9 all year).
-ListEntryView _airing(ListEntryView e, DateTime utc) {
-  final jst = utc.toUtc().add(const Duration(hours: 9));
+/// [saved] (a write's answer, which does not carry the calendar) with the airing of [row].
+ListEntryView simklKeepAiring(ListEntryView saved, ListEntryView row) {
+  if (!row.ownSchedule || (saved.ownSchedule && saved.nextAiringAt == row.nextAiringAt)) {
+    return saved;
+  }
+  return _own(
+    saved,
+    row.nextAiringAt == null
+        ? null
+        : SimklMedia(simklId: row.id, title: row.title, episode: row.nextEpisode, airDate: row.nextAiringAt),
+  );
+}
+
+/// [e] as a Simkl row, airing [m] next when given.
+ListEntryView _own(ListEntryView e, SimklMedia? m) {
+  if (m == null && e.ownSchedule) return e;
+  final at = m?.airDate?.toUtc();
   return ListEntryView(
     id: e.id,
     malId: e.malId,
@@ -217,7 +266,7 @@ ListEntryView _airing(ListEntryView e, DateTime utc) {
     imageUrl: e.imageUrl,
     largeImageUrl: e.largeImageUrl,
     mediaType: e.mediaType,
-    releaseState: ReleaseState.releasing,
+    releaseState: at != null ? ReleaseState.releasing : e.releaseState,
     meanScore: e.meanScore,
     members: e.members,
     scoringUsers: e.scoringUsers,
@@ -227,7 +276,10 @@ ListEntryView _airing(ListEntryView e, DateTime utc) {
     genres: e.genres,
     releaseStart: e.releaseStart,
     releaseEnd: e.releaseEnd,
-    broadcast: BroadcastSlot(jst.weekday, jst.hour * 60 + jst.minute),
+    broadcast: e.broadcast,
+    nextEpisode: at == null ? e.nextEpisode : (e.category == SimklKind.anime.category ? m!.episode : null),
+    nextAiringAt: at ?? e.nextAiringAt,
+    ownSchedule: true,
     status: e.status,
     score: e.score,
     progress: e.progress,
@@ -239,6 +291,8 @@ ListEntryView _airing(ListEntryView e, DateTime utc) {
     listFinishDate: e.listFinishDate,
     tags: e.tags,
     timesRewatched: e.timesRewatched,
+    repeatValue: e.repeatValue,
+    comments: e.comments,
     episodeSeconds: e.episodeSeconds,
     startSeason: e.startSeason,
     startSeasonYear: e.startSeasonYear,

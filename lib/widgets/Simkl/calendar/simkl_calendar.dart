@@ -6,6 +6,8 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart' hide SimklFormat;
 import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar_logic.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar_views.dart';
@@ -64,11 +66,14 @@ List<SimklAiring> simklAiringOn(
 
 /// The signed-in user's list by Simkl id, or empty (signed out, dead session, network).
 ///
-/// Without [service], every list of the account (shows, anime and movies: Simkl ids are unique
-/// across them); a list that fails is left out.
-Future<Map<int, ListEntryView>> simklListById({SimklListService? service}) async {
+/// Without [service], the lists of [kinds] (by default every list of the account: shows, anime
+/// and movies; Simkl ids are unique across them); a list that fails is left out.
+Future<Map<int, ListEntryView>> simklListById({
+  SimklListService? service,
+  Iterable<SimklKind> kinds = SimklKind.values,
+}) async {
   if (!simklSignedIn && service == null) return const {};
-  final services = service != null ? [service] : [for (final k in SimklKind.values) SimklListService.of(k)];
+  final services = service != null ? [service] : [for (final k in kinds) SimklListService.of(k)];
   final lists = await Future.wait([
     for (final s in services) s.entries().catchError((Object _) => const <ListEntryView>[]),
   ]);
@@ -221,6 +226,10 @@ class SimklCalendarPage extends StatefulWidget {
   final SimklListService? listService;
   final DateTime Function()? now;
 
+  /// Where a title marked watched is recorded for the list tab and the detail badges
+  /// (default: the shared cache).
+  final ListStatusCache? statusCache;
+
   /// The calendar of shows, anime or movie releases.
   final SimklKind kind;
 
@@ -232,6 +241,7 @@ class SimklCalendarPage extends StatefulWidget {
     this.service,
     this.listService,
     this.now,
+    this.statusCache,
     this.kind = SimklKind.anime,
     this.showAppBar = true,
   });
@@ -245,7 +255,8 @@ class _SimklCalendarPageState extends State<SimklCalendarPage> with SingleTicker
   static const int _fileDays = 32;
 
   late final TabController _tabs = TabController(length: 2, vsync: this, initialIndex: 1);
-  late final DateTime _today = simklZoneDay(_nowTime().toUtc());
+  /// Today in the time zone setting; moves on at midnight (the ticker checks it).
+  late DateTime _today = simklZoneDay(_nowTime().toUtc());
   late DateTime _day = _today;
   late DateTime _month = DateTime(_today.year, _today.month);
   late bool _mine = simklSignedIn || widget.listService != null;
@@ -253,9 +264,21 @@ class _SimklCalendarPageState extends State<SimklCalendarPage> with SingleTicker
   final TextEditingController _search = TextEditingController();
   final GlobalKey _dayListKey = GlobalKey();
   String _query = '';
+  Timer? _queryDebounce;
   bool _searching = false;
   int _posterPage = 0;
   Timer? _ticker;
+
+  /// The time the countdowns read: only the rows listening to it rebuild each minute.
+  late final ValueNotifier<DateTime> _clock = ValueNotifier(_nowTime());
+
+  /// [_byDayOf]'s last answer and what it was computed from.
+  Map<DateTime, List<SimklAiringGroup>> _byDay = const {};
+  List<SimklMedia>? _byDayCalendar;
+  Map<int, ListEntryView>? _byDayList;
+  bool? _byDayMine;
+  String? _byDayQuery;
+  TimezonePref? _byDayZone;
 
   SimklDiscoverService get _service => widget.service ?? SimklDiscoverService.instance;
   bool get _hasList => simklSignedIn || widget.listService != null;
@@ -266,20 +289,88 @@ class _SimklCalendarPageState extends State<SimklCalendarPage> with SingleTicker
   @override
   void initState() {
     super.initState();
-    _tabs.addListener(_rebuild);
+    _tabs.addListener(_onTab);
     _layout.addListener(_rebuild);
     _layout.ensureLoaded();
     // The countdowns move on by the minute (a test clock stays still).
-    if (widget.now == null) _ticker = Timer.periodic(const Duration(minutes: 1), (_) => _rebuild());
+    if (widget.now == null) _ticker = Timer.periodic(const Duration(minutes: 1), (_) => _tick());
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
+    _queryDebounce?.cancel();
     _layout.removeListener(_rebuild);
+    _tabs.removeListener(_onTab);
     _tabs.dispose();
     _search.dispose();
+    _clock.dispose();
     super.dispose();
+  }
+
+  /// On screen: the route is the top one and the page is not in a hidden tab.
+  bool _visible = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = (ModalRoute.isCurrentOf(context) ?? true) && TickerMode.of(context);
+    // Back on screen: the countdowns catch up at once.
+    if (visible && !_visible) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tick());
+    }
+    _visible = visible;
+  }
+
+  /// A tab change notifies at its start and at its end: one rebuild, at the end.
+  void _onTab() {
+    if (!_tabs.indexIsChanging) _rebuild();
+  }
+
+  /// Each minute, while the calendar is on screen (not covered by another page, not a hidden
+  /// tab): the countdowns move on, and the whole page only when the day changes.
+  void _tick() {
+    if (!mounted || !_visible) return;
+    final now = _nowTime();
+    final today = simklZoneDay(now.toUtc());
+    if (today != _today) {
+      setState(() {
+        if (_day == _today) {
+          _day = today;
+          _month = DateTime(today.year, today.month);
+        }
+        _today = today;
+      });
+    }
+    _clock.value = now;
+  }
+
+  /// The calendar by day, computed again only when the file, the list, the filter, the search
+  /// or the time zone changed (it sorts and groups thousands of episodes).
+  Map<DateTime, List<SimklAiringGroup>> _byDayOf((List<SimklMedia>, Map<int, ListEntryView>) data) {
+    final mine = _mine && _hasList;
+    final zone = Preferences.content.timezone;
+    if (!identical(data.$1, _byDayCalendar) ||
+        !identical(data.$2, _byDayList) ||
+        mine != _byDayMine ||
+        _query != _byDayQuery ||
+        zone != _byDayZone) {
+      _byDay = simklAiringsByDay(data.$1, list: data.$2, mine: mine, query: _query, zone: zone);
+      _byDayCalendar = data.$1;
+      _byDayList = data.$2;
+      _byDayMine = mine;
+      _byDayQuery = _query;
+      _byDayZone = zone;
+    }
+    return _byDay;
+  }
+
+  /// The search narrows the calendar once the typing pauses.
+  void _onQuery(String v) {
+    _queryDebounce?.cancel();
+    _queryDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted && v != _query) setState(() => _query = v);
+    });
   }
 
   void _rebuild() {
@@ -287,7 +378,8 @@ class _SimklCalendarPageState extends State<SimklCalendarPage> with SingleTicker
   }
 
   Future<(List<SimklMedia>, Map<int, ListEntryView>)> _load() async {
-    final list = simklListById(service: widget.listService);
+    // Only the list of this calendar's kind: the other lists hold no title of its file.
+    final list = simklListById(service: widget.listService, kinds: [widget.kind]);
     final calendar = await _service.calendar(kind: widget.kind);
     return (calendar, await list);
   }
@@ -368,6 +460,21 @@ class _SimklCalendarPageState extends State<SimklCalendarPage> with SingleTicker
           target = a.media.episode!;
       }
       final saved = await _list.setProgress(entry, target);
+      // What the list tab and the detail badges read.
+      final status = saved.status;
+      if (status != null) {
+        (widget.statusCache ?? ListStatusCache.instance).put(
+          saved.id,
+          CachedListStatus(
+            status: status.malValue(isAnime: saved.isAnime),
+            score: saved.score,
+            progress: saved.progress,
+            repeating: saved.repeating,
+          ),
+          category: saved.category,
+          tracker: AccountType.simkl,
+        );
+      }
       final next = _future.then((d) => (d.$1, {...d.$2, saved.id: saved}));
       if (mounted) {
         setState(() {
@@ -468,9 +575,7 @@ class _SimklCalendarPageState extends State<SimklCalendarPage> with SingleTicker
         future: _future,
         builder: (context, snap) {
           final data = snap.hasError ? null : snap.data;
-          final byDay = data == null
-              ? const <DateTime, List<SimklAiringGroup>>{}
-              : simklAiringsByDay(data.$1, list: data.$2, mine: _mine && _hasList, query: _query);
+          final byDay = data == null ? const <DateTime, List<SimklAiringGroup>>{} : _byDayOf(data);
           final Widget body;
           if (snap.hasError) {
             body = SimklCalendarMessage(
@@ -560,7 +665,7 @@ class _SimklCalendarPageState extends State<SimklCalendarPage> with SingleTicker
                   prefixIcon: const Icon(Icons.search_rounded),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
                 ),
-                onChanged: (v) => setState(() => _query = v),
+                onChanged: _onQuery,
               ),
             )
           else
@@ -571,6 +676,7 @@ class _SimklCalendarPageState extends State<SimklCalendarPage> with SingleTicker
             onPressed: () => setState(() {
               _searching = !_searching;
               if (!_searching) {
+                _queryDebounce?.cancel();
                 _search.clear();
                 _query = '';
               }
@@ -683,7 +789,6 @@ class _SimklCalendarPageState extends State<SimklCalendarPage> with SingleTicker
         : 0;
     final page = pages == 0 ? 0 : _posterPage % pages;
     final groups = byDay[_day] ?? const <SimklAiringGroup>[];
-    final now = _nowTime();
     return [
       SliverToBoxAdapter(child: header),
       if (pages > 1)
@@ -744,18 +849,13 @@ class _SimklCalendarPageState extends State<SimklCalendarPage> with SingleTicker
         },
       ),
       if (ready && _week)
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: SimklWeekPosters(
-              weekStart: weekStart,
-              byDay: byDay,
-              selected: _day,
-              onTap: _openGroup,
-              onLongPress: _markGroup,
-              canLongPress: _canMarkGroup,
-            ),
-          ),
+        SimklWeekPosters(
+          weekStart: weekStart,
+          byDay: byDay,
+          selected: _day,
+          onTap: _openGroup,
+          onLongPress: _markGroup,
+          canLongPress: _canMarkGroup,
         ),
       if (ready && !_week) ...[
         SliverToBoxAdapter(
@@ -775,11 +875,14 @@ class _SimklCalendarPageState extends State<SimklCalendarPage> with SingleTicker
         else
           SliverList.builder(
             itemCount: groups.length,
-            itemBuilder: (context, i) => SimklCalendarRow(
-              group: groups[i],
-              now: now,
-              onTap: () => _openGroup(groups[i]),
-              onLongPress: _canMarkGroup(groups[i]) ? () => _markGroup(groups[i]) : null,
+            itemBuilder: (context, i) => ValueListenableBuilder<DateTime>(
+              valueListenable: _clock,
+              builder: (context, now, _) => SimklCalendarRow(
+                group: groups[i],
+                now: now,
+                onTap: () => _openGroup(groups[i]),
+                onLongPress: _canMarkGroup(groups[i]) ? () => _markGroup(groups[i]) : null,
+              ),
             ),
           ),
       ],
@@ -811,11 +914,15 @@ class _SimklCalendarPageState extends State<SimklCalendarPage> with SingleTicker
         itemBuilder: (context, i) {
           final r = rows[i];
           if (r is SimklAiringGroup) {
-            return SimklCalendarRow(
-              group: r,
-              now: now,
-              dayLabel: _dayLabel(simklZoneDay(r.airDate!)),
-              onTap: () => _openGroup(r),
+            final dayLabel = _dayLabel(simklZoneDay(r.airDate!));
+            return ValueListenableBuilder<DateTime>(
+              valueListenable: _clock,
+              builder: (context, now, _) => SimklCalendarRow(
+                group: r,
+                now: now,
+                dayLabel: dayLabel,
+                onTap: () => _openGroup(r),
+              ),
             );
           }
           final (day, count) = r as (DateTime, int);

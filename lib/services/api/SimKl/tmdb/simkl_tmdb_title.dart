@@ -26,6 +26,12 @@ List<Map<Object?, Object?>> _results(Object? block, [String key = 'results']) =>
 List<String> _names(Object? v, [String key = 'name']) =>
     [for (final m in _maps(v)) if (_text(m[key]) case final n?) n];
 
+// Derived lists of a title, computed once per parsed title (it is immutable).
+final _orderedSeasons = Expando<List<SimklTmdbSeasonSummary>>();
+final _posterUrls = Expando<List<String>>();
+final _pictures = Expando<({List<String> thumbs, List<String> originals})>();
+final _tagSeparator = RegExp('[-_]');
+
 /// Which TMDB entry a Simkl title points to: its `ids.tmdb`, a movie for a Simkl movie (or an
 /// anime of type movie), else a show. Null without a TMDB id.
 @immutable
@@ -65,8 +71,10 @@ class SimklTmdbImage {
 
   double? get aspectRatio => width != null && height != null && height! > 0 ? width! / height! : null;
 
+  static final _svg = RegExp(r'\.svg$', caseSensitive: false);
+
   /// TMDB serves SVG logos as PNG under the same name (Flutter cannot draw SVG).
-  String get _drawable => filePath.replaceFirst(RegExp(r'\.svg$', caseSensitive: false), '.png');
+  String get _drawable => filePath.replaceFirst(_svg, '.png');
 
   String? get small => SimklTmdbImages.url(_drawable, 'w342');
   String? get large => SimklTmdbImages.url(_drawable, 'w780');
@@ -608,11 +616,30 @@ class SimklTmdbTitle {
     return null;
   }
 
-  /// Seasons to list: the regular ones by number, the specials last.
-  List<SimklTmdbSeasonSummary> get orderedSeasons => [
+  /// Seasons to list: the regular ones by number, the specials last (computed once).
+  List<SimklTmdbSeasonSummary> get orderedSeasons => _orderedSeasons[this] ??= [
         ...seasons.where((s) => !s.isSpecials),
         ...seasons.where((s) => s.isSpecials),
       ];
+
+  /// The `w780` URL of every poster (computed once).
+  List<String> get posterUrls => _posterUrls[this] ??= [
+        for (final p in posters)
+          if (p.large case final u?) u,
+      ];
+
+  /// Every poster, backdrop and logo: its `w780` URL and its original one (computed once).
+  ({List<String> thumbs, List<String> originals}) get pictures => _pictures[this] ??= () {
+        final thumbs = <String>[];
+        final originals = <String>[];
+        for (final p in [...posters, ...backdrops, ...logos]) {
+          final small = p.large, big = p.original;
+          if (small == null || big == null) continue;
+          thumbs.add(small);
+          originals.add(big);
+        }
+        return (thumbs: thumbs, originals: originals);
+      }();
 
   /// Offers in [country] (ISO 3166-1, `FR`), null when TMDB lists none there.
   SimklTmdbWatchRegion? providersIn(String country) {
@@ -662,7 +689,7 @@ class SimklTmdbTitle {
 
   /// The translation for [tag] (`fr`, `pt-BR`; a translation of the same language otherwise).
   SimklTmdbTranslation? translationFor(String tag) {
-    final parts = tag.split(RegExp('[-_]'));
+    final parts = tag.split(_tagSeparator);
     final lang = parts.first.toLowerCase();
     final country = parts.length > 1 ? parts[1].toUpperCase() : null;
     SimklTmdbTranslation? sameLanguage;
@@ -800,7 +827,7 @@ class SimklTmdbTitle {
           if (_int(s['season_number']) case final n?)
             SimklTmdbSeasonSummary(
               number: n,
-              name: _text(s['name']) ?? 'Season $n',
+              name: _text(s['name']) ?? '', // the card names it in the app's language
               episodeCount: _int(s['episode_count']) ?? 0,
               airDate: _date(s['air_date']),
               posterPath: _text(s['poster_path']),

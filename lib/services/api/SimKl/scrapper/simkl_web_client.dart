@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:mywatchlist/services/api/SimKl/simkl_http.dart';
 import 'simkl_browser_page.dart';
 
 /// simkl.com answered something other than a page (403 Cloudflare challenge, 404, 5xx).
@@ -21,9 +22,9 @@ typedef SimklPageGet = Future<http.Response> Function(Uri uri, Map<String, Strin
 /// Read of a page through a real browser, used once Cloudflare challenges the plain client.
 typedef SimklBrowserGet = Future<SimklBrowserAnswer> Function(Uri uri, Duration timeout);
 
-/// Anonymous reads of simkl.com's public title pages (allowed by its robots.txt: title pages
-/// and their `reviews/`, `comments/`, `memos/` sub-pages). Desktop User-Agent (the parsers read
-/// the desktop markup), at most one request per [spacing] for the whole app, nothing written.
+/// Anonymous reads of simkl.com's public title pages (allowed by its robots.txt: title pages,
+/// their `reviews/`, `comments/`, `memos/` sub-pages and their episode pages). Desktop
+/// User-Agent (the parsers read the desktop markup), at most one request per [spacing] for the whole app, nothing written.
 ///
 /// Cloudflare answers the plain client with a challenge (403) it cannot solve: the page is then
 /// read through [SimklBrowserPage], and every later page too for the rest of the session.
@@ -66,7 +67,8 @@ class SimklWebClient {
   /// When the next request may start; requests queue behind each other.
   DateTime? _nextSlot;
 
-  static Future<http.Response> _defaultGet(Uri uri, Map<String, String> headers) => http.get(uri, headers: headers);
+  static Future<http.Response> _defaultGet(Uri uri, Map<String, String> headers) =>
+      SimklHttp.get(uri, headers, timeout: const Duration(seconds: 25));
 
   Future<void> _waitTurn() async {
     final now = _now();

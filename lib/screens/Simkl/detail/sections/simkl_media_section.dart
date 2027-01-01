@@ -21,6 +21,18 @@ class SimklVideo {
   const SimklVideo({required this.url, required this.key, required this.title, this.thumbnail, this.kind});
 }
 
+// TMDB's videos of a parsed title, ranked once.
+final _tmdbVideos = Expando<List<SimklVideo>>();
+
+List<SimklVideo> _rankTmdbVideos(SimklTmdbTitle tm) {
+  int rank(SimklTmdbVideo v) => (v.type == 'Trailer' ? 0 : (v.type == 'Teaser' ? 1 : 2)) * 2 + (v.official ? 0 : 1);
+  final sorted = [...tm.videos]..sort((a, b) => rank(a).compareTo(rank(b)));
+  return [
+    for (final v in sorted)
+      SimklVideo(url: v.url, key: v.key, title: v.name, thumbnail: v.thumbnail, kind: v.type.isEmpty ? null : v.type),
+  ];
+}
+
 /// Videos of the title: for an anime Simkl's trailers first, else TMDB's (trailers and official
 /// ones first), without the same YouTube video twice.
 List<SimklVideo> simklVideos(SimklDetailData data) {
@@ -28,12 +40,8 @@ List<SimklVideo> simklVideos(SimklDetailData data) {
     for (final t in data.title?.trailers ?? const <SimklTrailer>[])
       SimklVideo(url: t.url, key: t.youtubeId, title: t.name ?? S.current.Smp_Trailers, thumbnail: t.thumbnail),
   ];
-  int rank(SimklTmdbVideo v) => (v.type == 'Trailer' ? 0 : (v.type == 'Teaser' ? 1 : 2)) * 2 + (v.official ? 0 : 1);
-  final tmdbVideos = [...?data.tmdb?.videos]..sort((a, b) => rank(a).compareTo(rank(b)));
-  final tmdb = [
-    for (final v in tmdbVideos)
-      SimklVideo(url: v.url, key: v.key, title: v.name, thumbnail: v.thumbnail, kind: v.type.isEmpty ? null : v.type),
-  ];
+  final tm = data.tmdb;
+  final tmdb = tm == null ? const <SimklVideo>[] : _tmdbVideos[tm] ??= _rankTmdbVideos(tm);
   final ordered = data.isAnime ? [...simkl, ...tmdb] : [...tmdb, ...simkl];
   final seen = <String>{};
   return [for (final v in ordered) if (seen.add(v.key)) v].take(30).toList();
@@ -248,23 +256,14 @@ class SimklProviderLetter extends StatelessWidget {
 /// The pictures of the gallery: TMDB's posters, backdrops and logos; Simkl's poster and fanart
 /// without TMDB.
 ({List<String> thumbs, List<String> originals}) simklPictures(SimklDetailData data) {
+  final tm = data.tmdb?.pictures;
+  if (tm != null && tm.thumbs.isNotEmpty) return tm;
   final thumbs = <String>[];
   final originals = <String>[];
-  final tm = data.tmdb;
-  if (tm != null) {
-    for (final p in [...tm.posters, ...tm.backdrops, ...tm.logos]) {
-      final small = p.large, big = p.original;
-      if (small == null || big == null) continue;
-      thumbs.add(small);
-      originals.add(big);
-    }
-  }
-  if (thumbs.isEmpty) {
-    for (final u in [data.title?.posterUrl, data.title?.fanartUrl]) {
-      if (u == null) continue;
-      thumbs.add(u);
-      originals.add(u);
-    }
+  for (final u in [data.title?.posterUrl, data.title?.fanartUrl]) {
+    if (u == null) continue;
+    thumbs.add(u);
+    originals.add(u);
   }
   return (thumbs: thumbs, originals: originals);
 }

@@ -201,6 +201,7 @@ void main() {
       await tester.tap(find.byTooltip('Search'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'pas');
+      await tester.pump(const Duration(milliseconds: 300)); // the search waits for a pause
       await tester.pumpAndSettle();
       expect(find.text('Past'), findsOneWidget);
       expect(find.text('Mine'), findsNothing);

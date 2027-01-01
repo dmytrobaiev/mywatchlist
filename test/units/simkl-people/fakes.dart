@@ -38,6 +38,7 @@ class FakeMeta {
 
   SimklTmdbClient client({String language = 'en'}) => SimklTmdbClient(
         language: () => language,
+        parse: SimklTmdbClient.inline,
         fetch: (uri) async {
           calls.add(uri);
           final answer = routes[uri.path];

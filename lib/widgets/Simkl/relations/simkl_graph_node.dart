@@ -14,15 +14,17 @@ const double _cover = 96;
 /// One title of the Simkl relation graph (MAL's `AnimeGraphNode`): round cover, title and
 /// "year · type", the ring coloured by the title's status in the user's Simkl list.
 ///
-/// Built once per node. A selection change repaints only the ring (a [ValueListenableBuilder]
-/// whose child, the cover, is not rebuilt) and a list status change only the ring color; no
+/// Built once per node. A selection or a list status change repaints only the ring (a
+/// [ListenableBuilder] whose child, the cover, is not rebuilt), never the layout; no
 /// opacity layer, blur or shadow, so a graph of dozens of titles stays smooth to pan and zoom.
 class SimklGraphNode extends StatelessWidget {
   final GraphNodeData node;
   final ValueListenable<int> selectedId;
 
-  /// The title's entry in the user's Simkl list (null: not listed).
-  final ListEntryView? status;
+  /// The title's entry in the user's Simkl list (null: not listed), read again when
+  /// [statusChanges] notifies.
+  final ListEntryView? Function()? statusOf;
+  final Listenable? statusChanges;
 
   final VoidCallback onTap;
   final VoidCallback onLongPress;
@@ -33,7 +35,8 @@ class SimklGraphNode extends StatelessWidget {
     required this.selectedId,
     required this.onTap,
     required this.onLongPress,
-    this.status,
+    this.statusOf,
+    this.statusChanges,
   });
 
   @override
@@ -69,12 +72,12 @@ class SimklGraphNode extends StatelessWidget {
         child: Column(
           children: [
             Builder(builder: (context) {
-              final color = simklStatusColor(context, status);
-              return ValueListenableBuilder<int>(
-                valueListenable: selectedId,
+              return ListenableBuilder(
+                listenable: statusChanges == null ? selectedId : Listenable.merge([selectedId, statusChanges]),
                 child: cover,
-                builder: (context, selected, child) {
-                  final isSelected = selected == node.id;
+                builder: (context, child) {
+                  final color = simklStatusColor(context, statusOf?.call());
+                  final isSelected = selectedId.value == node.id;
                   return Container(
                     width: _cover + 16,
                     height: _cover + 16,

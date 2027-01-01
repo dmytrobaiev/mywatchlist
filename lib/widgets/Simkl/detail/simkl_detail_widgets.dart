@@ -538,12 +538,15 @@ class _SimklRowPagesState extends State<SimklRowPages> {
 }
 
 /// Loads [load] once built (when the section comes near the screen); [builder] gets null while
-/// it runs and on a failure.
+/// it runs and on a failure. When [initial] gives a value (already loaded), it is shown at once and
+/// nothing is loaded: built again after a scroll, the block keeps its height. Give it a new
+/// key to load again.
 class SimklLazyLoad<T> extends StatefulWidget {
   final Future<T?> Function() load;
   final Widget Function(BuildContext context, T? value, bool done) builder;
+  final T? Function()? initial;
 
-  const SimklLazyLoad({super.key, required this.load, required this.builder});
+  const SimklLazyLoad({super.key, required this.load, required this.builder, this.initial});
 
   @override
   State<SimklLazyLoad<T>> createState() => _SimklLazyLoadState<T>();
@@ -556,6 +559,12 @@ class _SimklLazyLoadState<T> extends State<SimklLazyLoad<T>> {
   @override
   void initState() {
     super.initState();
+    final initial = widget.initial?.call();
+    if (initial != null) {
+      _value = initial;
+      _done = true;
+      return;
+    }
     unawaited(widget.load().then((v) {
       if (mounted) setState(() {
         _value = v;

@@ -334,6 +334,29 @@ class UserListTabController extends ChangeNotifier {
     _notify();
   }
 
+  /// Applies what the status cache says about loaded entries that changed elsewhere (an
+  /// episode marked from a calendar, a detail page or a notification): status, score and
+  /// progress. No request; entries the cache agrees with are left as they are. True when a
+  /// status changed (the tab counts are then out of date).
+  bool followCache() {
+    if (!_started || _raw.isEmpty) return false;
+    final changed = <ListEntryView>[];
+    for (final e in _raw) {
+      final c = _cache.entryOf(e.id, category: category, tracker: adapter.tracker);
+      if (c == null) continue;
+      final status = ListEntryStatus.fromMal(c.status);
+      if (status == null) continue;
+      if (status == e.status && c.score == e.score && c.progress == e.progress) continue;
+      changed.add(e.copyWith(status: status, score: c.score, progress: c.progress));
+    }
+    var moved = false;
+    for (final e in changed) {
+      if (_raw.firstWhere((r) => r.id == e.id).status != e.status) moved = true;
+      applyChange(e);
+    }
+    return moved;
+  }
+
   /// Removes [id] (deleted from the list).
   void removeEntry(int id) {
     if (!_started) return;

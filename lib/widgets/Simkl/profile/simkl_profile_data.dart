@@ -85,11 +85,13 @@ class SimklProfileData {
             if (byKind[k]!.topRated.isNotEmpty) k: byKind[k]!.topRated,
         };
 
-  /// The latest list activity of every catalogue, latest first.
+  /// The latest list activity of every catalogue, latest first (computed once per profile).
   List<ListEntryView> get history {
     if (byKind.isEmpty) return stats.recent;
-    return simklHistory([for (final p in byKind.values) ...p.entries]);
+    return _histories[this] ??= simklHistory([for (final p in byKind.values) ...p.entries]);
   }
+
+  static final Expando<List<ListEntryView>> _histories = Expando();
 
   /// Whether the account pays for Simkl (custom lists exist for PRO and VIP only).
   bool get isPaid => account != null && simklIsPaid(account!.accountType);
@@ -120,6 +122,22 @@ List<ListEntryView> simklHistory(List<ListEntryView> list, {int limit = 100}) {
   final dated = [...list.where((e) => e.updatedAt != null)]..sort((a, b) => b.updatedAt!.compareTo(a.updatedAt!));
   return dated.take(limit).toList();
 }
+
+final Expando<List<ListEntryView>> _aboveMeans = Expando();
+final Expando<Map<(SimklBreakdown, ListEntryStatus?, bool), List<SimklBreakdownItem>>> _breakdowns = Expando();
+
+/// [simklAboveMean] of [list], computed once per list (the profile's lists do not change:
+/// a reload brings new ones).
+List<ListEntryView> simklAboveMeanOf(List<ListEntryView> list) => _aboveMeans[list] ??= simklAboveMean(list);
+
+/// [simklBreakdown] of [list], computed once per list and per choice.
+List<SimklBreakdownItem> simklBreakdownOf(
+  List<ListEntryView> list,
+  SimklBreakdown by, {
+  ListEntryStatus? status,
+  bool byMean = false,
+}) =>
+    (_breakdowns[list] ??= {})[(by, status, byMean)] ??= simklBreakdown(list, by, status: status, byMean: byMean);
 
 /// The titles the user scored above Simkl's community score, widest gap first.
 List<ListEntryView> simklAboveMean(List<ListEntryView> list, {int limit = 20}) {
@@ -290,6 +308,9 @@ class SimklProfileMemo {
   }
 
   void putProfile(String key, SimklProfileData data) => _profiles[key] = (_clock(), data);
+
+  /// Forgets the profile of [key] (a list changed since).
+  void dropProfile(String key) => _profiles.remove(key);
 
   /// The titles of the custom list [listId] kept less than [ttl] ago.
   List<SimklMedia>? listItems(int listId) {

@@ -40,9 +40,12 @@ List<SimklTmdbCredit> simklFilmography(
           })
         c,
   ];
+  // Each title lowered once, not in every comparison.
+  final lower = {for (final c in list) c: c.title.toLowerCase()};
+  int byTitle(SimklTmdbCredit a, SimklTmdbCredit b) => lower[a]!.compareTo(lower[b]!);
   int byDate(SimklTmdbCredit a, SimklTmdbCredit b, {required bool newest}) {
     final da = a.date, db = b.date;
-    if (da == null && db == null) return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    if (da == null && db == null) return byTitle(a, b);
     if (da == null) return 1;
     if (db == null) return -1;
     return newest ? db.compareTo(da) : da.compareTo(db);
@@ -55,7 +58,7 @@ List<SimklTmdbCredit> simklFilmography(
         final v = b.voteCount.compareTo(a.voteCount);
         return v != 0 ? v : b.popularity.compareTo(a.popularity);
       },
-    SimklCreditSort.title => (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+    SimklCreditSort.title => byTitle,
   });
   return list;
 }
@@ -98,6 +101,22 @@ class _SimklPersonScreenState extends State<SimklPersonScreen> {
   SimklCreditMedia _media = SimklCreditMedia.all;
   SimklCreditSort _sort = SimklCreditSort.newest;
   String? _department;
+
+  /// Computed once per person ([_setPerson]) and per filter: a tap rebuilds without sorting
+  /// the whole filmography again.
+  List<String> _departments = const [];
+  List<SimklTmdbCredit> _knownFor = const [];
+  (SimklTmdbPerson, String?, SimklCreditMedia, SimklCreditSort)? _filmographyFor;
+  List<SimklTmdbCredit> _filmography = const [];
+
+  List<SimklTmdbCredit> _filmographyOf(SimklTmdbPerson person) {
+    final key = (person, _department, _media, _sort);
+    if (_filmographyFor != key) {
+      _filmographyFor = key;
+      _filmography = simklFilmography(person, department: _department, media: _media, sort: _sort);
+    }
+    return _filmography;
+  }
 
   final ScrollController _scroll = ScrollController();
   final ValueNotifier<bool> _showBarTitle = ValueNotifier(false);
@@ -159,6 +178,8 @@ class _SimklPersonScreenState extends State<SimklPersonScreen> {
     _person = person;
     _failed = false;
     final depts = person.departments;
+    _departments = depts;
+    _knownFor = person.knownFor();
     _department = depts.isEmpty ? null : depts.first;
   }
 
@@ -247,7 +268,11 @@ class _SimklPersonScreenState extends State<SimklPersonScreen> {
     final scheme = theme.colorScheme;
     return Column(
       children: [
-        SimklPersonGallery(pictures: person.pictureUrls, heroPrefix: 'simkl-person-${person.id}'),
+        SimklPersonGallery(
+          pictures: person.pictureUrls,
+          heroPrefix: 'simkl-person-${person.id}',
+          paused: _showBarTitle,
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Column(
@@ -303,7 +328,7 @@ class _SimklPersonScreenState extends State<SimklPersonScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final links = _links(person);
-    final knownFor = person.knownFor();
+    final knownFor = _knownFor;
     final info = _infoRows(person);
     final bodyStyle = theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant, height: 1.5);
     return [
@@ -463,8 +488,8 @@ class _SimklPersonScreenState extends State<SimklPersonScreen> {
         ),
       ];
     }
-    final depts = person.departments;
-    final entries = simklFilmography(person, department: _department, media: _media, sort: _sort);
+    final depts = _departments;
+    final entries = _filmographyOf(person);
     return [
       SliverToBoxAdapter(
         child: SimklSectionHeader(

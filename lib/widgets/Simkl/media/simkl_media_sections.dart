@@ -640,7 +640,8 @@ class SimklReviewCard extends StatelessWidget {
         if (compact)
           Expanded(
             child: Text(
-              review.text,
+              // The card shows about 12 lines: a 20k-character review is not laid out whole.
+              simklCompactReviewText(review.text),
               overflow: TextOverflow.fade,
               style: theme.textTheme.bodySmall,
             ),
@@ -918,3 +919,10 @@ class SimklEpisodeStill extends StatelessWidget {
     );
   }
 }
+
+/// The start of [text] that a compact review card can show (the rest is faded out anyway).
+String simklCompactReviewText(String text) =>
+    text.length <= simklCompactReviewLength ? text : text.characters.take(simklCompactReviewLength).toString();
+
+/// Characters laid out in a compact review card (about twice what its 300 px show).
+const simklCompactReviewLength = 1000;

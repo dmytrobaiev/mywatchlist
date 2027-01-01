@@ -11,6 +11,7 @@ import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart' hide SimklFormat;
 import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
+import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -81,6 +82,7 @@ Widget _calendar(_Account account, SimklKind kind, Map<String, dynamic> airing) 
     ],
     supportedLocales: S.delegate.supportedLocales,
     home: SimklCalendarPage(
+      statusCache: ListStatusCache(saveDelay: Duration.zero),
       kind: kind,
       service: SimklDiscoverService(client: account.client, cdn: cdn, signedIn: () => false),
       listService: SimklListService(

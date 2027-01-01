@@ -45,7 +45,7 @@ void main() {
     test('a complete franchise is kept on disk and restored without a request', () async {
       final store = MemoryRelationsStore();
       await relationsService(FakeRelationsSimkl(), store: store).load(aot, SimklKind.anime);
-      expect(store.rows.keys, ['rel:simkl:anime:$aot']);
+      expect(store.rows.keys.where((k) => !k.contains(':alias:')), ['rel:simkl:en:anime:$aot']);
 
       final simkl = FakeRelationsSimkl();
       final graph = (await relationsService(simkl, store: store).load(aot, SimklKind.anime))!;

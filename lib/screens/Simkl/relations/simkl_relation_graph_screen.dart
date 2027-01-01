@@ -99,7 +99,9 @@ class _SimklRelationGraphScreenState extends State<SimklRelationGraphScreen>
 
   AnimeGraphData _data = AnimeGraphData.empty;
   SimklFranchiseGraph? _graph;
-  late SimklListStatuses _statuses = widget.statuses ?? SimklListStatuses.empty;
+  /// The user's list entries: the node rings follow it without a new layout.
+  late final ValueNotifier<SimklListStatuses> _statuses =
+      ValueNotifier(widget.statuses ?? SimklListStatuses.empty);
   _LoadState _state = _LoadState.loading;
   GraphOrder _order = GraphOrder.fromSelected;
 
@@ -124,15 +126,21 @@ class _SimklRelationGraphScreenState extends State<SimklRelationGraphScreen>
     _focusAnim.dispose();
     _transform.dispose();
     _selected.dispose();
+    _statuses.dispose();
     super.dispose();
   }
 
-  /// The node of the opened title (a collection movie may be keyed by its TMDB id).
-  int get _rootNode => _graph?.rootId ?? widget.simklId;
+  /// The node of the opened title: the graph of a franchise walked from another of its titles
+  /// is shared, so its root is not always the title the graph was opened from.
+  int get _rootNode {
+    final graph = _graph;
+    if (graph == null) return widget.simklId;
+    return graph.nodes.containsKey(widget.simklId) ? widget.simklId : graph.rootId;
+  }
 
   ListEntryView? _statusOfNode(int id) {
     final entry = _graph?.nodes[id];
-    return entry == null ? null : _statuses.of(entry);
+    return entry == null ? null : _statuses.value.of(entry);
   }
 
   Future<void> _load({bool force = false}) async {
@@ -166,15 +174,12 @@ class _SimklRelationGraphScreenState extends State<SimklRelationGraphScreen>
       _state = data.isEmpty ? _LoadState.empty : _LoadState.ready;
       _graphView = null;
     });
-    _selected.value = graph.rootId;
+    _selected.value = _rootNode;
     if (!data.isEmpty) _focusAfterLayout(animate: false);
     if (widget.statuses == null) {
-      unawaited(widget.links.statuses(graph.kinds).then((lists) {
-        if (!mounted) return;
-        setState(() {
-          _statuses = lists;
-          _graphView = null; // the rings show the statuses
-        });
+      unawaited(widget.links.statuses(graph.kinds, unresolved: graph.nodes.values).then((lists) {
+        // Only the rings repaint: no new layout, the view stays where the user moved it.
+        if (mounted) _statuses.value = lists;
       }));
     }
   }
@@ -193,7 +198,11 @@ class _SimklRelationGraphScreenState extends State<SimklRelationGraphScreen>
   /// selection or a status change never re-runs the layout.
   Widget _buildGraphView(ColorScheme scheme, AppColors colors) {
     final graph = Graph()..isTree = false;
+    final linked = <int>{};
     for (final edge in _data.orderedEdges(_order)) {
+      linked
+        ..add(edge.source)
+        ..add(edge.target);
       final long = edge.relation == GraphRelation.sequel ||
           edge.relation == GraphRelation.prequel;
       graph.addEdge(
@@ -204,6 +213,10 @@ class _SimklRelationGraphScreenState extends State<SimklRelationGraphScreen>
           ..strokeWidth = long ? 3 : 2
           ..style = PaintingStyle.stroke,
       );
+    }
+    // A title reached only through an indirect relation has no edge: drawn on its own.
+    for (final id in _data.nodes.keys) {
+      if (!linked.contains(id)) graph.addNode(Node.Id(id));
     }
     final algorithm = SugiyamaAlgorithm(SugiyamaConfiguration()
       ..bendPointShape = CurvedBendPointShape(curveLength: 120)
@@ -225,7 +238,8 @@ class _SimklRelationGraphScreenState extends State<SimklRelationGraphScreen>
         return SimklGraphNode(
           node: data,
           selectedId: _selected,
-          status: _statusOfNode(id),
+          statusChanges: _statuses,
+          statusOf: () => _statusOfNode(id),
           onTap: () => _showNodeSheet(data),
           onLongPress: () => _select(id),
         );
@@ -513,8 +527,10 @@ class _SimklRelationGraphScreenState extends State<SimklRelationGraphScreen>
         _PartialNotice(
           text: _data.rateLimited
               ? S.current.Skr_Rate_Limited
-              : S.current.Mgl_Bounded(_data.nodes.length),
-          onRetry: _data.rateLimited ? () => _load(force: true) : null,
+              : (_graph?.failed ?? false)
+                  ? S.current.Skra_Partial_Failed
+                  : S.current.Mgl_Bounded(_data.nodes.length),
+          onRetry: _data.rateLimited || (_graph?.failed ?? false) ? () => _load(force: true) : null,
         ),
         Expanded(child: graph),
       ],

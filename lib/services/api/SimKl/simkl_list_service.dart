@@ -7,6 +7,9 @@ import 'package:mywatchlist/services/notifications/notification_models.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
+/// A list answer, parsed: the entries and Simkl's next episode of the watching ones.
+typedef SimklListAnswer = ({List<ListEntryView> items, Map<int, SimklNextToWatch> next});
+
 /// A paused viewing session reported by a scrobbler (`GET /sync/playback/anime`): the title, the
 /// episode and how far the viewer got.
 class SimklPlayback {
@@ -120,6 +123,15 @@ class SimklCheckInTooSoon implements Exception {
   String toString() => 'SimklCheckInTooSoon(${wait.inSeconds}s)';
 }
 
+/// Simkl's episode list of a show is shorter than the progress asked for: nothing was sent.
+class SimklEpisodesMissing implements Exception {
+  final int simklId;
+  const SimklEpisodesMissing(this.simklId);
+
+  @override
+  String toString() => 'SimklEpisodesMissing($simklId)';
+}
+
 /// The community score of a title (`GET /ratings/anime`).
 class SimklCommunityRating {
   final double rating;
@@ -231,15 +243,30 @@ class SimklListService {
   /// read asks Simkl what changed instead of downloading everything.
   void invalidate() {
     _at = null;
+    _activitiesGen++;
   }
 
   /// After a write of ours: Simkl's timestamps have a one second grain, so the next read pulls
   /// the entries changed since the kept stamp even if the stamp looks the same.
   bool _dirty = false;
 
+  /// Bumped by each write of ours: a refresh that started before the write must not make the
+  /// list it read look fresh.
+  int _writeGen = 0;
+
+  /// [_writeGen] of the last removal (a removal cannot be merged: the list is downloaded again).
+  int _removalGen = -1;
+
+  /// [_writeGen] when the running [_inflight] refresh started.
+  int _inflightGen = 0;
+
   void _wrote({bool removal = false}) {
+    _writeGen++;
     _dirty = true;
-    if (removal) _stamp = null; // a removal cannot be merged: download the list again
+    if (removal) {
+      _stamp = null;
+      _removalGen = _writeGen;
+    }
     invalidate();
   }
 
@@ -269,13 +296,26 @@ class SimklListService {
     if (!force && items != null && at != null && who == _cachedFor && _clock().difference(at) < ttl) {
       return Future.value(items);
     }
-    return _inflight ??= _refresh(who).whenComplete(() => _inflight = null);
+    final running = _inflight;
+    if (running != null && _inflightGen == _writeGen) return running;
+    // None running, or the running one started before a write of ours: (re)read after it.
+    final gen = _writeGen;
+    final next = running == null
+        ? _refresh(who, gen, force: force)
+        : running.then<void>((_) {}, onError: (Object _) {}).then((_) => _refresh(who, gen, force: force));
+    late final Future<List<ListEntryView>> tracked;
+    tracked = next.whenComplete(() {
+      if (identical(_inflight, tracked)) _inflight = null;
+    });
+    _inflight = tracked;
+    _inflightGen = gen;
+    return tracked;
   }
 
-  Future<List<ListEntryView>> _refresh(String? who) async {
+  Future<List<ListEntryView>> _refresh(String? who, int gen, {bool force = false}) async {
     if (who != _cachedFor) reset();
     // Read first: a change made while the list downloads is then seen by the next check.
-    final activities = await _activities();
+    final activities = await _activities(who, force: force);
     final stamp = _kindStamp(activities, 'all');
     final removed = _kindStamp(activities, 'removed_from_list');
     final kept = _items;
@@ -284,34 +324,72 @@ class SimklListService {
       list = kept; // nothing changed
     } else if (kept != null && _stamp != null && stamp != null && removed == _removedStamp) {
       deltaPulls++;
-      final data = await _client.getAuth('/sync/all-items/${kind.syncKey}', query: {'date_from': _stamp!, ..._nextQuery});
-      final changed = parseSimklList(data, kind);
+      final answer = await _client.getAuthParsed('/sync/all-items/${kind.syncKey}', _parserFor(kind),
+          query: {'date_from': _stamp!, ..._nextQuery});
+      final changed = answer.items;
+      final ids = {for (final c in changed) c.id};
       // A changed item is read again: the one it had no longer holds.
       _next = {
         for (final e in _next.entries)
-          if (!changed.any((c) => c.id == e.key)) e.key: e.value,
-        ...SimklNextToWatch.parseAll(data, kind),
+          if (!ids.contains(e.key)) e.key: e.value,
+        ...answer.next,
       };
       list = _merge(kept, changed);
     } else {
       fullPulls++;
-      final data = await _client.getAuth('/sync/all-items/${kind.syncKey}', query: _nextQuery);
-      _next = SimklNextToWatch.parseAll(data, kind);
-      list = parseSimklList(data, kind);
+      final answer = await _client.getAuthParsed('/sync/all-items/${kind.syncKey}', _parserFor(kind), query: _nextQuery);
+      _next = answer.next;
+      list = answer.items;
     }
-    _stamp = stamp;
-    _removedStamp = removed;
-    _dirty = false;
     _cachedFor = who;
     list = await _withCommunity(list);
     _items = list;
-    _at = _clock();
+    _removedStamp = removed;
+    if (gen == _writeGen) {
+      _stamp = stamp;
+      _dirty = false;
+      _at = _clock();
+    } else {
+      // A write of ours landed while this list was read: keep it as a base, but the next read
+      // pulls what changed since the stamp read before the write (or everything after a removal).
+      _stamp = _removalGen > gen ? null : stamp;
+      _dirty = true;
+      _at = null;
+    }
     return list;
+  }
+
+  /// How long a finished `/sync/activities` answer is shared by the lists of every kind.
+  static const Duration sharedActivitiesFor = Duration(seconds: 3);
+
+  /// One activities request for the shows, anime and movie lists (the answer covers the three):
+  /// shared while it runs and for [sharedActivitiesFor] after, until a write or [invalidate].
+  static ({SimklClient client, String? who, int gen, Future<Map<String, dynamic>?> future, DateTime? at})?
+      _sharedActivities;
+  static int _activitiesGen = 0;
+
+  Future<Map<String, dynamic>?> _activities(String? who, {bool force = false}) {
+    final s = _sharedActivities;
+    if (s != null && identical(s.client, _client) && s.who == who && s.gen == _activitiesGen) {
+      final at = s.at;
+      if (at == null || (!force && _clock().difference(at) < sharedActivitiesFor)) return s.future;
+    }
+    final gen = _activitiesGen;
+    final future = _fetchActivities();
+    _sharedActivities = (client: _client, who: who, gen: gen, future: future, at: null);
+    future.then((_) {
+      if (identical(_sharedActivities?.future, future)) {
+        _sharedActivities = (client: _client, who: who, gen: gen, future: future, at: _clock());
+      }
+    }, onError: (Object _) {
+      if (identical(_sharedActivities?.future, future)) _sharedActivities = null;
+    }).ignore();
+    return future;
   }
 
   /// `GET /sync/activities`; null when Simkl cannot say (the list is then downloaded whole). A
   /// dead session or a back-off still reaches the caller.
-  Future<Map<String, dynamic>?> _activities() async {
+  Future<Map<String, dynamic>?> _fetchActivities() async {
     try {
       final data = await _client.getAuth('/sync/activities');
       return data is Map<String, dynamic> ? data : null;
@@ -323,6 +401,11 @@ class SimklListService {
       return null;
     }
   }
+
+  /// Parses a list answer (run off the UI isolate for a large one): static, so the closure
+  /// carries only [kind].
+  static SimklListAnswer Function(Object? data) _parserFor(SimklKind kind) =>
+      (data) => (items: parseSimklList(data, kind), next: SimklNextToWatch.parseAll(data, kind));
 
   Map<String, String> get _nextQuery => kind.hasEpisodes ? const {'next_watch_info': 'yes'} : const {};
 
@@ -340,8 +423,9 @@ class SimklListService {
   List<ListEntryView> _merge(List<ListEntryView> kept, List<ListEntryView> changed) {
     if (changed.isEmpty) return kept;
     final byId = {for (final e in changed) e.id: e};
+    final keptIds = {for (final k in kept) k.id};
     return [
-      ...changed.where((e) => !kept.any((k) => k.id == e.id)),
+      ...changed.where((e) => !keptIds.contains(e.id)),
       for (final e in kept) byId[e.id] ?? e,
     ];
   }
@@ -376,40 +460,12 @@ class SimklListService {
     return [for (final e in list) _scored(e)];
   }
 
+  /// [e] with Simkl's community score; every other field is kept (airing, own schedule,
+  /// episode length, notes…).
   ListEntryView _scored(ListEntryView e) {
     final r = _ratings[e.id];
     if (r == null) return e;
-    return ListEntryView(
-      id: e.id,
-      malId: e.malId,
-      category: e.category,
-      title: e.title,
-      otherTitles: e.otherTitles,
-      imageUrl: e.imageUrl,
-      largeImageUrl: e.largeImageUrl,
-      mediaType: e.mediaType,
-      releaseState: e.releaseState,
-      meanScore: r.rating,
-      members: e.members,
-      scoringUsers: r.votes > 0 ? r.votes : e.scoringUsers,
-      popularity: e.popularity,
-      total: e.total,
-      totalVolumes: e.totalVolumes,
-      genres: e.genres,
-      releaseStart: e.releaseStart,
-      releaseEnd: e.releaseEnd,
-      broadcast: e.broadcast,
-      status: e.status,
-      score: e.score,
-      progress: e.progress,
-      progressVolumes: e.progressVolumes,
-      repeating: e.repeating,
-      priority: e.priority,
-      updatedAt: e.updatedAt,
-      listStartDate: e.listStartDate,
-      listFinishDate: e.listFinishDate,
-      tags: e.tags,
-    );
+    return e.copyWith(meanScore: r.rating, scoringUsers: r.votes > 0 ? r.votes : null);
   }
 
   /// The user's paused viewing sessions (`GET /sync/playback/anime`), latest first. Not kept:
@@ -465,7 +521,12 @@ class SimklListService {
   }
 
   static const Duration checkInLock = Duration(seconds: 20);
-  DateTime? _checkedInAt;
+
+  /// Last check-in by client: Simkl's lock is per user, so it is shared by the lists of every kind.
+  static final Expando<DateTime> _checkIns = Expando('simkl check-in');
+
+  DateTime? get _checkedInAt => _checkIns[_client];
+  set _checkedInAt(DateTime? at) => _checkIns[_client] = at;
 
   /// "Watching now" (`POST /scrobble/checkin`): Simkl shows the episode on the viewer's dashboard
   /// and marks it watched itself when its runtime has elapsed (no pause or stop call follows).
@@ -499,7 +560,8 @@ class SimklListService {
           if (malId != null) 'mal': malId,
         },
       };
-      await _client.postAuth('/scrobble/checkin', switch (kind) {
+      // Not replayed: a lost answer of a recorded check-in would hit Simkl's lock.
+      await _client.postAuth('/scrobble/checkin', idempotent: false, switch (kind) {
         SimklKind.movie => {'movie': item},
         SimklKind.tv => {
             'show': item,
@@ -511,8 +573,15 @@ class SimklListService {
             'episode': {'season': 1, 'number': episode},
           },
       });
-    } catch (_) {
+    } on SimklHttpError catch (e) {
+      if (e.statusCode == 400 && (e.body ?? '').contains('RATE_LIMIT')) {
+        // Simkl's lock is on: a check-in was recorded moments ago.
+        throw const SimklCheckInTooSoon(checkInLock);
+      }
       _checkedInAt = null; // nothing was recorded: the viewer may try again
+      rethrow;
+    } catch (_) {
+      _checkedInAt = null;
       rethrow;
     }
   }
@@ -543,8 +612,9 @@ class SimklListService {
         // Shows count episodes per season: the n-th regular episode in Simkl's order is the
         // n-th one watched (Simkl's own count skips the specials too).
         final episodes = regularEpisodes(await _episodesOf(entry.id));
+        if (to > episodes.length) throw SimklEpisodesMissing(entry.id);
         final picked = [
-          for (var n = from; n <= to && n <= episodes.length; n++) episodes[n - 1],
+          for (var n = from; n <= to; n++) episodes[n - 1],
         ];
         final bySeason = <int, List<int>>{};
         for (final e in picked) {

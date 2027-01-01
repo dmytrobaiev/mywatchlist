@@ -282,10 +282,16 @@ class _Dots extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 1),
               child: Icon(Icons.circle, size: 5, color: g.entry?.status?.colors(context).color ?? scheme.outline),
             ),
+          // "+298" on an "All anime" day: shrunk to the narrow week cell rather than overflowing.
           if (groups.length > shown)
-            Text(
-              '+${groups.length - shown}',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 9, color: scheme.onSurfaceVariant),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '+${groups.length - shown}',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 9, color: scheme.onSurfaceVariant),
+                ),
+              ),
             ),
         ],
       ),
@@ -613,6 +619,9 @@ class SimklWeekStrip extends StatelessWidget {
 }
 
 /// The week's titles as seven poster columns, one per day, the selected day's column tinted.
+///
+/// A sliver laid out by rows (row i = the i-th title of each day), so only the rows on screen
+/// are built: an "All anime" day can hold hundreds of titles.
 class SimklWeekPosters extends StatelessWidget {
   final DateTime weekStart;
   final Map<DateTime, List<SimklAiringGroup>> byDay;
@@ -634,50 +643,57 @@ class SimklWeekPosters extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < 7; i++)
-            Builder(builder: (context) {
-              final d = DateTime(weekStart.year, weekStart.month, weekStart.day + i);
-              final groups = byDay[d] ?? const <SimklAiringGroup>[];
-              return Expanded(
+    final days = [for (var i = 0; i < 7; i++) DateTime(weekStart.year, weekStart.month, weekStart.day + i)];
+    final columns = [for (final d in days) byDay[d] ?? const <SimklAiringGroup>[]];
+    final rows = columns.fold<int>(0, (n, c) => c.length > n ? c.length : n);
+    final tint = scheme.primaryContainer.withValues(alpha: 0.45);
+    const radius = Radius.circular(10);
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      sliver: SliverList.builder(
+        itemCount: rows,
+        itemBuilder: (context, r) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < 7; i++)
+              Expanded(
                 child: Container(
                   margin: const EdgeInsets.symmetric(horizontal: 1),
-                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  padding: EdgeInsets.only(top: r == 0 ? 2 : 0, bottom: r == rows - 1 ? 2 : 0),
                   decoration: BoxDecoration(
-                    color: d == selected ? scheme.primaryContainer.withValues(alpha: 0.45) : null,
-                    borderRadius: BorderRadius.circular(10),
+                    color: days[i] == selected ? tint : null,
+                    borderRadius: BorderRadius.vertical(
+                      top: r == 0 ? radius : Radius.zero,
+                      bottom: r == rows - 1 ? radius : Radius.zero,
+                    ),
                   ),
-                  child: Column(
-                    children: [
-                      for (final g in groups)
-                        Padding(
-                          padding: const EdgeInsets.all(2),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () => onTap(g),
-                            onLongPress: onLongPress != null && canLongPress(g) ? () => onLongPress!(g) : null,
-                            child: AspectRatio(
-                              aspectRatio: 2 / 3,
-                              child: AppImage(
-                                url: g.media.posterUrl,
-                                borderRadius: BorderRadius.circular(8),
-                                placeholderColor: scheme.surfaceContainerHighest,
-                                semanticLabel: g.media.title,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+                  // An empty cell keeps the row's height, so the selected column's tint is whole.
+                  child: r < columns[i].length
+                      ? _poster(scheme, columns[i][r])
+                      : const Padding(padding: EdgeInsets.all(2), child: AspectRatio(aspectRatio: 2 / 3)),
                 ),
-              );
-            }),
-        ],
+              ),
+          ],
+        ),
       ),
     );
   }
+
+  Widget _poster(ColorScheme scheme, SimklAiringGroup g) => Padding(
+        padding: const EdgeInsets.all(2),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => onTap(g),
+          onLongPress: onLongPress != null && canLongPress(g) ? () => onLongPress!(g) : null,
+          child: AspectRatio(
+            aspectRatio: 2 / 3,
+            child: AppImage(
+              url: g.media.posterUrl,
+              borderRadius: BorderRadius.circular(8),
+              placeholderColor: scheme.surfaceContainerHighest,
+              semanticLabel: g.media.title,
+            ),
+          ),
+        ),
+      );
 }

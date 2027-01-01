@@ -80,33 +80,27 @@ class SimklRelationEdit {
 }
 
 /// The user's Simkl list entries of the franchise's kinds, by Simkl id. A collection movie
-/// whose Simkl id is not known yet is matched by title and year.
+/// whose Simkl id is not in the franchise is matched through its TMDB id, once Simkl's
+/// `/search/id` gave the Simkl id ([tmdbToSimkl]); never by title (the TMDB title is in the
+/// app's language, the list's is Simkl's).
 @immutable
 class SimklListStatuses {
   final Map<SimklKind, Map<int, ListEntryView>> byKind;
 
-  /// TMDB id → Simkl id of the movies looked up this session (after an edit).
+  /// TMDB id → Simkl id of the collection movies looked up this session.
   final Map<int, int> tmdbToSimkl;
 
   const SimklListStatuses(this.byKind, {this.tmdbToSimkl = const {}});
 
   static const SimklListStatuses empty = SimklListStatuses({});
 
-  static String _norm(String title) => title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '');
+  /// The Simkl id of [entry], when known.
+  int? simklIdOf(SimklRelationEntry entry) =>
+      entry.simklId ?? (entry.tmdbId == null ? null : tmdbToSimkl[entry.tmdbId]);
 
   ListEntryView? of(SimklRelationEntry entry) {
-    final list = byKind[entry.kind];
-    if (list == null) return null;
-    final id = entry.simklId ?? (entry.tmdbId == null ? null : tmdbToSimkl[entry.tmdbId]);
-    if (id != null) return list[id];
-    final key = _norm(entry.title);
-    final year = entry.date.year;
-    for (final e in list.values) {
-      if (_norm(e.title) != key) continue;
-      final y = int.tryParse(e.releaseStart ?? '');
-      if (year == null || y == null || y == year) return e;
-    }
-    return null;
+    final id = simklIdOf(entry);
+    return id == null ? null : byKind[entry.kind]?[id];
   }
 
   /// The statuses once [edit] is applied.
@@ -156,23 +150,49 @@ class SimklRelationsLinks {
 
   static bool _hasSession() => UserSimklV2.instance.getStatus() == AuthStatus.AUTHENTICATED;
 
-  /// The user's list of each of [kinds] (kept by the list service: usually no request).
-  Future<SimklListStatuses> statuses(List<SimklKind> kinds) async {
+  /// The user's list of each of [kinds] (kept by the list service: usually no request). The
+  /// Simkl ids of the [unresolved] collection movies (no Simkl id, a TMDB id) are looked up too
+  /// (`/search/id`, kept for the session), so their status shows.
+  Future<SimklListStatuses> statuses(
+    List<SimklKind> kinds, {
+    Iterable<SimklRelationEntry> unresolved = const [],
+  }) async {
     if (!canEdit) return SimklListStatuses.empty;
     final byKind = <SimklKind, Map<int, ListEntryView>>{};
+    final tmdbToSimkl = <int, int>{};
+    final pending = [
+      for (final e in unresolved)
+        if (e.simklId == null && e.tmdbId != null) e,
+    ];
+    var next = 0;
+    Future<void> resolver() async {
+      while (next < pending.length) {
+        final e = pending[next++];
+        try {
+          final found = await (_lookup ?? SimklTmdbLookup.instance).find(e.tmdbId!, isTv: !e.isMovie);
+          if (found != null) tmdbToSimkl[e.tmdbId!] = found.simklId;
+        } catch (_) {
+          // Unreachable: the title shows without status; tapping it looks it up again.
+        }
+      }
+    }
+
     await Future.wait([
       for (final kind in kinds)
         () async {
           try {
-            final list = await (_list ?? (k) => SimklListService.of(k).entries())(kind);
+            final list = await _entries(kind);
             byKind[kind] = {for (final e in list) e.id: e};
           } catch (_) {
             // A dead session or the network: the titles show without status.
           }
         }(),
+      for (var w = 0; w < 3 && w < pending.length; w++) resolver(),
     ]);
-    return SimklListStatuses(byKind);
+    return SimklListStatuses(byKind, tmdbToSimkl: tmdbToSimkl);
   }
+
+  Future<List<ListEntryView>> _entries(SimklKind kind) => (_list ?? (k) => SimklListService.of(k).entries())(kind);
 
   void open(BuildContext context, SimklRelationEntry entry) {
     if (onOpen != null) return onOpen!(context, entry);
@@ -188,6 +208,11 @@ class SimklRelationsLinks {
   /// The list editor of [entry] (a collection movie is looked up on Simkl first); null when
   /// nothing changed. With [quickAdd] (the "+" of a title off the list), Simkl's "Add to list
   /// action" decides: added at once, or the editor.
+  ///
+  /// [current] is only trusted when it is the entry of the title's Simkl id. Without it the
+  /// user's list is read again (kept: usually no request) and the title's real entry, when
+  /// there is one, opens in the editor: a title already on the list is never overwritten by the
+  /// "+". When the list cannot be read, nothing is written.
   Future<SimklRelationEdit?> edit(
     BuildContext context,
     SimklRelationEntry entry,
@@ -195,7 +220,7 @@ class SimklRelationsLinks {
     bool quickAdd = false,
   }) async {
     if (!canEdit) return null;
-    var id = entry.simklId ?? current?.id;
+    var id = entry.simklId;
     if (id == null && entry.tmdbId != null) {
       try {
         id = (await (_lookup ?? SimklTmdbLookup.instance).find(entry.tmdbId!, isTv: !entry.isMovie))?.simklId;
@@ -204,7 +229,16 @@ class SimklRelationsLinks {
       }
     }
     if (id == null || !context.mounted) return null;
-    final view = current ??
+    var onList = current != null && current.id == id ? current : null;
+    if (onList == null) {
+      try {
+        onList = (await _entries(entry.kind)).where((e) => e.id == id).firstOrNull;
+      } catch (_) {
+        return null; // the title's status is unknown: never write blindly
+      }
+      if (!context.mounted) return null;
+    }
+    final view = onList ??
         ListEntryView(
           id: id,
           category: entry.kind.category,
@@ -214,7 +248,7 @@ class SimklRelationsLinks {
           total: entry.isMovie ? 1 : (entry.episodes ?? 0),
         );
     final lists = SimklListService.of(entry.kind);
-    final result = quickAdd
+    final result = quickAdd && view.status == null
         ? await simklAddOrEdit(context, view, service: lists)
         : await showSimklEditSheet(context, view, service: lists);
     return switch (result) {

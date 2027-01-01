@@ -52,7 +52,9 @@ class SimklSeasonCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final s = S.current;
-    final name = season.isSpecials ? s.Skd_Specials : season.name;
+    final name = season.isSpecials
+        ? s.Skd_Specials
+        : (season.name.trim().isEmpty ? s.Sks_Season_Number(season.number) : season.name);
     final meta = [
       if (season.episodeCount > 0) s.Skpe_Episodes(season.episodeCount),
       if (season.airDate != null) '${season.airDate!.year}',
