@@ -857,6 +857,11 @@ class SearchService {
         ...(j.themes ?? []).map((g) => g.name ?? ''),
       ],
       nsfw: Anime.nsfwFromJikanRating(j.rating),
+      alternativeTitles: j.titleEnglish != null || j.titleJapanese != null || (j.titleSynonyms?.isNotEmpty ?? false)
+          ? AlternativeTitles(en: j.titleEnglish, ja: j.titleJapanese, synonyms: j.titleSynonyms)
+          : null,
+      numChapters: j.chapters,
+      favorites: j.favorites,
     );
   }
 

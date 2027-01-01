@@ -1220,6 +1220,8 @@ class MalApi {
         members: details.numListUsers ?? 0,
         mediaType: details.mediaType,
         numEpisodes: details.numEpisodes,
+        alternativeTitles: details.alternativeTitles,
+        nsfw: details.nsfw,
       );
     } else {
       final details = await getMangaDetails(id);
@@ -1231,6 +1233,9 @@ class MalApi {
         members: details.numListUsers ?? 0,
         mediaType: details.mediaType,
         numVolumes: details.numVolumes,
+        numChapters: details.numChapters,
+        alternativeTitles: details.alternativeTitles,
+        nsfw: details.nsfw,
       );
     }
     return SearchResult(data: [content]);

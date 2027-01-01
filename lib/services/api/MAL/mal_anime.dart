@@ -1,3 +1,4 @@
+import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
 
 class MalAnime {
@@ -780,6 +781,17 @@ class Anime {
   final Broadcast? broadcast;
   final List<String>? genres;
 
+  /// English, Japanese and other titles (MAL's `alternative_titles`, Jikan's
+  /// `title_english` / `title_japanese` / `title_synonyms`); null when the source gave none.
+  final AlternativeTitles? alternativeTitles;
+
+  /// Manga: total chapters (`num_chapters`, Jikan `chapters`); null while unknown.
+  final int? numChapters;
+
+  /// Users who put the title in their favourites (Jikan `favorites`; MAL's API has no such
+  /// field); null when unknown.
+  final int? favorites;
+
   /// MAL's entry rating: `white` (safe), `gray` (may not be safe) or `black`
   /// (adult); null when the source did not say.
   final String? nsfw;
@@ -789,6 +801,22 @@ class Anime {
 
   /// Title shown with an "18+" mark (`black` or `gray`).
   bool get isNsfwRated => nsfw == 'black' || nsfw == 'gray';
+
+  /// The title in [lang] (Settings > preferred title): the English or Japanese title when
+  /// the source gave one, else MAL's main (romaji) title.
+  String preferredTitle(TitleLang lang) {
+    final alt = alternativeTitles;
+    final picked = switch (lang) {
+      TitleLang.en => alt?.en,
+      TitleLang.ja => alt?.ja,
+      TitleLang.ro => null,
+    };
+    return picked != null && picked.trim().isNotEmpty ? picked : title;
+  }
+
+  /// Total units of the title: chapters for a manga (episodes when a source put them there),
+  /// episodes for an anime.
+  int? totalUnits({required bool manga}) => manga ? (numChapters ?? numEpisodes) : numEpisodes;
 
   Anime({
     required this.id,
@@ -809,6 +837,9 @@ class Anime {
     this.broadcast,
     this.genres,
     this.nsfw,
+    this.alternativeTitles,
+    this.numChapters,
+    this.favorites,
   });
 
   // Factory from Jikan (`jikan-edge` or Jikan v4 / Tenrai) API response
@@ -848,7 +879,34 @@ class Anime {
             .where((n) => n.isNotEmpty),
       ],
       nsfw: nsfwFromJikanRating(json['rating'] as String?),
+      alternativeTitles: _jikanAltTitles(json),
+      numChapters: jikanInt(json['chapters']),
+      favorites: jikanInt(json['favorites']),
     );
+  }
+
+  /// Jikan's English / Japanese titles: `title_english` / `title_japanese` (v4 and Tenrai),
+  /// else the typed `titles` list.
+  static AlternativeTitles? _jikanAltTitles(Map<String, dynamic> json) {
+    String? text(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
+    String? typed(String type) {
+      final titles = json['titles'];
+      if (titles is! List) return null;
+      for (final t in titles) {
+        if (t is Map && t['type'] == type) {
+          final v = text(t['title']);
+          if (v != null) return v;
+        }
+      }
+      return null;
+    }
+
+    final en = text(json['title_english'] ?? json['titleEnglish']) ?? typed('English');
+    final ja = text(json['title_japanese'] ?? json['titleJapanese']) ?? typed('Japanese');
+    final synonyms = json['title_synonyms'] ?? json['titleSynonyms'];
+    final syn = synonyms is List ? synonyms.whereType<String>().toList() : null;
+    if (en == null && ja == null && (syn == null || syn.isEmpty)) return null;
+    return AlternativeTitles(en: en, ja: ja, synonyms: syn);
   }
 
   /// MAL's `nsfw` value for a Jikan `rating` ("Rx - Hentai" is adult,
@@ -891,6 +949,11 @@ class Anime {
           ?.map((g) => g['name'] as String)
           .toList(),
       nsfw: json['nsfw'] as String?,
+      alternativeTitles: json['alternative_titles'] is Map
+          ? AlternativeTitles.fromJson(Map<String, dynamic>.from(json['alternative_titles'] as Map))
+          : null,
+      numChapters: json['num_chapters'] as int?,
+      favorites: json['num_favorites'] as int?,
     );
   }
 
@@ -914,6 +977,9 @@ class Anime {
       if (broadcast != null) 'broadcast': broadcast!.toJson(),
       if (genres != null) 'genres': genres!.map((g) => {'name': g}).toList(),
       if (nsfw != null) 'nsfw': nsfw,
+      if (alternativeTitles != null) 'alternative_titles': alternativeTitles!.toJson(),
+      if (numChapters != null) 'num_chapters': numChapters,
+      if (favorites != null) 'num_favorites': favorites,
     };
   }
 }

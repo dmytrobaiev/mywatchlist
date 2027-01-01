@@ -16,7 +16,7 @@ import 'package:mywatchlist/services/api/MAL/scrapper/anime_news_featured.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart' show InterestStackCard;
 import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart'
-    show userCountFormat, ratingFormat, showContentEditSheet;
+    show malNodeTitle, userCountFormat, ratingFormat, showContentEditSheet;
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/avatar_widget.dart';
@@ -240,7 +240,7 @@ class MediaTile extends StatelessWidget {
                       children: [
                         if (!compact) ...[meta, const SizedBox(height: 4)],
                         Text(
-                          item.title,
+                          malNodeTitle(context, item),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: size == MediaTileSize.spacious

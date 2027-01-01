@@ -117,6 +117,18 @@ int? airedEpisodes(Anime node, DateTime now, {AiringSchedule? schedule}) {
 
 final RegExp _fullDate = RegExp(r'^(\d{4})-(\d{2})-(\d{2})');
 
+/// [node]'s title in the preferred language (Settings > preferred title); a widget that
+/// calls it rebuilds when that setting changes.
+String malNodeTitle(BuildContext context, Anime node) {
+  TitleLang lang;
+  try {
+    lang = context.select((PreferencesBloc b) => b.state.general.preferredTitle);
+  } on ProviderNotFoundException {
+    lang = Preferences.general.preferredTitle;
+  }
+  return node.preferredTitle(lang);
+}
+
 /// Fraction of the bar (0..1) for [count] of [total]; null when unknown.
 double? progressFraction(int? count, int? total) {
   if (count == null || total == null || total <= 0) return null;
@@ -228,7 +240,9 @@ class AnimeGridCard extends StatelessWidget {
   bool get isEditable =>
       showCardBar && (category == 'anime' || category == 'manga');
 
-  String get _title => displayTitle ?? node.title;
+  /// [displayTitle], else the node's title in the preferred language (Settings), rebuilt
+  /// when that setting changes.
+  String _titleOf(BuildContext context) => displayTitle ?? malNodeTitle(context, node);
 
   bool get _adult => isNsfw || node.isAdult;
 
@@ -238,7 +252,7 @@ class AnimeGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = _title;
+    final title = _titleOf(context);
     final time = showTime ? _timeLabel() : null;
 
     if (_compact || _coverOnly) {
@@ -427,8 +441,9 @@ class AnimeGridCard extends StatelessWidget {
   /// Scrim, title, progress bar and edit button of the compact card.
   Widget _compactLayer(BuildContext context, String title, CardListEntry? entry,
       VoidCallback? edit) {
-    final total = node.numEpisodes;
-    final watched = category == 'anime' && entry != null
+    // Episodes for an anime, chapters for a manga.
+    final total = node.totalUnits(manga: category == 'manga');
+    final watched = (category == 'anime' || category == 'manga') && entry != null
         ? progressFraction(entry.progress, total)
         : null;
     final nsv = parentNsv ??
@@ -1371,7 +1386,7 @@ Future<bool> quickAddToDefaultList(
     id: node.id,
     isAnime: isAnime,
     numEpisodes: isAnime ? (node.numEpisodes ?? 0) : 0,
-    numChapters: isAnime ? 0 : (node.numEpisodes ?? 0),
+    numChapters: isAnime ? 0 : (node.totalUnits(manga: true) ?? 0),
     numVolumes: isAnime ? 0 : (node.numVolumes ?? 0),
   );
   final patch = planStatusChange(

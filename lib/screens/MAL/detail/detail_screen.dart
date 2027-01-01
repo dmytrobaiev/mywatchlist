@@ -233,6 +233,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       imageUrl: content.mainPicture?.large ?? content.mainPicture?.medium ?? '',
       score: content.mean ?? 0.0,
       members: content.numListUsers ?? 0,
+      alternativeTitles: content.alternativeTitles,
     ));
     _loadNextEpisode(content.status);
     _loadFeatured(content.title);
