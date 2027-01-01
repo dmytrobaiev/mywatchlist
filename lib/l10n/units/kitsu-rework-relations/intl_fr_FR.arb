@@ -1,0 +1,17 @@
+{
+  "@@locale": "fr_FR",
+  "Kre_Rate_Limited": "Kitsu limite les requêtes : l’ordre montre ce qui est déjà chargé.",
+  "Kre_Rate_Limited_Root": "Kitsu limite les requêtes. Attendez une minute, puis réessayez.",
+  "Kre_Bounded": "Grande franchise : seuls ses {count} premiers titres sont affichés.",
+  "Kre_Chapters_Progress": "{done} / {total} chap.",
+  "Kre_Chapters_Read": "{count, plural, =1{1 chap. lu} other{{count} chap. lus}}",
+  "Kre_Continue_Reading": "Continuer la lecture",
+  "Kre_Loading_Read_Order": "Chargement de l’ordre de lecture",
+  "Kre_Partial_Failed": "Certains titres n’ont pas pu être chargés. Réessayez pour les voir tous.",
+  "Kre_Read_Of": "{done}/{total} lus",
+  "Kre_Share_Read_Order": "Partager l’ordre de lecture",
+  "Kre_Adaptation": "ADAPTATION",
+  "Kre_Chapters_Short": "{count, plural, =1{1 chap.} other{{count} chap.}}",
+  "Kre_Share_Order": "Partager l’ordre de visionnage",
+  "Kre_Source": "SOURCE"
+}

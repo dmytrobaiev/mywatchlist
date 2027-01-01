@@ -40,13 +40,13 @@ KitsuGraphql _one(String fixture) => _Fake({'query': fixture}).gql;
 
 void main() {
   group('transport', () {
-    test('anonymous POST to kitsu.io/api/graphql without a token, query and variables in the body',
+    test('anonymous POST to kitsu.app/api/graphql without a token, query and variables in the body',
         () async {
       final fake = _Fake({'query': 'profile'});
       await fake.gql.profile('Tamaya');
       final r = fake.requests.single;
       expect(r.method, 'POST');
-      expect(r.url.toString(), 'https://kitsu.io/api/graphql');
+      expect(r.url.toString(), 'https://kitsu.app/api/graphql');
       expect(r.headers.containsKey('Authorization'), isFalse);
       final body = jsonDecode(r.body) as Map<String, dynamic>;
       expect(body['query'], contains('findProfileBySlug'));
@@ -135,9 +135,6 @@ void main() {
       expect(d.streamingLinks.first.subs, ['en']);
       expect(d.relations.map((r) => r.kind), contains('SEQUEL'));
       expect(d.relations.firstWhere((r) => r.kind == 'ADAPTATION').media.kind, KitsuMediaKind.manga);
-      expect(d.malId, 52991);
-      expect(d.anilistId, 154587);
-      expect(d.externalId('ANIDB'), anyOf(isNull, isNotEmpty));
       expect(d.categories.map((c) => c.slug), contains('fantasy'));
       expect(d.categories.firstWhere((c) => c.slug == 'fantasy').title, 'Fantasy');
       expect(d.poster!.url, startsWith('https://media.kitsu.app/'));
@@ -169,14 +166,12 @@ void main() {
       expect(d.units.hasNextPage, isTrue);
     });
 
-    test('anime with a cast: characters with the Japanese voice actor, staff, quotes', () async {
+    test('anime with a cast: characters (their voices come from JSON:API), staff, quotes', () async {
       final d = (await _one('media_anime_cast').mediaDetail(KitsuMediaKind.anime, id: '1'))!;
       expect(d.characters.nodes, isNotEmpty);
-      final withVoice = d.characters.nodes.firstWhere((c) => c.voice != null);
-      expect(withVoice.voice!.name, isNotEmpty);
-      expect(withVoice.role, anyOf('MAIN', 'RECURRING', 'BACKGROUND', 'CAMEO'));
+      expect(d.characters.nodes.first.role, anyOf('MAIN', 'RECURRING', 'BACKGROUND', 'CAMEO'));
       expect(d.staff.nodes.first.role, isNotEmpty);
-      expect(d.quotes.first.lines.first.text, isNotEmpty);
+      expect(d.quotes.nodes.first.lines.first.text, isNotEmpty);
       expect(d.streamingLinks, isNotEmpty);
     });
 
@@ -187,7 +182,6 @@ void main() {
       expect(d.units.nodes.map((c) => c.number), [1, 2, 3, 4, 5]);
       expect(d.streamingLinks, isEmpty);
       expect(d.youtubeTrailerVideoId, isNull);
-      expect(d.malId, isNotNull);
     });
 
     test('unknown title is null', () async {
@@ -204,6 +198,10 @@ void main() {
           contains(r'findMangaById(id: $key)'));
       expect(KitsuGraphql.mediaDetailDocument(KitsuMediaKind.manga, bySlug: false),
           isNot(contains('streamingLinks')));
+      expect(KitsuGraphql.mediaDetailDocument(KitsuMediaKind.anime, bySlug: false), isNot(contains('mappings')),
+          reason: 'the Kitsu app links no other site');
+      expect(KitsuGraphql.mediaDetailDocument(KitsuMediaKind.anime, bySlug: false), isNot(contains('myLibraryEntry')));
+      expect(KitsuGraphql.mediaDetailDocument(KitsuMediaKind.anime, bySlug: false, mine: true), contains('myLibraryEntry'));
     });
 
     test('paged connections of a title', () async {
@@ -212,8 +210,12 @@ void main() {
       expect(reactions.hasNextPage, isTrue);
       final posts = await _one('media_posts').mediaPosts(KitsuMediaKind.anime, '46474');
       expect(posts.nodes.first.id, isNotEmpty);
-      final chars = await _one('media_characters').mediaCharacters(KitsuMediaKind.anime, '1');
-      expect(chars.nodes.first.name, isNotEmpty);
+      // JSON:API (GraphQL's voices of a character are empty): the real answer of kitsu-fix-voices.
+      final cast = _Fake({'/anime/1/characters': '../../kitsu-fix-voices/fixtures/bebop_characters'});
+      final chars = await cast.gql.mediaCharacters(KitsuMediaKind.anime, '1');
+      expect(chars.nodes.first.name, 'Spike Spiegel');
+      expect(chars.nodes.first.voice!.name, 'Kouichi Yamadera');
+      expect(cast.requests.single.method, 'GET');
       final staff = await _one('media_staff').mediaStaff(KitsuMediaKind.anime, '1');
       expect(staff.nodes.first.name, isNotEmpty);
       final eps = await _one('media_episodes').mediaUnits(KitsuMediaKind.anime, '46474');
@@ -230,11 +232,6 @@ void main() {
       expect(h.steps, hasLength(19));
       expect(h.total, greaterThan(10000));
       expect(Uri.decodeFull(fake.requests.single.url.toString()), contains('fields[anime]=ratingFrequencies'));
-    });
-
-    test('lookupMapping: a MAL id resolves to a Kitsu title', () async {
-      final ref = await _one('lookup_mapping').lookupMapping('MYANIMELIST_ANIME', '52991');
-      expect((ref!.kind, ref.id, ref.slug), (KitsuMediaKind.anime, '46474', 'sousou-no-frieren'));
     });
   });
 

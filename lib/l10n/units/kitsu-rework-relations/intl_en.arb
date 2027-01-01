@@ -1,0 +1,58 @@
+{
+  "@@locale": "en",
+  "Kre_Rate_Limited": "Kitsu is limiting requests: the order shows what has loaded so far.",
+  "Kre_Rate_Limited_Root": "Kitsu is limiting requests. Wait a minute, then try again.",
+  "Kre_Bounded": "Large franchise: only its first {count} titles are shown.",
+  "@Kre_Bounded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Kre_Chapters_Progress": "{done} / {total} chs",
+  "@Kre_Chapters_Progress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "Kre_Chapters_Read": "{count, plural, =1{1 ch read} other{{count} chs read}}",
+  "@Kre_Chapters_Read": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Kre_Continue_Reading": "Continue reading",
+  "Kre_Loading_Read_Order": "Loading reading order",
+  "Kre_Partial_Failed": "Some titles could not be loaded. Try again to see them all.",
+  "Kre_Read_Of": "{done}/{total} read",
+  "@Kre_Read_Of": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "Kre_Share_Read_Order": "Share the reading order",
+  "Kre_Adaptation": "ADAPTATION",
+  "Kre_Chapters_Short": "{count, plural, =1{1 ch} other{{count} chs}}",
+  "@Kre_Chapters_Short": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Kre_Share_Order": "Share the watch order",
+  "Kre_Source": "SOURCE"
+}

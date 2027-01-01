@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_user_list_adapter.dart';
+import 'package:mywatchlist/widgets/Kitsu/media/kitsu_entry_sheet.dart' show kitsuAttributesOf;
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_rating.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -174,20 +175,34 @@ void main() {
   });
 
   group('library counts', () {
-    test('the five counts come from one meta.statusCounts answer', () async {
+    test('the five counts come from the one read of the whole list', () async {
+      Map<String, dynamic> row(int id, String status) => {
+            'id': '$id',
+            'type': 'libraryEntries',
+            'attributes': {'status': status, 'progress': 0},
+            'relationships': {
+              'anime': {
+                'data': {'type': 'anime', 'id': '${id + 100}'}
+              }
+            },
+          };
       final fake = FakeKitsu(rest: {
         '/users': (_) => userDoc(),
         '/library-entries': (_) => {
-              'data': [],
+              'data': [row(1, 'planned'), row(2, 'planned'), row(3, 'on_hold'), row(4, 'current')],
+              'included': [
+                for (final id in [101, 102, 103, 104])
+                  {'id': '$id', 'type': 'anime', 'attributes': {'canonicalTitle': 'T$id'}},
+              ],
               'meta': {
-                'count': 30,
-                'statusCounts': {'current': 3, 'planned': 10, 'completed': 15, 'onHold': 1, 'dropped': 1}
+                'count': 4,
+                'statusCounts': {'current': 1, 'planned': 2, 'completed': 0, 'onHold': 1, 'dropped': 0}
               }
             },
       });
       final adapter = KitsuUserListAdapter(library: fake.library, owner: () => 'me');
       final counts = await adapter.statusCounts('anime');
-      expect(counts![ListEntryStatus.planned], 10);
+      expect(counts![ListEntryStatus.planned], 2);
       expect(counts[ListEntryStatus.onHold], 1);
       expect(fake.requests.where((r) => r.url.path.endsWith('/library-entries')), hasLength(1));
     });
@@ -203,12 +218,12 @@ void main() {
       expect(KitsuUserListAdapter.parseStatusCounts({'meta': {}}), isNull);
     });
 
-    test('a saved Kitsu entry becomes the list\'s sync entry', () {
+    test('a saved Kitsu entry is written back with Kitsu\'s own attributes', () {
       const e = KitsuMyEntry(id: '9', status: ListEntryStatus.completed, progress: 12, rating: 15);
-      final sync = KitsuUserListAdapter.syncOf(e, isAnime: true);
-      expect(sync.status, 'completed');
-      expect(sync.score, 7.5);
-      expect(sync.entryId, '9');
+      final a = kitsuAttributesOf(e);
+      expect(a['status'], 'completed');
+      expect(a['ratingTwenty'], 15);
+      expect(a['progress'], 12);
     });
   });
 

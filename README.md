@@ -91,6 +91,7 @@ One app, four trackers: each connected account works as its own app, with its ow
 - [MAL anime page: data sources and network requests](docs/anime-detail-data-sources.md): every request the anime page makes, the section behind it, the source tried first and its fallbacks (MAL API, MAL website, Tenrai, jikan-edge, the meta server, the airing schedule).
 - [Simkl tracker: data sources and network requests](docs/simkl-data-sources.md): every request of the Simkl app (home, list and writes, title page, episodes, Watch order, search, explore, calendar, profile), its cache and its fallback (Simkl API, Simkl CDN, simkl.com, TMDB through the meta server).
 - [AniList tracker: data sources and network requests](docs/anilist-data-sources.md): every request of the AniList app (home, list and edits, title page, watch order, search, explore, profile), its cache on the device and the rate limit it follows (AniList GraphQL, the meta server for logos).
+- [Kitsu tracker: data sources and network requests](docs/kitsu-data-sources.md): every request of the Kitsu app (home, list and edits, title page, watch order, search, explore, profile, social), its cache on the device and the gaps of Kitsu's API (Kitsu GraphQL and JSON:API only).
 
 ## 🤝 Contributing
 

@@ -110,7 +110,8 @@ void main() {
     await load(adapter());
     final pages = fake.requests.where((r) => r.url.path.endsWith('/library-entries')).toList();
     expect(pages, hasLength(1));
-    expect(pages.single.url.queryParameters['include'], 'anime,anime.mappings,mediaReaction');
+    expect(pages.single.url.queryParameters['include'], 'anime,mediaReaction', reason: 'no MAL mappings: Kitsu only');
+    expect(pages.single.url.queryParameters['page[limit]'], '500');
     expect(pages.single.url.queryParameters['fields[mediaReactions]'], 'reaction');
   });
 

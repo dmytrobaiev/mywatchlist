@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show gotoPage;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Kitsu/kitsu_group_page.dart';
-import 'package:mywatchlist/screens/user_profile/sections/profile_tab.dart' show ProfileTabScroll;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuGroup;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_profile.dart';
+import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_states.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
-/// The "Groups" tab: the groups the user belongs to; a tap opens the group's feed. A failed load
-/// reads as no groups (no tracker error reporting).
+/// The "Groups" tab (MAL's Clubs): the groups the user belongs to; a tap opens the group's feed.
+/// Read once when the tab first shows and kept like the profile. A failed load reads as no
+/// groups (no tracker error reporting).
 class KitsuGroupsTab extends StatefulWidget {
   final String userId;
   final KitsuProfiles? profiles;
@@ -38,7 +39,7 @@ class _KitsuGroupsTabState extends State<KitsuGroupsTab> with AutomaticKeepAlive
     super.build(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return ProfileTabScroll(
+    return KitsuProfileTabScroll(
       storageKey: 'kitsu_groups_${widget.userId}',
       slivers: [
         FutureBuilder<List<KitsuGroup>>(

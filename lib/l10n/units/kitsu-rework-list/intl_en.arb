@@ -1,0 +1,12 @@
+{
+  "@@locale": "en",
+  "Kli_Volumes_Owned": "Volumes owned",
+  "Kli_Rewatching": "Rewatching",
+  "Kli_Rereading": "Rereading",
+  "Kli_Half_Saved": "Added to Kitsu, but the other fields weren’t saved. Save sends only them.",
+  "Kli_Remove_Failed": "Couldn’t remove it from Kitsu",
+  "Kli_Change_Rating": "Change the rating",
+  "Kli_Progress": "Saving on Kitsu… {done} / {total}",
+  "@Kli_Progress": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "Kli_Remove_Desc": "They will be removed from Kitsu with their progress, rating and notes."
+}

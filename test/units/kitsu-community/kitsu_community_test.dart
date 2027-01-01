@@ -10,10 +10,13 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Kitsu/kitsu_forum_page.dart';
 import 'package:mywatchlist/pages/Kitsu/kitsu_group_page.dart';
 import 'package:mywatchlist/pages/Kitsu/kitsu_post_page.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
+import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_groups_list.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_media_discussion_page.dart';
+import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_post_tile.dart';
 
 /// Saved from anonymous read-only calls to kitsu.io (2026-10-28). Nothing here reaches Kitsu,
 /// nothing writes to a tracker account. Pictures are dropped so no widget fetches one.
@@ -40,13 +43,18 @@ class _Fake {
   final List<http.Request> requests = [];
   late final MockClient client;
 
-  KitsuFeed get feed => KitsuFeed(
-        client: KitsuGraphql(
-          client: client,
-          rest: KitsuHttp(publicClient: client),
-          auth: (send, {idempotent}) async => send(client, 'tok'),
-        ),
-      );
+  /// The app's path: cached reads through [KitsuFeedService], a fresh cache per feed, signed out.
+  KitsuFeed get feed {
+    final rest = KitsuHttp(publicClient: client);
+    return KitsuFeed(
+      service: KitsuFeedService(
+        http: rest,
+        graphql: KitsuGraphql(client: client, rest: rest, auth: (send, {idempotent}) async => send(client, 'tok')),
+        cache: KitsuMemoryCache(),
+        signedIn: () => false,
+      ),
+    );
+  }
 }
 
 const _routes = {
@@ -125,8 +133,10 @@ void main() {
       final fake = _Fake(_routes);
       final posts = await fake.feed.newsPosts(limit: 5);
       expect(fake.requests.single.url.path, endsWith('/feeds/group/596'));
-      expect(fake.requests.single.url.queryParameters['page[limit]'], '5');
+      // The home row reads the News tab's first page (one answer for both), shown up to 5.
+      expect(fake.requests.single.url.queryParameters['filter[kind]'], 'posts');
       expect(posts, isNotEmpty);
+      expect(posts.length, lessThanOrEqualTo(5));
       final c = fake.feed.group('42');
       await c.loadMore();
       expect(fake.requests.last.url.path, endsWith('/feeds/group/42'));
@@ -144,18 +154,18 @@ void main() {
   });
 
   group('screens', () {
-    testWidgets('forum tab shows the latest posts, then News and Groups tabs', (tester) async {
+    testWidgets('forum tab shows the global posts, then News and Groups tabs', (tester) async {
       final fake = _Fake(_routes);
       await _pump(tester, KitsuForumPage(feed: fake.feed, showAppBar: false));
-      expect(find.text('Latest'), findsOneWidget);
+      expect(find.text('Global'), findsOneWidget);
       expect(find.text('News'), findsOneWidget);
       expect(find.text('Groups'), findsOneWidget);
-      expect(find.byType(Card), findsWidgets);
+      expect(find.byType(KitsuFeedPostTile), findsWidgets);
       await tester.tap(find.text('Groups'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.byType(ListTile), findsWidgets);
+      expect(find.byType(KitsuGroupAvatar), findsWidgets);
       expect(fake.requests.any((r) => r.url.path.endsWith('/groups')), isTrue);
     });
 
@@ -169,7 +179,7 @@ void main() {
     testWidgets('a post card opens the post with its comments', (tester) async {
       final fake = _Fake(_routes);
       await _pump(tester, KitsuForumPage(feed: fake.feed, showAppBar: false));
-      await tester.tap(find.byType(Card).first);
+      await tester.tap(find.byType(KitsuFeedPostTile).first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(KitsuPostPage), findsOneWidget);
@@ -202,7 +212,7 @@ void main() {
       await _pump(tester, KitsuGroupScreen(group: group, feed: fake.feed));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text(group.name), findsOneWidget);
-      expect(find.byType(Card), findsWidgets);
+      expect(find.byType(KitsuFeedPostTile), findsWidgets);
     });
 
     testWidgets('title discussion page lists the posts about the title', (tester) async {
@@ -214,7 +224,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Frieren'), findsOneWidget);
-      expect(find.byType(Card), findsWidgets);
+      expect(find.byType(KitsuFeedPostTile), findsWidgets);
     });
   });
 }

@@ -11,9 +11,11 @@ import 'package:mywatchlist/widgets/common/list_sort_filter.dart' show SortDirec
 import 'package:mywatchlist/widgets/Kitsu/kitsu_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
+import 'package:mywatchlist/widgets/Kitsu/media/kitsu_entry_sheet.dart';
+import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../kitsu-rework-foundation/fakes.dart';
 import 'kitsu_fakes.dart';
 
 Map<String, dynamic> entryResource(int entry, int media,
@@ -77,7 +79,7 @@ void main() {
   group('KitsuLibrary', () {
     test('parses entries: status, half-point score, dates and the MAL id', () async {
       final fake = library(next: true);
-      final lib = KitsuLibrary(http: fake.kitsu, owner: () => 'me');
+      final lib = KitsuLibrary(http: fake.kitsu, owner: () => 'me', viewer: kitsuTestViewer('42'));
       final result = await lib.page(
           isAnime: true, status: null, offset: 0, limit: 200, sort: '-progressedAt');
       final entries = result.page.entries;
@@ -106,7 +108,7 @@ void main() {
 
     test('a status filter uses Kitsu words', () async {
       final fake = library();
-      final lib = KitsuLibrary(http: fake.kitsu, owner: () => 'me');
+      final lib = KitsuLibrary(http: fake.kitsu, owner: () => 'me', viewer: kitsuTestViewer('42'));
       await lib.page(isAnime: false, status: ListEntryStatus.onHold, offset: 10, limit: 50);
       final q = fake.requests.last.url.queryParameters;
       expect(q['filter[status]'], 'on_hold');
@@ -115,14 +117,14 @@ void main() {
     });
 
     test('status counts read the meta count of five cheap requests', () async {
-      final lib = KitsuLibrary(http: library().kitsu, owner: () => 'me');
+      final lib = KitsuLibrary(http: library().kitsu, owner: () => 'me', viewer: kitsuTestViewer('42'));
       final counts = await lib.statusCounts(isAnime: true);
       expect(counts.values, everyElement(7));
       expect(counts.keys, ListEntryStatus.values);
     });
 
     test('a signed-out session throws KitsuSessionExpired', () async {
-      final lib = KitsuLibrary(http: library(signedIn: false).kitsu, owner: () => 'me');
+      final lib = KitsuLibrary(http: library(signedIn: false).kitsu, owner: () => 'me', viewer: kitsuTestViewer(null));
       expect(() => lib.userId(), throwsA(isA<KitsuSessionExpired>()));
     });
 
@@ -140,29 +142,36 @@ void main() {
         }
         return jsonResponse(libraryBody());
       });
-      final lib = KitsuLibrary(http: fake.kitsu, owner: () => 'me');
+      final lib = KitsuLibrary(http: fake.kitsu, owner: () => 'me', viewer: kitsuTestViewer('42'));
       final candidates = await lib.airingCandidates();
-      // Entry 2 has no MyAnimeList id: left out. The same list answers both statuses here.
+      // Entry 2 has no MyAnimeList id: left out. Its status comes from the entry itself.
       expect(candidates.map((c) => c.malId).toSet(), {11});
-      expect(candidates.map((c) => c.status).toSet(), {'watching', 'plan_to_watch'});
+      expect(candidates.map((c) => c.status).toSet(), {'watching'});
       expect(candidates.first.airingStatus, 'currently_airing');
+      // Watching and Plan to watch in ONE request of 500 entries; a second ask reuses it.
+      final reads = fake.requests.where((r) => r.url.path.endsWith('/library-entries')).toList();
+      expect(reads, hasLength(1));
+      expect(reads.single.url.queryParameters['filter[status]'], 'current,planned');
+      expect(reads.single.url.queryParameters['page[limit]'], '500');
+      await lib.airingCandidates();
+      expect(fake.requests.where((r) => r.url.path.endsWith('/library-entries')), hasLength(1));
     });
   });
 
   group('KitsuUserListAdapter', () {
     KitsuUserListAdapter adapter(FakeKitsu fake,
-            {Future<SyncEntry?> Function(BuildContext, ListEntryView, SyncEntry)? editor}) =>
+            {KitsuListSheet? sheet}) =>
         KitsuUserListAdapter(
-          library: KitsuLibrary(http: fake.kitsu, owner: () => 'me'),
+          library: KitsuLibrary(http: fake.kitsu, owner: () => 'me', viewer: kitsuTestViewer('42')),
           owner: () => 'me',
           clock: () => DateTime.utc(2024, 6, 1),
-          editor: editor,
+          sheet: sheet,
         );
 
-    test('only the last update is sorted by Kitsu', () {
+    test('the whole list is sorted on the device', () {
       final a = adapter(library());
       expect(a.tracker.name, 'kitsu');
-      expect(a.apiSort('anime', 'list_updated_at', SortDirection.descending), '-progressedAt');
+      expect(a.apiSort('anime', 'list_updated_at', SortDirection.descending), isNull);
       expect(a.apiSort('anime', 'list_score', SortDirection.descending), isNull);
       expect(a.sortOptions('anime').map((o) => o.key), isNot(contains('priority')));
       expect(a.sortOptions('manga').map((o) => o.key), isNot(contains('num_scoring_users')));
@@ -198,13 +207,18 @@ void main() {
       expect(a.isSessionExpired(const KitsuHttpError(500)), isFalse);
     });
 
-    testWidgets('the editor result updates the entry', (tester) async {
+    testWidgets('the Kitsu sheet result updates the entry', (tester) async {
       final fake = library();
-      final a = adapter(fake, editor: (context, entry, initial) async {
-        expect(initial.status, 'watching');
-        expect(initial.entryId, '900');
-        return const SyncEntry(
-            status: 'completed', score: 9.5, progress: 12, finishDate: '2024-06-01', entryId: '900');
+      final a = adapter(fake, sheet: (context, entry, initial) async {
+        expect(initial?.status, ListEntryStatus.current);
+        expect(initial?.id, '900');
+        expect(initial?.rating, 15);
+        return KitsuEntrySaved(KitsuMyEntry(
+            id: '900',
+            status: ListEntryStatus.completed,
+            rating: 19,
+            progress: 12,
+            finishedAt: DateTime.utc(2024, 6, 1, 12)));
       });
       late BuildContext context;
       await tester.pumpWidget(MaterialApp(

@@ -1,28 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_social.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_profile.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_social.dart' show KitsuPager;
 import 'package:mywatchlist/pages/Kitsu/kitsu_post_page.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_paged_tab.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_rows.dart';
 
-/// The "Posts" tab: the user's pinned post (when there is one) then their posts, newest first.
+/// The "Posts" tab: the user's posts, newest first. The first page is read when the tab first
+/// shows and kept like the profile.
 class KitsuPostsTab extends StatelessWidget {
-  final String slug;
+  final String userId;
 
-  /// The pinned post, from the profile header; may be `null` or fail to load.
+  /// The pinned post, shown first when there is one.
   final Future<KitsuPost?> Function()? pinned;
-  final KitsuSocial? social;
+  final KitsuProfiles? profiles;
 
-  const KitsuPostsTab({super.key, required this.slug, this.pinned, this.social});
+  const KitsuPostsTab({super.key, required this.userId, this.pinned, this.profiles});
 
   @override
   Widget build(BuildContext context) {
-    final api = social ?? KitsuSocial.instance;
+    final api = profiles ?? KitsuProfiles.instance;
     final load = pinned;
     return KitsuPagedList<KitsuPost>(
-      storageKey: 'kitsu_posts_$slug',
-      createPager: () => KitsuPager((page) => api.posts(slug, page)),
+      storageKey: 'kitsu_posts_$userId',
+      createPager: () => KitsuPager((page) => api.posts(userId, page)),
       emptyText: S.of(context).Kitsu_Posts_Empty,
       header: [
         if (load != null) SliverToBoxAdapter(child: _Pinned(load: load)),

@@ -5,7 +5,7 @@ import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_profile_view.dart';
-import 'package:mywatchlist/widgets/user/profile/profile_states.dart';
+import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_states.dart';
 
 /// The "Profile" tab of the home shell for a Kitsu account: the signed-in user's own profile, or
 /// a sign-in prompt when Kitsu is not connected.
@@ -26,7 +26,7 @@ class KitsuUserProfilePage extends StatelessWidget {
         if (user.status != AuthStatus.AUTHENTICATED) {
           final s = S.of(context);
           return SafeArea(
-            child: ProfileMessage(
+            child: KitsuProfileMessage(
               icon: Icons.account_circle_outlined,
               title: s.Prof_Sign_In_Title,
               body: s.Kitsu_Prof_Sign_In_Body,

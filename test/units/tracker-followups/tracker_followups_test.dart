@@ -9,6 +9,7 @@ import 'package:mywatchlist/services/notifications/notification_service.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_user_list_adapter.dart';
+import 'package:mywatchlist/widgets/Kitsu/media/kitsu_entry_sheet.dart' show KitsuEntryRemoved;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
@@ -89,7 +90,7 @@ void main() {
       final adapter = KitsuUserListAdapter(
         library: KitsuLibrary(http: fake.kitsu, owner: () => 'me'),
         owner: () => 'me',
-        editor: (context, view, initial) async => SyncEntry.removed,
+        sheet: (context, view, initial) async => const KitsuEntryRemoved(),
       );
       final context = await _context(tester);
       const view = ListEntryView(

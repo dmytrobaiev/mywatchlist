@@ -1,0 +1,19 @@
+{
+  "@@locale": "en",
+  "Kpr_Pro": "Kitsu Pro",
+  "Kpr_Pro_Patron": "Kitsu Patron",
+  "Kpr_Pro_Ao": "Ao Pro",
+  "Kpr_Follow_Limit": "You followed many people in a short time. Wait a few minutes before following more.",
+  "Kpr_Heatmap_Episodes": "{count, plural, =1{1 episode} other{{count} episodes}} in the history",
+  "@Kpr_Heatmap_Episodes": { "placeholders": { "count": { "type": "int" } } },
+  "Kpr_Heatmap_Chapters": "{count, plural, =1{1 chapter} other{{count} chapters}} in the history",
+  "@Kpr_Heatmap_Chapters": { "placeholders": { "count": { "type": "int" } } },
+  "Kpr_Favourite_Year": "Titles by year",
+  "Kpr_Favourite_Year_Best": "Favourite year: {year}",
+  "@Kpr_Favourite_Year_Best": { "placeholders": { "year": { "type": "String" } } },
+  "Kpr_Percentiles": "Compared with Kitsu users",
+  "Kpr_Reorder_Failed": "Couldn’t save the new order. Try again.",
+  "Kpr_History_Library": "Library updates",
+  "Kpr_History_Feed": "Feed",
+  "Kpr_Ratings": "Ratings"
+}

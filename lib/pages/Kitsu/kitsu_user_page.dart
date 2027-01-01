@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/widgets/user/list/list_session.dart';
 import 'package:mywatchlist/apps/kitsu/kitsu_top_bar.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -7,18 +6,21 @@ import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_user_list_adapter.dart';
-import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
+import 'package:mywatchlist/widgets/user/list/list_session.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_view.dart';
 
-/// "My list" tab for Kitsu: the signed-in user's anime and manga library in the shared list
-/// view (status tabs with counts, search, sort, filter, grid and list layouts, quick +1 / -1).
+/// "My list" tab for Kitsu, on MyAnimeList's list: the Anime / Manga switch, status tabs with
+/// counts (Kitsu's words), search in the list, the sort / filter / display sheet, list and
+/// grid cards with the rating in the account's system and Kitsu's next episode date, quick
+/// +1 / -1, Kitsu's edit sheet on a long press and a selection changed or removed at once.
+/// Everything comes from Kitsu; the list is saved on the device, so a restart shows it at once.
 ///
 /// The home shell also shows this page when Kitsu is not signed in; it then asks to sign in
 /// instead of loading anything.
 class KitsuUserPage extends StatefulWidget {
   const KitsuUserPage({super.key, this.embedded = false});
 
-  /// The Kitsu app's "Library" tab: the Anime / Manga switch with the Kitsu bar buttons.
+  /// The Kitsu app's "Library" tab. Pushed (false), the bar also has the Kitsu buttons.
   final bool embedded;
 
   @override
@@ -30,15 +32,34 @@ class _KitsuUserPageState extends State<KitsuUserPage> {
 
   bool get _signedIn => UserKitsuV2.instance.status == AuthStatus.AUTHENTICATED;
 
-  Widget _title(BuildContext context, Widget categorySwitch) => widget.embedded
-      ? KitsuTitleRow(leading: categorySwitch)
-      : AppBarHome(
-        titleWidget: categorySwitch,
-        showAvatar: true,
-        showSearch: true,
-        showBookmarks: false,
-        showCalendar: false,
-      );
+  /// MyAnimeList's My List header: the switch and the list's own actions (select); pushed from
+  /// Home, a back button and the Kitsu buttons too.
+  Widget _title(BuildContext context, Widget categorySwitch, [List<Widget> actions = const []]) {
+    final canPop = !widget.embedded && (ModalRoute.of(context)?.canPop ?? false);
+    return SizedBox(
+      height: kToolbarHeight,
+      child: Padding(
+        padding: EdgeInsetsDirectional.only(start: canPop ? 4 : 16, end: 8),
+        child: Row(
+          children: [
+            if (canPop) const BackButton(),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: categorySwitch,
+                ),
+              ),
+            ),
+            ...actions,
+            if (!widget.embedded) const KitsuBarActions(),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,8 +74,9 @@ class _KitsuUserPageState extends State<KitsuUserPage> {
                 key: ValueKey(UserKitsuV2.instance.username),
                 adapter: _adapter,
                 titleBuilder: _title,
+                headerBuilder: _title,
               )
-            : _SignInPrompt(title: _title(context, const SizedBox.shrink())),
+            : _SignInPrompt(title: SafeArea(bottom: false, child: _title(context, const SizedBox.shrink()))),
       ),
     );
   }

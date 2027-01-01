@@ -3,7 +3,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_media_tile.dart';
-import 'package:mywatchlist/widgets/MAL/home/section_header.dart';
+import 'package:mywatchlist/widgets/Kitsu/home/kitsu_home_common.dart' show KitsuHomeHeader;
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart';
 import 'package:mywatchlist/widgets/loading/loadingcard.dart';
@@ -125,7 +125,7 @@ class KitsuMediaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final header = SectionHeader(title: title, onTap: onViewAll);
+    final header = KitsuHomeHeader(title: title, onTap: onViewAll);
     Widget section(Widget body) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Column(

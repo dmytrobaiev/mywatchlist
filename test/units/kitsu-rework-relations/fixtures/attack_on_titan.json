@@ -1,0 +1,1280 @@
+{
+ "source": "Kitsu GraphQL, Attack on Titan (anime 7442), recorded 2027-01-01; posters dropped",
+ "media": {
+  "Anime:47259": {
+   "__typename": "Anime",
+   "id": "47259",
+   "subtype": "ONA",
+   "status": "FINISHED",
+   "startDate": "2023-02-18",
+   "sfw": true,
+   "titles": {
+    "canonical": "25-pun de Oitsukeru: Shingeki no Kyojin",
+    "translated": "Attack on Titan in 25 Minutes"
+   },
+   "episodeCount": 1,
+   "episodeLength": 1551,
+   "rel": [
+    [
+     "FULL_STORY",
+     "Anime",
+     "44240"
+    ],
+    [
+     "FULL_STORY",
+     "Anime",
+     "42422"
+    ],
+    [
+     "FULL_STORY",
+     "Anime",
+     "41982"
+    ],
+    [
+     "FULL_STORY",
+     "Anime",
+     "13569"
+    ],
+    [
+     "FULL_STORY",
+     "Anime",
+     "8671"
+    ],
+    [
+     "FULL_STORY",
+     "Anime",
+     "7442"
+    ]
+   ]
+  },
+  "Anime:47131": {
+   "__typename": "Anime",
+   "id": "47131",
+   "subtype": "ONA",
+   "status": "FINISHED",
+   "startDate": "2021-12-27",
+   "sfw": true,
+   "titles": {
+    "canonical": "20-pun de Oitsukeru: Shingeki no Kyojin",
+    "translated": "Attack on Titan in 20 Minutes"
+   },
+   "episodeCount": 1,
+   "episodeLength": 1200,
+   "rel": [
+    [
+     "FULL_STORY",
+     "Anime",
+     "7442"
+    ],
+    [
+     "FULL_STORY",
+     "Anime",
+     "8671"
+    ],
+    [
+     "FULL_STORY",
+     "Anime",
+     "13569"
+    ],
+    [
+     "FULL_STORY",
+     "Anime",
+     "42422"
+    ]
+   ]
+  },
+  "Anime:47130": {
+   "__typename": "Anime",
+   "id": "47130",
+   "subtype": "ONA",
+   "status": "FINISHED",
+   "startDate": "2020-12-02",
+   "sfw": true,
+   "titles": {
+    "canonical": "15-pun de Oitsukeru: Shingeki no Kyojin",
+    "translated": "Attack on Titan in 15 Minutes"
+   },
+   "episodeCount": 1,
+   "episodeLength": 900,
+   "rel": [
+    [
+     "FULL_STORY",
+     "Anime",
+     "7442"
+    ],
+    [
+     "FULL_STORY",
+     "Anime",
+     "8671"
+    ],
+    [
+     "FULL_STORY",
+     "Anime",
+     "13569"
+    ]
+   ]
+  },
+  "Anime:47129": {
+   "__typename": "Anime",
+   "id": "47129",
+   "subtype": "ONA",
+   "status": "FINISHED",
+   "startDate": "2018-07-02",
+   "sfw": true,
+   "titles": {
+    "canonical": "10-pun de Oitsukeru: Shingeki no Kyojin",
+    "translated": "Attack on Titan in 10 Minutes"
+   },
+   "episodeCount": 1,
+   "episodeLength": 720,
+   "rel": [
+    [
+     "FULL_STORY",
+     "Anime",
+     "7442"
+    ],
+    [
+     "FULL_STORY",
+     "Anime",
+     "8671"
+    ]
+   ]
+  },
+  "Anime:46202": {
+   "__typename": "Anime",
+   "id": "46202",
+   "subtype": "SPECIAL",
+   "status": "FINISHED",
+   "startDate": "2019-10-01",
+   "sfw": true,
+   "titles": {
+    "canonical": "Snickers x Shingeki no Kyojin",
+    "translated": null
+   },
+   "episodeCount": 2,
+   "episodeLength": 30,
+   "rel": [
+    [
+     "OTHER",
+     "Anime",
+     "7442"
+    ]
+   ]
+  },
+  "Anime:42250": {
+   "__typename": "Anime",
+   "id": "42250",
+   "subtype": "MOVIE",
+   "status": "FINISHED",
+   "startDate": "2017-05-20",
+   "sfw": true,
+   "titles": {
+    "canonical": "Shingeki no Kyojin in the Dome: Heishi-tachi no Hoshizora",
+    "translated": null
+   },
+   "episodeCount": 1,
+   "episodeLength": null,
+   "rel": [
+    [
+     "PARENT_STORY",
+     "Anime",
+     "7442"
+    ]
+   ]
+  },
+  "Anime:7889": {
+   "__typename": "Anime",
+   "id": "7889",
+   "subtype": "SPECIAL",
+   "status": "FINISHED",
+   "startDate": "2013-07-17",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan Chibi Theatre: Fly, Cadets, Fly!",
+    "translated": "Attack on Titan Chibi Theatre: Fly, Cadets, Fly!"
+   },
+   "episodeCount": 9,
+   "episodeLength": 600,
+   "rel": [
+    [
+     "OTHER",
+     "Anime",
+     "7442"
+    ]
+   ]
+  },
+  "Anime:8672": {
+   "__typename": "Anime",
+   "id": "8672",
+   "subtype": "MOVIE",
+   "status": "FINISHED",
+   "startDate": "2014-11-22",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: Crimson Bow and Arrow",
+    "translated": "Attack on Titan: Crimson Bow and Arrow"
+   },
+   "episodeCount": 1,
+   "episodeLength": 7140,
+   "rel": [
+    [
+     "ALTERNATIVE_VERSION",
+     "Anime",
+     "7442"
+    ],
+    [
+     "ALTERNATIVE_VERSION",
+     "Anime",
+     "7838"
+    ],
+    [
+     "SEQUEL",
+     "Anime",
+     "8673"
+    ]
+   ]
+  },
+  "Anime:8673": {
+   "__typename": "Anime",
+   "id": "8673",
+   "subtype": "MOVIE",
+   "status": "FINISHED",
+   "startDate": "2015-06-27",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: Wings of Freedom",
+    "translated": "Attack on Titan: Wings of Freedom"
+   },
+   "episodeCount": 1,
+   "episodeLength": 7200,
+   "rel": [
+    [
+     "ALTERNATIVE_VERSION",
+     "Anime",
+     "7442"
+    ],
+    [
+     "PREQUEL",
+     "Anime",
+     "8672"
+    ],
+    [
+     "SEQUEL",
+     "Anime",
+     "41487"
+    ]
+   ]
+  },
+  "Manga:14916": {
+   "__typename": "Manga",
+   "id": "14916",
+   "subtype": "MANGA",
+   "status": "FINISHED",
+   "startDate": "2009-09-09",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan",
+    "translated": "Attack on Titan"
+   },
+   "chapterCount": 141,
+   "rel": [
+    [
+     "ADAPTATION",
+     "Anime",
+     "49129"
+    ],
+    [
+     "ADAPTATION",
+     "Anime",
+     "47132"
+    ],
+    [
+     "ADAPTATION",
+     "Anime",
+     "46038"
+    ],
+    [
+     "ADAPTATION",
+     "Anime",
+     "44240"
+    ],
+    [
+     "SIDE_STORY",
+     "Manga",
+     "39544"
+    ],
+    [
+     "SIDE_STORY",
+     "Manga",
+     "36207"
+    ],
+    [
+     "SIDE_STORY",
+     "Manga",
+     "33535"
+    ],
+    [
+     "OTHER",
+     "Manga",
+     "25441"
+    ],
+    [
+     "SIDE_STORY",
+     "Manga",
+     "26282"
+    ],
+    [
+     "ALTERNATIVE_VERSION",
+     "Manga",
+     "25293"
+    ],
+    [
+     "CHARACTER",
+     "Manga",
+     "18567"
+    ],
+    [
+     "SIDE_STORY",
+     "Manga",
+     "18229"
+    ],
+    [
+     "SIDE_STORY",
+     "Manga",
+     "25294"
+    ],
+    [
+     "SIDE_STORY",
+     "Manga",
+     "23965"
+    ],
+    [
+     "CHARACTER",
+     "Manga",
+     "25543"
+    ],
+    [
+     "SPINOFF",
+     "Manga",
+     "14646"
+    ],
+    [
+     "ADAPTATION",
+     "Anime",
+     "7442"
+    ],
+    [
+     "ADAPTATION",
+     "Anime",
+     "8671"
+    ],
+    [
+     "ADAPTATION",
+     "Anime",
+     "13569"
+    ],
+    [
+     "ADAPTATION",
+     "Anime",
+     "42422"
+    ],
+    [
+     "ADAPTATION",
+     "Anime",
+     "41982"
+    ]
+   ]
+  },
+  "Anime:8674": {
+   "__typename": "Anime",
+   "id": "8674",
+   "subtype": "OVA",
+   "status": "FINISHED",
+   "startDate": "2014-12-09",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: No Regrets",
+    "translated": "Attack on Titan: No Regrets"
+   },
+   "episodeCount": 2,
+   "episodeLength": 1620,
+   "rel": [
+    [
+     "ADAPTATION",
+     "Manga",
+     "18567"
+    ],
+    [
+     "OTHER",
+     "Anime",
+     "7694"
+    ],
+    [
+     "PARENT_STORY",
+     "Anime",
+     "7442"
+    ],
+    [
+     "ADAPTATION",
+     "Manga",
+     "25543"
+    ]
+   ]
+  },
+  "Anime:11315": {
+   "__typename": "Anime",
+   "id": "11315",
+   "subtype": "TV",
+   "status": "FINISHED",
+   "startDate": "2015-10-04",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: Junior High",
+    "translated": "Attack on Titan: Junior High"
+   },
+   "episodeCount": 12,
+   "episodeLength": 1020,
+   "rel": [
+    [
+     "ADAPTATION",
+     "Manga",
+     "14646"
+    ],
+    [
+     "PARENT_STORY",
+     "Anime",
+     "7442"
+    ]
+   ]
+  },
+  "Anime:7694": {
+   "__typename": "Anime",
+   "id": "7694",
+   "subtype": "OVA",
+   "status": "FINISHED",
+   "startDate": "2013-12-09",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan OVA",
+    "translated": "Attack on Titan OVA"
+   },
+   "episodeCount": 3,
+   "episodeLength": 1380,
+   "rel": [
+    [
+     "OTHER",
+     "Anime",
+     "13718"
+    ],
+    [
+     "OTHER",
+     "Anime",
+     "8674"
+    ],
+    [
+     "PARENT_STORY",
+     "Anime",
+     "7442"
+    ]
+   ]
+  },
+  "Anime:8671": {
+   "__typename": "Anime",
+   "id": "8671",
+   "subtype": "TV",
+   "status": "FINISHED",
+   "startDate": "2017-04-01",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan Season 2",
+    "translated": "Attack on Titan Season 2"
+   },
+   "episodeCount": 12,
+   "episodeLength": 1440,
+   "rel": [
+    [
+     "SUMMARY",
+     "Anime",
+     "47259"
+    ],
+    [
+     "SUMMARY",
+     "Anime",
+     "47131"
+    ],
+    [
+     "SUMMARY",
+     "Anime",
+     "47130"
+    ],
+    [
+     "SUMMARY",
+     "Anime",
+     "47129"
+    ],
+    [
+     "PREQUEL",
+     "Anime",
+     "7442"
+    ],
+    [
+     "ADAPTATION",
+     "Manga",
+     "14916"
+    ],
+    [
+     "ALTERNATIVE_VERSION",
+     "Anime",
+     "41487"
+    ],
+    [
+     "SEQUEL",
+     "Anime",
+     "13569"
+    ]
+   ]
+  },
+  "Anime:7838": {
+   "__typename": "Anime",
+   "id": "7838",
+   "subtype": "SPECIAL",
+   "status": "FINISHED",
+   "startDate": "2013-07-07",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: Since That Day",
+    "translated": "Attack on Titan: Since That Day"
+   },
+   "episodeCount": 1,
+   "episodeLength": 1440,
+   "rel": [
+    [
+     "FULL_STORY",
+     "Anime",
+     "7442"
+    ],
+    [
+     "ALTERNATIVE_VERSION",
+     "Anime",
+     "8672"
+    ]
+   ]
+  },
+  "Anime:13718": {
+   "__typename": "Anime",
+   "id": "13718",
+   "subtype": "OVA",
+   "status": "FINISHED",
+   "startDate": "2017-12-08",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: Lost Girls",
+    "translated": "Attack on Titan: Lost Girls"
+   },
+   "episodeCount": 3,
+   "episodeLength": 1500,
+   "rel": [
+    [
+     "OTHER",
+     "Anime",
+     "7694"
+    ],
+    [
+     "PARENT_STORY",
+     "Anime",
+     "7442"
+    ],
+    [
+     "ADAPTATION",
+     "Manga",
+     "36207"
+    ],
+    [
+     "ADAPTATION",
+     "Manga",
+     "33535"
+    ]
+   ]
+  },
+  "Anime:7442": {
+   "__typename": "Anime",
+   "id": "7442",
+   "subtype": "TV",
+   "status": "FINISHED",
+   "startDate": "2013-04-07",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan",
+    "translated": "Attack on Titan"
+   },
+   "episodeCount": 25,
+   "episodeLength": 1440,
+   "rel": [
+    [
+     "SUMMARY",
+     "Anime",
+     "47259"
+    ],
+    [
+     "SUMMARY",
+     "Anime",
+     "47131"
+    ],
+    [
+     "SUMMARY",
+     "Anime",
+     "47130"
+    ],
+    [
+     "SUMMARY",
+     "Anime",
+     "47129"
+    ],
+    [
+     "CHARACTER",
+     "Anime",
+     "46202"
+    ],
+    [
+     "SIDE_STORY",
+     "Anime",
+     "42250"
+    ],
+    [
+     "OTHER",
+     "Anime",
+     "7889"
+    ],
+    [
+     "ALTERNATIVE_VERSION",
+     "Anime",
+     "8672"
+    ],
+    [
+     "ALTERNATIVE_VERSION",
+     "Anime",
+     "8673"
+    ],
+    [
+     "ADAPTATION",
+     "Manga",
+     "14916"
+    ],
+    [
+     "SPINOFF",
+     "Anime",
+     "8674"
+    ],
+    [
+     "SPINOFF",
+     "Anime",
+     "11315"
+    ],
+    [
+     "SIDE_STORY",
+     "Anime",
+     "7694"
+    ],
+    [
+     "SEQUEL",
+     "Anime",
+     "8671"
+    ],
+    [
+     "SUMMARY",
+     "Anime",
+     "7838"
+    ],
+    [
+     "SPINOFF",
+     "Anime",
+     "13718"
+    ]
+   ]
+  },
+  "Anime:41487": {
+   "__typename": "Anime",
+   "id": "41487",
+   "subtype": "MOVIE",
+   "status": "FINISHED",
+   "startDate": "2018-01-13",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: Roar of Awakening",
+    "translated": "Attack on Titan: Roar of Awakening"
+   },
+   "episodeCount": 1,
+   "episodeLength": 7200,
+   "rel": [
+    [
+     "PREQUEL",
+     "Anime",
+     "8673"
+    ],
+    [
+     "ALTERNATIVE_VERSION",
+     "Anime",
+     "8671"
+    ]
+   ]
+  },
+  "Anime:13569": {
+   "__typename": "Anime",
+   "id": "13569",
+   "subtype": "TV",
+   "status": "FINISHED",
+   "startDate": "2018-07-23",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan Season 3",
+    "translated": "Attack on Titan Season 3"
+   },
+   "episodeCount": 12,
+   "episodeLength": 1435,
+   "rel": [
+    [
+     "OTHER",
+     "Anime",
+     "47661"
+    ],
+    [
+     "SUMMARY",
+     "Anime",
+     "47259"
+    ],
+    [
+     "SUMMARY",
+     "Anime",
+     "47131"
+    ],
+    [
+     "SUMMARY",
+     "Anime",
+     "47130"
+    ],
+    [
+     "SEQUEL",
+     "Anime",
+     "41982"
+    ],
+    [
+     "PREQUEL",
+     "Anime",
+     "8671"
+    ],
+    [
+     "ADAPTATION",
+     "Manga",
+     "14916"
+    ],
+    [
+     "SIDE_STORY",
+     "Anime",
+     "42247"
+    ]
+   ]
+  },
+  "Anime:42422": {
+   "__typename": "Anime",
+   "id": "42422",
+   "subtype": "TV",
+   "status": "FINISHED",
+   "startDate": "2020-12-07",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: The Final Season",
+    "translated": "Attack on Titan: The Final Season"
+   },
+   "episodeCount": 16,
+   "episodeLength": 1380,
+   "rel": [
+    [
+     "SUMMARY",
+     "Anime",
+     "47259"
+    ],
+    [
+     "SUMMARY",
+     "Anime",
+     "47131"
+    ],
+    [
+     "OTHER",
+     "Anime",
+     "46301"
+    ],
+    [
+     "SIDE_STORY",
+     "Anime",
+     "45959"
+    ],
+    [
+     "OTHER",
+     "Anime",
+     "44404"
+    ],
+    [
+     "SEQUEL",
+     "Anime",
+     "44240"
+    ],
+    [
+     "PREQUEL",
+     "Anime",
+     "41982"
+    ],
+    [
+     "ADAPTATION",
+     "Manga",
+     "14916"
+    ]
+   ]
+  },
+  "Anime:43212": {
+   "__typename": "Anime",
+   "id": "43212",
+   "subtype": "MOVIE",
+   "status": "FINISHED",
+   "startDate": "2020-07-17",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: Chronicle",
+    "translated": "Attack on Titan: Chronicle"
+   },
+   "episodeCount": 1,
+   "episodeLength": 7200,
+   "rel": [
+    [
+     "FULL_STORY",
+     "Anime",
+     "41982"
+    ]
+   ]
+  },
+  "Anime:41982": {
+   "__typename": "Anime",
+   "id": "41982",
+   "subtype": "TV",
+   "status": "FINISHED",
+   "startDate": "2019-04-29",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan Season 3 Part 2",
+    "translated": "Attack on Titan Season 3 Part 2"
+   },
+   "episodeCount": 10,
+   "episodeLength": 1435,
+   "rel": [
+    [
+     "SUMMARY",
+     "Anime",
+     "47259"
+    ],
+    [
+     "PREQUEL",
+     "Anime",
+     "13569"
+    ],
+    [
+     "SEQUEL",
+     "Anime",
+     "42422"
+    ],
+    [
+     "ADAPTATION",
+     "Manga",
+     "14916"
+    ],
+    [
+     "SUMMARY",
+     "Anime",
+     "43212"
+    ]
+   ]
+  },
+  "Anime:46301": {
+   "__typename": "Anime",
+   "id": "46301",
+   "subtype": "MUSIC",
+   "status": "FINISHED",
+   "startDate": "2022-04-03",
+   "sfw": true,
+   "titles": {
+    "canonical": "Boku no Sensou",
+    "translated": "My War"
+   },
+   "episodeCount": 1,
+   "episodeLength": 278,
+   "rel": [
+    [
+     "OTHER",
+     "Anime",
+     "42422"
+    ]
+   ]
+  },
+  "Anime:45959": {
+   "__typename": "Anime",
+   "id": "45959",
+   "subtype": "SPECIAL",
+   "status": "FINISHED",
+   "startDate": "2021-07-07",
+   "sfw": true,
+   "titles": {
+    "canonical": "Shingeki no Kyojin: The Final Season Specials",
+    "translated": "Attack on Titan Final Season Specials"
+   },
+   "episodeCount": 16,
+   "episodeLength": 60,
+   "rel": [
+    [
+     "PARENT_STORY",
+     "Anime",
+     "42422"
+    ]
+   ]
+  },
+  "Anime:44404": {
+   "__typename": "Anime",
+   "id": "44404",
+   "subtype": "ONA",
+   "status": "FINISHED",
+   "startDate": "2020-05-29",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: The Final Season PV",
+    "translated": "Attack on Titan: The Final Season PV"
+   },
+   "episodeCount": 1,
+   "episodeLength": 136,
+   "rel": [
+    [
+     "OTHER",
+     "Anime",
+     "42422"
+    ]
+   ]
+  },
+  "Anime:44240": {
+   "__typename": "Anime",
+   "id": "44240",
+   "subtype": "TV",
+   "status": "FINISHED",
+   "startDate": "2022-01-09",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: The Final Season Part 2",
+    "translated": "Attack on Titan: The Final Season Part 2"
+   },
+   "episodeCount": 12,
+   "episodeLength": 1440,
+   "rel": [
+    [
+     "SUMMARY",
+     "Anime",
+     "47259"
+    ],
+    [
+     "SEQUEL",
+     "Anime",
+     "46038"
+    ],
+    [
+     "ADAPTATION",
+     "Manga",
+     "14916"
+    ],
+    [
+     "PREQUEL",
+     "Anime",
+     "42422"
+    ]
+   ]
+  },
+  "Anime:47661": {
+   "__typename": "Anime",
+   "id": "47661",
+   "subtype": "MUSIC",
+   "status": "FINISHED",
+   "startDate": "2018-09-19",
+   "sfw": true,
+   "titles": {
+    "canonical": "Akatsuki no Requiem",
+    "translated": null
+   },
+   "episodeCount": 1,
+   "episodeLength": 240,
+   "rel": [
+    [
+     "OTHER",
+     "Anime",
+     "13569"
+    ]
+   ]
+  },
+  "Anime:42247": {
+   "__typename": "Anime",
+   "id": "42247",
+   "subtype": "SPECIAL",
+   "status": "FINISHED",
+   "startDate": "2018-10-17",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan Season 3 Specials",
+    "translated": "Attack on Titan Season 3 Specials"
+   },
+   "episodeCount": 7,
+   "episodeLength": 120,
+   "rel": [
+    [
+     "PARENT_STORY",
+     "Anime",
+     "13569"
+    ]
+   ]
+  },
+  "Anime:46038": {
+   "__typename": "Anime",
+   "id": "46038",
+   "subtype": "SPECIAL",
+   "status": "FINISHED",
+   "startDate": "2023-03-03",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: The Final Season - Final Chapters Part 1",
+    "translated": "Attack on Titan: The Final Season - Final Chapters Part 1"
+   },
+   "episodeCount": 1,
+   "episodeLength": 3600,
+   "rel": [
+    [
+     "SUMMARY",
+     "Anime",
+     "49129"
+    ],
+    [
+     "SEQUEL",
+     "Anime",
+     "47132"
+    ],
+    [
+     "ADAPTATION",
+     "Manga",
+     "14916"
+    ],
+    [
+     "PREQUEL",
+     "Anime",
+     "44240"
+    ]
+   ]
+  },
+  "Manga:14646": {
+   "__typename": "Manga",
+   "id": "14646",
+   "subtype": "MANGA",
+   "status": "FINISHED",
+   "startDate": "2012-04-09",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: Junior High",
+    "translated": "Attack on Titan: Junior High"
+   },
+   "chapterCount": 96,
+   "rel": [
+    [
+     "PARENT_STORY",
+     "Manga",
+     "14916"
+    ],
+    [
+     "ADAPTATION",
+     "Anime",
+     "11315"
+    ]
+   ]
+  },
+  "Manga:25543": {
+   "__typename": "Manga",
+   "id": "25543",
+   "subtype": "ONESHOT",
+   "status": "FINISHED",
+   "startDate": "2013-09-28",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: No Regrets - Prologue",
+    "translated": "Attack on Titan: No Regrets - Prologue"
+   },
+   "chapterCount": 1,
+   "rel": [
+    [
+     "PARENT_STORY",
+     "Manga",
+     "14916"
+    ],
+    [
+     "SEQUEL",
+     "Manga",
+     "18567"
+    ],
+    [
+     "ADAPTATION",
+     "Anime",
+     "8674"
+    ]
+   ]
+  },
+  "Manga:18567": {
+   "__typename": "Manga",
+   "id": "18567",
+   "subtype": "MANGA",
+   "status": "FINISHED",
+   "startDate": "2013-09-28",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: No Regrets",
+    "translated": "Attack on Titan: No Regrets"
+   },
+   "chapterCount": 11,
+   "rel": [
+    [
+     "PARENT_STORY",
+     "Manga",
+     "14916"
+    ],
+    [
+     "PREQUEL",
+     "Manga",
+     "25543"
+    ],
+    [
+     "ADAPTATION",
+     "Anime",
+     "8674"
+    ]
+   ]
+  },
+  "Manga:33535": {
+   "__typename": "Manga",
+   "id": "33535",
+   "subtype": "NOVEL",
+   "status": "FINISHED",
+   "startDate": "2014-12-09",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: Lost Girls",
+    "translated": "Attack on Titan: Lost Girls"
+   },
+   "chapterCount": 3,
+   "rel": [
+    [
+     "ALTERNATIVE_VERSION",
+     "Manga",
+     "36207"
+    ],
+    [
+     "ADAPTATION",
+     "Anime",
+     "13718"
+    ],
+    [
+     "PARENT_STORY",
+     "Manga",
+     "14916"
+    ]
+   ]
+  },
+  "Manga:36207": {
+   "__typename": "Manga",
+   "id": "36207",
+   "subtype": "MANGA",
+   "status": "FINISHED",
+   "startDate": "2015-08-08",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: Lost Girls",
+    "translated": "Attack on Titan: Lost Girls"
+   },
+   "chapterCount": 10,
+   "rel": [
+    [
+     "ALTERNATIVE_VERSION",
+     "Manga",
+     "33535"
+    ],
+    [
+     "ADAPTATION",
+     "Anime",
+     "13718"
+    ],
+    [
+     "PARENT_STORY",
+     "Manga",
+     "14916"
+    ]
+   ]
+  },
+  "Anime:49129": {
+   "__typename": "Anime",
+   "id": "49129",
+   "subtype": "MOVIE",
+   "status": "FINISHED",
+   "startDate": "2024-11-08",
+   "sfw": true,
+   "titles": {
+    "canonical": "Shingeki no Kyojin Movie: Kanketsu-hen - The Last Attack",
+    "translated": "Attack on Titan: The Last Attack"
+   },
+   "episodeCount": 1,
+   "episodeLength": 8700,
+   "rel": [
+    [
+     "FULL_STORY",
+     "Anime",
+     "46038"
+    ],
+    [
+     "ADAPTATION",
+     "Manga",
+     "14916"
+    ],
+    [
+     "FULL_STORY",
+     "Anime",
+     "47132"
+    ]
+   ]
+  },
+  "Anime:47132": {
+   "__typename": "Anime",
+   "id": "47132",
+   "subtype": "SPECIAL",
+   "status": "FINISHED",
+   "startDate": "2023-11-04",
+   "sfw": true,
+   "titles": {
+    "canonical": "Attack on Titan: The Final Season - Final Chapters Part 2",
+    "translated": "Attack on Titan: The Final Season - Final Chapters Part 2"
+   },
+   "episodeCount": 1,
+   "episodeLength": 5100,
+   "rel": [
+    [
+     "SUMMARY",
+     "Anime",
+     "49129"
+    ],
+    [
+     "ADAPTATION",
+     "Manga",
+     "14916"
+    ],
+    [
+     "PREQUEL",
+     "Anime",
+     "46038"
+    ]
+   ]
+  }
+ }
+}

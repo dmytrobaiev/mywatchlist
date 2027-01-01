@@ -8,11 +8,14 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuGraphql;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
-import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_disk_cache.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_home_service.dart';
+import 'package:mywatchlist/user/Kitsu/kitsu_home_preferences.dart';
+import 'package:mywatchlist/widgets/Kitsu/home/kitsu_home_sections.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_media_row.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_media_tile.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_rows.dart';
@@ -214,21 +217,25 @@ void main() {
   });
 
   group('home sections', () {
-    test('news is a Kitsu section, features and suggestions are not', () {
-      bool supported(SectionType t) =>
-          kitsuSectionSupported(HomeSectionPreference(type: t, enabled: true));
-      expect(supported(SectionType.news), isTrue);
-      expect(supported(SectionType.userList), isTrue);
-      expect(supported(SectionType.topScore), isTrue);
-      expect(supported(SectionType.features), isFalse);
-      expect(supported(SectionType.suggested), isFalse);
-      expect(supported(SectionType.forum), isFalse);
+    test('news is a public Kitsu section, the user\'s rows are personal', () {
+      expect(KitsuHomeSectionType.news.personal, isFalse);
+      expect(KitsuHomeSectionType.reactions.personal, isFalse);
+      expect(KitsuHomeSectionType.upNext.personal, isTrue);
+      expect(KitsuHomeSectionType.following.personal, isTrue);
+      expect(KitsuHomePreferences.defaultSections.any((s) => s.type == KitsuHomeSectionType.news), isTrue);
     });
   });
 
-  group('KitsuNewsRow', () {
-    Future<void> pump(WidgetTester tester, KitsuFeed feed, void Function(String) open) async {
-      HomeSectionCache.clear();
+  group('news section', () {
+    KitsuHomeService service(_Fake fake) => KitsuHomeService(
+          graphql: fake.graphql,
+          http: KitsuHttp(publicClient: fake.client),
+          cache: KitsuMemoryCache(disk: KitsuDiskCache()),
+          signedIn: () => false,
+          appTitleLang: () => 'ro',
+        );
+
+    Future<void> pump(WidgetTester tester, KitsuHomeService service) async {
       await tester.pumpWidget(MaterialApp(
         localizationsDelegates: const [
           S.delegate,
@@ -238,32 +245,37 @@ void main() {
         ],
         supportedLocales: S.delegate.supportedLocales,
         home: Scaffold(
-          body: KitsuNewsRow(title: 'News', feed: feed, onOpenPost: (p) => open(p.id)),
+          body: SingleChildScrollView(
+            child: KitsuHomeSectionView(
+              section: const KitsuHomeSection(type: KitsuHomeSectionType.news, itemCount: 5),
+              cardWidth: 100,
+              cardHeight: 150,
+              refresh: 0,
+              service: service,
+            ),
+          ),
         ),
       ));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
     }
 
-    testWidgets('shows the posts of group 596 and opens one', (tester) async {
+    testWidgets('shows the posts of group 596', (tester) async {
       final body = File('test/units/kitsu-home-extras/fixtures/feed_group.json')
           .readAsStringSync()
           .replaceAll(RegExp(r'https://media\.kitsu[^"]*'), '');
       final fake = _Fake((r) async => http.Response.bytes(utf8.encode(body), 200,
           headers: {'content-type': 'application/json; charset=utf-8'}));
-      final feed = KitsuFeed(client: fake.graphql);
-      String? opened;
-      await pump(tester, feed, (id) => opened = id);
+      await pump(tester, service(fake));
       expect(find.text('News'), findsOneWidget);
       expect(find.byType(KitsuNewsCard), findsWidgets);
-      expect(fake.requests.first.url.path, contains('/feeds/group/596'));
-      await tester.tap(find.byType(KitsuNewsCard).first);
-      expect(opened, isNotNull);
+      expect(fake.requests.single.url.path, contains('/feeds/group/596'));
     });
 
     testWidgets('draws nothing when the feed fails', (tester) async {
       final fake = _Fake((r) async => http.Response('{}', 500));
-      await pump(tester, KitsuFeed(client: fake.graphql), (_) {});
+      await pump(tester, service(fake));
       expect(find.text('News'), findsNothing);
       expect(find.byType(KitsuNewsCard), findsNothing);
     });

@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_rows.dart' show kitsuSectionSupported;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/cache/cachemanager.dart';
@@ -815,12 +814,15 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
 }
 
 /// Whether [tracker]'s home can draw a section of [type] (#348): the settings only offer those.
-/// MyAnimeList (and an unknown tracker) draws them all. Simkl and AniList have their own home
-/// settings.
-bool homeSectionAvailable(AccountType? tracker, SectionType type) {
-  final section = HomeSectionPreference(type: type);
-  return switch (tracker) {
-    AccountType.kitsu => kitsuSectionSupported(section),
-    _ => true,
-  };
-}
+/// MyAnimeList (and an unknown tracker) draws them all. Simkl, AniList and Kitsu have their own
+/// home settings; for Kitsu, the kinds it had no source for stay refused.
+bool homeSectionAvailable(AccountType? tracker, SectionType type) => switch (tracker) {
+      AccountType.kitsu => !const {
+          SectionType.suggested,
+          SectionType.features,
+          SectionType.forum,
+          SectionType.friendsActivity,
+          SectionType.airingCalendar,
+        }.contains(type),
+      _ => true,
+    };

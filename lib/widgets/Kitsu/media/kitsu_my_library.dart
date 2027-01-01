@@ -3,7 +3,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuDocument;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuDocument, kitsuAttrs;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 
 /// Kitsu's GraphQL word for a list status (`CURRENT`, `ON_HOLD`…).
@@ -55,6 +55,9 @@ class KitsuMyEntry {
   /// Episodes or chapters of the title, 0 when unknown.
   final int total;
 
+  /// Manga volumes the user owns; null when not read (GraphQL answers leave it out).
+  final int? volumesOwned;
+
   const KitsuMyEntry({
     required this.id,
     required this.status,
@@ -71,35 +74,73 @@ class KitsuMyEntry {
     this.media,
     this.banner,
     this.total = 0,
+    this.volumesOwned,
   });
 
   bool get isRated => rating != null && rating! > 0;
 
-  /// The entry with the given fields replaced.
+  /// The entry with the given fields replaced. [clearRating], [clearNotes], [clearStarted]
+  /// and [clearFinished] empty those fields.
   KitsuMyEntry copyWith({
     ListEntryStatus? status,
     int? progress,
     int? rating,
     bool clearRating = false,
     int? total,
+    int? reconsumeCount,
+    bool? reconsuming,
+    bool? private,
+    String? notes,
+    bool clearNotes = false,
+    DateTime? startedAt,
+    bool clearStarted = false,
+    DateTime? finishedAt,
+    bool clearFinished = false,
+    int? volumesOwned,
   }) =>
       KitsuMyEntry(
         id: id,
         status: status ?? this.status,
         progress: progress ?? this.progress,
         rating: clearRating ? null : (rating ?? this.rating),
-        reconsumeCount: reconsumeCount,
-        reconsuming: reconsuming,
-        private: private,
-        notes: notes,
-        startedAt: startedAt,
-        finishedAt: finishedAt,
+        reconsumeCount: reconsumeCount ?? this.reconsumeCount,
+        reconsuming: reconsuming ?? this.reconsuming,
+        private: private ?? this.private,
+        notes: clearNotes ? null : (notes ?? this.notes),
+        startedAt: clearStarted ? null : (startedAt ?? this.startedAt),
+        finishedAt: clearFinished ? null : (finishedAt ?? this.finishedAt),
         reaction: reaction,
         nextUnit: nextUnit,
         media: media,
         banner: banner,
         total: total ?? this.total,
+        volumesOwned: volumesOwned ?? this.volumesOwned,
       );
+
+  /// [attributes] of a JSON:API `libraryEntries` write (what was sent, or Kitsu's answer)
+  /// applied to this entry.
+  KitsuMyEntry withAttributes(Map<String, Object?> attributes) {
+    final a = attributes;
+    DateTime? date(Object? v) => DateTime.tryParse('${v ?? ''}');
+    final rating = a['ratingTwenty'];
+    final notes = a['notes'];
+    return copyWith(
+      status: a.containsKey('status') ? listStatusOfKitsu(a['status']) : null,
+      progress: _int(a['progress']),
+      rating: rating is num && rating > 0 ? rating.toInt() : null,
+      clearRating: a.containsKey('ratingTwenty') && (rating == null || (rating is num && rating <= 0)),
+      reconsumeCount: _int(a['reconsumeCount']),
+      reconsuming: a['reconsuming'] is bool ? a['reconsuming'] as bool : null,
+      private: a['private'] is bool ? a['private'] as bool : null,
+      notes: notes is String && notes.isNotEmpty ? notes : null,
+      clearNotes: a.containsKey('notes') && (notes == null || notes == ''),
+      startedAt: date(a['startedAt']),
+      clearStarted: a.containsKey('startedAt') && a['startedAt'] == null,
+      finishedAt: date(a['finishedAt']),
+      clearFinished: a.containsKey('finishedAt') && a['finishedAt'] == null,
+      volumesOwned: _int(a['volumesOwned']),
+    );
+  }
 
   static int? _int(Object? v) => v is num ? v.toInt() : (v is String ? int.tryParse(v) : null);
 
@@ -286,6 +327,24 @@ query QuickUpdate(\$type: MediaTypeEnum!, \$n: Int!) {
     return entry;
   }
 
+  /// Writes [attributes] to entry [entry] in one JSON:API PATCH (every field of the library,
+  /// `volumesOwned` and `ratingTwenty` included); answers the entry as Kitsu now holds it.
+  /// Sent once: a failure is never replayed.
+  Future<KitsuMyEntry> patch(KitsuMyEntry entry, Map<String, Object?> attributes) async {
+    if (attributes.isEmpty) return entry;
+    final answered = await library.update(entry.id, attributes);
+    return entry.withAttributes(answered);
+  }
+
+  /// The volumes owned of entry [entryId] (GraphQL does not give them): one small read.
+  Future<int> volumesOwnedOf(String entryId) async {
+    final json = await http.getJson('/library-entries/$entryId',
+        query: {'fields[libraryEntries]': 'volumesOwned'}, auth: true);
+    final data = KitsuDocument.from(json).data;
+    final v = data.isEmpty ? null : kitsuAttrs(data.first)['volumesOwned'];
+    return v is num ? v.toInt() : 0;
+  }
+
   /// Removes entry [entryId] from the library.
   Future<void> remove(String entryId) => _mutate(
         'mutation Remove(\$input: GenericDeleteInput!) { libraryEntry { delete(input: \$input) { errors { message } } } }',
@@ -310,7 +369,7 @@ query QuickUpdate(\$type: MediaTypeEnum!, \$n: Int!) {
   /// Makes the title a favourite; returns the favourite's id.
   Future<String> addFavourite(KitsuMediaKind kind, String mediaId) async {
     final node = await _mutate(
-      'mutation Fav(\$input: FavoriteCreateInput!) { favorite { create(input: \$input) { errors { message } result { id } } } }',
+      'mutation Fav(\$input: FavoriteCreateInput!) { favorite { create(input: \$input) { errors { __typename ... on Error { message } } result { id } } } }',
       {'id': mediaId, 'type': kind.graphql},
       'favorite.create',
     );
@@ -322,7 +381,7 @@ query QuickUpdate(\$type: MediaTypeEnum!, \$n: Int!) {
 
   /// Removes favourite [favouriteId].
   Future<void> removeFavourite(String favouriteId) => _mutate(
-        'mutation Unfav(\$input: FavoriteDeleteInput!) { favorite { delete(input: \$input) { errors { message } } } }',
+        'mutation Unfav(\$input: FavoriteDeleteInput!) { favorite { delete(input: \$input) { errors { __typename ... on Error { message } } } } }',
         {'favoriteId': favouriteId},
         'favorite.delete',
       );

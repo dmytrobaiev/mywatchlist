@@ -146,6 +146,7 @@ flutter:
     - assets/images/explore/
     - assets/images/simkl_explore/
     - assets/images/anilist_explore/
+    - assets/images/kitsu_explore/
     - assets/.env
 
   # An image asset can refer to one or more resolution-specific "variants", see
