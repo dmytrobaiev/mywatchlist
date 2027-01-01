@@ -39,7 +39,8 @@ abstract final class SimklTitlePreference {
   static DateTime Function() now = DateTime.now;
 
   /// Reads `GET /users/settings` once per app run (settings are set-and-forget: Simkl asks not
-  /// to refetch on a timer) and keeps the language. Every caller waits for the same request. A
+  /// to refetch on a timer; a copy saved less than [SimklUser.settingsSavedFor] ago is read
+  /// instead) and keeps the language. Every caller waits for the same request. A
   /// failure keeps the default and is not tried again for [retryAfter]; [force] asks again.
   static Future<void> ensureLoaded({SimklUser? user, bool force = false}) {
     if (force) {
@@ -49,13 +50,13 @@ abstract final class SimklTitlePreference {
     if (_loaded) return Future<void>.value();
     final failed = _failedAt;
     if (failed != null && now().difference(failed) < retryAfter) return Future<void>.value();
-    return _loading ??= _load(user);
+    return _loading ??= _load(user, force: force);
   }
 
-  static Future<void> _load(SimklUser? user) async {
+  static Future<void> _load(SimklUser? user, {bool force = false}) async {
     final gen = _gen;
     try {
-      final UserProfSimkl info = await (user ?? SimklUser()).getUserInfo().timeout(const Duration(seconds: 4));
+      final UserProfSimkl info = await (user ?? SimklUser()).settings(force: force).timeout(const Duration(seconds: 4));
       if (gen != _gen) return;
       language = info.titleLanguage;
       _loaded = true;

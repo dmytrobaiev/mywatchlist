@@ -1,0 +1,8 @@
+{
+  "@@locale": "en",
+  "Skb_Remove_Desc": "Their status, score and progress are deleted on Simkl.",
+  "Skb_Progress": "Saving on Simkl… {done} / {total}",
+  "@Skb_Progress": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "Skb_Failed_Titles": "Failed: {titles}",
+  "@Skb_Failed_Titles": { "placeholders": { "titles": { "type": "String" } } }
+}

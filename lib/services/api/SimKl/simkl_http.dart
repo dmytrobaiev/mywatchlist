@@ -29,6 +29,7 @@ abstract final class SimklHttp {
     required Duration timeout,
     http.Client? client,
   }) async {
+    SimklHttp.trace('GET', uri);
     final abort = Completer<void>();
     final timer = Timer(timeout, abort.complete);
     final request = http.AbortableRequest('GET', uri, abortTrigger: abort.future)..headers.addAll(headers);
@@ -45,6 +46,15 @@ abstract final class SimklHttp {
   /// [shared]. The policy closes it after every attempt: that keeps the shared connections and
   /// only aborts the requests of this attempt that are still running (a timed-out call).
   static http.Client session() => SimklSessionClient(shared);
+
+  static final bool _underTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+  /// Debug and profile builds log every request sent (`adb logcat | grep simkl-req`), to
+  /// count what a screen costs; release builds and tests log nothing.
+  static void trace(String method, Uri uri) {
+    if (kReleaseMode || _underTest) return;
+    debugPrint('simkl-req ${DateTime.now().toIso8601String().substring(11, 19)} $method ${uri.host}${uri.path}');
+  }
 }
 
 /// See [SimklHttp.session].
@@ -59,6 +69,7 @@ class SimklSessionClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     if (_closed) throw http.ClientException('Client is already closed.', request.url);
+    SimklHttp.trace(request.method, request.url);
     final abort = Completer<void>();
     _running.add(abort);
     void done() => _running.remove(abort);

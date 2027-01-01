@@ -1,0 +1,6 @@
+{
+  "@@locale": "fr_FR",
+  "Skb_Remove_Desc": "Leur statut, leur note et leur progression sont supprimés sur Simkl.",
+  "Skb_Progress": "Enregistrement sur Simkl… {done} / {total}",
+  "Skb_Failed_Titles": "Échec : {titles}"
+}

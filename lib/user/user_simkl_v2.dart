@@ -1,7 +1,9 @@
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_http.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart' show SimklListService;
 import 'package:mywatchlist/services/api/SimKl/simkl_relations_service.dart' show SimklRelationsService;
+import 'package:mywatchlist/services/api/SimKl/simkl_store.dart' show SimklStore;
 import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart' show SimklTitlePreference;
 import 'package:mywatchlist/services/auth/simkl_auth.dart';
 import 'package:mywatchlist/services/auth/simkl_authresp.dart';
@@ -108,12 +110,15 @@ class UserSimklV2 extends BaseUser<SimklAuthResponse> {
       );
 
   // Clear override to include AccountManager and what the Simkl pages kept for this account
-  // (its title language, the franchises walked in it).
+  // (its title language, the franchises walked in it, its lists, and every Simkl answer saved in
+  // the app's database).
   @override
   void clear() {
     super.clear();
     AccountManager().clear();
     SimklTitlePreference.reset();
     SimklRelationsService.instance.clear();
+    SimklListService.forEach((s) => s.reset());
+    SimklStore.clearAll();
   }
 }

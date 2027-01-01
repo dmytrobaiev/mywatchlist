@@ -216,7 +216,9 @@ Future<SimklProfileData> loadSimklProfile({
   SimklStatsService? extras,
   bool force = false,
 }) async {
-  final accountFuture = (user ?? SimklUser()).getUserInfo().then<UserProfSimkl?>((a) => a).catchError(
+  // The account (settings) and the extras come from their saved copies when young enough, from
+  // Simkl on a pull to refresh ([force]).
+  final accountFuture = (user ?? SimklUser()).settings(force: force).then<UserProfSimkl?>((a) => a).catchError(
     (Object e) {
       // A dead session shows on the list call below; any other failure keeps the stored name.
       return null;
@@ -250,6 +252,7 @@ Future<SimklProfileData> loadSimklProfile({
   if (id > 0) {
     // Optional extras, one after the other (Simkl rate-limits): a failure only hides its block.
     final service = extras ?? SimklStatsService.instance;
+    if (force) service.refresh();
     Future<T?> tryGet<T>(Future<T> Function() call) async {
       try {
         return await call();

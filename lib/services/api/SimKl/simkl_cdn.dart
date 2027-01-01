@@ -8,6 +8,7 @@ import 'package:mywatchlist/services/api/SimKl/simkl_client.dart' show SimklClie
 import 'package:mywatchlist/services/api/SimKl/simkl_http.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_store.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -34,7 +35,9 @@ typedef SimklCdnGet = Future<http.Response> Function(Uri uri, Map<String, String
 ///   release, with the title's metadata (`/calendar/v2/{tv|anime|movie_release}.json`).
 ///
 /// Answers are kept in memory (trending 30 min, calendar 1 h) and a request already running is
-/// shared, so the home rows and the Explore tab download each file once.
+/// shared, so the home rows and the Explore tab download each file once. The files are also
+/// saved as downloaded in the app's database ([SimklStore]) for as long: a restart reads them
+/// from there. After [invalidate] (pull to refresh) the saved files are not read again this run.
 class SimklCdn {
   SimklCdn({
     SimklCdnGet? get,
@@ -92,7 +95,7 @@ class SimklCdn {
   Future<List<SimklMedia>> trending(SimklTrendingWindow window, {SimklKind kind = SimklKind.anime}) {
     final key = '${kind.name}_trending_${window.file}';
     return _cached(key, trendingTtl, () async {
-      final body = await _fetch('/discover/trending/${kind.api}/${window.file}_100.json');
+      final body = await _file(key, trendingTtl, '/discover/trending/${kind.api}/${window.file}_100.json');
       return [for (final m in await _parse(parseSimklTrending, body)) m.ofKind(kind)];
     }).then((items) => _titled(key, items));
   }
@@ -104,7 +107,7 @@ class SimklCdn {
     final key = '${kind.name}_calendar';
     return _cached(key, calendarTtl, () async {
       final file = switch (kind) { SimklKind.tv => 'tv', SimklKind.anime => 'anime', SimklKind.movie => 'movie_release' };
-      final body = await _fetch('/calendar/v2/$file.json');
+      final body = await _file(key, calendarTtl, '/calendar/v2/$file.json');
       return [for (final m in await _parse(parseSimklCalendar, body)) m.ofKind(kind)];
     }).then((items) => _titled(key, items));
   }
@@ -125,11 +128,34 @@ class SimklCdn {
     return out;
   }
 
-  /// Forgets the kept answers (pull to refresh).
+  /// Forgets the kept answers (pull to refresh); the saved files are not read again this run.
   void invalidate() {
     _kept.clear();
     _retitled.clear();
+    _refreshed = true;
   }
+
+  /// Whether [invalidate] was called this run.
+  bool get refreshed => _refreshed;
+  bool _refreshed = false;
+
+  /// The file [path] saved under [key] when younger than [maxAge], else downloaded and saved.
+  Future<String> _file(String key, Duration maxAge, String path) async {
+    final diskKey = '${SimklStore.prefix}cdn:$key';
+    if (!_refreshed) {
+      final saved = await SimklStore.read(diskKey, maxAge: maxAge, now: _now());
+      if (saved != null) {
+        _savedAt[key] = saved.fetchedAt;
+        return saved.payload;
+      }
+    }
+    final body = await _fetch(path);
+    unawaited(SimklStore.write(diskKey, body, maxAge: maxAge, now: _now()));
+    return body;
+  }
+
+  /// When the saved file read for a key was downloaded (its memory copy ages from there).
+  final Map<String, DateTime> _savedAt = {};
 
   Future<List<SimklMedia>> _cached(
     String key,
@@ -141,7 +167,7 @@ class SimklCdn {
     final running = _running[key];
     if (running != null) return running;
     final future = load().then((items) {
-      _kept[key] = (at: _now(), items: items);
+      _kept[key] = (at: _savedAt.remove(key) ?? _now(), items: items);
       return items;
     }).whenComplete(() {
       // A block body: returning the removed future would make it wait for itself.

@@ -111,7 +111,8 @@ class SimklStatusBadge extends StatelessWidget {
 }
 
 /// The status circles in MyAnimeList's order (Watching, Completed, On hold, Dropped, Plan to
-/// watch), limited to [statuses] (a movie has three).
+/// watch), limited to [statuses] (a movie has three). [status] null picks none; with
+/// [onCleared], a tap on the picked one takes it off (the bulk sheet's "unchanged").
 class SimklStatusRow extends StatelessWidget {
   static const List<ListEntryStatus> order = [
     ListEntryStatus.current,
@@ -121,16 +122,18 @@ class SimklStatusRow extends StatelessWidget {
     ListEntryStatus.planned,
   ];
 
-  final ListEntryStatus status;
+  final ListEntryStatus? status;
   final Set<ListEntryStatus> statuses;
   final bool enabled;
   final ValueChanged<ListEntryStatus> onChanged;
+  final VoidCallback? onCleared;
 
   const SimklStatusRow({
     super.key,
     required this.status,
     required this.statuses,
     required this.onChanged,
+    this.onCleared,
     this.enabled = true,
   });
 
@@ -148,7 +151,11 @@ class SimklStatusRow extends StatelessWidget {
           inactiveBg: simklEditFill(scheme),
           inactiveBorder: simklEditBorder(scheme),
           onTap: () {
-            if (value != status) onChanged(value);
+            if (value != status) {
+              onChanged(value);
+            } else {
+              onCleared?.call();
+            }
           },
         ),
     ];
@@ -204,6 +211,46 @@ class _StatusCircle extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A labelled switch row (the bulk sheet's "Change the score").
+class SimklSwitchRow extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool value;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  const SimklSwitchRow({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.value,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return MergeSemantics(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: enabled ? () => onChanged(!value) : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: theme.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 12),
+              Expanded(child: Text(label, style: theme.textTheme.bodyLarge)),
+              Switch(value: value, onChanged: enabled ? onChanged : null),
+            ],
           ),
         ),
       ),

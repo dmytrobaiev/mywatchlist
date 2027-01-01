@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/SimKl/scrapper/simkl_page_parser.dart';
@@ -6,6 +8,7 @@ import 'package:mywatchlist/services/api/SimKl/scrapper/simkl_web_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_store.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
 
 /// Simkl has no title with this id (`GET /{tv|anime|movies}/{id}` answered `[]`).
@@ -30,7 +33,9 @@ Future<R> _computeRunner<Q, R>(R Function(Q input) parse, Q input) => compute(pa
 ///   simkl.com through [SimklWebClient] (desktop User-Agent, one request per second), parsed off the UI isolate.
 ///
 /// Answers are kept in memory for [ttl] (the last [maxEntries] of each kind) and concurrent
-/// asks for the same thing share one request.
+/// asks for the same thing share one request. They are also saved for [ttl] in the app's
+/// database ([SimklStore], the raw JSON and the pages without their scripts, under the same
+/// keys), so a title opened again after a restart asks nothing while its copy is that young.
 class SimklDetailService {
   SimklDetailService({
     SimklClient? client,
@@ -64,7 +69,15 @@ class SimklDetailService {
     return v is T ? v : null;
   }
 
-  Future<T> _cached<T>(String key, Future<T> Function() load, {bool force = false}) {
+  /// [key] from memory, else from the saved copy younger than [ttl] ([fromText] reads it), else
+  /// from [fetch], whose text (JSON, or the page without its scripts) is then saved.
+  Future<T> _cached<T>(
+    String key,
+    int id,
+    Future<(T, String?)> Function() fetch,
+    Future<T> Function(String text) fromText, {
+    bool force = false,
+  }) {
     if (!force) {
       final k = _kept[key];
       if (k != null && _now().difference(k.at) <= ttl && k.value is T) {
@@ -75,13 +88,15 @@ class SimklDetailService {
       final running = _inflight[key];
       if (running != null) return running.then((v) => v as T);
     }
-    final future = load().then((value) {
+    final useDisk = !force && !_refreshed.contains(id);
+    if (force) _refreshed.add(id);
+    final future = _load(key, fetch, fromText, useDisk).then((loaded) {
       _kept.remove(key);
-      _kept[key] = _Kept(value, _now());
+      _kept[key] = _Kept(loaded.$1, loaded.$2);
       while (_kept.length > maxEntries * 6) {
         _kept.remove(_kept.keys.first);
       }
-      return value;
+      return loaded.$1;
     });
     _inflight[key] = future;
     future.whenComplete(() {
@@ -90,9 +105,36 @@ class SimklDetailService {
     return future;
   }
 
-  /// Drops everything kept for [simklId] (pull to refresh).
+  Future<(T, DateTime)> _load<T>(
+    String key,
+    Future<(T, String?)> Function() fetch,
+    Future<T> Function(String text) fromText,
+    bool useDisk,
+  ) async {
+    final diskKey = '${SimklStore.prefix}title:$key';
+    if (useDisk) {
+      final saved = await SimklStore.read(diskKey, maxAge: ttl, now: _now());
+      if (saved != null) {
+        try {
+          return (await fromText(saved.payload), saved.fetchedAt);
+        } catch (_) {
+          // an unreadable copy: asked again
+        }
+      }
+    }
+    final (value, text) = await fetch();
+    if (text != null) unawaited(SimklStore.write(diskKey, text, maxAge: ttl, now: _now()));
+    return (value, _now());
+  }
+
+  /// Titles refreshed this run: their saved copies are older than what was asked since.
+  final Set<int> _refreshed = {};
+
+  /// Drops everything kept for [simklId] (pull to refresh); its saved copies are not read again
+  /// this run.
   void invalidate(int simklId) {
     _kept.removeWhere((k, _) => k.endsWith(':$simklId'));
+    _refreshed.add(simklId);
   }
 
   /// The record is titled for the profile's language: each language has its own entry.
@@ -124,66 +166,76 @@ class SimklDetailService {
   /// The full record. Throws [SimklTitleNotFound] for an unknown id.
   Future<SimklTitle> title(int id, {SimklKind kind = SimklKind.anime, bool force = false}) {
     final lang = SimklTitlePreference.language;
-    return _cached(titleKey(id, kind, lang), () async {
-        final data = await _client.getPublic('/${kind.api}/$id');
-        final title = SimklTitle.fromJson(
-          data,
-          fallbackId: id,
-          language: lang,
-          kind: kind,
-        );
-        if (title == null) throw SimklTitleNotFound(id);
-        return title;
-      }, force: force);
+    SimklTitle parse(Object? data) {
+      final title = SimklTitle.fromJson(data, fallbackId: id, language: lang, kind: kind);
+      if (title == null) throw SimklTitleNotFound(id);
+      return title;
+    }
+
+    return _cached(titleKey(id, kind, lang), id, () async {
+      final data = await _client.getPublic('/${kind.api}/$id');
+      return (parse(data), jsonEncode(data));
+    }, (text) async => parse(await SimklStore.decode(text)), force: force);
   }
 
   /// The episodes and specials, in Simkl's order (a movie has none).
   Future<List<SimklEpisode>> episodes(int id, {SimklKind kind = SimklKind.anime, bool force = false}) {
     if (!kind.hasEpisodes) return Future.value(const <SimklEpisode>[]);
-    return _cached(episodesKey(id, kind), () async {
+    return _cached(episodesKey(id, kind), id, () async {
       final data = await _client.getPublic('/${kind.api}/episodes/$id');
-      return SimklEpisode.listFrom(data);
-    }, force: force);
+      return (SimklEpisode.listFrom(data), await SimklStore.encode(data));
+    }, (text) async => SimklEpisode.listFrom(await SimklStore.decode(text)), force: force);
   }
+
+  /// A simkl.com page: read, stripped of its scripts and styles and parsed off the UI isolate;
+  /// the stripped page is what is saved.
+  Future<T> _page<T>(String key, int id, String url, T Function(String html) parse, bool force) =>
+      _cached<T>(key, id, () async {
+        final html = await _web.page(url);
+        final (T, String) done = await _run(_pageJob<T>, (html: html, parse: parse));
+        return done;
+      }, (text) => _run(parse, text), force: force);
 
   /// Watchers, counters, first reviews, tags and links of the title page.
   Future<SimklTitlePage> page(int id, String? slug, {SimklKind kind = SimklKind.anime, bool force = false}) =>
-      _cached(pageKey(id, kind), () async {
-        final html = await _web.page(pageUrl(id, slug, kind));
-        return _run(parseSimklTitlePage, html);
-      }, force: force);
+      _page(pageKey(id, kind), id, pageUrl(id, slug, kind), parseSimklTitlePage, force);
 
   /// Every review (null when the page no longer has the review markup).
   Future<SimklReviews?> reviews(int id, String? slug, {SimklKind kind = SimklKind.anime, bool force = false}) =>
-      _cached(reviewsKey(id, kind), () async {
-        final html = await _web.page(subPageUrl(id, slug, 'reviews', kind));
-        return _run(parseSimklReviews, html);
-      }, force: force);
+      _page(reviewsKey(id, kind), id, subPageUrl(id, slug, 'reviews', kind), parseSimklReviews, force);
 
   /// Comments with their replies (null when the markup is not recognised).
   Future<List<SimklComment>?> comments(int id, String? slug, {SimklKind kind = SimklKind.anime, bool force = false}) =>
-      _cached(commentsKey(id, kind), () async {
-        final html = await _web.page(subPageUrl(id, slug, 'comments', kind));
-        return _run(parseSimklComments, html);
-      }, force: force);
+      _page(commentsKey(id, kind), id, subPageUrl(id, slug, 'comments', kind), parseSimklComments, force);
 
   /// What the episode page adds to the API's episode [e] (null when the markup is not
   /// recognised, or for a special, which has no page of its own).
   Future<SimklEpisodePage?> episodePage(int id, String? slug, SimklEpisode e,
       {SimklKind kind = SimklKind.anime, bool force = false}) {
     if (e.number == null || e.isSpecial) return Future.value(null);
-    return _cached(episodePageKey(id, e, kind), () async {
-      final html = await _web.page(episodeUrl(id, slug, e, kind));
-      return _run(parseSimklEpisodePage, html);
-    }, force: force);
+    return _page(episodePageKey(id, e, kind), id, episodeUrl(id, slug, e, kind), parseSimklEpisodePage, force);
   }
 
   /// Members' memos (null when the markup is not recognised).
-  Future<List<SimklMemo>?> memos(int id, String? slug, {SimklKind kind = SimklKind.anime, bool force = false}) => _cached(memosKey(id, kind), () async {
-        final html = await _web.page(subPageUrl(id, slug, 'memos', kind));
-        return _run(parseSimklMemos, html);
-      }, force: force);
+  Future<List<SimklMemo>?> memos(int id, String? slug, {SimklKind kind = SimklKind.anime, bool force = false}) =>
+      _page(memosKey(id, kind), id, subPageUrl(id, slug, 'memos', kind), parseSimklMemos, force);
 }
+
+/// Parses a simkl.com page once stripped, and gives the stripped page back to be saved.
+(T, String) _pageJob<T>(({String html, T Function(String html) parse}) input) {
+  final compact = compactSimklHtml(input.html);
+  return (input.parse(compact), compact);
+}
+
+final RegExp _scripts = RegExp(r'<script\b[^>]*>[\s\S]*?</script\s*>', caseSensitive: false);
+final RegExp _styles = RegExp(r'<style\b[^>]*>[\s\S]*?</style\s*>', caseSensitive: false);
+final RegExp _comments = RegExp(r'<!--[\s\S]*?-->');
+
+/// A simkl.com page without its scripts, styles and comments: what the parsers read (they never
+/// look at those), a fraction of the size to save.
+@visibleForTesting
+String compactSimklHtml(String html) =>
+    html.replaceAll(_scripts, '').replaceAll(_styles, '').replaceAll(_comments, '');
 
 class _Kept {
   final Object? value;

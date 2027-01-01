@@ -7,6 +7,7 @@ import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/widgets/Simkl/edit/simkl_bulk_edit.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_format.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_edit_sheet.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_media_widgets.dart' show openSimklTitle;
@@ -30,7 +31,12 @@ class SimklUserListAdapter extends UserListAdapter {
     this.schedule,
     Future<List<SimklMedia>> Function(SimklKind kind)? scheduleOf,
     DateTime Function()? now,
-  })  : _serviceOf = serviceOf ??
+    bool Function()? signedIn,
+    Future<SimklBulkInput?> Function(BuildContext context, int count, Set<ListEntryStatus> statuses)?
+        bulkSheet,
+  })  : _signedIn = signedIn ?? (() => UserSimklV2.instance.authResponse != null),
+        _bulkSheet = bulkSheet,
+        _serviceOf = serviceOf ??
             (service == null
                 ? SimklListService.of
                 : (kind) => kind == service.kind ? service : SimklListService.of(kind)),
@@ -44,6 +50,11 @@ class SimklUserListAdapter extends UserListAdapter {
   SimklListService _of(ListEntryView entry) => _service(entry.category);
   final String? Function() _owner;
   final DateTime Function() _now;
+  final bool Function() _signedIn;
+
+  /// Replaces the bulk edit sheet (tests).
+  final Future<SimklBulkInput?> Function(BuildContext context, int count, Set<ListEntryStatus> statuses)?
+      _bulkSheet;
 
   /// Simkl's anime airing calendar (the CDN file, free); null = rows without airing times. Its
   /// next episode of each title gives the row's airing line ("Ep. 8 · Sat 23:30 · in 2 d 4 h").
@@ -200,6 +211,101 @@ class SimklUserListAdapter extends UserListAdapter {
   @override
   Future<ListEntryView> step(ListEntryView entry, int delta) async =>
       simklKeepAiring(await _of(entry).step(entry, delta), entry);
+
+  // Selection ---------------------------------------------------------------
+
+  /// The signed-in user's Simkl list: titles can be picked and changed or removed at once.
+  @override
+  bool get selectable => _signedIn();
+
+  /// [picked] by catalogue, in their order: each catalogue is one Simkl request.
+  static Map<SimklKind, List<ListEntryView>> _byKind(List<ListEntryView> picked) {
+    final out = <SimklKind, List<ListEntryView>>{};
+    for (final e in picked) {
+      out.putIfAbsent(SimklKind.ofCategory(e.category), () => []).add(e);
+    }
+    return out;
+  }
+
+  /// The bulk sheet (status, score), then one `POST /sync/add-to-list` per catalogue with every
+  /// picked title (and one `POST /sync/ratings/remove` to clear the scores). A title Simkl did
+  /// not take is named in the message; the others stay saved.
+  @override
+  Future<void> bulkEdit(
+    BuildContext context,
+    List<ListEntryView> picked, {
+    required void Function(ListEntryView old, ListEntryView saved) onSaved,
+  }) async {
+    if (picked.isEmpty || !selectable) return;
+    final statuses = picked.every((e) => e.category == SimklKind.movie.category)
+        ? simklMovieStatuses
+        : ListEntryStatus.values.toSet();
+    final input = await (_bulkSheet ?? showSimklBulkSheet)(context, picked.length, statuses);
+    if (input == null || input.isEmpty || !context.mounted) return;
+    await runSimklBulk(
+      context,
+      total: picked.length,
+      work: (onProgress) => _runByKind(picked, onProgress, (kind, entries) async {
+        final result = await _serviceOf(kind).saveMany(entries, status: input.status, score: input.score);
+        final byId = {for (final e in entries) e.id: e};
+        for (final saved in result.saved) {
+          final old = byId[saved.id];
+          if (old != null) onSaved(old, simklKeepAiring(saved, old));
+        }
+        return result.failed;
+      }),
+    );
+  }
+
+  /// Asks first, then one `POST /sync/remove-from-list` per catalogue with every picked title.
+  @override
+  Future<void> bulkRemove(
+    BuildContext context,
+    List<ListEntryView> picked, {
+    required void Function(ListEntryView removed) onRemoved,
+  }) async {
+    if (picked.isEmpty || !selectable) return;
+    if (!await confirmSimklBulkRemove(context, picked.length) || !context.mounted) return;
+    await runSimklBulk(
+      context,
+      total: picked.length,
+      work: (onProgress) => _runByKind(picked, onProgress, (kind, entries) async {
+        final result = await _serviceOf(kind).removeMany(entries);
+        result.saved.forEach(onRemoved);
+        return result.failed;
+      }),
+    );
+  }
+
+  /// Runs [write] on the picked titles of each catalogue (it answers the ones that failed); a
+  /// failed request fails its titles only, a dead session the titles not written yet.
+  Future<SimklBulkOutcome> _runByKind(
+    List<ListEntryView> picked,
+    void Function(int done) onProgress,
+    Future<List<ListEntryView>> Function(SimklKind kind, List<ListEntryView> entries) write,
+  ) async {
+    final failed = <ListEntryView>[];
+    var handled = 0;
+    var expired = false;
+    for (final MapEntry(key: kind, value: entries) in _byKind(picked).entries) {
+      if (expired) {
+        failed.addAll(entries);
+        continue;
+      }
+      try {
+        failed.addAll(await write(kind, entries));
+      } on SimklSessionExpired {
+        expired = true;
+        failed.addAll(entries);
+      } catch (e) {
+        debugPrint('Simkl bulk ${kind.syncKey}: $e');
+        failed.addAll(entries);
+      }
+      handled += entries.length;
+      onProgress(handled);
+    }
+    return SimklBulkOutcome(picked.length - failed.length, failed, sessionExpired: expired);
+  }
 
   @override
   bool isSessionExpired(Object error) => error is SimklSessionExpired;

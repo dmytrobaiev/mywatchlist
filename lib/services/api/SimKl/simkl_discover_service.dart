@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_cdn.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_store.dart';
 import 'package:mywatchlist/user/base_user.dart' show AuthStatus;
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 
@@ -167,6 +170,24 @@ class SimklDiscoverService {
 
   SimklCdn get cdn => _cdn ?? SimklCdn.instance;
 
+  /// How long a saved chart (premieres, coming soon, best) is read again instead of asked: the
+  /// home rows' age.
+  static const Duration chartsSavedFor = Duration(minutes: 30);
+
+  /// [_get] through the app's database ([SimklStore]): the answer saved for [path] and [query]
+  /// when younger than [chartsSavedFor], else asked and saved. After a pull to refresh of the
+  /// feeds ([SimklCdn.invalidate]) the saved answers are not read again this run.
+  Future<dynamic> _getSaved(String path, {required Map<String, String> query}) async {
+    final key = '${SimklStore.prefix}discover:$path?${Uri(queryParameters: query).query}';
+    if (!cdn.refreshed) {
+      final saved = await SimklStore.readJson(key, maxAge: chartsSavedFor);
+      if (saved != null) return saved;
+    }
+    final data = await _get(path, query: query);
+    if (data != null) unawaited(SimklStore.writeJson(key, data, maxAge: chartsSavedFor));
+    return data;
+  }
+
   /// Trending titles of [kind] in [window] (CDN), the API's trending list when the CDN fails.
   Future<List<SimklMedia>> trending({
     SimklTrendingWindow window = SimklTrendingWindow.today,
@@ -217,7 +238,7 @@ class SimklDiscoverService {
       _premieres('soon', format, kind, limit);
 
   Future<List<SimklMedia>> _premieres(String which, SimklFormat format, SimklKind kind, int limit) async {
-    final data = await _get('/${kind.api}/premieres/$which', query: {
+    final data = await _getSaved('/${kind.api}/premieres/$which', query: {
       'type': kind == SimklKind.anime ? format.api : 'all',
       'limit': '${limit.clamp(1, pageSize)}',
     });
@@ -231,7 +252,7 @@ class SimklDiscoverService {
     SimklFormat format = SimklFormat.all,
     SimklKind kind = SimklKind.anime,
   }) async {
-    final data = await _get('/${kind.api}/best/${filter.name}', query: {
+    final data = await _getSaved('/${kind.api}/best/${filter.name}', query: {
       'type': kind == SimklKind.anime ? format.api : 'all',
     });
     return SimklMedia.listFrom(data, kind);

@@ -5,6 +5,7 @@ import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/services/api/SimKl/simkl_store.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_feeds.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_models.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_title.dart';
@@ -39,12 +40,29 @@ typedef SimklTmdbParse = Future<R> Function<R>(R Function() job);
 ///
 /// A title bundle (hundreds of kB of credits, images, providers...) is decoded and parsed on
 /// a background isolate, and only the parsed [SimklTmdbTitle] is kept, never its raw JSON.
+///
+/// Every answer but the people search is also saved as the metadata API sent it in the app's
+/// database ([SimklStore], keyed by route and language): for [savedFor] (TMDB's lists
+/// [listsSavedFor]), so a page opened again after a restart asks nothing. [SimklTmdbClient.title]
+/// and [art] with `force`, and [forgetLists], do not read the saved copies again.
 class SimklTmdbClient {
-  SimklTmdbClient({SimklTmdbFetch? fetch, String Function()? language, String? host, SimklTmdbParse? parse})
-      : _fetch = fetch ?? _defaultFetch,
+  SimklTmdbClient({
+    SimklTmdbFetch? fetch,
+    String Function()? language,
+    String? host,
+    SimklTmdbParse? parse,
+    DateTime Function()? now,
+  })  : _fetch = fetch ?? _defaultFetch,
         _language = language ?? (() => MetaApi.language),
         _host = host ?? MetaApi.host,
-        _parse = parse ?? background;
+        _parse = parse ?? background,
+        _now = now ?? DateTime.now;
+
+  /// How long a saved title, person, season or art is read again instead of asked.
+  static const Duration savedFor = Duration(hours: 24);
+
+  /// How long a saved page of a TMDB list is read again (they move during the day).
+  static const Duration listsSavedFor = Duration(minutes: 30);
 
   /// Titles and people kept (the detail service keeps as many titles).
   static const maxTitles = 24;
@@ -65,6 +83,11 @@ class SimklTmdbClient {
   final String Function() _language;
   final String _host;
   final SimklTmdbParse _parse;
+  final DateTime Function() _now;
+
+  /// Paths asked again with `force` this run: their saved copies are older than that.
+  final Set<String> _refreshed = {};
+  bool _listsRefreshed = false;
 
   // Insertion-ordered: a read moves the entry last ([_touch]), [_trim] drops the first ones.
   final LinkedHashMap<String, Object> _done = LinkedHashMap();
@@ -154,6 +177,7 @@ class SimklTmdbClient {
     if (force) {
       _titles.remove(key);
       _done.removeWhere((k, _) => k.startsWith('${target.path}?'));
+      _refreshed.add(target.path);
     }
     final known = _touch(_titles, key)?.title;
     if (known != null) return Future.value(known);
@@ -172,12 +196,21 @@ class SimklTmdbClient {
     final raw = _done['${target.path}?${Uri(queryParameters: {'lang': lang}).query}'];
     _TitleEntry? entry;
     try {
+      final diskKey = _diskKey(target.path, {'lang': lang});
+      final saved = raw != null || _refreshed.contains(target.path)
+          ? null
+          : await SimklStore.readText(diskKey, maxAge: savedFor, now: _now());
       if (raw != null) {
         entry = await _parse(_mapJob(raw, target.isTv));
+      } else if (saved != null) {
+        entry = await _parse(_textJob(saved, target.isTv));
       } else {
         final bytes = await _bytes(Uri.https(_host, target.path, {'lang': lang}));
         if (bytes == null) return null;
-        entry = await _parse(_bundleJob(bytes, target.isTv));
+        final (parsed, text) = await _parse(_bundleJob(bytes, target.isTv));
+        entry = parsed;
+        // The bundle as the API sent it, read again after a restart.
+        if (entry != null) unawaited(SimklStore.write(diskKey, text, maxAge: savedFor, now: _now()));
       }
     } catch (e) {
       if (kDebugMode) debugPrint('SimklTmdbClient: ${target.path}: $e');
@@ -198,6 +231,7 @@ class SimklTmdbClient {
     if (force) {
       _art.remove(simklId);
       _done.removeWhere((k, _) => k.startsWith('/art/simkl/$simklId?'));
+      _refreshed.add('/art/simkl/$simklId');
     }
     final known = _art[simklId];
     if (known != null) return known;
@@ -213,7 +247,10 @@ class SimklTmdbClient {
 
   /// Forgets the pages of the TMDB lists and of the people search (pull to refresh), keeping
   /// the titles and people already loaded.
-  void forgetLists() => _done.removeWhere((key, _) => key.startsWith('/tmdb/list/') || key.startsWith('/tmdb/search/'));
+  void forgetLists() {
+    _done.removeWhere((key, _) => key.startsWith('/tmdb/list/') || key.startsWith('/tmdb/search/'));
+    _listsRefreshed = true;
+  }
 
   /// Forgets every answer (sign-out, memory pressure, tests).
   void clear() {
@@ -236,7 +273,7 @@ class SimklTmdbClient {
     if (done != null) return Future<Object?>.value(done);
     final running = _running[key];
     if (running != null) return running;
-    final future = _load(Uri.https(_host, path, params)).then((value) {
+    final future = _loadSaved(path, params).then((value) {
       if (value != null) {
         _done[key] = value;
         _trim(_done, maxAnswers);
@@ -249,11 +286,41 @@ class SimklTmdbClient {
     return future;
   }
 
-  Future<Object?> _load(Uri uri) async {
-    final bytes = await _bytes(uri);
+  /// Key of the saved answer of [path] with [params] (the language among them).
+  static String _diskKey(String path, Map<String, String> params) =>
+      '${SimklStore.prefix}tmdb:$path?${Uri(queryParameters: params).query}';
+
+  /// The saved answer of [path] when young enough, else the network's, saved. The people search
+  /// is never saved.
+  Future<Object?> _loadSaved(String path, Map<String, String> params) async {
+    final list = path.startsWith('/tmdb/list/');
+    final saves = !path.startsWith('/tmdb/search/');
+    final maxAge = list ? listsSavedFor : savedFor;
+    final key = _diskKey(path, params);
+    final refreshed = list ? _listsRefreshed : _refreshed.contains(path);
+    if (saves && !refreshed) {
+      final saved = await SimklStore.readText(key, maxAge: maxAge, now: _now());
+      if (saved != null) {
+        final value = await _decodeText(saved, Uri(path: path));
+        if (value != null) return value;
+      }
+    }
+    final bytes = await _bytes(Uri.https(_host, path, params));
     if (bytes == null) return null;
+    final String text;
     try {
-      final text = utf8.decode(bytes);
+      text = utf8.decode(bytes);
+    } catch (e) {
+      if (kDebugMode) debugPrint('SimklTmdbClient: $path: $e');
+      return null;
+    }
+    final value = await _decodeText(text, Uri(path: path));
+    if (value != null && saves) unawaited(SimklStore.write(key, text, maxAge: maxAge, now: _now()));
+    return value;
+  }
+
+  Future<Object?> _decodeText(String text, Uri uri) async {
+    try {
       // A person with a long filmography is a few hundred kB: decode it off the UI isolate.
       return text.length > 128 * 1024 ? await compute(_decode, text) : _decode(text);
     } catch (e) {
@@ -296,7 +363,14 @@ typedef _TitleEntry = ({SimklTmdbTitle title, Map<String, Object?>? seasons});
 // The jobs are built here, at the top level, so that the closure sent to the isolate holds
 // nothing but its arguments.
 
-_TitleEntry? Function() _bundleJob(Uint8List bytes, bool isTv) => () => _entry(jsonDecode(utf8.decode(bytes)), isTv);
+/// Decodes and parses the bundle, and gives its text back to be saved.
+(_TitleEntry?, String) Function() _bundleJob(Uint8List bytes, bool isTv) => () {
+      final text = utf8.decode(bytes);
+      return (_entry(jsonDecode(text), isTv), text);
+    };
+
+/// Parses a saved bundle.
+_TitleEntry? Function() _textJob(String text, bool isTv) => () => _entry(jsonDecode(text), isTv);
 
 _TitleEntry? Function() _mapJob(Object raw, bool isTv) => () => _entry(raw, isTv);
 
