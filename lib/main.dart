@@ -37,6 +37,7 @@ import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
 import 'package:mywatchlist/services/auth/anilist_auth_v2.dart';
 import 'package:mywatchlist/services/auth/simkl_auth_v2.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/widgets/common/app_image.dart' show AppImage;
 import 'package:mywatchlist/services/home_widgets/home_widgets.dart';
 import 'package:mywatchlist/services/notifications/mal_hub_poller.dart';
 import 'package:mywatchlist/services/notifications/notification_backend.dart' show PluginNotificationBackend;
@@ -167,6 +168,13 @@ void main() async {
   // Initialize UserManager (POO architecture with BaseUser inheritance)
   userManager = UserManager.instance;
   await userManager.initializeAllUsers();
+  // Each tracker's app shows its own "no picture" kaomoji (it holds that tracker's sign).
+  AppImage.noPictureResolver = () => switch (UserManager.instance.currentTracker) {
+        AccountType.anilist => 'assets/images/no-picture-kaomoji-anilist.png',
+        AccountType.kitsu => 'assets/images/no-picture-kaomoji-kitsu.png',
+        AccountType.simkl => 'assets/images/no-picture-kaomoji-simkl.png',
+        AccountType.myanimelist || AccountType.none => AppImage.noPictureAsset,
+      };
   writeQueueRepository?.startAutoResume(userManager: userManager);
 
   // What the app last read of the MAL website (notifications, friends, messages, chats), so

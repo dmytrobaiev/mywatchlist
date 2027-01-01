@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart' show SettingsSliverHeader;
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_settings_service.dart';
 import 'package:mywatchlist/user/base_user.dart';
@@ -11,13 +12,36 @@ import 'package:mywatchlist/widgets/Anilist/settings/notification_types_sheet.da
 import 'package:mywatchlist/widgets/Anilist/settings/settings_labels.dart';
 import 'package:mywatchlist/widgets/Anilist/settings/settings_tiles.dart';
 
+/// One page of the AniList account settings, as the AniList settings hub opens them.
+enum AnilistSettingsPart {
+  /// Titles, adult content, activity and profile.
+  account,
+
+  /// Score format, row order, anime and manga lists.
+  lists,
+
+  /// Airing notifications and notification types.
+  notifications,
+}
+
 /// The signed-in AniList account's settings: titles, lists, adult content, notifications,
-/// activity and profile. Every change is one `UpdateUser` and the page shows what AniList
-/// answers.
+/// activity and profile ([part] null), or one [part] of them. Every change is one
+/// `UpdateUser` and the page shows what AniList answers.
 class AnilistSettingsPage extends StatefulWidget {
   /// Replaced in tests; defaults to [AnilistSettingsService.instance].
   final AnilistSettingsService? service;
-  const AnilistSettingsPage({super.key, this.service});
+
+  /// The part shown; null shows every setting.
+  final AnilistSettingsPart? part;
+  const AnilistSettingsPage({super.key, this.service, this.part});
+
+  /// The title of the page of [part].
+  static String titleOf(AnilistSettingsPart? part) => switch (part) {
+        null => S.current.Als_Title,
+        AnilistSettingsPart.account => S.current.Alsh_Account_Settings,
+        AnilistSettingsPart.lists => S.current.Alsh_List_Settings,
+        AnilistSettingsPart.notifications => S.current.Alsh_Notif_Settings,
+      };
 
   @override
   State<AnilistSettingsPage> createState() => _AnilistSettingsPageState();
@@ -31,8 +55,7 @@ class _AnilistSettingsPageState extends State<AnilistSettingsPage> {
   bool _loading = true;
   bool _busy = false;
 
-  bool get _signedIn =>
-      widget.service != null || UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
+  bool get _signedIn => widget.service != null || UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
 
   @override
   void initState() {
@@ -71,8 +94,7 @@ class _AnilistSettingsPageState extends State<AnilistSettingsPage> {
       if (e is AnilistSessionExpired) {
         setState(() => _error = e);
       } else {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(S.current.Als_Save_Failed)));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(S.current.Als_Save_Failed)));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -104,7 +126,7 @@ class _AnilistSettingsPageState extends State<AnilistSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final appBar = AppBar(title: Text(S.current.Als_Title));
+    final appBar = AppBar(title: Text(AnilistSettingsPage.titleOf(widget.part)));
     if (!_signedIn || _error is AnilistSessionExpired) {
       return Scaffold(
         appBar: appBar,
@@ -135,164 +157,175 @@ class _AnilistSettingsPageState extends State<AnilistSettingsPage> {
       );
     }
     final cs = Theme.of(context).colorScheme;
+    final part = widget.part;
+    bool shows(AnilistSettingsPart p) => part == null || part == p;
     return Scaffold(
-      appBar: appBar,
-      body: Column(
+      body: Stack(
         children: [
-          SizedBox(height: 4, child: _busy ? const LinearProgressIndicator() : null),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: 32),
-              children: [
-                SettingsGroup(title: S.current.Als_Group_Titles, children: [
-                  ChoiceRow<AnilistTitleLanguage>(
-                    title: S.current.Als_Title_Language,
-                    value: s.titleLanguage,
-                    options: AnilistTitleLanguage.values,
-                    label: AnilistSettingsLabels.titleLanguage,
-                    onChanged: (v) => _run(() => _service.update(titleLanguage: v)),
-                  ),
-                  ChoiceRow<AnilistStaffNameLanguage>(
-                    title: S.current.Als_Staff_Language,
-                    value: s.staffNameLanguage,
-                    options: AnilistStaffNameLanguage.values,
-                    label: AnilistSettingsLabels.staffLanguage,
-                    onChanged: (v) => _run(() => _service.update(staffNameLanguage: v)),
-                  ),
-                ]),
-                SettingsGroup(title: S.current.Als_Group_Lists, children: [
-                  ChoiceRow<AnilistScoreFormat>(
-                    title: S.current.Als_Score_Format,
-                    value: s.scoreFormat,
-                    options: AnilistScoreFormat.values,
-                    label: AnilistSettingsLabels.scoreFormat,
-                    onChanged: (v) => _run(() => _service.update(scoreFormat: v)),
-                  ),
-                  ChoiceRow<String>(
-                    title: S.current.Als_Row_Order,
-                    value: s.rowOrder,
-                    options: AnilistSettingsLabels.rowOrders,
-                    label: AnilistSettingsLabels.rowOrder,
-                    onChanged: (v) => _run(() => _service.update(rowOrder: v)),
-                  ),
-                ]),
-                ListOptionsSection(
-                  title: S.current.Als_Anime_Lists,
-                  options: s.anime,
-                  onPatch: (p) => _run(() => _service.update(animeListOptions: p)),
-                  onAddList: (n) => _run(() =>
-                      _service.addCustomList(n, anime: true, current: s.anime.customLists)),
-                  onDeleteList: (n) =>
-                      _run(() => _service.deleteCustomList(n, anime: true)),
-                ),
-                ListOptionsSection(
-                  title: S.current.Als_Manga_Lists,
-                  options: s.manga,
-                  onPatch: (p) => _run(() => _service.update(mangaListOptions: p)),
-                  onAddList: (n) => _run(() =>
-                      _service.addCustomList(n, anime: false, current: s.manga.customLists)),
-                  onDeleteList: (n) =>
-                      _run(() => _service.deleteCustomList(n, anime: false)),
-                ),
-                SettingsGroup(title: S.current.Als_Group_Adult, children: [
-                  SwitchRow(
-                    title: S.current.Als_Adult_Display,
-                    value: s.displayAdultContent,
-                    onChanged: (v) => _run(() => _service.update(displayAdultContent: v)),
-                  ),
-                  SwitchRow(
-                    title: S.current.Als_Adult_Search,
-                    value: s.includeAdultContentInSearch,
-                    onChanged: (v) =>
-                        _run(() => _service.update(includeAdultContentInSearch: v)),
-                  ),
-                  SwitchRow(
-                    title: S.current.Als_Adult_Quick,
-                    value: s.includeAdultContentInQuickSearch,
-                    onChanged: (v) =>
-                        _run(() => _service.update(includeAdultContentInQuickSearch: v)),
-                  ),
-                  SwitchRow(
-                    title: S.current.Als_Adult_Activities,
-                    value: s.displayAdultActivities,
-                    onChanged: (v) => _run(() => _service.update(displayAdultActivities: v)),
-                  ),
-                ]),
-                SettingsGroup(title: S.current.Als_Group_Notifications, children: [
-                  SwitchRow(
-                    title: S.current.Als_Airing,
-                    value: s.airingNotifications,
-                    onChanged: (v) => _run(() => _service.update(airingNotifications: v)),
-                  ),
-                  ListTile(
-                    title: Text(S.current.Als_Notif_Types),
-                    trailing: Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
-                    onTap: () => showNotificationTypesSheet(
-                      context,
-                      enabled: s.notificationOptions,
-                      onChanged: (type, v) =>
-                          _run(() => _service.update(notificationOptions: {type: v})),
+          CustomScrollView(
+            slivers: [
+              SettingsSliverHeader(title: AnilistSettingsPage.titleOf(part)),
+              SliverList.list(
+                children: [
+                  if (shows(AnilistSettingsPart.account))
+                    SettingsGroup(title: S.current.Als_Group_Titles, children: [
+                      ChoiceRow<AnilistTitleLanguage>(
+                        title: S.current.Als_Title_Language,
+                        value: s.titleLanguage,
+                        options: AnilistTitleLanguage.values,
+                        label: AnilistSettingsLabels.titleLanguage,
+                        onChanged: (v) => _run(() => _service.update(titleLanguage: v)),
+                      ),
+                      ChoiceRow<AnilistStaffNameLanguage>(
+                        title: S.current.Als_Staff_Language,
+                        value: s.staffNameLanguage,
+                        options: AnilistStaffNameLanguage.values,
+                        label: AnilistSettingsLabels.staffLanguage,
+                        onChanged: (v) => _run(() => _service.update(staffNameLanguage: v)),
+                      ),
+                    ]),
+                  if (shows(AnilistSettingsPart.lists)) ...[
+                    SettingsGroup(title: S.current.Als_Group_Lists, children: [
+                      ChoiceRow<AnilistScoreFormat>(
+                        title: S.current.Als_Score_Format,
+                        value: s.scoreFormat,
+                        options: AnilistScoreFormat.values,
+                        label: AnilistSettingsLabels.scoreFormat,
+                        onChanged: (v) => _run(() => _service.update(scoreFormat: v)),
+                      ),
+                      ChoiceRow<String>(
+                        title: S.current.Als_Row_Order,
+                        value: s.rowOrder,
+                        options: AnilistSettingsLabels.rowOrders,
+                        label: AnilistSettingsLabels.rowOrder,
+                        onChanged: (v) => _run(() => _service.update(rowOrder: v)),
+                      ),
+                    ]),
+                    ListOptionsSection(
+                      title: S.current.Als_Anime_Lists,
+                      options: s.anime,
+                      onPatch: (p) => _run(() => _service.update(animeListOptions: p)),
+                      onAddList: (n) =>
+                          _run(() => _service.addCustomList(n, anime: true, current: s.anime.customLists)),
+                      onDeleteList: (n) => _run(() => _service.deleteCustomList(n, anime: true)),
                     ),
-                  ),
-                ]),
-                SettingsGroup(title: S.current.Als_Group_Activity, children: [
-                  ChoiceRow<String>(
-                    title: S.current.Als_Timezone,
-                    value: s.timezone,
-                    options: ['', ...AnilistSettingsLabels.timezones],
-                    label: AnilistSettingsLabels.timezone,
-                    onChanged: (v) => _run(() => _service.update(timezone: v)),
-                  ),
-                  ChoiceRow<int>(
-                    title: S.current.Als_Merge_Time,
-                    value: s.activityMergeTime,
-                    options: AnilistSettingsLabels.mergeTimes,
-                    label: AnilistSettingsLabels.mergeTime,
-                    onChanged: (v) => _run(() => _service.update(activityMergeTime: v)),
-                  ),
-                  SwitchRow(
-                    title: S.current.Als_Restrict_Messages,
-                    value: s.restrictMessagesToFollowing,
-                    onChanged: (v) =>
-                        _run(() => _service.update(restrictMessagesToFollowing: v)),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: Text(S.current.Als_Disable_Activity,
-                        style: Theme.of(context).textTheme.bodyMedium),
-                  ),
-                  for (final status in anilistActivityStatuses)
-                    SwitchRow(
-                      title: AnilistSettingsLabels.activityStatus(status),
-                      value: s.disabledListActivity[status] ?? false,
-                      onChanged: (v) =>
-                          _run(() => _service.update(disabledListActivity: {status: v})),
+                    ListOptionsSection(
+                      title: S.current.Als_Manga_Lists,
+                      options: s.manga,
+                      onPatch: (p) => _run(() => _service.update(mangaListOptions: p)),
+                      onAddList: (n) =>
+                          _run(() => _service.addCustomList(n, anime: false, current: s.manga.customLists)),
+                      onDeleteList: (n) => _run(() => _service.deleteCustomList(n, anime: false)),
                     ),
-                ]),
-                SettingsGroup(title: S.current.Als_Group_Profile, children: [
-                  ListTile(
-                    title: Text(S.current.Als_About_Edit),
-                    subtitle: Text(
-                      s.about.trim().isEmpty ? S.current.Als_About_Empty : s.about,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: Icon(Icons.edit_rounded, color: cs.onSurfaceVariant),
-                    onTap: () => _editAbout(s),
-                  ),
-                  ChoiceRow<String>(
-                    title: S.current.Als_Profile_Color,
-                    value: s.profileColor,
-                    options: AnilistSettingsLabels.profileColors.contains(s.profileColor)
-                        ? AnilistSettingsLabels.profileColors
-                        : [s.profileColor, ...AnilistSettingsLabels.profileColors],
-                    label: AnilistSettingsLabels.profileColor,
-                    onChanged: (v) => _run(() => _service.update(profileColor: v)),
-                  ),
-                ]),
-              ],
-            ),
+                  ],
+                  if (shows(AnilistSettingsPart.account))
+                    SettingsGroup(title: S.current.Als_Group_Adult, children: [
+                      SwitchRow(
+                        title: S.current.Als_Adult_Display,
+                        value: s.displayAdultContent,
+                        onChanged: (v) => _run(() => _service.update(displayAdultContent: v)),
+                      ),
+                      SwitchRow(
+                        title: S.current.Als_Adult_Search,
+                        value: s.includeAdultContentInSearch,
+                        onChanged: (v) => _run(() => _service.update(includeAdultContentInSearch: v)),
+                      ),
+                      SwitchRow(
+                        title: S.current.Als_Adult_Quick,
+                        value: s.includeAdultContentInQuickSearch,
+                        onChanged: (v) => _run(() => _service.update(includeAdultContentInQuickSearch: v)),
+                      ),
+                      SwitchRow(
+                        title: S.current.Als_Adult_Activities,
+                        value: s.displayAdultActivities,
+                        onChanged: (v) => _run(() => _service.update(displayAdultActivities: v)),
+                      ),
+                    ]),
+                  if (shows(AnilistSettingsPart.notifications))
+                    SettingsGroup(title: S.current.Als_Group_Notifications, children: [
+                      SwitchRow(
+                        title: S.current.Als_Airing,
+                        value: s.airingNotifications,
+                        onChanged: (v) => _run(() => _service.update(airingNotifications: v)),
+                      ),
+                      ListTile(
+                        title: Text(S.current.Als_Notif_Types),
+                        trailing: Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
+                        onTap: () => showNotificationTypesSheet(
+                          context,
+                          enabled: s.notificationOptions,
+                          onChanged: (type, v) => _run(() => _service.update(notificationOptions: {type: v})),
+                        ),
+                      ),
+                    ]),
+                  if (shows(AnilistSettingsPart.account))
+                    SettingsGroup(title: S.current.Als_Group_Activity, children: [
+                      ChoiceRow<String>(
+                        title: S.current.Als_Timezone,
+                        value: s.timezone,
+                        options: ['', ...AnilistSettingsLabels.timezones],
+                        label: AnilistSettingsLabels.timezone,
+                        onChanged: (v) => _run(() => _service.update(timezone: v)),
+                      ),
+                      ChoiceRow<int>(
+                        title: S.current.Als_Merge_Time,
+                        value: s.activityMergeTime,
+                        options: AnilistSettingsLabels.mergeTimes,
+                        label: AnilistSettingsLabels.mergeTime,
+                        onChanged: (v) => _run(() => _service.update(activityMergeTime: v)),
+                      ),
+                      SwitchRow(
+                        title: S.current.Als_Restrict_Messages,
+                        value: s.restrictMessagesToFollowing,
+                        onChanged: (v) => _run(() => _service.update(restrictMessagesToFollowing: v)),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: Text(S.current.Als_Disable_Activity,
+                            style: Theme.of(context).textTheme.bodyMedium),
+                      ),
+                      for (final status in anilistActivityStatuses)
+                        SwitchRow(
+                          title: AnilistSettingsLabels.activityStatus(status),
+                          value: s.disabledListActivity[status] ?? false,
+                          onChanged: (v) => _run(() => _service.update(disabledListActivity: {status: v})),
+                        ),
+                    ]),
+                  if (shows(AnilistSettingsPart.account))
+                    SettingsGroup(title: S.current.Als_Group_Profile, children: [
+                      ListTile(
+                        title: Text(S.current.Als_About_Edit),
+                        subtitle: Text(
+                          s.about.trim().isEmpty ? S.current.Als_About_Empty : s.about,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: Icon(Icons.edit_rounded, color: cs.onSurfaceVariant),
+                        onTap: () => _editAbout(s),
+                      ),
+                      ChoiceRow<String>(
+                        title: S.current.Als_Profile_Color,
+                        value: s.profileColor,
+                        options: AnilistSettingsLabels.profileColors.contains(s.profileColor)
+                            ? AnilistSettingsLabels.profileColors
+                            : [s.profileColor, ...AnilistSettingsLabels.profileColors],
+                        label: AnilistSettingsLabels.profileColor,
+                        onChanged: (v) => _run(() => _service.update(profileColor: v)),
+                      ),
+                    ]),
+                ],
+              ),
+              SliverToBoxAdapter(child: SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom)),
+            ],
           ),
+          // A write is running: a thin bar under the status bar.
+          if (_busy)
+            PositionedDirectional(
+              top: MediaQuery.paddingOf(context).top,
+              start: 0,
+              end: 0,
+              child: const LinearProgressIndicator(minHeight: 3),
+            ),
         ],
       ),
     );

@@ -34,8 +34,12 @@ abstract final class SessionScopedCaches {
   }
 
   /// Clears all caches registered for [tracker] plus any shared caches.
-  static void clearFor(AccountType tracker) {
-    QueryCache.instance.invalidateTracker(tracker);
+  ///
+  /// [keepDisk] keeps the tracker's rows saved on the device: true when the user only switches
+  /// the active tracker (the same account comes back later, and its saved answers are what
+  /// make that start cheap); false for a sign-out or an account removal.
+  static void clearFor(AccountType tracker, {bool keepDisk = false}) {
+    if (!keepDisk) QueryCache.instance.invalidateTracker(tracker);
     final callbacks = <void Function()>[
       if (tracker != AccountType.none) ...?_byTracker[tracker],
       ..._shared,

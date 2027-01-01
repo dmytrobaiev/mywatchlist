@@ -4,7 +4,7 @@ import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_activity_tile.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_composer.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumMessage, ForumSkeleton;
+import 'package:mywatchlist/widgets/Anilist/social/anilist_forum_common.dart';
 
 /// The AniList activity feed: Following (signed in) or Global, narrowed to a kind, page by
 /// page, with pull to refresh and a button to post a status.
@@ -197,11 +197,11 @@ class _AnilistActivityFeedState extends State<AnilistActivityFeed> {
     final Widget body;
     if (_items.isEmpty) {
       if (_loading) {
-        body = const ForumSkeleton(count: 6, round: true, rowHeight: 88);
+        body = const AnilistSkeleton(count: 6, round: true, rowHeight: 88);
       } else if (_error != null) {
         body = RefreshIndicator(
           onRefresh: _refresh,
-          child: ForumMessage(
+          child: AnilistMessage(
             icon: Icons.cloud_off_outlined,
             title: anilistErrorText(_error!),
             onRetry: _load,
@@ -210,7 +210,7 @@ class _AnilistActivityFeedState extends State<AnilistActivityFeed> {
       } else {
         body = RefreshIndicator(
           onRefresh: _refresh,
-          child: ForumMessage(icon: Icons.dynamic_feed_outlined, title: s.Als_Activity_Empty),
+          child: AnilistMessage(icon: Icons.dynamic_feed_outlined, title: s.Als_Activity_Empty),
         );
       }
     } else {
@@ -224,7 +224,7 @@ class _AnilistActivityFeedState extends State<AnilistActivityFeed> {
           child: ListView.separated(
             padding: const EdgeInsets.only(bottom: 88),
             itemCount: _items.length + 1,
-            separatorBuilder: (_, __) => const Divider(height: 1, indent: 16, endIndent: 16),
+            separatorBuilder: (_, __) => Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5)),
             itemBuilder: (context, i) {
               if (i == _items.length) {
                 return AnilistPageFooter(loading: _loading, failed: _error != null, onRetry: _load);

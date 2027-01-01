@@ -1,210 +1,183 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mywatchlist/apps/anilist/anilist_top_bar.dart' show AnilistBarActions;
 import 'package:mywatchlist/constants/constants.dart' show AccountType, getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_feeds_service.dart';
-import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
+import 'package:mywatchlist/user/Anilist/anilist_home_preferences.dart';
+import 'package:mywatchlist/user/Anilist/anilist_home_preferences_cubit.dart';
 import 'package:mywatchlist/user/user_manager.dart';
-import 'package:mywatchlist/widgets/Anilist/anilist_chips.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_home_sections.dart';
-import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_bell.dart';
-import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
+import 'package:mywatchlist/widgets/Anilist/home/anilist_home_async.dart' show anilistHomeCachePrefix;
 import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 
-/// The AniList home tab: the app bar (with the AniList bell and its unread badge) and the
-/// shortcut chips, then the sections the user picked in the home settings (shared with
-/// MyAnimeList's home): seasonal, ranking rows, "Suggested" as the recommendations of the
-/// user's list, the user's own list and the AniList forum; then what the people the user
-/// follows did and today's birthdays. Every AniList row of the page comes in one request
-/// ([AnilistFeedsService.home]); News and features are MyAnimeList's and are skipped.
+/// The AniList home, laid out like MyAnimeList's home: every section of AniList's own home
+/// settings ([AnilistHomePreferencesCubit], see `openAnilistHomeSettings`) in their order. The
+/// user's sections (the week, up next, recently updated, following, recommended for you) show
+/// only signed in. Sections load as they come near the screen, the ones built together in one
+/// AniList request ([AnilistFeedsService.homePart]); each header opens the whole list. Every
+/// answer is kept in the app's shared home cache ([HomeSectionCache], per account, title
+/// language and adult setting): coming back to the home asks nothing until a section is older
+/// than its own age limit. Pull to refresh reloads every section.
 class AnilistHomePage extends StatefulWidget {
-  const AnilistHomePage({super.key, this.service, this.embedded = false});
+  const AnilistHomePage({
+    super.key,
+    this.embedded = false,
+    this.service,
+    this.lists,
+    this.preferences,
+    this.signedIn,
+    this.clock,
+  });
 
-  /// Inside the AniList app's home tab, which has its own app bar: the shortcut chips stay.
+  /// Inside the AniList app's home tab, which has its own app bar.
   final bool embedded;
 
-  /// Replaced in tests.
+  /// Test hooks.
   final AnilistFeedsService? service;
+  final AnilistListService? lists;
+  final AnilistHomePreferencesCubit? preferences;
+  final bool Function()? signedIn;
+  final DateTime Function()? clock;
 
   @override
   State<AnilistHomePage> createState() => _AnilistHomePageState();
 }
 
 class _AnilistHomePageState extends State<AnilistHomePage> {
-  /// Bumped by a pull to refresh: every section reloads from the network when it changes.
+  /// Bumped by a pull to refresh: every section reloads when it changes.
   int _refresh = 0;
 
   AnilistFeedsService get _service => widget.service ?? AnilistFeedsService.instance;
+  AnilistListService get _lists => widget.lists ?? AnilistListService.instance;
+  AnilistHomePreferencesCubit get _preferences => widget.preferences ?? AnilistHomePreferencesCubit.instance;
 
-  String? _planKey;
-  Future<AnilistFeed>? _feed;
-
-  /// The request of [plan], started once per plan (a settings change or a sign in makes a
-  /// new one).
-  Future<AnilistFeed> _feedOf(AnilistHomePlan plan, {bool force = false}) {
-    if (!force && _planKey == plan.key && _feed != null) return _feed!;
-    _planKey = plan.key;
-    return _feed = plan.load(_service, force: force);
-  }
-
-  void _retry(AnilistHomePlan plan) => setState(() => _feedOf(plan, force: true));
+  bool get _signedIn => widget.signedIn?.call() ?? UserManager.instance.isAuthenticated(AccountType.anilist);
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<HomePreferencesBloc>().add(LoadHomePreferencesEvent());
-    });
+    _preferences.ensureLoaded();
   }
 
   Future<void> _onRefresh() async {
-    HomeSectionCache.clear();
     _service.clear();
-    _planKey = null;
-    context.read<HomePreferencesBloc>().add(LoadHomePreferencesEvent());
+    HomeSectionCache.clearPrefix(anilistHomeCachePrefix);
     setState(() => _refresh++);
-    await Future<void>.delayed(const Duration(milliseconds: 800));
+    // The spinner stays until the user's list is read again (the sections ask for it too: the
+    // requests are shared), at least 600 ms and at most 10 s.
+    final lists = <Future<Object?>>[
+      if (_signedIn)
+        for (final category in const ['anime', 'manga'])
+          if (_lists.keptEntries(category) != null)
+            anilistHomeList(_lists, category, force: true).then<Object?>((v) => v, onError: (Object _) => null),
+    ];
+    await Future.wait<Object?>([
+      Future<void>.delayed(const Duration(milliseconds: 600)),
+      Future.any<Object?>([Future.wait(lists), Future<void>.delayed(const Duration(seconds: 10))]),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
-    // Section titles and chips read S.current: rebuild when the app language changes.
+    // Section titles read S.current: rebuild when the app language changes.
     Localizations.localeOf(context);
     final theme = Theme.of(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: RefreshIndicator(
         onRefresh: _onRefresh,
-        edgeOffset: widget.embedded ? 0 : kToolbarHeight + 60,
-        child: CustomScrollView(
-          slivers: [
-            if (widget.embedded)
-              const SliverToBoxAdapter(
-                child: Padding(padding: EdgeInsets.only(bottom: 10, top: 7), child: AnilistChipsBar()),
-              )
-            else
-            SliverAppBar(
-              automaticallyImplyLeading: false,
-              // Empty list does not suppress the automatic endDrawer button; a placeholder does.
-              actions: const [SizedBox.shrink()],
-              pinned: true,
-              floating: true,
-              titleSpacing: 0,
-              backgroundColor: theme.scaffoldBackgroundColor,
-              surfaceTintColor: Colors.transparent,
-              toolbarHeight: kToolbarHeight,
-              title: AppBarHome(
-                backgroundColor: Colors.transparent,
-                showAvatar: true,
-                showSettings: true,
-                titleWidget: const _HomeTitle(),
-                onSearchTap: () => openAnilistSearch(context),
-              ),
-              bottom: const PreferredSize(
-                preferredSize: Size.fromHeight(52),
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: 10, top: 7),
-                  child: AnilistChipsBar(),
-                ),
+        edgeOffset: widget.embedded ? 0 : kToolbarHeight + MediaQuery.paddingOf(context).top,
+        child: NotificationListener<ScrollNotification>(
+          // While the home moves, the sections it passes ask nothing; where it stops, the
+          // sections go out together.
+          onNotification: (n) {
+            if (n.depth != 0) return false;
+            if (n is ScrollUpdateNotification) {
+              _service.holdParts();
+            } else if (n is ScrollEndNotification) {
+              _service.releaseHold();
+            }
+            return false;
+          },
+          child: BlocBuilder<AnilistHomePreferencesCubit, AnilistHomeState>(
+            bloc: _preferences,
+            builder: (context, state) => ListenableBuilder(
+              listenable: UserManager.instance,
+              builder: (context, _) => CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                // Sections load as they come within a screen of the view: the ones that come
+                // together go out in one request.
+                cacheExtent: MediaQuery.sizeOf(context).height,
+                slivers: [
+                  if (!widget.embedded)
+                    SliverAppBar(
+                      automaticallyImplyLeading: false,
+                      pinned: true,
+                      floating: true,
+                      elevation: 0,
+                      scrolledUnderElevation: 0,
+                      surfaceTintColor: Colors.transparent,
+                      backgroundColor: theme.scaffoldBackgroundColor,
+                      centerTitle: false,
+                      title: const Text('AniList'),
+                      actions: const [AnilistBarActions()],
+                    ),
+                  if (state.loaded) ..._sections(state.preferences) else const _Loading(),
+                ],
               ),
             ),
-            BlocBuilder<HomePreferencesBloc, HomePreferencesState>(
-              buildWhen: (a, b) => a.isLoading != b.isLoading || a.preferences != b.preferences,
-              builder: (context, state) {
-                if (state.isLoading) {
-                  return const SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                final tile = getTileSizeValues(state.preferences.tileSize);
-                return ListenableBuilder(
-                  listenable: UserManager.instance,
-                  builder: (context, _) {
-                    final signedIn = UserManager.instance.isAuthenticated(AccountType.anilist);
-                    final plan = AnilistHomePlan.of(state.preferences.sections, signedIn: signedIn);
-                    final sections = plan.sections;
-                    return FutureBuilder<AnilistFeed>(
-                      future: _feedOf(plan),
-                      builder: (context, feed) {
-                        if (sections.isEmpty) {
-                          return SliverFillRemaining(
-                            hasScrollBody: false,
-                            child: Center(child: Text(S.current.Hw_Empty_Items)),
-                          );
-                        }
-                        return SliverList.builder(
-                          itemCount: sections.length + 1,
-                          itemBuilder: (context, i) {
-                            if (i == sections.length) {
-                              return RepaintBoundary(
-                                child: AnilistHomeExtras(feed: feed, signedIn: signedIn),
-                              );
-                            }
-                            return RepaintBoundary(
-                              child: AnilistHomeSection(
-                                key: ValueKey('${sections[i].type.name}$i'),
-                                section: sections[i],
-                                row: plan.rowOf[i],
-                                feed: feed,
-                                onRetry: () => _retry(plan),
-                                cardWidth: tile.containerHeight * (2 / 3),
-                                cardHeight: tile.containerHeight,
-                                refresh: _refresh,
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    );
-                  },
-                );
-              },
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
-          ],
+          ),
         ),
       ),
     );
   }
+
+  List<Widget> _sections(AnilistHomePreferences preferences) {
+    final tile = getTileSizeValues(preferences.tileSize);
+    final cardHeight = tile.containerHeight;
+    final cardWidth = cardHeight * (2 / 3);
+    final signedIn = _signedIn;
+    final sections = [
+      for (final s in preferences.enabledSections)
+        if (signedIn || !s.type.personal) s,
+    ];
+    if (sections.isEmpty) {
+      return [
+        SliverFillRemaining(hasScrollBody: false, child: Center(child: Text(S.of(context).Hw_Empty_Items))),
+      ];
+    }
+    return [
+      SliverList.builder(
+        itemCount: sections.length,
+        itemBuilder: (context, i) {
+          final section = sections[i];
+          return RepaintBoundary(
+            key: ValueKey('$i:${section.type.name}:${section.category}:${section.filter.name}'),
+            child: AnilistHomeSectionView(
+              section: section,
+              cardWidth: cardWidth,
+              cardHeight: cardHeight,
+              refresh: _refresh,
+              service: _service,
+              lists: _lists,
+              clock: widget.clock ?? DateTime.now,
+            ),
+          );
+        },
+      ),
+      SliverToBoxAdapter(child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom)),
+    ];
+  }
 }
 
-/// The start of the home app bar: the app logo, and the AniList bell (unread badge) at the
-/// end next to the other actions while an AniList account is signed in.
-class _HomeTitle extends StatelessWidget {
-  const _HomeTitle();
+class _Loading extends StatelessWidget {
+  const _Loading();
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 18,
-          backgroundImage: const AssetImage('assets/images/mwl-black-bg.png'),
-          backgroundColor: theme.colorScheme.surfaceContainerHighest,
-        ),
-        const Spacer(),
-        ListenableBuilder(
-          listenable: UserManager.instance,
-          builder: (context, bell) =>
-              UserManager.instance.isAuthenticated(AccountType.anilist) ? bell! : const SizedBox.shrink(),
-          child: IconButtonTheme(
-            // The size of the other app bar buttons.
-            data: IconButtonThemeData(
-              style: IconButton.styleFrom(
-                iconSize: 20,
-                foregroundColor: theme.colorScheme.onSurface,
-                fixedSize: const Size(44, 40),
-                minimumSize: const Size(44, 40),
-                padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-            child: const AnilistNotificationBell(),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => const SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(child: CircularProgressIndicator()),
+      );
 }

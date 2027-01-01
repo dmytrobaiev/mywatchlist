@@ -6,11 +6,15 @@ import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart';
 import 'package:mywatchlist/services/tracker_sync_service.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/widgets/Anilist/list/anilist_bulk_edit.dart';
 import 'package:mywatchlist/widgets/Anilist/list/anilist_entry_editor.dart';
 import 'package:mywatchlist/widgets/Anilist/list/anilist_list_look.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart' show openAnilistTitle;
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
+import 'package:mywatchlist/widgets/common/select/select_option.dart';
+import 'package:mywatchlist/widgets/user/list/bulk/list_bulk.dart'
+    show BulkResult, confirmBulkRemove, runBulkWithProgress;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
@@ -27,13 +31,22 @@ abstract final class AnilistSortKeys {
   static const all = {added, finished, repeat, exactScore, exactPriority};
 }
 
-/// The signed-in user's AniList lists for the list widgets.
+/// Filter facets only AniList has (from the AniList fields of each row).
+abstract final class AnilistFacetKeys {
+  /// The account's custom lists of the category (an entry can be on several).
+  static const customList = 'al_custom_list';
+}
+
+/// The signed-in user's AniList lists for MyAnimeList's list widgets (`UserListView`: status
+/// tabs with counts, search, sort / filter sheet, list and grid cards, quick +1, selection).
 ///
 /// AniList answers a whole category at once, so the list is loaded whole
-/// ([AnilistListService] keeps it for a minute with AniList's own fields of each row), cut
-/// into sections by `AnilistListView` and sorted on the device. Edits go through the AniList
-/// editor (`showAnilistEntryEditor`: all 16 fields of `SaveMediaListEntry`); the quick +1 / -1
-/// sends the progress alone (never the score, never a Rewatching status turned into Watching).
+/// ([AnilistListService] keeps it for a minute with AniList's own fields of each row), cut by
+/// status here and sorted on the device. An entry hidden from the status lists shows in "All"
+/// only; the custom lists are a filter of the sheet. Edits go through the AniList editor
+/// (`showAnilistEntryEditor`: all 16 fields of `SaveMediaListEntry`); the quick +1 / -1 sends
+/// the progress alone (never the score, never a Rewatching status turned into Watching); a
+/// selection is edited in one `UpdateMediaListEntries`.
 class AnilistUserListAdapter extends UserListAdapter {
   AnilistUserListAdapter({
     AnilistListService? service,
@@ -47,7 +60,14 @@ class AnilistUserListAdapter extends UserListAdapter {
         anilistEditor,
     Future<void> Function(BuildContext context, {required String category, required int id})?
         opener,
-  })  : _service = service,
+    this.askBeforeComplete = false,
+    Future<bool?> Function(BuildContext context, ListEntryView entry)? askComplete,
+    Future<AnilistBulkInput?> Function(
+            BuildContext context, int count, bool isAnime, AnilistListOptions options)?
+        bulkSheet,
+  })  : _askComplete = askComplete,
+        _bulkSheet = bulkSheet,
+        _service = service,
         _sync = sync,
         _write = write,
         _clock = clock ?? DateTime.now,
@@ -67,6 +87,17 @@ class AnilistUserListAdapter extends UserListAdapter {
   /// Replaces the AniList editor sheet (tests); null opens `showAnilistEntryEditor`.
   final Future<AnilistEditResult?> Function(BuildContext, ListEntryView, AnilistListEntry?)?
       _anilistEditor;
+
+  /// A +1 that reaches the last episode (chapter) only moves the progress; then the list asks
+  /// whether to complete the entry ([afterStep]), as AniList's own apps do.
+  final bool askBeforeComplete;
+
+  /// Replaces the "Mark as completed?" dialog (tests).
+  final Future<bool?> Function(BuildContext context, ListEntryView entry)? _askComplete;
+
+  /// Replaces the bulk edit sheet (tests).
+  final Future<AnilistBulkInput?> Function(
+      BuildContext context, int count, bool isAnime, AnilistListOptions options)? _bulkSheet;
 
   final AnilistListService? _service;
   final TrackerSyncService? _sync;
@@ -173,6 +204,46 @@ class AnilistUserListAdapter extends UserListAdapter {
     return [for (final k in keyed) k.$1];
   }
 
+  @override
+  List<ListEntryView> sortList(
+    List<ListEntryView> entries,
+    String category,
+    String key,
+    SortDirection direction, {
+    DateTime? now,
+  }) =>
+      AnilistSortKeys.all.contains(key)
+          ? sortByAnilist(entries, category, key, direction)
+          : super.sortList(entries, category, key, direction, now: now);
+
+  /// The account's custom lists of [category], once the list is loaded.
+  List<String> customListsOf(String category) => lists.optionsOf(category)?.customLists ?? const [];
+
+  /// The custom lists, as anilist.co's list menu has them: a filter of the sheet.
+  @override
+  List<ListFilterFacet> extraFacets(String category, List<ListEntryView> loaded) {
+    final names = customListsOf(category);
+    if (names.isEmpty) return const [];
+    return [
+      ListFilterFacet(
+        key: AnilistFacetKeys.customList,
+        label: S.current.Alf_Custom_Lists,
+        icon: Icons.folder_special_outlined,
+        options: [for (final n in names) SelectOption(n, n)],
+        allowExclude: true,
+      ),
+    ];
+  }
+
+  @override
+  Set<String>? facetValues(ListEntryView entry, String key) => key == AnilistFacetKeys.customList
+      ? {...?lists.detailOf(entry.category, entry.id)?.customLists}
+      : null;
+
+  /// Whether [entry] is hidden from the status lists (it is on custom lists only).
+  bool hiddenFromStatusLists(ListEntryView entry) =>
+      lists.detailOf(entry.category, entry.id)?.hiddenFromStatusLists ?? false;
+
   static String? _dateKey(String? date) {
     if (date == null || date.isEmpty) return null;
     final parts = date.split('-');
@@ -190,22 +261,41 @@ class AnilistUserListAdapter extends UserListAdapter {
     required int limit,
     String? apiSort,
   }) async {
-    // A tab loads once when shown and again only on a pull to refresh: asking for the first
-    // page of a status a second time is that refresh, so AniList is asked again then.
-    final first = offset == 0 && !_firstPages.add('$category/${status?.name}');
-    final all = await lists.all(category, force: first);
-    final inStatus = status == null ? all : [for (final e in all) if (e.status == status) e];
+    // Only a pull to refresh ([pulledToRefresh]) reads the whole list again. Any other read
+    // (a tab shown again, the list page opened again, a quiet reload) takes the kept list:
+    // from memory, else the saved copy, brought up to date with one small request when older
+    // than the service's `keepFor`.
+    final force = offset == 0 && _pulled.remove(category);
+    final all = await lists.all(category, force: force);
+    // As on anilist.co, an entry hidden from the status lists is only in "All" (and its
+    // custom lists, the filter).
+    final inStatus = status == null
+        ? all
+        : [for (final e in all) if (e.status == status && !hiddenFromStatusLists(e)) e];
     final end = (offset + limit).clamp(0, inStatus.length);
     final from = offset.clamp(0, inStatus.length);
     return ListPage(inStatus.sublist(from, end), hasMore: end < inStatus.length);
   }
 
-  final Set<String> _firstPages = {};
+  /// The categories pulled to refresh whose first page was not read yet.
+  final Set<String> _pulled = {};
+
+  /// The next first page of [category] reads the whole list from AniList.
+  @override
+  void pulledToRefresh(String category, ListEntryStatus? status) => _pulled.add(category);
+
+  /// A saved list shown at a cold start was brought up to date: the tabs read it again.
+  @override
+  Listenable? get listChanges => lists.revision;
 
   @override
   Future<Map<ListEntryStatus, int>?> statusCounts(String category) async {
     try {
-      return AnilistListService.countStatuses(await lists.all(category));
+      final all = await lists.all(category);
+      return AnilistListService.countStatuses([
+        for (final e in all)
+          if (!hiddenFromStatusLists(e)) e,
+      ]);
     } catch (_) {
       return null;
     }
@@ -335,17 +425,75 @@ class AnilistUserListAdapter extends UserListAdapter {
   /// entry makes it Watching (Reading) and fills an empty start date.
   @override
   Future<ListEntryView> step(ListEntryView entry, int delta, {bool complete = true}) async {
-    final detail = lists.detailOf(entry.category, entry.id);
-    final repeating = entry.repeating || (detail?.isRepeating ?? false);
     var progress = entry.progress + delta;
     if (progress < 0) progress = 0;
     if (entry.total > 0 && progress > entry.total) progress = entry.total;
+    final completes =
+        complete && !askBeforeComplete && entry.total > 0 && progress >= entry.total && delta > 0;
+    return _saveProgress(entry, progress, completes: completes);
+  }
+
+  /// Completes [entry] after the list asked ([afterStep]): every episode (chapter), today's
+  /// finish date when empty and one more rewatch for a Rewatching entry.
+  Future<ListEntryView> completeEntry(ListEntryView entry) =>
+      _saveProgress(entry, entry.total > 0 ? entry.total : entry.progress, completes: true);
+
+  /// Once a +1 reached the last episode with [askBeforeComplete], asks whether to complete
+  /// the entry and completes it on yes.
+  @override
+  Future<ListEntryView?> afterStep(
+    BuildContext context,
+    ListEntryView saved, {
+    required ListEntryView before,
+  }) async {
+    if (!askBeforeComplete ||
+        saved.total <= 0 ||
+        saved.progress < saved.total ||
+        before.progress >= saved.total ||
+        saved.status == ListEntryStatus.completed) {
+      return null;
+    }
+    final ask = _askComplete ?? _defaultAskComplete;
+    final yes = await ask(context, saved);
+    if (yes != true || !context.mounted) return null;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      return await completeEntry(saved);
+    } catch (e) {
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(anilistWriteError(e))));
+      return null;
+    }
+  }
+
+  static Future<bool?> _defaultAskComplete(BuildContext context, ListEntryView entry) =>
+      showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(S.current.Ald_Complete_Title),
+          content: Text(entry.title, maxLines: 3, overflow: TextOverflow.ellipsis),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(S.current.Ald_Complete_Only_Progress),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(S.current.Ald_Complete_Yes),
+            ),
+          ],
+        ),
+      );
+
+  Future<ListEntryView> _saveProgress(ListEntryView entry, int progress, {required bool completes}) async {
+    final detail = lists.detailOf(entry.category, entry.id);
+    final repeating = entry.repeating || (detail?.isRepeating ?? false);
     // A null status is not sent: a Rewatching entry stays Rewatching.
     String? status = repeating ? null : entry.status?.malValue(isAnime: entry.isAnime);
     int? repeat;
     var finish = entry.listFinishDate;
     final today = _today();
-    final completes = complete && entry.total > 0 && progress >= entry.total && delta > 0;
     var start = entry.listStartDate;
     if (completes) {
       // The last episode completes the entry, as the edit sheet does; a rewatch counts.
@@ -417,6 +565,93 @@ class AnilistUserListAdapter extends UserListAdapter {
     final d = _clock();
     String two(int n) => n.toString().padLeft(2, '0');
     return '${d.year}-${two(d.month)}-${two(d.day)}';
+  }
+
+  // Selection ---------------------------------------------------------------
+
+  /// The user's own AniList list: titles can be picked and changed at once.
+  @override
+  bool get selectable => true;
+
+  /// The bulk edit sheet (status, score, priority, private, hidden), then one
+  /// `UpdateMediaListEntries` for every picked entry.
+  @override
+  Future<void> bulkEdit(
+    BuildContext context,
+    List<ListEntryView> picked, {
+    required void Function(ListEntryView old, ListEntryView saved) onSaved,
+  }) async {
+    if (picked.isEmpty) return;
+    final category = picked.first.category;
+    final options = lists.optionsOf(category) ?? const AnilistListOptions();
+    final sheet = _bulkSheet ?? showAnilistBulkSheet;
+    final input = await sheet(context, picked.length, category == 'anime', options);
+    if (input == null || input.isEmpty || !context.mounted) return;
+    final byId = {for (final e in picked) e.id: e};
+    await runBulkWithProgress(
+      context,
+      total: picked.length,
+      progressLabel: S.current.Alfb_Progress,
+      work: (onProgress) async {
+        try {
+          final saved =
+              await applyAnilistBulkEdit(this, category: category, entries: picked, input: input);
+          for (final e in saved) {
+            final old = byId[e.id];
+            if (old != null) onSaved(old, e);
+          }
+          onProgress(picked.length);
+          return BulkResult(saved.length, picked.length - saved.length);
+        } catch (_) {
+          // One request: nothing was saved; it is not sent again.
+          return BulkResult(0, picked.length);
+        }
+      },
+    );
+  }
+
+  /// Deletes every picked entry (AniList deletes one entry per request); a dead session
+  /// stops at once, the rest counting as not removed.
+  @override
+  Future<void> bulkRemove(
+    BuildContext context,
+    List<ListEntryView> picked, {
+    required void Function(ListEntryView removed) onRemoved,
+  }) async {
+    if (picked.isEmpty) return;
+    if (!await confirmBulkRemove(context, picked.length, description: S.current.Alfb_Remove_Desc) ||
+        !context.mounted) {
+      return;
+    }
+    await runBulkWithProgress(
+      context,
+      total: picked.length,
+      progressLabel: S.current.Alfb_Progress,
+      work: (onProgress) async {
+        var done = 0;
+        var failed = 0;
+        for (final e in picked) {
+          final entryId = lists.detailOf(e.category, e.id)?.entryId ?? 0;
+          try {
+            if (entryId <= 0 || !await writer.delete(entryId)) {
+              failed++;
+            } else {
+              lists.put(e, removed: true);
+              onRemoved(e);
+              done++;
+            }
+          } on AnilistSessionExpired {
+            failed = picked.length - done;
+            onProgress(picked.length);
+            break;
+          } catch (_) {
+            failed++;
+          }
+          onProgress(done + failed);
+        }
+        return BulkResult(done, failed);
+      },
+    );
   }
 
   @override

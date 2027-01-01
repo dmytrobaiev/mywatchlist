@@ -211,7 +211,7 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
           action: widget.adapter.isSessionExpired(c.error!)
               ? (S.current.UserList_Sign_In_Again, () => widget.adapter.signInAgain(context))
               : (S.current.UserList_Retry, c.refresh),
-          onRefresh: c.refresh,
+          onRefresh: c.pullToRefresh,
         );
       } else {
         final filtered = !c.settings.filter.isEmpty || c.query.trim().isNotEmpty;
@@ -226,7 +226,7 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
             action: filtered && widget.onClearFilters != null
                 ? (S.current.UserList_Clear_Filters, widget.onClearFilters!)
                 : null,
-            onRefresh: c.refresh,
+            onRefresh: c.pullToRefresh,
           );
         }
       }
@@ -314,7 +314,7 @@ class _UserListTabState extends State<UserListTab> with AutomaticKeepAliveClient
         !(selection?.active ?? false);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return LockedRefreshIndicator(
-      onRefresh: c.refresh,
+      onRefresh: c.pullToRefresh,
       edgeOffset: widget.topPadding,
       child: CustomScrollView(
         key: PageStorageKey('user-list-${c.category}-${c.status?.name ?? 'all'}'),

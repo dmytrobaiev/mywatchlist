@@ -1,140 +1,186 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_profile_service.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Anilist/profile/profile_actions.dart';
-import 'package:mywatchlist/widgets/Anilist/profile/profile_favourites.dart';
-import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart' show openAnilistLink;
+import 'package:mywatchlist/widgets/Anilist/profile/profile_favourites.dart' show FavouriteImage;
+import 'package:mywatchlist/widgets/Anilist/profile/profile_format.dart';
+import 'package:mywatchlist/widgets/Anilist/profile/profile_states.dart';
+import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart' show openAnilistTitle;
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart' show anilistErrorText;
-import 'package:mywatchlist/widgets/user/profile/profile_format.dart';
-import 'package:mywatchlist/widgets/user/profile/profile_states.dart';
+import 'package:mywatchlist/widgets/charts/chart_card.dart';
+import 'package:mywatchlist/widgets/charts/distribution_radar.dart';
+import 'package:mywatchlist/widgets/charts/ranked_bar_list.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 
-enum _RankedSort { count, mean, time }
+/// One row of a breakdown: a genre, tag, format, studio or person, with its count, mean
+/// score (0-10) and time (minutes watched or chapters read).
+@immutable
+class AnilistBreakdownItem {
+  final String label;
+  final int count;
+  final double mean;
+  final int amount;
+  final String? imageUrl;
+  final VoidCallback? onTap;
 
-/// A ranked statistic of a profile (genres, tags, voice actors, staff, studios): one row per
-/// entry with the count as a bar, the mean score and the time; sortable; a tap lists the
-/// titles counted there.
-class AnilistRankedStats extends StatefulWidget {
-  final String username;
-  final String category;
-  final AnilistStatsPart part;
-  final AnilistProfileService? service;
+  const AnilistBreakdownItem({
+    required this.label,
+    required this.count,
+    this.mean = 0,
+    this.amount = 0,
+    this.imageUrl,
+    this.onTap,
+  });
+}
 
-  const AnilistRankedStats({
+enum AnilistBreakdownSort { count, mean, time }
+
+/// A breakdown card of the Stats tab, MAL's: the rows as bars (or, for the genres, tags and
+/// formats, a radar of the top ones), sorted by count, mean score or time from the sort
+/// menu. [people] draws each row with its picture (staff, voice actors).
+class AnilistBreakdownCard extends StatefulWidget {
+  final String title;
+  final List<AnilistBreakdownItem> items;
+  final bool people;
+  final bool manga;
+
+  /// The card can switch to a radar.
+  final bool radar;
+
+  const AnilistBreakdownCard({
     super.key,
-    required this.username,
-    required this.category,
-    required this.part,
-    this.service,
+    required this.title,
+    required this.items,
+    required this.manga,
+    this.people = false,
+    this.radar = false,
   });
 
   @override
-  State<AnilistRankedStats> createState() => _AnilistRankedStatsState();
+  State<AnilistBreakdownCard> createState() => _AnilistBreakdownCardState();
 }
 
-class _AnilistRankedStatsState extends State<AnilistRankedStats> {
-  List<AnilistRankedStat>? _rows;
-  Object? _error;
-  _RankedSort _sort = _RankedSort.count;
+class _AnilistBreakdownCardState extends State<AnilistBreakdownCard> {
+  AnilistBreakdownSort _sort = AnilistBreakdownSort.count;
 
-  AnilistProfileService get _service => widget.service ?? AnilistProfileService.instance;
-  bool get _manga => widget.category == 'manga';
+  /// This card's own view; null follows the preference (list or chart).
+  bool? _chart;
 
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() => _error = null);
-    try {
-      final rows = await _service.loadRanked(widget.username, widget.category, widget.part);
-      if (mounted) setState(() => _rows = rows);
-    } catch (e) {
-      if (mounted) setState(() => _error = e);
-    }
-  }
-
-  int _time(AnilistRankedStat r) => _manga ? r.chapters : r.minutes;
-
-  List<AnilistRankedStat> get _sorted {
-    final rows = [..._rows!];
+  List<AnilistBreakdownItem> get _sorted {
+    final rows = [...widget.items];
     switch (_sort) {
-      case _RankedSort.count:
+      case AnilistBreakdownSort.count:
         rows.sort((a, b) => b.count.compareTo(a.count));
-      case _RankedSort.mean:
+      case AnilistBreakdownSort.mean:
         rows.sort((a, b) => b.mean.compareTo(a.mean));
-      case _RankedSort.time:
-        rows.sort((a, b) => _time(b).compareTo(_time(a)));
+      case AnilistBreakdownSort.time:
+        rows.sort((a, b) => b.amount.compareTo(a.amount));
     }
     return rows;
   }
 
-  String _timeText(S s, AnilistRankedStat r) {
-    if (_manga) return s.Alpp_Chapters_Count(r.chapters);
-    final hours = r.minutes / 60;
-    return s.Alpp_Hours(NumberFormat.decimalPattern().format(hours.round()));
+  String _sortLabel(S s, AnilistBreakdownSort sort) => switch (sort) {
+        AnilistBreakdownSort.count => s.Prof_Dist_Sort_Count,
+        AnilistBreakdownSort.mean => s.Prof_Dist_Sort_Mean,
+        AnilistBreakdownSort.time => s.Alpp_Sort_Time,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final color = Theme.of(context).colorScheme.primary;
+    final preferred = context.select<PreferencesBloc?, bool>(
+        (bloc) => bloc?.state.general.statsBreakdownChart ?? false);
+    final canChart = widget.radar && widget.items.length >= DistributionRadar.minAxes;
+    final chart = canChart && (_chart ?? preferred);
+    final rows = _sorted;
+    return ChartCard(
+      title: widget.title,
+      actions: [
+        if (canChart)
+          IconButton(
+            tooltip: chart ? s.Sbc_Show_List : s.Sbc_Show_Chart,
+            icon: Icon(chart ? Icons.format_list_bulleted : Icons.donut_large_outlined),
+            onPressed: () => setState(() => _chart = !chart),
+          ),
+        AppPopupMenu<AnilistBreakdownSort>(
+          tooltip: _sortLabel(s, _sort),
+          icon: const Icon(Icons.sort),
+          onSelected: (value) => setState(() => _sort = value),
+          itemBuilder: (_) => [
+            for (final sort in AnilistBreakdownSort.values)
+              AppMenuItem(value: sort, label: _sortLabel(s, sort), selected: sort == _sort),
+          ],
+        ),
+      ],
+      child: chart
+          ? DistributionRadar(
+              key: ValueKey('radar_${_sort.name}'),
+              axes: [for (final r in rows.take(DistributionRadar.maxAxes)) r.label],
+              series: [
+                RadarSeries(color, [
+                  for (final r in rows.take(DistributionRadar.maxAxes))
+                    switch (_sort) {
+                      AnilistBreakdownSort.count => r.count.toDouble(),
+                      AnilistBreakdownSort.mean => r.mean,
+                      AnilistBreakdownSort.time => r.amount.toDouble(),
+                    },
+                ]),
+              ],
+            )
+          : widget.people
+              ? _PeopleBars(key: ValueKey(_sort), items: rows, manga: widget.manga)
+              : RankedBarList(
+                  key: ValueKey(_sort),
+                  color: color,
+                  items: [
+                    for (final r in rows)
+                      RankedBarItem(label: r.label, count: r.count, mean: r.mean, onTap: r.onTap),
+                  ],
+                ),
+    );
   }
+}
+
+/// People as rows with their picture, the count as a bar and the mean score and time under
+/// the name; eight shown, "Show all" for the rest.
+class _PeopleBars extends StatefulWidget {
+  final List<AnilistBreakdownItem> items;
+  final bool manga;
+
+  const _PeopleBars({super.key, required this.items, required this.manga});
+
+  @override
+  State<_PeopleBars> createState() => _PeopleBarsState();
+}
+
+class _PeopleBarsState extends State<_PeopleBars> {
+  static const int _collapsed = 8;
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     final theme = Theme.of(context);
-    if (_error != null) {
-      return SizedBox(
-        height: 260,
-        child: ProfileMessage(
-          icon: Icons.cloud_off_outlined,
-          title: anilistErrorText(_error!),
-          actionLabel: s.Prof_Retry,
-          onAction: _load,
-        ),
-      );
-    }
-    final rows = _rows;
-    if (rows == null) {
-      return SizedBox(height: 260, child: ProfileLoading(label: s.Prof_Loading));
-    }
-    if (rows.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(s.Prof_Dist_Empty,
-            textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
-      );
-    }
-    final sorted = _sorted;
-    final max = sorted.fold<int>(1, (a, b) => b.count > a ? b.count : a);
-    final people = widget.part == AnilistStatsPart.voiceActors ||
-        widget.part == AnilistStatsPart.staff;
+    final cs = theme.colorScheme;
+    final items = widget.items;
+    final shown = _expanded ? items : items.take(_collapsed).toList();
+    final max = items.fold<int>(1, (a, b) => b.count > a ? b.count : a);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-          child: SegmentedButton<_RankedSort>(
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: [
-              ButtonSegment(value: _RankedSort.count, label: Text(s.Prof_Dist_Sort_Count)),
-              ButtonSegment(value: _RankedSort.mean, label: Text(s.Prof_Dist_Sort_Mean)),
-              ButtonSegment(value: _RankedSort.time, label: Text(s.Alpp_Sort_Time)),
-            ],
-            selected: {_sort},
-            onSelectionChanged: (v) => setState(() => _sort = v.first),
-          ),
-        ),
-        for (final r in sorted)
+        for (final r in shown)
           InkWell(
-            onTap: () => _open(context, r),
+            borderRadius: BorderRadius.circular(10),
+            onTap: r.onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+              padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
                 children: [
-                  if (people) ...[
-                    AnilistAvatar(name: r.name, url: r.imageUrl, size: 40),
-                    const SizedBox(width: 12),
-                  ],
+                  AnilistAvatar(name: r.label, url: r.imageUrl, size: 40),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,22 +188,13 @@ class _AnilistRankedStatsState extends State<AnilistRankedStats> {
                         Row(
                           children: [
                             Expanded(
-                              child: Text(r.name,
+                              child: Text(r.label,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodyMedium),
                             ),
-                            Text(profileNumber(r.count), style: theme.textTheme.labelLarge),
+                            Text(anilistNumber(r.count), style: theme.textTheme.labelLarge),
                           ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          [
-                            if (r.mean > 0) s.Prof_Dist_Mean(profileNumber(r.mean, digits: 2)),
-                            if (_time(r) > 0) _timeText(s, r),
-                          ].join(' · '),
-                          style: theme.textTheme.labelSmall
-                              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                         ),
                         const SizedBox(height: 4),
                         ClipRRect(
@@ -165,9 +202,20 @@ class _AnilistRankedStatsState extends State<AnilistRankedStats> {
                           child: LinearProgressIndicator(
                             value: (r.count / max).clamp(0.0, 1.0),
                             minHeight: 6,
-                            color: theme.colorScheme.primary,
-                            backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.12),
+                            color: cs.primary,
+                            backgroundColor: cs.primary.withValues(alpha: 0.12),
                           ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          [
+                            if (r.mean > 0) s.Prof_Dist_Mean(anilistNumber(r.mean, digits: 2)),
+                            if (r.amount > 0)
+                              widget.manga
+                                  ? s.Alpp_Chapters_Count(r.amount)
+                                  : anilistWatchTime(r.amount),
+                          ].join(' · '),
+                          style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -176,29 +224,58 @@ class _AnilistRankedStatsState extends State<AnilistRankedStats> {
               ),
             ),
           ),
+        if (items.length > _collapsed)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () => setState(() => _expanded = !_expanded),
+              child: Text(_expanded ? s.Prof_Dist_Show_Less : s.Prof_Dist_Show_All(items.length)),
+            ),
+          ),
       ],
     );
   }
+}
 
-  void _open(BuildContext context, AnilistRankedStat row) {
-    if (row.mediaIds.isEmpty) return;
+/// The titles a statistic counted ([mediaIds]), most popular first, in a sheet; a tap opens
+/// the AniList title.
+Future<void> showAnilistStatTitles(
+  BuildContext context, {
+  required String title,
+  required String category,
+  required Future<List<int>> Function() mediaIds,
+  AnilistProfileService? service,
+}) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,
-      builder: (_) => _TitlesSheet(row: row, category: widget.category, service: widget.service),
+      builder: (_) => _TitlesSheet(
+        title: title,
+        mediaIds: mediaIds,
+        service: service,
+        // The page under the sheet opens the title: the sheet is gone by then.
+        onOpen: (f) => openAnilistTitle(context,
+            category: f.url.contains('/manga/') ? 'manga' : category,
+            id: f.id,
+            title: f.title,
+            coverUrl: f.imageUrl),
+      ),
     );
-  }
-}
 
-/// The titles a statistic counted, most popular first; a tap opens the AniList title.
 class _TitlesSheet extends StatefulWidget {
-  final AnilistRankedStat row;
-  final String category;
+  final String title;
+  final Future<List<int>> Function() mediaIds;
   final AnilistProfileService? service;
+  final ValueChanged<AnilistFavorite> onOpen;
 
-  const _TitlesSheet({required this.row, required this.category, this.service});
+  const _TitlesSheet({
+    required this.title,
+    required this.mediaIds,
+    required this.onOpen,
+    this.service,
+  });
 
   @override
   State<_TitlesSheet> createState() => _TitlesSheetState();
@@ -207,8 +284,10 @@ class _TitlesSheet extends StatefulWidget {
 class _TitlesSheetState extends State<_TitlesSheet> {
   late Future<List<AnilistFavorite>> _future = _fetch();
 
-  Future<List<AnilistFavorite>> _fetch() =>
-      (widget.service ?? AnilistProfileService.instance).titlesById(widget.row.mediaIds);
+  Future<List<AnilistFavorite>> _fetch() async {
+    final ids = await widget.mediaIds();
+    return (widget.service ?? AnilistProfileService.instance).titlesById(ids);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -223,14 +302,14 @@ class _TitlesSheetState extends State<_TitlesSheet> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(widget.row.name, style: theme.textTheme.titleMedium),
+            child: Text(widget.title, style: theme.textTheme.titleMedium),
           ),
           Expanded(
             child: FutureBuilder<List<AnilistFavorite>>(
               future: _future,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return ProfileMessage(
+                  return AnilistProfileMessage(
                     icon: Icons.cloud_off_outlined,
                     title: anilistErrorText(snapshot.error!),
                     actionLabel: s.Prof_Retry,
@@ -238,19 +317,20 @@ class _TitlesSheetState extends State<_TitlesSheet> {
                   );
                 }
                 final items = snapshot.data;
-                if (items == null) return ProfileLoading(label: s.Prof_Loading);
+                if (items == null) return AnilistProfileLoading(label: s.Prof_Loading);
+                if (items.isEmpty) {
+                  return AnilistProfileMessage(icon: Icons.inbox_outlined, title: s.Prof_Dist_Empty);
+                }
                 return ListView.builder(
                   controller: controller,
                   itemCount: items.length,
                   itemBuilder: (context, i) => ListTile(
                     leading: SizedBox(
-                        width: 40,
-                        height: 56,
-                        child: FavouriteImage(favorite: items[i], width: 40)),
+                        width: 40, height: 56, child: FavouriteImage(favorite: items[i], width: 40)),
                     title: Text(items[i].title, maxLines: 2, overflow: TextOverflow.ellipsis),
                     onTap: () {
                       Navigator.of(context).pop();
-                      openAnilistLink(context, items[i].url);
+                      widget.onOpen(items[i]);
                     },
                   ),
                 );

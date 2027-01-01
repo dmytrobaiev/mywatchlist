@@ -12,16 +12,18 @@ void openAnilistBrowse(BuildContext context, String title, AnilistMediaQuery que
     AppRoutes.push<void>(context, AnilistBrowseScreen(title: title, query: query));
 
 /// Opens AniList's search ([kind]: titles of [category] by default, or characters, staff,
-/// studios, users).
+/// studios, users), with [text] searched at once. [browse] shows every result of [kind] at
+/// opening (a "view all"), under [title].
 void openAnilistSearch(BuildContext context,
-        {String category = 'anime', String? text, AnilistSearchKind? kind}) =>
+        {String category = 'anime', String? text, AnilistSearchKind? kind, bool browse = false, String? title}) =>
     AppRoutes.push<void>(
       context,
       AnilistBrowseScreen(
-        title: '',
+        title: title ?? '',
         query: AnilistMediaQuery(category: category, sort: 'SEARCH_MATCH', search: text),
         searchable: true,
         kind: kind,
+        browse: browse,
       ),
     );
 

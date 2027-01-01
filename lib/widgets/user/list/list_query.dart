@@ -630,18 +630,22 @@ bool matchesQuery(ListEntryView e, String query) {
 }
 
 /// Entries matching [filter] and [query].
+///
+/// [extraValues] gives the values of a tracker's own facets (`UserListAdapter.facetValues`);
+/// null for the shared ones.
 List<ListEntryView> filterEntries(
   List<ListEntryView> entries,
   ListFilter filter, {
   String query = '',
   DateTime? now,
+  Set<String>? Function(ListEntryView e, String facet)? extraValues,
 }) {
   filter = activeListFilter(filter);
   if (filter.isEmpty && query.trim().isEmpty) return entries;
   final at = now ?? DateTime.now();
   return [
     for (final e in entries)
-      if (matchesQuery(e, query) && _matchesFilter(e, filter, at)) e,
+      if (matchesQuery(e, query) && _matchesFilter(e, filter, at, extraValues)) e,
   ];
 }
 
@@ -651,10 +655,12 @@ List<ListEntryView> filterEntries(
 ListFilter activeListFilter(ListFilter filter) =>
     DubInfo.instance.enabled ? filter : filter.clearFacet(ListFacetKeys.dub);
 
-bool _matchesFilter(ListEntryView e, ListFilter filter, DateTime now) {
+bool _matchesFilter(ListEntryView e, ListFilter filter, DateTime now,
+    Set<String>? Function(ListEntryView e, String facet)? extraValues) {
+  Set<String> valuesOf(String facet) => extraValues?.call(e, facet) ?? _valuesOf(e, facet, now);
   for (final entry in filter.included.entries) {
     if (entry.value.isEmpty) continue;
-    final values = _valuesOf(e, entry.key, now);
+    final values = valuesOf(entry.key);
     final ok = _matchAllFacets.contains(entry.key)
         ? values.containsAll(entry.value)
         : entry.value.any(values.contains);
@@ -662,7 +668,7 @@ bool _matchesFilter(ListEntryView e, ListFilter filter, DateTime now) {
   }
   for (final entry in filter.excluded.entries) {
     if (entry.value.isEmpty) continue;
-    final values = _valuesOf(e, entry.key, now);
+    final values = valuesOf(entry.key);
     if (entry.value.any(values.contains)) return false;
   }
   for (final entry in filter.ranges.entries) {

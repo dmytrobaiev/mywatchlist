@@ -8,9 +8,10 @@ import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart';
 const double _indentStep = 14;
 const int maxIndentLevels = 5;
 
-/// One forum comment of a thread's tree, drawn flat (the page lists the tree depth first):
-/// a guide line per reply level, author and time, like, the text, then Reply and the fold
-/// toggle of its replies. Own comments get Edit and Delete in the menu.
+/// One forum comment of a thread's tree in MyAnimeList's post look, drawn flat (the page
+/// lists the tree depth first): picture, name and time, like, the text under the name, then
+/// Reply and the fold toggle of its replies; replies hang on a guide line per level. Own
+/// comments get Edit and Delete in the menu.
 class AnilistCommentTile extends StatelessWidget {
   const AnilistCommentTile({
     super.key,
@@ -53,16 +54,19 @@ class AnilistCommentTile extends StatelessWidget {
     final level = depth.clamp(0, maxIndentLevels);
     final indent = level * _indentStep;
     final width = MediaQuery.sizeOf(context).width;
+    final avatar = depth == 0 ? 40.0 : 30.0;
+    // The text and the actions line up under the name, as MyAnimeList's posts do.
+    final bodyStart = avatar + 10;
 
     final content = Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 4, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AnilistAuthorLine(
             user: comment.user,
             time: comment.createdAt,
-            size: depth == 0 ? 34 : 28,
+            size: avatar,
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -83,6 +87,7 @@ class AnilistCommentTile extends StatelessWidget {
                 ),
                 if (mine)
                   PopupMenuButton<int>(
+                    tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
                     icon: Icon(Icons.more_vert, size: 20, color: scheme.onSurfaceVariant),
                     onSelected: (v) => v == 0 ? onEdit() : onDelete(),
                     itemBuilder: (_) => [
@@ -94,28 +99,32 @@ class AnilistCommentTile extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsetsDirectional.only(top: 4, end: 12),
-            child: AnilistHtml(comment.html, maxImageWidth: width - indent - 40),
+            padding: EdgeInsetsDirectional.only(start: bodyStart, top: 2, end: 8),
+            child: AnilistHtml(comment.html, maxImageWidth: width - indent - bodyStart - 28),
           ),
-          Row(
-            children: [
-              if (canReply)
-                TextButton(
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    foregroundColor: scheme.onSurfaceVariant,
+          Padding(
+            padding: EdgeInsetsDirectional.only(start: bodyStart - 8),
+            child: Row(
+              children: [
+                if (canReply)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      foregroundColor: scheme.onSurfaceVariant,
+                    ),
+                    onPressed: onReply,
+                    icon: const Icon(Icons.reply_rounded, size: 18),
+                    label: Text(s.Als_Reply),
                   ),
-                  onPressed: onReply,
-                  child: Text(s.Als_Reply),
-                ),
-              if (comment.children.isNotEmpty)
-                TextButton.icon(
-                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                  onPressed: onToggleFold,
-                  icon: Icon(folded ? Icons.expand_more : Icons.expand_less, size: 18),
-                  label: Text(folded ? s.Al_Replies(_replyCount) : s.Als_Hide_Replies),
-                ),
-            ],
+                if (comment.children.isNotEmpty)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                    onPressed: onToggleFold,
+                    icon: Icon(folded ? Icons.expand_more : Icons.expand_less, size: 18),
+                    label: Text(folded ? s.Al_Replies(_replyCount) : s.Als_Hide_Replies),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -123,18 +132,22 @@ class AnilistCommentTile extends StatelessWidget {
 
     return ColoredBox(
       color: highlighted ? scheme.primaryContainer.withValues(alpha: 0.35) : Colors.transparent,
-      child: Padding(
-        padding: EdgeInsetsDirectional.only(start: 4 + indent),
-        child: depth == 0
-            ? content
-            : DecoratedBox(
-                decoration: BoxDecoration(
-                  border: BorderDirectional(
-                    start: BorderSide(color: scheme.outlineVariant, width: 2),
+      child: DecoratedBox(
+        // A top-level post ends with MyAnimeList's thin divider; replies hang on a guide line.
+        decoration: BoxDecoration(
+          border: depth == 0 ? Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5))) : null,
+        ),
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(start: indent),
+          child: depth == 0
+              ? content
+              : DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: BorderDirectional(start: BorderSide(color: scheme.outlineVariant, width: 2)),
                   ),
+                  child: content,
                 ),
-                child: content,
-              ),
+        ),
       ),
     );
   }

@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_thread_page.dart';
-import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_profile_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
@@ -83,7 +82,7 @@ class _ProfileService extends AnilistProfileService {
     bool force = false,
     Duration maxAge = const Duration(minutes: 5),
   }) async =>
-      AnilistProfile(data: UserProfileData(id: 7, username: username ?? 'Me'));
+      AnilistProfile(data: AnilistProfileUser(id: 7, username: username ?? 'Me'));
 }
 
 Future<void> _pumpProfile(WidgetTester tester, {String? username}) async {
@@ -95,7 +94,11 @@ Future<void> _pumpProfile(WidgetTester tester, {String? username}) async {
     child: MaterialApp(
       localizationsDelegates: const [S.delegate],
       supportedLocales: S.delegate.supportedLocales,
-      home: Scaffold(body: AnilistProfileView(username: username, service: _ProfileService())),
+      home: Scaffold(
+          body: AnilistProfileView(
+              username: username,
+              service: _ProfileService(),
+              initialTab: AnilistProfileTab.stats)),
     ),
   ));
   await tester.pump();
@@ -193,14 +196,15 @@ void main() {
   });
 
   group('AnilistProfileView menu', () {
-    testWidgets('the own profile reaches the AniList settings page', (tester) async {
+    testWidgets('the own profile edits through the AniList settings page', (tester) async {
       await _pumpProfile(tester);
-      expect(find.text(S.current.Als_Title), findsOneWidget);
+      expect(find.text(S.current.Prof_Edit_Profile), findsOneWidget);
     });
 
     testWidgets("another user's profile does not offer it", (tester) async {
       await _pumpProfile(tester, username: 'Someone');
-      expect(find.text(S.current.Als_Title), findsNothing);
+      expect(find.text(S.current.Prof_Edit_Profile), findsNothing);
+      expect(find.text(S.current.Alpp_Message), findsWidgets);
     });
   });
 }

@@ -3,6 +3,7 @@ import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart'
     show AnilistSocialUser;
+import 'package:mywatchlist/services/api/Anilist/anilist_viewer.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
@@ -332,9 +333,12 @@ class AnilistNotificationBatch {
 /// Reading a page never marks anything: AniList marks the inbox read on a read that passes
 /// `resetNotificationCount: true`, which [markRead] does once the page has been shown.
 class AnilistNotificationsService {
-  AnilistNotificationsService({AnilistGraphql? client, bool? signedIn})
+  /// [viewer] defaults to [AnilistViewer.instance], or to a viewer of its own over [client]
+  /// when a client is given (tests).
+  AnilistNotificationsService({AnilistGraphql? client, bool? signedIn, AnilistViewer? viewer})
       : _client = client,
-        _signedIn = signedIn;
+        _signedIn = signedIn,
+        _ownViewer = viewer ?? (client == null ? null : AnilistViewer(client: client, owner: () => null));
 
   /// The service every page uses; tests replace it.
   static AnilistNotificationsService instance = AnilistNotificationsService();
@@ -343,17 +347,19 @@ class AnilistNotificationsService {
 
   final AnilistGraphql? _client;
   final bool? _signedIn;
+  final AnilistViewer? _ownViewer;
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
+  AnilistViewer get _viewer => _ownViewer ?? AnilistViewer.instance;
 
   bool get signedIn =>
       _signedIn ?? UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
 
-  /// `Viewer.unreadNotificationCount`; 0 when signed out.
-  Future<int> unreadCount() async {
+  /// `Viewer.unreadNotificationCount`; 0 when signed out. Read with the shared [AnilistViewer]
+  /// (a count at most [AnilistViewer.unreadMaxAge] old is reused); [force] always asks.
+  Future<int> unreadCount({bool force = false}) async {
     if (!signedIn) return 0;
-    final data = await _gql.query('query { Viewer { unreadNotificationCount } }', auth: true);
-    final viewer = data['Viewer'];
-    return viewer is Map ? _intOrNull(viewer['unreadNotificationCount']) ?? 0 : 0;
+    final viewer = await _viewer.get(maxAge: AnilistViewer.unreadMaxAge, force: force);
+    return viewer.unreadNotificationCount;
   }
 
   /// One page of [group] (1-based [page]), with the unread count.
@@ -383,6 +389,8 @@ query (\$page: Int${filtered ? r', $types: [NotificationType]' : ''}) {
     final result = data['Page'];
     final list = result is Map ? result['notifications'] : null;
     final info = result is Map ? result['pageInfo'] : null;
+    final unread = viewer is Map ? _intOrNull(viewer['unreadNotificationCount']) ?? 0 : 0;
+    _viewer.noteUnread(unread);
     return AnilistNotificationBatch(
       items: [
         if (list is List)
@@ -390,7 +398,7 @@ query (\$page: Int${filtered ? r', $types: [NotificationType]' : ''}) {
             if (AnilistNotification.fromJson(e) case final n?) n,
       ],
       hasNext: info is Map && info['hasNextPage'] == true,
-      unread: viewer is Map ? _intOrNull(viewer['unreadNotificationCount']) ?? 0 : 0,
+      unread: unread,
     );
   }
 
@@ -401,6 +409,7 @@ query (\$page: Int${filtered ? r', $types: [NotificationType]' : ''}) {
       'query { Page(perPage: 1) { notifications(resetNotificationCount: true) { __typename } } }',
       auth: true,
     );
+    _viewer.noteUnread(0);
   }
 }
 
@@ -458,7 +467,7 @@ class AnilistUnreadCount extends ChangeNotifier {
     if (!force && last != null && _clock().difference(last) < minInterval) return;
     _loading = true;
     try {
-      final value = await _svc.unreadCount();
+      final value = await _svc.unreadCount(force: force);
       _last = _clock();
       _set(value);
     } catch (_) {

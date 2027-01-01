@@ -140,7 +140,7 @@ class PersonPlaceholder extends StatelessWidget {
         shape: radius == null ? BoxShape.circle : BoxShape.rectangle,
         borderRadius: radius,
       ),
-      child: Image.asset(AppImage.noPictureAsset, fit: BoxFit.contain, cacheWidth: 256),
+      child: Image.asset(AppImage.currentNoPictureAsset, fit: BoxFit.contain, cacheWidth: 256),
     );
   }
 }

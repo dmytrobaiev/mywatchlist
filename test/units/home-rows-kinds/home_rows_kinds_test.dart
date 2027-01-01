@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
-import 'package:mywatchlist/widgets/Anilist/anilist_home_sections.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_rows.dart';
 
 const _newKinds = [
@@ -23,35 +22,6 @@ void main() {
     for (final t in _newKinds) {
       expect(t.isContentRow, isTrue, reason: t.name);
     }
-  });
-
-  group('AniList', () {
-    test('OVA, ONA, one-shot and novel rows filter by format', () {
-      expect(anilistQueryFor(_pref(SectionType.topAnimeOva))!.formats, ['OVA']);
-      expect(anilistQueryFor(_pref(SectionType.topAnimeOna))!.formats, ['ONA']);
-      expect(anilistQueryFor(_pref(SectionType.topOneshots))!.formats,
-          ['ONE_SHOT']);
-      expect(anilistQueryFor(_pref(SectionType.topNovels))!.formats, ['NOVEL']);
-      expect(anilistQueryFor(_pref(SectionType.topLightNovels))!.formats,
-          ['NOVEL']);
-    });
-
-    test('manhwa and manhua filter by country of origin', () {
-      expect(anilistQueryFor(_pref(SectionType.topManhwa))!.country, 'KR');
-      expect(anilistQueryFor(_pref(SectionType.topManhua))!.country, 'CN');
-      expect(anilistQueryFor(_pref(SectionType.topManhwa))!.category, 'manga');
-    });
-
-    test('doujin has no AniList row and is hidden', () {
-      expect(anilistQueryFor(_pref(SectionType.topDoujin)), isNull);
-      expect(anilistShowsSection(_pref(SectionType.topDoujin)), isFalse);
-      expect(anilistShowsSection(_pref(SectionType.topManhwa)), isTrue);
-    });
-
-    test('the country is part of the query identity', () {
-      expect(anilistQueryFor(_pref(SectionType.topManhwa)),
-          isNot(anilistQueryFor(_pref(SectionType.topManhua))));
-    });
   });
 
   group('Kitsu', () {

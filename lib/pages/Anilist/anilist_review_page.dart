@@ -9,7 +9,7 @@ import 'package:mywatchlist/widgets/Anilist/social/anilist_review_composer.dart'
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumMessage, ForumSkeleton;
+import 'package:mywatchlist/widgets/Anilist/social/anilist_forum_common.dart';
 
 /// Opens the AniList review [id]; [initial] (the row tapped) shows its header at once.
 /// Completes with the review as the page left it (votes), null when it never loaded.
@@ -127,12 +127,12 @@ class _AnilistReviewPageState extends State<AnilistReviewPage> {
         ),
         body: review == null
             ? (_error != null
-                ? ForumMessage(
+                ? AnilistMessage(
                     icon: Icons.cloud_off_outlined,
                     title: anilistErrorText(_error!),
                     onRetry: _load,
                   )
-                : const ForumSkeleton(count: 6))
+                : const AnilistSkeleton(count: 6))
             : RefreshIndicator(onRefresh: _load, child: _content(context, review)),
       ),
     );
@@ -177,14 +177,14 @@ class _AnilistReviewPageState extends State<AnilistReviewPage> {
                 if (_full)
                   AnilistHtml(review.bodyHtml, maxImageWidth: MediaQuery.sizeOf(context).width - 40)
                 else if (_error != null)
-                  ForumMessage(
+                  AnilistMessage(
                     icon: Icons.cloud_off_outlined,
                     title: anilistErrorText(_error!),
                     onRetry: _load,
                     scrollable: false,
                   )
                 else
-                  const ForumSkeleton(count: 4, padding: EdgeInsets.zero),
+                  const AnilistSkeleton(count: 4, padding: EdgeInsets.zero),
               ],
             ),
           ),

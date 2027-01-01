@@ -1,0 +1,766 @@
+{
+ "_source": "graphql.anilist.co, fetched 2027-01-01, Media(id:) with relations, coverImage removed",
+ "media": {
+  "104647": {
+   "id": 104647,
+   "type": "ANIME",
+   "format": "TV",
+   "status": "FINISHED",
+   "episodes": 12,
+   "chapters": null,
+   "duration": 25,
+   "isAdult": false,
+   "startDate": {
+    "year": 2020,
+    "month": 4,
+    "day": 5
+   },
+   "title": {
+    "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta…",
+    "english": "My Next Life as a Villainess: All Routes Lead to Doom!",
+    "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…"
+   },
+   "coverImage": {
+    "large": null
+   },
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 100559,
+       "type": "MANGA",
+       "format": "NOVEL",
+       "status": "RELEASING",
+       "episodes": null,
+       "chapters": null,
+       "duration": null,
+       "isAdult": false,
+       "startDate": {
+        "year": 2015,
+        "month": 8,
+        "day": 20
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta...",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom!",
+        "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 100560,
+       "type": "MANGA",
+       "format": "MANGA",
+       "status": "RELEASING",
+       "episodes": null,
+       "chapters": null,
+       "duration": null,
+       "isAdult": false,
+       "startDate": {
+        "year": 2017,
+        "month": 8,
+        "day": 28
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta...",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom!",
+        "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     },
+     {
+      "relationType": "OTHER",
+      "node": {
+       "id": 116922,
+       "type": "ANIME",
+       "format": "ONA",
+       "status": "FINISHED",
+       "episodes": 26,
+       "chapters": null,
+       "duration": 1,
+       "isAdult": false,
+       "startDate": {
+        "year": 2020,
+        "month": 2,
+        "day": 29
+       },
+       "title": {
+        "romaji": "Katarina Nounai Kaigi",
+        "english": null,
+        "native": "カタリナ脳内会議"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 118940,
+       "type": "MANGA",
+       "format": "MANGA",
+       "status": "FINISHED",
+       "episodes": null,
+       "chapters": 6,
+       "duration": null,
+       "isAdult": false,
+       "startDate": {
+        "year": 2020,
+        "month": 5,
+        "day": 22
+       },
+       "title": {
+        "romaji": "Hamefura x Arte",
+        "english": null,
+        "native": "はめふら✕アルテ"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     },
+     {
+      "relationType": "OTHER",
+      "node": {
+       "id": 119960,
+       "type": "ANIME",
+       "format": "ONA",
+       "status": "FINISHED",
+       "episodes": 9,
+       "chapters": null,
+       "duration": 1,
+       "isAdult": false,
+       "startDate": {
+        "year": 2020,
+        "month": 5,
+        "day": 9
+       },
+       "title": {
+        "romaji": "Katarina to Manabou",
+        "english": null,
+        "native": "カタリナと学ぼう"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 120209,
+       "type": "ANIME",
+       "format": "TV",
+       "status": "FINISHED",
+       "episodes": 12,
+       "chapters": null,
+       "duration": 24,
+       "isAdult": false,
+       "startDate": {
+        "year": 2021,
+        "month": 7,
+        "day": 3
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta… X",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom! X",
+        "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…Ｘ"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     }
+    ]
+   }
+  },
+  "116922": {
+   "id": 116922,
+   "type": "ANIME",
+   "format": "ONA",
+   "status": "FINISHED",
+   "episodes": 26,
+   "chapters": null,
+   "duration": 1,
+   "isAdult": false,
+   "startDate": {
+    "year": 2020,
+    "month": 2,
+    "day": 29
+   },
+   "title": {
+    "romaji": "Katarina Nounai Kaigi",
+    "english": null,
+    "native": "カタリナ脳内会議"
+   },
+   "coverImage": {
+    "large": null
+   },
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 104647,
+       "type": "ANIME",
+       "format": "TV",
+       "status": "FINISHED",
+       "episodes": 12,
+       "chapters": null,
+       "duration": 25,
+       "isAdult": false,
+       "startDate": {
+        "year": 2020,
+        "month": 4,
+        "day": 5
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta…",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom!",
+        "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 148002,
+       "type": "ANIME",
+       "format": "ONA",
+       "status": "FINISHED",
+       "episodes": 23,
+       "chapters": null,
+       "duration": 1,
+       "isAdult": false,
+       "startDate": {
+        "year": 2021,
+        "month": 6,
+        "day": 21
+       },
+       "title": {
+        "romaji": "Katarina Nounai Kaigi X",
+        "english": null,
+        "native": "カタリナ脳内会議 X"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     }
+    ]
+   }
+  },
+  "119960": {
+   "id": 119960,
+   "type": "ANIME",
+   "format": "ONA",
+   "status": "FINISHED",
+   "episodes": 9,
+   "chapters": null,
+   "duration": 1,
+   "isAdult": false,
+   "startDate": {
+    "year": 2020,
+    "month": 5,
+    "day": 9
+   },
+   "title": {
+    "romaji": "Katarina to Manabou",
+    "english": null,
+    "native": "カタリナと学ぼう"
+   },
+   "coverImage": {
+    "large": null
+   },
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 104647,
+       "type": "ANIME",
+       "format": "TV",
+       "status": "FINISHED",
+       "episodes": 12,
+       "chapters": null,
+       "duration": 25,
+       "isAdult": false,
+       "startDate": {
+        "year": 2020,
+        "month": 4,
+        "day": 5
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta…",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom!",
+        "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     }
+    ]
+   }
+  },
+  "120209": {
+   "id": 120209,
+   "type": "ANIME",
+   "format": "TV",
+   "status": "FINISHED",
+   "episodes": 12,
+   "chapters": null,
+   "duration": 24,
+   "isAdult": false,
+   "startDate": {
+    "year": 2021,
+    "month": 7,
+    "day": 3
+   },
+   "title": {
+    "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta… X",
+    "english": "My Next Life as a Villainess: All Routes Lead to Doom! X",
+    "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…Ｘ"
+   },
+   "coverImage": {
+    "large": null
+   },
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 100559,
+       "type": "MANGA",
+       "format": "NOVEL",
+       "status": "RELEASING",
+       "episodes": null,
+       "chapters": null,
+       "duration": null,
+       "isAdult": false,
+       "startDate": {
+        "year": 2015,
+        "month": 8,
+        "day": 20
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta...",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom!",
+        "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 104647,
+       "type": "ANIME",
+       "format": "TV",
+       "status": "FINISHED",
+       "episodes": 12,
+       "chapters": null,
+       "duration": 25,
+       "isAdult": false,
+       "startDate": {
+        "year": 2020,
+        "month": 4,
+        "day": 5
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta…",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom!",
+        "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 100560,
+       "type": "MANGA",
+       "format": "MANGA",
+       "status": "RELEASING",
+       "episodes": null,
+       "chapters": null,
+       "duration": null,
+       "isAdult": false,
+       "startDate": {
+        "year": 2017,
+        "month": 8,
+        "day": 28
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta...",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom!",
+        "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 139359,
+       "type": "ANIME",
+       "format": "MOVIE",
+       "status": "FINISHED",
+       "episodes": 1,
+       "chapters": null,
+       "duration": 90,
+       "isAdult": false,
+       "startDate": {
+        "year": 2023,
+        "month": 12,
+        "day": 8
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta… Movie",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom! Movie",
+        "native": "映画 乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 136829,
+       "type": "ANIME",
+       "format": "OVA",
+       "status": "FINISHED",
+       "episodes": 1,
+       "chapters": null,
+       "duration": 28,
+       "isAdult": false,
+       "startDate": {
+        "year": 2021,
+        "month": 9,
+        "day": 30
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta… X: Unmei no Hito ni Deatte Shimatta...",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom! X - I Met My Destined One...",
+        "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…Ｘ 運命の人に出会ってしまった..."
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     },
+     {
+      "relationType": "OTHER",
+      "node": {
+       "id": 148002,
+       "type": "ANIME",
+       "format": "ONA",
+       "status": "FINISHED",
+       "episodes": 23,
+       "chapters": null,
+       "duration": 1,
+       "isAdult": false,
+       "startDate": {
+        "year": 2021,
+        "month": 6,
+        "day": 21
+       },
+       "title": {
+        "romaji": "Katarina Nounai Kaigi X",
+        "english": null,
+        "native": "カタリナ脳内会議 X"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     }
+    ]
+   }
+  },
+  "136829": {
+   "id": 136829,
+   "type": "ANIME",
+   "format": "OVA",
+   "status": "FINISHED",
+   "episodes": 1,
+   "chapters": null,
+   "duration": 28,
+   "isAdult": false,
+   "startDate": {
+    "year": 2021,
+    "month": 9,
+    "day": 30
+   },
+   "title": {
+    "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta… X: Unmei no Hito ni Deatte Shimatta...",
+    "english": "My Next Life as a Villainess: All Routes Lead to Doom! X - I Met My Destined One...",
+    "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…Ｘ 運命の人に出会ってしまった..."
+   },
+   "coverImage": {
+    "large": null
+   },
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 100559,
+       "type": "MANGA",
+       "format": "NOVEL",
+       "status": "RELEASING",
+       "episodes": null,
+       "chapters": null,
+       "duration": null,
+       "isAdult": false,
+       "startDate": {
+        "year": 2015,
+        "month": 8,
+        "day": 20
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta...",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom!",
+        "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 120209,
+       "type": "ANIME",
+       "format": "TV",
+       "status": "FINISHED",
+       "episodes": 12,
+       "chapters": null,
+       "duration": 24,
+       "isAdult": false,
+       "startDate": {
+        "year": 2021,
+        "month": 7,
+        "day": 3
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta… X",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom! X",
+        "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…Ｘ"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     }
+    ]
+   }
+  },
+  "139359": {
+   "id": 139359,
+   "type": "ANIME",
+   "format": "MOVIE",
+   "status": "FINISHED",
+   "episodes": 1,
+   "chapters": null,
+   "duration": 90,
+   "isAdult": false,
+   "startDate": {
+    "year": 2023,
+    "month": 12,
+    "day": 8
+   },
+   "title": {
+    "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta… Movie",
+    "english": "My Next Life as a Villainess: All Routes Lead to Doom! Movie",
+    "native": "映画 乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…"
+   },
+   "coverImage": {
+    "large": null
+   },
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 120209,
+       "type": "ANIME",
+       "format": "TV",
+       "status": "FINISHED",
+       "episodes": 12,
+       "chapters": null,
+       "duration": 24,
+       "isAdult": false,
+       "startDate": {
+        "year": 2021,
+        "month": 7,
+        "day": 3
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta… X",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom! X",
+        "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…Ｘ"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 100559,
+       "type": "MANGA",
+       "format": "NOVEL",
+       "status": "RELEASING",
+       "episodes": null,
+       "chapters": null,
+       "duration": null,
+       "isAdult": false,
+       "startDate": {
+        "year": 2015,
+        "month": 8,
+        "day": 20
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta...",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom!",
+        "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 100560,
+       "type": "MANGA",
+       "format": "MANGA",
+       "status": "RELEASING",
+       "episodes": null,
+       "chapters": null,
+       "duration": null,
+       "isAdult": false,
+       "startDate": {
+        "year": 2017,
+        "month": 8,
+        "day": 28
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta...",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom!",
+        "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     }
+    ]
+   }
+  },
+  "148002": {
+   "id": 148002,
+   "type": "ANIME",
+   "format": "ONA",
+   "status": "FINISHED",
+   "episodes": 23,
+   "chapters": null,
+   "duration": 1,
+   "isAdult": false,
+   "startDate": {
+    "year": 2021,
+    "month": 6,
+    "day": 21
+   },
+   "title": {
+    "romaji": "Katarina Nounai Kaigi X",
+    "english": null,
+    "native": "カタリナ脳内会議 X"
+   },
+   "coverImage": {
+    "large": null
+   },
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 120209,
+       "type": "ANIME",
+       "format": "TV",
+       "status": "FINISHED",
+       "episodes": 12,
+       "chapters": null,
+       "duration": 24,
+       "isAdult": false,
+       "startDate": {
+        "year": 2021,
+        "month": 7,
+        "day": 3
+       },
+       "title": {
+        "romaji": "Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta… X",
+        "english": "My Next Life as a Villainess: All Routes Lead to Doom! X",
+        "native": "乙女ゲームの破滅フラグしかない悪役令嬢に転生してしまった…Ｘ"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 116922,
+       "type": "ANIME",
+       "format": "ONA",
+       "status": "FINISHED",
+       "episodes": 26,
+       "chapters": null,
+       "duration": 1,
+       "isAdult": false,
+       "startDate": {
+        "year": 2020,
+        "month": 2,
+        "day": 29
+       },
+       "title": {
+        "romaji": "Katarina Nounai Kaigi",
+        "english": null,
+        "native": "カタリナ脳内会議"
+       },
+       "coverImage": {
+        "large": null
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

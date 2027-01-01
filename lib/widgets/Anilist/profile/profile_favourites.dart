@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/user_profile/sections/profile_tab.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart' show AnilistFavouriteKind;
 import 'package:mywatchlist/services/api/Anilist/anilist_profile_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart'
@@ -11,7 +10,7 @@ import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart'
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart'
     show anilistErrorText, runAnilistWrite;
 import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/user/profile/profile_states.dart';
+import 'package:mywatchlist/widgets/Anilist/profile/profile_states.dart';
 
 String _kindTitle(S s, AnilistFavouriteKind kind) => switch (kind) {
       AnilistFavouriteKind.anime => s.Prof_Fav_Anime,
@@ -26,25 +25,37 @@ String _kindTitle(S s, AnilistFavouriteKind kind) => switch (kind) {
 void openAnilistFavourite(BuildContext context, AnilistFavouriteKind kind, AnilistFavorite f) {
   if (kind == AnilistFavouriteKind.anime || kind == AnilistFavouriteKind.manga) {
     openAnilistTitle(context,
-        category: kind == AnilistFavouriteKind.manga ? 'manga' : 'anime', id: f.id);
+        category: kind == AnilistFavouriteKind.manga ? 'manga' : 'anime',
+        id: f.id,
+        title: f.title,
+        coverUrl: f.imageUrl);
   } else {
     openAnilistLink(context, f.url);
   }
 }
 
-/// Favourites tab: the five kinds as grids, each with "View all" past the first twelve.
-class AnilistFavouritesTab extends StatefulWidget {
+/// Favourites tab, MAL's: one horizontal shelf per kind (anime, manga, characters, staff,
+/// studios) with the first twelve the profile read, and "View all" for the whole list (and,
+/// on the own profile, to reorder it).
+class AnilistFavouritesSection extends StatefulWidget {
   final AnilistProfile profile;
   final bool isSelf;
+  final String storageKey;
   final AnilistProfileService? service;
 
-  const AnilistFavouritesTab({super.key, required this.profile, required this.isSelf, this.service});
+  const AnilistFavouritesSection({
+    super.key,
+    required this.profile,
+    required this.isSelf,
+    required this.storageKey,
+    this.service,
+  });
 
   @override
-  State<AnilistFavouritesTab> createState() => _AnilistFavouritesTabState();
+  State<AnilistFavouritesSection> createState() => _AnilistFavouritesSectionState();
 }
 
-class _AnilistFavouritesTabState extends State<AnilistFavouritesTab>
+class _AnilistFavouritesSectionState extends State<AnilistFavouritesSection>
     with AutomaticKeepAliveClientMixin {
   /// How many of each kind the profile read (a full first page means there may be more).
   static const int _preview = 12;
@@ -57,73 +68,153 @@ class _AnilistFavouritesTabState extends State<AnilistFavouritesTab>
     super.build(context);
     final s = S.of(context);
     final fav = widget.profile.favorites;
-    final key = 'al_fav_${widget.profile.data.username}';
     if (fav.isEmpty) {
-      return ProfileTabScroll(
-        storageKey: key,
+      return AnilistProfileTabScroll(
+        storageKey: widget.storageKey,
         slivers: [
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: ProfileMessage(icon: Icons.favorite_border, title: s.Prof_Fav_Empty),
-          ),
+          anilistTabFill(AnilistProfileMessage(icon: Icons.favorite_border, title: s.Prof_Fav_Empty)),
         ],
       );
     }
     final groups = <(AnilistFavouriteKind, List<AnilistFavorite>)>[
-      (AnilistFavouriteKind.anime, fav.anime),
-      (AnilistFavouriteKind.manga, fav.manga),
-      (AnilistFavouriteKind.character, fav.characters),
-      (AnilistFavouriteKind.staff, fav.staff),
-      (AnilistFavouriteKind.studio, fav.studios),
+      for (final (kind, items) in [
+        (AnilistFavouriteKind.anime, fav.anime),
+        (AnilistFavouriteKind.manga, fav.manga),
+        (AnilistFavouriteKind.character, fav.characters),
+        (AnilistFavouriteKind.staff, fav.staff),
+        (AnilistFavouriteKind.studio, fav.studios),
+      ])
+        if (items.isNotEmpty) (kind, items),
     ];
-    return ProfileTabScroll(
-      storageKey: key,
+    return AnilistProfileTabScroll(
+      storageKey: widget.storageKey,
       slivers: [
-        for (final (kind, items) in groups)
-          if (items.isNotEmpty) ...[
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 8, 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(_kindTitle(s, kind),
-                          style: Theme.of(context).textTheme.titleMedium),
-                    ),
-                    if (items.length >= _preview || widget.isSelf)
-                      TextButton(
-                        onPressed: () => AppRoutes.push<void>(
-                          context,
-                          AnilistFavouritesPage(
-                            username: widget.profile.data.username,
-                            kind: kind,
-                            isSelf: widget.isSelf,
-                            service: widget.service,
-                          ),
+        SliverList.builder(
+          itemCount: groups.length,
+          itemBuilder: (context, i) {
+            final (kind, items) = groups[i];
+            return _Shelf(
+              title: _kindTitle(s, kind),
+              items: items,
+              studio: kind == AnilistFavouriteKind.studio,
+              onTap: (f) => openAnilistFavourite(context, kind, f),
+              onViewAll: items.length >= _preview || widget.isSelf
+                  ? () => AppRoutes.push<void>(
+                        context,
+                        AnilistFavouritesPage(
+                          username: widget.profile.data.username,
+                          kind: kind,
+                          isSelf: widget.isSelf,
+                          service: widget.service,
                         ),
-                        child: Text(widget.isSelf ? s.Alpp_View_Reorder : s.Alpp_View_All),
-                      ),
-                  ],
-                ),
-              ),
+                      )
+                  : null,
+              viewAllLabel: widget.isSelf ? s.Alpp_View_Reorder : s.Alpp_View_All,
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// One kind of favourites: its title and a row of covers (MAL's shelf); studios, which have
+/// no picture, are chips.
+class _Shelf extends StatelessWidget {
+  final String title;
+  final List<AnilistFavorite> items;
+  final bool studio;
+  final ValueChanged<AnilistFavorite> onTap;
+  final VoidCallback? onViewAll;
+  final String viewAllLabel;
+
+  static const double _cardWidth = 100;
+  static const double _imageHeight = 142;
+
+  const _Shelf({
+    required this.title,
+    required this.items,
+    required this.studio,
+    required this.onTap,
+    required this.onViewAll,
+    required this.viewAllLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 8, 6),
+          child: Row(
+            children: [
+              Flexible(child: Text(title, style: theme.textTheme.titleMedium)),
+              const SizedBox(width: 8),
+              Text('${items.length}',
+                  style:
+                      theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              const Spacer(),
+              if (onViewAll != null) TextButton(onPressed: onViewAll, child: Text(viewAllLabel)),
+            ],
+          ),
+        ),
+        if (studio)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final f in items)
+                  ActionChip(
+                    avatar: const Icon(Icons.business_outlined, size: 18),
+                    label: Text(f.title),
+                    onPressed: () => onTap(f),
+                  ),
+              ],
             ),
-            SliverPadding(
+          )
+        else
+          SizedBox(
+            height: _imageHeight + 48,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              sliver: SliverGrid.builder(
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 120,
-                  childAspectRatio: 0.5,
-                  mainAxisSpacing: 4,
-                  crossAxisSpacing: 4,
-                ),
-                itemCount: items.length,
-                itemBuilder: (context, i) => FavouriteTile(
-                  favorite: items[i],
-                  onTap: () => openAnilistFavourite(context, kind, items[i]),
-                ),
-              ),
+              itemCount: items.length,
+              itemBuilder: (context, i) {
+                final item = items[i];
+                return SizedBox(
+                  width: _cardWidth + 8,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => onTap(item),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppImage(
+                            url: item.imageUrl,
+                            width: _cardWidth,
+                            height: _imageHeight,
+                            borderRadius: BorderRadius.circular(10),
+                            placeholderColor: theme.colorScheme.surfaceContainerHighest,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(item.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
-          ],
+          ),
       ],
     );
   }
@@ -305,16 +396,16 @@ class _AnilistFavouritesPageState extends State<AnilistFavouritesPage> {
 
   Widget _body(BuildContext context, S s) {
     if (_items.isEmpty) {
-      if (_loading) return ProfileLoading(label: s.Prof_Loading);
+      if (_loading) return AnilistProfileLoading(label: s.Prof_Loading);
       if (_error != null) {
-        return ProfileMessage(
+        return AnilistProfileMessage(
           icon: Icons.cloud_off_outlined,
           title: anilistErrorText(_error!),
           actionLabel: s.Prof_Retry,
           onAction: _load,
         );
       }
-      return ProfileMessage(icon: Icons.favorite_border, title: s.Prof_Fav_Empty);
+      return AnilistProfileMessage(icon: Icons.favorite_border, title: s.Prof_Fav_Empty);
     }
     if (_reordering) {
       return ReorderableListView.builder(

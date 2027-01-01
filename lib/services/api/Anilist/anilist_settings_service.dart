@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart'
     show AnilistScoreFormat;
+import 'package:mywatchlist/services/api/Anilist/anilist_viewer.dart';
 
 export 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart'
     show AnilistScoreFormat;
@@ -200,13 +201,19 @@ class AnilistSettings {
 /// `DeleteCustomList`, `Markdown`). Writes go through [AnilistGraphql.mutate]; nothing here
 /// is called with a real account in tests.
 class AnilistSettingsService {
-  AnilistSettingsService({AnilistGraphql? client}) : _client = client;
+  /// [viewer] is the shared read told about every write (defaults to
+  /// [AnilistViewer.instance]).
+  AnilistSettingsService({AnilistGraphql? client, AnilistViewer? viewer})
+      : _client = client,
+        _ownViewer = viewer;
 
   /// The service the settings page uses; tests replace it.
   static AnilistSettingsService instance = AnilistSettingsService();
 
   final AnilistGraphql? _client;
+  final AnilistViewer? _ownViewer;
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
+  AnilistViewer get _viewer => _ownViewer ?? AnilistViewer.instance;
 
   /// The `Viewer` selection both [load] and [update] ask for.
   static const String selection = '''
@@ -224,6 +231,8 @@ mediaListOptions {
   mangaList { sectionOrder splitCompletedSectionByFormat customLists advancedScoring advancedScoringEnabled }
 }''';
 
+  /// The full settings, for the settings page only: everything else reads the account's
+  /// options from the shared [AnilistViewer].
   Future<AnilistSettings> load() async {
     final data = await _gql.query('query { Viewer { $selection } }', auth: true);
     return _read(data['Viewer']);
@@ -289,10 +298,16 @@ mediaListOptions {
     if (vars.isEmpty) return load();
     final declared = vars.entries.map((e) => '\$${e.key}: ${e.value.type}').join(', ');
     final passed = vars.keys.map((k) => '$k: \$$k').join(', ');
-    final data = await _gql.mutate(
-      'mutation ($declared) { UpdateUser($passed) { $selection } }',
-      variables: {for (final e in vars.entries) e.key: e.value.value},
-    );
+    final Map<String, dynamic> data;
+    try {
+      data = await _gql.mutate(
+        'mutation ($declared) { UpdateUser($passed) { $selection } }',
+        variables: {for (final e in vars.entries) e.key: e.value.value},
+      );
+    } finally {
+      // Applied or not, the kept options may be out of date now.
+      _viewer.invalidate();
+    }
     return _read(data['UpdateUser']);
   }
 
@@ -314,10 +329,14 @@ mediaListOptions {
 
   /// `DeleteCustomList`: removes the list and every entry's membership of it.
   Future<AnilistSettings> deleteCustomList(String name, {required bool anime}) async {
-    await _gql.mutate(
-      r'mutation ($customList: String, $type: MediaType) { DeleteCustomList(customList: $customList, type: $type) { deleted } }',
-      variables: {'customList': name, 'type': anime ? 'ANIME' : 'MANGA'},
-    );
+    try {
+      await _gql.mutate(
+        r'mutation ($customList: String, $type: MediaType) { DeleteCustomList(customList: $customList, type: $type) { deleted } }',
+        variables: {'customList': name, 'type': anime ? 'ANIME' : 'MANGA'},
+      );
+    } finally {
+      _viewer.invalidate();
+    }
     return load();
   }
 

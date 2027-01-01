@@ -152,7 +152,8 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
     }
     final previous = _selected;
     if (previous != target && previous != AccountType.none) {
-      SessionScopedCaches.clearFor(previous);
+      // A switch, not a sign-out: the account's saved answers stay on the device.
+      SessionScopedCaches.clearFor(previous, keepDisk: true);
     }
     _publish(emit, target);
     await _persist(target);
@@ -178,7 +179,7 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
           connecting: _connectingNow,
         );
     if (selected != current && current != AccountType.none) {
-      SessionScopedCaches.clearFor(current);
+      SessionScopedCaches.clearFor(current, keepDisk: true);
     }
     _publish(emit, selected);
     if (selected != current) await _persist(selected);

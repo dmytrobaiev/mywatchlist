@@ -73,6 +73,28 @@ void main() {
       expect(clock.slept, const Duration(seconds: 2));
     });
 
+    test('a batch costs one token per alias, as AniList charges it', () async {
+      final clock = FakeClock();
+      final limiter = AnilistRateLimiter(clock: clock.call, sleep: clock.sleep);
+      await limiter.acquire(6);
+      expect(limiter.available, 24);
+      for (var i = 0; i < 4; i++) {
+        await limiter.acquire(6);
+      }
+      expect(clock.slept, Duration.zero);
+      // 30 used: the next 6-alias batch waits for 6 refills (12 s).
+      await limiter.acquire(6);
+      expect(clock.slept, const Duration(seconds: 12));
+    });
+
+    test('a batch bigger than the bucket waits for a full bucket, never forever', () async {
+      final clock = FakeClock();
+      final limiter = AnilistRateLimiter(limit: 4, clock: clock.call, sleep: clock.sleep);
+      await limiter.acquire(10);
+      expect(limiter.available, 0);
+      expect(clock.slept, Duration.zero);
+    });
+
     test('a minute later the bucket is full again, never fuller', () async {
       final clock = FakeClock();
       final limiter = AnilistRateLimiter(clock: clock.call, sleep: clock.sleep);

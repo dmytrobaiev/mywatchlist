@@ -42,6 +42,13 @@ class AppImage extends StatelessWidget {
   /// MAL's kaomoji, shown for a person without a picture.
   static const String noPictureAsset = 'assets/images/no-picture-kaomoji.png';
 
+  /// The "no picture" kaomoji of the app on screen (each tracker's holds its own sign), set
+  /// once at startup from the active tracker; MAL's [noPictureAsset] when unset.
+  static String Function()? noPictureResolver;
+
+  /// The kaomoji to draw now for a person without a picture.
+  static String get currentNoPictureAsset => noPictureResolver?.call() ?? noPictureAsset;
+
   /// True for a missing picture or a site's "no picture" image (MAL's question
   /// mark and `na` images, AniList's `default` pictures, Kitsu's `missing`).
   static bool isNoPicture(String? url) {
@@ -267,7 +274,7 @@ class AppImage extends StatelessWidget {
       // The kaomoji has a white background: the whole slot is white.
       return ColoredBox(
         color: Colors.white,
-        child: Image.asset(noPictureAsset, fit: BoxFit.contain, cacheWidth: 256),
+        child: Image.asset(currentNoPictureAsset, fit: BoxFit.contain, cacheWidth: 256),
       );
     }
     return _buildPlaceholder(context);

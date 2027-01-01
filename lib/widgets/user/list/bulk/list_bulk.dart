@@ -909,14 +909,15 @@ Future<ListEntryStatus?> pickBulkStatus(
   );
 }
 
-/// Asks before removing [count] titles from the user's list.
-Future<bool> confirmBulkRemove(BuildContext context, int count) async {
+/// Asks before removing [count] titles from the user's list. [description] names the
+/// tracker the data is deleted on (MyAnimeList's text by default).
+Future<bool> confirmBulkRemove(BuildContext context, int count, {String? description}) async {
   final s = S.of(context);
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(s.Bulk_Remove_Confirm(count)),
-      content: Text(s.Bulk_Remove_Desc),
+      content: Text(description ?? s.Bulk_Remove_Desc),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: Text(s.Cancel)),
         FilledButton.tonal(onPressed: () => Navigator.pop(context, true), child: Text(s.Bulk_Remove)),
@@ -1083,6 +1084,8 @@ Future<BulkResult> runBulkWithProgress(
   BuildContext context, {
   required int total,
   required Future<BulkResult> Function(void Function(int done) onProgress) work,
+  /// The progress line for `done` of `total` (MyAnimeList's text by default).
+  String Function(int done, int total)? progressLabel,
 }) async {
   final progress = ValueNotifier<int>(0);
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -1102,7 +1105,7 @@ Future<BulkResult> runBulkWithProgress(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(S.of(context).Bulk_Progress(done, total)),
+              Text(progressLabel?.call(done, total) ?? S.of(context).Bulk_Progress(done, total)),
               const SizedBox(height: 16),
               LinearProgressIndicator(value: total == 0 ? null : done / total),
             ],

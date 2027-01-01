@@ -1,96 +1,87 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/user_profile/sections/profile_tab.dart';
-import 'package:mywatchlist/screens/user_profile/sections/stats_section.dart' show statusLabels;
-import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart'
-    show anilistMediaType;
+import 'package:mywatchlist/pages/Anilist/anilist_staff_page.dart' show openAnilistStaff;
+import 'package:mywatchlist/pages/Anilist/anilist_studio_page.dart' show openAnilistStudio;
 import 'package:mywatchlist/services/api/Anilist/anilist_profile_service.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/widgets/Anilist/profile/profile_format.dart';
 import 'package:mywatchlist/widgets/Anilist/profile/profile_ranked.dart';
+import 'package:mywatchlist/widgets/Anilist/profile/profile_states.dart';
 import 'package:mywatchlist/widgets/charts/chart_card.dart';
 import 'package:mywatchlist/widgets/charts/chart_palette.dart';
 import 'package:mywatchlist/widgets/charts/ranked_bar_list.dart';
 import 'package:mywatchlist/widgets/charts/score_stack_chart.dart';
 import 'package:mywatchlist/widgets/charts/status_bar_chart.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
-import 'package:mywatchlist/widgets/user/profile/profile_format.dart';
+import 'package:mywatchlist/widgets/common/category_toggle.dart';
 
-/// Stats tab: an Anime / Manga switch, then the sub-pages of anilist.co's statistics
-/// (Overview, Genres, Tags, Voice actors, Staff, Studios). Each sub-page asks AniList the
-/// first time it is shown.
-class AnilistStatsTab extends StatefulWidget {
+/// The Stats tab, MAL's: the Anime / Manga switch, the key numbers, the list status chart,
+/// the score distribution, then the breakdowns (formats, lengths, years, countries, genres,
+/// tags, studios, voice actors, staff). Everything comes from AniList's `statistics`: the
+/// profile read brings the numbers and distributions, and the ranked statistics come in one
+/// more request per category when the tab scrolls down to them.
+class AnilistStatsSection extends StatefulWidget {
   final AnilistProfile profile;
+  final String storageKey;
   final AnilistProfileService? service;
 
-  const AnilistStatsTab({super.key, required this.profile, this.service});
+  const AnilistStatsSection({
+    super.key,
+    required this.profile,
+    required this.storageKey,
+    this.service,
+  });
 
   @override
-  State<AnilistStatsTab> createState() => _AnilistStatsTabState();
+  State<AnilistStatsSection> createState() => _AnilistStatsSectionState();
 }
 
-class _AnilistStatsTabState extends State<AnilistStatsTab> with AutomaticKeepAliveClientMixin {
-  String _category = 'anime';
-  AnilistStatsPart _part = AnilistStatsPart.overview;
+class _AnilistStatsSectionState extends State<AnilistStatsSection>
+    with AutomaticKeepAliveClientMixin {
+  late String _category = widget.profile.anime.list.isEmpty && !widget.profile.manga.list.isEmpty
+      ? 'manga'
+      : 'anime';
 
   @override
   bool get wantKeepAlive => true;
 
   AnilistProfileService get _service => widget.service ?? AnilistProfileService.instance;
 
-  String _partLabel(S s, AnilistStatsPart p) => switch (p) {
-        AnilistStatsPart.overview => s.Alpp_Stats_Overview,
-        AnilistStatsPart.genres => s.Prof_Dist_Genres,
-        AnilistStatsPart.tags => s.Alpp_Stats_Tags,
-        AnilistStatsPart.voiceActors => s.Alpp_Stats_Voice_Actors,
-        AnilistStatsPart.staff => s.Alpp_Stats_Staff,
-        AnilistStatsPart.studios => s.Prof_Dist_Studios,
-      };
-
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final s = S.of(context);
-    final manga = _category == 'manga';
     final profile = widget.profile;
-    final stats = manga ? profile.manga : profile.anime;
-    return ProfileTabScroll(
-      storageKey: 'al_stats_${profile.data.username}',
+    final manga = _category == 'manga';
+    final stats = profile.of(_category);
+    final colors = themedStatusChartColors(
+      AppColors.of(context),
+      context.select<PreferencesBloc?, List<int>>(
+          (bloc) => bloc?.state.general.statsChartColors ?? const []),
+    );
+    final cards = stats.list.isEmpty ? const <Widget>[] : _cards(context, stats, manga, colors);
+    return AnilistProfileTabScroll(
+      storageKey: widget.storageKey,
       slivers: [
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
-            child: SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(value: 'anime', label: Text(s.Prof_Anime)),
-                ButtonSegment(value: 'manga', label: Text(s.Prof_Manga)),
-              ],
-              selected: {_category},
-              onSelectionChanged: (v) => setState(() => _category = v.first),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: CategoryToggle<String>(
+                fontSize: 19,
+                items: [
+                  CategoryToggleItem(value: 'anime', label: s.Prof_Anime),
+                  CategoryToggleItem(value: 'manga', label: s.Prof_Manga),
+                ],
+                selected: _category,
+                onSelected: (value) => setState(() => _category = value),
+              ),
             ),
           ),
         ),
-        SliverToBoxAdapter(
-          child: SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              children: [
-                for (final p in AnilistStatsPart.values)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: ChoiceChip(
-                      label: Text(_partLabel(s, p)),
-                      selected: _part == p,
-                      onSelected: (_) => setState(() => _part = p),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
+        SliverToBoxAdapter(child: _SummaryCard(stats: stats, manga: manga)),
         if (stats.list.isEmpty)
           SliverToBoxAdapter(
             child: Padding(
@@ -99,37 +90,28 @@ class _AnilistStatsTabState extends State<AnilistStatsTab> with AutomaticKeepAli
                   textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
             ),
           )
-        else if (_part == AnilistStatsPart.overview) ...[
-          SliverToBoxAdapter(child: _SummaryCard(stats: stats, manga: manga)),
-          ..._overview(context, stats, manga),
-        ] else
-          SliverToBoxAdapter(
-            child: AnilistRankedStats(
-              key: ValueKey('${profile.data.username}/$_category/${_part.name}'),
-              username: profile.data.username,
-              category: _category,
-              part: _part,
-              service: widget.service,
-            ),
+        else
+          // Built lazily: the ranked statistics are asked only once scrolled to.
+          SliverList.builder(
+            key: ValueKey('cards_$_category'),
+            itemCount: cards.length,
+            itemBuilder: (context, i) => cards[i],
           ),
       ],
     );
   }
 
-  List<Widget> _overview(BuildContext context, AnilistCategoryStats stats, bool manga) {
+  List<Widget> _cards(
+      BuildContext context, AnilistCategoryStats stats, bool manga, List<Color> colors) {
     final s = S.of(context);
-    final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
-    final list = stats.list;
-    final colors = themedStatusChartColors(
-      AppColors.of(context),
-      context.select((PreferencesBloc bloc) => bloc.state.general.statsChartColors),
-    );
-    final labels = statusLabels(_category, s);
-    final folded = foldScores(stats.rawScores, widget.profile.scoreFormat);
-    final tens = !{'POINT_5', 'POINT_3'}.contains(widget.profile.scoreFormat);
-    String scoreLabel(int bucket) => switch (widget.profile.scoreFormat) {
-          'POINT_5' => '$bucket',
+    final primary = Theme.of(context).colorScheme.primary;
+    final profile = widget.profile;
+    final labels = anilistStatusLabels(_category, s);
+    final folded = foldScores(stats.rawScores, profile.scoreFormat);
+    final tens = !{'POINT_5', 'POINT_3'}.contains(profile.scoreFormat);
+    final scored = folded.fold<int>(0, (a, b) => a + b.count);
+    final unrated = stats.list.totalEntries - scored;
+    String scoreLabel(int bucket) => switch (profile.scoreFormat) {
           'POINT_3' => switch (bucket) {
               1 => s.Alpp_Score_Bad,
               2 => s.Alpp_Score_Neutral,
@@ -137,124 +119,147 @@ class _AnilistStatsTabState extends State<AnilistStatsTab> with AutomaticKeepAli
             },
           _ => '$bucket',
         };
+    AnilistBreakdownItem item(AnilistStatCount c, String label) =>
+        AnilistBreakdownItem(label: label, count: c.count, mean: c.mean, amount: c.amount);
+    final category = _category;
+    final username = profile.data.username;
     return [
-      SliverToBoxAdapter(
-        child: ChartCard(
-          title: manga ? s.Prof_Chart_Manga_Title : s.Prof_Chart_Anime_Title,
-          footer: Wrap(
-            spacing: 16,
-            runSpacing: 6,
-            children: [
-              for (var i = 0; i < 5; i++)
-                LegendDot(
-                    color: colors[i],
-                    label: '${labels[i]} · ${profileNumber(list.statusCounts[i])}'),
-            ],
-          ),
-          child: StatusBarChart(
-            values: [for (final c in list.statusCounts) c.toDouble()],
-            labels: labels,
-            colors: colors,
-          ),
-        ),
+      _StatusCard(
+        key: ValueKey('status_$category'),
+        stats: stats,
+        manga: manga,
+        labels: labels,
+        colors: colors,
       ),
-      if (folded.any((b) => b.count > 0))
-        SliverToBoxAdapter(
-          child: ChartCard(
-            title: s.Prof_Score_Dist,
-            child: tens
-                ? ScoreStackChart(
-                    scoreByStatus: {for (final b in folded) b.bucket: [b.count]},
-                    labels: [s.Prof_Score_Dist],
-                    colors: [primary],
-                  )
-                : BarStrip(
-                    color: primary,
-                    items: [
-                      for (final b in folded) AnilistStatCount(scoreLabel(b.bucket), b.count),
-                    ],
-                  ),
-          ),
-        ),
-      SliverToBoxAdapter(
-        child: _Lazy<AnilistStatsOverview>(
-          key: ValueKey('${widget.profile.data.username}/$_category/overview'),
-          load: () => _service.loadStatsOverview(widget.profile.data.username, _category),
-          builder: (context, o) => Column(
-            children: [
-              if (o.lengths.isNotEmpty)
-                ChartCard(
-                  title: manga ? s.Alpp_Stats_Chapter_Count : s.Alpp_Stats_Episode_Count,
-                  child: BarStrip(color: primary, items: o.lengths),
+      if (scored > 0)
+        ChartCard(
+          title: s.Prof_Score_Dist,
+          subtitle: unrated > 0 ? s.Prof_Unrated_Count(unrated) : null,
+          child: tens
+              ? ScoreStackChart(
+                  scoreByStatus: {for (final b in folded) b.bucket: [b.count]},
+                  labels: [s.Prof_Score_Dist],
+                  colors: [primary],
+                )
+              : AnilistBarStrip(
+                  color: primary,
+                  items: [for (final b in folded) AnilistStatCount(scoreLabel(b.bucket), b.count)],
                 ),
-              if (o.releaseYears.isNotEmpty)
-                ChartCard(
-                    title: s.Alpp_Stats_Release_Year,
-                    child: BarStrip(color: primary, items: o.releaseYears)),
-              if (o.startYears.isNotEmpty)
-                ChartCard(
-                    title: s.Alpp_Stats_Start_Year,
-                    child: BarStrip(color: primary, items: o.startYears)),
-              if (o.countries.isNotEmpty)
-                ChartCard(
-                  title: s.Alpp_Stats_Countries,
-                  child: RankedBarList(color: primary, items: [
-                    for (final c in o.countries)
-                      RankedBarItem(label: c.label, count: c.count, mean: c.mean),
-                  ]),
-                ),
-            ],
-          ),
         ),
-      ),
       if (stats.formats.isNotEmpty)
-        SliverToBoxAdapter(
-          child: ChartCard(
-            title: s.Prof_Dist_Media,
-            child: RankedBarList(color: primary, items: [
-              for (final f in stats.formats)
-                RankedBarItem(
-                  label: profileMediaTypeLabel(anilistMediaType(f.label) ?? f.label),
-                  count: f.count,
-                  mean: f.mean,
-                ),
-            ]),
-          ),
+        AnilistBreakdownCard(
+          key: ValueKey('formats_$category'),
+          title: s.Prof_Dist_Media,
+          manga: manga,
+          radar: true,
+          items: [for (final f in stats.formats) item(f, anilistFormatLabel(f.label))],
         ),
+      if (stats.lengths.isNotEmpty)
+        ChartCard(
+          title: manga ? s.Alpp_Stats_Chapter_Count : s.Alpp_Stats_Episode_Count,
+          child: AnilistBarStrip(color: primary, items: stats.lengths),
+        ),
+      if (stats.releaseYears.isNotEmpty)
+        ChartCard(
+          title: s.Alpp_Stats_Release_Year,
+          child: AnilistBarStrip(color: primary, items: stats.releaseYears, scrollToEnd: true),
+        ),
+      if (stats.startYears.isNotEmpty)
+        ChartCard(
+          title: manga ? s.Alpr_Year_Started_Reading : s.Alpp_Stats_Start_Year,
+          child: AnilistBarStrip(color: primary, items: stats.startYears, scrollToEnd: true),
+        ),
+      if (stats.countries.length > 1)
+        ChartCard(
+          title: s.Alpp_Stats_Countries,
+          child: RankedBarList(color: primary, items: [
+            for (final c in stats.countries)
+              RankedBarItem(label: anilistCountryLabel(c.label), count: c.count, mean: c.mean),
+          ]),
+        ),
+      if (stats.genres.isNotEmpty)
+        AnilistBreakdownCard(
+          key: ValueKey('genres_$category'),
+          title: s.Prof_Dist_Genres,
+          manga: manga,
+          radar: true,
+          items: [
+            for (final g in stats.genres)
+              AnilistBreakdownItem(
+                label: g.label,
+                count: g.count,
+                mean: g.mean,
+                amount: g.amount,
+                onTap: () => _showTitles(context, g.label, AnilistStatsPart.genres, g.label),
+              ),
+          ],
+        ),
+      _RankedCards(
+        key: ValueKey('ranked_$username/$category'),
+        load: () => _service.loadStatsExtras(username, category),
+        category: category,
+        onTitles: (name, part, key) => _showTitles(context, name, part, key),
+      ),
     ];
+  }
+
+  /// The titles counted in the row [key] of [part]: their ids come with the ranked
+  /// statistics (asked now when the tab has not read them yet).
+  void _showTitles(BuildContext context, String title, AnilistStatsPart part, String key) {
+    final username = widget.profile.data.username;
+    final category = _category;
+    showAnilistStatTitles(
+      context,
+      title: title,
+      category: category,
+      service: widget.service,
+      mediaIds: () async {
+        final extras = await _service.loadStatsExtras(username, category);
+        for (final r in extras[part]) {
+          if (r.name == key || '${r.id}' == key) return r.mediaIds;
+        }
+        return const <int>[];
+      },
+    );
   }
 }
 
-/// The key numbers on one flat card; the standard deviation and the planned time come with
-/// the Overview request and appear when it answers.
-class _SummaryCard extends StatefulWidget {
+/// The key numbers on one flat card (MAL's): the value in large, its label under it, the
+/// mean score in the score colour.
+class _SummaryCard extends StatelessWidget {
   final AnilistCategoryStats stats;
   final bool manga;
 
   const _SummaryCard({required this.stats, required this.manga});
 
   @override
-  State<_SummaryCard> createState() => _SummaryCardState();
-}
-
-class _SummaryCardState extends State<_SummaryCard> {
-  @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final list = widget.stats.list;
-    final manga = widget.manga;
+    final list = stats.list;
     final hasMean = (list.meanScore ?? 0) > 0;
     final tiles = <(String, String, Color?)>[
-      (s.Prof_Mean_Score, profileMean(list.meanScore),
+      (s.Prof_Mean_Score, anilistMean(list.meanScore),
           hasMean ? AppColors.of(context).score.color : null),
-      (s.Prof_Entries_Label, profileNumber(list.totalEntries), null),
+      (s.Prof_Entries_Label, anilistNumber(list.totalEntries), null),
       if (!manga)
         (s.Prof_Days_Label,
-            list.days == null ? s.Pp_No_Value : profileNumber(list.days!, digits: 1), null),
-      (manga ? s.Prof_Chapters_Label : s.Prof_Episodes_Label, profileNumber(list.progress), null),
-      if (manga) (s.Prof_Volumes_Label, profileNumber(list.volumes), null),
+            list.days == null ? s.Pp_No_Value : anilistNumber(list.days!, digits: 1), null),
+      (manga ? s.Prof_Chapters_Label : s.Prof_Episodes_Label, anilistNumber(list.progress), null),
+      if (manga) (s.Prof_Volumes_Label, anilistNumber(list.volumes), null),
+      (
+        s.Alpr_Std_Dev,
+        stats.standardDeviation > 0 ? anilistNumber(stats.standardDeviation, digits: 1) : s.Pp_No_Value,
+        null
+      ),
+      (
+        manga ? s.Alpr_Chapters_Planned : s.Alpr_Days_Planned,
+        manga
+            ? anilistNumber(stats.plannedAmount)
+            : anilistNumber(stats.plannedAmount / 1440, digits: 1),
+        null
+      ),
     ];
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -284,8 +289,7 @@ class _SummaryCardState extends State<_SummaryCard> {
                         Text(label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelMedium
-                                ?.copyWith(color: cs.onSurfaceVariant)),
+                            style: theme.textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
                       ],
                     ),
                   ),
@@ -298,27 +302,109 @@ class _SummaryCardState extends State<_SummaryCard> {
   }
 }
 
-/// Loads one value when first built (quietly: nothing while loading, a Retry line on a
-/// failure) and builds it.
-class _Lazy<T> extends StatefulWidget {
-  final Future<T> Function() load;
-  final Widget Function(BuildContext context, T value) builder;
+/// MAL's status chart: entries per status, or the time spent in each (days watched, chapters
+/// read).
+class _StatusCard extends StatefulWidget {
+  final AnilistCategoryStats stats;
+  final bool manga;
+  final List<String> labels;
+  final List<Color> colors;
 
-  const _Lazy({super.key, required this.load, required this.builder});
+  const _StatusCard({
+    super.key,
+    required this.stats,
+    required this.manga,
+    required this.labels,
+    required this.colors,
+  });
 
   @override
-  State<_Lazy<T>> createState() => _LazyState<T>();
+  State<_StatusCard> createState() => _StatusCardState();
 }
 
-class _LazyState<T> extends State<_Lazy<T>> {
-  late Future<T> _future = widget.load();
+class _StatusCardState extends State<_StatusCard> {
+  bool _byTime = false;
+
+  /// Planning has no time spent: the time view has the four other statuses.
+  bool get _hasTime => widget.stats.statusAmounts.take(4).any((a) => a > 0);
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<T>(
+    final s = S.of(context);
+    final manga = widget.manga;
+    final byTime = _byTime && _hasTime;
+    final slots = byTime ? 4 : 5;
+    final values = byTime
+        ? [
+            for (final a in widget.stats.statusAmounts.take(4))
+              manga ? a.toDouble() : a / 1440,
+          ]
+        : [for (final c in widget.stats.list.statusCounts) c.toDouble()];
+    String valueText(double v) => byTime
+        ? (manga ? s.Alpp_Chapters_Count(v.round()) : s.Prof_Days_Count(anilistNumber(v, digits: 1)))
+        : anilistNumber(v);
+    return ChartCard(
+      title: manga ? s.Prof_Chart_Manga_Title : s.Prof_Chart_Anime_Title,
+      actions: [
+        if (_hasTime)
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: [
+              ButtonSegment(value: false, label: Text(s.Prof_Chart_By_Entries)),
+              ButtonSegment(
+                  value: true, label: Text(manga ? s.Alpr_Chart_By_Chapters : s.Prof_Chart_By_Days)),
+            ],
+            selected: {byTime},
+            onSelectionChanged: (v) => setState(() => _byTime = v.first),
+          ),
+      ],
+      footer: Wrap(
+        spacing: 16,
+        runSpacing: 6,
+        children: [
+          for (var i = 0; i < slots; i++)
+            LegendDot(color: widget.colors[i], label: '${widget.labels[i]} · ${valueText(values[i])}'),
+        ],
+      ),
+      child: StatusBarChart(
+        values: values,
+        labels: widget.labels.take(slots).toList(),
+        colors: widget.colors.take(slots).toList(),
+        formatValue: byTime && !manga ? (v) => anilistNumber(v, digits: 1) : null,
+      ),
+    );
+  }
+}
+
+/// The ranked statistics read apart (tags, studios, voice actors, staff): one request when
+/// this first builds, a retry line when it fails.
+class _RankedCards extends StatefulWidget {
+  final Future<AnilistStatsExtras> Function() load;
+  final String category;
+  final void Function(String title, AnilistStatsPart part, String key) onTitles;
+
+  const _RankedCards({
+    super.key,
+    required this.load,
+    required this.category,
+    required this.onTitles,
+  });
+
+  @override
+  State<_RankedCards> createState() => _RankedCardsState();
+}
+
+class _RankedCardsState extends State<_RankedCards> {
+  late Future<AnilistStatsExtras> _future = widget.load();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final manga = widget.category == 'manga';
+    return FutureBuilder<AnilistStatsExtras>(
       future: _future,
       builder: (context, snapshot) {
-        if (snapshot.hasData) return widget.builder(context, snapshot.data as T);
         if (snapshot.hasError) {
           return Padding(
             padding: const EdgeInsets.all(12),
@@ -326,14 +412,57 @@ class _LazyState<T> extends State<_Lazy<T>> {
               child: TextButton.icon(
                 onPressed: () => setState(() => _future = widget.load()),
                 icon: const Icon(Icons.refresh),
-                label: Text(S.of(context).Prof_Retry),
+                label: Text(s.Prof_Retry),
               ),
             ),
           );
         }
-        return const Padding(
-          padding: EdgeInsets.all(24),
-          child: Center(child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5))),
+        final extras = snapshot.data;
+        if (extras == null) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(
+              child: SizedBox.square(
+                  dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
+            ),
+          );
+        }
+        AnilistBreakdownItem row(AnilistRankedStat r, AnilistStatsPart part) => AnilistBreakdownItem(
+              label: r.name,
+              count: r.count,
+              mean: r.mean,
+              amount: manga ? r.chapters : r.minutes,
+              imageUrl: r.imageUrl,
+              onTap: switch (part) {
+                AnilistStatsPart.staff || AnilistStatsPart.voiceActors =>
+                  r.id == null ? null : () => openAnilistStaff(context, r.id!),
+                AnilistStatsPart.studios =>
+                  r.id == null ? null : () => openAnilistStudio(context, r.id!),
+                _ => r.mediaIds.isEmpty
+                    ? null
+                    : () => widget.onTitles(r.name, part, r.id == null ? r.name : '${r.id}'),
+              },
+            );
+        Widget card(AnilistStatsPart part, String title, {bool people = false}) {
+          final rows = extras[part];
+          if (rows.isEmpty) return const SizedBox.shrink();
+          return AnilistBreakdownCard(
+            key: ValueKey('${part.name}_${widget.category}'),
+            title: title,
+            manga: manga,
+            people: people,
+            radar: part == AnilistStatsPart.tags,
+            items: [for (final r in rows) row(r, part)],
+          );
+        }
+
+        return Column(
+          children: [
+            card(AnilistStatsPart.tags, s.Alpp_Stats_Tags),
+            if (!manga) card(AnilistStatsPart.studios, s.Prof_Dist_Studios),
+            if (!manga) card(AnilistStatsPart.voiceActors, s.Alpp_Stats_Voice_Actors, people: true),
+            card(AnilistStatsPart.staff, s.Alpp_Stats_Staff, people: true),
+          ],
         );
       },
     );
@@ -341,13 +470,21 @@ class _LazyState<T> extends State<_Lazy<T>> {
 }
 
 /// A small bar chart of labelled buckets (years, lengths, 5-star scores), scrolling sideways
-/// when there are many; the count is printed over each bar.
-class BarStrip extends StatelessWidget {
+/// when there are many; the count is printed over each bar. [scrollToEnd] starts on the last
+/// buckets (the recent years).
+class AnilistBarStrip extends StatelessWidget {
   final List<AnilistStatCount> items;
   final Color color;
   final double height;
+  final bool scrollToEnd;
 
-  const BarStrip({super.key, required this.items, required this.color, this.height = 140});
+  const AnilistBarStrip({
+    super.key,
+    required this.items,
+    required this.color,
+    this.height = 140,
+    this.scrollToEnd = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -359,27 +496,42 @@ class BarStrip extends StatelessWidget {
       height: height + 36,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
+        reverse: scrollToEnd,
         itemCount: items.length,
         itemBuilder: (context, i) {
-          final item = items[i];
+          final item = items[scrollToEnd ? items.length - 1 - i : i];
           return SizedBox(
             width: 44,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Text(item.count == 0 ? '' : profileNumber(item.count), style: labelStyle),
-                const SizedBox(height: 2),
-                Container(
-                  width: 22,
-                  height: (height * item.count / max).clamp(item.count == 0 ? 0 : 3, height).toDouble(),
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+            child: Tooltip(
+              message: item.mean > 0
+                  ? '${item.label} · ${anilistNumber(item.count)} · '
+                      '${S.of(context).Prof_Dist_Mean(anilistNumber(item.mean, digits: 2))}'
+                  : '${item.label} · ${anilistNumber(item.count)}',
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Text(item.count == 0 ? '' : anilistNumber(item.count), style: labelStyle),
+                  const SizedBox(height: 2),
+                  // The bar takes what the two labels leave (they grow with the text size).
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: FractionallySizedBox(
+                        heightFactor: item.count == 0 ? 0 : (item.count / max).clamp(0.02, 1.0),
+                        child: Container(
+                          width: 22,
+                          decoration: BoxDecoration(
+                            color: color,
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(item.label, maxLines: 1, style: labelStyle),
-              ],
+                  const SizedBox(height: 4),
+                  Text(item.label, maxLines: 1, style: labelStyle),
+                ],
+              ),
             ),
           );
         },

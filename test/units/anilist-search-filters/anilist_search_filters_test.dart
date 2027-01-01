@@ -2,17 +2,23 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/data/cache/query_cache.dart';
+import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_catalog.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_browse_screen.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_result_tiles.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../helpers/no_network.dart';
 
@@ -130,10 +136,11 @@ void main() {
       expect(q.copyWith(onList: true).variables(adultAllowed: true).containsKey('onList'), isFalse);
     });
 
-    test('search match without a text sorts by popularity', () {
+    test('the relevance sort sends the most popular matches first, with or without a text', () {
       const q = AnilistMediaQuery(category: 'anime', sort: 'SEARCH_MATCH');
       expect(q.variables(adultAllowed: true)['sort'], ['POPULARITY_DESC']);
-      expect(q.copyWith(search: 'x').variables(adultAllowed: true)['sort'], ['SEARCH_MATCH']);
+      // AniList's SEARCH_MATCH puts obscure titles first ("dragon": Tobidase! Machine Hiryuu).
+      expect(q.copyWith(search: 'x').variables(adultAllowed: true)['sort'], ['POPULARITY_DESC']);
     });
 
     test('copyWith clears with an explicit null and keeps otherwise', () {
@@ -328,7 +335,21 @@ void main() {
   });
 
   group('AnilistCatalog', () {
-    setUp(() => SharedPreferences.setMockInitialValues({}));
+    // The device copy lives in the app's database (an in-memory one here).
+    late AppDatabase db;
+    late AnilistDiskCache disk;
+    var diskNow = DateTime(2026, 10, 29, 12);
+    setUpAll(sqfliteFfiInit);
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      diskNow = DateTime(2026, 10, 29, 12);
+      db = await AppDatabase.inMemoryForTest(databaseFactoryFfi);
+      disk = AnilistDiskCache(cache: QueryCache(database: db, clock: () => diskNow), clock: () => diskNow);
+    });
+    tearDown(() async {
+      await AnilistDiskCache.flush();
+      await db.close();
+    });
 
     test('one batched request, kept a day in memory and on the device', () async {
       final log = <Sent>[];
@@ -336,6 +357,7 @@ void main() {
       AnilistCatalog make() => AnilistCatalog(
             client: fakeGql(log, (_) => fixture('catalog')),
             clock: () => now,
+            disk: disk,
           );
       final catalog = make();
       final data = await catalog.load();
@@ -356,12 +378,14 @@ void main() {
       expect(log, hasLength(1));
 
       // A new instance (next launch) reads the device copy.
+      await AnilistDiskCache.flush();
       final again = await make().load();
       expect(log, hasLength(1));
       expect(again.tags.length, data.tags.length);
 
       // A day later it asks again.
       now = now.add(const Duration(days: 1, minutes: 1));
+      diskNow = now;
       await make().load();
       expect(log, hasLength(2));
     });
@@ -369,6 +393,7 @@ void main() {
     test('a failure serves the last copy, else the built-in genres', () async {
       final failing = AnilistCatalog(
         client: AnilistGraphql(sender: (_, {required auth}) async => http.Response('nope', 500)),
+        disk: disk,
       );
       final fallback = await failing.load();
       expect(fallback.isFallback, isTrue);
@@ -376,10 +401,12 @@ void main() {
       expect(fallback.tags, isEmpty);
 
       final old = DateTime(2026, 10, 1);
-      final ok = AnilistCatalog(client: fakeGql([], (_) => fixture('catalog')), clock: () => old);
+      final ok = AnilistCatalog(client: fakeGql([], (_) => fixture('catalog')), clock: () => old, disk: disk);
       await ok.load();
+      await AnilistDiskCache.flush();
       final stale = await AnilistCatalog(
         client: AnilistGraphql(sender: (_, {required auth}) async => http.Response('nope', 500)),
+        disk: disk,
       ).load();
       expect(stale.isFallback, isFalse);
       expect(stale.tags, isNotEmpty);
@@ -449,7 +476,7 @@ void main() {
           'title': {'romaji': name},
         };
 
-    testWidgets('search: rows, filter bar, kinds', (tester) async {
+    testWidgets('search: MyAnimeList\'s search screen, filter chips, kinds', (tester) async {
       final log = <Sent>[];
       final gql = fakeGql(log, (sent) {
         if (sent.query.contains('characters(')) {
@@ -469,44 +496,45 @@ void main() {
           };
         }
         if (sent.query.contains('GenreCollection')) return http.Response('no', 500);
+        if (sent.query.contains('tagsAnime:')) return http.Response('no', 500);
         return page([title(1, 'First show'), title(2, 'Second show')]);
       });
       final service = AnilistDiscoverService(client: gql, signedIn: () => false, appAdult: () => false);
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: const [S.delegate],
-        supportedLocales: S.delegate.supportedLocales,
-        home: AnilistBrowseScreen(
-          title: '',
-          query: const AnilistMediaQuery(category: 'anime', sort: 'SEARCH_MATCH', genre: 'Drama'),
-          searchable: true,
-          service: service,
-          catalog: AnilistCatalog(client: gql),
+      final prefs = PreferencesBloc(store: PreferencesStore(await SharedPreferences.getInstance()));
+      addTearDown(prefs.close);
+      await tester.pumpWidget(MultiBlocProvider(
+        providers: [BlocProvider.value(value: prefs)],
+        child: MaterialApp(
+          localizationsDelegates: const [S.delegate],
+          supportedLocales: S.delegate.supportedLocales,
+          home: AnilistBrowseScreen(
+            title: '',
+            query: const AnilistMediaQuery(category: 'anime', sort: 'SEARCH_MATCH', genre: 'Drama'),
+            searchable: true,
+            service: service,
+            catalog: AnilistCatalog(client: gql),
+          ),
         ),
       ));
       await tester.pumpAndSettle();
 
+      // A filter alone browses at once: the titles as the cards of the list.
       expect(find.text('First show'), findsOneWidget);
-      expect(find.text('#2'), findsOneWidget);
-      expect(find.text('72%'), findsNWidgets(2));
-      expect(find.text('TV · 12 eps'), findsNWidgets(2));
-      // Signed out: no pencil.
-      expect(find.byIcon(Icons.edit_rounded), findsNothing);
-      // Filter bar: filters, sort (popularity: no text yet), the genre chip.
-      expect(find.text('Filters'), findsOneWidget);
-      expect(find.text('Popularity'), findsOneWidget);
-      expect(find.text('Drama'), findsOneWidget);
+      expect(find.text('Second show'), findsOneWidget);
       final search = log.lastWhere((s) => s.query.contains('media('));
       expect(search.variables['genre_in'], ['Drama']);
+      // The filter button and the chip of the genre.
+      expect(find.byKey(const ValueKey('alx-search-filters')), findsOneWidget);
+      expect(find.widgetWithText(InputChip, 'Drama'), findsOneWidget);
 
-      // Removing the genre chip searches again without it.
-      await tester.tap(find.descendant(of: find.widgetWithText(InputChip, 'Drama'), matching: find.byType(Icon)));
+      await tester.tap(find.byKey(const ValueKey('alx-search-pill-characters')));
       await tester.pumpAndSettle();
-      expect(log.lastWhere((s) => s.query.contains('media(')).variables.containsKey('genre_in'), isFalse);
-
-      await tester.tap(find.text('Characters'));
+      // Characters have no title filters; the genre is dropped from the chips.
+      expect(find.byKey(const ValueKey('alx-search-filters')), findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('alx-search-field')), 'fri');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
       expect(find.text('Frieren'), findsOneWidget);
-      expect(find.text('Filters'), findsNothing);
     });
   });
 }

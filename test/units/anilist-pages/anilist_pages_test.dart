@@ -227,10 +227,13 @@ void main() {
       expect((await a.statusCounts('anime'))![ListEntryStatus.completed], 2);
     });
 
-    test('the same first page twice is a refresh and asks AniList again', () async {
+    test('the same first page twice reads the kept list; a pull to refresh asks AniList', () async {
       final log = <String>[];
       final a = adapter(log: log);
       await a.fetch(category: 'anime', status: null, offset: 0, limit: 1000);
+      await a.fetch(category: 'anime', status: null, offset: 0, limit: 1000);
+      expect(log.length, 1);
+      a.pulledToRefresh('anime', null);
       await a.fetch(category: 'anime', status: null, offset: 0, limit: 1000);
       expect(log.length, 2);
     });
@@ -363,10 +366,10 @@ void main() {
         },
       });
       expect(p.data.username, 'me');
-      expect(p.data.anime.meanScore, 7.55);
-      expect(p.data.anime.days, 2);
-      expect(p.data.anime.current, 3);
-      expect(p.data.anime.statusCounts, [3, 5, 0, 0, 2]);
+      expect(p.anime.list.meanScore, 7.55);
+      expect(p.anime.list.days, 2);
+      expect(p.anime.list.current, 3);
+      expect(p.anime.list.statusCounts, [3, 5, 0, 0, 2]);
       expect(p.anime.scores, {8: 3});
       expect(p.anime.genres.single.mean, 8);
       expect(p.favorites.anime.single.malId, 50);

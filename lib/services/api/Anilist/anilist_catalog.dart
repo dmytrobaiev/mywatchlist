@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -198,27 +200,40 @@ class AnilistCatalogData {
 }
 
 /// Loads [AnilistCatalogData] in one request (four aliases, one rate-limit token) and keeps it
-/// a day, in memory and on the device. A failed refresh keeps serving the last copy; with no
-/// copy at all, the built-in genres ([AnilistCatalogData.fallback]).
+/// a day, in memory and on the device (the app's SQLite cache, [AnilistDiskCache]). A failed
+/// refresh keeps serving the last copy; with no copy at all, the built-in genres
+/// ([AnilistCatalogData.fallback]).
+///
+/// Earlier versions kept it in SharedPreferences under [legacyPrefsKey]: the first read moves
+/// that copy to the database and deletes the key.
 class AnilistCatalog {
   AnilistCatalog({
     AnilistGraphql? client,
     Future<SharedPreferences> Function()? prefs,
     DateTime Function()? clock,
+    AnilistDiskCache? disk,
   })  : _client = client,
         _prefs = prefs ?? SharedPreferences.getInstance,
+        _disk = disk,
         _clock = clock ?? DateTime.now;
 
   static AnilistCatalog instance = AnilistCatalog();
 
   static const Duration maxAge = Duration(days: 1);
-  static const String storageKey = 'anilist_catalog_v1';
+
+  /// The SharedPreferences key of the catalog before it moved to the database.
+  static const String legacyPrefsKey = 'anilist_catalog_v1';
+
+  /// Its key in the database.
+  static const String diskKey = 'catalog';
 
   final AnilistGraphql? _client;
   final Future<SharedPreferences> Function() _prefs;
+  final AnilistDiskCache? _disk;
   final DateTime Function() _clock;
 
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
+  AnilistDiskCache get _store => _disk ?? AnilistDiskCache.instance;
 
   AnilistCatalogData? _data;
   Future<AnilistCatalogData>? _loading;
@@ -249,7 +264,7 @@ class AnilistCatalog {
       final fetched = AnilistCatalogData.fromAnswer(batch.data, _clock());
       if (fetched.genres.isEmpty) throw const AnilistError(200, 'No genres');
       _data = fetched;
-      await _writeDisk(fetched);
+      unawaited(_writeDisk(fetched));
       return fetched;
     } catch (_) {
       return _data ??= AnilistCatalogData.fallback();
@@ -257,21 +272,40 @@ class AnilistCatalog {
   }
 
   Future<AnilistCatalogData?> _readDisk() async {
+    // Any age: an old copy is still what a failed refresh shows ([_fresh] decides the read).
+    final hit = await _store.read(diskKey);
+    final saved = hit == null ? null : AnilistCatalogData.fromJson(hit.json);
+    return saved ?? await _migrateLegacy();
+  }
+
+  /// The copy SharedPreferences held before the database, moved to it once (the key is
+  /// deleted, also when unreadable). Null when there was none.
+  Future<AnilistCatalogData?> _migrateLegacy() async {
     try {
-      final raw = (await _prefs()).getString(storageKey);
+      final prefs = await _prefs();
+      final raw = prefs.getString(legacyPrefsKey);
       if (raw == null) return null;
       // About 120 KB of JSON: decoded off the UI isolate.
-      return await Isolate.run(() => AnilistCatalogData.fromJson(json.decode(raw)));
+      final data = await Isolate.run(() => AnilistCatalogData.fromJson(json.decode(raw)));
+      if (data == null) {
+        await prefs.remove(legacyPrefsKey);
+        return null;
+      }
+      await _writeDisk(data);
+      // Deleted once the database holds it (without a database the old copy stays).
+      if (await _store.read(diskKey) != null) await prefs.remove(legacyPrefsKey);
+      return data;
     } catch (_) {
       return null;
     }
   }
 
-  Future<void> _writeDisk(AnilistCatalogData data) async {
-    try {
-      await (await _prefs()).setString(storageKey, json.encode(data.toJson()));
-    } catch (_) {
-      // A cache that cannot be written only costs a request next time.
-    }
-  }
+  Future<void> _writeDisk(AnilistCatalogData data) => _store.write(
+        diskKey,
+        data.toJson(),
+        maxAge: maxAge,
+        // The catalog's own time: its age survives the move from SharedPreferences.
+        at: data.fetchedAt,
+        large: true,
+      );
 }

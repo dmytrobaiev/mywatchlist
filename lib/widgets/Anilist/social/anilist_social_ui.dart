@@ -8,7 +8,7 @@ import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_likes_sheet.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumAvatar;
+import 'package:mywatchlist/widgets/Anilist/social/anilist_forum_common.dart';
 
 /// "now", "5 min", "3 h", "2 d", then the date in the app locale.
 String formatAnilistTime(DateTime? time, {DateTime? now}) {
@@ -96,7 +96,8 @@ Future<bool> confirmAnilistDelete(BuildContext context, String title) async {
   return ok == true;
 }
 
-/// Avatar, name and time of a post; the name and the picture open the profile.
+/// Avatar, name and time of a post (MyAnimeList's post header); the name and the picture
+/// open the AniList profile. [subtitle] ("to Someone" with the time) goes under the name.
 class AnilistAuthorLine extends StatelessWidget {
   const AnilistAuthorLine({
     super.key,
@@ -120,37 +121,43 @@ class AnilistAuthorLine extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final name = user?.name ?? '';
-    final second = subtitle ?? formatAnilistTime(time);
+    final when = formatAnilistTime(time);
+    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    // MyAnimeList's post header: picture, the name in bold and the time beside it.
+    final nameRow = Row(
+      children: [
+        Flexible(
+          child: Text(
+            name.isEmpty ? S.current.Fc_User_Default : name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w600),
+          ),
+        ),
+        if (when.isNotEmpty && subtitle == null) ...[
+          const SizedBox(width: 10),
+          Text(when, maxLines: 1, style: muted),
+        ],
+      ],
+    );
     return Row(
       children: [
-        GestureDetector(
-          onTap: () => openAnilistUser(context, name),
-          child: ForumAvatar(username: name, url: user?.avatarUrl, size: size, tappable: false),
-        ),
+        AnilistAvatar(username: name, url: user?.avatarUrl, size: size),
         const SizedBox(width: 10),
         Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(6),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: () => openAnilistUser(context, name),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall,
-                ),
-                if (second.isNotEmpty)
-                  Text(
-                    second,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            child: subtitle == null
+                ? nameRow
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      nameRow,
+                      Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+                    ],
                   ),
-              ],
-            ),
           ),
         ),
         if (trailing != null) trailing!,

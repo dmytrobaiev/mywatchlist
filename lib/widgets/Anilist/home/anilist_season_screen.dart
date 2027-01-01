@@ -1,10 +1,14 @@
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_feeds_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/widgets/Anilist/cards/anilist_title_card.dart';
+import 'package:mywatchlist/widgets/Anilist/home/anilist_home_async.dart' show anilistHomeCachePrefix;
 import 'package:mywatchlist/widgets/Anilist/home/anilist_home_cards.dart';
+import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 
 /// Opens AniList's season view (the current season unless [season] and [year] are given).
 Future<void> openAnilistSeason(BuildContext context, {String? season, int? year}) {
@@ -59,7 +63,23 @@ class _AnilistSeasonScreenState extends State<AnilistSeasonScreen> {
 
   AnilistFeedsService get _service => widget.service ?? AnilistFeedsService.instance;
 
-  Future<AnilistFeed> _load({bool force = false}) => _service.season(_season, _year, force: force);
+  /// The first page of every tab is kept in the app's shared cache: the same season opened
+  /// again (or left and reopened) within [keepFor] asks nothing.
+  static const Duration keepFor = Duration(minutes: 30);
+
+  String get _cacheKey => '$anilistHomeCachePrefix${_service.homeScope()}:season:$_season:$_year';
+
+  Future<AnilistFeed> _load({bool force = false}) {
+    final key = _cacheKey;
+    if (!force) {
+      final kept = HomeSectionCache.fresh<AnilistFeed>(key, keepFor);
+      if (kept != null) return SynchronousFuture(kept);
+    }
+    return _service.season(_season, _year, force: force).then((feed) {
+      HomeSectionCache.put(key, feed);
+      return feed;
+    });
+  }
 
   void _move((String, int) to) => setState(() {
         _season = to.$1;
@@ -198,21 +218,10 @@ class _SeasonGridState extends State<_SeasonGrid> with AutomaticKeepAliveClientM
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
             sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 140,
-                childAspectRatio: 0.52,
-                crossAxisSpacing: 4,
-                mainAxisSpacing: 4,
-              ),
+              gridDelegate: anilistTitleGridDelegate(maxWidth: 140, aspect: 0.62),
               itemCount: _items.length,
               itemBuilder: (context, i) => RepaintBoundary(
-                child: LayoutBuilder(
-                  builder: (context, c) => AnilistHomeCard(
-                    media: _items[i],
-                    width: c.maxWidth,
-                    height: c.maxHeight,
-                  ),
-                ),
+                child: AnilistTitleCard.media(_items[i], key: ValueKey('season-${_items[i].id}')),
               ),
             ),
           ),

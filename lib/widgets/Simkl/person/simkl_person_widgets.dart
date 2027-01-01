@@ -90,12 +90,16 @@ class SimklPersonPlaceholder extends StatelessWidget {
 
   const SimklPersonPlaceholder({super.key, this.radius});
 
-  /// simkl.com's default profile picture (`img_tv/ico_profile_guest.png`), bundled.
-  static const String asset = 'assets/images/simkl-no-person.png';
+  /// The Simkl app's "no picture" kaomoji (holding a SIMKL sign), like MAL's own.
+  static const String asset = 'assets/images/no-picture-kaomoji-simkl.png';
 
   @override
   Widget build(BuildContext context) {
-    final image = Image.asset(asset, fit: BoxFit.cover, cacheWidth: 256);
+    // The kaomoji has a white background: the whole shape is white.
+    final image = ColoredBox(
+      color: Colors.white,
+      child: Image.asset(asset, fit: BoxFit.contain, cacheWidth: 256),
+    );
     return radius == null
         ? ClipOval(child: SizedBox.expand(child: image))
         : ClipRRect(borderRadius: radius!, child: SizedBox.expand(child: image));
