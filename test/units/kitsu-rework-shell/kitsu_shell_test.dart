@@ -92,11 +92,12 @@ void main() {
     }
   });
 
-  testWidgets('the header has search, bookmarks, calendar, the bell and settings', (tester) async {
+  testWidgets('the header has music, bookmarks, calendar, the bell and settings (search is in the bottom bar)', (tester) async {
     await pumpApp(tester);
-    for (final key in ['search', 'bookmarks', 'calendar', 'notifications', 'settings']) {
+    for (final key in ['music', 'bookmarks', 'calendar', 'notifications', 'settings']) {
       expect(find.byKey(ValueKey('kitsu-bar-$key')), findsOneWidget, reason: key);
     }
+    expect(find.byKey(const ValueKey('kitsu-bar-search')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('kitsu-bar-settings')));
     await tester.pumpAndSettle();
     expect(find.byType(KitsuAppSettingsPage), findsOneWidget);

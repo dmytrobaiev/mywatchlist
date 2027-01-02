@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/data/db/schema_v1.dart';
+import 'package:mywatchlist/data/db/schema_v2.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
@@ -18,7 +19,7 @@ class AppDatabase {
   AppDatabase._(this._db, this.path);
 
   /// Current production schema version.
-  static const int currentVersion = 1;
+  static const int currentVersion = 2;
 
   /// Default database file name inside `getDatabasesPath()`.
   static const String fileName = 'mywatchlist.db';
@@ -41,6 +42,11 @@ class AppDatabase {
   static final Map<int, MigrationStep> defaultMigrations = <int, MigrationStep>{
     1: (db) async {
       for (final statement in schemaV1Statements) {
+        await db.execute(statement);
+      }
+    },
+    2: (db) async {
+      for (final statement in schemaV2Statements) {
         await db.execute(statement);
       }
     },
@@ -148,7 +154,7 @@ class AppDatabase {
   /// Row counts for every schema table (used by Storage & Diagnostics screens).
   Future<Map<String, int>> tableRowCounts() async {
     final counts = <String, int>{};
-    for (final table in schemaV1Tables) {
+    for (final table in [...schemaV1Tables, ...schemaV2Tables]) {
       final result = await _db.rawQuery('SELECT COUNT(*) AS c FROM $table');
       final count = Sqflite.firstIntValue(result) ?? 0;
       counts[table] = count;

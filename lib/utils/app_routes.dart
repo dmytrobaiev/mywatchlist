@@ -246,6 +246,27 @@ abstract final class AppRoutes {
         ContentDetailedScreen(node: null, id: id, category: category),
       );
 
+  /// Opens an anime on the active tracker's own page from its ids there (the music pages know
+  /// an anime by its MAL, AniList and Kitsu ids). Returns false when the active tracker has no
+  /// id for it (Simkl, or an anime the tracker does not list), so the caller can say so.
+  static Future<bool> openTrackerAnime(BuildContext context,
+      {int? malId, int? anilistId, int? kitsuId}) async {
+    switch (_activeTracker(context)) {
+      case AccountType.anilist:
+        if (anilistId == null) return false;
+        await openAnilistTitle(context, category: 'anime', id: anilistId);
+      case AccountType.kitsu:
+        if (kitsuId == null) return false;
+        await openKitsuTitle(context, kind: KitsuMediaKind.anime, id: '$kitsuId');
+      case AccountType.simkl:
+        return false;
+      case _:
+        if (malId == null) return false;
+        await openContent(context, id: malId);
+    }
+    return true;
+  }
+
   /// Opens the MyAnimeList private messages on the inbox, or on the sent box with [sent].
   static Future<void> openMalMessages(BuildContext context, {bool sent = false}) =>
       push<void>(context, MalMessagesScreen(initialTab: sent ? 1 : 0));

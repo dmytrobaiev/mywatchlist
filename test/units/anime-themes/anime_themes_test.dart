@@ -42,6 +42,13 @@ class FakeAudio implements ThemeAudioBackend {
   @override
   Future<void> play() async => calls.add('play');
   @override
+  Future<void> insert(int index, List<ThemeTrack> tracks) async =>
+      calls.add('insert @$index ${tracks.map((t) => t.id).join(',')}');
+  @override
+  Future<void> removeAt(int index) async => calls.add('remove @$index');
+  @override
+  Future<void> move(int from, int to) async => calls.add('move $from>$to');
+  @override
   Future<void> pause() async => calls.add('pause');
   @override
   Future<void> seek(Duration position, {int? index}) async {
@@ -249,8 +256,15 @@ void main() {
     test('shuffle and repeat (off, playlist, song)', () async {
       final p = ThemePlayer.instance;
       await p.playFrom(anime1, 0);
+      final order = [for (final t in p.queue) t.id];
       await p.toggleShuffle();
-      expect(audio.calls.last, 'shuffle true');
+      // Shuffle mixes the queue itself (the song playing stays first), and off puts it back.
+      expect(p.shuffle, isTrue);
+      expect(p.current?.id, order.first);
+      expect({for (final t in p.queue) t.id}, order.toSet());
+      await p.toggleShuffle();
+      expect([for (final t in p.queue) t.id], order);
+      await p.toggleShuffle();
       await p.cycleRepeat();
       expect(p.repeat, ThemeRepeat.all);
       await p.cycleRepeat();

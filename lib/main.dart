@@ -55,6 +55,7 @@ import 'package:mywatchlist/user/list_cache/list_status_sync.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:mywatchlist/user/language/language_state.dart';
 import 'package:mywatchlist/user/language/supported_languages.dart';
+import 'package:mywatchlist/services/music/music_models.dart' show musicAdultAllowed;
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/requests/requests_bloc.dart';
 import 'package:mywatchlist/user/theme/theme_bloc.dart';
@@ -175,6 +176,8 @@ void main() async {
         AccountType.simkl => 'assets/images/no-picture-kaomoji-simkl.png',
         AccountType.myanimelist || AccountType.none => AppImage.noPictureAsset,
       };
+  // The music pages follow Settings > Adult content (AnimeThemes' nsfw versions).
+  musicAdultAllowed = () => Preferences.general.nsfw;
   writeQueueRepository?.startAutoResume(userManager: userManager);
 
   // What the app last read of the MAL website (notifications, friends, messages, chats), so

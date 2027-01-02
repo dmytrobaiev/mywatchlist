@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/screens/music/music_routes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
@@ -28,6 +29,9 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
   final bool showAvatar;
   final bool showSearch;
   final bool showBookmarks;
+
+  /// The music pages (AnimeThemes): the home header only.
+  final bool showMusic;
   final bool showCalendar;
   final bool showMessages;
   final bool showSettings;
@@ -54,6 +58,7 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
     this.showAvatar = false,
     this.showSearch = false,
     this.showBookmarks = true,
+    this.showMusic = false,
     this.showCalendar = true,
     this.showMessages = false,
     this.showSettings = false,
@@ -149,6 +154,13 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
             iconSize: 23.5,
             tooltip: s.Hw_Bookmarks,
             onTap: onBookmarksTap ?? () => unawaited(AppRoutes.openBookmarks(context)),
+          ),
+        if (showMusic)
+          _BarButton(
+            icon: Icons.music_note_rounded,
+            iconSize: 23.0,
+            tooltip: s.Music_Title,
+            onTap: () => unawaited(MusicRoutes.home(context)),
           ),
         if (showCalendar)
           _BarButton(

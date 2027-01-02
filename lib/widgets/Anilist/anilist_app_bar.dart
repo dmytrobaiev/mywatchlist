@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/screens/music/music_routes.dart';
 import 'package:mywatchlist/apps/anilist/anilist_app_settings_page.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_search_page.dart';
@@ -18,6 +19,7 @@ class AnilistAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.titleWidget,
     this.showSearch = true,
     this.showBookmarks = true,
+    this.showMusic = true,
     this.showCalendar = true,
     this.showNotifications = true,
     this.showSettings = true,
@@ -29,6 +31,9 @@ class AnilistAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? titleWidget;
   final bool showSearch;
   final bool showBookmarks;
+
+  /// The music button (the home header only).
+  final bool showMusic;
   final bool showCalendar;
   final bool showNotifications;
   final bool showSettings;
@@ -57,6 +62,7 @@ class AnilistAppBar extends StatelessWidget implements PreferredSizeWidget {
                 AnilistBarButtons(
                   showSearch: showSearch,
                   showBookmarks: showBookmarks,
+                  showMusic: showMusic,
                   showCalendar: showCalendar,
                   showNotifications: showNotifications,
                   showSettings: showSettings,
@@ -92,6 +98,7 @@ class AnilistBarButtons extends StatelessWidget {
     super.key,
     this.showSearch = true,
     this.showBookmarks = true,
+    this.showMusic = false,
     this.showCalendar = true,
     this.showNotifications = true,
     this.showSettings = true,
@@ -100,6 +107,10 @@ class AnilistBarButtons extends StatelessWidget {
 
   final bool showSearch;
   final bool showBookmarks;
+
+  /// The music pages (AnimeThemes), in the search button's place: the home header only (the
+  /// search is in the bottom bar).
+  final bool showMusic;
   final bool showCalendar;
   final bool showNotifications;
   final bool showSettings;
@@ -120,7 +131,15 @@ class AnilistBarButtons extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (showSearch)
+        if (showMusic)
+          _BarButton(
+            key: const ValueKey('anilist-bar-music'),
+            icon: Icons.music_note_rounded,
+            iconSize: 23,
+            tooltip: s.Music_Title,
+            onTap: () => unawaited(MusicRoutes.home(context)),
+          ),
+        if (showSearch && !showMusic)
           _BarButton(
             key: const ValueKey('anilist-bar-search'),
             icon: Icons.search_rounded,

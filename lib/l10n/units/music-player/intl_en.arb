@@ -1,0 +1,14 @@
+{
+  "@@locale": "en",
+  "Mn_Show_Video": "Show the video",
+  "Mn_Hide_Video": "Hide the video",
+  "Mn_Video_Failed": "Couldn't load the video",
+  "Mn_Up_Next": "Up next",
+  "Mn_Radio": "Radio",
+  "Mn_Remove_Queue": "Remove from the queue",
+  "Mn_Nothing_Playing": "Nothing is playing",
+  "Mn_Browse_Music": "Browse music",
+  "Mn_Open_Player": "Open the player",
+  "Mn_Song_Menu": "Song options",
+  "Mn_Reorder": "Drag to reorder"
+}

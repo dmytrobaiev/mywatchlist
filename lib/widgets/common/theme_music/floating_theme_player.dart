@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/music/music_routes.dart';
 import 'package:mywatchlist/services/theme_music/theme_player.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
@@ -158,6 +159,11 @@ class _FloatingThemePlayerState extends State<FloatingThemePlayer> {
                     : _Panel(
                         track: track,
                         navigator: widget.navigator,
+                        onOpen: () {
+                          setState(() => _expanded = false);
+                          final context = widget.navigator()?.context;
+                          if (context != null) MusicRoutes.nowPlaying(context);
+                        },
                         onClose: () {
                           setState(() => _expanded = false);
                           player.stop();
@@ -400,7 +406,11 @@ class _Panel extends StatelessWidget {
   final NavigatorState? Function() navigator;
   final VoidCallback onClose;
 
-  const _Panel({required this.track, required this.navigator, required this.onClose});
+  /// Opens the full player.
+  final VoidCallback onOpen;
+
+  const _Panel(
+      {required this.track, required this.navigator, required this.onOpen, required this.onClose});
 
   @override
   Widget build(BuildContext context) {
@@ -506,6 +516,16 @@ class _Panel extends StatelessWidget {
             const Spacer(),
             Semantics(
               button: true,
+              label: s.Mn_Open_Player,
+              child: InkResponse(
+                onTap: onOpen,
+                radius: 20,
+                child: Icon(Icons.open_in_full_rounded, size: 20, color: scheme.onSurface),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Semantics(
+              button: true,
               label: s.Ath_Stop,
               child: InkResponse(
                 onTap: onClose,
@@ -516,10 +536,13 @@ class _Panel extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        Text(track.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        GestureDetector(
+          onTap: onOpen,
+          child: Text(track.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        ),
         if (track.theme.artists.isNotEmpty)
           Text(track.theme.artistLine,
               maxLines: 1,
