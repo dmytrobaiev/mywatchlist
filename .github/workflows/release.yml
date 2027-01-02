@@ -32,7 +32,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -62,7 +62,7 @@ jobs:
           echo "Building $FULL"
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -71,7 +71,6 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.50.4'
           channel: 'stable'
           cache: true
 
@@ -117,10 +116,7 @@ jobs:
 
       - name: Generate localization files
         # The generated S class is a build output (not in git): tools/l10n/build.sh, never flutter gen-l10n.
-        run: tools/l10n/build.sh
-
-      - name: Generate JSON serialization models
-        run: dart run build_runner build --delete-conflicting-outputs
+        run: bash tools/l10n/build.sh
 
       - name: Run Flutter analyzer
         run: flutter analyze
@@ -198,7 +194,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: android-release-apks
           path: |
