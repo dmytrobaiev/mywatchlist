@@ -101,15 +101,16 @@ impl AnimeLinkService {
     }
 
     pub(crate) async fn search(&self, anime_query: &AnimeQuery) -> Vec<AnimeLink> {
-        let query = anime_query.query.clone().unwrap();
-        let page = anime_query.page.unwrap_or(1);
-        let size = anime_query.size.unwrap_or(20);
+        let Some(query) = anime_query.query.clone() else {
+            return Vec::new();
+        };
         let link_map = self.link_map.clone();
         let link_map = link_map.lock().await;
-        let results = search_in_links_map(query, &link_map);
-        let start = min(0, (page - 1) * size);
-        let end = min(start.saturating_add(size), results.len());
-        results[start..end].to_vec()
+        let mut results = search_in_links_map(query, &link_map);
+        results.sort_by(|a, b| {
+            compare_anime_links_by_mean_score(a, b).then_with(|| a.mal_id.cmp(&b.mal_id))
+        });
+        paginate_links(&results, anime_query.page, anime_query.size)
     }
 
     pub(crate) async fn get_link_by_id(&self, mal_id: &str) -> AnimeLink {
@@ -169,4 +170,125 @@ fn search_in_links_map(
         })
         .map(|(_, anime)| anime.clone())
         .collect::<Vec<AnimeLink>>()
+}
+
+fn paginate_links(
+    results: &[AnimeLink],
+    page: Option<usize>,
+    size: Option<usize>,
+) -> Vec<AnimeLink> {
+    let page = page.unwrap_or(1).max(1);
+    let size = size.unwrap_or(20);
+    if size == 0 {
+        return Vec::new();
+    }
+    let start = page.saturating_sub(1).saturating_mul(size);
+    if start >= results.len() {
+        return Vec::new();
+    }
+    let end = min(start.saturating_add(size), results.len());
+    results[start..end].to_vec()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::Secrets;
+
+    fn sample_link(id: &str, title: &str, mean: f64) -> AnimeLink {
+        AnimeLink {
+            title: Some(title.to_string()),
+            picture: None,
+            year: None,
+            synonyms: None,
+            mean,
+            mal_id: Some(id.to_string()),
+            anilist_id: None,
+            kitsu_id: None,
+            anime_planet: None,
+        }
+    }
+
+    fn test_config() -> Config {
+        Config {
+            base_url: String::new(),
+            mal_api_url: String::new(),
+            secrets: Secrets {
+                mal_client_id: String::new(),
+                bearer_secret: String::new(),
+                imagekit_private_key: String::new(),
+                llm_api_key: String::new(),
+                llm_model_name: String::new(),
+                llm_api_url: String::new(),
+                anime_db_url: String::new(),
+            },
+        }
+    }
+
+    #[test]
+    fn paginate_links_slices_pages_and_clamps_bounds() {
+        let items = vec![
+            sample_link("1", "Alpha 1", 9.0),
+            sample_link("2", "Alpha 2", 8.0),
+            sample_link("3", "Alpha 3", 7.0),
+            sample_link("4", "Alpha 4", 6.0),
+            sample_link("5", "Alpha 5", 5.0),
+        ];
+
+        let page0 = paginate_links(&items, Some(0), Some(2));
+        let page1 = paginate_links(&items, Some(1), Some(2));
+        let page2 = paginate_links(&items, Some(2), Some(2));
+        let page3 = paginate_links(&items, Some(3), Some(2));
+        let page99 = paginate_links(&items, Some(99), Some(2));
+        let zero_size = paginate_links(&items, Some(1), Some(0));
+
+        assert_eq!(page0.len(), 2);
+        assert_eq!(page1[0].mal_id.as_deref(), Some("1"));
+        assert_eq!(page1[1].mal_id.as_deref(), Some("2"));
+        assert_eq!(page2.len(), 2);
+        assert_eq!(page2[0].mal_id.as_deref(), Some("3"));
+        assert_eq!(page2[1].mal_id.as_deref(), Some("4"));
+        assert_eq!(page3.len(), 1);
+        assert_eq!(page3[0].mal_id.as_deref(), Some("5"));
+        assert!(page99.is_empty());
+        assert!(zero_size.is_empty());
+    }
+
+    #[tokio::test]
+    async fn search_handles_missing_query_and_paginates_deterministically() {
+        let mut map = HashMap::new();
+        map.insert("1".to_string(), sample_link("1", "Naruto 1", 9.0));
+        map.insert("2".to_string(), sample_link("2", "Naruto 2", 8.5));
+        map.insert("3".to_string(), sample_link("3", "Naruto 3", 8.0));
+        map.insert("4".to_string(), sample_link("4", "Naruto 4", 7.5));
+
+        let service = AnimeLinkService {
+            config: test_config(),
+            link_map: Arc::new(Mutex::new(map)),
+        };
+
+        let missing = service
+            .search(&AnimeQuery {
+                mal_id: None,
+                query: None,
+                size: Some(2),
+                page: Some(1),
+                fields: vec![],
+            })
+            .await;
+        assert!(missing.is_empty());
+
+        let page2 = service
+            .search(&AnimeQuery {
+                mal_id: None,
+                query: Some("naruto".to_string()),
+                size: Some(2),
+                page: Some(2),
+                fields: vec![],
+            })
+            .await;
+        assert_eq!(page2.len(), 2);
+        assert_eq!(page2[0].mal_id.as_deref(), Some("3"));
+        assert_eq!(page2[1].mal_id.as_deref(), Some("4"));
+    }
 }

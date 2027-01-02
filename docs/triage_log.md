@@ -16,3 +16,16 @@ This log records **before and after** state for every committed change on the `t
   - `docs/triage_log.md`
   - `test/triage_guards/triage_arch_guards_test.dart`
 - **Depends on:** `None`
+
+## [TRIAGE-002] Fix mwl-rust-api Bearer auth panic, search pagination, and CORS config
+- **Date:** 2027-01-02
+- **Commit:** `[TRIAGE-002] fix(rust-api): guard Bearer prefix, fix search pagination, configure CORS origins`
+- **Issue:** `mwl-rust-api/src/auth.rs:30` sliced `token[7..]` on any header starting with `"Bearer"`, panicking on `"Bearer"`/`"Bearer "`; `mwl-rust-api/src/anime_link_service.rs:104,110` unwrapped `anime_query.query` and computed `min(0, (page - 1) * size)` (always `0`, breaking pagination and underflowing on `page == 0`); `mwl-rust-api/src/routes.rs:84` hardcoded `http://localhost:3000` for CORS.
+- **Reason:** Eliminate remotely triggerable request panics in auth/search, make page > 1 search pagination work deterministically, and allow production deployments to configure CORS origins via `ALLOWED_ORIGINS`.
+- **Change:** Replaced `token[7..]` with `extract_bearer_token` using `strip_prefix("Bearer ")`, added deterministic score+id sorting and `paginate_links` with `saturating_sub`/`saturating_mul` and safe `None` query handling, replaced hardcoded CORS origin with `parse_allowed_origins` reading `ALLOWED_ORIGINS` (defaulting to `http://localhost:3000`), and added unit tests in all three modules.
+- **Files touched:**
+  - `mwl-rust-api/src/auth.rs`
+  - `mwl-rust-api/src/anime_link_service.rs`
+  - `mwl-rust-api/src/routes.rs`
+  - `docs/triage_log.md`
+- **Depends on:** `TRIAGE-001`

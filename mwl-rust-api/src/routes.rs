@@ -20,7 +20,7 @@ use axum::{
     Router,
 };
 use futures::lock::Mutex;
-use tower_http::cors::CorsLayer;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 
 pub async fn setup_app(config: Config) -> Router {
     let cache_service = CacheService::new(config.clone()).await;
@@ -79,10 +79,55 @@ pub async fn setup_app(config: Config) -> Router {
         .layer(get_cors_layer())
 }
 
+fn parse_allowed_origins(raw: Option<&str>) -> Vec<HeaderValue> {
+    let origins: Vec<HeaderValue> = raw
+        .unwrap_or("")
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .filter_map(|s| s.parse::<HeaderValue>().ok())
+        .collect();
+    if origins.is_empty() {
+        vec![HeaderValue::from_static("http://localhost:3000")]
+    } else {
+        origins
+    }
+}
+
 fn get_cors_layer() -> CorsLayer {
+    let raw = std::env::var("ALLOWED_ORIGINS").ok();
+    let origins = parse_allowed_origins(raw.as_deref());
     CorsLayer::new()
-        .allow_origin("http://localhost:3000".parse::<HeaderValue>().unwrap())
+        .allow_origin(AllowOrigin::list(origins))
         .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE])
         .allow_credentials(true)
         .allow_headers([AUTHORIZATION, ACCEPT, CONTENT_TYPE])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_allowed_origins_defaults_to_localhost_when_empty() {
+        assert_eq!(
+            parse_allowed_origins(None),
+            vec![HeaderValue::from_static("http://localhost:3000")]
+        );
+        assert_eq!(
+            parse_allowed_origins(Some("  ,  ")),
+            vec![HeaderValue::from_static("http://localhost:3000")]
+        );
+    }
+
+    #[test]
+    fn parse_allowed_origins_parses_comma_separated_origins() {
+        assert_eq!(
+            parse_allowed_origins(Some(" https://app.example.com , https://web.example.com ")),
+            vec![
+                HeaderValue::from_static("https://app.example.com"),
+                HeaderValue::from_static("https://web.example.com"),
+            ]
+        );
+    }
 }
