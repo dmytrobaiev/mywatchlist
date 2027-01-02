@@ -4,15 +4,12 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart';
 import 'package:mywatchlist/widgets/Anilist/media/anilist_media_format.dart';
-import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
-import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_look.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
-import 'package:mywatchlist/widgets/user/list/list_query.dart' show mediaTypeLabel;
 
 /// How AniList writes scores and list labels on its list screens (Score display rules of
 /// `docs/tracker-ui-references.md`): the user's own score in the account's `scoreFormat`, the
-/// community score as a percentage, AniList's status words and the label rail.
+/// community score as a percentage and AniList's marks of an entry.
 
 /// AniList's value of a shared list status (`CURRENT`, `PAUSED`…), REPEATING when [repeating].
 String anilistStatusValueOfShared(ListEntryStatus status, {bool repeating = false}) =>
@@ -75,16 +72,6 @@ IconData anilistPercentIcon(int percent) => anilistFaceIcon(percent >= 75
         ? 2
         : 1);
 
-/// anilist.co's colour scale of a percentage: < 50 red, 50-74 amber, >= 75 green.
-AppColorRole anilistPercentRole(BuildContext context, int percent) {
-  final colors = AppColors.of(context);
-  return percent >= 75
-      ? colors.success
-      : percent >= 50
-          ? colors.warning
-          : colors.danger;
-}
-
 /// The community score as AniList writes it: `82%` (`82 %` in French) with its face.
 ListScoreText? anilistPercentText(ListEntryView entry) {
   final percent = anilistPercentOf(entry);
@@ -113,9 +100,6 @@ List<ListCardBadge> anilistBadgesOf(AnilistListEntry? detail) {
   ];
 }
 
-/// One label of the rail and the colour role that highlights it (null = plain).
-typedef AnilistRailLabel = ({String text, AppColorRole? role});
-
 /// The next episode of an airing anime row: its number when known and when it airs (UTC).
 /// AniList's own `nextAiringEpisode` (episode and exact moment, carried by the row) wins while
 /// it is still ahead, so a broadcast break shows the real date. Nothing otherwise: a weekly
@@ -129,51 +113,3 @@ typedef AnilistRailLabel = ({String text, AppColorRole? role});
   }
   return null;
 }
-
-/// The label rail of a list row (Otraku's vocabulary): format · `Ep 8 in 1d 3h` · `2 behind`
-/// · own status ([showStatus], tabs that mix statuses).
-List<AnilistRailLabel> anilistRailOf(
-  BuildContext context,
-  ListEntryView e,
-  AnilistListEntry? detail, {
-  required DateTime now,
-  required bool showStatus,
-}) {
-  final s = S.current;
-  final colors = AppColors.of(context);
-  final format = detail?.format;
-  final next = anilistNextAiring(e, now);
-  final countdown = next == null ? null : AnilistMediaFormat.countdown(next.at, now: now);
-  final behind = e.status == ListEntryStatus.current ? e.unseenCount(now) : 0;
-  final status = e.status;
-  final statusValue = detail?.status ??
-      (status == null ? null : anilistStatusValueOfShared(status, repeating: e.repeating));
-  return [
-    if (format != null && format.isNotEmpty)
-      (text: AnilistLabels.format(format), role: null)
-    else if (e.mediaType != null)
-      (text: mediaTypeLabel(e.mediaType!), role: null),
-    if (countdown != null)
-      (
-        text: next!.episode == null
-            ? s.Ald_Airs_In(countdown)
-            : s.Amp_Next_Episode(next.episode!, countdown),
-        role: colors.success,
-      ),
-    if (behind > 0) (text: s.Amp_Behind(behind), role: colors.warning),
-    if (showStatus && statusValue != null)
-      (
-        text: AnilistLabels.listStatus(statusValue, anime: e.isAnime),
-        role: colors.statusOf(_malStatusOf(statusValue)),
-      ),
-  ];
-}
-
-String? _malStatusOf(String anilist) => switch (anilist) {
-      'CURRENT' || 'REPEATING' => 'watching',
-      'COMPLETED' => 'completed',
-      'PAUSED' => 'on_hold',
-      'DROPPED' => 'dropped',
-      'PLANNING' => 'plan_to_watch',
-      _ => null,
-    };

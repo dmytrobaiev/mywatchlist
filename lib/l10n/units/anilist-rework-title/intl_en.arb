@@ -1,0 +1,15 @@
+{
+  "@@locale": "en",
+  "Alt_Relation_Graph": "Relation graph",
+  "Alt_Airs_In": "Airs in {time}",
+  "@Alt_Airs_In": { "placeholders": { "time": { "type": "String" } } },
+  "Alt_Watch_On": "Watch on {site}",
+  "@Alt_Watch_On": { "placeholders": { "site": { "type": "String" } } },
+  "Alt_Previous_Episode": "Previous episode",
+  "Alt_Next_Episode": "Next episode",
+  "Alt_Anilist_Id": "AniList ID",
+  "Alt_Mal_Id": "MyAnimeList ID",
+  "Alt_Site_Url": "AniList page",
+  "Alt_Trends": "Activity per day",
+  "Alt_No_Activity": "No activity yet"
+}

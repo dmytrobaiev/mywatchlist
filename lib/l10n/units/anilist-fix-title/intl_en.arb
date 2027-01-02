@@ -1,0 +1,23 @@
+{
+  "@@locale": "en",
+  "Alft_Activity_Watched": "{count, plural, =1{Watched episode {progress}} other{Watched episodes {progress}}}",
+  "@Alft_Activity_Watched": { "placeholders": { "count": { "type": "int" }, "progress": { "type": "String" } } },
+  "Alft_Activity_Rewatched": "{count, plural, =1{Rewatched episode {progress}} other{Rewatched episodes {progress}}}",
+  "@Alft_Activity_Rewatched": { "placeholders": { "count": { "type": "int" }, "progress": { "type": "String" } } },
+  "Alft_Activity_Read": "{count, plural, =1{Read chapter {progress}} other{Read chapters {progress}}}",
+  "@Alft_Activity_Read": { "placeholders": { "count": { "type": "int" }, "progress": { "type": "String" } } },
+  "Alft_Activity_Reread": "{count, plural, =1{Reread chapter {progress}} other{Reread chapters {progress}}}",
+  "@Alft_Activity_Reread": { "placeholders": { "count": { "type": "int" }, "progress": { "type": "String" } } },
+  "Alft_Partial_Failed": "Some titles could not be loaded. Try again to see them all.",
+  "Alft_Bounded": "Large franchise: only its first {count} titles are shown.",
+  "@Alft_Bounded": { "placeholders": { "count": { "type": "int" } } },
+  "Alft_Loading_Read_Order": "Loading reading order",
+  "Alft_Share_Read_Order": "Share the reading order",
+  "Alft_Continue_Reading": "Continue reading",
+  "Alft_Chapters_Read": "{count, plural, =1{1 ch read} other{{count} chs read}}",
+  "@Alft_Chapters_Read": { "placeholders": { "count": { "type": "int" } } },
+  "Alft_Chapters_Progress": "{done} / {total} chs",
+  "@Alft_Chapters_Progress": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "Alft_Read_Of": "{done}/{total} read",
+  "@Alft_Read_Of": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } }
+}

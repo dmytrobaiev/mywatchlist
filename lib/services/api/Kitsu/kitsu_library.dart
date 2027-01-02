@@ -1,8 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
 import 'package:mywatchlist/services/notifications/notification_models.dart' show AiringCandidate;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_viewer.dart';
+import 'package:mywatchlist/user/Kitsu/kitsu_list_statuses.dart';
+import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -63,34 +68,26 @@ class KitsuCalendarItem {
 /// The signed-in user's Kitsu library (`/library-entries`), read and written through
 /// `sendAuthenticated`.
 class KitsuLibrary {
-  KitsuLibrary({KitsuHttp? http, String? Function()? owner})
+  KitsuLibrary({KitsuHttp? http, KitsuViewer? viewer, ListStatusCache? statuses, String? Function()? owner})
       : _http = http,
+        _viewer = viewer,
+        _statuses = statuses,
         _owner = owner ?? (() => UserKitsuV2.instance.username);
 
   static KitsuLibrary instance = KitsuLibrary();
 
   final KitsuHttp? _http;
+  final KitsuViewer? _viewer;
+  final ListStatusCache? _statuses;
   final String? Function() _owner;
   KitsuHttp get http => _http ?? KitsuHttp.instance;
-
-  String? _userId;
-  String? _userIdOwner;
+  KitsuViewer get viewer => _viewer ?? KitsuViewer.instance;
 
   /// Largest page asked at once (Kitsu accepts more, but each entry carries its media).
   static const int maxPage = 200;
 
-  /// Kitsu id of the signed-in user.
-  Future<String> userId() async {
-    final owner = _owner();
-    final cached = _userId;
-    if (cached != null && _userIdOwner == owner) return cached;
-    final json = await http.getJson('/users',
-        query: {'filter[self]': 'true', 'fields[users]': 'name'}, auth: true);
-    final data = KitsuDocument.from(json).data;
-    if (data.isEmpty) throw const KitsuSessionExpired();
-    _userIdOwner = owner;
-    return _userId = '${data.first['id']}';
-  }
+  /// Kitsu id of the signed-in user, from the shared account read ([KitsuViewer]).
+  Future<String> userId() => viewer.id();
 
   /// Base parameters of a library request of [isAnime] entries.
   Map<String, String> _params(String userId, bool isAnime, ListEntryStatus? status,
@@ -125,7 +122,15 @@ class KitsuLibrary {
           'page[offset]': '$offset',
         },
         auth: true);
-    return parsePage(json, isAnime: isAnime, titleLang: Preferences.general.preferredTitle.name);
+    final result = parsePage(json, isAnime: isAnime, titleLang: Preferences.general.preferredTitle.name);
+    // Every card corner follows what the library just said, with no request of its own.
+    KitsuListStatuses.putPage(result.page.entries,
+        owner: _owner(),
+        category: isAnime ? 'anime' : 'manga',
+        status: status,
+        whole: offset == 0 && !result.page.hasMore,
+        cache: _statuses);
+    return result;
   }
 
   /// Entries per status (one cheap request each: only the count is read).
@@ -154,12 +159,57 @@ class KitsuLibrary {
     };
   }
 
-  /// Sends [attributes] to library entry [entryId].
-  Future<void> update(String entryId, Map<String, Object?> attributes) async {
-    await http.patchJson('/library-entries/$entryId', {
+  /// Sends [attributes] to library entry [entryId] (one PATCH, never replayed); answers the
+  /// entry's attributes as Kitsu now holds them ([attributes] when the answer has none).
+  Future<Map<String, Object?>> update(String entryId, Map<String, Object?> attributes) async {
+    final json = await http.patchJson('/library-entries/$entryId', {
       'data': {'id': entryId, 'type': 'libraryEntries', 'attributes': attributes},
     });
+    final data = KitsuDocument.from(json).data;
+    final answered = data.isEmpty ? const <String, dynamic>{} : kitsuAttrs(data.first);
+    return answered.isEmpty ? attributes : {...attributes, ...answered};
   }
+
+  static const Map<String, String> _jsonApi = {'Accept': KitsuHttp.mime, 'Content-Type': KitsuHttp.mime};
+
+  /// Gives every entry of [entryIds] the status [status] in ONE request (Kitsu's
+  /// `PATCH /library-entries/_bulk?filter[id]=…`, the site's bulk edit). Sent once: a failure
+  /// is never replayed.
+  Future<void> bulkStatus(List<String> entryIds, ListEntryStatus status) async {
+    if (entryIds.isEmpty) return;
+    final response = await http.transport.send(
+      'PATCH',
+      http.uri('/library-entries/_bulk', {'filter[id]': entryIds.join(',')}),
+      headers: _jsonApi,
+      body: jsonEncode({
+        'data': {
+          'attributes': {'status': kitsuStatusOf(status)},
+        },
+      }),
+      auth: true,
+      write: true,
+      label: '/library-entries/_bulk',
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) throw KitsuHttpError(response.statusCode);
+  }
+
+  /// Removes every entry of [entryIds] from the library in ONE request
+  /// (`DELETE /library-entries/_bulk?filter[id]=…`). Sent once.
+  Future<void> bulkRemove(List<String> entryIds) async {
+    if (entryIds.isEmpty) return;
+    final response = await http.transport.send(
+      'DELETE',
+      http.uri('/library-entries/_bulk', {'filter[id]': entryIds.join(',')}),
+      headers: _jsonApi,
+      auth: true,
+      write: true,
+      label: '/library-entries/_bulk',
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) throw KitsuHttpError(response.statusCode);
+  }
+
+  /// Removes library entry [entryId]. Sent once.
+  Future<void> remove(String entryId) => http.deleteJson('/library-entries/$entryId');
 
   /// The library-entry id of media [mediaId], null when it is not on the list.
   Future<String?> entryIdOf(int mediaId, {required bool isAnime}) async {
@@ -179,32 +229,59 @@ class KitsuLibrary {
   /// The user's airing (or soon airing) anime of the Watching and Plan to watch lists with
   /// their MyAnimeList id, for the airing notifications. Entries Kitsu maps to no MAL id are
   /// left out (the schedule is keyed by MAL id).
-  Future<List<AiringCandidate>> airingCandidates() async {
+  Future<List<AiringCandidate>> airingCandidates() {
+    final kept = _airing;
+    if (kept != null && DateTime.now().difference(kept.at) < airingKeptFor) return kept.future;
+    final future = _loadAiringCandidates();
+    _airing = (at: DateTime.now(), future: future);
+    future.catchError((Object _) {
+      if (identical(_airing?.future, future)) _airing = null;
+      return const <AiringCandidate>[];
+    }).ignore();
+    return future;
+  }
+
+  /// How long the reminders' candidates are reused: they are asked at startup by several
+  /// callers (reminders, home widget) and their list barely moves in an hour.
+  static const Duration airingKeptFor = Duration(hours: 1);
+  ({DateTime at, Future<List<AiringCandidate>> future})? _airing;
+
+  /// Library entries allow 500 per page (titles only 20).
+  static const int libraryPage = 500;
+
+  Future<List<AiringCandidate>> _loadAiringCandidates() async {
     final out = <AiringCandidate>[];
-    for (final status in [ListEntryStatus.current, ListEntryStatus.planned]) {
-      var offset = 0;
-      // Three pages of 200 per list is far more than anyone watches at once.
-      for (var i = 0; i < 3; i++) {
-        final result = await page(isAnime: true, status: status, offset: offset, limit: maxPage);
-        for (final e in result.page.entries) {
-          final mal = e.malId;
-          if (mal == null || e.releaseState == ReleaseState.finished) continue;
-          out.add(AiringCandidate(
-            malId: mal,
-            title: e.title,
-            status: status == ListEntryStatus.current ? 'watching' : 'plan_to_watch',
-            imageUrl: e.imageUrl,
-            numEpisodes: e.total,
-            airingStatus: switch (e.releaseState) {
-              ReleaseState.releasing => 'currently_airing',
-              ReleaseState.notYetReleased => 'not_yet_aired',
-              _ => null,
-            },
-          ));
-        }
-        if (!result.page.hasMore) break;
-        offset += result.page.entries.length;
+    final id = await userId();
+    var offset = 0;
+    // Watching and Plan to watch in one list, 500 entries a page.
+    for (var i = 0; i < 4; i++) {
+      final json = await http.getJson('/library-entries',
+          query: {
+            ..._params(id, true, null),
+            'filter[status]': 'current,planned',
+            'page[limit]': '$libraryPage',
+            'page[offset]': '$offset',
+          },
+          auth: true);
+      final result = parsePage(json, isAnime: true, titleLang: Preferences.general.preferredTitle.name);
+      for (final e in result.page.entries) {
+        final mal = e.malId;
+        if (mal == null || e.releaseState == ReleaseState.finished) continue;
+        out.add(AiringCandidate(
+          malId: mal,
+          title: e.title,
+          status: e.status == ListEntryStatus.current ? 'watching' : 'plan_to_watch',
+          imageUrl: e.imageUrl,
+          numEpisodes: e.total,
+          airingStatus: switch (e.releaseState) {
+            ReleaseState.releasing => 'currently_airing',
+            ReleaseState.notYetReleased => 'not_yet_aired',
+            _ => null,
+          },
+        ));
       }
+      if (!result.page.hasMore) break;
+      offset += result.page.entries.length;
     }
     return out;
   }

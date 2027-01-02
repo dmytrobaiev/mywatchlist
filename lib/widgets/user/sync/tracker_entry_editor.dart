@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/domain/capabilities/tracker_capabilities.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart' show KitsuRatingSystem;
 import 'package:mywatchlist/services/tracker_sync_service.dart';
@@ -10,13 +11,9 @@ import 'package:mywatchlist/widgets/user/edit/edit_labels.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_labels.dart';
 
-/// Step of the score slider on each tracker: AniList takes tenths
-/// (POINT_10_DECIMAL), Kitsu half points, Simkl whole points.
-double scoreStepOf(AccountType tracker) => switch (tracker) {
-      AccountType.anilist => 0.1,
-      AccountType.kitsu => 0.5,
-      _ => 1,
-    };
+/// Step of the score slider on each tracker: derived from [TrackerCapabilities].
+double scoreStepOf(AccountType tracker) =>
+    TrackerCapabilities.of(tracker).scoreStep;
 
 /// A 0-10 [score] moved to what Kitsu stores in [system]: the nearest step of the account's
 /// rating system, as a 0-10 score (`ratingTwenty / 2`). Simple keeps four values (1, 4, 7, 10),

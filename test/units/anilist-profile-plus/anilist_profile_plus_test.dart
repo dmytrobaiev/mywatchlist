@@ -7,7 +7,6 @@ import 'package:http/http.dart' as http;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_other_list_page.dart';
-import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_follow_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
@@ -19,6 +18,7 @@ import 'package:mywatchlist/widgets/Anilist/profile/other_list_adapter.dart';
 import 'package:mywatchlist/widgets/Anilist/profile/profile_colors.dart';
 import 'package:mywatchlist/widgets/Anilist/profile/profile_favourites.dart';
 import 'package:mywatchlist/widgets/Anilist/profile/profile_find_user.dart';
+import 'package:mywatchlist/widgets/Anilist/profile/profile_tabs.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -67,7 +67,7 @@ class _FakeProfile extends AnilistProfileService {
     Duration maxAge = const Duration(minutes: 5),
   }) async =>
       AnilistProfile(
-        data: UserProfileData(id: 7, username: username ?? 'Me'),
+        data: AnilistProfileUser(id: 7, username: username ?? 'Me'),
         profileColor: 'purple',
         donatorBadge: 'Donator',
         moderatorRoles: const ['FORUM_MOD'],
@@ -83,13 +83,13 @@ class _FakeProfile extends AnilistProfileService {
       ];
 
   @override
-  Future<List<AnilistRankedStat>> loadRanked(
-          String username, String category, AnilistStatsPart part) async =>
-      const [AnilistRankedStat(name: 'Madhouse', count: 5, mean: 7.5, minutes: 600)];
-
-  @override
-  Future<AnilistStatsOverview> loadStatsOverview(String username, String category) async =>
-      const AnilistStatsOverview();
+  Future<AnilistStatsExtras> loadStatsExtras(String username, String category,
+          {bool force = false}) async =>
+      const AnilistStatsExtras({
+        AnilistStatsPart.studios: [
+          AnilistRankedStat(id: 3, name: 'Madhouse', count: 5, mean: 7.5, minutes: 600),
+        ],
+      });
 
   @override
   Future<AnilistFavouritePage> loadFavourites(String username, AnilistFavouriteKind kind,
@@ -103,6 +103,46 @@ class _FakeProfile extends AnilistProfileService {
   @override
   Future<void> saveFavouriteOrder(AnilistFavouriteKind kind, List<int> ids) async =>
       saved.add(ids);
+}
+
+class _StatsProfile extends _FakeProfile {
+  @override
+  Future<AnilistProfile> load({
+    String? username,
+    bool force = false,
+    Duration maxAge = const Duration(minutes: 5),
+  }) async =>
+      AnilistProfileService.parseProfile({
+        'id': 7,
+        'name': username ?? 'Me',
+        'statistics': {
+          'anime': {
+            'count': 12,
+            'meanScore': 74,
+            'standardDeviation': 12,
+            'minutesWatched': 4000,
+            'episodesWatched': 160,
+            'statuses': [
+              {'status': 'COMPLETED', 'count': 10, 'minutesWatched': 3600},
+              {'status': 'CURRENT', 'count': 2, 'minutesWatched': 400},
+            ],
+            'scores': [
+              {'score': 70, 'count': 6},
+              {'score': 90, 'count': 4},
+            ],
+            'formats': [
+              {'format': 'TV', 'count': 9, 'meanScore': 75},
+              {'format': 'MOVIE', 'count': 3, 'meanScore': 80},
+            ],
+            'releaseYears': [
+              {'releaseYear': 2020, 'count': 12},
+            ],
+            'genres': [
+              {'genre': 'Action', 'count': 8, 'meanScore': 76},
+            ],
+          },
+        },
+      });
 }
 
 class _FakeFollow extends AnilistFollowService {
@@ -205,26 +245,50 @@ void main() {
       expect(tens.last.count, 3);
     });
 
-    test('statistics overview, ranked rows and activity history', () {
-      final o = AnilistProfileService.parseStatsOverview({
-        'standardDeviation': 22.6,
-        'episodesWatched': 9000,
-        'minutesWatched': 162163,
-        'statuses': [
-          {'status': 'PLANNING', 'count': 4, 'minutesWatched': 1440},
-        ],
-        'releaseYears': [
-          {'releaseYear': 2025, 'count': 116, 'meanScore': 32.73},
-          {'releaseYear': 2019, 'count': 5, 'meanScore': 60},
-        ],
-        'lengths': [
-          {'length': '7-16', 'count': 414, 'meanScore': 38.92},
-        ],
-      }, manga: false);
+    test('statistics distributions, ranked rows and activity history', () {
+      final o = AnilistProfileService.parseProfile({
+        'id': 1,
+        'name': 'me',
+        'statistics': {
+          'anime': {
+            'count': 4,
+            'standardDeviation': 22.6,
+            'episodesWatched': 9000,
+            'minutesWatched': 162163,
+            'statuses': [
+              {'status': 'PLANNING', 'count': 4, 'minutesWatched': 1440},
+              {'status': 'COMPLETED', 'count': 2, 'minutesWatched': 600},
+            ],
+            'releaseYears': [
+              {'releaseYear': 2025, 'count': 116, 'meanScore': 32.73},
+              {'releaseYear': 2019, 'count': 5, 'meanScore': 60},
+            ],
+            'lengths': [
+              {'length': '101+', 'count': 3},
+              {'length': '7-16', 'count': 414, 'meanScore': 38.92},
+              {'length': '1', 'count': 2},
+            ],
+            'countries': [
+              {'country': 'JP', 'count': 400},
+            ],
+          },
+        },
+      }).anime;
       expect(o.standardDeviation, closeTo(2.26, 0.001));
       expect(o.plannedAmount, 1440);
+      expect(o.statusAmounts, [0, 600, 0, 0, 1440]);
       expect(o.releaseYears.first.label, '2019');
-      expect(o.lengths.single.count, 414);
+      expect(o.lengths.map((l) => l.label), ['1', '7-16', '101+']);
+      expect(o.countries.single.label, 'JP');
+
+      final extras = AnilistProfileService.parseStatsExtras({
+        'genres': [
+          {'genre': 'Action', 'count': 3, 'mediaIds': [1, 2, 3]},
+        ],
+      }, 'manga');
+      expect(extras[AnilistStatsPart.genres].single.mediaIds, [1, 2, 3]);
+      expect(extras[AnilistStatsPart.studios], isEmpty);
+      expect(AnilistProfileService.partsOf('manga'), isNot(contains(AnilistStatsPart.studios)));
 
       final tags = AnilistProfileService.parseRanked({
         'tags': [
@@ -438,26 +502,34 @@ void main() {
   });
 
   group('profile screens (fakes only)', () {
-    testWidgets("another user's profile offers follow and message; follow runs on tap only",
+    setUp(AnilistProfileView.resetLastTab);
+
+    Widget view(String? username, AnilistProfileService profile, AnilistFollowService follow,
+            {AnilistProfileTab? tab}) =>
+        Scaffold(
+          body: AnilistProfileView(
+            username: username,
+            service: profile,
+            follow: follow,
+            initialTab: tab ?? AnilistProfileTab.stats,
+            historyFeed: const SizedBox.shrink(),
+          ),
+        );
+
+    testWidgets("another user's header offers follow and message; follow runs on tap only",
         (tester) async {
       final bloc = await _bloc();
       addTearDown(bloc.close);
       final follow = _FakeFollow();
-      await tester.pumpWidget(_app(
-        bloc,
-        Scaffold(
-          body: AnilistProfileView(
-              username: 'Other', service: _FakeProfile(), follow: follow),
-        ),
-      ));
+      await tester.pumpWidget(_app(bloc, view('Other', _FakeProfile(), follow)));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Overview'), findsWidgets);
-      expect(find.text('Activity'), findsWidgets);
-      expect(find.text('Social'), findsOneWidget);
       expect(find.text('Donator'), findsOneWidget);
-      expect(find.text('Moderator'), findsOneWidget);
-      expect(find.text('539'), findsOneWidget);
+      expect(find.textContaining('539', findRichText: true), findsOneWidget);
+      expect(find.text(S.current.Alpp_Message), findsOneWidget);
+      for (final tab in AnilistProfileTab.values) {
+        expect(find.byTooltip(anilistProfileTabLook(tab, S.current).$1), findsOneWidget);
+      }
       expect(follow.toggled, isEmpty);
 
       await tester.tap(find.text('Follow'));
@@ -465,42 +537,66 @@ void main() {
       await tester.pump();
       expect(follow.toggled, [7]);
       expect(find.text('Following'), findsWidgets);
+      // The viewer's follow counts in the followers.
+      expect(find.textContaining('540', findRichText: true), findsOneWidget);
     });
 
-    testWidgets('the own profile has no follow button but edits through the settings page',
-        (tester) async {
+    testWidgets('the own profile has no follow button and edits from the menu', (tester) async {
       final bloc = await _bloc();
       addTearDown(bloc.close);
-      await tester.pumpWidget(_app(
-        bloc,
-        Scaffold(body: AnilistProfileView(service: _FakeProfile(), follow: _FakeFollow())),
-      ));
+      await tester.pumpWidget(_app(bloc, view(null, _FakeProfile(), _FakeFollow(), tab: null)));
       await tester.pump();
       await tester.pump();
       expect(find.text('Follow'), findsNothing);
+      // The own profile has no Lists-first opening: Stats is the first tab.
+      expect(find.text(S.current.Prof_Tab_Stats), findsOneWidget);
+      await tester.tap(find.byTooltip(S.current.Show_Menu));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text(S.current.Prof_Edit_Profile), findsOneWidget);
     });
 
-    testWidgets('the Social tab lists followers and the Stats tab ranks a statistic',
+    testWidgets('the follower count opens the Social tab; About shows roles and names',
         (tester) async {
       final bloc = await _bloc();
       addTearDown(bloc.close);
-      await tester.pumpWidget(_app(
-        bloc,
-        Scaffold(
-          body: AnilistProfileView(
-              username: 'Other', service: _FakeProfile(), follow: _FakeFollow()),
-        ),
-      ));
+      await tester.pumpWidget(_app(bloc, view('Other', _FakeProfile(), _FakeFollow())));
       await tester.pump();
       await tester.pump();
-      await tester.tap(find.text('Social'));
+      await tester.tap(find.textContaining('539', findRichText: true));
       await tester.pumpAndSettle();
       expect(find.text('friend'), findsOneWidget);
-      expect(find.text('Follows you'), findsWidgets);
+      expect(find.text(S.current.Alpp_Find_User), findsOneWidget);
 
-      await tester.tap(find.text(S.current.Prof_Tab_Stats));
+      await tester.tap(find.byTooltip(S.current.Prof_Tab_About));
       await tester.pumpAndSettle();
+      expect(find.text('Moderator'), findsOneWidget);
+      expect(find.text(S.current.Alpp_Previous_Names('old')), findsOneWidget);
+    });
+
+    testWidgets('the Stats tab draws the numbers and the ranked statistics', (tester) async {
+      final bloc = await _bloc();
+      addTearDown(bloc.close);
+      await tester.pumpWidget(_app(bloc, view('Other', _StatsProfile(), _FakeFollow())));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(S.current.Prof_Chart_Anime_Title), findsOneWidget);
+      expect(find.text(S.current.Alpr_Std_Dev), findsOneWidget);
+      await tester.dragUntilVisible(
+          find.text('Madhouse'), find.byType(NestedScrollView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(find.text('Madhouse'), findsOneWidget);
+    });
+
+    testWidgets('the favourites shelves open View all', (tester) async {
+      final bloc = await _bloc();
+      addTearDown(bloc.close);
+      await tester.pumpWidget(_app(
+          bloc, view('Other', _FakeProfile(), _FakeFollow(), tab: AnilistProfileTab.favourites)));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('A'), findsOneWidget);
+      expect(find.text(S.current.Alpp_View_All), findsNothing, reason: 'fewer than twelve');
     });
 
     testWidgets('reordering favourites writes only when the check is tapped', (tester) async {

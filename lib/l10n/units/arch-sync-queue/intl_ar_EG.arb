@@ -1,0 +1,22 @@
+{
+  "@@locale": "ar_EG",
+  "Asq_Title": "قائمة المزامنة",
+  "Asq_Empty": "لا توجد تعديلات معلقة",
+  "Asq_All_Synced": "تمت مزامنة كل تعديلات القائمة.",
+  "Asq_Summary": "{pending} معلق · {paused} متوقف · {failed} فشل",
+  "Asq_Pill_Pending": "جارٍ مزامنة {count}",
+  "Asq_Pill_Issues": "{count} مشكلة مزامنة",
+  "Asq_Retry_All": "إعادة محاولة الكل",
+  "Asq_Retry": "إعادة المحاولة",
+  "Asq_Discard": "تجاهل",
+  "Asq_Sign_In": "تسجيل الدخول",
+  "Asq_Action_Delete": "إزالة من القائمة",
+  "Asq_State_Pending": "في الانتظار",
+  "Asq_State_Auth_Paused": "يلزم تسجيل الدخول",
+  "Asq_State_Rate_Paused": "تم بلوغ حد الطلبات",
+  "Asq_State_Failed": "فشل",
+  "Asq_Mirror_Title": "نسخ التعديلات تلقائيًا",
+  "Asq_Mirror_Desc": "نسخ التعديلات التي تجريها على {source} تلقائيًا إلى المتتبعات المتصلة المختارة.",
+  "Asq_Mirror_Target": "النسخ إلى {target}",
+  "Asq_Open_Queue": "فتح قائمة المزامنة"
+}

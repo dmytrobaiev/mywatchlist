@@ -6,7 +6,10 @@ import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html;
 import 'package:http/http.dart' as http;
 import 'package:mwl_commons/mwl_commons.dart' show UserFriendsList;
+import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
 import 'package:mywatchlist/services/api/MAL/models/club/club_html.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart' show InterestStack;
 import 'package:mywatchlist/services/api/MAL/scrapper/html_parsers.dart';
@@ -35,6 +38,10 @@ class ProfileTabsSource {
   /// GET of one MAL page, body as text; throws on a non-200 status or after the timeout.
   static Future<String> Function(Uri url, Duration timeout) fetchPage = _fetchPage;
 
+  /// Primary jikan-edge routes for Friends & Clubs (overrideable in tests).
+  static Future<ProfileFriendsPage?> Function(String username) jikanFriends = _fetchJikanFriends;
+  static Future<List<ClubHtml>?> Function(String username) jikanClubs = _fetchJikanClubs;
+
   /// mwl-api routes (Jikan for friends, MAL pages parsed by the backend for the others).
   static Future<Map<String, dynamic>?> Function(String username, int page) apiFriends =
       (username, page) =>
@@ -53,12 +60,79 @@ class ProfileTabsSource {
   static void reset() {
     budget = const Duration(seconds: 12);
     fetchPage = _fetchPage;
+    jikanFriends = _fetchJikanFriends;
+    jikanClubs = _fetchJikanClubs;
     apiFriends = (username, page) =>
         MwlApi.i.getUserFriends(username, page: page, timeout: budget);
     apiHistory = (username, type) =>
         MwlApi.i.getUserHistory(username, type: type, timeout: budget);
     apiClubs = (username) => MwlApi.i.getUserClubs(username, timeout: budget);
     parseInline = false;
+  }
+
+  static Future<ProfileFriendsPage?> _fetchJikanFriends(String username) async {
+    if (JikanClient.instance.isUnreachable) return null;
+    final url = Uri.parse(
+        '${Constants.jikanV4}/users/${Uri.encodeComponent(username)}/friends');
+    final res = await JikanClient.instance.get(url);
+    if (res.statusCode != 200) return null;
+    return parseJikanFriendsJson(res.body);
+  }
+
+  static Future<List<ClubHtml>?> _fetchJikanClubs(String username) async {
+    if (JikanClient.instance.isUnreachable) return null;
+    final url = Uri.parse(
+        '${Constants.jikanV4}/users/${Uri.encodeComponent(username)}/clubs');
+    final res = await JikanClient.instance.get(url);
+    if (res.statusCode != 200) return null;
+    return parseJikanClubsJson(res.body);
+  }
+
+  /// Parses `jikan-edge` `/v1/users/{username}/friends` JSON (`data: [{username, imageUrl, lastOnline, friendsSince}]`).
+  static ProfileFriendsPage parseJikanFriendsJson(String body) {
+    final decoded = jsonDecode(body);
+    final rows = decoded is Map ? decoded['data'] : null;
+    if (rows is! List) return const ProfileFriendsPage([]);
+    final friends = <ProfileFriend>[];
+    for (final row in rows) {
+      if (row is! Map) continue;
+      final map = Map<String, dynamic>.from(row);
+      final user = jikanMap(map['user']);
+      final name = (jikanStr(map['username']) ?? jikanStr(user?['username']) ?? '').trim();
+      if (name.isEmpty) continue;
+      final sizes = jikanImageSizes(
+        user?['images'] ?? map['images'],
+        fallbackImageUrl: jikanStr(map['imageUrl'] ?? map['image_url'] ?? user?['imageUrl']),
+      );
+      final img = sizes.medium ?? sizes.large ?? sizes.small;
+      final lastOnline = jikanStr(map['lastOnline'] ?? map['last_online']);
+      final friendsSince = jikanStr(map['friendsSince'] ?? map['friends_since']);
+      friends.add(ProfileFriend(
+        username: name,
+        imageUrl: img,
+        lastOnline: lastOnline,
+        friendsSince: friendsSince,
+      ));
+    }
+    return ProfileFriendsPage(friends, hasNextPage: false);
+  }
+
+  /// Parses `jikan-edge` `/v1/users/{username}/clubs` JSON (`data: [{malId, name, url}]`).
+  static List<ClubHtml> parseJikanClubsJson(String body) {
+    final decoded = jsonDecode(body);
+    final rows = decoded is Map ? decoded['data'] : null;
+    if (rows is! List) return const [];
+    final seen = <int>{};
+    final out = <ClubHtml>[];
+    for (final row in rows) {
+      if (row is! Map) continue;
+      final map = Map<String, dynamic>.from(row);
+      final id = jikanInt(map['malId'] ?? map['mal_id'] ?? map['id']);
+      final name = jikanStr(map['name']);
+      if (id == null || name == null || !seen.add(id)) continue;
+      out.add(ClubHtml(id: id, name: name));
+    }
+    return out;
   }
 
   // ---------------------------------------------------------------------------
@@ -69,8 +143,8 @@ class ProfileTabsSource {
   /// the previous page when it came from MAL's new friends page: the next one then comes from
   /// MAL's own "load more" endpoint, with no fallback (Jikan pages by 100 and would skip or
   /// repeat friends).
-  static Future<ProfileFriendsPage> friends(String username,
-      {int page = 1, FriendsCursor? after}) {
+  static Future<ProfileFriendsPage> _friendsRaw(String username,
+      {int page = 1, FriendsCursor? after}) async {
     if (after != null) {
       return () async {
         final body = await fetchPage(
@@ -85,6 +159,12 @@ class ProfileTabsSource {
         return _parse(parseFriendsJson, (body, after.userId));
       }()
           .timeout(budget + _minFallback);
+    }
+    if (page == 1) {
+      try {
+        final jikan = await jikanFriends(username).timeout(_primaryShare);
+        if (jikan != null) return jikan;
+      } catch (_) {}
     }
     return _withFallback<ProfileFriendsPage>(
       (timeout) async {
@@ -125,7 +205,7 @@ class ProfileTabsSource {
 
   /// Anime and manga activity together. One kind failing does not hide the other; both
   /// failing throws.
-  static Future<List<ProfileHistoryEntry>> historyAll(String username) async {
+  static Future<List<ProfileHistoryEntry>> _historyAllRaw(String username) async {
     Future<List<ProfileHistoryEntry>?> one(String type) async {
       try {
         return await history(username, type);
@@ -141,8 +221,12 @@ class ProfileTabsSource {
     return [...?results[0], ...?results[1]];
   }
 
-  /// The clubs a user belongs to.
-  static Future<List<ClubHtml>> clubs(String username) {
+  /// The clubs a user belongs to (jikan-edge first, falling back to MAL HTML / mwl-api).
+  static Future<List<ClubHtml>> _clubsRaw(String username) async {
+    try {
+      final jikan = await jikanClubs(username).timeout(_primaryShare);
+      if (jikan != null) return jikan;
+    } catch (_) {}
     return _withFallback<List<ClubHtml>>(
       (timeout) async {
         final body = await fetchPage(_profileUrl(username, 'clubs'), timeout);
@@ -157,27 +241,76 @@ class ProfileTabsSource {
   }
 
   /// One page of the reviews a user wrote (`/profile/<name>/reviews?p=N`), newest first.
-  static Future<ProfilePage<ProfileReview>> reviews(String username, {int page = 1}) =>
+  static Future<ProfilePage<ProfileReview>> _reviewsRaw(String username, {int page = 1}) =>
       _single(parseProfileReviewsPage, _profileUrl(username, 'reviews', query: _pageQuery(page)), page);
 
   /// One page of the recommendations a user made (`/profile/<name>/recommendations?p=N`).
-  static Future<ProfilePage<ProfileRecommendation>> recommendations(String username,
+  static Future<ProfilePage<ProfileRecommendation>> _recommendationsRaw(String username,
           {int page = 1}) =>
       _single(parseProfileRecommendationsPage,
           _profileUrl(username, 'recommendations', query: _pageQuery(page)), page);
 
   /// One page of the interest stacks a user made or restacked (`/profile/<name>/stacks?p=N`).
-  static Future<ProfilePage<InterestStack>> stacks(String username, {int page = 1}) =>
+  static Future<ProfilePage<InterestStack>> _stacksRaw(String username, {int page = 1}) =>
       _single(parseProfileStacksPage, _profileUrl(username, 'stacks', query: _pageQuery(page)), page);
 
   /// The blog entries of a user (`/blog/<name>`), newest first. MAL shows them on one page.
-  static Future<List<ProfileBlogPost>> blog(String username) async {
+  static Future<List<ProfileBlogPost>> _blogRaw(String username) async {
     final body = await fetchPage(
       Uri.parse('https://myanimelist.net/blog/${Uri.encodeComponent(username)}'),
       budget,
     ).timeout(budget + _minFallback);
     return _parse(parseProfileBlogPage, body);
   }
+
+  // ---------------------------------------------------------------------------
+  // Session memory: a tab opened again shows its answer at once (#550 releases it
+  // after 15 minutes away); a failure is never kept, so Retry asks again.
+  // ---------------------------------------------------------------------------
+
+  static final SessionMemo<Object?> _memo =
+      SessionMemo<Object?>(keepFor: const Duration(minutes: 30));
+  static final Map<String, Set<String>> _keysByUser = <String, Set<String>>{};
+
+  static Future<T> _kept<T>(String username, String key, Future<T> Function() load) async {
+    final user = username.trim().toLowerCase();
+    final full = '$user|$key';
+    (_keysByUser[user] ??= <String>{}).add(full);
+    return (await _memo.get(full, () async => await load())) as T;
+  }
+
+  /// Forgets the tabs kept for [username] (pull to refresh on the profile).
+  static void forget(String username) {
+    final keys = _keysByUser.remove(username.trim().toLowerCase()) ?? const <String>{};
+    for (final key in keys) {
+      _memo.forget(key);
+    }
+  }
+
+  static Future<ProfileFriendsPage> friends(String username,
+          {int page = 1, FriendsCursor? after}) =>
+      after != null
+          ? _friendsRaw(username, page: page, after: after)
+          : _kept(username, 'friends:$page', () => _friendsRaw(username, page: page));
+
+  static Future<List<ProfileHistoryEntry>> historyAll(String username) =>
+      _kept(username, 'history', () => _historyAllRaw(username));
+
+  static Future<List<ClubHtml>> clubs(String username) =>
+      _kept(username, 'clubs', () => _clubsRaw(username));
+
+  static Future<ProfilePage<ProfileReview>> reviews(String username, {int page = 1}) =>
+      _kept(username, 'reviews:$page', () => _reviewsRaw(username, page: page));
+
+  static Future<ProfilePage<ProfileRecommendation>> recommendations(String username,
+          {int page = 1}) =>
+      _kept(username, 'recommendations:$page', () => _recommendationsRaw(username, page: page));
+
+  static Future<ProfilePage<InterestStack>> stacks(String username, {int page = 1}) =>
+      _kept(username, 'stacks:$page', () => _stacksRaw(username, page: page));
+
+  static Future<List<ProfileBlogPost>> blog(String username) =>
+      _kept(username, 'blog', () => _blogRaw(username));
 
   // ---------------------------------------------------------------------------
   // Plumbing
@@ -451,6 +584,7 @@ String _unescape(String text) {
 String _cleanText(String text) => _unescape(text)
     .replaceAll(' ', ' ')
     .replaceAll(RegExp(r'[ \t]+\n'), '\n')
+    .replaceAll(RegExp(r'\n[ \t]+'), '\n')
     .replaceAll(RegExp(r'\n{3,}'), '\n\n')
     .trim();
 

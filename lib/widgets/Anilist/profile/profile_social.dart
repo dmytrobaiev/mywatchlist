@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/user_profile/sections/profile_tab.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_follow_service.dart';
 import 'package:mywatchlist/widgets/Anilist/profile/profile_actions.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart' show openAnilistUser;
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart'
     show AnilistPageFooter, anilistErrorText;
-import 'package:mywatchlist/widgets/user/profile/profile_states.dart';
+import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/widgets/Anilist/profile/profile_find_user.dart';
+import 'package:mywatchlist/widgets/Anilist/profile/profile_states.dart';
 
 /// One row of a user list: picture, name, "follows you", and a Follow button for the other
 /// users when the viewer is signed in.
@@ -50,28 +51,31 @@ class AnilistUserTile extends StatelessWidget {
   }
 }
 
-/// Social tab: Followers, Following and Mutual of a user, page by page.
-class AnilistSocialTab extends StatefulWidget {
+/// Social tab (MAL's Friends): Followers, Following and Mutual of a user, page by page, and
+/// "Find a user" over AniList's user search.
+class AnilistSocialSection extends StatefulWidget {
   final int userId;
   final String username;
   final bool isSelf;
   final AnilistSocialList initial;
   final AnilistFollowService? service;
+  final String storageKey;
 
-  const AnilistSocialTab({
+  const AnilistSocialSection({
     super.key,
     required this.userId,
     required this.username,
     required this.isSelf,
+    required this.storageKey,
     this.initial = AnilistSocialList.followers,
     this.service,
   });
 
   @override
-  State<AnilistSocialTab> createState() => AnilistSocialTabState();
+  State<AnilistSocialSection> createState() => AnilistSocialSectionState();
 }
 
-class AnilistSocialTabState extends State<AnilistSocialTab> with AutomaticKeepAliveClientMixin {
+class AnilistSocialSectionState extends State<AnilistSocialSection> with AutomaticKeepAliveClientMixin {
   late AnilistSocialList _list = widget.initial;
   final List<AnilistUserRow> _users = [];
   int _page = 0;
@@ -157,33 +161,57 @@ class AnilistSocialTabState extends State<AnilistSocialTab> with AutomaticKeepAl
           AnilistSocialList.following => s.Alpp_Following,
           AnilistSocialList.mutual => s.Alpp_Mutual,
         };
+    final selected = lists.contains(_list) ? _list : lists.first;
     final header = SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-        child: SegmentedButton<AnilistSocialList>(
-          showSelectedIcon: false,
-          segments: [for (final l in lists) ButtonSegment(value: l, label: Text(label(l)))],
-          selected: {lists.contains(_list) ? _list : lists.first},
-          onSelectionChanged: (v) => show(v.first),
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 52,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+              children: [
+                for (final l in lists)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: ChoiceChip(
+                      label: Text(label(l)),
+                      selected: l == selected,
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => show(l),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.person_search_outlined),
+            title: Text(s.Alpp_Find_User),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => AppRoutes.push<void>(context, AnilistFindUserPage(service: widget.service)),
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+        ],
       ),
     );
     final Widget body;
     if (_users.isEmpty) {
       final Widget message;
       if (_loading) {
-        message = ProfileLoading(label: s.Prof_Loading);
+        message = AnilistProfileLoading(label: s.Prof_Loading);
       } else if (_error != null) {
-        message = ProfileMessage(
+        message = AnilistProfileMessage(
           icon: Icons.cloud_off_outlined,
           title: anilistErrorText(_error!),
           actionLabel: s.Prof_Retry,
           onAction: _load,
         );
       } else {
-        message = ProfileMessage(icon: Icons.group_outlined, title: s.Alpp_Social_Empty);
+        message = AnilistProfileMessage(icon: Icons.group_outlined, title: s.Alpp_Social_Empty);
       }
-      body = SliverFillRemaining(hasScrollBody: false, child: message);
+      body = anilistTabFill(message);
     } else {
       body = SliverList.builder(
         itemCount: _users.length + 1,
@@ -212,8 +240,8 @@ class AnilistSocialTabState extends State<AnilistSocialTab> with AutomaticKeepAl
         },
       );
     }
-    return ProfileTabScroll(
-      storageKey: 'al_social_${widget.username}',
+    return AnilistProfileTabScroll(
+      storageKey: widget.storageKey,
       slivers: [header, body],
     );
   }

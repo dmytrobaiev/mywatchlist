@@ -1,9 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/user/base_user.dart' show AuthStatus;
+import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart' show SyncDates;
 
@@ -15,10 +21,8 @@ List<Map<String, dynamic>> _maps(Object? v) => [
         for (final e in v)
           if (e is Map<String, dynamic>) e,
     ];
-List<Map<String, dynamic>> _edges(Object? connection) =>
-    connection is Map ? _maps(connection['edges']) : const [];
-List<Map<String, dynamic>> _nodes(Object? connection) =>
-    connection is Map ? _maps(connection['nodes']) : const [];
+List<Map<String, dynamic>> _edges(Object? connection) => connection is Map ? _maps(connection['edges']) : const [];
+List<Map<String, dynamic>> _nodes(Object? connection) => connection is Map ? _maps(connection['nodes']) : const [];
 DateTime? _time(Object? v) =>
     v is num && v > 0 ? DateTime.fromMillisecondsSinceEpoch(v.toInt() * 1000, isUtc: true) : null;
 
@@ -86,9 +90,15 @@ class AnilistMediaPerson {
   /// `languageV2` of a voice actor.
   final String? language;
 
-  const AnilistMediaPerson({required this.id, required this.name, this.imageUrl, this.language});
+  /// Favourites of a character (asked for the cast only, the full cast page shows them).
+  final int? favourites;
+
+  const AnilistMediaPerson({required this.id, required this.name, this.imageUrl, this.language, this.favourites});
 
   static const String fields = 'id name { userPreferred } image { medium }';
+
+  /// [fields] plus the favourites, for the characters.
+  static const String characterFields = '$fields favourites';
 
   static AnilistMediaPerson? fromJson(Object? json) {
     if (json is! Map || json['id'] is! num) return null;
@@ -99,12 +109,14 @@ class AnilistMediaPerson {
       name: name is Map ? _text(name['userPreferred']) ?? '' : '',
       imageUrl: image is Map ? _text(image['medium']) : null,
       language: _text(json['languageV2']),
+      favourites: _intOrNull(json['favourites']),
     );
   }
 }
 
-/// A character of a title: role (`MAIN`, `SUPPORTING`, `BACKGROUND`) and voice actors in the
-/// language asked.
+/// A character of a title: role (`MAIN`, `SUPPORTING`, `BACKGROUND`) and its voice actors:
+/// the Japanese one on the title page, every language on the full cast (Japanese first, then
+/// the others in AniList's order).
 @immutable
 class AnilistCastEdge {
   final AnilistMediaPerson character;
@@ -116,13 +128,17 @@ class AnilistCastEdge {
   static AnilistCastEdge? fromJson(Map<String, dynamic> json) {
     final character = AnilistMediaPerson.fromJson(json['node']);
     if (character == null) return null;
+    final actors = [
+      for (final v in _maps(json['voiceActors']))
+        if (AnilistMediaPerson.fromJson(v) case final p?) p,
+    ];
+    bool japanese(AnilistMediaPerson p) => p.language?.toUpperCase() == 'JAPANESE';
     return AnilistCastEdge(
       character: character,
       role: _text(json['role']),
-      voiceActors: [
-        for (final v in _maps(json['voiceActors']))
-          if (AnilistMediaPerson.fromJson(v) case final p?) p,
-      ],
+      voiceActors: actors.length < 2 || actors.every(japanese)
+          ? actors
+          : [...actors.where(japanese), ...actors.where((p) => !japanese(p))],
     );
   }
 }
@@ -276,8 +292,7 @@ class AnilistRecommendation {
     this.userRating = AnilistRecommendationVote.none,
   });
 
-  static const String fields =
-      'id rating userRating mediaRecommendation { ${AnilistTitleRef.fields} }';
+  static const String fields = 'id rating userRating mediaRecommendation { ${AnilistTitleRef.fields} }';
 
   static AnilistRecommendation? fromJson(Map<String, dynamic> json) {
     final media = AnilistTitleRef.fromJson(json['mediaRecommendation']);
@@ -291,8 +306,7 @@ class AnilistRecommendation {
   }
 
   static AnilistRecommendationVote voteOf(Object? value) =>
-      AnilistRecommendationVote.values.where((v) => v.value == value).firstOrNull ??
-      AnilistRecommendationVote.none;
+      AnilistRecommendationVote.values.where((v) => v.value == value).firstOrNull ?? AnilistRecommendationVote.none;
 
   /// This recommendation once the user voted [vote]: the rating moves by the difference.
   AnilistRecommendation voted(AnilistRecommendationVote vote) {
@@ -357,9 +371,8 @@ class AnilistTrailer {
   final String? thumbnail;
   const AnilistTrailer({required this.id, required this.site, this.thumbnail});
 
-  String get url => site == 'dailymotion'
-      ? 'https://www.dailymotion.com/video/$id'
-      : 'https://www.youtube.com/watch?v=$id';
+  String get url =>
+      site == 'dailymotion' ? 'https://www.dailymotion.com/video/$id' : 'https://www.youtube.com/watch?v=$id';
 }
 
 /// Everything the AniList title page shows, read in one request (`Media(id)`, plus the
@@ -423,6 +436,10 @@ class AnilistMediaDetail {
   final DateTime? nextAiringAt;
   final List<({int episode, DateTime at})> upcoming;
 
+  /// The episodes already aired with their date (`airingSchedule(notYetAired: false)`, the
+  /// first 50).
+  final List<({int episode, DateTime at})> aired;
+
   final List<AnilistRanking> rankings;
 
   /// Votes per score (10, 20, … 100) and entries per list status (`CURRENT`…).
@@ -445,6 +462,19 @@ class AnilistMediaDetail {
   final List<AnilistFollowingEntry> following;
   final List<AnilistThread> threads;
   final bool moreThreads;
+
+  /// The title and its relations in the shape the watch order walks (`AnilistRelationsService`),
+  /// so opening the watch order from the page does not ask the title again.
+  final Map<String, dynamic>? walkRoot;
+
+  /// AniList has more rows than the first page read with the page (`pageInfo.hasNextPage`).
+  final bool moreStaff;
+  final bool moreCharacters;
+  final bool moreRecommendations;
+
+  /// [aired] holds only the first [airedPerPage] episodes of a long show: the rest is read
+  /// when the episodes are opened ([AnilistMediaDetailService.airedSchedule]).
+  final bool moreAired;
 
   const AnilistMediaDetail({
     required this.id,
@@ -487,6 +517,7 @@ class AnilistMediaDetail {
     this.nextEpisode,
     this.nextAiringAt,
     this.upcoming = const [],
+    this.aired = const [],
     this.rankings = const [],
     this.scoreDistribution = const {},
     this.statusDistribution = const {},
@@ -505,6 +536,11 @@ class AnilistMediaDetail {
     this.following = const [],
     this.threads = const [],
     this.moreThreads = false,
+    this.moreStaff = false,
+    this.moreCharacters = false,
+    this.moreRecommendations = false,
+    this.moreAired = false,
+    this.walkRoot,
   });
 
   bool get isAnime => category == 'anime';
@@ -546,8 +582,7 @@ class AnilistMediaDetail {
   }
 
   /// Relations, prequels and sequels first.
-  List<AnilistRelation> get sortedRelations =>
-      [...relations]..sort((a, b) => a.order.compareTo(b.order));
+  List<AnilistRelation> get sortedRelations => [...relations]..sort((a, b) => a.order.compareTo(b.order));
 
   AnilistMediaDetail copyWith({
     AnilistListEntry? entry,
@@ -555,6 +590,8 @@ class AnilistMediaDetail {
     bool? isFavourite,
     int? favourites,
     List<AnilistRecommendation>? recommendations,
+    List<({int episode, DateTime at})>? aired,
+    bool? moreAired,
   }) =>
       AnilistMediaDetail(
         id: id,
@@ -597,6 +634,7 @@ class AnilistMediaDetail {
         nextEpisode: nextEpisode,
         nextAiringAt: nextAiringAt,
         upcoming: upcoming,
+        aired: aired ?? this.aired,
         rankings: rankings,
         scoreDistribution: scoreDistribution,
         statusDistribution: statusDistribution,
@@ -615,7 +653,24 @@ class AnilistMediaDetail {
         following: following,
         threads: threads,
         moreThreads: moreThreads,
+        moreStaff: moreStaff,
+        moreCharacters: moreCharacters,
+        moreRecommendations: moreRecommendations,
+        moreAired: moreAired ?? this.moreAired,
+        walkRoot: walkRoot,
       );
+
+  /// Rows of the first page of the characters and the staff (their "View all" pages go on
+  /// from there), of the recommendations and of the aired schedule.
+  static const int peoplePerPage = 12;
+  static const int recommendationsPerPage = 15;
+  static const int airedPerPage = 50;
+
+  /// What the watch order's walk reads of a related title beside [AnilistTitleRef.fields]:
+  /// asked with the page, the walk starts from the page's relations instead of asking the
+  /// title again ([walkRoot]).
+  static const String walkNodeFields = 'episodes chapters duration isAdult startDate { year month day } '
+      'title { romaji english native }';
 
   /// The `Media(id)` selection of the page. [characters] and [staff] are the first rows only
   /// (their tabs page on); `mediaListEntry` and `isFavourite` answer null / false anonymously.
@@ -628,19 +683,22 @@ class AnilistMediaDetail {
     bannerImage coverImage { extraLarge large color }
     trailer { id site thumbnail }
     nextAiringEpisode { episode airingAt }
-    airingSchedule(notYetAired: true, perPage: 5) { nodes { episode airingAt } }
+    airingSchedule(notYetAired: true, perPage: 10) { nodes { episode airingAt } }
+    aired: airingSchedule(notYetAired: false, perPage: $airedPerPage) { pageInfo { hasNextPage } nodes { episode airingAt } }
     rankings { rank type format year season allTime }
     stats { scoreDistribution { score amount } statusDistribution { status amount } }
     tags { id name description category rank isGeneralSpoiler isMediaSpoiler isAdult }
     externalLinks { site url type language color icon notes }
     streamingEpisodes { title thumbnail url site }
     studios { edges { isMain node { id name } } }
-    staff(perPage: 12, sort: [RELEVANCE, ID]) { edges { role node { ${AnilistMediaPerson.fields} } } }
-    characters(perPage: 12, sort: [ROLE, RELEVANCE, ID]) { edges { role
-      node { ${AnilistMediaPerson.fields} }
+    staff(perPage: $peoplePerPage, sort: [RELEVANCE, ID]) { pageInfo { hasNextPage }
+      edges { role node { ${AnilistMediaPerson.fields} } } }
+    characters(perPage: $peoplePerPage, sort: [ROLE, RELEVANCE, ID]) { pageInfo { hasNextPage } edges { role
+      node { ${AnilistMediaPerson.characterFields} }
       voiceActors(language: JAPANESE, sort: [RELEVANCE, ID]) { ${AnilistMediaPerson.fields} languageV2 } } }
-    relations { edges { relationType(version: 2) node { ${AnilistTitleRef.fields} } } }
-    recommendations(perPage: 15, sort: [RATING_DESC, ID]) { nodes { ${AnilistRecommendation.fields} } }
+    relations { edges { relationType(version: 2) node { ${AnilistTitleRef.fields} $walkNodeFields } } }
+    recommendations(perPage: $recommendationsPerPage, sort: [RATING_DESC, ID]) { pageInfo { hasNextPage }
+      nodes { ${AnilistRecommendation.fields} } }
     reviews(perPage: 5, sort: [RATING_DESC, ID]) { nodes {
       id summary score rating ratingAmount private createdAt updatedAt user { ${AnilistSocialUser.fields} } } }
     trends(perPage: 30, sort: DATE_DESC) { nodes { date trending averageScore popularity inProgress episode } }
@@ -721,6 +779,10 @@ class AnilistMediaDetail {
       nextAiringAt: next is Map ? _time(next['airingAt']) : null,
       upcoming: [
         for (final n in _nodes(json['airingSchedule']))
+          if (_time(n['airingAt']) case final at?) (episode: _int(n['episode']), at: at),
+      ],
+      aired: [
+        for (final n in _nodes(json['aired']))
           if (_time(n['airingAt']) case final at?) (episode: _int(n['episode']), at: at),
       ],
       rankings: [
@@ -836,22 +898,36 @@ class AnilistMediaDetail {
               status: _text(f['status']),
               progress: _int(f['progress']),
               scoreRaw: _int(f['scoreRaw']).clamp(0, 100),
-              scoreFormat: AnilistScoreFormat.parse(
-                  (f['user'] as Map)['mediaListOptions'] is Map
-                      ? ((f['user'] as Map)['mediaListOptions'] as Map)['scoreFormat']
-                      : null),
+              scoreFormat: AnilistScoreFormat.parse((f['user'] as Map)['mediaListOptions'] is Map
+                  ? ((f['user'] as Map)['mediaListOptions'] as Map)['scoreFormat']
+                  : null),
             ),
       ],
       threads: [
         for (final t in (threads == null ? const <Map<String, dynamic>>[] : _maps(threads['threads'])))
           if (t['id'] is num) AnilistThread.fromJson(t),
       ],
-      moreThreads: threads?['pageInfo'] is Map &&
-          (threads!['pageInfo'] as Map)['hasNextPage'] == true,
+      moreThreads: threads?['pageInfo'] is Map && (threads!['pageInfo'] as Map)['hasNextPage'] == true,
+      moreStaff: _hasNextOf(json['staff']),
+      moreCharacters: _hasNextOf(json['characters']),
+      moreRecommendations: _hasNextOf(json['recommendations']),
+      moreAired: _hasNextOf(json['aired']),
+      walkRoot: {
+        for (final k in const [
+          'id', 'type', 'format', 'status', 'episodes', 'chapters', 'duration', 'isAdult', 'startDate', //
+          'title', 'coverImage', 'relations',
+        ])
+          k: json[k],
+      },
     );
   }
 
   static int? _positive(Object? v) => v is num && v > 0 ? v.toInt() : null;
+
+  static bool _hasNextOf(Object? connection) {
+    final info = connection is Map ? connection['pageInfo'] : null;
+    return info is Map && info['hasNextPage'] == true;
+  }
 }
 
 /// A title as the AniList editor edits it: totals, the user's entry and list settings.
@@ -903,38 +979,173 @@ class AnilistPeoplePage<T> {
   const AnilistPeoplePage(this.items, {required this.hasNext});
 }
 
-/// Reads the AniList title page: the whole page in one request (aliases, one rate-limit
-/// token), cached 10 minutes; the characters, staff and recommendation tabs page on with
-/// their own requests. Every read is public; signed in, the token adds the user's entry,
+/// Reads the AniList title page: the whole first screen in one request (aliases, one
+/// rate-limit token), kept [ttl] (30 minutes) per title, user, adult setting and title
+/// language, so coming back to a title sends nothing. Concurrent asks share one request.
+/// The parts read later (recent activity, the full cast with every voice actor, the next
+/// pages of the characters, staff and recommendations, the rest of a long schedule) are kept the same
+/// way ([remember]). Every read is public; signed in, the token adds the user's entry,
 /// favourite, list settings, votes and the followed users' entries.
 class AnilistMediaDetailService {
   AnilistMediaDetailService({
     AnilistGraphql? client,
     bool? signedIn,
-    this.ttl = const Duration(minutes: 10),
+    String Function()? userScope,
+    bool Function()? adultScope,
+    String Function()? titleLang,
+    int maxCacheEntries = defaultMaxCacheEntries,
+    this.ttl = const Duration(minutes: 30),
     DateTime Function()? clock,
+    AnilistDiskCache? disk,
   })  : _client = client,
+        _disk = disk,
         _signedIn = signedIn,
-        _clock = clock ?? DateTime.now;
+        _userScope = userScope,
+        _adultScope = adultScope,
+        _titleLang = titleLang,
+        _maxCacheEntries = maxCacheEntries,
+        _clock = clock ?? DateTime.now {
+    _ensureRegistered();
+  }
+
+  static const int defaultMaxCacheEntries = 60;
 
   /// The service the page uses; tests replace it.
   static AnilistMediaDetailService instance = AnilistMediaDetailService();
 
+  static void _clearSingleton() => instance.clear();
+
+  static void _ensureRegistered() => SessionScopedCaches.register(AccountType.anilist, _clearSingleton);
+
   final AnilistGraphql? _client;
   final bool? _signedIn;
+  final String Function()? _userScope;
+  final bool Function()? _adultScope;
+  final String Function()? _titleLang;
+  final int _maxCacheEntries;
   final DateTime Function() _clock;
   final Duration ttl;
+  final AnilistDiskCache? _disk;
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
+  AnilistDiskCache get _store => _disk ?? AnilistDiskCache.instance;
 
   bool get signedIn => _signedIn ?? UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
 
-  final Map<int, ({DateTime at, AnilistMediaDetail value})> _cache = {};
+  final Map<String, ({DateTime at, AnilistMediaDetail value})> _cache = {};
+  final Map<String, Future<AnilistMediaDetail?>> _inflight = {};
+  final Map<String, ({DateTime at, Object? value})> _memo = {};
+  final Map<String, Future<Object?>> _memoInflight = {};
+  int _epoch = 0;
+
+  /// Requests this service sent (tests, diagnostics).
+  int requests = 0;
+
+  String _scopeKey() {
+    final user =
+        _userScope?.call() ?? (signedIn ? 'u:${(UserAnilistV2.instance.username ?? '').toLowerCase()}' : 'anon');
+    final adult = _adultScope?.call() ?? Preferences.general.nsfw;
+    final lang = _titleLang?.call() ?? Preferences.general.preferredTitle.name;
+    return '$user|${adult ? 1 : 0}|$lang';
+  }
+
+  String _cacheKey(int id) => '$id|${_scopeKey()}';
 
   /// The kept page of [id], if any (shown at once while it reloads).
-  AnilistMediaDetail? peek(int id) => _cache[id]?.value;
+  AnilistMediaDetail? peek(int id) {
+    final key = _cacheKey(id);
+    final hit = _cache[key];
+    if (hit == null) return null;
+    _cache.remove(key);
+    _cache[key] = hit;
+    return hit.value;
+  }
 
-  /// Keeps [detail] (after a write) so the next open shows it.
-  void keep(AnilistMediaDetail detail) => _cache[detail.id] = (at: _clock(), value: detail);
+  /// The kept page of [id] while it is fresh (younger than [ttl]): what an open shows without
+  /// asking anything.
+  AnilistMediaDetail? peekFresh(int id) {
+    final hit = _cache[_cacheKey(id)];
+    if (hit == null || _clock().difference(hit.at) >= ttl) return null;
+    return hit.value;
+  }
+
+  /// Keeps [detail] so the next open shows it. After a write ([fresh] false) the page keeps
+  /// the age of its read: an edit does not make the rest of the page look newer.
+  void keep(AnilistMediaDetail detail, {bool fresh = false, DateTime? at}) {
+    _ensureRegistered();
+    final key = _cacheKey(detail.id);
+    final old = _cache.remove(key);
+    _cache[key] = (at: at ?? (fresh || old == null ? _clock() : old.at), value: detail);
+    // An edit (or a newer entry from the list): the saved answer is older than the page.
+    if (!fresh) unawaited(_store.forget(_diskKey(detail.id)));
+    while (_cache.length > _maxCacheEntries) {
+      _cache.remove(_cache.keys.first);
+    }
+  }
+
+  /// Forgets all cached media detail pages (sign-out, account switch, settings save).
+  void clear() {
+    _epoch++;
+    _cache.clear();
+    _inflight.clear();
+    _memo.clear();
+    _memoInflight.clear();
+  }
+
+  /// Forgets what is kept of title [id] (pull to refresh): the page and its later parts.
+  void invalidate(int id) {
+    _cache.remove(_cacheKey(id));
+    unawaited(_store.forget(_diskKey(id)));
+    final scope = _scopeKey();
+    _memo.removeWhere((k, _) => k.startsWith('$id|') && k.endsWith('|$scope'));
+  }
+
+  /// The answer of [load] kept [ttl] under [key] (per title: start it with `'$id|'`) and the
+  /// user's scope; concurrent asks share one load, a failure is not kept, [force] asks again.
+  Future<T> remember<T>(String key, Future<T> Function() load, {bool force = false}) {
+    _ensureRegistered();
+    final k = '$key|${_scopeKey()}';
+    if (!force) {
+      final hit = _memo[k];
+      if (hit != null && _clock().difference(hit.at) < ttl && hit.value is T) {
+        return Future.value(hit.value as T);
+      }
+      final running = _memoInflight[k];
+      if (running != null) return running.then((v) => v as T);
+    }
+    final epoch = _epoch;
+    final future = load();
+    _memoInflight[k] = future;
+    future.then((value) {
+      if (epoch == _epoch) _memo[k] = (at: _clock(), value: value);
+    }, onError: (Object _) {}).whenComplete(() {
+      if (identical(_memoInflight[k], future)) _memoInflight.remove(k);
+    }).ignore();
+    return future;
+  }
+
+  /// The kept answer of [key] while fresh, without asking.
+  T? recall<T>(String key) {
+    final hit = _memo['$key|${_scopeKey()}'];
+    if (hit == null || _clock().difference(hit.at) >= ttl) return null;
+    final v = hit.value;
+    return v is T ? v : null;
+  }
+
+  /// Drops the kept [key] (a vote changed a kept recommendations page).
+  void forget(String keyPrefix) {
+    _memo.removeWhere((k, _) => k.startsWith(keyPrefix));
+  }
+
+  /// The page and size that continue a list after [offset] rows read with pages of another
+  /// size: the largest size up to [max] that divides [offset] (AniList pages by number, so a
+  /// page must start exactly at [offset]). From 12 rows: 12, then 24, then 48 per page.
+  static ({int page, int perPage}) alignedPage(int offset, {int max = 50, int first = 25}) {
+    if (offset <= 0) return (page: 1, perPage: first);
+    for (var p = max; p > 1; p--) {
+      if (offset % p == 0) return (page: offset ~/ p + 1, perPage: p);
+    }
+    return (page: offset + 1, perPage: 1);
+  }
 
   static const String _viewer = 'Viewer { id mediaListOptions { scoreFormat rowOrder '
       'animeList { $_optionFields } mangaList { $_optionFields } } }';
@@ -944,46 +1155,133 @@ class AnilistMediaDetailService {
       'isFollowing: true, sort: UPDATED_TIME_DESC) { status progress '
       'scoreRaw: score(format: POINT_100) user { id name avatar { medium } '
       'mediaListOptions { scoreFormat } } } }';
-  static const String _threads = r'Page(perPage: 3) { pageInfo { hasNextPage } '
+  static const String _threads = r'Page(perPage: 5) { pageInfo { hasNextPage } '
       r'threads(mediaCategoryId: $id, sort: [IS_STICKY, REPLIED_AT_DESC]) { '
       'id title replyCount viewCount likeCount isSticky isLocked repliedAt createdAt '
       'user { name avatar { medium } } categories { id name } } }';
 
   /// The page of title [id]; null when AniList has no such title (or hides it).
-  Future<AnilistMediaDetail?> detail(int id, {bool force = false}) async {
-    final hit = _cache[id];
-    if (!force && hit != null && _clock().difference(hit.at) < ttl) return hit.value;
-    AnilistBatch result;
-    try {
-      result = await _read(id, auth: signedIn);
-    } on AnilistSessionExpired {
-      // A dead session must not hide a public page: read it anonymously.
-      result = await _read(id, auth: false);
+  Future<AnilistMediaDetail?> detail(int id, {bool force = false}) {
+    final key = _cacheKey(id);
+    final hit = _cache[key];
+    if (!force) {
+      if (hit != null && _clock().difference(hit.at) < ttl) {
+        _cache.remove(key);
+        _cache[key] = hit;
+        return Future.value(hit.value);
+      }
+      final running = _inflight[key];
+      if (running != null) return running;
     }
-    final media = result['media'];
-    if (media == null) {
-      final error = result.errors['media'];
-      if (error == null || error.statusCode == 404) return null;
-      throw error;
-    }
-    final found = AnilistMediaDetail.fromJson(
-      media,
-      viewer: result['viewer'],
-      following: result['following'],
-      threads: result['threads'],
+    final future = _detail(id, force: force);
+    _inflight[key] = future;
+    future.whenComplete(() {
+      if (identical(_inflight[key], future)) _inflight.remove(key);
+    }).ignore();
+    return future;
+  }
+
+  /// The key of title [id]'s saved answer: the memory key (title, user, adult, language).
+  String _diskKey(int id) => 'detail:${_cacheKey(id)}';
+
+  Future<AnilistMediaDetail?> _detail(int id, {bool force = false}) async {
+    final epoch = _epoch;
+    var partial = false;
+    // AniList's raw answer is kept on the device [ttl] like the page in memory: a restart
+    // within it opens the page without a request.
+    final read = await _store.rawOr(
+      _diskKey(id),
+      maxAge: ttl,
+      force: force,
+      clock: _clock,
+      keep: (json) => !partial && json is Map && json['media'] is Map,
+      fetch: () async {
+        AnilistBatch result;
+        try {
+          result = await _read(id, auth: signedIn);
+        } on AnilistSessionExpired {
+          // A dead session must not hide a public page: read it anonymously (not kept: the
+          // user's parts are missing).
+          partial = signedIn;
+          result = await _read(id, auth: false);
+        }
+        if (result['media'] == null) {
+          final error = result.errors['media'];
+          if (error == null || error.statusCode == 404) return null;
+          throw error;
+        }
+        return result.data;
+      },
     );
-    keep(found);
+    final json = read.json;
+    if (json is! Map) return null;
+    Map<String, dynamic>? part(String name) {
+      final v = json[name];
+      return v is Map<String, dynamic> ? v : null;
+    }
+
+    final media = part('media');
+    if (media == null) return null;
+    final found = await parse(
+      media,
+      viewer: part('viewer'),
+      following: part('following'),
+      threads: part('threads'),
+    );
+    if (epoch == _epoch) keep(found, fresh: true, at: read.at);
     return found;
   }
 
-  Future<AnilistBatch> _read(int id, {required bool auth}) => _gql.batch({
-        'media': 'Media(id: \$id) { ${AnilistMediaDetail.fields} }',
-        if (auth) 'viewer': _viewer,
-        if (auth) 'following': _following,
-        'threads': _threads,
-      }, variables: {
-        'id': GqlVar('Int', id)
-      }, auth: auth);
+  /// Rows above which the page is parsed off the UI isolate (a long show's episodes, tags,
+  /// schedule): below it, a copy to another isolate costs more than the parse.
+  static const int isolateParseRows = 400;
+
+  /// Rows of the lists of [media] (what the parse walks).
+  static int rowsOf(Map<String, dynamic> media) {
+    int count(Object? v) => v is List ? v.length : 0;
+    int connection(Object? c) => c is Map ? count(c['edges']) + count(c['nodes']) : 0;
+    return count(media['streamingEpisodes']) +
+        count(media['tags']) +
+        count(media['externalLinks']) +
+        count(media['rankings']) +
+        connection(media['airingSchedule']) +
+        connection(media['aired']) +
+        connection(media['characters']) * 2 +
+        connection(media['staff']) +
+        connection(media['relations']) +
+        connection(media['recommendations']) +
+        connection(media['reviews']) +
+        connection(media['trends']);
+  }
+
+  /// [AnilistMediaDetail.fromJson], in another isolate when the answer is large.
+  static Future<AnilistMediaDetail> parse(
+    Map<String, dynamic> media, {
+    Map<String, dynamic>? viewer,
+    Map<String, dynamic>? following,
+    Map<String, dynamic>? threads,
+  }) async {
+    if (rowsOf(media) < isolateParseRows) {
+      return AnilistMediaDetail.fromJson(media, viewer: viewer, following: following, threads: threads);
+    }
+    return compute(_parseJob, (media, viewer, following, threads));
+  }
+
+  static AnilistMediaDetail _parseJob(
+          (Map<String, dynamic>, Map<String, dynamic>?, Map<String, dynamic>?, Map<String, dynamic>?) job) =>
+      AnilistMediaDetail.fromJson(job.$1, viewer: job.$2, following: job.$3, threads: job.$4);
+
+  Future<AnilistBatch> _read(int id, {required bool auth}) {
+    requests++;
+    return _gql.batch({
+      'media': 'Media(id: \$id) { ${AnilistMediaDetail.fields} }',
+      if (auth) 'viewer': _viewer,
+      if (auth) 'following': _following,
+      'threads': _threads,
+    }, variables: {
+      'id': GqlVar('Int', id)
+    }, auth: auth);
+  }
 
   /// What the AniList editor needs for title [id] (signed in): the title's totals, the
   /// user's whole entry and their list settings, in one request. For editors opened outside
@@ -1002,18 +1300,27 @@ class AnilistMediaDetailService {
     return AnilistEditTarget.of(d);
   }
 
-  /// A page of the characters of title [id], voice actors in [language] (`StaffLanguage`).
-  Future<AnilistPeoplePage<AnilistCastEdge>> characters(int id,
-      {int page = 1, String language = 'JAPANESE', int perPage = 25}) async {
+  /// A page of the characters of title [id] with every voice actor (no `language` argument:
+  /// AniList gives all the languages in the one request, each with its `languageV2`);
+  /// kept like the page, so reopening the full cast sends nothing.
+  Future<AnilistPeoplePage<AnilistCastEdge>> characters(int id, {int page = 1, int perPage = 25, bool force = false}) =>
+      remember('$id|cast|$page|$perPage', () => _characters(id, page: page, perPage: perPage), force: force);
+
+  /// The kept [characters] page, without asking (null when not read in this session).
+  AnilistPeoplePage<AnilistCastEdge>? peekCharacters(int id, {int page = 1, int perPage = 25}) =>
+      recall<AnilistPeoplePage<AnilistCastEdge>>('$id|cast|$page|$perPage');
+
+  Future<AnilistPeoplePage<AnilistCastEdge>> _characters(int id, {required int page, required int perPage}) async {
+    requests++;
     final data = await _gql.query('''
-      query (\$id: Int, \$page: Int, \$perPage: Int, \$language: StaffLanguage) {
+      query (\$id: Int, \$page: Int, \$perPage: Int) {
         Media(id: \$id) { characters(page: \$page, perPage: \$perPage, sort: [ROLE, RELEVANCE, ID]) {
           pageInfo { hasNextPage }
-          edges { role node { ${AnilistMediaPerson.fields} }
-            voiceActors(language: \$language, sort: [RELEVANCE, ID]) { ${AnilistMediaPerson.fields} languageV2 } }
+          edges { role node { ${AnilistMediaPerson.characterFields} }
+            voiceActors(sort: [RELEVANCE, ID]) { ${AnilistMediaPerson.fields} languageV2 } }
         } }
       }
-    ''', variables: {'id': id, 'page': page, 'perPage': perPage, 'language': language});
+    ''', variables: {'id': id, 'page': page, 'perPage': perPage});
     final connection = (data['Media'] as Map?)?['characters'];
     return AnilistPeoplePage(
       [
@@ -1024,8 +1331,12 @@ class AnilistMediaDetailService {
     );
   }
 
-  /// A page of the staff of title [id].
-  Future<AnilistPeoplePage<AnilistStaffEdge>> staff(int id, {int page = 1, int perPage = 25}) async {
+  /// A page of the staff of title [id]; kept like the page.
+  Future<AnilistPeoplePage<AnilistStaffEdge>> staff(int id, {int page = 1, int perPage = 25, bool force = false}) =>
+      remember('$id|staff|$page|$perPage', () => _staff(id, page: page, perPage: perPage), force: force);
+
+  Future<AnilistPeoplePage<AnilistStaffEdge>> _staff(int id, {required int page, required int perPage}) async {
+    requests++;
     final data = await _gql.query('''
       query (\$id: Int, \$page: Int, \$perPage: Int) {
         Media(id: \$id) { staff(page: \$page, perPage: \$perPage, sort: [RELEVANCE, ID]) {
@@ -1044,9 +1355,18 @@ class AnilistMediaDetailService {
     );
   }
 
-  /// A page of the recommendations of title [id], the user's votes with the token.
+  /// A page of the recommendations of title [id], the user's votes with the token; kept like
+  /// the page (a vote drops the kept pages: [forgetRecommendations]).
   Future<AnilistPeoplePage<AnilistRecommendation>> recommendations(int id,
-      {int page = 1, int perPage = 25}) async {
+          {int page = 1, int perPage = 25, bool force = false}) =>
+      remember('$id|recs|$page|$perPage', () => _recommendations(id, page: page, perPage: perPage), force: force);
+
+  /// Forgets the kept recommendation pages of [id] (after a vote).
+  void forgetRecommendations(int id) => forget('$id|recs|');
+
+  Future<AnilistPeoplePage<AnilistRecommendation>> _recommendations(int id,
+      {required int page, required int perPage}) async {
+    requests++;
     final data = await _gql.query('''
       query (\$id: Int, \$page: Int, \$perPage: Int) {
         Media(id: \$id) { recommendations(page: \$page, perPage: \$perPage, sort: [RATING_DESC, ID]) {
@@ -1064,6 +1384,41 @@ class AnilistMediaDetailService {
       hasNext: _hasNext(connection),
     );
   }
+
+  /// Pages of the aired schedule read per request by [airedSchedule].
+  static const int schedulePagesPerRequest = 5;
+
+  /// Every aired episode of title [id] with its date (`Page.airingSchedules`, sorted by
+  /// episode, 50 a page, [schedulePagesPerRequest] pages per request), for a long show whose
+  /// page holds only the first [AnilistMediaDetail.airedPerPage]. Kept like the page.
+  Future<List<({int episode, DateTime at})>> airedSchedule(int id, {int maxPages = 40}) =>
+      remember('$id|aired', () async {
+        final out = <({int episode, DateTime at})>[];
+        var first = 1;
+        while (first <= maxPages) {
+          final pages = [for (var p = first; p < first + schedulePagesPerRequest && p <= maxPages; p++) p];
+          requests++;
+          final batch = await _gql.batch({
+            for (final p in pages)
+              'p$p': 'Page(page: $p, perPage: ${AnilistMediaDetail.airedPerPage}) { pageInfo { hasNextPage } '
+                  'airingSchedules(mediaId: \$id, notYetAired: false, sort: EPISODE) { episode airingAt } }',
+          }, variables: {
+            'id': GqlVar('Int', id)
+          });
+          var more = false;
+          for (final p in pages) {
+            final page = batch.require('p$p');
+            for (final n in _maps(page['airingSchedules'])) {
+              if (_time(n['airingAt']) case final at?) out.add((episode: _int(n['episode']), at: at));
+            }
+            more = _hasNext(page);
+            if (!more) break;
+          }
+          if (!more) break;
+          first += pages.length;
+        }
+        return List.unmodifiable(out);
+      });
 
   /// Titles of [category] matching [search], for "Recommend a title".
   Future<List<AnilistTitleRef>> searchTitles(String search, {required String category}) async {

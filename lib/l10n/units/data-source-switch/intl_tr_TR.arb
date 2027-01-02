@@ -1,4 +1,13 @@
 {
   "@@locale": "tr_TR",
-  "Dss_Made_With_Flutter": "Flutter ile yapıldı"
+  "Dss_Made_With_Flutter": "Flutter ile yapıldı",
+  "Dss_Muted_Until": "Tenrai {date} tarihine kadar susturuldu",
+  "Dss_Muted_Next_Open": "Tenrai bu oturum için susturuldu",
+  "Dss_Mute_Duration": "Tenrai'yi sustur:",
+  "Dss_Next_App_Open": "Bu oturum",
+  "Dss_One_Hour": "1 saat",
+  "Dss_One_Day": "1 gün",
+  "Dss_Test_Again": "Tenrai'yi yeniden test et",
+  "Dss_Jikan_Up": "Tenrai yanıt veriyor: yeniden kaynak oldu",
+  "Dss_Jikan_Down": "Tenrai yanıt vermiyor: Jikan kullanılıyor"
 }

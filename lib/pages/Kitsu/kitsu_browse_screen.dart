@@ -1,23 +1,37 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/constants/constants.dart' show HomePageTileSize, getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_media_row.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_media_tile.dart';
-import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeMessage;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_search_service.dart';
+import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/widgets/Kitsu/cards/kitsu_title_card.dart';
+import 'package:mywatchlist/widgets/Kitsu/explore/kitsu_explore_ui.dart';
+import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart';
+import 'package:mywatchlist/widgets/Kitsu/search/kitsu_search_results.dart';
+import 'package:mywatchlist/widgets/Kitsu/search/kitsu_search_view.dart';
 
-/// The titles of one Kitsu search as an endless grid (a home row's "View all", a category), or,
-/// with [searchable], a search screen: a field at the top, anime and manga switch, results below.
-class KitsuBrowseScreen extends StatefulWidget {
+/// Opens the titles of [query] under [title] (a ranking, a format, a category, a season): the
+/// Kitsu search in browse mode, its filters and order at hand.
+Future<void> openKitsuBrowse(BuildContext context, String title, KitsuMediaQuery query, {String? trendingCategoryId}) =>
+    AppRoutes.push<void>(context, KitsuBrowseScreen(title: title, query: query, trendingCategoryId: trendingCategoryId));
+
+/// Opens Kitsu's trending anime or manga.
+Future<void> openKitsuTrending(BuildContext context, {required bool isAnime, String? title}) =>
+    AppRoutes.push<void>(context, KitsuTrendingScreen(isAnime: isAnime, title: title));
+
+/// The titles of one Kitsu search as an endless list (a home row's "View all", a category, a
+/// ranking), or, with [searchable], the search screen. Both are [KitsuSearchView]: the browse
+/// page shows its title until something is typed, with the filter sheet and the layout toggle.
+class KitsuBrowseScreen extends StatelessWidget {
   final String title;
   final KitsuMediaQuery query;
   final bool searchable;
 
-  /// Kitsu category id: a "Trending in <title>" row tops the grid.
+  /// Kitsu category id: a "Trending in <title>" row tops the list.
   final String? trendingCategoryId;
+
+  /// Test hook.
+  final KitsuSearchService? service;
 
   const KitsuBrowseScreen({
     super.key,
@@ -25,220 +39,130 @@ class KitsuBrowseScreen extends StatefulWidget {
     required this.query,
     this.searchable = false,
     this.trendingCategoryId,
+    this.service,
   });
 
   /// The search screen of the Kitsu catalogue.
   factory KitsuBrowseScreen.search({Key? key, bool isAnime = true}) => KitsuBrowseScreen(
         key: key,
         title: S.current.Kitsu_Search_Title,
-        query: KitsuMediaQuery(isAnime: isAnime, sort: 'popularityRank'),
+        query: KitsuMediaQuery(isAnime: isAnime),
         searchable: true,
       );
 
   @override
-  State<KitsuBrowseScreen> createState() => _KitsuBrowseScreenState();
+  Widget build(BuildContext context) {
+    if (searchable) return KitsuSearchView(query: query, service: service);
+    final category = trendingCategoryId;
+    return KitsuSearchView(
+      title: title,
+      query: query,
+      browse: true,
+      service: service,
+      header: category == null
+          ? null
+          : KitsuTrendingRow(
+              key: ValueKey('kse-trending-$category-${query.isAnime}'),
+              title: S.current.Kitsu_Trending_In(title),
+              isAnime: query.isAnime,
+              categoryId: category,
+              service: service,
+            ),
+    );
+  }
 }
 
-class _KitsuBrowseScreenState extends State<KitsuBrowseScreen> {
-  final ScrollController _scroll = ScrollController();
-  final TextEditingController _field = TextEditingController();
-  Timer? _debounce;
+/// A row of Kitsu's trending titles (of one category); nothing when Kitsu trends none.
+class KitsuTrendingRow extends StatelessWidget {
+  final String title;
+  final bool isAnime;
+  final String? categoryId;
+  final KitsuSearchService? service;
 
-  late KitsuMediaQuery _query = widget.query;
-  final List<KitsuMedia> _items = [];
-  bool _loading = false;
-  bool _hasMore = true;
-  bool _failed = false;
-  int _generation = 0;
-
-  bool get _waitingForText => widget.searchable && _query.text == null;
+  const KitsuTrendingRow({super.key, required this.title, required this.isAnime, this.categoryId, this.service});
 
   @override
-  void initState() {
-    super.initState();
-    _scroll.addListener(_onScroll);
-    if (!widget.searchable) _load();
+  Widget build(BuildContext context) {
+    return KitsuAsyncSection<List<KitsuMedia>>(
+      reloadKey: '$isAnime|$categoryId',
+      load: () => (service ?? KitsuSearchService.instance).trending(isAnime: isAnime, categoryId: categoryId),
+      isEmpty: (items) => items.isEmpty,
+      hideWhenEmpty: true,
+      skeleton: KitsuStripSkeleton(itemHeight: kitsuStripCardHeight(context)),
+      builder: (context, items) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          KitsuSectionHeader(title: title),
+          KitsuStrip(
+            height: kitsuStripCardHeight(context),
+            gap: 0,
+            count: items.length,
+            itemBuilder: (context, i) => SizedBox(
+              width: kKitsuStripCardWidth + 12,
+              child: KitsuTitleCard.media(items[i], key: ValueKey('kse-trending-${items[i].id}')),
+            ),
+          ),
+        ],
+      ),
+    );
   }
+}
+
+/// Kitsu's trending anime or manga (one list of 20, Kitsu's order) as a grid of title cards.
+class KitsuTrendingScreen extends StatefulWidget {
+  final bool isAnime;
+  final String? title;
+  final KitsuSearchService? service;
+
+  const KitsuTrendingScreen({super.key, required this.isAnime, this.title, this.service});
 
   @override
-  void dispose() {
-    _debounce?.cancel();
-    _scroll.removeListener(_onScroll);
-    _scroll.dispose();
-    _field.dispose();
-    super.dispose();
-  }
+  State<KitsuTrendingScreen> createState() => _KitsuTrendingScreenState();
+}
 
-  void _onScroll() {
-    if (_scroll.hasClients && _scroll.position.extentAfter < 600) _load();
-  }
+class _KitsuTrendingScreenState extends State<KitsuTrendingScreen> {
+  late Future<List<KitsuMedia>> _items = _load();
 
-  Future<void> _load() async {
-    if (_loading || !_hasMore || _waitingForText) return;
-    final generation = _generation;
-    setState(() {
-      _loading = true;
-      _failed = false;
-    });
-    try {
-      final page = await KitsuCatalog.instance.page(_query, offset: _items.length);
-      if (!mounted || generation != _generation) return;
-      setState(() {
-        _items.addAll(page.items);
-        _hasMore = page.hasMore && page.items.isNotEmpty;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted || generation != _generation) return;
-      setState(() {
-        _failed = true;
-        _loading = false;
-      });
-    }
-  }
-
-  void _restart(KitsuMediaQuery query) {
-    _generation++;
-    setState(() {
-      _query = query;
-      _items.clear();
-      _hasMore = true;
-      _loading = false;
-      _failed = false;
-    });
-    if (_scroll.hasClients) _scroll.jumpTo(0);
-    _load();
-  }
-
-  void _onTextChanged(String value) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 400), () {
-      if (mounted) _restart(_query.withText(value));
-    });
-  }
+  Future<List<KitsuMedia>> _load({bool force = false}) =>
+      (widget.service ?? KitsuSearchService.instance).trending(isAnime: widget.isAnime, force: force);
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: widget.searchable
-            ? TextField(
-                controller: _field,
-                autofocus: true,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: s.Kitsu_Search_Hint,
-                  border: InputBorder.none,
-                ),
-                style: theme.textTheme.titleMedium,
-                onChanged: _onTextChanged,
-              )
-            : Text(widget.title),
-        actions: [
-          if (widget.searchable && _field.text.isNotEmpty)
-            IconButton(
-              tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-              icon: const Icon(Icons.close_rounded),
-              onPressed: () {
-                _field.clear();
-                _restart(_query.withText(null));
-              },
-            ),
-        ],
-        bottom: widget.searchable
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(56),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                  child: SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(value: true, label: Text(s.Explore_Anime)),
-                      ButtonSegment(value: false, label: Text(s.Explore_Manga)),
-                    ],
-                    selected: {_query.isAnime},
-                    onSelectionChanged: (v) => _restart(KitsuMediaQuery(
-                      isAnime: v.first,
-                      sort: _query.sort,
-                      text: _query.text,
-                    )),
+      appBar: AppBar(title: Text(widget.title ?? (widget.isAnime ? s.Kitsu_Trending : s.Kitsu_Trending_Manga))),
+      body: FutureBuilder<List<KitsuMedia>>(
+        future: _items,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: KitsuSectionNote(failed: true, onRetry: () => setState(() => _items = _load(force: true))),
+            );
+          }
+          final items = snapshot.data;
+          if (items == null) return const Center(child: CircularProgressIndicator());
+          if (items.isEmpty) return const Center(child: KitsuSectionNote(failed: false));
+          return RefreshIndicator(
+            onRefresh: () async {
+              final next = _load(force: true);
+              setState(() => _items = next);
+              await next.catchError((_) => const <KitsuMedia>[]);
+            },
+            child: CustomScrollView(
+              slivers: [
+                KitsuTitleSliverGrid(
+                  itemCount: items.length,
+                  itemBuilder: (context, i) => kitsuResultCard(
+                    items[i],
+                    key: ValueKey('kse-trending-grid-${items[i].id}'),
+                    onOpen: () => openKitsuMedia(context, items[i]),
                   ),
                 ),
-              )
-            : null,
-      ),
-      body: _body(s),
-    );
-  }
-
-  Widget _trendingRow() {
-    final id = widget.trendingCategoryId!;
-    final isAnime = widget.query.isAnime;
-    final tile = getTileSizeValues(HomePageTileSize.m);
-    return SliverToBoxAdapter(
-      child: KitsuMediaRow(
-        key: ValueKey('trending-category:$id:$isAnime'),
-        cacheKey: 'kitsu:trending:category:$id:${isAnime ? 'anime' : 'manga'}',
-        title: S.current.Kitsu_Trending_In(widget.title),
-        isAnime: isAnime,
-        load: () => KitsuCatalog.instance.trendingInCategory(id, isAnime: isAnime),
-        cardWidth: tile.containerHeight * (2 / 3),
-        cardHeight: tile.containerHeight,
-        hideWhenEmpty: true,
-      ),
-    );
-  }
-
-  Widget _body(S s) {
-    if (_waitingForText) {
-      return HomeMessage(icon: Icons.search_rounded, text: s.Kitsu_Search_Prompt);
-    }
-    if (_items.isEmpty) {
-      if (_loading) return const Center(child: CircularProgressIndicator());
-      if (_failed) {
-        return Center(
-          child: HomeMessage(
-            icon: Icons.cloud_off_outlined,
-            text: s.Hw_Section_Failed,
-            actionLabel: s.Hw_Retry,
-            onAction: _load,
-          ),
-        );
-      }
-      return HomeMessage(
-        icon: Icons.inbox_outlined,
-        text: widget.searchable ? s.Kitsu_Search_Empty(_query.text ?? '') : s.Hw_Empty_Items,
-      );
-    }
-    final width = MediaQuery.sizeOf(context).width;
-    return CustomScrollView(
-      controller: _scroll,
-      slivers: [
-        if (widget.trendingCategoryId != null && !widget.searchable) _trendingRow(),
-        SliverPadding(
-          padding: const EdgeInsets.all(12),
-          sliver: SliverGrid.builder(
-            gridDelegate: KitsuMediaTile.gridDelegate(width),
-            itemCount: _items.length,
-            itemBuilder: (context, i) => KitsuMediaRow.tile(_items[i]),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: Center(
-              child: _loading
-                  ? const SizedBox(
-                      width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3))
-                  : _failed
-                      ? TextButton(onPressed: _load, child: Text(s.Hw_Retry))
-                      : const SizedBox.shrink(),
+              ],
             ),
-          ),
-        ),
-      ],
+          );
+        },
+      ),
     );
   }
 }

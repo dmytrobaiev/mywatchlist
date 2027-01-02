@@ -36,7 +36,33 @@ class AppImage extends StatelessWidget {
     this.headers,
     this.maxDiskWidth,
     this.semanticLabel,
+    this.person = false,
   });
+
+  /// MAL's kaomoji, shown for a person without a picture.
+  static const String noPictureAsset = 'assets/images/no-picture-kaomoji.png';
+
+  /// The "no picture" kaomoji of the app on screen (each tracker's holds its own sign), set
+  /// once at startup from the active tracker; MAL's [noPictureAsset] when unset.
+  static String Function()? noPictureResolver;
+
+  /// The kaomoji to draw now for a person without a picture.
+  static String get currentNoPictureAsset => noPictureResolver?.call() ?? noPictureAsset;
+
+  /// True for a missing picture or a site's "no picture" image (MAL's question
+  /// mark and `na` images, AniList's `default` pictures, Kitsu's `missing`).
+  static bool isNoPicture(String? url) {
+    if (url == null) return true;
+    final u = url.trim().toLowerCase();
+    if (u.isEmpty) return true;
+    return u.contains('questionmark') ||
+        u.contains('na_series') ||
+        u.endsWith('/na.gif') ||
+        u.contains('/images/kaomoji_mal') ||
+        (u.contains('anilistcdn') && u.contains('/default.')) ||
+        u.contains('/missing.png') ||
+        u.contains('avatar_default');
+  }
 
   /// Image URL; null or empty shows the error widget.
   final String? url;
@@ -73,6 +99,11 @@ class AppImage extends StatelessWidget {
   /// load, which costs CPU while scrolling): only for big pictures shown small and often.
   final int? maxDiskWidth;
   final String? semanticLabel;
+
+  /// A person's picture (user avatar, character, voice actor, staff): a missing
+  /// one, or a site's "no picture" image, shows [noPictureAsset] instead of the
+  /// placeholder box.
+  final bool person;
 
   /// The provider [AppImage] uses: cached on disk, decoded for a [logicalWidth] × [logicalHeight]
   /// slot at [devicePixelRatio]. Use it where a provider is needed (DecorationImage, PhotoView).
@@ -135,7 +166,7 @@ class AppImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = this.url;
     final Widget content;
-    if (url == null || url.isEmpty) {
+    if (url == null || url.isEmpty || (person && isNoPicture(url))) {
       content = _sized(_buildError(context, width, height));
     } else if (_finite(width) || _finite(height)) {
       content = _buildImage(context, url, _finiteOrNull(width), _finiteOrNull(height));
@@ -238,6 +269,13 @@ class AppImage extends StatelessWidget {
         AssetImage(asset),
       );
       return Image(image: assetImage, fit: fit, alignment: alignment);
+    }
+    if (person) {
+      // The kaomoji has a white background: the whole slot is white.
+      return ColoredBox(
+        color: Colors.white,
+        child: Image.asset(currentNoPictureAsset, fit: BoxFit.contain, cacheWidth: 256),
+      );
     }
     return _buildPlaceholder(context);
   }

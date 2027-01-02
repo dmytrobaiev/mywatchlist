@@ -68,3 +68,15 @@ android/build/reports/problems/problems-report.html
 /lib/generated/intl/
 # The l10n tool pins its generator: keep its lock file
 !/tools/l10n/pubspec.lock
+
+# Claude and multi-agent tracking files: kept locally, never pushed
+/CLAUDE.md
+/TODO.md
+/PROJECT-STATE.md
+/docs/DECISIONS.md
+/work/
+/tools/mab/
+/tools/mab.config
+/tools/mab.meta
+/tools/briefs/
+/tools/COORDINATION_ISSUE.md

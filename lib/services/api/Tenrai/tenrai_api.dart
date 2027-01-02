@@ -19,6 +19,7 @@ import 'package:mywatchlist/services/api/Jikan/jikan_producerfull.dart' show Pro
 import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_params.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
+import 'package:mywatchlist/services/api/jikan_source.dart';
 
 /// Typed access to every endpoint of Tenrai (`https://api.tenrai.org/v1`), the free
 /// MyAnimeList API that follows Jikan v4's schema.
@@ -33,11 +34,15 @@ import 'package:mywatchlist/services/api/Tenrai/tenrai_response.dart';
 /// `/random/users`; `/anime/{id}/forum` and `/manga/{id}/forum` list episode and chapter
 /// threads only.
 class TenraiApi {
-  TenraiApi({TenraiClient? client}) : _client = client;
+  TenraiApi({TenraiClient? client, JikanSource? source})
+      : _client = client,
+        _source = source;
 
   final TenraiClient? _client;
+  final JikanSource? _source;
 
-  TenraiClient get client => _client ?? TenraiClient.instance;
+  JikanSource get source => _source ?? JikanSource.instance;
+  TenraiClient get client => _client ?? source.tenrai;
 
   /// Every path of the OpenAPI document, as templates (`{id}` is a path parameter).
   static const List<String> paths = [
@@ -155,8 +160,34 @@ class TenraiApi {
     '/producers/ids',
   ];
 
+  /// Enforces [JikanSource] single-source routing: waits for [JikanSource.ready],
+  /// fails fast with [TenraiUnavailable] when Tenrai is inactive or muted, and
+  /// mutes Tenrai via [JikanSource.tenraiFailed] on network-level errors
+  /// ([TenraiUnavailable]) only — never on HTTP 5xx ([TenraiHttpError]) for
+  /// Tenrai-only routes.
+  Future<T> _guard<T>(
+    String path,
+    Map<String, String> query,
+    Future<T> Function() run,
+  ) async {
+    final src = source;
+    await src.ready;
+    if (src.active != DataSource.tenrai || src.tenraiMuted) {
+      throw TenraiUnavailable(
+        TenraiClient.uri(path, query),
+        src.tenraiMuted ? 'Tenrai muted' : 'Tenrai inactive',
+      );
+    }
+    try {
+      return await run();
+    } on TenraiUnavailable {
+      src.tenraiFailed();
+      rethrow;
+    }
+  }
+
   Future<Map<String, dynamic>> _get(String path, [Map<String, String> query = const {}]) =>
-      client.getJson(path, query);
+      _guard(path, query, () => client.getJson(path, query));
 
   /// Anime Search: `GET /anime` (`getAnime`).
   Future<TenraiPage<JikanAnime>> searchAnime({String? q, String? letter, List<AnimeSearchQueryType>? type, AnimeSearchQueryStatus? status, List<AnimeSearchQueryRating>? rating, String? source, bool? hasTrailer, String? genres, String? genresExclude, String? producers, double? score, double? minScore, double? maxScore, int? minScoredBy, int? minMembers, int? maxMembers, int? minFavorites, int? maxFavorites, int? minEpisodes, int? maxEpisodes, int? year, TenraiSeason? season, int? minYear, int? maxYear, String? startDate, String? endDate, bool? sfw, bool? sfwStrict, TenraiTriState? unapproved, AnimeSearchQueryOrderBy? orderBy, SearchQuerySort? sort, int? page, int? limit}) async {
@@ -364,10 +395,29 @@ class TenraiApi {
   }
 
   /// Anime Reviews: `GET /anime/{id}/reviews` (`getAnimeByIdReviews`).
-  Future<AnimeReviewsResponse> getAnimeReviews(int id, {String? username, TenraiReviewSentiment? sentiment, TenraiTriState? preliminary, TenraiTriState? spoilers, TenraiReviewSort? sort, int? page}) async {
+  Future<AnimeReviewsResponse> getAnimeReviews(
+    int id, {
+    String? username,
+    TenraiReviewSentiment? sentiment,
+    List<TenraiReviewSentiment>? sentiments,
+    List<TenraiReviewReaction>? reactions,
+    TenraiReviewOrderBy? orderBy,
+    TenraiTriState? preliminary,
+    TenraiTriState? spoilers,
+    TenraiReviewSort? sort,
+    int? page,
+  }) async {
+    final sentimentParam = sentiments != null && sentiments.isNotEmpty
+        ? sentiments.map((s) => s.value).join(',')
+        : sentiment?.value;
+    final reactionParam = reactions != null && reactions.isNotEmpty
+        ? reactions.map((r) => r.value).join(',')
+        : null;
     final b = await _get('/anime/$id/reviews', {
       if (username != null) 'username': username,
-      if (sentiment != null) 'sentiment': sentiment.value,
+      if (sentimentParam != null) 'sentiment': sentimentParam,
+      if (reactionParam != null) 'reaction': reactionParam,
+      if (orderBy != null) 'order_by': orderBy.value,
       if (preliminary != null) 'preliminary': preliminary.value,
       if (spoilers != null) 'spoilers': spoilers.value,
       if (sort != null) 'sort': sort.value,
@@ -600,10 +650,29 @@ class TenraiApi {
   }
 
   /// Manga Reviews: `GET /manga/{id}/reviews` (`getMangaByIdReviews`).
-  Future<AnimeReviewsResponse> getMangaReviews(int id, {String? username, TenraiReviewSentiment? sentiment, TenraiTriState? preliminary, TenraiTriState? spoilers, TenraiReviewSort? sort, int? page}) async {
+  Future<AnimeReviewsResponse> getMangaReviews(
+    int id, {
+    String? username,
+    TenraiReviewSentiment? sentiment,
+    List<TenraiReviewSentiment>? sentiments,
+    List<TenraiReviewReaction>? reactions,
+    TenraiReviewOrderBy? orderBy,
+    TenraiTriState? preliminary,
+    TenraiTriState? spoilers,
+    TenraiReviewSort? sort,
+    int? page,
+  }) async {
+    final sentimentParam = sentiments != null && sentiments.isNotEmpty
+        ? sentiments.map((s) => s.value).join(',')
+        : sentiment?.value;
+    final reactionParam = reactions != null && reactions.isNotEmpty
+        ? reactions.map((r) => r.value).join(',')
+        : null;
     final b = await _get('/manga/$id/reviews', {
       if (username != null) 'username': username,
-      if (sentiment != null) 'sentiment': sentiment.value,
+      if (sentimentParam != null) 'sentiment': sentimentParam,
+      if (reactionParam != null) 'reaction': reactionParam,
+      if (orderBy != null) 'order_by': orderBy.value,
       if (preliminary != null) 'preliminary': preliminary.value,
       if (spoilers != null) 'spoilers': spoilers.value,
       if (sort != null) 'sort': sort.value,
@@ -1253,6 +1322,35 @@ class TenraiApi {
   /// Available Seasons: `GET /seasons` (`getSeasons`).
   Future<TenraiResponse> getSeasonsList() async {
     final b = await _get('/seasons');
+    return TenraiResponse(b);
+  }
+
+  /// Recent Reviews (raw envelope including each review's `entry` title/cover):
+  /// `GET /reviews/{anime|manga}`.
+  Future<TenraiResponse> getRecentReviewsRaw(
+    String category, {
+    String? username,
+    TenraiReviewSentiment? sentiment,
+    TenraiTriState? preliminary,
+    TenraiTriState? spoilers,
+    bool? sfw,
+    bool? sfwStrict,
+    TenraiReviewSort? sort,
+    int? page,
+    int? limit,
+  }) async {
+    final seg = category == 'manga' ? 'manga' : 'anime';
+    final b = await _get('/reviews/$seg', {
+      if (username != null) 'username': username,
+      if (sentiment != null) 'sentiment': sentiment.value,
+      if (preliminary != null) 'preliminary': preliminary.value,
+      if (spoilers != null) 'spoilers': spoilers.value,
+      if (sfw != null) 'sfw': sfw.toString(),
+      if (sfwStrict != null) 'sfw-strict': sfwStrict.toString(),
+      if (sort != null) 'sort': sort.value,
+      if (page != null) 'page': page.toString(),
+      if (limit != null) 'limit': limit.toString(),
+    });
     return TenraiResponse(b);
   }
 

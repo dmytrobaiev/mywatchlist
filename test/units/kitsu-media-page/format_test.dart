@@ -38,14 +38,6 @@ void main() {
     expect(KitsuMediaFormat.minutes(125), '2 h 5 min');
   });
 
-  test('external ids: known sites have a page, the others have none', () {
-    final mal = KitsuMediaFormat.externalSite(const KitsuMapping('MYANIMELIST_MANGA', '42'));
-    expect(mal.url, 'https://myanimelist.net/manga/42');
-    final other = KitsuMediaFormat.externalSite(const KitsuMapping('THETVDB_SERIES', '9'));
-    expect(other.name, 'Thetvdb Series');
-    expect(other.url, isNull);
-  });
-
   test('trailer picture and page url', () {
     expect(KitsuTrailerCard.thumbnail('abc'), 'https://img.youtube.com/vi/abc/hqdefault.jpg');
     expect(KitsuMediaFormat.pageUrl(KitsuMediaKind.manga, 'berserk'), 'https://kitsu.app/manga/berserk');

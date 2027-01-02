@@ -4,7 +4,7 @@ import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_composer.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumMessage, ForumSkeleton;
+import 'package:mywatchlist/widgets/Anilist/social/anilist_forum_common.dart';
 
 /// Opens the editor of the signed-in user's review of title [mediaId] (empty for a new one,
 /// filled with their review otherwise). Completes with the saved review id, `0` when the
@@ -167,9 +167,9 @@ class _AnilistReviewComposerPageState extends State<AnilistReviewComposerPage> {
         ],
       ),
       body: _loading
-          ? const ForumSkeleton(count: 5)
+          ? const AnilistSkeleton(count: 5)
           : _error != null
-              ? ForumMessage(
+              ? AnilistMessage(
                   icon: Icons.cloud_off_outlined,
                   title: anilistErrorText(_error!),
                   onRetry: _load,

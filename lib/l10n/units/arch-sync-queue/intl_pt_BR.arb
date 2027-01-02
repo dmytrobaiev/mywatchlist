@@ -1,0 +1,22 @@
+{
+  "@@locale": "pt_BR",
+  "Asq_Title": "Fila de sincronização",
+  "Asq_Empty": "Nenhuma alteração pendente",
+  "Asq_All_Synced": "Todas as alterações da lista estão sincronizadas.",
+  "Asq_Summary": "{pending} pendentes · {paused} pausadas · {failed} com falha",
+  "Asq_Pill_Pending": "{count} sincronizando",
+  "Asq_Pill_Issues": "{count} problemas de sincronização",
+  "Asq_Retry_All": "Tentar tudo de novo",
+  "Asq_Retry": "Tentar de novo",
+  "Asq_Discard": "Descartar",
+  "Asq_Sign_In": "Entrar",
+  "Asq_Action_Delete": "Remover da lista",
+  "Asq_State_Pending": "Na fila",
+  "Asq_State_Auth_Paused": "É preciso entrar",
+  "Asq_State_Rate_Paused": "Limite de requisições",
+  "Asq_State_Failed": "Falhou",
+  "Asq_Mirror_Title": "Espelhar alterações automaticamente",
+  "Asq_Mirror_Desc": "Espelha automaticamente as alterações feitas no {source} nos trackers conectados que você escolher.",
+  "Asq_Mirror_Target": "Espelhar no {target}",
+  "Asq_Open_Queue": "Abrir a fila de sincronização"
+}

@@ -1,0 +1,6 @@
+{
+  "@@locale": "en",
+  "Alfb_Remove_Desc": "Their status, score and progress are deleted on AniList.",
+  "Alfb_Progress": "Saving on AniList… {done} / {total}",
+  "@Alfb_Progress": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } }
+}

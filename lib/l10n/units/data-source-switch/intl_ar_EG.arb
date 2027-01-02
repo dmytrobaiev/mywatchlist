@@ -1,4 +1,13 @@
 {
   "@@locale": "ar_EG",
-  "Dss_Made_With_Flutter": "مصنوع باستخدام Flutter"
+  "Dss_Made_With_Flutter": "مصنوع باستخدام Flutter",
+  "Dss_Muted_Until": "Tenrai مكتوم حتى {date}",
+  "Dss_Muted_Next_Open": "Tenrai مكتوم لهذه الجلسة",
+  "Dss_Mute_Duration": "كتم Tenrai لمدة",
+  "Dss_Next_App_Open": "هذه الجلسة",
+  "Dss_One_Hour": "ساعة واحدة",
+  "Dss_One_Day": "يوم واحد",
+  "Dss_Test_Again": "اختبار Tenrai مجددًا",
+  "Dss_Jikan_Up": "Tenrai يستجيب: عاد ليكون المصدر",
+  "Dss_Jikan_Down": "Tenrai لا يستجيب: يُستخدم Jikan"
 }

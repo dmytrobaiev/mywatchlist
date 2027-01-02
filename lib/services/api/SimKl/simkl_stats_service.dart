@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart' show SimklMediaImages;
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_store.dart';
+import 'package:mywatchlist/user/user_simkl_v2.dart';
 
 int? _int(Object? v) => v is num ? v.toInt() : (v is String ? int.tryParse(v) : null);
 String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
@@ -118,29 +122,58 @@ class SimklCustomList {
 
 /// The profile extras of Simkl: watch time, the "now watching" cover and the custom lists.
 /// Each call counts against Simkl's limits (the stats one is "the most expensive"), so the
-/// profile asks them on open and on pull to refresh only; nothing is kept between loads.
+/// profile asks them on open and on pull to refresh only. Their answers are saved in the app's
+/// database for [savedFor] (the profile's own age), per account: a restart reads them from
+/// there. After [refresh] (pull to refresh) the saved answers are not read again this run.
 class SimklStatsService {
-  SimklStatsService({SimklClient? client}) : _client = client ?? SimklClient.instance;
+  SimklStatsService({SimklClient? client, String? Function()? owner, DateTime Function()? now})
+      : _client = client ?? SimklClient.instance,
+        _owner = owner ?? (() => UserSimklV2.instance.username),
+        _now = now ?? DateTime.now;
 
   static SimklStatsService instance = SimklStatsService();
 
+  /// How long a saved answer is read again instead of asked.
+  static const Duration savedFor = Duration(minutes: 30);
+
   final SimklClient _client;
+  final String? Function() _owner;
+  final DateTime Function() _now;
+  bool _refreshed = false;
+
+  /// The next answers come from Simkl (pull to refresh), and are saved again.
+  void refresh() => _refreshed = true;
+
+  /// `GET path`, through the saved copy of the signed-in account.
+  Future<Object?> _get(String path) async {
+    final who = SimklStore.available ? _owner() : null;
+    final key = who == null ? null : '${SimklStore.userPrefix(who)}profile:$path';
+    if (key != null && !_refreshed) {
+      final saved = await SimklStore.readJson(key, maxAge: savedFor, now: _now());
+      if (saved is Map && saved.containsKey('data')) return saved['data'];
+    }
+    final data = await _client.getAuth(path);
+    if (key != null && _owner() == who) {
+      unawaited(SimklStore.writeJson(key, {'data': data}, maxAge: savedFor, now: _now()));
+    }
+    return data;
+  }
 
   /// `GET /users/{id}/stats` (anime); null when the answer is not usable.
   Future<SimklWatchStats?> watchStats(int accountId) async =>
-      SimklWatchStats.fromJson(await _client.getAuth('/users/$accountId/stats'));
+      SimklWatchStats.fromJson(await _get('/users/$accountId/stats'));
 
   /// `GET /users/{id}/stats`, every catalogue (one call).
   Future<Map<SimklKind, SimklWatchStats>> watchStatsByKind(int accountId) async =>
-      SimklWatchStats.allFrom(await _client.getAuth('/users/$accountId/stats'));
+      SimklWatchStats.allFrom(await _get('/users/$accountId/stats'));
 
   /// `GET /users/recently-watched-background/{id}`; null when nothing was watched.
   Future<SimklNowWatching?> nowWatching(int accountId) async =>
-      SimklNowWatching.fromJson(await _client.getAuth('/users/recently-watched-background/$accountId'));
+      SimklNowWatching.fromJson(await _get('/users/recently-watched-background/$accountId'));
 
   /// `GET /lists/user/{id}` (PRO and VIP only; a free account gets `premium_only`).
   Future<List<SimklCustomList>> customLists(int accountId) async =>
-      SimklCustomList.listFrom(await _client.getAuth('/lists/user/$accountId'));
+      SimklCustomList.listFrom(await _get('/lists/user/$accountId'));
 
   /// `GET /lists/{id}`: the titles of one custom list.
   Future<List<SimklMedia>> listItems(int listId) async {

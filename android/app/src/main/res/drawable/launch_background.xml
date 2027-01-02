@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pre-Android 12 launch screen: dark navy with the MWL logo centred.
-     The logo (adaptive foreground, transparent padding) is drawn on a 216dp square. -->
+<!-- Pre-Android 12 launch screen: dark navy with the whole MWL logo (starry background
+     and "mwL") cut to a circle, the same picture as the Android 12+ splash and the app loader. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/splash_background" />
     <item
-        android:width="216dp"
-        android:height="216dp"
+        android:width="160dp"
+        android:height="160dp"
         android:gravity="center">
         <bitmap
             android:gravity="fill"
-            android:src="@mipmap/ic_launcher_foreground" />
+            android:src="@drawable/splash_logo" />
     </item>
 </layer-list>

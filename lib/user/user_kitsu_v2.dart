@@ -1,5 +1,8 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_disk_cache.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_viewer.dart';
 import 'package:mywatchlist/services/auth/kitsu_authresp.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/accounts/account_manager.dart';
@@ -66,11 +69,15 @@ class UserKitsuV2 extends BaseUser<KitsuAuthResponse> {
     return authResponse!.createdTime!.add(Duration(seconds: authResponse!.expiresIn!));
   }
 
-  // Clear override to include AccountManager
+  // Sign-out: the account's answers leave memory and the device (a tracker switch keeps the
+  // device rows, see SessionScopedCaches.clearFor).
   @override
   void clear() {
     super.clear();
     AccountManager().clear();
+    KitsuViewer.instance.clear();
+    KitsuMemoryCache.instance.clear();
+    KitsuDiskCache.wipeAll();
   }
 
   // Kitsu expects a JSON body on its token endpoint.

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/explore/explore_widgets.dart' show SectionMessage;
 import 'package:mywatchlist/screens/seasonal/season_utils.dart';
@@ -99,6 +100,7 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen>
       options: ListSortFilterOptions(
         sorts: WeeklyData.sortOptions(),
         facets: WeeklyData.facets(all, listKnown: WeeklyData.listKnown),
+        matchCount: (f) => WeeklyData.apply(all, _settings.copyWith(filter: f)).length,
       ),
     );
     if (result == null || !mounted || result == _settings) return;
@@ -124,7 +126,11 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen>
               icon: Badge(
                 isLabelVisible: filterCount > 0,
                 label: Text('$filterCount'),
-                child: const Icon(Icons.tune_rounded),
+                child: Icon(
+                  filterCount > 0
+                      ? Icons.filter_alt_rounded
+                      : Icons.filter_alt_outlined,
+                ),
               ),
             ),
           const SizedBox(width: 4),
@@ -225,9 +231,8 @@ class _DayList extends StatelessWidget {
     );
     final now = DateTime.now();
     final locale = Localizations.localeOf(context).toString();
-    final subType =
-        display.subType == DisplaySubType.custom ? DisplaySubType.comfortable : display.subType;
-    return RefreshIndicator(
+    final subType = display.subType;
+    return LockedRefreshIndicator(
       onRefresh: onRefresh,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -246,7 +251,11 @@ class _DayList extends StatelessWidget {
             SliverPadding(
               padding: listGridPadding(display.subType, top: 12),
               sliver: SliverGrid.builder(
-                gridDelegate: listGridDelegate(display),
+                gridDelegate: listGridDelegate(
+                  display,
+                  textScaler: MediaQuery.textScalerOf(context),
+                  newComfortableGrid: style.newComfortableGrid,
+                ),
                 itemCount: entries.length,
                 itemBuilder: (context, i) => EntryGridCard(
                   key: ValueKey(entries[i].id),

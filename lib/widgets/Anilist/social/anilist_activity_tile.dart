@@ -49,6 +49,9 @@ String anilistListStatusText(String? status, String? progress) {
 /// activity with its replies ([openable]); the menu subscribes, pins, edits, deletes (own
 /// posts) or opens anilist.co.
 class AnilistActivityTile extends StatelessWidget {
+  /// Where the text starts: past the 40 dp picture and its gap.
+  static const double _bodyStart = 50;
+
   const AnilistActivityTile({
     super.key,
     required this.activity,
@@ -164,8 +167,7 @@ class AnilistActivityTile extends StatelessWidget {
         if (_mine && a.kind == AnilistActivityKind.text)
           PopupMenuItem(value: _ActivityAction.edit, child: Text(s.Edit)),
         if (_mine) PopupMenuItem(value: _ActivityAction.delete, child: Text(s.Delete)),
-        if (openable)
-          PopupMenuItem(value: _ActivityAction.open, child: Text(s.Apo_Open_Activity)),
+        if (openable) PopupMenuItem(value: _ActivityAction.open, child: Text(s.Apo_Open_Activity)),
         PopupMenuItem(value: _ActivityAction.copyLink, child: Text(s.Als_Copy_Link)),
         PopupMenuItem(value: _ActivityAction.browser, child: Text(s.Open_In_Browser)),
       ],
@@ -178,11 +180,12 @@ class AnilistActivityTile extends StatelessWidget {
     return InkWell(
       onTap: openable ? () => _open(context) : null,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 4, 4),
+        padding: const EdgeInsets.fromLTRB(12, 10, 4, 2),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AnilistAuthorLine(
+              size: 40,
               user: a.user,
               time: a.createdAt,
               subtitle: subtitle,
@@ -190,7 +193,8 @@ class AnilistActivityTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (a.isPinned)
-                    Icon(Icons.push_pin, size: 16, semanticLabel: s.Als_Pinned, color: scheme.primary),
+                    Icon(Icons.push_pin,
+                        size: 16, semanticLabel: s.Als_Pinned, color: scheme.primary),
                   if (a.isPrivate)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(start: 4),
@@ -201,44 +205,49 @@ class AnilistActivityTile extends StatelessWidget {
                 ],
               ),
             ),
+            // The post under the name, as MyAnimeList's forum posts.
             Padding(
-              padding: const EdgeInsetsDirectional.only(top: 8, end: 12),
+              padding: const EdgeInsetsDirectional.only(start: _bodyStart, top: 4, end: 12),
               child: a.kind == AnilistActivityKind.list
                   ? _ListUpdate(activity: a)
-                  : AnilistHtml(a.html),
+                  : AnilistHtml(a.html,
+                      maxImageWidth: MediaQuery.sizeOf(context).width - _bodyStart - 40),
             ),
-            Row(
-              children: [
-                TextButton.icon(
-                  style: TextButton.styleFrom(
-                    foregroundColor: scheme.onSurfaceVariant,
-                    visualDensity: VisualDensity.compact,
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: _bodyStart - 8),
+              child: Row(
+                children: [
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: scheme.onSurfaceVariant,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: openable ? () => _open(context) : null,
+                    icon: const Icon(Icons.mode_comment_outlined, size: 18),
+                    label: Text(
+                      a.replyCount > 0 ? '${a.replyCount}' : s.Als_Reply,
+                      semanticsLabel: s.Al_Replies(a.replyCount),
+                    ),
                   ),
-                  onPressed: openable ? () => _open(context) : null,
-                  icon: const Icon(Icons.mode_comment_outlined, size: 18),
-                  label: Text(
-                    a.replyCount > 0 ? '${a.replyCount}' : s.Als_Reply,
-                    semanticsLabel: s.Al_Replies(a.replyCount),
-                  ),
-                ),
-                const Spacer(),
-                AnilistLikeButton(
-                  isLiked: a.isLiked,
-                  count: a.likeCount,
-                  type: AnilistLikeable.activity,
-                  id: a.id,
-                  onToggle: () => toggleAnilistLike(
-                    context,
-                    type: AnilistLikeable.activity,
-                    id: a.id,
+                  const Spacer(),
+                  AnilistLikeButton(
                     isLiked: a.isLiked,
                     count: a.likeCount,
-                    service: _service,
-                    apply: (liked, count) =>
-                        onChanged(activity.copyWith(isLiked: liked, likeCount: count)),
+                    type: AnilistLikeable.activity,
+                    id: a.id,
+                    onToggle: () => toggleAnilistLike(
+                      context,
+                      type: AnilistLikeable.activity,
+                      id: a.id,
+                      isLiked: a.isLiked,
+                      count: a.likeCount,
+                      service: _service,
+                      apply: (liked, count) =>
+                          onChanged(activity.copyWith(isLiked: liked, likeCount: count)),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),

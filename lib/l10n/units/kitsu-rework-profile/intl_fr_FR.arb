@@ -1,0 +1,16 @@
+{
+  "@@locale": "fr_FR",
+  "Kpr_Pro": "Kitsu Pro",
+  "Kpr_Pro_Patron": "Mécène Kitsu",
+  "Kpr_Pro_Ao": "Ao Pro",
+  "Kpr_Follow_Limit": "Vous avez suivi beaucoup de personnes en peu de temps. Attendez quelques minutes avant d’en suivre d’autres.",
+  "Kpr_Heatmap_Episodes": "{count, plural, =1{1 épisode} other{{count} épisodes}} dans l’historique",
+  "Kpr_Heatmap_Chapters": "{count, plural, =1{1 chapitre} other{{count} chapitres}} dans l’historique",
+  "Kpr_Favourite_Year": "Titres par année",
+  "Kpr_Favourite_Year_Best": "Année préférée : {year}",
+  "Kpr_Percentiles": "Comparé aux membres de Kitsu",
+  "Kpr_Reorder_Failed": "Impossible d’enregistrer le nouvel ordre. Réessayez.",
+  "Kpr_History_Library": "Mises à jour de la bibliothèque",
+  "Kpr_History_Feed": "Fil",
+  "Kpr_Ratings": "Notes"
+}

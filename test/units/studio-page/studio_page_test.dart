@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/search/search_tiles.dart' show MediaTile;
+import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart' show EntryListTile;
 import 'package:mywatchlist/screens/studios/studio_screen.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/studio_page.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
@@ -106,7 +106,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('List').last);
       await tester.pumpAndSettle();
-      expect(find.byType(MediaTile), findsWidgets);
+      expect(find.byType(EntryListTile), findsWidgets);
     });
 
     testWidgets('links are round buttons named in their tooltip', (tester) async {

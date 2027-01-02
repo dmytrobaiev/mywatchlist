@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumAvatar, ForumSkeleton;
-import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeMessage;
+import 'package:mywatchlist/widgets/Anilist/social/anilist_forum_common.dart';
 
 /// Opens the sheet of the people who liked a thread, comment, activity or reply.
 Future<void> showAnilistLikes(
@@ -100,16 +99,16 @@ class _AnilistLikesListState extends State<AnilistLikesList> {
         children: [
           header,
           if (_loading)
-            const ForumSkeleton(count: 4, round: true)
+            const AnilistSkeleton(count: 4, round: true)
           else if (_error != null)
-            HomeMessage(
+            AnilistMessage(
               icon: Icons.cloud_off_outlined,
-              text: s.Al_Load_Failed,
-              actionLabel: s.Al_Retry,
-              onAction: _load,
+              title: s.Al_Load_Failed,
+              onRetry: _load,
+              scrollable: false,
             )
           else
-            HomeMessage(icon: Icons.favorite_border, text: s.Als_No_Likes),
+            AnilistMessage(icon: Icons.favorite_border, title: s.Als_No_Likes, scrollable: false),
         ],
       );
     }
@@ -133,7 +132,7 @@ class _AnilistLikesListState extends State<AnilistLikesList> {
           }
           final user = _users[i - 1];
           return ListTile(
-            leading: ForumAvatar(username: user.name, url: user.avatarUrl, tappable: false),
+            leading: AnilistAvatar(username: user.name, url: user.avatarUrl, tappable: false),
             title: Text(user.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             onTap: () => openAnilistUser(context, user.name),
           );

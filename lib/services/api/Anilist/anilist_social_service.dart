@@ -3,6 +3,7 @@ import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart'
     show AnilistThread, AnilistThreadPage;
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_viewer.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 
@@ -661,10 +662,11 @@ enum AnilistRecommendationVote {
 /// [AnilistGraphql.mutate] (never replayed) and throw its errors ([AnilistSessionExpired],
 /// [AnilistRateLimited], [AnilistError]). Likes are [AnilistActions.toggleLike].
 class AnilistSocialService {
-  AnilistSocialService({AnilistGraphql? client, AnilistActions? actions, bool? signedIn})
+  AnilistSocialService({AnilistGraphql? client, AnilistActions? actions, bool? signedIn, AnilistViewer? viewer})
       : _client = client,
         _actions = actions,
-        _signedIn = signedIn;
+        _signedIn = signedIn,
+        _ownViewer = viewer;
 
   /// The service every page uses; tests replace it.
   static AnilistSocialService instance = AnilistSocialService();
@@ -672,6 +674,7 @@ class AnilistSocialService {
   final AnilistGraphql? _client;
   final AnilistActions? _actions;
   final bool? _signedIn;
+  final AnilistViewer? _ownViewer;
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
   AnilistActions get _likes => _actions ?? AnilistActions.instance;
 
@@ -679,28 +682,20 @@ class AnilistSocialService {
   bool get signedIn =>
       _signedIn ?? UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
 
-  int? _viewerId;
-  String? _viewerName;
-  Future<int?>? _viewerLoad;
+  /// The shared `Viewer` read ([AnilistViewer.instance], or one of its own over an injected
+  /// client).
+  late final AnilistViewer _viewer =
+      _ownViewer ?? (_client == null ? AnilistViewer.instance : AnilistViewer(client: _client, owner: () => null));
 
   /// The signed-in user's AniList id (to tell their own posts apart), null when signed out.
-  Future<int?> viewerId() {
-    if (!signedIn) return Future.value(null);
-    final name = _signedIn == null ? UserAnilistV2.instance.username : null;
-    if (_viewerId != null && name == _viewerName) return Future.value(_viewerId);
-    return _viewerLoad ??= () async {
-      try {
-        final data = await _gql.query('query { Viewer { id } }', auth: true);
-        final viewer = data['Viewer'];
-        _viewerId = viewer is Map ? (viewer['id'] as num?)?.toInt() : null;
-        _viewerName = name;
-        return _viewerId;
-      } catch (_) {
-        return null;
-      } finally {
-        _viewerLoad = null;
-      }
-    }();
+  /// From the shared [AnilistViewer]: the kept id of the account, whatever its age.
+  Future<int?> viewerId() async {
+    if (!signedIn) return null;
+    try {
+      return (await _viewer.get(maxAge: null)).id;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<Map<String, dynamic>> _read(String query, Map<String, dynamic> variables) =>

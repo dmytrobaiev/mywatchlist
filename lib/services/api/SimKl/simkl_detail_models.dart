@@ -115,6 +115,10 @@ class SimklLinkedTitle {
   /// Relations only: `sequel`, `prequel`, `side_story`, `summary`…
   final String? relationType;
 
+  /// Relations only: false when Simkl lists the title as a relation of a relation (`is_direct`
+  /// false: its [relationType] is how it relates to the franchise, not to this record).
+  final bool isDirect;
+
   /// Recommendations only: share of the users who recommended it (`users_percent`) and how many.
   final double? usersPercent;
   final int? usersCount;
@@ -130,6 +134,7 @@ class SimklLinkedTitle {
     this.animeType,
     this.kind,
     this.relationType,
+    this.isDirect = true,
     this.usersPercent,
     this.usersCount,
   });
@@ -151,6 +156,7 @@ class SimklLinkedTitle {
       animeType: _text(m['anime_type']),
       kind: SimklKind.ofType(m['type'] ?? m['endpoint_type']),
       relationType: _text(m['relation_type']),
+      isDirect: m['is_direct'] != false,
       usersPercent: parsePercent(m['users_percent']),
       usersCount: _int(m['users_count']),
     );
@@ -158,6 +164,82 @@ class SimklLinkedTitle {
 
   static List<SimklLinkedTitle> listFrom(Object? raw) =>
       _list(raw).map(SimklLinkedTitle.fromJson).whereType<SimklLinkedTitle>().toList();
+}
+
+/// One title of a Simkl franchise (`franchises[].top_items[]` of a record).
+@immutable
+class SimklFranchiseItem {
+  final int simklId;
+  final SimklKind kind;
+  final String title;
+  final String? slug;
+  final int? year;
+
+  /// `release_date` (`2008-07-16`).
+  final String? releaseDate;
+  final String? posterUrl;
+
+  /// TMDB id of the title (`ids.tmdb`), to match a TMDB collection part.
+  final int? tmdbId;
+
+  const SimklFranchiseItem({
+    required this.simklId,
+    required this.kind,
+    required this.title,
+    this.slug,
+    this.year,
+    this.releaseDate,
+    this.posterUrl,
+    this.tmdbId,
+  });
+
+  static SimklFranchiseItem? fromJson(Object? raw) {
+    final m = _map(raw);
+    final ids = _map(m['ids']);
+    final id = _int(ids['simkl']) ?? _int(ids['simkl_id']);
+    final title = _text(m['title']);
+    final kind = SimklKind.ofType(m['type']);
+    if (id == null || title == null || kind == null) return null;
+    return SimklFranchiseItem(
+      simklId: id,
+      kind: kind,
+      title: title,
+      slug: _text(ids['slug']),
+      year: _int(m['year']),
+      releaseDate: _text(m['release_date']),
+      posterUrl: SimklMediaImages.poster(m['poster']),
+      tmdbId: _int(ids['tmdb']),
+    );
+  }
+}
+
+/// A franchise Simkl groups the record in (`franchises[]`): its name, how many titles it has
+/// and the first of them (`top_items`, at most five).
+@immutable
+class SimklFranchise {
+  final int id;
+  final String name;
+
+  /// Titles of the franchise on Simkl (`counts.items`); more than [items] when Simkl cut the list.
+  final int count;
+  final List<SimklFranchiseItem> items;
+
+  const SimklFranchise({required this.id, required this.name, required this.count, this.items = const []});
+
+  /// Every title of the franchise is in [items].
+  bool get complete => count <= items.length;
+
+  static SimklFranchise? fromJson(Object? raw) {
+    final m = _map(raw);
+    final id = _int(m['id']);
+    final name = _text(m['name']);
+    if (id == null || name == null) return null;
+    final items = _list(m['top_items']).map(SimklFranchiseItem.fromJson).whereType<SimklFranchiseItem>().toList();
+    return SimklFranchise(id: id, name: name, count: _int(_map(m['counts'])['items']) ?? items.length, items: items);
+  }
+
+  static List<SimklFranchise> listFrom(Object? raw) =>
+      _list(raw).map(SimklFranchise.fromJson).whereType<SimklFranchise>().toList();
 }
 
 /// The full record of `GET /{tv|anime|movies}/{id}` (Simkl API, Cloudflare-cached, not counted).
@@ -168,6 +250,9 @@ class SimklTitle {
   final String? slug;
   final int? malId;
   final String title;
+
+  /// Simkl's own `title` before the profile's title language was applied (null: [title]).
+  final String? defaultTitle;
   final String? enTitle;
   final int? year;
   final String? animeType;
@@ -212,10 +297,14 @@ class SimklTitle {
   final List<SimklLinkedTitle> recommendations;
   final List<SimklLinkedTitle> similar;
 
+  /// The franchises Simkl groups the title in (shows and movies).
+  final List<SimklFranchise> franchises;
+
   const SimklTitle({
     this.kind = SimklKind.anime,
     required this.simklId,
     required this.title,
+    this.defaultTitle,
     this.slug,
     this.malId,
     this.enTitle,
@@ -254,6 +343,7 @@ class SimklTitle {
     this.relations = const [],
     this.recommendations = const [],
     this.similar = const [],
+    this.franchises = const [],
   });
 
   /// Null for Simkl's `[]` (unknown id) or a record without id and title.
@@ -284,6 +374,7 @@ class SimklTitle {
         romaji: romaji,
         original: altNames.isEmpty ? null : altNames.first,
       ),
+      defaultTitle: title,
       titleRomaji: romaji,
       externalIds: {
         for (final e in ids.entries)
@@ -327,6 +418,7 @@ class SimklTitle {
       relations: SimklLinkedTitle.listFrom(m['relations']),
       recommendations: SimklLinkedTitle.listFrom(m['users_recommendations']),
       similar: SimklLinkedTitle.listFrom(m['similar']),
+      franchises: SimklFranchise.listFrom(m['franchises']),
     );
   }
 
@@ -599,4 +691,52 @@ List<({String name, String url})> simklExternalLinks(
     if (id('letterboxd') case final v?) (name: 'Letterboxd', url: 'https://letterboxd.com/film/$v/'),
     if (id('anidb') case final v?) (name: 'AniDB', url: 'https://anidb.net/anime/$v'),
   ];
+}
+
+/// One reaction of an episode page's "What do you think?" box: its name as Simkl prints it
+/// (`Upvote`, `Funny`, `Love`, `Surprised`, `Angry`, `Sad`) and how many people picked it.
+@immutable
+class SimklReaction {
+  final String name;
+  final int count;
+
+  const SimklReaction(this.name, this.count);
+
+  /// Simkl's emoji for the reaction (`https://eu.simkl.in/emoji/upvote-512x512.png`).
+  String get emojiUrl => 'https://eu.simkl.in/emoji/${name.toLowerCase()}-512x512.png';
+}
+
+/// What an episode page of simkl.com adds to the API's episode: its other titles (romaji,
+/// native, alternative), the content rating, the network, the reactions. Also the title,
+/// synopsis, picture, date and runtime the page shows, for an episode the API has no copy of.
+/// Each field is null (or empty) when its block was not found.
+@immutable
+class SimklEpisodePage {
+  final String? title;
+  final List<String> otherTitles;
+  final String? description;
+  final String? imageUrl;
+  final String? aired;
+  final String? rating;
+  final int? runtime;
+  final String? network;
+  final List<SimklReaction> reactions;
+
+  /// "6 responses": the people who reacted.
+  final int? responses;
+
+  const SimklEpisodePage({
+    this.title,
+    this.otherTitles = const [],
+    this.description,
+    this.imageUrl,
+    this.aired,
+    this.rating,
+    this.runtime,
+    this.network,
+    this.reactions = const [],
+    this.responses,
+  });
+
+  int get reactionCount => reactions.fold(0, (sum, r) => sum + r.count);
 }

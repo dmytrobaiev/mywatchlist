@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_media_widgets.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart';
 
@@ -49,8 +50,26 @@ enum SimklFeed {
   Future<List<SimklMedia>> load(SimklDiscoverService service, [SimklKind kind = SimklKind.anime]) =>
       SimklFeedQuery(this, kind: kind).loadAll(service);
 
-  /// Key of the in-memory answer (`HomeSectionCache`).
-  String cacheKeyOf(SimklKind kind) => 'simkl_feed_${kind.name}_$name';
+  /// Key of the in-memory answer (`HomeSectionCache`). The CDN lists (trending, airing) carry
+  /// the profile's title language they are titled in, and today's schedule its date.
+  String cacheKeyOf(SimklKind kind) => switch (this) {
+        SimklFeed.trending => simklTitledKey('simkl_feed_${kind.name}_$name'),
+        SimklFeed.airing => simklDayKey(simklTitledKey('simkl_feed_${kind.name}_$name')),
+        _ => 'simkl_feed_${kind.name}_$name',
+      };
+}
+
+/// [key] for a list titled in the profile's title language (the CDN lists are retitled
+/// when it is read): another language is another answer.
+String simklTitledKey(String key) {
+  final language = SimklTitlePreference.language;
+  return language == SimklTitleLanguage.english ? key : '$key@${language.name}';
+}
+
+/// [key] for a list of one local day (today's schedule): past midnight it is another answer.
+String simklDayKey(String key, [DateTime? now]) {
+  final day = _day(now ?? DateTime.now());
+  return '$key#${day.year}-${day.month}-${day.day}';
 }
 
 /// One Explore list: a feed and its options. Options that do not apply to the feed are ignored.
@@ -317,28 +336,38 @@ class _SimklFeedPageState extends State<SimklFeedPage> {
       appBar: AppBar(title: Text(widget.feed.titleOf(widget.kind))),
       body: RefreshIndicator(
         onRefresh: _onRefresh,
-        child: HomeAsync<List<SimklMedia>>(
-          cacheKey: widget.feed.cacheKeyOf(widget.kind),
-          maxAge: const Duration(minutes: 30),
-          refresh: _refresh,
-          load: () => widget.feed.load(_service, widget.kind),
-          loading: const Align(
-            alignment: Alignment.topCenter,
-            child: Padding(padding: EdgeInsets.only(top: 16), child: SimklRowSkeleton()),
-          ),
-          builder: (context, items) => CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              const SliverToBoxAdapter(child: SizedBox(height: 12)),
-              if (items.isEmpty)
-                SliverToBoxAdapter(child: HomeMessage(icon: Icons.movie_filter_outlined, text: s.Sk_Feed_Empty))
-              else
-                SimklMediaGrid(items: items, onTap: (media) => openSimklMedia(context, media, service: _service)),
-              SliverToBoxAdapter(child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom)),
-            ],
-          ),
+        // The loading and failed states do not scroll: the page scrolls around them, so the pull
+        // works there too; the grid's own scroll (one level down) still pulls once loaded.
+        notificationPredicate: (n) => n.depth <= 1,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverFillRemaining(child: _list(s)),
+          ],
         ),
       ),
     );
   }
+
+  Widget _list(S s) => HomeAsync<List<SimklMedia>>(
+        cacheKey: widget.feed.cacheKeyOf(widget.kind),
+        maxAge: const Duration(minutes: 30),
+        refresh: _refresh,
+        load: () => widget.feed.load(_service, widget.kind),
+        loading: const Align(
+          alignment: Alignment.topCenter,
+          child: Padding(padding: EdgeInsets.only(top: 16), child: SimklRowSkeleton()),
+        ),
+        builder: (context, items) => CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            const SliverToBoxAdapter(child: SizedBox(height: 12)),
+            if (items.isEmpty)
+              SliverToBoxAdapter(child: HomeMessage(icon: Icons.movie_filter_outlined, text: s.Sk_Feed_Empty))
+            else
+              SimklMediaGrid(items: items, onTap: (media) => openSimklMedia(context, media, service: _service)),
+            SliverToBoxAdapter(child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom)),
+          ],
+        ),
+      );
 }

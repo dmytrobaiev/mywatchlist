@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/widgets/forum/forum_common.dart';
 
@@ -143,7 +144,7 @@ class _ForumPagedListState<T> extends State<ForumPagedList<T>> {
         },
       );
     }
-    return RefreshIndicator(onRefresh: _refresh, child: body);
+    return LockedRefreshIndicator(onRefresh: _refresh, child: body);
   }
 }
 

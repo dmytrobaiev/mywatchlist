@@ -9,84 +9,44 @@
 [![Android](https://img.shields.io/badge/Android-3DDC84?logo=android&logoColor=fff&style=flat)](https://developer.android.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F7DF1E?style=flat)](LICENSE)
 
-[![MyAnimeList](https://img.shields.io/badge/MyAnimeList-2E51A2?logo=myanimelist&logoColor=fff&style=flat)](https://myanimelist.net/apiconfig/references/api/v2)
-[![AniList](https://img.shields.io/badge/AniList-02A9FF?logo=anilist&logoColor=fff&style=flat)](https://docs.anilist.co)
-[![Kitsu](https://img.shields.io/badge/Kitsu-FD755C?logo=kitsu&logoColor=fff&style=flat)](https://kitsu.docs.apiary.io)
-[![Simkl](https://img.shields.io/badge/Simkl-0B0F10?style=flat)](https://simkl.docs.apiary.io)
-[![Jikan](https://img.shields.io/badge/Jikan-2E51A2?style=flat)](https://jikan.moe)
-
 [![Discord](https://img.shields.io/discord/1575766269708337193?logo=discord&logoColor=fff&label=Discord&labelColor=333&color=5865F2&style=flat)](https://discord.gg/5fzwYWYdS5)
 [![Downloads](https://img.shields.io/github/downloads/goddivor/mywatchlist/total?logo=github&logoColor=fff&label=Downloads&labelColor=333&color=3FB950&style=flat)](https://github.com/goddivor/mywatchlist/releases)
 [![Stars](https://img.shields.io/github/stars/goddivor/mywatchlist?logo=github&logoColor=fff&label=Stars&labelColor=333&color=E3B341&style=flat)](https://github.com/goddivor/mywatchlist/stargazers)
 
-A **Flutter** client for **MyAnimeList**, **AniList**, **Kitsu**, and **Simkl** in one app, inspired by [DailyAL](https://github.com/JICA98/DailyAL).
-Browse anime, manga, movies, and series, keep your lists up to date, follow your friends, and talk with
-the community through forums, clubs, and private messages.
+A free and open-source Android client for **MyAnimeList**, **AniList**, **Kitsu** and **Simkl**: your anime, manga, shows and movies in one app. Inspired by [DailyAL](https://github.com/JICA98/DailyAL).
+
+<img src="docs/readme/hero.webp" alt="MyWatchList: the AniList home, the MyAnimeList home, an anime page, the music player and the Kitsu home" width="100%"/>
+
+<img src="docs/readme/trackers.webp" alt="Works with MyAnimeList, AniList, Kitsu and Simkl" width="560"/>
+
+**[⬇️ Download the latest APK](https://github.com/goddivor/mywatchlist/releases/latest)** · **[🌐 Website](https://mywatchlist.goddivor.dev)** · **[💬 Discord](https://discord.gg/5fzwYWYdS5)**
 
 </div>
 
 ## 🎖️ Features
 
-- **Four trackers in one app**: MyAnimeList, AniList, Kitsu, and Simkl, each with its own screens, plus Jikan for fast MyAnimeList data. Switching account switches the whole app.
-- **Anime, manga, movies, and series**: seasonal and upcoming titles, top rankings, all-time favorites, synopses, related titles, recommendations, reviews, and statistics.
-- **Your lists**: update a title in a few taps, sort and filter by title, score, start date, or update date, and change, add, or remove several titles at once.
-- **Your status everywhere**: every card shows whether a title is in your list, with your status and score, including on other users' lists, with a filter to compare both lists.
-- **Relation graph**: a whole franchise drawn as a graph, in release order or from the selected title, saved to the gallery or shared as an image.
-- **Private messages like a chat app**: one conversation per person, messages that show at once with delivery ticks, pictures, and nothing lost when a send fails.
-- **Notifications**: airing episodes of the anime in your lists, MyAnimeList notifications, new messages, and the titles your friends started, completed, or dropped.
-- **Community**: forums, clubs, profiles with badges and statistics charts, and studio pages.
-- **Advanced search**: search from the search bar with `@` and `#`, with cached results for fast loading.
-- **Themes**: four seasonal dark themes (Spring, Summer, Autumn, and Winter), with more to come.
+- **Four trackers, one app**: each account gets its own home, lists and settings. Long press your avatar to switch.
+- **Your lists, fast**: new episodes at a glance, filters and sorting, bulk edits.
+- **Never miss an episode**: airing calendar, countdowns and reminders.
+- **Anime music**: openings and endings of your shows, playlists and a random radio.
+- **The community**: MyAnimeList forums, clubs, friends and private messages.
 
-## 📸 Screenshots
+## 🤝 Contribution
 
-One app, four trackers: each connected account works as its own app, with its own screens and data.
+Issues and pull requests are welcome. Please keep the existing Provider and BLoC setup rather than suggest another state management solution.
 
-<div align="center">
+### 🌟 Contributors
 
-**Every tracker in one app**
+<p align="center">
+  <a href="https://github.com/goddivor" title="goddivor"><img src="https://images.weserv.nl/?url=github.com/goddivor.png&w=96&h=96&fit=cover&mask=circle&output=png" width="64" alt="goddivor"/></a>
+  <a href="https://github.com/dmytrobaiev" title="Dmytro Baiev"><img src="https://images.weserv.nl/?url=github.com/dmytrobaiev.png&w=96&h=96&fit=cover&mask=circle&output=png" width="64" alt="Dmytro Baiev"/></a>
+</p>
 
-| Switch account | MyAnimeList home | MyAnimeList profile |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/switcher.jpg" alt="The account switcher with MyAnimeList, AniList, Kitsu and Simkl" width="250"/> | <img src="docs/screenshots/mal-home.jpg" alt="MyAnimeList home page" width="250"/> | <img src="docs/screenshots/mal-profile.jpg" alt="A MyAnimeList profile with an animated avatar frame and a banner" width="250"/> |
+## ⭐ Star history
 
-**MyAnimeList**
-
-| Anime details | My list |
-| :---: | :---: |
-| <img src="docs/screenshots/anime-detail.jpg" alt="Anime details page" width="250"/> | <img src="docs/screenshots/my-list.jpg" alt="My list as a grid" width="250"/> |
-
-**AniList**
-
-| Profile | Anime list |
-| :---: | :---: |
-| <img src="docs/screenshots/anilist-profile.jpg" alt="An AniList profile with its stats" width="250"/> | <img src="docs/screenshots/anilist-list.jpg" alt="The AniList anime list with progress bars" width="250"/> |
-
-**Kitsu**
-
-| Library | Profile |
-| :---: | :---: |
-| <img src="docs/screenshots/kitsu-library.jpg" alt="The Kitsu library" width="250"/> | <img src="docs/screenshots/kitsu-profile.jpg" alt="A Kitsu profile with its stats" width="250"/> |
-
-**Simkl**: TV shows and movies too
-
-| TV shows | Show page |
-| :---: | :---: |
-| <img src="docs/screenshots/simkl-home.jpg" alt="Simkl TV shows: up next and trending" width="250"/> | <img src="docs/screenshots/simkl-title.jpg" alt="The Simkl page of Hannibal" width="250"/> |
-
-**Messages and more**
-
-| Conversations | A conversation | Voice actor collage |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/messages-list.jpg" alt="MyAnimeList conversations, names blurred" width="250"/> | <img src="docs/screenshots/messages-chat.jpg" alt="A MyAnimeList conversation shown as a chat" width="250"/> | <img src="docs/screenshots/voice-actor-collage.jpg" alt="Every character of a voice actor around her picture" width="250"/> |
-
-| Relation graph |
-| :---: |
-| <img src="docs/screenshots/relation-graph.jpg" alt="The relation graph of the Monogatari franchise" width="250"/> |
-
-</div>
-
-## 🤝 Contributing
-
-Issues and pull requests are welcome. Please do not suggest another state management solution: the
-project keeps its Provider and BLoC setup.
+<a href="https://star-history.com/#goddivor/mywatchlist&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=goddivor/mywatchlist&type=Date&theme=dark"/>
+    <img src="https://api.star-history.com/svg?repos=goddivor/mywatchlist&type=Date" alt="Star history of goddivor/mywatchlist" width="100%"/>
+  </picture>
+</a>

@@ -1,3 +1,6 @@
+import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
+
 class MalAnime {
   final int id;
   final String title;
@@ -155,67 +158,95 @@ class MalAnime {
     );
   }
 
-  /// Factory from Jikan full anime data (used as fallback for getAnimeDetails)
+  /// Factory from Jikan (`jikan-edge` or Jikan v4 / Tenrai) full anime/manga data.
   factory MalAnime.fromJikanFullById(Map<String, dynamic> json) {
-    final images = json['images'] as Map<String, dynamic>?;
-    final jpgImages = images?['jpg'] as Map<String, dynamic>?;
+    final sizes = jikanImageSizes(
+      json['images'],
+      fallbackImageUrl: jikanStr(json['imageUrl'] ?? json['image_url']),
+    );
+    final aired = jikanMap(json['aired'] ?? json['published']);
+    final broadcast = jikanMap(json['broadcast']);
+    final rawSynonyms = json['titleSynonyms'] ?? json['title_synonyms'];
+    final rawSerials = json['serializations'] ?? json['serialization'];
+    List<MalSerialization>? serializations;
+    if (rawSerials is List) {
+      serializations = rawSerials
+          .whereType<Map>()
+          .map((s) => MalSerialization(
+                id: jikanInt(s['malId'] ?? s['mal_id']) ?? 0,
+                name: s['name'] as String? ?? '',
+              ))
+          .toList();
+    } else if (rawSerials is Map) {
+      serializations = [
+        MalSerialization(
+          id: jikanInt(rawSerials['malId'] ?? rawSerials['mal_id']) ?? 0,
+          name: rawSerials['name'] as String? ?? '',
+        ),
+      ];
+    }
 
     return MalAnime(
-      id: json['mal_id'] as int,
+      id: jikanInt(json['malId'] ?? json['mal_id']) ?? 0,
       title: json['title'] as String? ?? '',
       mainPicture: Picture(
-        medium: jpgImages?['image_url'] as String?,
-        large: jpgImages?['large_image_url'] as String?,
+        medium: sizes.medium ?? sizes.large ?? sizes.small,
+        large: sizes.large ?? sizes.medium,
       ),
       alternativeTitles: AlternativeTitles(
-        en: json['title_english'] as String?,
-        ja: json['title_japanese'] as String?,
-        synonyms: (json['title_synonyms'] as List<dynamic>?)?.cast<String>(),
+        en: (json['titleEnglish'] ?? json['title_english']) as String?,
+        ja: (json['titleJapanese'] ?? json['title_japanese']) as String?,
+        synonyms: rawSynonyms is List ? rawSynonyms.map((e) => '$e').toList() : null,
       ),
-      startDate: json['aired']?['from'] as String?,
-      endDate: json['aired']?['to'] as String?,
+      startDate: (aired?['from'] ?? json['startDate']) as String?,
+      endDate: (aired?['to'] ?? json['endDate']) as String?,
       synopsis: json['synopsis'] as String?,
-      mean: (json['score'] as num?)?.toDouble(),
-      rank: json['rank'] as int?,
-      popularity: json['popularity'] as int?,
-      numListUsers: json['members'] as int?,
-      numScoringUsers: json['scored_by'] as int?,
+      mean: jikanDouble(json['score']),
+      rank: jikanInt(json['rank']),
+      popularity: jikanInt(json['popularity']),
+      numListUsers: jikanInt(json['members']),
+      numScoringUsers: jikanInt(json['scoredBy'] ?? json['scored_by']),
       mediaType: json['type'] as String?,
       status: json['status'] as String?,
       genres: [
-        ..._jikanGenres(json['genres']),
-        ..._jikanGenres(json['themes']),
-        ..._jikanGenres(json['explicit_genres']),
-        ..._jikanGenres(json['demographics']),
+        ..._jikanGenres(json['genres'] as List<dynamic>?),
+        ..._jikanGenres(json['themes'] as List<dynamic>?),
+        ..._jikanGenres((json['explicitGenres'] ?? json['explicit_genres']) as List<dynamic>?),
+        ..._jikanGenres(json['demographics'] as List<dynamic>?),
       ],
-      numEpisodes: json['episodes'] as int?,
+      numEpisodes: jikanInt(json['episodes']),
+      numVolumes: jikanInt(json['volumes']),
+      numChapters: jikanInt(json['chapters']),
       startSeason: json['season'] != null
-          ? Season(season: json['season'], year: json['year'] ?? 0)
+          ? Season(season: json['season'] as String, year: jikanInt(json['year']) ?? 0)
           : null,
-      broadcast: json['broadcast'] != null
+      broadcast: broadcast != null
           ? Broadcast(
               dayOfTheWeek:
-                  (json['broadcast']['day'] as String?)?.toLowerCase() ?? '',
-              startTime: json['broadcast']['time'] as String? ?? '',
+                  (broadcast['day'] as String?)?.toLowerCase() ?? '',
+              startTime: broadcast['time'] as String? ?? '',
             )
           : null,
       source: json['source'] as String?,
       averageEpisodeDuration: _parseDuration(json['duration'] as String?),
       rating: json['rating'] as String?,
       studios: (json['studios'] as List<dynamic>?)
-          ?.map((s) => Studio(
-                id: s['mal_id'] as int? ?? 0,
+          ?.whereType<Map>()
+          .map((s) => Studio(
+                id: jikanInt(s['malId'] ?? s['mal_id']) ?? 0,
                 name: s['name'] as String? ?? '',
               ))
           .toList(),
+      serialization: serializations,
     );
   }
 
   static List<Genre> _jikanGenres(List<dynamic>? list) {
     if (list == null) return [];
     return list
+        .whereType<Map>()
         .map((g) => Genre(
-              id: g['mal_id'] as int? ?? 0,
+              id: jikanInt(g['malId'] ?? g['mal_id']) ?? 0,
               name: g['name'] as String? ?? '',
             ))
         .toList();
@@ -750,6 +781,17 @@ class Anime {
   final Broadcast? broadcast;
   final List<String>? genres;
 
+  /// English, Japanese and other titles (MAL's `alternative_titles`, Jikan's
+  /// `title_english` / `title_japanese` / `title_synonyms`); null when the source gave none.
+  final AlternativeTitles? alternativeTitles;
+
+  /// Manga: total chapters (`num_chapters`, Jikan `chapters`); null while unknown.
+  final int? numChapters;
+
+  /// Users who put the title in their favourites (Jikan `favorites`; MAL's API has no such
+  /// field); null when unknown.
+  final int? favorites;
+
   /// MAL's entry rating: `white` (safe), `gray` (may not be safe) or `black`
   /// (adult); null when the source did not say.
   final String? nsfw;
@@ -759,6 +801,22 @@ class Anime {
 
   /// Title shown with an "18+" mark (`black` or `gray`).
   bool get isNsfwRated => nsfw == 'black' || nsfw == 'gray';
+
+  /// The title in [lang] (Settings > preferred title): the English or Japanese title when
+  /// the source gave one, else MAL's main (romaji) title.
+  String preferredTitle(TitleLang lang) {
+    final alt = alternativeTitles;
+    final picked = switch (lang) {
+      TitleLang.en => alt?.en,
+      TitleLang.ja => alt?.ja,
+      TitleLang.ro => null,
+    };
+    return picked != null && picked.trim().isNotEmpty ? picked : title;
+  }
+
+  /// Total units of the title: chapters for a manga (episodes when a source put them there),
+  /// episodes for an anime.
+  int? totalUnits({required bool manga}) => manga ? (numChapters ?? numEpisodes) : numEpisodes;
 
   Anime({
     required this.id,
@@ -779,38 +837,76 @@ class Anime {
     this.broadcast,
     this.genres,
     this.nsfw,
+    this.alternativeTitles,
+    this.numChapters,
+    this.favorites,
   });
 
-  // Factory from Jikan API response
+  // Factory from Jikan (`jikan-edge` or Jikan v4 / Tenrai) API response
   factory Anime.fromJikanJson(Map<String, dynamic> json) {
+    final aired = jikanMap(json['aired'] ?? json['published']);
+    final broadcast = jikanMap(json['broadcast']);
+    final broadcastDay = broadcast?['day'] as String?;
     return Anime(
-      id: json['mal_id'] as int,
-      title: json['title'] as String,
-      imageUrl: json['images']['jpg']['large_image_url'] as String,
-      score: (json['score'] ?? 0.0).toDouble(),
-      members: (json['members'] ?? 0).toInt(),
-      rank: json['rank'] as int?,
-      popularity: json['popularity'] as int?,
+      id: jikanInt(json['malId'] ?? json['mal_id']) ?? 0,
+      title: (json['title'] as String?) ?? '',
+      imageUrl: jikanBestImage(json, preferLarge: true) ?? '',
+      score: jikanDouble(json['score']) ?? 0.0,
+      members: jikanInt(json['members']) ?? 0,
+      rank: jikanInt(json['rank']),
+      popularity: jikanInt(json['popularity']),
       synopsis: json['synopsis'] as String?,
-      numEpisodes: json['episodes'] as int?,
-      startDate: json['aired']['from'] as String?,
-      endDate: json['aired']['to'] as String?,
+      numEpisodes: jikanInt(json['episodes']),
+      numVolumes: jikanInt(json['volumes']),
+      startDate: (aired?['from'] ?? json['startDate']) as String?,
+      endDate: (aired?['to'] ?? json['endDate']) as String?,
       mediaType: json['type'] as String?, // Jikan uses 'type' for mediaType
       status: json['status'] as String?,
-      broadcast: json['broadcast'] != null && json['broadcast']['day'] != null
+      broadcast: broadcastDay != null
           ? Broadcast(
-              dayOfTheWeek: (json['broadcast']['day'] as String).toLowerCase(),
-              startTime: json['broadcast']['time'] as String? ?? '',
+              dayOfTheWeek: broadcastDay.toLowerCase(),
+              startTime: broadcast?['time'] as String? ?? '',
             )
           : null,
       genres: [
         ...(json['genres'] as List<dynamic>? ?? [])
-            .map((g) => g['name'] as String),
+            .whereType<Map>()
+            .map((g) => g['name'] as String? ?? '')
+            .where((n) => n.isNotEmpty),
         ...(json['themes'] as List<dynamic>? ?? [])
-            .map((g) => g['name'] as String),
+            .whereType<Map>()
+            .map((g) => g['name'] as String? ?? '')
+            .where((n) => n.isNotEmpty),
       ],
       nsfw: nsfwFromJikanRating(json['rating'] as String?),
+      alternativeTitles: _jikanAltTitles(json),
+      numChapters: jikanInt(json['chapters']),
+      favorites: jikanInt(json['favorites']),
     );
+  }
+
+  /// Jikan's English / Japanese titles: `title_english` / `title_japanese` (v4 and Tenrai),
+  /// else the typed `titles` list.
+  static AlternativeTitles? _jikanAltTitles(Map<String, dynamic> json) {
+    String? text(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
+    String? typed(String type) {
+      final titles = json['titles'];
+      if (titles is! List) return null;
+      for (final t in titles) {
+        if (t is Map && t['type'] == type) {
+          final v = text(t['title']);
+          if (v != null) return v;
+        }
+      }
+      return null;
+    }
+
+    final en = text(json['title_english'] ?? json['titleEnglish']) ?? typed('English');
+    final ja = text(json['title_japanese'] ?? json['titleJapanese']) ?? typed('Japanese');
+    final synonyms = json['title_synonyms'] ?? json['titleSynonyms'];
+    final syn = synonyms is List ? synonyms.whereType<String>().toList() : null;
+    if (en == null && ja == null && (syn == null || syn.isEmpty)) return null;
+    return AlternativeTitles(en: en, ja: ja, synonyms: syn);
   }
 
   /// MAL's `nsfw` value for a Jikan `rating` ("Rx - Hentai" is adult,
@@ -853,6 +949,11 @@ class Anime {
           ?.map((g) => g['name'] as String)
           .toList(),
       nsfw: json['nsfw'] as String?,
+      alternativeTitles: json['alternative_titles'] is Map
+          ? AlternativeTitles.fromJson(Map<String, dynamic>.from(json['alternative_titles'] as Map))
+          : null,
+      numChapters: json['num_chapters'] as int?,
+      favorites: json['num_favorites'] as int?,
     );
   }
 
@@ -876,6 +977,9 @@ class Anime {
       if (broadcast != null) 'broadcast': broadcast!.toJson(),
       if (genres != null) 'genres': genres!.map((g) => {'name': g}).toList(),
       if (nsfw != null) 'nsfw': nsfw,
+      if (alternativeTitles != null) 'alternative_titles': alternativeTitles!.toJson(),
+      if (numChapters != null) 'num_chapters': numChapters,
+      if (favorites != null) 'num_favorites': favorites,
     };
   }
 }

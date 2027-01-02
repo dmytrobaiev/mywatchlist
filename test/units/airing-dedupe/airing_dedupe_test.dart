@@ -88,6 +88,23 @@ void main() {
       NextEpisodes.reset();
       expect(await NextEpisodes.forMalId(7), isNull);
     });
+
+    test('detail next episode falls back to AniList cover([malId]) when season misses it', () async {
+      var askedIds = <int>[];
+      final futureAt = DateTime.now().add(const Duration(days: 2));
+      AiringSchedule.instance = AiringSchedule(
+        fetcher: ({required fromCache}) async => const [],
+        backupFetcher: ({required fromCache}) async => const [],
+        nextFetcher: (ids) async {
+          askedIds = ids;
+          return [_ep(21, 1125, futureAt)];
+        },
+      );
+      NextEpisodes.reset();
+      final next = await NextEpisodes.forMalId(21);
+      expect(askedIds, [21]);
+      expect(next?.episode, 1125);
+    });
   });
 
   testWidgets('the compact card paints the aired part from the real schedule', (tester) async {

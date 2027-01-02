@@ -71,7 +71,7 @@ abstract final class KitsuMediaFormat {
         'PARENT_STORY' => S.current.Kmp_Rel_Parent_Story,
         'SUMMARY' => S.current.Kmp_Rel_Summary,
         'FULL_STORY' => S.current.Kmp_Rel_Full_Story,
-        'SPIN_OFF' => S.current.Kmp_Rel_Spin_Off,
+        'SPIN_OFF' || 'SPINOFF' => S.current.Kmp_Rel_Spin_Off,
         'ADAPTATION' => S.current.Kmp_Rel_Adaptation,
         'CHARACTER' => S.current.Kmp_Rel_Character,
         'OTHER' => S.current.Kmp_Rel_Other,
@@ -105,28 +105,6 @@ abstract final class KitsuMediaFormat {
     if (start == null) return '';
     if (end == null || end == start) return date(start);
     return '${date(start)} – ${date(end)}';
-  }
-
-  /// Site name and URL of an external id Kitsu maps, or null when the app has no web page for it.
-  static ({String name, String? url}) externalSite(KitsuMapping m) {
-    final id = m.externalId;
-    switch (m.site) {
-      case 'MYANIMELIST_ANIME':
-        return (name: 'MyAnimeList', url: 'https://myanimelist.net/anime/$id');
-      case 'MYANIMELIST_MANGA':
-        return (name: 'MyAnimeList', url: 'https://myanimelist.net/manga/$id');
-      case 'ANILIST_ANIME':
-        return (name: 'AniList', url: 'https://anilist.co/anime/$id');
-      case 'ANILIST_MANGA':
-        return (name: 'AniList', url: 'https://anilist.co/manga/$id');
-      case 'ANIDB':
-        return (name: 'AniDB', url: 'https://anidb.net/anime/$id');
-      case 'ANIMENEWSNETWORK':
-        return (name: 'Anime News Network', url: 'https://www.animenewsnetwork.com/encyclopedia/anime.php?id=$id');
-      default:
-        final words = m.site.split('_').where((w) => w.isNotEmpty).map((w) => w[0] + w.substring(1).toLowerCase());
-        return (name: words.where((w) => w != 'Anime' && w != 'Manga').join(' '), url: null);
-    }
   }
 
   /// The Kitsu web page of a title.

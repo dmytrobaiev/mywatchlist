@@ -25,6 +25,28 @@ extension ReviewReactionStyle on ReviewReactionKind {
         ReviewReactionKind.wellWritten => Icons.description,
         ReviewReactionKind.creative => Icons.lightbulb_outline,
       };
+
+  String get emoji => switch (this) {
+        ReviewReactionKind.nice => '👍',
+        ReviewReactionKind.loveIt => '❤️',
+        ReviewReactionKind.funny => '😂',
+        ReviewReactionKind.confusing => '🤔',
+        ReviewReactionKind.informative => '💡',
+        ReviewReactionKind.wellWritten => '📝',
+        ReviewReactionKind.creative => '🎨',
+      };
+}
+
+/// Total reaction count for [reactions], preferring `overall` when present.
+int totalReactionsCount(Reactions? reactions) {
+  if (reactions == null) return 0;
+  final overall = reactions.overall ?? 0;
+  if (overall > 0) return overall;
+  var sum = 0;
+  for (final (_, count) in sortedReactions(reactions)) {
+    sum += count;
+  }
+  return sum;
 }
 
 /// The non-zero reactions of a review, most numerous first.

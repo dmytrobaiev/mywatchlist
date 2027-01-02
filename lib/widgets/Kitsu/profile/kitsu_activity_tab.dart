@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_social.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_profile.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_social.dart' show KitsuPager;
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_paged_tab.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_rows.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
@@ -52,72 +53,31 @@ String kitsuEventText(KitsuLibraryEvent event) {
   };
 }
 
-/// The "Activity" tab: what the user did on their list, newest first.
+/// The library updates of the user, newest first: what the user did on their list. The first
+/// page is read when the list first shows and kept like the profile.
 class KitsuActivityTab extends StatelessWidget {
-  final String slug;
-  final KitsuSocial? social;
+  final String userId;
+  final KitsuProfiles? profiles;
 
-  const KitsuActivityTab({super.key, required this.slug, this.social});
+  /// Slivers drawn above the rows (the History tab's heatmap and switch).
+  final List<Widget> header;
+
+  const KitsuActivityTab({super.key, required this.userId, this.profiles, this.header = const []});
 
   @override
   Widget build(BuildContext context) {
-    final api = social ?? KitsuSocial.instance;
+    final api = profiles ?? KitsuProfiles.instance;
     return KitsuPagedList<KitsuLibraryEvent>(
-      storageKey: 'kitsu_activity_$slug',
-      createPager: () => KitsuPager((page) => api.activity(slug, page)),
+      storageKey: 'kitsu_activity_$userId',
+      createPager: () => KitsuPager((page) => api.libraryEvents(userId, page)),
       emptyText: S.of(context).Kitsu_Activity_Empty,
+      header: header,
       itemBuilder: (context, event) => KitsuMediaLine(
         key: ValueKey(event.id),
         media: event.media,
         headline: kitsuEventText(event),
         detail: kitsuTimeAgo(event.createdAt),
       ),
-    );
-  }
-}
-
-/// The last few events of the user for the top of the profile; hidden while loading, when it
-/// fails and when there is nothing to show.
-class KitsuRecentActivity extends StatefulWidget {
-  final String slug;
-  final KitsuSocial? social;
-
-  const KitsuRecentActivity({super.key, required this.slug, this.social});
-
-  @override
-  State<KitsuRecentActivity> createState() => _KitsuRecentActivityState();
-}
-
-class _KitsuRecentActivityState extends State<KitsuRecentActivity> {
-  late final Future<List<KitsuLibraryEvent>> _future = (widget.social ?? KitsuSocial.instance)
-      .activity(widget.slug, const KitsuPageArgs(first: 5))
-      .then((c) => c.nodes);
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<KitsuLibraryEvent>>(
-      future: _future,
-      builder: (context, snapshot) {
-        final events = snapshot.data;
-        if (events == null || events.isEmpty) return const SizedBox.shrink();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: Text(S.of(context).Kitsu_Recent_Activity,
-                  style: Theme.of(context).textTheme.titleMedium),
-            ),
-            for (final event in events)
-              KitsuMediaLine(
-                key: ValueKey(event.id),
-                media: event.media,
-                headline: kitsuEventText(event),
-                detail: kitsuTimeAgo(event.createdAt),
-              ),
-          ],
-        );
-      },
     );
   }
 }

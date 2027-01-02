@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -99,13 +100,14 @@ class AnilistRateLimiter {
 
   Duration get _interval => Duration(microseconds: 60000000 ~/ _limit);
 
-  /// Waits until one request may be sent, and takes its token.
-  Future<void> acquire() {
+  /// Waits until one request may be sent, and takes its tokens: [cost] is what AniList charges
+  /// for it (one per top-level alias of a batch, measured: 6 aliases = 6 of the 30 a minute).
+  Future<void> acquire([int cost = 1]) {
     // The caller is released before the next waiter's turn starts: callers resume in order.
     final ticket = Completer<void>();
     _queue = _queue.then((_) async {
       try {
-        await _take();
+        await _take(cost);
         ticket.complete();
       } catch (e, st) {
         ticket.completeError(e, st);
@@ -114,7 +116,9 @@ class AnilistRateLimiter {
     return ticket.future;
   }
 
-  Future<void> _take() async {
+  Future<void> _take(int cost) async {
+    // Never more than a full bucket: a bigger batch waits for a full one, then drains it.
+    final need = cost.clamp(1, _limit).toDouble();
     while (true) {
       final now = _clock();
       final until = _pausedUntil;
@@ -123,11 +127,11 @@ class AnilistRateLimiter {
         continue;
       }
       _refill(now);
-      if (_tokens >= 1) {
-        _tokens -= 1;
+      if (_tokens >= need) {
+        _tokens -= need;
         return;
       }
-      await _sleep(_interval * (1 - _tokens));
+      await _sleep(_interval * (need - _tokens));
     }
   }
 
@@ -240,6 +244,23 @@ class AnilistGraphql {
   static AnilistGraphql instance = AnilistGraphql();
 
   static const String endpoint = 'https://graphql.anilist.co';
+  static final Uri _endpointUri = Uri.parse(endpoint);
+
+  /// Debug and profile builds log every request sent (`adb logcat | grep anilist-req`), to
+  /// count what a screen costs; release builds log nothing.
+  static final bool _underTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+  static void _traceRequest(String body) {
+    final query = RegExp(r'"query"\s*:\s*"([^"]{0,400})').firstMatch(body)?.group(1) ?? '';
+    final fields = RegExp(r'\b([A-Za-z_][A-Za-z0-9_]*)\s*(?::\s*[A-Za-z]+)?\s*(?:\(|\{)')
+        .allMatches(query.replaceAll(r'\n', ' '))
+        .map((m) => m.group(1)!)
+        .where((w) => w != 'query' && w != 'mutation')
+        .take(4)
+        .join(',');
+    debugPrint('anilist-req ${DateTime.now().toIso8601String().substring(11, 19)} $fields');
+  }
+  static final http.Client _publicClient = http.Client();
 
   final GraphqlSender _sender;
   final GraphqlSender _mutationSender;
@@ -256,16 +277,24 @@ class AnilistGraphql {
       _post(body, auth: auth, idempotent: false);
 
   static Future<http.Response?> _post(String body,
-      {required bool auth, required bool idempotent}) {
+      {required bool auth, required bool idempotent}) async {
+    if (!kReleaseMode && !_underTest) _traceRequest(body);
     const headers = {'Content-Type': 'application/json', 'Accept': 'application/json'};
     if (!auth) {
-      return http
-          .post(Uri.parse(endpoint), headers: headers, body: body)
+      Future<http.Response> sendOnce() => _publicClient
+          .post(_endpointUri, headers: headers, body: body)
           .timeout(const Duration(seconds: 20));
+      try {
+        return await sendOnce();
+      } on http.ClientException {
+        if (!idempotent) rethrow;
+        // Retry once to recover from server-closed idle keep-alive sockets.
+        return sendOnce();
+      }
     }
     return UserAnilistV2.instance.sendAuthenticated(
       (client, token) => client.post(
-        Uri.parse(endpoint),
+        _endpointUri,
         headers: {...headers, 'Authorization': 'Bearer $token'},
         body: body,
       ),
@@ -337,6 +366,7 @@ class AnilistGraphql {
       {for (final e in variables.entries) e.key: e.value.value},
       auth: auth,
       write: false,
+      cost: parts.length,
     );
     final data = decoded['data'];
     if (data is! Map<String, dynamic>) throw _errorOf(status, decoded);
@@ -375,12 +405,13 @@ class AnilistGraphql {
     Map<String, dynamic> variables, {
     required bool auth,
     required bool write,
+    int cost = 1,
   }) async {
     final body = jsonEncode({'query': operation, 'variables': variables});
     final send = write ? _mutationSender : _sender;
     var retried = false;
     while (true) {
-      await _limiter?.acquire();
+      await _limiter?.acquire(cost);
       final response = await send(body, auth: auth);
       if (response == null) throw const AnilistSessionExpired();
       final pause = _limiter?.observe(response.statusCode, response.headers);
@@ -408,11 +439,26 @@ class AnilistGraphql {
   static Map<String, dynamic> _dataOf(int status, Map<String, dynamic> decoded) {
     final data = decoded['data'];
     if (status != 200 || data is! Map<String, dynamic>) throw _errorOf(status, decoded);
+    final errors = decoded['errors'];
+    if (errors is List && errors.isNotEmpty) {
+      if (data.isEmpty || data.values.any((v) => v == null)) {
+        throw _errorOf(status, decoded);
+      }
+    }
     return data;
   }
 
-  static AnilistError _errorOf(int status, Map<String, dynamic> decoded) =>
-      AnilistError(status, _messageOf(decoded));
+  static AnilistError _errorOf(int status, Map<String, dynamic> decoded) {
+    final errors = decoded['errors'];
+    final first = errors is List && errors.isNotEmpty && errors.first is Map
+        ? errors.first as Map
+        : null;
+    final errStatus = (first?['status'] as num?)?.toInt();
+    return AnilistError(
+      status == 200 ? (errStatus ?? 400) : status,
+      first?['message']?.toString(),
+    );
+  }
 
   static String? _messageOf(Map<String, dynamic> decoded) {
     final errors = decoded['errors'];
@@ -423,10 +469,11 @@ class AnilistGraphql {
 
   static Future<Map<String, dynamic>> _decode(http.Response response) async {
     try {
+      final body = response.body;
       // A whole list is a few hundred KB: decode it off the UI isolate.
-      final decoded = response.body.length > 32 * 1024
-          ? await compute(_decodeMap, response.body)
-          : _decodeMap(response.body);
+      final decoded = body.length > 32 * 1024
+          ? await compute(_decodeMap, body)
+          : _decodeMap(body);
       return decoded;
     } catch (_) {
       return const {};

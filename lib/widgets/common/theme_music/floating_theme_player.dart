@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/music/music_routes.dart';
 import 'package:mywatchlist/services/theme_music/theme_player.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
@@ -67,9 +68,31 @@ class _FloatingThemePlayerState extends State<FloatingThemePlayer> {
     return Offset(x, y);
   }
 
+  /// Whether dragging the bar to [at] pushes at least 25% of it outside the
+  /// top or bottom edge of the screen.
+  static bool _inDismissZone(Offset at, Size size, EdgeInsets padding) {
+    const threshold = FloatingThemePlayer.barHeight * 0.25;
+    return at.dy < -threshold ||
+        at.dy + FloatingThemePlayer.barHeight > size.height + threshold;
+  }
+
+  /// Whether releasing the bar at [at] should close/stop the player.
+  static bool _shouldDismiss(
+      Offset at, Size size, EdgeInsets padding, DragEndDetails details) {
+    return _inDismissZone(at, size, padding);
+  }
+
   void _dragEnd(Size size, EdgeInsets padding, DragEndDetails details) {
     final at = _drag;
     if (at == null) return;
+    if (_shouldDismiss(at, size, padding, details)) {
+      setState(() {
+        _drag = null;
+        _expanded = false;
+      });
+      ThemePlayer.instance.stop();
+      return;
+    }
     // Where the bar is heading: its centre plus a little of the fling.
     final centre = at +
         const Offset(FloatingThemePlayer.barWidth / 2, FloatingThemePlayer.barHeight / 2) +
@@ -105,6 +128,7 @@ class _FloatingThemePlayerState extends State<FloatingThemePlayer> {
         final padding = media.padding;
         final visible = track != null && !player.videoOpen.value;
         final origin = _drag ?? _origin(corner, size, padding);
+        final dismissing = _drag != null && _inDismissZone(origin, size, padding);
         final left = _drag == null
             ? _left(corner)
             : origin.dx + FloatingThemePlayer.barWidth / 2 < size.width / 2;
@@ -135,6 +159,11 @@ class _FloatingThemePlayerState extends State<FloatingThemePlayer> {
                     : _Panel(
                         track: track,
                         navigator: widget.navigator,
+                        onOpen: () {
+                          setState(() => _expanded = false);
+                          final context = widget.navigator()?.context;
+                          if (context != null) MusicRoutes.nowPlaying(context);
+                        },
                         onClose: () {
                           setState(() => _expanded = false);
                           player.stop();
@@ -156,12 +185,12 @@ class _FloatingThemePlayerState extends State<FloatingThemePlayer> {
               child: IgnorePointer(
                 ignoring: !visible,
                 child: AnimatedScale(
-                  scale: visible ? 1 : .85,
+                  scale: !visible ? .85 : (dismissing ? .9 : 1),
                   duration: _duration,
                   curve: _ease,
                   alignment: left ? Alignment.centerLeft : Alignment.centerRight,
                   child: AnimatedOpacity(
-                    opacity: visible ? 1 : 0,
+                    opacity: !visible ? 0 : (dismissing ? .45 : 1),
                     duration: const Duration(milliseconds: 180),
                     child: GestureDetector(
                       onPanStart: (_) => setState(() {
@@ -377,7 +406,11 @@ class _Panel extends StatelessWidget {
   final NavigatorState? Function() navigator;
   final VoidCallback onClose;
 
-  const _Panel({required this.track, required this.navigator, required this.onClose});
+  /// Opens the full player.
+  final VoidCallback onOpen;
+
+  const _Panel(
+      {required this.track, required this.navigator, required this.onOpen, required this.onClose});
 
   @override
   Widget build(BuildContext context) {
@@ -483,6 +516,16 @@ class _Panel extends StatelessWidget {
             const Spacer(),
             Semantics(
               button: true,
+              label: s.Mn_Open_Player,
+              child: InkResponse(
+                onTap: onOpen,
+                radius: 20,
+                child: Icon(Icons.open_in_full_rounded, size: 20, color: scheme.onSurface),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Semantics(
+              button: true,
               label: s.Ath_Stop,
               child: InkResponse(
                 onTap: onClose,
@@ -493,10 +536,13 @@ class _Panel extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        Text(track.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        GestureDetector(
+          onTap: onOpen,
+          child: Text(track.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        ),
         if (track.theme.artists.isNotEmpty)
           Text(track.theme.artistLine,
               maxLines: 1,

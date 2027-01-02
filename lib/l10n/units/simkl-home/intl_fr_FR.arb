@@ -1,0 +1,22 @@
+{
+  "@@locale": "fr_FR",
+  "Skh_Type_Best": "Les mieux notés",
+  "Skh_Kind_All": "Tout",
+  "Skh_Kind": "Catalogue",
+  "Skh_Airing_Tv": "Séries diffusées aujourd'hui",
+  "Skh_Airing_Anime": "Animés diffusés aujourd'hui",
+  "Skh_With_Kind": "{title} ({kind})",
+  "Skh_Planned_Tv": "Séries à voir",
+  "Skh_Planned_Anime": "Animés à voir",
+  "Skh_Planned_Movies": "Films à voir",
+  "Skh_Planned_Empty": "Rien de prévu pour l'instant",
+  "Skh_Trending_Tv": "Séries tendance",
+  "Skh_Trending_Anime": "Animés tendance",
+  "Skh_Trending_Movies": "Films tendance",
+  "Skh_Premieres_Tv": "Nouvelles séries",
+  "Skh_Premieres_Anime": "Nouveaux animés",
+  "Skh_Soon_Tv": "Séries à venir",
+  "Skh_Soon_Anime": "Animés à venir",
+  "Skh_Best_Tv": "Meilleures séries",
+  "Skh_Settings_Desc": "Les sections, leur ordre et la taille des cartes"
+}

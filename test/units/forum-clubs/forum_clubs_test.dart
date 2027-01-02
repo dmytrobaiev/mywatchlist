@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/MAL/models/club/club_data.dart';
 import 'package:mywatchlist/widgets/forum/bbcode_widget.dart';
@@ -107,7 +108,7 @@ void main() {
 
     testWidgets('an avatar without picture shows the initials in a clip, not a box', (tester) async {
       await pumpInApp(tester, const ForumAvatar(username: 'abc', tappable: false));
-      expect(find.text('AB'), findsOneWidget);
+      expect(find.byType(PersonPlaceholder), findsOneWidget);
       expect(find.byType(ClipOval), findsOneWidget);
     });
   });

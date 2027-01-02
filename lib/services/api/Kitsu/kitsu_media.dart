@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart' show Anime;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ReleaseState;
 
 /// A decoded JSON:API document: the primary [data] resources and an index of the `included` ones.
@@ -207,26 +206,4 @@ class KitsuMedia {
         ReleaseState.notYetReleased => isAnime ? 'not_yet_aired' : 'not_yet_published',
         _ => null,
       };
-
-  /// The card model the home rows draw, keyed by the MAL id; null when Kitsu maps none.
-  Anime? toAnime() {
-    final mal = malId;
-    if (mal == null) return null;
-    return Anime(
-      id: mal,
-      title: title,
-      imageUrl: largePosterUrl ?? posterUrl ?? '',
-      score: meanScore ?? 0,
-      members: userCount,
-      rank: ratingRank,
-      popularity: popularityRank,
-      synopsis: synopsis,
-      numEpisodes: isAnime ? total : null,
-      numVolumes: isAnime || totalVolumes == 0 ? null : totalVolumes,
-      startDate: startDate,
-      endDate: endDate,
-      mediaType: malMediaType,
-      status: malStatus,
-    );
-  }
 }

@@ -1,60 +1,23 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/apps/anilist/anilist_app_settings_page.dart';
-import 'package:mywatchlist/apps/common/tracker_app_avatar.dart';
-import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/utils/app_routes.dart';
-import 'package:mywatchlist/widgets/Anilist/calendar/anilist_calendar_page.dart';
-import 'package:mywatchlist/widgets/Anilist/anilist_chips.dart' show openAnilistSearch;
-import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_bell.dart';
+import 'package:mywatchlist/widgets/Anilist/anilist_app_bar.dart';
 
-/// The buttons of the AniList app bar: the AniList search (titles, characters, staff,
-/// studios, users), the AniList bell with its unread badge, the AniList settings and the
-/// account avatar (a long press opens the account switcher).
+/// The buttons of an AniList page bar, kept for the pages that build their own bar (the list,
+/// Explore, the forum): the buttons of the AniList header ([AnilistBarButtons]: search,
+/// bookmarks, calendar, bell, settings). The account switcher is the long press of the
+/// Profile tab of the bottom bar, as on MyAnimeList.
 class AnilistBarActions extends StatelessWidget {
   const AnilistBarActions({super.key, this.showSearch = true});
 
   final bool showSearch;
 
   @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (showSearch)
-          IconButton(
-            tooltip: s.Search,
-            icon: const Icon(Icons.search_rounded),
-            onPressed: () => openAnilistSearch(context),
-          ),
-        IconButton(
-          tooltip: s.Alc_Open_Calendar,
-          icon: const Icon(Icons.calendar_month_outlined),
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const AnilistCalendarPage()),
-          ),
-        ),
-        IconButton(
-          tooltip: s.Bookmarks,
-          icon: const Icon(Icons.bookmark_border),
-          onPressed: () => AppRoutes.openBookmarks(context),
-        ),
-        const AnilistNotificationBell(),
-        IconButton(
-          tooltip: s.Settings,
-          icon: const Icon(Icons.settings_outlined),
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const AnilistAppSettingsPage()),
-          ),
-        ),
-        const TrackerAppAvatar(),
-        const SizedBox(width: 8),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: AnilistBarButtons(showSearch: showSearch),
+      );
 }
 
-/// The app bar of an AniList app page: its title, then [AnilistBarActions].
+/// The app bar of an AniList page pushed over the app: its title, then [AnilistBarActions].
 class AnilistTopBar extends StatelessWidget implements PreferredSizeWidget {
   const AnilistTopBar({super.key, required this.title, this.bottom, this.showSearch = true});
 

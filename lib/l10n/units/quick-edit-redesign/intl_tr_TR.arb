@@ -1,0 +1,19 @@
+{
+  "@@locale": "tr_TR",
+  "Qer_Tap_Or_Drag": "Dokun veya sürükle",
+  "Qer_Started": "Başlama",
+  "Qer_Finished": "Bitiş",
+  "Qer_Rewatches": "Yeniden izlemeler",
+  "Qer_Rereads": "Yeniden okumalar",
+  "Qer_Add_Note": "Not ekle",
+  "Qer_Add_Note_Subtitle": "Ne düşündün, nerede kaldın",
+  "Qer_Note": "Not",
+  "Qer_Tap_To_Edit": "Düzenlemek için dokun",
+  "Qer_Add_Private_Note": "Özel not ekle",
+  "Qer_Add_Tag_Hint": "Etiket ekle",
+  "Qer_Tags_Count": "{count}/{max}",
+  "Qer_Rewatch_Times": "{count}×",
+  "Qer_Finish_Rewatch": "Yeniden izlemeyi bitir (+1)",
+  "Qer_Finish_Reread": "Yeniden okumayı bitir (+1)",
+  "Qer_Tap_Again_To_Remove": "Kaldırmak için yeniden dokun"
+}

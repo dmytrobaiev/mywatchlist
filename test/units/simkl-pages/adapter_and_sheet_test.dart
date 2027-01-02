@@ -4,12 +4,10 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
-import 'package:mywatchlist/widgets/Simkl/simkl_edit_sheet.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
-import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 
 import 'fakes.dart';
@@ -99,77 +97,5 @@ void main() {
       expect(fake.seen.last.url.path, '/sync/history');
     });
   });
-
-  group('SimklEditSheet', () {
-    Future<ListEditResult?> open(WidgetTester tester, FakeSimkl fake, ListEntryView entry) async {
-      ListEditResult? result;
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: const [S.delegate],
-        supportedLocales: S.delegate.supportedLocales,
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () async => result = await showSimklEditSheet(context, entry,
-                  service: SimklListService(client: fake.client, owner: () => 'me')),
-              child: const Text('open'),
-            ),
-          ),
-        ),
-      ));
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      return result;
-    }
-
-    const entry = ListEntryView(
-        id: 9, category: 'anime', title: 'My show', status: ListEntryStatus.current, progress: 3, total: 12);
-
-    testWidgets('Save stays off until something changes, then sends the progress', (tester) async {
-      final fake = FakeSimkl((_) => FakeSimkl.json({}));
-      await open(tester, fake, entry);
-      FilledButton save() => tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'));
-      expect(find.text('My show'), findsOneWidget);
-      expect(find.text('3 / 12'), findsOneWidget);
-      expect(save().onPressed, isNull);
-
-      await tester.tap(find.byIcon(Icons.add_rounded));
-      await tester.pump();
-      expect(find.text('4 / 12'), findsOneWidget);
-      expect(save().onPressed, isNotNull);
-
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-      await tester.pumpAndSettle();
-      expect(fake.seen.single.url.path, '/sync/history');
-      expect(find.text('My show'), findsNothing, reason: 'the sheet closed');
-    });
-
-    testWidgets('a failed save stays open with a message', (tester) async {
-      final fake = FakeSimkl((_) => FakeSimkl.json({}, 500));
-      await open(tester, fake, entry);
-      await tester.tap(find.byIcon(Icons.add_rounded));
-      await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining("Couldn't save"), findsOneWidget);
-      expect(find.text('My show'), findsOneWidget);
-    });
-
-    testWidgets('Remove takes the title off the list', (tester) async {
-      final fake = FakeSimkl((_) => FakeSimkl.json({}));
-      await open(tester, fake, entry);
-      await tester.tap(find.text('Remove from list'));
-      await tester.pumpAndSettle();
-      expect(fake.seen.single.url.path, '/sync/remove-from-list');
-    });
-
-    testWidgets('a title not on the list has no Remove and Save adds it', (tester) async {
-      final fake = FakeSimkl((_) => FakeSimkl.json({}));
-      await open(tester, fake, const ListEntryView(id: 5, category: 'anime', title: 'New one'));
-      expect(find.text('Remove from list'), findsNothing);
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-      await tester.pumpAndSettle();
-      expect(fake.seen.single.url.path, '/sync/add-to-list');
-      expect((fake.seen.single.body as Map)['anime'][0]['to'], 'plantowatch');
-    });
-  });
+  // The edit sheet itself is tested in test/units/simkl-edit-sheet.
 }

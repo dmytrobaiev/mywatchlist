@@ -1,0 +1,61 @@
+{
+  "@@locale": "en",
+  "Skd_Tab_Seasons": "Seasons",
+  "Skd_Tab_Lists": "Lists",
+  "Skd_Videos": "Videos",
+  "Skd_Where_To_Watch": "Where to watch",
+  "Skd_Stream": "Stream",
+  "Skd_Free": "Free",
+  "Skd_Ads": "With ads",
+  "Skd_Rent": "Rent",
+  "Skd_Buy": "Buy",
+  "Skd_JustWatch": "Offers by JustWatch",
+  "Skd_All_Offers": "All offers",
+  "Skd_Keywords": "Keywords",
+  "Skd_List_Items": "{count, plural, =1{1 title} other{{formatted} titles}}",
+  "@Skd_List_Items": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "formatted": {
+        "type": "String"
+      }
+    }
+  },
+  "Skd_Progress": "Progress",
+  "Skd_Runtime": "Runtime",
+  "Skd_Original_Title": "Original title",
+  "Skd_Original_Language": "Original language",
+  "Skd_Companies": "Production companies",
+  "Skd_Languages": "Spoken languages",
+  "Skd_Countries": "Countries",
+  "Skd_Release_Dates": "Release dates",
+  "Skd_Age_Ratings": "Age ratings",
+  "Skd_Open_On_Tmdb": "Open on TMDB",
+  "Skd_Open_On_Imdb": "Open on IMDb",
+  "Skd_Season_Number": "Season {number}",
+  "@Skd_Season_Number": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "Skd_Specials": "Specials",
+  "Skd_Votes_None": "No votes yet",
+  "Skd_Out_Of_Ten": "out of 10",
+  "Skd_Next_Airs": "Next episode {code} {when}",
+  "@Skd_Next_Airs": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "Skd_Data_Tmdb": "Cast, pictures and offers from TMDB",
+  "Skd_Lang_Original": "OR"
+}

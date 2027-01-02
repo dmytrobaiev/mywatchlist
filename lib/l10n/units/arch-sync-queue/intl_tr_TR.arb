@@ -1,0 +1,22 @@
+{
+  "@@locale": "tr_TR",
+  "Asq_Title": "Eşitleme kuyruğu",
+  "Asq_Empty": "Bekleyen değişiklik yok",
+  "Asq_All_Synced": "Tüm liste değişiklikleri eşitlendi.",
+  "Asq_Summary": "{pending} bekliyor · {paused} duraklatıldı · {failed} başarısız",
+  "Asq_Pill_Pending": "{count} eşitleniyor",
+  "Asq_Pill_Issues": "{count} eşitleme sorunu",
+  "Asq_Retry_All": "Tümünü yeniden dene",
+  "Asq_Retry": "Yeniden dene",
+  "Asq_Discard": "Vazgeç",
+  "Asq_Sign_In": "Giriş yap",
+  "Asq_Action_Delete": "Listeden kaldır",
+  "Asq_State_Pending": "Kuyrukta",
+  "Asq_State_Auth_Paused": "Giriş gerekli",
+  "Asq_State_Rate_Paused": "İstek sınırına ulaşıldı",
+  "Asq_State_Failed": "Başarısız",
+  "Asq_Mirror_Title": "Değişiklikleri otomatik yansıt",
+  "Asq_Mirror_Desc": "{source} üzerinde yapılan değişiklikleri seçili bağlı izleyicilere otomatik yansıt.",
+  "Asq_Mirror_Target": "{target} hesabına yansıt",
+  "Asq_Open_Queue": "Eşitleme kuyruğunu aç"
+}

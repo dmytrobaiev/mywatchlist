@@ -1,0 +1,63 @@
+{
+  "@@locale": "en",
+  "Asq_Title": "Sync queue",
+  "Asq_Empty": "No pending edits",
+  "Asq_All_Synced": "All list edits are synced.",
+  "Asq_Summary": "{pending} pending · {paused} paused · {failed} failed",
+  "@Asq_Summary": {
+    "placeholders": {
+      "pending": {
+        "type": "int"
+      },
+      "paused": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "Asq_Pill_Pending": "{count} syncing",
+  "@Asq_Pill_Pending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Asq_Pill_Issues": "{count} sync issues",
+  "@Asq_Pill_Issues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Asq_Retry_All": "Retry all",
+  "Asq_Retry": "Retry",
+  "Asq_Discard": "Discard",
+  "Asq_Sign_In": "Sign in",
+  "Asq_Action_Delete": "Remove from list",
+  "Asq_State_Pending": "Queued",
+  "Asq_State_Auth_Paused": "Sign in required",
+  "Asq_State_Rate_Paused": "Rate limited",
+  "Asq_State_Failed": "Failed",
+  "Asq_Mirror_Title": "Auto-mirror edits",
+  "Asq_Mirror_Desc": "Automatically mirror edits made on {source} to selected connected trackers.",
+  "@Asq_Mirror_Desc": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "Asq_Mirror_Target": "Mirror to {target}",
+  "@Asq_Mirror_Target": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "Asq_Open_Queue": "Open sync queue"
+}

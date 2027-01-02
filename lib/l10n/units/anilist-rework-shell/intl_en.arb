@@ -1,0 +1,12 @@
+{
+  "@@locale": "en",
+  "Alsh_Prefs_Title": "AniList preferences",
+  "Alsh_Prefs_Desc": "Start page, adding to your list and trailers",
+  "Alsh_Sec_On_Anilist": "On AniList",
+  "Alsh_Account_Settings": "Account settings",
+  "Alsh_Account_Settings_Desc": "Title language, adult content, activity and profile, saved on AniList",
+  "Alsh_List_Settings": "List settings",
+  "Alsh_List_Settings_Desc": "Score format, row order, sections and custom lists, saved on AniList",
+  "Alsh_Notif_Settings": "AniList notifications",
+  "Alsh_Notif_Settings_Desc": "Airing episodes and the kinds of notifications AniList sends you"
+}

@@ -1,0 +1,14 @@
+{
+  "@@locale": "ko_KR",
+  "Bulk_Select_All": "모두 선택",
+  "Bulk_Deselect_All": "모두 선택 해제",
+  "Bulk_Edit": "편집",
+  "Bulk_Titles_Count": "{count, plural, =1{작품 1개} other{작품 {count}개}}",
+  "Bulk_And_More": "외 {count}개",
+  "Bulk_Unchanged": "변경 없음",
+  "Bulk_Date_No_Change": "변경 없음",
+  "Bulk_Date_Pick": "날짜 선택…",
+  "Bulk_Date_Clear": "날짜 지우기",
+  "Bulk_Date_Overwrite_Warning": "{count, plural, =1{작품 1개의 기존 날짜를 덮어씁니다.} other{작품 {count}개의 기존 날짜를 덮어씁니다.}}",
+  "Bulk_Date_Clear_Warning": "{count, plural, =1{작품 1개의 기존 날짜를 지웁니다.} other{작품 {count}개의 기존 날짜를 지웁니다.}}"
+}

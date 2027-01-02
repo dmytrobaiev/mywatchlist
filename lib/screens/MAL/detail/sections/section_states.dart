@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 
 /// Final state of a detail section that has nothing to show: an empty state
 /// ([onRetry] null) or an error with a Retry button. Every section ends in
@@ -80,12 +81,13 @@ class SectionMessage extends StatelessWidget {
 
 /// Round picture of a character, a person or a user: the image clipped to a
 /// circle, nothing painted behind it (no shadow, no elevation, no box). A
-/// missing or broken picture shows a person icon on a tinted circle (theme colours).
+/// missing or broken picture shows MAL's kaomoji ([PersonPlaceholder]).
 class RoundAvatar extends StatelessWidget {
   final String? url;
   final double size;
   final VoidCallback? onTap;
   final String? semanticLabel;
+  final bool plainPlaceholder;
 
   const RoundAvatar({
     super.key,
@@ -93,21 +95,17 @@ class RoundAvatar extends StatelessWidget {
     this.size = 56,
     this.onTap,
     this.semanticLabel,
+    this.plainPlaceholder = false,
   });
 
   /// MAL serves a grey "question mark" picture for people without a photo.
-  static bool isPlaceholderUrl(String? url) =>
-      url == null || url.trim().isEmpty || url.contains('questionmark');
+  static bool isPlaceholderUrl(String? url) => AppImage.isNoPicture(url);
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final fallback = DecoratedBox(
-      decoration: BoxDecoration(color: scheme.secondaryContainer, shape: BoxShape.circle),
-      child: Center(
-        child: Icon(Icons.person, size: size * 0.55, color: scheme.onSecondaryContainer),
-      ),
-    );
+    // MAL's kaomoji for a person without a picture.
+    final fallback = SizedBox.square(dimension: size, child: const PersonPlaceholder());
     final picture = isPlaceholderUrl(url)
         ? fallback
         : AppImage(

@@ -1,0 +1,12 @@
+{
+  "@@locale": "ja",
+  "Prefs_Display_Default_Desc": "別のものを選ぶまでのリストページのレイアウト",
+  "Prefs_Hide_Forums": "フォーラムを非表示",
+  "Prefs_Hide_Forums_Desc": "詳細ページ、検索、ホーム、ナビゲーションを含むアプリ全体でフォーラムを非表示にします。",
+  "Prefs_Hide_Clubs": "クラブを非表示",
+  "Prefs_Hide_Clubs_Desc": "詳細ページ、プロフィール、検索、ホームを含むアプリ全体でクラブを非表示にします。",
+  "Prefs_Quick_Add_Action": "「リストに追加」の動作",
+  "Prefs_Quick_Add_Action_Desc": "ボタンの動作を選択",
+  "Prefs_Quick_Add_Direct": "リストに追加",
+  "Prefs_Quick_Add_Sheet": "編集シートを開く"
+}

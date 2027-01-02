@@ -7,9 +7,9 @@ const _res = 'android/app/src/main/res';
 String _read(String path) => File('$_res/$path').readAsStringSync();
 
 void main() {
-  test('splash colour is dark navy', () {
+  test('splash colour is the deep blue of the comet logo', () {
     expect(_read('values/colors.xml'),
-        contains('<color name="splash_background">#00091F</color>'));
+        contains('<color name="splash_background">#000234</color>'));
   });
 
   for (final dir in ['values-v31', 'values-night-v31']) {
@@ -23,7 +23,7 @@ void main() {
       expect(
           xml,
           contains(
-              '<item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>'));
+              '<item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>'));
     });
   }
 
@@ -36,10 +36,10 @@ void main() {
     });
   }
 
-  test('launch_background is navy with a centred logo', () {
+  test('launch_background is navy with the whole round logo centred', () {
     final xml = _read('drawable/launch_background.xml');
     expect(xml, contains('@color/splash_background'));
-    expect(xml, contains('@mipmap/ic_launcher_foreground'));
+    expect(xml, contains('@drawable/splash_logo'));
     expect(xml, contains('android:gravity="center"'));
     expect(xml, isNot(contains('android:color/white')));
   });
@@ -47,6 +47,7 @@ void main() {
   test('referenced mipmap exists and no drawable-v21 override remains', () {
     expect(File('$_res/mipmap-xxxhdpi/ic_launcher_foreground.png').existsSync(),
         isTrue);
+    expect(File('$_res/drawable-nodpi/splash_logo.png').existsSync(), isTrue);
     expect(File('$_res/drawable-v21/launch_background.xml').existsSync(),
         isFalse);
   });

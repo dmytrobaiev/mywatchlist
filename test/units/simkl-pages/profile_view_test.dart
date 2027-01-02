@@ -18,6 +18,7 @@ void main() {
   });
 
   Future<void> pump(WidgetTester tester, Future<SimklProfileData> Function({bool force}) loader) async {
+    SimklProfileView.resetLastTab();
     SharedPreferences.setMockInitialValues({});
     final bloc = PreferencesBloc(store: PreferencesStore(await SharedPreferences.getInstance()));
     addTearDown(bloc.close);
@@ -52,11 +53,15 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Hailey'), findsOneWidget);
+    // In the header (and in the collapsed toolbar title).
+    expect(find.text('Hailey'), findsWidgets);
     expect(find.text('Hello there'), findsOneWidget);
     expect(find.text('15'), findsOneWidget, reason: 'episodes watched');
     expect(find.text('9.00'), findsOneWidget, reason: 'mean score');
-    expect(find.text('Latest activity'), findsOneWidget);
+    // The latest activity is the History tab.
+    expect(find.text('Second show'), findsNothing);
+    await tester.tap(find.byIcon(Icons.history_rounded));
+    await tester.pumpAndSettle();
     expect(find.text('Second show'), findsOneWidget);
   });
 
@@ -65,7 +70,7 @@ void main() {
         ({bool force = false}) async => SimklProfileData(null, SimklListStats.from(const [])));
     await tester.pumpAndSettle();
     expect(find.textContaining('list is empty'), findsOneWidget);
-    expect(find.text('Latest activity'), findsNothing);
+    expect(find.text('Score distribution'), findsNothing);
   });
 
   testWidgets('a failed load offers Retry, and retrying loads again', (tester) async {

@@ -1,0 +1,21 @@
+{
+  "@@locale": "tr_TR",
+  "UserList_In_Days_Hours": "{days} g {hours} sa sonra",
+  "UserList_In_Hours_Minutes": "{hours} sa {minutes} dk sonra",
+  "UserList_In_Minutes": "{minutes} dk sonra",
+  "UserList_Sort_Updated": "Güncellenme",
+  "UserList_Sort_My_Score": "Puanın",
+  "UserList_Sort_Episodes_Seen": "İlerleme",
+  "UserList_Sort_Chapters_Read": "İlerleme",
+  "UserList_Sort_Unseen": "İzlenmemiş",
+  "UserList_Sort_Next_Airing": "Sonraki yayın",
+  "UserList_Sort_Mean": "Ortalama puan",
+  "UserList_Sort_Scorers": "Puanlayan sayısı",
+  "UserList_Sort_Total_Episodes": "Bölümler",
+  "UserList_Sort_Total_Chapters": "Bölümler",
+  "UserList_Sort_Aired_From": "Çıkış tarihi",
+  "UserList_Sort_Aired_To": "Bitiş tarihi",
+  "UserList_Sort_Published_From": "Yayın tarihi",
+  "UserList_Sort_Published_To": "Bitiş tarihi",
+  "UserList_Sort_My_Start": "Başlama tarihi"
+}

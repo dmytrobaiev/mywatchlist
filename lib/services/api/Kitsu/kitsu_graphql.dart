@@ -2,8 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_cast_jsonapi.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
-import 'package:mywatchlist/user/user_kitsu_v2.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_transport.dart' show kitsuGraphqlFields;
 
 /// Kitsu answered a GraphQL request with errors and nothing usable in `data`.
 class KitsuGraphqlError implements Exception {
@@ -22,7 +23,43 @@ class KitsuGraphqlError implements Exception {
 class KitsuGraphqlResponse {
   final Map<String, dynamic> data;
   final List<String> errors;
-  const KitsuGraphqlResponse(this.data, this.errors);
+
+  /// The error objects as Kitsu sent them (`message`, `path`…).
+  final List<Map<String, dynamic>> rawErrors;
+  const KitsuGraphqlResponse(this.data, this.errors, [this.rawErrors = const []]);
+}
+
+/// A variable of a [KitsuGraphql.batch] request: its GraphQL type (`ID!`, `MediaTypeEnum!`…)
+/// and value.
+@immutable
+class KitsuGqlVar {
+  final String type;
+  final Object? value;
+  const KitsuGqlVar(this.type, this.value);
+}
+
+/// The answer of [KitsuGraphql.batch]: each alias with its data, or the errors Kitsu gave for it.
+/// One alias failing (a title that does not exist) does not fail the others.
+@immutable
+class KitsuGraphqlBatch {
+  /// The `data` object, keyed by alias (a failed alias maps to null).
+  final Map<String, dynamic> data;
+
+  /// The errors of each failed alias. Errors Kitsu did not tie to an alias are under every alias
+  /// whose data is missing.
+  final Map<String, KitsuGraphqlError> errors;
+
+  const KitsuGraphqlBatch(this.data, this.errors);
+
+  /// The object under [alias], null when it failed or is null (not found).
+  Map<String, dynamic>? operator [](String alias) {
+    final value = data[alias];
+    return value is Map<String, dynamic> ? value : null;
+  }
+
+  /// The object under [alias]; throws its [KitsuGraphqlError] when there is none.
+  Map<String, dynamic> require(String alias) =>
+      this[alias] ?? (throw errors[alias] ?? const KitsuGraphqlError(['No data']));
 }
 
 /// Anime or manga.
@@ -113,6 +150,13 @@ class KitsuPageArgs {
   const KitsuPageArgs({int first = defaultSize, this.after})
       : first = first < 1 ? 1 : (first > maxSize ? maxSize : first);
 
+  /// The [first] items after the [offset] first ones. Kitsu's cursor is the item's position in
+  /// base64 without padding (`MTI` is after 12), so a page can start anywhere.
+  factory KitsuPageArgs.afterOffset(int offset, {int first = defaultSize}) => KitsuPageArgs(
+        first: first,
+        after: offset <= 0 ? null : base64.encode(utf8.encode('$offset')).replaceAll('=', ''),
+      );
+
   Map<String, Object?> toVariables() => {'first': first, 'after': after};
 }
 
@@ -174,10 +218,19 @@ class KitsuImage {
 
 class KitsuTitles {
   final String? canonical;
+
+  /// The romanized title (`en_jp`).
   final String? romanized;
+
+  /// The translated title (`en`).
   final String? translated;
+
+  /// The title in its own script (`ja_jp`).
   final String? original;
-  const KitsuTitles({this.canonical, this.romanized, this.translated, this.original});
+
+  /// Other titles and abbreviations Kitsu lists.
+  final List<String> alternatives;
+  const KitsuTitles({this.canonical, this.romanized, this.translated, this.original, this.alternatives = const []});
 
   /// The best title to show: canonical, then romanized, translated, original.
   String get display => canonical ?? romanized ?? translated ?? original ?? '';
@@ -189,6 +242,7 @@ class KitsuTitles {
       romanized: _str(m?['romanized']),
       translated: _str(m?['translated']),
       original: _str(m?['original']),
+      alternatives: _strings(m?['alternatives']),
     );
   }
 }
@@ -225,12 +279,26 @@ class KitsuMediaRef {
   final String? slug;
   final KitsuTitles titles;
   final KitsuImage? poster;
+
+  /// Filled when the query asked them (the title page's related titles).
+  final String? subtype;
+  final double? averageRating;
+  final int? userCount;
+  final DateTime? startDate;
+
+  /// Episodes (anime) or chapters (manga), 0 when unknown.
+  final int total;
   const KitsuMediaRef({
     required this.kind,
     required this.id,
     this.slug,
     this.titles = const KitsuTitles(),
     this.poster,
+    this.subtype,
+    this.averageRating,
+    this.userCount,
+    this.startDate,
+    this.total = 0,
   });
 
   static KitsuMediaRef? parse(Object? json) {
@@ -244,6 +312,11 @@ class KitsuMediaRef {
       slug: _str(m['slug']),
       titles: KitsuTitles.parse(m['titles']),
       poster: KitsuImage.parse(m['posterImage']),
+      subtype: _str(m['subtype']),
+      averageRating: _dbl(m['averageRating']),
+      userCount: _int(m['userCount']),
+      startDate: _date(m['startDate']),
+      total: _int(m['episodeCount']) ?? _int(m['chapterCount']) ?? 0,
     );
   }
 }
@@ -262,19 +335,6 @@ class KitsuCategory {
     final slug = _str(m['slug']);
     if (slug == null) return null;
     return KitsuCategory(id: _str(m['id']) ?? slug, slug: slug, title: _localized(m['title']) ?? slug);
-  }
-}
-
-class KitsuMapping {
-  /// `MYANIMELIST_ANIME`, `ANILIST_ANIME`, `ANIDB`, `THETVDB`, `TRAKT`...
-  final String site;
-  final String externalId;
-  const KitsuMapping(this.site, this.externalId);
-
-  static KitsuMapping? parse(Map<String, dynamic> m) {
-    final site = _str(m['externalSite']);
-    final id = _str(m['externalId']);
-    return site == null || id == null ? null : KitsuMapping(site, id);
   }
 }
 
@@ -481,8 +541,29 @@ class KitsuComment {
 class KitsuVoiceActor {
   final String id;
   final String name;
+  final String? slug;
   final KitsuImage? image;
-  const KitsuVoiceActor({required this.id, required this.name, this.image});
+
+  /// `ja_jp`, `en`, `es`… when the query asked it.
+  final String? locale;
+  const KitsuVoiceActor({required this.id, required this.name, this.slug, this.image, this.locale});
+
+  /// A Japanese voice (`ja_jp`; no locale counts as Japanese).
+  bool get isJapanese => locale == null || locale!.toLowerCase().startsWith('ja');
+
+  static KitsuVoiceActor? parse(Map<String, dynamic> v) {
+    final p = _map(v['person']);
+    final id = _str(p?['id']);
+    final name = _str(p?['name']);
+    if (p == null || id == null || name == null) return null;
+    return KitsuVoiceActor(
+      id: id,
+      name: name,
+      slug: _str(p['slug']),
+      image: KitsuImage.parse(p['image']),
+      locale: _str(v['locale']),
+    );
+  }
 }
 
 class KitsuCharacterRole {
@@ -494,8 +575,11 @@ class KitsuCharacterRole {
   /// `MAIN`, `RECURRING`, `BACKGROUND`, `CAMEO`.
   final String role;
 
-  /// The voice actor for the language asked (Japanese by default), when Kitsu has one.
+  /// The Japanese voice actor, when Kitsu has one (the title page's rows).
   final KitsuVoiceActor? voice;
+
+  /// Every voice actor with their language, Japanese first (the full cast).
+  final List<KitsuVoiceActor> voices;
   const KitsuCharacterRole({
     required this.characterId,
     required this.name,
@@ -503,6 +587,7 @@ class KitsuCharacterRole {
     this.characterSlug,
     this.image,
     this.voice,
+    this.voices = const [],
   });
 
   static KitsuCharacterRole? parse(Map<String, dynamic> m) {
@@ -510,21 +595,17 @@ class KitsuCharacterRole {
     final id = _str(c?['id']);
     final name = _str(_map(c?['names'])?['canonical']);
     if (c == null || id == null || name == null) return null;
-    final voices = _mapNodes(m['voices'], (v) {
-      final p = _map(v['person']);
-      final pid = _str(p?['id']);
-      final pname = _str(p?['name']);
-      return p == null || pid == null || pname == null
-          ? null
-          : KitsuVoiceActor(id: pid, name: pname, image: KitsuImage.parse(p['image']));
-    });
+    final all = _mapNodes(m['voices'], KitsuVoiceActor.parse);
+    // The Japanese voices first, the others in Kitsu's order.
+    final voices = [...all.where((v) => v.isJapanese), ...all.where((v) => !v.isJapanese)];
     return KitsuCharacterRole(
       characterId: id,
       characterSlug: _str(c['slug']),
       name: name,
       image: KitsuImage.parse(c['image']),
       role: _str(m['role']) ?? 'BACKGROUND',
-      voice: voices.isEmpty ? null : voices.first,
+      voice: voices.isEmpty || !voices.first.isJapanese ? null : voices.first,
+      voices: voices,
     );
   }
 }
@@ -594,7 +675,7 @@ class KitsuQuote {
   }
 }
 
-/// Everything the native Kitsu title page needs, from one request.
+/// Everything the native Kitsu title page needs, from one request ([KitsuGraphql.mediaDetail]).
 class KitsuMediaDetail {
   final KitsuMediaKind kind;
   final String id;
@@ -606,6 +687,9 @@ class KitsuMediaDetail {
 
   /// `CURRENT`, `FINISHED`, `TBA`, `UNRELEASED`, `UPCOMING`.
   final String? status;
+
+  /// Kitsu's note on an unknown date ("2026", "Fall 2026").
+  final String? tba;
   final DateTime? startDate;
   final DateTime? endDate;
 
@@ -641,14 +725,18 @@ class KitsuMediaDetail {
   final KitsuConnection<KitsuUnit> units;
   final List<KitsuUnit> volumes;
   final List<KitsuCategory> categories;
-  final List<KitsuMapping> mappings;
   final List<KitsuRelation> relations;
   final KitsuConnection<KitsuReaction> reactions;
   final KitsuConnection<KitsuPost> posts;
   final KitsuConnection<KitsuCharacterRole> characters;
   final KitsuConnection<KitsuStaffMember> staff;
   final List<KitsuProduction> productions;
-  final List<KitsuQuote> quotes;
+  final KitsuConnection<KitsuQuote> quotes;
+
+  /// The signed-in user's `myLibraryEntry` as Kitsu sent it, when the request asked for it
+  /// ([mineAsked]); null = not in the library.
+  final Map<String, dynamic>? myLibraryEntry;
+  final bool mineAsked;
 
   const KitsuMediaDetail({
     required this.kind,
@@ -659,6 +747,7 @@ class KitsuMediaDetail {
     this.poster,
     this.banner,
     this.status,
+    this.tba,
     this.startDate,
     this.endDate,
     this.ageRating,
@@ -684,31 +773,25 @@ class KitsuMediaDetail {
     this.units = const KitsuConnection(),
     this.volumes = const [],
     this.categories = const [],
-    this.mappings = const [],
     this.relations = const [],
     this.reactions = const KitsuConnection(),
     this.posts = const KitsuConnection(),
     this.characters = const KitsuConnection(),
     this.staff = const KitsuConnection(),
     this.productions = const [],
-    this.quotes = const [],
+    this.quotes = const KitsuConnection(),
+    this.myLibraryEntry,
+    this.mineAsked = false,
   });
 
-  /// The id this title has on [site] (`MYANIMELIST_ANIME`, `ANILIST_ANIME`...), if mapped.
-  String? externalId(String site) {
-    for (final m in mappings) {
-      if (m.site == site) return m.externalId;
-    }
-    return null;
-  }
+  bool get isAnime => kind == KitsuMediaKind.anime;
 
-  /// The MAL id, when Kitsu maps the title to MAL.
-  int? get malId => int.tryParse(
-      externalId(kind == KitsuMediaKind.anime ? 'MYANIMELIST_ANIME' : 'MYANIMELIST_MANGA') ?? '');
+  /// Episodes (anime) or chapters (manga), 0 when unknown.
+  int get total => (isAnime ? episodeCount : chapterCount) ?? 0;
 
-  /// The AniList id, when Kitsu maps the title to AniList.
-  int? get anilistId => int.tryParse(
-      externalId(kind == KitsuMediaKind.anime ? 'ANILIST_ANIME' : 'ANILIST_MANGA') ?? '');
+  /// The companies of [role] (`STUDIO`, `PRODUCER`, `LICENSOR`, `SERIALIZATION`).
+  List<KitsuProduction> productionsOf(String role) =>
+      [for (final p in productions) if (p.role.toUpperCase() == role) p];
 
   static KitsuMediaDetail? parse(Object? json) {
     final m = _map(json);
@@ -726,6 +809,7 @@ class KitsuMediaDetail {
       poster: KitsuImage.parse(m['posterImage']),
       banner: KitsuImage.parse(m['bannerImage']),
       status: _str(m['status']),
+      tba: _str(m['tba']),
       startDate: _date(m['startDate']),
       endDate: _date(m['endDate']),
       ageRating: _str(m['ageRating']),
@@ -751,14 +835,15 @@ class KitsuMediaDetail {
       units: KitsuConnection.parse(isAnime ? m['episodes'] : m['chapters'], KitsuUnit.parse),
       volumes: _mapNodes(m['volumes'], KitsuUnit.parse),
       categories: _mapNodes(m['categories'], KitsuCategory.parse),
-      mappings: _mapNodes(m['mappings'], KitsuMapping.parse),
       relations: _mapNodes(m['relationships'], KitsuRelation.parse),
       reactions: KitsuConnection.parse(m['reactions'], KitsuReaction.parse),
       posts: KitsuConnection.parse(m['posts'], KitsuPost.parse),
       characters: KitsuConnection.parse(m['characters'], KitsuCharacterRole.parse),
       staff: KitsuConnection.parse(m['staff'], KitsuStaffMember.parse),
       productions: _mapNodes(m['productions'], KitsuProduction.parse),
-      quotes: _mapNodes(m['quotes'], KitsuQuote.parse),
+      quotes: KitsuConnection.parse(m['quotes'], KitsuQuote.parse),
+      myLibraryEntry: _map(m['myLibraryEntry']),
+      mineAsked: m.containsKey('myLibraryEntry'),
     );
   }
 }
@@ -1300,23 +1385,22 @@ class KitsuGroupPage {
 /// (JSON:API). Reads are the default; the library and favourite mutations of the signed-in user
 /// (`KitsuMyLibrary`) go through `execute(auth: true)`, only on the viewer's tap.
 class KitsuGraphql {
-  KitsuGraphql({KitsuAuthSender? auth, http.Client? client, KitsuHttp? rest})
-      : _authOverride = auth,
-        _public = client,
+  KitsuGraphql({KitsuAuthSender? auth, http.Client? client, KitsuHttp? rest, KitsuRateGate? gate})
+      : transport = KitsuTransport(auth: auth, client: client, gate: gate),
         _restOverride = rest;
 
   /// Replaced by tests.
   static KitsuGraphql instance = KitsuGraphql();
 
-  /// `kitsu.io` answers anonymous scripts; `kitsu.app/api/graphql` answers 403 to them (checked
-  /// 2026-10-28), so the app keeps the host of `Constants.kitsuApiUrl`.
-  static const String endpoint = 'https://kitsu.io/api/graphql';
+  /// The same host as `Constants.kitsuApiUrl`. It answers the app (its `Dart/…` user agent);
+  /// only some script user agents meet a Cloudflare challenge.
+  static const String endpoint = 'https://kitsu.app/api/graphql';
+  static final Uri _endpointUri = Uri.parse(endpoint);
 
-  final KitsuAuthSender? _authOverride;
-  final http.Client? _public;
+  /// How the requests leave the app (retry of reads, 429 pause, request log).
+  final KitsuTransport transport;
   final KitsuHttp? _restOverride;
 
-  KitsuAuthSender get _auth => _authOverride ?? UserKitsuV2.instance.sendAuthenticated;
   KitsuHttp get _rest => _restOverride ?? KitsuHttp.instance;
 
   static const Map<String, String> _headers = {
@@ -1326,34 +1410,94 @@ class KitsuGraphql {
 
   // -- transport ------------------------------------------------------------
 
+  static bool _isMutation(String document) => document.trimLeft().startsWith('mutation');
+
+  Future<http.Response> _post(String document, Map<String, Object?>? variables, {required bool auth}) {
+    final write = _isMutation(document);
+    final body = jsonEncode({'query': document, if (variables != null) 'variables': variables});
+    return transport.send('POST', _endpointUri,
+        headers: _headers,
+        body: body,
+        auth: auth,
+        write: write,
+        label: '${write ? 'mutation' : 'query'} ${kitsuGraphqlFields(document)}');
+  }
+
   /// Runs one GraphQL [document] and returns its `data` plus the partial errors.
   ///
-  /// Throws [KitsuHttpError] on a non-2xx status, [KitsuSessionExpired] when a signed-in call has
-  /// no valid token (or Kitsu answers 401), and [KitsuGraphqlError] when the answer carries errors
-  /// and no data at all. Partial errors (a `null` node) are returned in
-  /// [KitsuGraphqlResponse.errors] with the rest of the data.
+  /// A query is a read (one network failure is retried, a short 429 is waited through), a
+  /// `mutation` a write (sent once). Throws [KitsuHttpError] on a non-2xx status
+  /// ([KitsuRateLimited] on a 429), [KitsuSessionExpired] when a signed-in call has no valid
+  /// token (or Kitsu answers 401), and [KitsuGraphqlError] when the answer carries errors and no
+  /// data at all. Partial errors (a `null` node) are returned in [KitsuGraphqlResponse.errors]
+  /// with the rest of the data.
   Future<KitsuGraphqlResponse> execute(
     String document, {
     Map<String, Object?>? variables,
     bool auth = false,
   }) async {
-    final body = jsonEncode({'query': document, if (variables != null) 'variables': variables});
-    final url = Uri.parse(endpoint);
-    final http.Response response;
-    if (auth) {
-      final sent = await _auth((client, token) => client.post(url,
-          headers: {..._headers, 'Authorization': 'Bearer $token'}, body: body));
-      if (sent == null || sent.statusCode == 401) throw const KitsuSessionExpired();
-      response = sent;
-    } else {
-      final client = _public;
-      response = await (client == null
-              ? http.post(url, headers: _headers, body: body)
-              : client.post(url, headers: _headers, body: body))
-          .timeout(const Duration(seconds: 30));
-    }
+    final response = await _post(document, variables, auth: auth);
     return decode(response, auth: auth);
   }
+
+  /// Runs several reads in one request: each entry of [parts] is an alias and the root field it
+  /// selects, e.g.
+  ///
+  /// ```dart
+  /// final page = await gql.batch({
+  ///   'anime': r'findAnimeById(id: $id) { id titles { canonical } }',
+  ///   'trending': 'globalTrending(mediaType: ANIME, first: 10) { nodes { id } }',
+  /// }, variables: {'id': const KitsuGqlVar('ID!', '1')});
+  /// page['anime']?['titles'];
+  /// ```
+  ///
+  /// [variables] are shared by every part. Aliases and variable names must be GraphQL names; an
+  /// empty [parts] answers without a request. Throws like [execute] when the whole request
+  /// fails (no data at all); a failed alias only shows in [KitsuGraphqlBatch.errors].
+  Future<KitsuGraphqlBatch> batch(
+    Map<String, String> parts, {
+    Map<String, KitsuGqlVar> variables = const {},
+    bool auth = false,
+  }) async {
+    if (parts.isEmpty) return const KitsuGraphqlBatch({}, {});
+    for (final name in [...parts.keys, ...variables.keys]) {
+      if (!_name.hasMatch(name)) throw ArgumentError.value(name, 'name', 'Not a GraphQL name');
+    }
+    final buffer = StringBuffer('query');
+    if (variables.isNotEmpty) {
+      buffer.write(' (');
+      buffer.write(variables.entries.map((e) => '\$${e.key}: ${e.value.type}').join(', '));
+      buffer.write(')');
+    }
+    buffer.writeln(' {');
+    parts.forEach((alias, part) => buffer.writeln('  $alias: ${part.trim()}'));
+    buffer.write('}');
+    final response = await _post(
+      buffer.toString(),
+      variables.isEmpty ? null : {for (final e in variables.entries) e.key: e.value.value},
+      auth: auth,
+    );
+    final decoded = await decode(response, auth: auth);
+    final errors = <String, KitsuGraphqlError>{};
+    final untied = <String>[];
+    for (final e in decoded.rawErrors) {
+      final path = e['path'];
+      final message = _str(e['message']) ?? 'unknown error';
+      if (path is List && path.isNotEmpty && parts.containsKey(path.first)) {
+        (errors[path.first as String] ??= KitsuGraphqlError([])).messages.add(message);
+      } else {
+        untied.add(message);
+      }
+    }
+    if (untied.isNotEmpty) {
+      for (final alias in parts.keys) {
+        if (decoded.data[alias] == null) errors.putIfAbsent(alias, () => KitsuGraphqlError(untied));
+      }
+    }
+    return KitsuGraphqlBatch(decoded.data, errors);
+  }
+
+  static final RegExp _name = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
 
   /// Decodes an HTTP answer to a [KitsuGraphqlResponse] (see [execute] for what it throws).
   @visibleForTesting
@@ -1371,11 +1515,13 @@ class KitsuGraphql {
     }
     final data = _map(json['data']);
     final errors = <String>[];
+    final raw = <Map<String, dynamic>>[];
     var unauthenticated = false;
     final rawErrors = json['errors'];
     if (rawErrors is List) {
       for (final e in rawErrors) {
         final m = _map(e);
+        if (m != null) raw.add(m);
         errors.add(_str(m?['message']) ?? 'unknown error');
         final code = _str(_map(m?['extensions'])?['code'])?.toLowerCase() ?? '';
         if (code.contains('unauthenticated') || code.contains('unauthorized')) {
@@ -1386,7 +1532,7 @@ class KitsuGraphql {
     if (errors.isNotEmpty && unauthenticated && auth) throw const KitsuSessionExpired();
     final hasData = data != null && data.values.any((v) => v != null);
     if (!hasData && errors.isNotEmpty) throw KitsuGraphqlError(errors);
-    return KitsuGraphqlResponse(data ?? const {}, errors);
+    return KitsuGraphqlResponse(data ?? const {}, errors, raw);
   }
 
   // -- documents ------------------------------------------------------------
@@ -1409,21 +1555,47 @@ id reaction progress createdAt
 author { $_author }
 likes(first: 1) { totalCount }''';
 
+  /// A character of a title, without its voices: Kitsu's GraphQL answers an empty `voices` list
+  /// for every character, so the voices come from JSON:API (`kitsu_cast_jsonapi.dart`).
   static const String _characterFields = '''
 role
-character { id slug names { canonical } image { $_image } }
-voices(first: 1, locale: "ja_jp") { nodes { person { id name image { $_image } } } }''';
+character { id slug names { canonical } image { $_image } }''';
+
+  /// Main characters first: Kitsu sorts the roles MAIN, then the others, when descending.
+  static const String _characterSort = 'sort: [{ on: ROLE, direction: DESCENDING }]';
 
   static const String _staffFields = 'role person { id slug name image { $_image } }';
 
   static const String _unitFields =
       'id number titles { canonical } description(locales: ["en"]) releasedAt length thumbnail { $_image }';
 
+  /// No `titles` for a chapter: one without a canonical title fails the whole list.
   static const String _chapterFields = 'id number releasedAt thumbnail { $_image }';
 
-  /// The query of [mediaDetail]: [bySlug] picks `findXBySlug` over `findXById`.
+  /// A related title's card: the cover, the score, the members, the type and the length.
+  static const String _relatedCard = '''
+$_mediaCard averageRating userCount startDate
+... on Anime { subtype episodeCount }
+... on Manga { subtype chapterCount }''';
+
+  /// The fields of the signed-in user's `myLibraryEntry`, as `KitsuMyEntry.parse` reads them
+  /// (the same as `KitsuMyLibrary.entryFields`). No `reaction`: Kitsu has no resolver for it.
+  static const String myEntryFields = '''
+id status progress rating reconsumeCount reconsuming private notes startedAt finishedAt
+nextUnit { id number titles { canonical } thumbnail { $_image } }''';
+
+  /// The query of [mediaDetail]: [bySlug] picks `findXBySlug` over `findXById`; [mine] adds the
+  /// signed-in user's `myLibraryEntry` (sent with the token).
+  ///
+  /// Everything the first screen of the title page shows, in one request: the header, the
+  /// synopsis and categories, the trailer and streaming links, the related titles, the first
+  /// episodes (or chapters and volumes), the first staff, the top reactions, the latest posts,
+  /// the quotes and the companies. Of the characters only the first and their count (whether
+  /// the section shows, its height): the characters with their voices are one JSON:API request
+  /// when the section comes near ([mediaCastJson]; GraphQL's voices are empty), like the rating
+  /// histogram (GraphQL has no `ratingFrequencies`).
   @visibleForTesting
-  static String mediaDetailDocument(KitsuMediaKind kind, {required bool bySlug}) {
+  static String mediaDetailDocument(KitsuMediaKind kind, {required bool bySlug, bool mine = false}) {
     final anime = kind == KitsuMediaKind.anime;
     final root = '${anime ? 'findAnime' : 'findManga'}${bySlug ? 'BySlug' : 'ById'}';
     final arg = bySlug ? r'slug: $key' : r'id: $key';
@@ -1431,7 +1603,7 @@ voices(first: 1, locale: "ja_jp") { nodes { person { id name image { $_image } }
     final specific = anime
         ? '''
 subtype season episodeCount episodeLength totalLength youtubeTrailerVideoId
-streamingLinks(first: 20) { nodes { url subs dubs regions streamer { siteName } } }
+streamingLinks(first: 30) { nodes { url subs dubs regions streamer { siteName } } }
 episodes(first: \$units) { $_total $_pageInfo nodes { $_unitFields } }'''
         : '''
 subtype chapterCount volumeCount
@@ -1441,29 +1613,28 @@ volumes(first: 30) { $_total nodes { id number published thumbnail { $_image } }
 query MediaDetail(\$key: $keyType, \$units: Int!) {
   $root($arg) {
     __typename id slug
-    titles { canonical romanized translated original }
+    titles { canonical romanized translated original alternatives }
     description(locales: ["en"])
     posterImage { $_image }
     bannerImage { $_image }
-    status startDate endDate ageRating ageRatingGuide sfw
+    status tba startDate endDate ageRating ageRatingGuide sfw
     averageRating averageRatingRank userCount userCountRank favoritesCount
     nextRelease originCountries originLanguages
-    categories(first: 20) { nodes { id slug title(locales: ["en"]) } }
-    mappings(first: 30) { nodes { externalSite externalId } }
-    relationships(first: 30) { nodes { kind destination { $_mediaCard } } }
+    categories(first: 30) { nodes { id slug title(locales: ["en"]) } }
+    relationships(first: 50) { nodes { kind destination { $_relatedCard } } }
     reactions(first: 6, sort: [{ on: UP_VOTES_COUNT, direction: DESCENDING }]) {
-      $_total nodes { $_reactionFields }
+      $_total $_pageInfo nodes { $_reactionFields }
     }
-    posts(first: 5, sort: [{ on: CREATED_AT, direction: DESCENDING }]) {
+    posts(first: 3, sort: [{ on: CREATED_AT, direction: DESCENDING }]) {
       $_total nodes { $_postFields }
     }
-    characters(first: 12, sort: [{ on: ROLE, direction: ASCENDING }]) {
-      $_total nodes { $_characterFields }
+    characters(first: 1, $_characterSort) {
+      $_total $_pageInfo nodes { $_characterFields }
     }
-    staff(first: 12) { $_total nodes { $_staffFields } }
-    productions(first: 12) { nodes { role company { id name } } }
-    quotes(first: 5) { nodes { id lines(first: 5) { nodes { content character { names { canonical } } } } } }
-    $specific
+    staff(first: 12) { $_total $_pageInfo nodes { $_staffFields } }
+    productions(first: 40) { nodes { role company { id name } } }
+    quotes(first: 5) { $_total nodes { id lines(first: 6) { nodes { content character { names { canonical } } } } } }
+    $specific${mine ? '\n    myLibraryEntry { $myEntryFields }' : ''}
   }
 }''';
   }
@@ -1477,16 +1648,10 @@ query MediaConnection(\$id: ID!, \$type: MediaTypeEnum!, \$first: Int!, \$after:
   }
 }''';
 
-  @visibleForTesting
   static final String mediaReactionsDocument = _mediaConnection(
       'reactions', ', sort: [{ on: UP_VOTES_COUNT, direction: DESCENDING }]', _reactionFields);
-  @visibleForTesting
   static final String mediaPostsDocument = _mediaConnection(
       'posts', ', sort: [{ on: CREATED_AT, direction: DESCENDING }]', _postFields);
-  @visibleForTesting
-  static final String mediaCharactersDocument = _mediaConnection(
-      'characters', ', sort: [{ on: ROLE, direction: ASCENDING }]', _characterFields);
-  @visibleForTesting
   static final String mediaStaffDocument = _mediaConnection('staff', '', _staffFields);
 
   @visibleForTesting
@@ -1599,53 +1764,66 @@ query SearchProfiles(\$username: String!, \$first: Int!, \$after: String) {
   }
 }''';
 
-  @visibleForTesting
-  static const String lookupMappingDocument = '''
-query LookupMapping(\$site: MappingExternalSiteEnum!, \$id: ID!) {
-  lookupMapping(externalSite: \$site, externalId: \$id) {
-    ... on Anime { $_mediaCard }
-    ... on Manga { $_mediaCard }
-  }
-}''';
-
   // -- media ----------------------------------------------------------------
 
-  /// One request for the whole title page. [slug] or [id] must be given; [units] is the size of
-  /// the first page of episodes (anime) or chapters (manga). Returns `null` when Kitsu has no such
-  /// title.
+  /// One request for the whole title page ([mediaDetailDocument]). [id] (preferred) or [slug]
+  /// must be given; [units] is the size of the first page of episodes (anime) or chapters (manga).
+  /// Returns `null` when Kitsu has no such title.
   Future<KitsuMediaDetail?> mediaDetail(
     KitsuMediaKind kind, {
     String? slug,
     String? id,
     int units = 12,
     bool auth = false,
+    bool mine = false,
+  }) async =>
+      KitsuMediaDetail.parse(
+          await mediaDetailJson(kind, slug: slug, id: id, units: units, auth: auth, mine: mine));
+
+  /// The title object of [mediaDetail] as Kitsu sent it (what the device keeps); null when
+  /// Kitsu has no such title.
+  Future<Map<String, dynamic>?> mediaDetailJson(
+    KitsuMediaKind kind, {
+    String? slug,
+    String? id,
+    int units = 12,
+    bool auth = false,
+    bool mine = false,
   }) async {
     assert(slug != null || id != null, 'give a slug or an id');
-    final bySlug = slug != null;
+    // The id when there is one: a title's slug can change, its id never does.
+    final bySlug = id == null;
     final response = await execute(
-      mediaDetailDocument(kind, bySlug: bySlug),
+      mediaDetailDocument(kind, bySlug: bySlug, mine: mine),
       variables: {'key': bySlug ? slug : id, 'units': units.clamp(1, KitsuPageArgs.maxSize)},
-      auth: auth,
+      auth: auth || mine,
     );
     final root = '${kind == KitsuMediaKind.anime ? 'findAnime' : 'findManga'}${bySlug ? 'BySlug' : 'ById'}';
-    return KitsuMediaDetail.parse(response.data[root]);
+    return _map(response.data[root]);
+  }
+
+  /// The signed-in user's `myLibraryEntry` of the title ([myEntryFields]); null when the title
+  /// is not in the library.
+  Future<Map<String, dynamic>?> myLibraryEntryJson(KitsuMediaKind kind, String id) async {
+    final root = kind == KitsuMediaKind.anime ? 'findAnimeById' : 'findMangaById';
+    final response = await execute(
+      'query MyEntry(\$id: ID!) { $root(id: \$id) { id myLibraryEntry { $myEntryFields } } }',
+      variables: {'id': id},
+      auth: true,
+    );
+    return _map(_map(response.data[root])?['myLibraryEntry']);
   }
 
   /// The rating histogram (JSON:API: GraphQL does not expose `ratingFrequencies`).
-  Future<KitsuRatingFrequencies> ratingFrequencies(KitsuMediaKind kind, String id) async {
-    final document = await _rest.getJson('/${kind.path}/$id',
-        query: {'fields[${kind.path}]': 'ratingFrequencies'});
-    return KitsuRatingFrequencies.parse(document);
-  }
+  Future<KitsuRatingFrequencies> ratingFrequencies(KitsuMediaKind kind, String id) async =>
+      KitsuRatingFrequencies.parse(await ratingFrequenciesJson(kind, id));
 
-  /// A title found from an id on another site, e.g. `MYANIMELIST_ANIME` and `52991`.
-  Future<KitsuMediaRef?> lookupMapping(String site, String externalId) async {
-    final response =
-        await execute(lookupMappingDocument, variables: {'site': site, 'id': externalId});
-    return KitsuMediaRef.parse(response.data['lookupMapping']);
-  }
+  /// The JSON:API document of [ratingFrequencies] as Kitsu sent it.
+  Future<Map<String, dynamic>> ratingFrequenciesJson(KitsuMediaKind kind, String id) =>
+      _rest.getJson('/${kind.path}/$id', query: {'fields[${kind.path}]': 'ratingFrequencies'});
 
-  Future<Map<String, dynamic>?> _mediaRoot(
+  /// The `findMediaByIdAndType` object of a paged connection [document] of a title.
+  Future<Map<String, dynamic>?> mediaRootJson(
     String document,
     KitsuMediaKind kind,
     String id,
@@ -1659,32 +1837,47 @@ query LookupMapping(\$site: MappingExternalSiteEnum!, \$id: ID!) {
   Future<KitsuConnection<KitsuReaction>> mediaReactions(KitsuMediaKind kind, String id,
           [KitsuPageArgs page = const KitsuPageArgs()]) async =>
       KitsuConnection.parse(
-          (await _mediaRoot(mediaReactionsDocument, kind, id, page))?['reactions'],
+          (await mediaRootJson(mediaReactionsDocument, kind, id, page))?['reactions'],
           KitsuReaction.parse);
 
   Future<KitsuConnection<KitsuPost>> mediaPosts(KitsuMediaKind kind, String id,
           [KitsuPageArgs page = const KitsuPageArgs()]) async =>
       KitsuConnection.parse(
-          (await _mediaRoot(mediaPostsDocument, kind, id, page))?['posts'], KitsuPost.parse);
+          (await mediaRootJson(mediaPostsDocument, kind, id, page))?['posts'], KitsuPost.parse);
 
+  /// Characters with every voice actor and their language, main ones first (JSON:API: see
+  /// [mediaCastJson]).
   Future<KitsuConnection<KitsuCharacterRole>> mediaCharacters(KitsuMediaKind kind, String id,
           [KitsuPageArgs page = const KitsuPageArgs()]) async =>
-      KitsuConnection.parse(
-          (await _mediaRoot(mediaCharactersDocument, kind, id, page))?['characters'],
-          KitsuCharacterRole.parse);
+      KitsuConnection.parse(await mediaCastJson(kind, id, page), KitsuCharacterRole.parse);
+
+  /// One page of a title's characters with every voice, from ONE JSON:API request
+  /// (`/{anime|manga}/{id}/characters?include=character,voices.person&sort=role`), in the shape
+  /// of a GraphQL `characters` connection. GraphQL's `voices` of a character are always empty.
+  /// [page] gives the size (at most 20, JSON:API's page) and the offset (its cursor).
+  Future<Map<String, dynamic>> mediaCastJson(KitsuMediaKind kind, String id, KitsuPageArgs page) async {
+    final offset = kitsuOffsetOf(page.after);
+    final json = await _rest.getJson('/${kind.path}/$id/characters',
+        query: kitsuCastQuery(offset: offset, limit: page.first));
+    return kitsuCastFromJsonApi(json, offset: offset);
+  }
 
   Future<KitsuConnection<KitsuStaffMember>> mediaStaff(KitsuMediaKind kind, String id,
           [KitsuPageArgs page = const KitsuPageArgs()]) async =>
       KitsuConnection.parse(
-          (await _mediaRoot(mediaStaffDocument, kind, id, page))?['staff'], KitsuStaffMember.parse);
+          (await mediaRootJson(mediaStaffDocument, kind, id, page))?['staff'], KitsuStaffMember.parse);
 
   /// Episodes (anime) or chapters (manga), in order, after the ones [mediaDetail] returned.
   Future<KitsuConnection<KitsuUnit>> mediaUnits(KitsuMediaKind kind, String id,
+          [KitsuPageArgs page = const KitsuPageArgs()]) async =>
+      KitsuConnection.parse(await mediaUnitsJson(kind, id, page), KitsuUnit.parse);
+
+  /// The `episodes` (anime) or `chapters` (manga) connection of [mediaUnits] as Kitsu sent it.
+  Future<Map<String, dynamic>?> mediaUnitsJson(KitsuMediaKind kind, String id,
       [KitsuPageArgs page = const KitsuPageArgs()]) async {
     final response = await execute(unitsDocument(kind), variables: {'id': id, ...page.toVariables()});
     final root = _map(response.data[kind == KitsuMediaKind.anime ? 'findAnimeById' : 'findMangaById']);
-    return KitsuConnection.parse(
-        root?[kind == KitsuMediaKind.anime ? 'episodes' : 'chapters'], KitsuUnit.parse);
+    return _map(root?[kind == KitsuMediaKind.anime ? 'episodes' : 'chapters']);
   }
 
   // -- posts ----------------------------------------------------------------

@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/user_profile/sections/profile_tab.dart' show ProfileTabScroll;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_social.dart';
-import 'package:mywatchlist/widgets/user/profile/profile_states.dart';
+import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_states.dart';
 
 /// A profile tab (or a plain page body when [overlap] is false) that lists the items of a
 /// [KitsuPager] lazily: the first page loads when the tab is first built and the next one when
@@ -63,11 +62,11 @@ class _KitsuPagedListState<T> extends State<KitsuPagedList<T>>
         final Widget tail;
         if (items.isEmpty && _pager.loading) {
           tail = const SliverFillRemaining(
-              hasScrollBody: false, child: ProfileLoading());
+              hasScrollBody: false, child: KitsuProfileLoading());
         } else if (items.isEmpty && _pager.error != null) {
           tail = SliverFillRemaining(
             hasScrollBody: false,
-            child: ProfileMessage(
+            child: KitsuProfileMessage(
               icon: Icons.cloud_off_outlined,
               title: s.Prof_Error_Title,
               body: s.Prof_Error_Body,
@@ -99,7 +98,7 @@ class _KitsuPagedListState<T> extends State<KitsuPagedList<T>>
         }
         final slivers = [...widget.header, tail];
         if (widget.overlap) {
-          return ProfileTabScroll(storageKey: widget.storageKey, slivers: slivers);
+          return KitsuProfileTabScroll(storageKey: widget.storageKey, slivers: slivers);
         }
         return CustomScrollView(
           key: PageStorageKey<String>(widget.storageKey),

@@ -5,6 +5,9 @@ import 'package:mywatchlist/user/preferences/json_read.dart';
 /// Time zone used to display airing times (DAL `TimezonePref`).
 enum TimezonePref { utc, jst, local }
 
+/// What tapping the quick-add (`+`) button on an unadded card does.
+enum QuickAddAction { addToList, openSheet }
+
 /// Screen corner of the floating music player (openings and endings, #500).
 enum ThemePlayerCorner { topLeft, topRight, bottomLeft, bottomRight }
 
@@ -57,6 +60,20 @@ class ContentPreferences extends Equatable {
   /// Hide the user's score everywhere it is shown.
   final bool hideScore;
 
+  /// Hide forums on the home page (chip, section, startup page).
+  final bool hideForums;
+
+  /// Hide clubs on the home page (chip).
+  final bool hideClubs;
+
+  /// Where else forums and clubs are hidden: [hideForums] / [hideClubs] cover the home
+  /// page (chips, sections, startup page); these cover anime pages, search and profiles.
+  final bool hideForumsOnDetail;
+  final bool hideForumsInSearch;
+  final bool hideClubsOnDetail;
+  final bool hideClubsInSearch;
+  final bool hideClubsOnProfiles;
+
   /// The seasonal page applies the same filter to every season.
   final bool globalSeasonalFilter;
   final TimezonePref timezone;
@@ -65,6 +82,9 @@ class ContentPreferences extends Equatable {
   /// (`watching`, `plan_to_watch`, `reading`, `plan_to_read`…); other trackers map it.
   final String defaultAnimeAddStatus;
   final String defaultMangaAddStatus;
+
+  /// What tapping the `+` button on a card not yet on the user's list does.
+  final QuickAddAction quickAddAction;
 
   /// Order and visibility of the detail page sections.
   final List<DetailTabPreference> animeTabs;
@@ -78,10 +98,18 @@ class ContentPreferences extends Equatable {
     this.showDetailBackground = true,
     this.showPrivateNotes = false,
     this.hideScore = false,
+    this.hideForums = false,
+    this.hideClubs = false,
+    this.hideForumsOnDetail = false,
+    this.hideForumsInSearch = false,
+    this.hideClubsOnDetail = false,
+    this.hideClubsInSearch = false,
+    this.hideClubsOnProfiles = false,
     this.globalSeasonalFilter = false,
     this.timezone = TimezonePref.local,
     this.defaultAnimeAddStatus = 'watching',
     this.defaultMangaAddStatus = 'reading',
+    this.quickAddAction = QuickAddAction.addToList,
     this.animeTabs = defaultAnimeTabs,
     this.mangaTabs = defaultMangaTabs,
     this.themePlayerCorner = ThemePlayerCorner.bottomLeft,
@@ -99,6 +127,7 @@ class ContentPreferences extends Equatable {
     DetailTabPreference(TabType.Characters),
     DetailTabPreference(TabType.Staff),
     DetailTabPreference(TabType.Forums),
+    DetailTabPreference(TabType.Clubs),
     DetailTabPreference(TabType.Pictures),
     DetailTabPreference(TabType.News),
     DetailTabPreference(TabType.Featured_Articles),
@@ -118,6 +147,7 @@ class ContentPreferences extends Equatable {
     DetailTabPreference(TabType.Pictures),
     DetailTabPreference(TabType.Related_Anime),
     DetailTabPreference(TabType.Forums),
+    DetailTabPreference(TabType.Clubs),
     DetailTabPreference(TabType.News),
     DetailTabPreference(TabType.Featured_Articles),
     DetailTabPreference(TabType.User_Updates),
@@ -137,10 +167,18 @@ class ContentPreferences extends Equatable {
     bool? showDetailBackground,
     bool? showPrivateNotes,
     bool? hideScore,
+    bool? hideForums,
+    bool? hideClubs,
+    bool? hideForumsOnDetail,
+    bool? hideForumsInSearch,
+    bool? hideClubsOnDetail,
+    bool? hideClubsInSearch,
+    bool? hideClubsOnProfiles,
     bool? globalSeasonalFilter,
     TimezonePref? timezone,
     String? defaultAnimeAddStatus,
     String? defaultMangaAddStatus,
+    QuickAddAction? quickAddAction,
     List<DetailTabPreference>? animeTabs,
     List<DetailTabPreference>? mangaTabs,
     ThemePlayerCorner? themePlayerCorner,
@@ -150,10 +188,18 @@ class ContentPreferences extends Equatable {
       showDetailBackground: showDetailBackground ?? this.showDetailBackground,
       showPrivateNotes: showPrivateNotes ?? this.showPrivateNotes,
       hideScore: hideScore ?? this.hideScore,
+      hideForums: hideForums ?? this.hideForums,
+      hideClubs: hideClubs ?? this.hideClubs,
+      hideForumsOnDetail: hideForumsOnDetail ?? this.hideForumsOnDetail,
+      hideForumsInSearch: hideForumsInSearch ?? this.hideForumsInSearch,
+      hideClubsOnDetail: hideClubsOnDetail ?? this.hideClubsOnDetail,
+      hideClubsInSearch: hideClubsInSearch ?? this.hideClubsInSearch,
+      hideClubsOnProfiles: hideClubsOnProfiles ?? this.hideClubsOnProfiles,
       globalSeasonalFilter: globalSeasonalFilter ?? this.globalSeasonalFilter,
       timezone: timezone ?? this.timezone,
       defaultAnimeAddStatus: defaultAnimeAddStatus ?? this.defaultAnimeAddStatus,
       defaultMangaAddStatus: defaultMangaAddStatus ?? this.defaultMangaAddStatus,
+      quickAddAction: quickAddAction ?? this.quickAddAction,
       animeTabs: animeTabs != null
           ? List.unmodifiable(completeTabs(animeTabs, defaultAnimeTabOrder))
           : this.animeTabs,
@@ -169,10 +215,18 @@ class ContentPreferences extends Equatable {
         'showDetailBackground': showDetailBackground,
         'showPrivateNotes': showPrivateNotes,
         'hideScore': hideScore,
+        'hideForums': hideForums,
+        'hideClubs': hideClubs,
+        'hideForumsOnDetail': hideForumsOnDetail,
+        'hideForumsInSearch': hideForumsInSearch,
+        'hideClubsOnDetail': hideClubsOnDetail,
+        'hideClubsInSearch': hideClubsInSearch,
+        'hideClubsOnProfiles': hideClubsOnProfiles,
         'globalSeasonalFilter': globalSeasonalFilter,
         'timezone': timezone.name,
         'defaultAnimeAddStatus': defaultAnimeAddStatus,
         'defaultMangaAddStatus': defaultMangaAddStatus,
+        'quickAddAction': quickAddAction.name,
         'animeTabs': animeTabs.map((e) => e.toJson()).toList(),
         'mangaTabs': mangaTabs.map((e) => e.toJson()).toList(),
         'themePlayerCorner': themePlayerCorner.name,
@@ -196,10 +250,18 @@ class ContentPreferences extends Equatable {
       showDetailBackground: readBool(json, 'showDetailBackground', d.showDetailBackground),
       showPrivateNotes: readBool(json, 'showPrivateNotes', d.showPrivateNotes),
       hideScore: readBool(json, 'hideScore', d.hideScore),
+      hideForums: readBool(json, 'hideForums', d.hideForums),
+      hideClubs: readBool(json, 'hideClubs', d.hideClubs),
+      hideForumsOnDetail: readBool(json, 'hideForumsOnDetail', d.hideForumsOnDetail),
+      hideForumsInSearch: readBool(json, 'hideForumsInSearch', d.hideForumsInSearch),
+      hideClubsOnDetail: readBool(json, 'hideClubsOnDetail', d.hideClubsOnDetail),
+      hideClubsInSearch: readBool(json, 'hideClubsInSearch', d.hideClubsInSearch),
+      hideClubsOnProfiles: readBool(json, 'hideClubsOnProfiles', d.hideClubsOnProfiles),
       globalSeasonalFilter: readBool(json, 'globalSeasonalFilter', d.globalSeasonalFilter),
       timezone: readEnum(json, 'timezone', TimezonePref.values, d.timezone),
       defaultAnimeAddStatus: readString(json, 'defaultAnimeAddStatus', d.defaultAnimeAddStatus),
       defaultMangaAddStatus: readString(json, 'defaultMangaAddStatus', d.defaultMangaAddStatus),
+      quickAddAction: readEnum(json, 'quickAddAction', QuickAddAction.values, d.quickAddAction),
       animeTabs: tabs('animeTabs', defaultAnimeTabOrder),
       mangaTabs: tabs('mangaTabs', defaultMangaTabOrder),
       themePlayerCorner:
@@ -211,24 +273,33 @@ class ContentPreferences extends Equatable {
   /// list does not know yet (a section added by a later version shows up, visible). A new
   /// `ScoreStats` section goes right after `Stats`, as in DailyAL, and a new `Episodes`
   /// section right after `Related`.
-  static const Map<TabType, TabType> _insertAfter = {
-    TabType.ScoreStats: TabType.Stats,
-    TabType.Episodes: TabType.Related,
+  /// Where a tab missing from a saved order goes: after the first of these
+  /// tabs present in it (manga pages have no Episodes).
+  static const Map<TabType, List<TabType>> _insertAfter = {
+    TabType.ScoreStats: [TabType.Stats],
+    TabType.Episodes: [TabType.Related],
+    TabType.Adaptations: [TabType.Episodes, TabType.Related],
+    TabType.Clubs: [TabType.Forums],
   };
 
   static List<DetailTabPreference> completeTabs(
       List<DetailTabPreference> saved, List<TabType> defaults) {
+    final allowed = defaults.toSet();
     final result = <DetailTabPreference>[];
     final seen = <TabType>{};
     for (final tab in saved) {
-      if (seen.add(tab.tabType)) result.add(tab);
+      if (allowed.contains(tab.tabType) && seen.add(tab.tabType)) {
+        result.add(tab);
+      }
     }
     for (final type in defaults) {
       if (seen.contains(type)) continue;
       seen.add(type);
-      final anchor = _insertAfter[type];
-      final anchorIndex =
-          anchor == null ? -1 : result.indexWhere((t) => t.tabType == anchor);
+      var anchorIndex = -1;
+      for (final anchor in _insertAfter[type] ?? const <TabType>[]) {
+        anchorIndex = result.indexWhere((t) => t.tabType == anchor);
+        if (anchorIndex != -1) break;
+      }
       if (anchorIndex != -1) {
         result.insert(anchorIndex + 1, DetailTabPreference(type));
       } else {
@@ -244,10 +315,18 @@ class ContentPreferences extends Equatable {
         showDetailBackground,
         showPrivateNotes,
         hideScore,
+        hideForums,
+        hideClubs,
+        hideForumsOnDetail,
+        hideForumsInSearch,
+        hideClubsOnDetail,
+        hideClubsInSearch,
+        hideClubsOnProfiles,
         globalSeasonalFilter,
         timezone,
         defaultAnimeAddStatus,
         defaultMangaAddStatus,
+        quickAddAction,
         animeTabs,
         mangaTabs,
         themePlayerCorner,

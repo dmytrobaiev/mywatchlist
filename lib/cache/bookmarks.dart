@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
 
 /// What a bookmark points to. Stored by name: append new kinds, never rename one.
 ///
@@ -93,26 +95,42 @@ class Bookmark {
   }
 }
 
-/// The bookmark list: a [ChangeNotifier] persisted as one JSON string in SharedPreferences.
+/// The bookmark list: a [ChangeNotifier] persisted in SQLite (`bookmarks` table)
+/// when [AppDatabase] is open, with a `SharedPreferences` fallback for isolated tests.
 ///
 /// Reads are synchronous once [ready] completed (the load starts at construction), so
 /// `isBookmarked` is safe in `build`; before that it answers false. Use through [Bookmarks].
 class BookmarkStore extends ChangeNotifier {
-  BookmarkStore({Future<SharedPreferences> Function()? prefs})
-      : _prefs = prefs ?? SharedPreferences.getInstance {
+  BookmarkStore({
+    Future<SharedPreferences> Function()? prefs,
+    AppDatabase? database,
+  })  : _prefs = prefs ?? SharedPreferences.getInstance,
+        _database = database {
     ready = _load();
   }
 
   static const String prefsKey = 'bookmarks_v1';
 
   final Future<SharedPreferences> Function() _prefs;
+  final AppDatabase? _database;
   final Map<String, Bookmark> _items = {};
   bool _loaded = false;
 
+  AppDatabase? get _db {
+    final db = _database ?? AppDatabase.instanceOrNull;
+    return (db != null && db.isOpen) ? db : null;
+  }
+
   /// Completes when the saved list has been read.
-  late final Future<void> ready;
+  late Future<void> ready;
 
   bool get loaded => _loaded;
+
+  /// Re-reads bookmarks from the active store (called after startup SQLite migration).
+  Future<void> reload() {
+    ready = _load();
+    return ready;
+  }
 
   /// Every bookmark, newest first.
   List<Bookmark> get all => (_items.values.toList()
@@ -121,14 +139,46 @@ class BookmarkStore extends ChangeNotifier {
   int get length => _items.length;
 
   Future<void> _load() async {
+    _items.clear();
     try {
-      final raw = (await _prefs()).getString(prefsKey);
-      if (raw != null && raw.isNotEmpty) {
-        final list = jsonDecode(raw);
-        if (list is List) {
-          for (final e in list) {
-            final b = Bookmark.tryFromJson(e);
-            if (b != null) _items[b.key] = b;
+      final db = _db;
+      if (db != null) {
+        final rows = await db.raw.query('bookmarks', orderBy: 'added_at DESC');
+        final byName = BookmarkKind.values.asNameMap();
+        for (final row in rows) {
+          final kind = byName['${row['kind']}'];
+          final tracker = row['tracker'];
+          final id = row['item_id'];
+          final title = row['title'];
+          if (kind == null ||
+              tracker is! String ||
+              id is! String ||
+              title is! String) {
+            continue;
+          }
+          final b = Bookmark(
+            tracker: tracker,
+            kind: kind,
+            id: id,
+            title: title,
+            imageUrl: row['image_url'] is String ? row['image_url'] as String : null,
+            subtitle: row['subtitle'] is String ? row['subtitle'] as String : null,
+            malId: row['mal_id'] is int ? row['mal_id'] as int : null,
+            addedAt: DateTime.fromMillisecondsSinceEpoch(
+              row['added_at'] is int ? row['added_at'] as int : 0,
+            ),
+          );
+          _items[b.key] = b;
+        }
+      } else {
+        final raw = (await _prefs()).getString(prefsKey);
+        if (raw != null && raw.isNotEmpty) {
+          final list = jsonDecode(raw);
+          if (list is List) {
+            for (final e in list) {
+              final b = Bookmark.tryFromJson(e);
+              if (b != null) _items[b.key] = b;
+            }
           }
         }
       }
@@ -140,6 +190,29 @@ class BookmarkStore extends ChangeNotifier {
   }
 
   Future<void> _save() async {
+    final db = _db;
+    if (db != null) {
+      await db.raw.transaction((txn) async {
+        await txn.delete('bookmarks');
+        for (final b in _items.values) {
+          await txn.insert(
+            'bookmarks',
+            <String, Object?>{
+              'tracker': b.tracker,
+              'kind': b.kind.name,
+              'item_id': b.id,
+              'title': b.title,
+              'image_url': b.imageUrl,
+              'subtitle': b.subtitle,
+              'mal_id': b.malId,
+              'added_at': b.addedAt.millisecondsSinceEpoch,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      });
+      return;
+    }
     final prefs = await _prefs();
     await prefs.setString(
         prefsKey, jsonEncode(_items.values.map((b) => b.toJson()).toList()));
@@ -153,13 +226,41 @@ class BookmarkStore extends ChangeNotifier {
     await ready;
     _items[bookmark.key] = bookmark;
     notifyListeners();
+    final db = _db;
+    if (db != null) {
+      await db.raw.insert(
+        'bookmarks',
+        <String, Object?>{
+          'tracker': bookmark.tracker,
+          'kind': bookmark.kind.name,
+          'item_id': bookmark.id,
+          'title': bookmark.title,
+          'image_url': bookmark.imageUrl,
+          'subtitle': bookmark.subtitle,
+          'mal_id': bookmark.malId,
+          'added_at': bookmark.addedAt.millisecondsSinceEpoch,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      return;
+    }
     await _save();
   }
 
   Future<bool> remove(String key) async {
     await ready;
-    if (_items.remove(key) == null) return false;
+    final removed = _items.remove(key);
+    if (removed == null) return false;
     notifyListeners();
+    final db = _db;
+    if (db != null) {
+      await db.raw.delete(
+        'bookmarks',
+        where: 'tracker = ? AND kind = ? AND item_id = ?',
+        whereArgs: <Object>[removed.tracker, removed.kind.name, removed.id],
+      );
+      return true;
+    }
     await _save();
     return true;
   }
@@ -172,6 +273,19 @@ class BookmarkStore extends ChangeNotifier {
       _items.removeWhere((_, b) => b.tracker == tracker);
     }
     notifyListeners();
+    final db = _db;
+    if (db != null) {
+      if (tracker == null) {
+        await db.raw.delete('bookmarks');
+      } else {
+        await db.raw.delete(
+          'bookmarks',
+          where: 'tracker = ?',
+          whereArgs: <Object>[tracker],
+        );
+      }
+      return;
+    }
     await _save();
   }
 

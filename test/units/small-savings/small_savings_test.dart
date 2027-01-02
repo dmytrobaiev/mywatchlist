@@ -68,7 +68,8 @@ void main() {
     final body = File('test/units/mal-episodes/episode_list.html').readAsStringSync();
     tearDown(MalEpisodesPage.reset);
 
-    test('a title only skips Jikan; the episode list then asks Jikan alone', () async {
+    test('a single Tenrai/Jikan call serves both title-only and full episode list requests',
+        () async {
       var mal = 0, jikan = 0;
       MalEpisodesPage.parseInline = true;
       MalEpisodesPage.fetch = (_) async {
@@ -77,16 +78,19 @@ void main() {
       };
       MalEpisodesPage.jikanPage = (a, b) async {
         jikan++;
-        return [AnimeEpisode(malId: 2, filler: true, recap: false)];
+        return [
+          AnimeEpisode(malId: 1, title: 'One', filler: false, recap: false),
+          AnimeEpisode(malId: 2, title: 'Two', filler: true, recap: false),
+        ];
       };
       final titles = await MalEpisodesPage.load(1, flags: false);
-      expect(titles.episodes[1].filler, isFalse);
-      expect((mal, jikan), (1, 0));
+      expect(titles.episodes[1].filler, isTrue);
+      expect((mal, jikan), (0, 1));
       final full = await MalEpisodesPage.load(1);
       expect(full.episodes[1].filler, isTrue);
-      expect((mal, jikan), (1, 1));
+      expect((mal, jikan), (0, 1));
       await MalEpisodesPage.load(1, flags: false);
-      expect((mal, jikan), (1, 1));
+      expect((mal, jikan), (0, 1));
     });
 
     test('two callers at once share the requests', () async {

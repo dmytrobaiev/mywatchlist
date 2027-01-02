@@ -9,7 +9,12 @@ import 'package:mywatchlist/services/cache/session_memo.dart';
 /// Kept for the session ([keepFor]); the list statuses it holds are only a fallback, the
 /// app's list status cache is read first, so a status changed meanwhile shows at once.
 abstract final class CurrentSeason {
-  static const List<String> fields = ['main_picture', 'my_list_status', 'num_episodes'];
+  static const List<String> fields = [
+    'main_picture',
+    'my_list_status',
+    'num_episodes',
+    'nsfw',
+  ];
 
   static const Duration keepFor = Duration(minutes: 30);
 
@@ -24,7 +29,15 @@ abstract final class CurrentSeason {
   );
 
   static Future<Map<int, Anime>> _fetch(SeasonType season, int year) async {
-    final result = await MalApi.getAnimeSeasonalResult(season, year, limit: 500, fields: fields);
+    // Always ask with nsfw=1 so adult/R+ seasonal anime still receive their cover
+    // and nsfw flag on the calendar (masked with a spoiler when Adult Content is off).
+    final result = await MalApi.getAnimeSeasonalResult(
+      season,
+      year,
+      limit: 500,
+      fields: fields,
+      nsfw: true,
+    );
     return {for (final a in result.data) a.id: a};
   }
 

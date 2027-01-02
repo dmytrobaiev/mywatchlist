@@ -20,6 +20,7 @@ import 'package:mywatchlist/services/api/SimKl/simkl_user_prof.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/accounts/models/account.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_progress.dart';
 
@@ -423,6 +424,7 @@ void main() {
         appVersion: () async => '1.0.0',
       );
       final page = SimklCalendarPage(
+        statusCache: ListStatusCache(saveDelay: Duration.zero),
         service: SimklDiscoverService(client: account.client, cdn: cdn, signedIn: () => false),
         listService: SimklListService(client: account.client, clock: () => now, owner: () => 'me'),
         now: () => now,

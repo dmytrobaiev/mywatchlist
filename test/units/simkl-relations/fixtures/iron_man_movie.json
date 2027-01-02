@@ -1,0 +1,129 @@
+{
+ "title": "Iron Man",
+ "year": 2008,
+ "type": "movie",
+ "released": "2008-04-30",
+ "runtime": 126,
+ "poster": "82/8226212d560588e22",
+ "ids": {
+  "simkl": 55302,
+  "slug": "iron-man",
+  "tmdb": "1726"
+ },
+ "franchises": [
+  {
+   "id": 2707,
+   "name": "Marvel Cinematic Universe (MCU) (Movies)",
+   "counts": {
+    "items": 51
+   },
+   "top_items": [
+    {
+     "title": "Black Panther 3",
+     "year": 2028,
+     "release_date": "2028-12-13",
+     "type": "movie",
+     "poster": "20/2039267588d21c25d8",
+     "ids": {
+      "simkl": 2634693,
+      "slug": "black-panther-3",
+      "tmdb": "1386618"
+     }
+    },
+    {
+     "title": "Ghost Rider",
+     "year": 2028,
+     "release_date": "2028-07-27",
+     "type": "movie",
+     "poster": "20/20391440fdda671872",
+     "ids": {
+      "simkl": 3196712,
+      "slug": "ghost-rider",
+      "tmdb": "1738010"
+     }
+    },
+    {
+     "title": "Untitled X-Men Film",
+     "year": 2028,
+     "release_date": "2028-05-04",
+     "type": "movie",
+     "poster": "20/205063056fbf2f4ea1",
+     "ids": {
+      "simkl": 2471869,
+      "slug": "untitled-x-men-film",
+      "tmdb": "1293690"
+     }
+    },
+    {
+     "title": "Avengers: Secret Wars",
+     "year": 2027,
+     "release_date": "2027-12-15",
+     "type": "movie",
+     "poster": "16/162279014d0ca53373",
+     "ids": {
+      "simkl": 1959680,
+      "slug": "avengers-secret-wars",
+      "tmdb": "1003598"
+     }
+    },
+    {
+     "title": "Avengers: Doomsday",
+     "year": 2026,
+     "release_date": "2026-12-16",
+     "type": "movie",
+     "poster": "19/19202717887ea1f3a9",
+     "ids": {
+      "simkl": 1959961,
+      "slug": "avengers-doomsday",
+      "tmdb": "1003596"
+     }
+    }
+   ]
+  },
+  {
+   "id": 2941,
+   "name": "Iron Man Franchise",
+   "counts": {
+    "items": 3
+   },
+   "top_items": [
+    {
+     "title": "Iron Man 3",
+     "year": 2013,
+     "release_date": "2013-04-18",
+     "type": "movie",
+     "poster": "81/8175270d6f912db1a",
+     "ids": {
+      "simkl": 149878,
+      "slug": "iron-man-3",
+      "tmdb": "68721"
+     }
+    },
+    {
+     "title": "Iron Man 2",
+     "year": 2010,
+     "release_date": "2010-04-28",
+     "type": "movie",
+     "poster": "63/6320306ab18b28840",
+     "ids": {
+      "simkl": 63500,
+      "slug": "iron-man-2",
+      "tmdb": "10138"
+     }
+    },
+    {
+     "title": "Iron Man",
+     "year": 2008,
+     "release_date": "2008-04-30",
+     "type": "movie",
+     "poster": "82/8226212d560588e22",
+     "ids": {
+      "simkl": 55302,
+      "slug": "iron-man",
+      "tmdb": "1726"
+     }
+    }
+   ]
+  }
+ ]
+}

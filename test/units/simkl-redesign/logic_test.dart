@@ -9,7 +9,6 @@ import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_format.dart';
-import 'package:mywatchlist/widgets/Simkl/media/simkl_media_header.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_progress.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_profile_view.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_user_list_adapter.dart';
@@ -67,10 +66,6 @@ void main() {
     });
   });
 
-  test('the meta line mirrors the site header', () {
-    expect(SimklTitleBlock.metaLine(kimetsu), '2019 – 2024 · Fuji TV · 22h 55m · 55 eps · TV · TV-MA');
-  });
-
   group('calendar', () {
     final calendar = [
       SimklMedia(simklId: 1, title: 'Mine', episode: 12, airDate: DateTime.utc(2026, 10, 28, 15)),
@@ -95,7 +90,7 @@ void main() {
     });
   });
 
-  test('list rows take the next airing of the calendar as a Japan-time weekly slot', () {
+  test('list rows take the next airing of the calendar as their own next episode', () {
     const entries = [
       ListEntryView(id: 1, category: 'anime', title: 'Airing', status: ListEntryStatus.current, progress: 3, total: 12, score: 8),
       ListEntryView(id: 2, category: 'anime', title: 'Not in the calendar', releaseState: ReleaseState.finished),
@@ -107,16 +102,19 @@ void main() {
     ];
     final out = simklWithAiring(entries, calendar, now);
     expect(out[0].releaseState, ReleaseState.releasing);
-    expect(out[0].broadcast, const BroadcastSlot(DateTime.thursday, 0));
-    expect(out[0].broadcast!.nextAiring(now), DateTime.utc(2026, 10, 28, 15));
+    expect(out[0].nextAiringAt, DateTime.utc(2026, 10, 28, 15));
+    expect(out[0].nextEpisode, 4);
+    expect(out[0].ownSchedule, isTrue);
     expect(out[0].score, 8, reason: 'the rest of the entry is kept');
     expect(out[0].progress, 3);
-    expect(identical(out[1], entries[1]), isTrue);
+    expect(out[1].ownSchedule, isTrue);
+    expect(out[1].nextAiringAt, isNull);
+    expect(out[1].releaseState, ReleaseState.finished);
   });
 
   test('countdowns and durations read in the app language', () {
-    expect(SimklFormat.countdown(now.add(const Duration(days: 2, hours: 4)), now), 'in 2 d 4 h');
-    expect(SimklFormat.countdown(now.add(const Duration(minutes: 70)), now), 'in 1 h 10 min');
+    expect(SimklFormat.countdown(now.add(const Duration(days: 2, hours: 4)), now), 'in 2d 4h');
+    expect(SimklFormat.countdown(now.add(const Duration(minutes: 70)), now), 'in 1h 10m');
     expect(SimklFormat.countdown(now.subtract(const Duration(minutes: 1)), now), isNull);
     expect(SimklFormat.clock(DateTime.utc(2026, 1, 1, 14, 5), zone: TimezonePref.jst), '23:05');
   });

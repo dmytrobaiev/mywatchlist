@@ -9,28 +9,26 @@ import 'package:mywatchlist/widgets/Anilist/social/anilist_activity_feed.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_reviews_feed.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_thread_composer.dart';
-import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumMessage, ForumSkeleton;
+import 'package:mywatchlist/widgets/Anilist/social/anilist_forum_common.dart';
 
-/// The AniList "Forum" tab: Forum (threads by sort, category, subscribed, search; a thread
+/// The AniList forum on MyAnimeList's forum layout: a page of its own (normal app bar with a
+/// back button) with the tabs Forum (threads by sort, category, subscribed, search; a thread
 /// opens in the app) and Activity (the Following / Global feed, post a status). The app bar
 /// menu also opens the latest reviews and the new thread editor.
 ///
-/// With [mediaId] it is the forum of one title (no Activity tab).
-///
-/// With [standalone] it is a page of its own: a real app bar with a back button instead of
-/// the home bar (which, pushed over a page, would cover it). Use it for a pushed page, such as
-/// a title's forum or the home "view all".
+/// With [mediaId] it is the forum of one title (no Activity tab). With [embedded] it is the
+/// AniList app's "Forum" tab: the forum alone under the AniList app bar.
 class AnilistForumPage extends StatefulWidget {
   const AnilistForumPage({
     super.key,
     this.service,
     this.initialTab = 0,
     this.mediaId,
-    this.standalone = false,
+    this.standalone = true,
     this.embedded = false,
   });
 
+  /// Kept for older callers: every non-embedded forum is a pushed page with its own app bar.
   final bool standalone;
 
   /// The AniList app's "Forum" tab: the forum alone (the activity feed is on its home), under
@@ -80,11 +78,9 @@ class _AnilistForumPageState extends State<AnilistForumPage> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final single = _single;
-    final standalone = widget.standalone;
     final menu = PopupMenuButton<_ForumAction>(
-      icon: Icon(Icons.more_vert, color: scheme.onSurfaceVariant),
+      tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
       onSelected: _menu,
       itemBuilder: (_) => [
         if (widget.mediaId == null)
@@ -93,62 +89,42 @@ class _AnilistForumPageState extends State<AnilistForumPage> with SingleTickerPr
           PopupMenuItem(value: _ForumAction.newThread, child: Text(s.Als_New_Thread)),
       ],
     );
-    return Scaffold(
-      backgroundColor: standalone ? null : Colors.transparent,
-      appBar: standalone
-          ? AppBar(
-              title: Text(s.Al_Forum_Title),
-              actions: [menu],
-              bottom: single
-                  ? null
-                  : TabBar(
-                      controller: _tabs,
-                      tabs: [Tab(text: s.Als_Tab_Forum), Tab(text: s.Als_Activity)],
-                    ),
-            )
-          : null,
-      body: Column(
-        children: [
-          if (widget.embedded)
+    final body = TabBarView(
+      controller: _tabs,
+      children: [
+        AnilistThreadList(service: widget.service, mediaId: widget.mediaId),
+        if (!single) _KeepAlive(child: AnilistActivityFeed(service: widget.service)),
+      ],
+    );
+    if (widget.embedded) {
+      return Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Column(
+          children: [
             AppBar(
               automaticallyImplyLeading: false,
               backgroundColor: Colors.transparent,
               centerTitle: false,
               title: Text(s.Hw_Tab_Forum),
               actions: [menu, const AnilistBarActions(showSearch: false)],
-            )
-          else if (!standalone) ...[
-            AppBarHome(
-              title: s.Al_Forum_Title,
-              showSearch: false,
-              showBookmarks: false,
-              showCalendar: false,
             ),
-            Row(
-              children: [
-                Expanded(
-                  child: single
-                      ? const SizedBox(height: 8)
-                      : TabBar(
-                          controller: _tabs,
-                          tabs: [Tab(text: s.Als_Tab_Forum), Tab(text: s.Als_Activity)],
-                        ),
-                ),
-                menu,
-              ],
-            ),
+            Expanded(child: body),
           ],
-          Expanded(
-            child: TabBarView(
-              controller: _tabs,
-              children: [
-                AnilistThreadList(service: widget.service, mediaId: widget.mediaId),
-                if (!single) _KeepAlive(child: AnilistActivityFeed(service: widget.service)),
-              ],
-            ),
-          ),
-        ],
+        ),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(s.Al_Forum_Title),
+        actions: [menu],
+        bottom: single
+            ? null
+            : TabBar(
+                controller: _tabs,
+                tabs: [Tab(text: s.Als_Tab_Forum), Tab(text: s.Als_Activity)],
+              ),
       ),
+      body: body,
     );
   }
 }
@@ -333,46 +309,62 @@ class _AnilistThreadListState extends State<AnilistThreadList>
     final category = _filter.categoryId == null
         ? null
         : AnilistForumCategory.all.where((c) => c.id == _filter.categoryId).firstOrNull;
+    final scheme = Theme.of(context).colorScheme;
     final filters = SizedBox(
       height: 48,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         children: [
-          IconButton.filledTonal(
+          IconButton(
             visualDensity: VisualDensity.compact,
-            tooltip: s.Search,
-            isSelected: _searching,
+            tooltip: _searching ? MaterialLocalizations.of(context).closeButtonTooltip : s.Search,
             onPressed: _toggleSearch,
-            icon: const Icon(Icons.search, size: 20),
-            selectedIcon: const Icon(Icons.close, size: 20),
+            icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded),
+          ),
+          const SizedBox(width: 4),
+          // The sort as MyAnimeList's pill: the current order, a menu for the others.
+          PopupMenuButton<String>(
+            key: const ValueKey('anilist-forum-sort'),
+            tooltip: s.Sort,
+            initialValue: _filter.sort,
+            onSelected: (sort) => _setFilter(_filter.copyWith(sort: sort)),
+            itemBuilder: (_) => [
+              for (final sort in _sorts) PopupMenuItem(value: sort, child: Text(_label(sort, s))),
+            ],
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.sort_rounded, size: 18, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 6),
+                  Text(_label(_filter.sort, s), style: Theme.of(context).textTheme.labelLarge),
+                  Icon(Icons.arrow_drop_down_rounded, color: scheme.onSurfaceVariant),
+                ],
+              ),
+            ),
           ),
           const SizedBox(width: 8),
           if (widget.mediaId == null) ...[
             FilterChip(
               label: Text(category == null ? s.Als_Categories : anilistCategoryName(category)),
               selected: category != null,
+              showCheckmark: false,
               avatar: const Icon(Icons.category_outlined, size: 18),
               onSelected: (_) => _pickCategory(),
             ),
             const SizedBox(width: 8),
           ],
-          if (_service.signedIn) ...[
+          if (_service.signedIn)
             FilterChip(
               label: Text(s.Als_Subscribed),
               selected: _filter.subscribed,
               onSelected: (on) => _setFilter(_filter.copyWith(subscribed: on)),
-            ),
-            const SizedBox(width: 8),
-          ],
-          for (final sort in _sorts)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: ChoiceChip(
-                label: Text(_label(sort, s)),
-                selected: _filter.sort == sort,
-                onSelected: (_) => _setFilter(_filter.copyWith(sort: sort)),
-              ),
             ),
         ],
       ),
@@ -405,9 +397,9 @@ class _AnilistThreadListState extends State<AnilistThreadList>
 
   Widget _body(S s) {
     if (_threads.isEmpty) {
-      if (_loading) return const ForumSkeleton(count: 8, round: true);
+      if (_loading) return const AnilistSkeleton(count: 8, rowHeight: 68);
       if (_error != null) {
-        return ForumMessage(
+        return AnilistMessage(
           icon: Icons.cloud_off_outlined,
           title: anilistErrorText(_error!),
           onRetry: _load,
@@ -415,7 +407,7 @@ class _AnilistThreadListState extends State<AnilistThreadList>
       }
       return RefreshIndicator(
         onRefresh: _refresh,
-        child: ForumMessage(icon: Icons.forum_outlined, title: s.Fc_Topics_Empty_Title),
+        child: AnilistMessage(icon: Icons.forum_outlined, title: s.Fc_Topics_Empty_Title),
       );
     }
     return NotificationListener<ScrollNotification>(

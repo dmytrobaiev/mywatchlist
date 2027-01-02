@@ -162,6 +162,13 @@ class UserListTabController extends ChangeNotifier {
     s.write(_sessionKey, entries: _raw, hasMore: _hasMore, loadedAt: _loadedAt!);
   }
 
+  /// A pull to refresh: the adapter is told first ([UserListAdapter.pulledToRefresh]), so a
+  /// tracker that keeps its list asks the tracker again, then the tab reloads.
+  Future<void> pullToRefresh() {
+    adapter.pulledToRefresh(category, status);
+    return refresh();
+  }
+
   /// Reloads from the first page. [quiet]: the entries stay on screen while it loads, a
   /// failure keeps them, and a paged tab keeps the pages already loaded after the new first one.
   Future<void> refresh({bool quiet = false}) async {
@@ -316,7 +323,7 @@ class UserListTabController extends ChangeNotifier {
   /// of this tab according to its status.
   void applyChange(ListEntryView entry) {
     if (!_started) return;
-    final belongs = status == null || entry.status == status;
+    final belongs = status == null || entry.effectiveTabStatus == status;
     final index = _raw.indexWhere((e) => e.id == entry.id);
     if (index < 0 && !belongs) return;
     final next = [..._raw];
@@ -334,6 +341,29 @@ class UserListTabController extends ChangeNotifier {
     _notify();
   }
 
+  /// Applies what the status cache says about loaded entries that changed elsewhere (an
+  /// episode marked from a calendar, a detail page or a notification): status, score and
+  /// progress. No request; entries the cache agrees with are left as they are. True when a
+  /// status changed (the tab counts are then out of date).
+  bool followCache() {
+    if (!_started || _raw.isEmpty) return false;
+    final changed = <ListEntryView>[];
+    for (final e in _raw) {
+      final c = _cache.entryOf(e.id, category: category, tracker: adapter.tracker);
+      if (c == null) continue;
+      final status = ListEntryStatus.fromMal(c.status);
+      if (status == null) continue;
+      if (status == e.status && c.score == e.score && c.progress == e.progress) continue;
+      changed.add(e.copyWith(status: status, score: c.score, progress: c.progress));
+    }
+    var moved = false;
+    for (final e in changed) {
+      if (_raw.firstWhere((r) => r.id == e.id).status != e.status) moved = true;
+      applyChange(e);
+    }
+    return moved;
+  }
+
   /// Removes [id] (deleted from the list).
   void removeEntry(int id) {
     if (!_started) return;
@@ -345,12 +375,13 @@ class UserListTabController extends ChangeNotifier {
   }
 
   void _recompute() {
-    final filtered = filterEntries(_raw, _settings.filter, query: _query, now: _clock());
+    final filtered = filterEntries(_raw, _settings.filter,
+        query: _query, now: _clock(), extraValues: adapter.facetValues);
     // A paged list keeps the tracker's order; a whole list is sorted here.
     _visible = isPaged && _hasMore
         ? List.unmodifiable(filtered)
-        : List.unmodifiable(
-            sortEntries(filtered, _settings.sortKey, _settings.direction, now: _clock()));
+        : List.unmodifiable(adapter.sortList(
+            filtered, category, _settings.sortKey, _settings.direction, now: _clock()));
     if (!_loading) _keep();
   }
 
@@ -363,11 +394,13 @@ class UserListTabController extends ChangeNotifier {
             status: e.status!.malValue(isAnime: e.isAnime),
             score: e.score,
             progress: e.progress,
+            repeating: e.repeating,
           ),
     };
     if (page == null && !_hasMore) {
       _cache.replaceStatuses(values,
           statuses: status == null ? null : {status!.malValue(isAnime: category == 'anime')},
+          keepRepeating: status == ListEntryStatus.completed,
           category: category,
           tracker: adapter.tracker);
     } else {

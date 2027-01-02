@@ -1,0 +1,7 @@
+{
+  "@@locale": "tr_TR",
+  "Edit_Clear_Dates_Web_Desc": "MyAnimeList'in resmi API'si tarih temizlemeyi desteklemiyor. Tarihleri temizlemek için MyAnimeList web oturumunu bağla.",
+  "Edit_Swipe_Hint_Expand": "Daha fazla seçenek için yukarı kaydır",
+  "Edit_Swipe_Hint_Collapse": "Daraltmak için aşağı kaydır",
+  "Video_Replay": "Yeniden oynat"
+}

@@ -1,0 +1,15 @@
+{
+  "@@locale": "fr_FR",
+  "Alft_Activity_Watched": "{count, plural, =1{A vu l’épisode {progress}} other{A vu les épisodes {progress}}}",
+  "Alft_Activity_Rewatched": "{count, plural, =1{A revu l’épisode {progress}} other{A revu les épisodes {progress}}}",
+  "Alft_Activity_Read": "{count, plural, =1{A lu le chapitre {progress}} other{A lu les chapitres {progress}}}",
+  "Alft_Activity_Reread": "{count, plural, =1{A relu le chapitre {progress}} other{A relu les chapitres {progress}}}",
+  "Alft_Partial_Failed": "Certains titres n’ont pas pu être chargés. Réessayez pour les voir tous.",
+  "Alft_Bounded": "Grande franchise : seuls ses {count} premiers titres sont affichés.",
+  "Alft_Loading_Read_Order": "Chargement de l’ordre de lecture",
+  "Alft_Share_Read_Order": "Partager l’ordre de lecture",
+  "Alft_Continue_Reading": "Continuer la lecture",
+  "Alft_Chapters_Read": "{count, plural, =1{1 chap. lu} other{{count} chap. lus}}",
+  "Alft_Chapters_Progress": "{done} / {total} chap.",
+  "Alft_Read_Of": "{done}/{total} lus"
+}

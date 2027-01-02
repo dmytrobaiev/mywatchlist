@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
+import 'package:mywatchlist/widgets/common/category_toggle.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The catalogue the Simkl home and Explore tabs show, shared by both like the switch of
@@ -80,6 +81,35 @@ class SimklKindSwitch extends StatelessWidget {
           style: const ButtonStyle(visualDensity: VisualDensity.compact),
           onSelectionChanged: (s) => onChanged(s.first),
         ),
+      ),
+    );
+  }
+}
+
+/// The kinds in the order of the Simkl app's switches: Movies, TV shows, Anime (owner's order).
+const List<SimklKind> simklToggleOrder = [SimklKind.movie, SimklKind.tv, SimklKind.anime];
+
+/// Movies / TV shows / Anime as a typographic toggle, like the Anime / Manga toggle of
+/// MyAnimeList's Explore tab.
+class SimklKindToggle extends StatelessWidget {
+  const SimklKindToggle({super.key, required this.value, required this.onChanged});
+
+  final SimklKind value;
+  final ValueChanged<SimklKind> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    // Three labels: shrinks rather than overflows on a narrow screen or a large font.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: CategoryToggle<SimklKind>(
+        fontSize: 19,
+        items: [
+          for (final k in simklToggleOrder) CategoryToggleItem(value: k, label: simklKindLabel(k)),
+        ],
+        selected: value,
+        onSelected: onChanged,
       ),
     );
   }

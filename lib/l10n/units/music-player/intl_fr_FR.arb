@@ -1,0 +1,14 @@
+{
+  "@@locale": "fr_FR",
+  "Mn_Show_Video": "Afficher la vidéo",
+  "Mn_Hide_Video": "Masquer la vidéo",
+  "Mn_Video_Failed": "Impossible de charger la vidéo",
+  "Mn_Up_Next": "File de lecture",
+  "Mn_Radio": "Radio",
+  "Mn_Remove_Queue": "Retirer de la file",
+  "Mn_Nothing_Playing": "Aucune lecture en cours",
+  "Mn_Browse_Music": "Parcourir la musique",
+  "Mn_Open_Player": "Ouvrir le lecteur",
+  "Mn_Song_Menu": "Options du titre",
+  "Mn_Reorder": "Faire glisser pour déplacer"
+}

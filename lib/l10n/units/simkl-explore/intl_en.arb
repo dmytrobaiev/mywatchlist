@@ -1,0 +1,36 @@
+{
+  "@@locale": "en",
+  "Sxp_Best_Shows": "Best shows",
+  "Sxp_Best_Movies": "Best movies",
+  "Sxp_By_Year": "Browse by year",
+  "Sxp_Country": "Country",
+  "Sxp_Country_Us": "United States",
+  "Sxp_Country_Uk": "United Kingdom",
+  "Sxp_Country_Ca": "Canada",
+  "Sxp_Country_Kr": "South Korea",
+  "Sxp_Country_Jp": "Japan",
+  "Sxp_Decade": "{decade}s",
+  "@Sxp_Decade": {
+    "placeholders": {
+      "decade": {
+        "type": "String"
+      }
+    }
+  },
+  "Sxp_Formats": "Formats",
+  "Sxp_Network": "Network",
+  "Sxp_Picking_Random": "Picking a random title…",
+  "Sxp_Rankings_Of": "{catalogue} rankings",
+  "@Sxp_Rankings_Of": {
+    "placeholders": {
+      "catalogue": {
+        "type": "String"
+      }
+    }
+  },
+  "Sxp_Recent_Titles": "Recently opened titles",
+  "Sxp_Sign_In_To_Pick": "Sign in with Simkl to pick from your lists",
+  "Sxp_Type_Series": "Series",
+  "Sxp_Type_Entertainment": "Entertainment",
+  "Sxp_Type_Documentaries": "Documentaries"
+}

@@ -5,7 +5,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_follow_service.dart';
 import 'package:mywatchlist/widgets/Anilist/profile/profile_social.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart' show anilistErrorText;
-import 'package:mywatchlist/widgets/user/profile/profile_states.dart';
+import 'package:mywatchlist/widgets/Anilist/profile/profile_states.dart';
 
 /// "Find a user": a search field over AniList's user search; a row opens the profile.
 class AnilistFindUserPage extends StatefulWidget {
@@ -78,16 +78,16 @@ class _AnilistFindUserPageState extends State<AnilistFindUserPage> {
     final s = S.of(context);
     final Widget body;
     if (_loading) {
-      body = ProfileLoading(label: s.Prof_Loading);
+      body = AnilistProfileLoading(label: s.Prof_Loading);
     } else if (_error != null) {
-      body = ProfileMessage(
+      body = AnilistProfileMessage(
         icon: Icons.cloud_off_outlined,
         title: anilistErrorText(_error!),
         actionLabel: s.Prof_Retry,
         onAction: () => _search(_query),
       );
     } else if (_users.isEmpty) {
-      body = ProfileMessage(
+      body = AnilistProfileMessage(
         icon: Icons.person_search_outlined,
         title: _query.isEmpty ? s.Alpp_Find_User : s.Alpp_No_Users,
       );

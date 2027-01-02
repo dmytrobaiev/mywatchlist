@@ -136,11 +136,11 @@ class _ThemeCardState extends State<ThemeCard> {
                         ),
                       ),
                     Positioned(left: 6, top: 6, child: ThemeBadge(t.theme.slug)),
-                    if (t.theme.main.episodes != null)
+                    if (t.theme.episodes != null)
                       Positioned(
                         right: 6,
                         bottom: 6,
-                        child: _Chip(s.Ath_Episodes(t.theme.main.episodes!)),
+                        child: _Chip(s.Ath_Episodes(t.theme.episodes!)),
                       ),
                   ],
                 ),
@@ -195,10 +195,9 @@ class ThemePicture extends StatelessWidget {
             Center(
               child: AppImage(
                 url: url,
-                width: height,
                 height: height,
-                fit: BoxFit.cover,
-                placeholderColor: scheme.surfaceContainerHighest,
+                fit: BoxFit.contain,
+                placeholderColor: Colors.transparent,
                 errorWidget: (_) => const SizedBox.shrink(),
               ),
             ),

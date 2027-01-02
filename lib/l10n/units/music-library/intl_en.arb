@@ -1,0 +1,34 @@
+{
+  "@@locale": "en",
+  "Ml_Library": "Library",
+  "Ml_Liked": "Liked songs",
+  "Ml_Playlists": "Playlists",
+  "Ml_No_Playlists": "No playlists yet",
+  "Ml_Rename": "Rename",
+  "Ml_Delete_Playlist": "Delete “{name}”?",
+  "@Ml_Delete_Playlist": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "Ml_Playlist_Empty": "This playlist is empty",
+  "Ml_Remove_From_Playlist": "Remove from this playlist",
+  "Ml_Removed_From": "Removed from {name}",
+  "@Ml_Removed_From": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "Ml_Undo": "Undo",
+  "Ml_No_Liked": "No liked songs yet",
+  "Ml_Clear_History": "Clear history",
+  "Ml_Clear_History_Ask": "Clear the history?",
+  "Ml_Clear": "Clear",
+  "Ml_No_History": "Nothing played yet",
+  "Ml_Recent": "Recent",
+  "Ml_Most_Played": "Most played"
+}

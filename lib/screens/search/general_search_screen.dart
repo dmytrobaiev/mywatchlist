@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType, gotoPage;
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/home_screen.dart' show ShellBackInterceptorScope;
 import 'package:mywatchlist/screens/search/search_catalog.dart';
 import 'package:mywatchlist/screens/search/search_filter_panel.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart';
@@ -16,14 +19,16 @@ import 'package:mywatchlist/screens/search/search_sources.dart';
 import 'package:mywatchlist/screens/search/search_tiles.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart' show MalUserPictures;
 import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
+import 'package:mywatchlist/screens/seasonal/season_utils.dart' show SeasonKey;
 import 'package:mywatchlist/screens/seasonal/seasonal_data.dart' show entryFromAnime;
+import 'package:mywatchlist/screens/seasonal/seasonal_screen.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/common/framed_avatar.dart';
+import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart' show ListDisplay;
+import 'package:mywatchlist/widgets/common/scroll_chrome.dart';
+import 'package:mywatchlist/widgets/common/smooth_collapse.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart' show listGridDelegate, listGridPadding;
@@ -63,7 +68,7 @@ class GeneralSearchScreen extends StatefulWidget {
   const GeneralSearchScreen({
     super.key,
     this.searchQuery,
-    this.category = SearchCategory.all,
+    this.category = SearchCategory.anime,
     this.showBackButton = false,
     this.autoFocus = false,
     this.filterOutputs,
@@ -89,11 +94,11 @@ class GeneralSearchScreen extends StatefulWidget {
     String category = SearchCategory.anime,
   }) {
     final manga = category == SearchCategory.manga;
-    final include = <int>[
+    final include = <int>{
       ...SearchCatalog.genreIds(names, manga: manga),
       for (final id in ids)
         if (SearchCatalog.genresEng(manga: manga).containsKey(id)) id,
-    ].toSet().toList();
+    }.toList();
     final exclude = SearchCatalog.genreIds(excluded, manga: manga).where((id) => !include.contains(id)).toList();
     return GeneralSearchScreen(
       category: manga ? SearchCategory.manga : SearchCategory.anime,
@@ -127,21 +132,37 @@ class GeneralSearchScreen extends StatefulWidget {
         filters: SearchFilters.empty.set(FilterKey.tag, tag),
       );
 
-  /// Anime of a season.
-  static GeneralSearchScreen bySeason(SeasonType season, int year) =>
-      GeneralSearchScreen(searchQuery: SpecialQuery.season(season, year), showBackButton: true);
+  /// Anime of a season: displays `#<season>@<year>` preset backed by native filters.
+  static GeneralSearchScreen bySeason(SeasonType season, int year) => GeneralSearchScreen(
+        searchQuery: SpecialQuery.season(season, year),
+        category: SearchCategory.anime,
+        filters: SearchFilters.forSeason(season, year),
+        showBackButton: true,
+      );
 
-  /// An anime ranking (top airing, most popular…).
-  static GeneralSearchScreen byRanking(RankingType type) =>
-      GeneralSearchScreen(searchQuery: SpecialQuery.animeRanking(type), showBackButton: true);
+  /// An anime ranking: displays `#<ranking>` preset backed by native filters.
+  static GeneralSearchScreen byRanking(RankingType type) => GeneralSearchScreen(
+        searchQuery: SpecialQuery.animeRanking(type),
+        category: SearchCategory.anime,
+        filters: SearchFilters.forAnimeRanking(type),
+        showBackButton: true,
+      );
 
-  /// A manga ranking.
-  static GeneralSearchScreen byMangaRanking(MangaRanking type) =>
-      GeneralSearchScreen(searchQuery: SpecialQuery.mangaRanking(type), showBackButton: true);
+  /// A manga ranking: displays `#<ranking>@manga` preset backed by native filters.
+  static GeneralSearchScreen byMangaRanking(MangaRanking type) => GeneralSearchScreen(
+        searchQuery: SpecialQuery.mangaRanking(type),
+        category: SearchCategory.manga,
+        filters: SearchFilters.forMangaRanking(type),
+        showBackButton: true,
+      );
 
   /// The signed-in user's suggestions (`anime` or `manga`).
   static GeneralSearchScreen bySuggested({String category = SearchCategory.anime}) =>
-      GeneralSearchScreen(searchQuery: SpecialQuery.suggested(category), showBackButton: true);
+      GeneralSearchScreen(
+        searchQuery: SpecialQuery.suggested(category),
+        category: category,
+        showBackButton: true,
+      );
 
   /// MyAnimeList users matching [username].
   static GeneralSearchScreen byUser(String username) => GeneralSearchScreen(
@@ -161,6 +182,14 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
   final FocusNode _focusNode = FocusNode();
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final ScrollChromeController _scrollChrome = ScrollChromeController();
+  late final AnimationController _shakeController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 340),
+  );
+  ValueNotifier<bool>? _shellNav;
+  ShellBackInterceptorScope? _backScope;
+  VoidCallback? _unregisterBack;
   final SearchHistory _history = SearchHistory.instance;
   final ValueNotifier<SuggestionState> _suggestions = ValueNotifier(SuggestionState.idle);
 
@@ -175,8 +204,9 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
   SearchFailureKind _failure = SearchFailureKind.source;
   SearchPage? _page;
   SearchRequest? _request;
-  bool _showPanel = false;
   bool _specialQuery = false;
+  bool _specialTagBackspace = false;
+  String _lastQueryText = '';
 
   /// Bumped by every search / reset; an answer that comes back with an older value is dropped.
   int _searchToken = 0;
@@ -191,6 +221,11 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
     if (mounted) setState(fn);
   }
 
+  void _triggerSpecialShake() {
+    HapticFeedback.lightImpact();
+    _shakeController.forward(from: 0);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -199,20 +234,27 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
         SearchFilters.fromOutputs(widget.filterOutputs, category: _category);
     _loadDisplay();
 
+    final initial = widget.searchQuery?.trim() ?? '';
+    if (initial.isNotEmpty) {
+      _lastQueryText = initial;
+      _searchController.text = initial;
+      _specialQuery =
+          initial.startsWith('#') && SpecialQuery.parse(initial.substring(1)) != null;
+      _specialTagBackspace = _specialQuery;
+    }
+
     _searchController.addListener(_onTextChanged);
     _scrollController.addListener(_onScroll);
+    _scrollChrome.addListener(_syncShellNav);
 
     if (widget.autoFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _focusNode.requestFocus();
       });
     }
-    final initial = widget.searchQuery?.trim() ?? '';
     if (initial.isNotEmpty) {
-      _searchController.text = initial;
-      _specialQuery = initial.startsWith('#');
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _runSearch(initial);
+        if (mounted) _runSearch(initial, replace: true);
       });
     } else if (_filters.isNotEmpty || SearchCategory.isBrowsable(_category)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -229,12 +271,48 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
         subType: _history.displaySubType,
         gridColumns: _history.gridAxisCount,
         gridHeight: _history.gridHeight,
+        saveHeightPerLayout: _history.saveHeightPerLayout,
+        gridHeights: Map.unmodifiable(_history.gridHeights),
       );
     });
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _shellNav = ShellNavVisibilityScope.maybeOf(context);
+    final backScope = ShellBackInterceptorScope.maybeOf(context);
+    if (!identical(backScope, _backScope)) {
+      _unregisterBack?.call();
+      _unregisterBack = null;
+      _backScope = backScope;
+      if (backScope != null) {
+        _unregisterBack = backScope.register(_handleShellBack);
+      }
+    }
+  }
+
+  bool _handleShellBack() {
+    if (widget.showBackButton || !_isSpecialPage) return false;
+    _clearAll();
+    return true;
+  }
+
+  void _syncShellNav() {
+    final nav = _shellNav;
+    if (nav != null && nav.value != _scrollChrome.visible) {
+      nav.value = _scrollChrome.visible;
+    }
+  }
+
+  @override
   void dispose() {
+    _unregisterBack?.call();
+    _unregisterBack = null;
+    _scrollChrome.removeListener(_syncShellNav);
+    _scrollChrome.dispose();
+    _shakeController.dispose();
+    if (_shellNav != null) _shellNav!.value = true;
     _suggestTimer?.cancel();
     _searchController.removeListener(_onTextChanged);
     _scrollController.removeListener(_onScroll);
@@ -248,35 +326,30 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: !_showPanel,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _showPanel) _set(() => _showPanel = false);
-      },
-      child: Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        body: Column(
-          children: [
-            _buildSearchBar(context),
-            Expanded(
-              child: Stack(
-                children: [
-                  Positioned.fill(child: _buildBody(context)),
-                  if (_showPanel)
-                    Positioned.fill(
-                      child: SearchFilterPanel(
-                        category: _category,
-                        filters: _filters,
-                        display: _display,
-                        onApply: _applyPanel,
-                        onClose: () => _set(() => _showPanel = false),
-                      ),
-                    ),
-                ],
-              ),
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: Column(
+        children: [
+          _buildSearchBar(context),
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _scrollChrome.handleNotification,
+                    child: _buildBody(context, topPadding: _collapsibleSearchChromeHeight),
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: _buildCollapsibleSearchChrome(context),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

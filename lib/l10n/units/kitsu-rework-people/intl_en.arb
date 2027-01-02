@@ -1,0 +1,77 @@
+{
+  "@@locale": "en",
+  "Kpe_Sort_Newest": "Newest first",
+  "Kpe_Role_Recurring": "Recurring",
+  "Kpe_Role_Cameo": "Cameo",
+  "Kpe_Licensor": "Licensor",
+  "Kpe_Serialization": "Serialization",
+  "Kpe_Lang_Chinese": "Chinese",
+  "Kpe_Lang_Russian": "Russian",
+  "Kpe_Rate_Limited": "Kitsu is busy, try again in a moment",
+  "Kpe_Favourite_Failed": "Could not update your favourites",
+  "Kpe_Romanized_Name": "Romanized name",
+  "Kpe_Name_In": "Name ({language})",
+  "@Kpe_Name_In": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "Kpe_Share_Company": "Share company",
+  "Kpe_Company": "Company",
+  "Kpe_Add_Favourite": "Add to favourites",
+  "Kpe_Remove_Favourite": "Remove from favourites",
+  "Kpe_Alt_Names": "Alternative names",
+  "Kpe_Anime": "Anime",
+  "Kpe_Manga": "Manga",
+  "Kpe_Appearances": "Appearances",
+  "Kpe_Description": "Description",
+  "Kpe_Native_Name": "Native name",
+  "Kpe_Producer": "Producer",
+  "Kpe_Production": "Production credits",
+  "Kpe_Studio": "Studio",
+  "Kpe_Titles": "Titles",
+  "Kpe_Lang_English": "English",
+  "Kpe_Lang_French": "French",
+  "Kpe_Lang_German": "German",
+  "Kpe_Lang_Hebrew": "Hebrew",
+  "Kpe_Lang_Hungarian": "Hungarian",
+  "Kpe_Lang_Italian": "Italian",
+  "Kpe_Lang_Japanese": "Japanese",
+  "Kpe_Lang_Korean": "Korean",
+  "Kpe_Lang_Portuguese": "Portuguese",
+  "Kpe_Lang_Spanish": "Spanish",
+  "Kpe_Nothing_Found": "Nothing found",
+  "Kpe_On_My_List": "On my list",
+  "Kpe_Retry": "Retry",
+  "Kpe_Role_Background": "Background",
+  "Kpe_Role_Main": "Main",
+  "Kpe_Sort_Popularity": "Popularity",
+  "Kpe_Sort_Score": "Score",
+  "Kpe_Tba": "TBA",
+  "Kpe_About": "About",
+  "Kpe_Character": "Character",
+  "Kpe_Details": "Details",
+  "Kpe_No_About": "No description available",
+  "Kpe_Person": "Person",
+  "Kpe_Share_Character": "Share character",
+  "Kpe_Share_Person": "Share person",
+  "Kpe_Sort": "Sort",
+  "Kpe_Voice_Actors": "Voice actors",
+  "Kpe_Voice_Roles": "Voice acting roles",
+  "Kpe_Error": "Check your connection and try again.",
+  "Kpe_Not_Found": "Kitsu has no such page.",
+  "Kpe_Age": "{age} years old",
+  "Kpe_All": "All",
+  "Kpe_Born": "Born",
+  "Kpe_Sort_Oldest": "Oldest first",
+  "Kpe_Sort_Title": "Title",
+  "@Kpe_Age": {
+    "placeholders": {
+      "age": {
+        "type": "int"
+      }
+    }
+  }
+}

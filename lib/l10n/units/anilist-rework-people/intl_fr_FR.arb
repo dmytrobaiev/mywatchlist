@@ -1,0 +1,16 @@
+{
+  "@@locale": "fr_FR",
+  "Alpe_Sort_Favourites": "Les plus aimés",
+  "Alpe_Full_Name": "Nom complet",
+  "Alpe_Native_Name": "Nom d’origine",
+  "Alpe_Description": "Description",
+  "Alpe_Appearances": "Apparitions",
+  "Alpe_Production": "Crédits de production",
+  "Alpe_Studio": "Studio",
+  "Alpe_Share_Studio": "Partager le studio",
+  "Alpe_Animation_Studio": "Studio d’animation",
+  "Alpe_Producer": "Producteur",
+  "Alpe_Titles": "Titres",
+  "Alpe_Co_Productions": "Autres studios",
+  "Alpe_Co_Production": "Pas le studio principal"
+}

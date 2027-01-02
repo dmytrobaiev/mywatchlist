@@ -1,0 +1,89 @@
+{
+ "id": 46004,
+ "name": "Date A Live",
+ "original_name": "デート・ア・ライブ",
+ "poster_path": "/xEwKIg7m8TzjFTY5T4Yj3beR7rH.jpg",
+ "seasons": [
+  {
+   "air_date": "2013-12-06",
+   "episode_count": 5,
+   "id": 100486,
+   "name": "Specials",
+   "overview": "",
+   "poster_path": "/mvPy6pgGBgM0K1cf62nkgf0wLKJ.jpg",
+   "season_number": 0,
+   "vote_average": 0
+  },
+  {
+   "air_date": "2013-04-06",
+   "episode_count": 12,
+   "id": 60758,
+   "name": "Date A Live",
+   "overview": "Thirty years ago a strange phenomenon called a \"spacequake\" devastated the center of Eurasia, claiming the lives of at least 150 million people. Since then, smaller spacequakes plague the world on an irregular basis. Shido Itsuka, a seemingly ordinary high schooler comes across a mysterious girl at the ground zero of a spacequake and learns from his sister Kotori she is one of the \"Spirits\" who are the real cause of the spacequakes that occur when they manifest themselves in the world. He also learns that Kotori is the commander of the airship Fraxinus, crewed by the organization Ratatoskr, and is recruited to make use of his mysterious ability to seal the Spirits' powers thus stopping them from being a threat to mankind. However, there is a catch: to seal a Spirit's power, he must make her fall in love with him and kiss him.",
+   "poster_path": "/jEsSkCo10RG5p5tcWu7GYICTkTq.jpg",
+   "season_number": 1,
+   "vote_average": 8.1
+  },
+  {
+   "air_date": "2014-04-12",
+   "episode_count": 10,
+   "id": 60759,
+   "name": "Date A Live II",
+   "overview": "Gear up for a thrilling second season of the smash hit anime Date a Live! This epic new chapter picks up where last season ended and introduces some titillating new developments – like a stunning set of twin Sirens! Don’t miss this chance for a second date with your favorite space babes or their adorable hijinks could wreak havoc on planet Earth!",
+   "poster_path": "/ivdmeLnDnOA0DYKjhEGlJCaazbd.jpg",
+   "season_number": 2,
+   "vote_average": 7.5
+  },
+  {
+   "air_date": "2019-01-11",
+   "episode_count": 12,
+   "id": 113759,
+   "name": "Date A Live III",
+   "overview": "If Shido wants to be in this world, he’ll have to save it first—but his battle requires head and heart. Dating Spirits to keep them from destroying the planet isn’t easy, and time is just about everywhere but on his side.",
+   "poster_path": "/1nQ4sO50BD76wmUCTAaHZHOad8n.jpg",
+   "season_number": 3,
+   "vote_average": 8.3
+  },
+  {
+   "air_date": "2022-04-08",
+   "episode_count": 12,
+   "id": 198123,
+   "name": "Date A Live IV",
+   "overview": "Ordinary high school boy Shidou discovers a mysterious girl at ground zero of a recent spacequake. Shidou learns, through his sister Kotori, that the girl is one of the Spirits: mystical creatures responsible for the spacequakes. Shidou is recruited to help \"seal\" the spirits and end their threat to mankind. There’s just one catch: the only way to seal a spirit—is to make her fall in love with you.",
+   "poster_path": "/MTY2hZDdeJSL4aysOKm5Dz2cy8.jpg",
+   "season_number": 4,
+   "vote_average": 8.2
+  },
+  {
+   "air_date": "2024-04-10",
+   "episode_count": 12,
+   "id": 360813,
+   "name": "Date A Live V",
+   "overview": "Now that Shido has sealed 10 Spirits, DEM Industries leader Issac Westcott begins his true plans. On February 20, DEM will kill Shido and plunder the Spirits. Now, Ratatoskr must exhaust all efforts to protect Shido from this fate.",
+   "poster_path": "/h6ui9tLs40c3xvl5aBskGEh5xNe.jpg",
+   "season_number": 5,
+   "vote_average": 8.4
+  }
+ ],
+ "external_ids": {
+  "imdb_id": "tt2575684",
+  "tvdb_id": 264663
+ },
+ "last_episode_to_air": {
+  "id": 5258061,
+  "name": "And the One She Chooses Is",
+  "overview": "While Shido and Mio face each other and convey their feelings, Westcott activates his terrifying ritual. Can Shido and the others stop his plot from achieving fruition?",
+  "vote_average": 10,
+  "vote_count": 2,
+  "air_date": "2024-06-26",
+  "episode_number": 12,
+  "episode_type": "finale",
+  "production_code": "",
+  "runtime": 24,
+  "season_number": 5,
+  "show_id": 46004,
+  "still_path": "/vGy3YGBFfxxnmr0YNvzUA1FBbC1.jpg"
+ },
+ "next_episode_to_air": null,
+ "number_of_seasons": 5
+}

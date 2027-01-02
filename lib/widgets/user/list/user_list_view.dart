@@ -3,26 +3,29 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
+import 'package:mywatchlist/widgets/user/sync/sync_queue_drawer.dart';
 import 'package:mywatchlist/cache/dub_info.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/home_screen.dart' show ShellBackInterceptorScope;
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/widgets/common/category_toggle.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
-import 'package:mywatchlist/widgets/common/select/select_option.dart';
+import 'package:mywatchlist/widgets/common/scroll_chrome.dart';
+import 'package:mywatchlist/widgets/common/smooth_collapse.dart';
 import 'package:mywatchlist/widgets/user/list/mal_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/bulk/list_bulk.dart';
-import 'package:mywatchlist/widgets/user/list/card_layout_editor.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
 import 'package:mywatchlist/widgets/user/list/list_view_store.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/list_session.dart';
+import 'package:mywatchlist/widgets/user/list/rapid_step_controller.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_controller.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart';
 
-const double _timeLineHeight = 24;
+const double _searchRowHeight = 52;
 
 /// The user's anime / manga list of one tracker (DailyAL user page, list
 /// part): category switch, status tabs with counts, search in the list,
@@ -35,6 +38,8 @@ const double _timeLineHeight = 24;
 class UserListView extends StatefulWidget {
   final UserListAdapter adapter;
   final Widget Function(BuildContext context, Widget categorySwitch) titleBuilder;
+  final Widget Function(BuildContext context, Widget categorySwitch, List<Widget> actions)?
+      headerBuilder;
   final ListViewStore store;
   final ListStatusCache? cache;
 
@@ -58,6 +63,7 @@ class UserListView extends StatefulWidget {
     super.key,
     required this.adapter,
     required this.titleBuilder,
+    this.headerBuilder,
     this.store = const ListViewStore(),
     this.cache,
     this.session,
@@ -80,17 +86,23 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   final ValueNotifier<Set<int>> _busy = ValueNotifier(const {});
   final TextEditingController _search = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+  final ScrollChromeController _scrollChrome = ScrollChromeController();
+  ValueNotifier<bool>? _shellNav;
   Timer? _searchDebounce;
-  bool _searching = false;
   bool _ready = false;
   String _category = 'anime';
   ListPlace _place = const ListPlace();
 
   /// Titles picked to change or remove at once (MAL lists).
   final ListSelection _selection = ListSelection();
+  VoidCallback? _unregisterBack;
+  ShellBackInterceptorScope? _backScope;
 
-  /// Selection mode exists for the user's own MAL list (the writes are MAL's).
-  bool get _canSelect => _adapter is MalUserListAdapter && (_adapter as MalUserListAdapter).isSelf;
+  /// Selection mode exists for the user's own MAL list (the writes are MAL's) and for a
+  /// tracker that writes its own ([UserListAdapter.selectable]).
+  bool get _canSelect => _adapter is MalUserListAdapter
+      ? (_adapter as MalUserListAdapter).isSelf
+      : _adapter.selectable;
 
   UserListAdapter get _adapter => widget.adapter;
 
@@ -113,18 +125,97 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   int _indexOf(ListEntryStatus? status) => status == null ? 0 : _statuses.indexOf(status).clamp(0, _statuses.length);
   /// Watched in episodes (anime, and Simkl's shows and movies), not read.
   bool get _isAnime => _category != 'manga';
-
-  /// Whether the header carries the "time left" line: anime lists of a tracker whose adapter
-  /// fills `ListEntryView.episodeSeconds` ([UserListAdapter.fillsEpisodeLength]).
-  bool get _showsTime => _isAnime && _adapter.fillsEpisodeLength;
   ListViewSettings get _current => _settings[_category] ?? ListViewStore.defaults(_category);
 
   @override
   void initState() {
     super.initState();
+    _scrollChrome.addListener(_syncShellNav);
     _tabs.addListener(_onTabChanged);
     DubInfo.instance.addListener(_onDubChanged);
+    _cache.addListener(_onCacheChanged);
+    _listChanges = _adapter.listChanges?..addListener(_onListChanged);
     _init();
+  }
+
+  Listenable? _listChanges;
+
+  /// The tracker's list changed in the background: the loaded tabs and counts read it again
+  /// (quietly: what is on screen stays until the new rows are there).
+  void _onListChanged() {
+    if (!mounted || !_ready) return;
+    for (final tabs in _controllers.entries) {
+      var any = false;
+      for (final controller in tabs.value.values) {
+        if (!controller.isStarted) continue;
+        any = true;
+        unawaited(controller.refresh(quiet: true));
+      }
+      if (any || _counts.containsKey(tabs.key)) unawaited(_reloadCounts(tabs.key));
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _shellNav = ShellNavVisibilityScope.maybeOf(context);
+    final backScope = ShellBackInterceptorScope.maybeOf(context);
+    if (!identical(backScope, _backScope)) {
+      _unregisterBack?.call();
+      _unregisterBack = null;
+      _backScope = backScope;
+      if (backScope != null) {
+        _unregisterBack = backScope.register(_handleBack);
+      }
+    }
+  }
+
+  bool _handleBack() {
+    if (!_selection.active) return false;
+    _selection.stop();
+    return true;
+  }
+
+  void _syncShellNav() {
+    final nav = _shellNav;
+    if (nav != null && nav.value != _scrollChrome.visible) {
+      nav.value = _scrollChrome.visible;
+    }
+  }
+
+  /// Follows entries changed from outside My List (e.g. Details, Home, Calendar) and drops
+  /// the ones deleted there from mounted tab controllers, so the tabs never show old data.
+  void _onCacheChanged() {
+    if (!mounted || !_ready) return;
+    for (final tabs in _controllers.entries) {
+      var moved = false;
+      for (final controller in tabs.value.values) {
+        if (controller.followCache()) moved = true;
+      }
+      if (moved) unawaited(_reloadCounts(tabs.key));
+    }
+    for (final entry in _controllers.entries) {
+      final category = entry.key;
+      final removedIds = _cache.removedIdsOf(
+        category: category,
+        tracker: _adapter.tracker,
+      );
+      if (removedIds.isEmpty) continue;
+      var droppedAny = false;
+      for (final controller in entry.value.values) {
+        final before = controller.loaded.length;
+        for (final id in removedIds) {
+          controller.removeEntry(id);
+        }
+        if (controller.loaded.length != before) droppedAny = true;
+      }
+      if (droppedAny) {
+        for (final id in removedIds) {
+          widget.session?.removeById(_countsKey(category), id);
+        }
+        unawaited(_reloadCounts(category));
+      }
+    }
   }
 
   /// The dub setting was turned off: the dub filter of every category is cleared for good
@@ -197,6 +288,8 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   void _onTabChanged() {
     if (_tabs.indexIsChanging) return;
+    _searchFocus.unfocus();
+    _scrollChrome.show();
     // The picks belong to the tab they were made in.
     _selection.stop();
     final status = _statuses[_tabs.index];
@@ -298,6 +391,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   void _changeCategory(String category) {
     if (category == _category) return;
+    _searchFocus.unfocus();
     setState(() => _showCategory(category, _initialTabAfterSwitch));
     _place = _place.copyWith(category: category);
     widget.store.writePlace(_adapter.tracker, _place);
@@ -325,6 +419,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   void _onSearchChanged(String _) {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 250), _applyQuery);
+    setState(() {});
   }
 
   void _applyQuery() {
@@ -334,28 +429,17 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     }
   }
 
-  void _toggleSearch() {
-    setState(() => _searching = !_searching);
-    if (_searching) {
-      _searchFocus.requestFocus();
-    } else {
-      _searchFocus.unfocus();
-      if (_search.text.isNotEmpty) {
-        _search.clear();
-        _applyQuery();
-      }
-    }
-  }
-
   void _clearFilters() {
     if (_search.text.isNotEmpty) {
       _search.clear();
       _applyQuery();
+      setState(() {});
     }
     if (!_current.filter.isEmpty) _applySettings(_current.copyWith(filter: ListFilter.none));
   }
 
   Future<void> _openSheet(ListSortFilterTab tab) async {
+    _searchFocus.unfocus();
     final visible = _controllerFor(_category, _statuses[_tabs.index]);
     final result = await showListSortFilterSheet(
       context,
@@ -363,13 +447,14 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
       initialTab: tab,
       options: ListSortFilterOptions(
         sorts: _adapter.sortOptions(_category),
-        facets: facetsFor(visible.loaded, isAnime: _isAnime),
-        cardProfiles: () => [
-          for (final p in Preferences.list.cardProfiles)
-            SelectOption(p.id, p.profileName.isEmpty ? S.current.UserList_Untitled_Card : p.profileName),
+        facets: [
+          ..._adapter.extraFacets(_category, visible.loaded),
+          ...facetsFor(visible.loaded, isAnime: _isAnime),
         ],
-        onManageCards: (context) => openCardLayouts(context,
-            sample: visible.entries.isEmpty ? null : visible.entries.first),
+        matchCount: (f) => filterEntries(visible.loaded, f,
+                query: _search.text, extraValues: _adapter.facetValues)
+            .length,
+        hasMorePages: visible.hasMore,
       ),
     );
     if (result != null && mounted && result != _current) _applySettings(result);
@@ -385,45 +470,73 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     busy: _busy,
   );
 
+  late final RapidStepController _stepper = RapidStepController(
+    onCommit: (confirmed, delta) => _adapter.step(confirmed, delta),
+    onOptimistic: (optimistic, {required old}) {
+      if (mounted) _applyChange(optimistic, old: old);
+    },
+    onCommitted: (saved, {required old}) async {
+      if (!mounted) return;
+      _applyChange(saved, old: old);
+      final followed = await _adapter.afterStep(context, saved, before: old);
+      if (followed != null && mounted) _applyChange(followed, old: saved);
+    },
+    onRollback: (reverted, {required from}) {
+      if (mounted) _applyChange(reverted, old: from);
+    },
+    onError: (e) {
+      if (!mounted) return;
+      final expired = _adapter.isSessionExpired(e);
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(expired
+              ? S.current.UserList_Session_Expired
+              : S.current.Upv2_Update_Progress_Failed),
+          action: expired
+              ? SnackBarAction(
+                  label: S.current.UserList_Sign_In_Again,
+                  onPressed: () => _adapter.signInAgain(context))
+              : null,
+        ));
+    },
+  );
+
   Future<void> _edit(ListEntryView entry) async {
     final result = await _adapter.edit(context, entry);
-    if (!mounted) return;
+    if (!mounted) {
+      if (result is ListEditUpdated) result.commit?.ignore();
+      if (result is ListEditRemoved) result.commit?.ignore();
+      return;
+    }
     switch (result) {
-      case ListEditUpdated(entry: final saved):
+      case ListEditUpdated(entry: final saved, commit: final commit):
+        _stepper.clearEntry(entry.id);
         _applyChange(saved, old: entry);
-      case ListEditRemoved():
+        if (commit != null) {
+          unawaited(commit.then((confirmed) {
+            if (!mounted) return;
+            _applyChange(confirmed, old: saved);
+          }).catchError((Object _) {
+            if (!mounted) return;
+            _applyChange(entry, old: saved);
+          }));
+        }
+      case ListEditRemoved(commit: final commit):
+        _stepper.clearEntry(entry.id);
         _removeEverywhere(entry);
+        if (commit != null) {
+          unawaited(commit.catchError((Object _) {
+            if (!mounted) return;
+            _applyChange(entry);
+          }));
+        }
       case ListEditUnchanged():
         break;
     }
   }
 
-  Future<void> _step(ListEntryView entry, int delta) async {
-    if (_busy.value.contains(entry.id)) return;
-    _busy.value = {..._busy.value, entry.id};
-    ListEntryView? saved;
-    try {
-      saved = await _adapter.step(entry, delta);
-      if (mounted) _applyChange(saved, old: entry);
-    } catch (e) {
-      if (!mounted) return;
-      final expired = _adapter.isSessionExpired(e);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-        content: Text(expired ? S.current.UserList_Session_Expired : S.current.UserList_Update_Failed),
-        action: expired
-            ? SnackBarAction(
-                label: S.current.UserList_Sign_In_Again,
-                onPressed: () => _adapter.signInAgain(context))
-            : null,
-      ));
-    } finally {
-      _busy.value = {..._busy.value}..remove(entry.id);
-    }
-    // The tracker's follow-up (Kitsu's rating after the last episode), once the row is free.
-    if (saved == null || !mounted) return;
-    final followed = await _adapter.afterStep(context, saved, before: entry);
-    if (followed != null && mounted) _applyChange(followed, old: saved);
-  }
+  void _step(ListEntryView entry, int delta) => _stepper.step(entry, delta);
 
   /// [moveCount] false: the caller reads the counts again.
   void _applyChange(ListEntryView entry, {ListEntryView? old, bool moveCount = true}) {
@@ -433,9 +546,11 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
       _cache.put(
         entry.id,
         CachedListStatus(
-            status: status.malValue(isAnime: entry.isAnime),
-            score: entry.score,
-            progress: entry.progress),
+          status: status.malValue(isAnime: entry.isAnime),
+          score: entry.score,
+          progress: entry.progress,
+          repeating: entry.repeating,
+        ),
         category: category,
         tracker: _adapter.tracker,
       );
@@ -444,15 +559,16 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     for (final c in (_controllers[category] ?? const {}).values) {
       c.applyChange(entry);
     }
-    if (moveCount) _moveCount(category, old?.status, status);
+    if (moveCount) _moveCount(category, old?.effectiveTabStatus, entry.effectiveTabStatus);
   }
 
   void _removeEverywhere(ListEntryView entry) {
     _cache.remove(entry.id, category: entry.category, tracker: _adapter.tracker);
+    widget.session?.removeById(_countsKey(entry.category), entry.id);
     for (final c in (_controllers[entry.category] ?? const {}).values) {
       c.removeEntry(entry.id);
     }
-    _moveCount(entry.category, entry.status, null);
+    _moveCount(entry.category, entry.effectiveTabStatus, null);
   }
 
   void _moveCount(String category, ListEntryStatus? from, ListEntryStatus? to) {
@@ -467,6 +583,13 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
 
   @override
   void dispose() {
+    _unregisterBack?.call();
+    _unregisterBack = null;
+    _scrollChrome.removeListener(_syncShellNav);
+    _scrollChrome.dispose();
+    if (_shellNav != null) _shellNav!.value = true;
+    _cache.removeListener(_onCacheChanged);
+    _listChanges?.removeListener(_onListChanged);
     DubInfo.instance.removeListener(_onDubChanged);
     _tabs.removeListener(_onTabChanged);
     _tabs.dispose();
@@ -475,6 +598,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     _searchFocus.dispose();
     _busy.dispose();
     _selection.dispose();
+    _stepper.dispose();
     for (final map in _controllers.values) {
       for (final c in map.values) {
         c.dispose();
@@ -488,94 +612,133 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   EntryCardStyle _style(BuildContext context, {required bool showStatus}) {
     GeneralPreferences general;
     double scale;
+    bool newComfortableGrid;
     try {
       general = context.select((PreferencesBloc b) => b.state.general);
-      // The card size changes the rows at once, not on the next launch.
+      // The card size and grid A/B switch update immediately without restart.
       scale = context.select((PreferencesBloc b) => b.state.list.cardScale);
+      newComfortableGrid =
+          context.select((PreferencesBloc b) => b.state.list.newComfortableGrid);
     } on ProviderNotFoundException {
       general = Preferences.general;
       scale = Preferences.list.cardScale;
+      newComfortableGrid = Preferences.list.newComfortableGrid;
     }
-    return EntryCardStyle.fromPreferences(general, showStatus: showStatus, scale: scale);
-  }
-
-  ContentCardProps? _cardProfile(BuildContext context, String? id) {
-    if (id == null) return null;
-    ListPreferences list;
-    try {
-      list = context.select((PreferencesBloc b) => b.state.list);
-    } on ProviderNotFoundException {
-      list = Preferences.list;
-    }
-    return list.cardProfile(id);
+    return EntryCardStyle.fromPreferences(
+      general,
+      showStatus: showStatus,
+      scale: scale,
+      newComfortableGrid: newComfortableGrid,
+    );
   }
 
   Widget _categorySwitch() {
     if (widget.categories.length < 2) return const SizedBox.shrink();
-    // One line at any font size: "Manga" never breaks into "Mang / a" in the header.
-    return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.15,
-      child: SegmentedButton<String>(
-      segments: [
+    return CategoryToggle<String>(
+      style: CategoryToggleStyle.editorial,
+      items: [
         for (final c in widget.categories)
-          ButtonSegment(
+          CategoryToggleItem(
             value: c,
-            label: Text(
-              widget.categoryLabel?.call(c) ??
-                  (c == 'anime' ? S.current.UserList_Anime : S.current.UserList_Manga),
-              maxLines: 1,
-              softWrap: false,
-            ),
+            label: widget.categoryLabel?.call(c) ??
+                (c == 'anime' ? S.current.UserList_Anime : S.current.UserList_Manga),
           ),
       ],
-      selected: {_category},
-      showSelectedIcon: false,
-      style: const ButtonStyle(
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      onSelectionChanged: (s) => _changeCategory(s.first),
-      ),
+      selected: _category,
+      onSelected: _changeCategory,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final view = NestedScrollView(
-      floatHeaderSlivers: true,
-      headerSliverBuilder: (context, innerBoxIsScrolled) => [
-        SliverAppBar(
-          automaticallyImplyLeading: false,
-          pinned: true,
-          floating: true,
-          forceElevated: innerBoxIsScrolled,
-          titleSpacing: 0,
-          toolbarHeight: widget.showToolbar ? kToolbarHeight + 8 : 0,
-          title: widget.showToolbar ? widget.titleBuilder(context, _categorySwitch()) : null,
-          // The home shell's sidebar is an end drawer: without a non-empty
-          // actions list Flutter adds its own ☰ next to the header's avatar.
-          actions: const [SizedBox.shrink()],
-          bottom: PreferredSize(
-            preferredSize: Size.fromHeight(46 + 48 + (_showsTime ? _timeLineHeight : 0)),
-            child: _ready
-                ? _header(theme)
-                : SizedBox(height: 94 + (_showsTime ? _timeLineHeight : 0)),
+    final headerBg = theme.appBarTheme.backgroundColor ?? theme.colorScheme.surface;
+    final topInset = MediaQuery.paddingOf(context).top;
+    final expandedHeaderHeight = topInset +
+        (widget.showToolbar ? kToolbarHeight + 8 : 0) +
+        _searchRowHeight +
+        46 +
+        1;
+    final view = Stack(
+      children: [
+        Positioned.fill(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (n) {
+              if (_searchFocus.hasFocus && n is UserScrollNotification) {
+                _searchFocus.unfocus();
+              }
+              return _scrollChrome.handleNotification(n);
+            },
+            child: !_ready
+                ? const SizedBox.shrink()
+                : TabBarView(
+                    key: ValueKey('tabs-$_category'),
+                    controller: _tabs,
+                    children: [
+                      for (final status in _statuses)
+                        _tab(context, status, topPadding: expandedHeaderHeight),
+                    ],
+                  ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Material(
+            color: headerBg,
+            child: SafeArea(
+              bottom: false,
+              child: ListenableBuilder(
+                listenable: _scrollChrome,
+                builder: (context, _) {
+                  final showChrome = _scrollChrome.visible;
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.showToolbar)
+                        SmoothCollapse(
+                          expanded: showChrome,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          child: SizedBox(
+                            height: kToolbarHeight + 8,
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: widget.headerBuilder != null
+                                  ? widget.headerBuilder!(
+                                      context,
+                                      _categorySwitch(),
+                                      _ready ? _headerActions(theme) : const [],
+                                    )
+                                  : widget.titleBuilder(context, _categorySwitch()),
+                            ),
+                          ),
+                        ),
+                      // Searchbar + Filter and Status tabs stay pinned; only the top navigation collapses.
+                      if (_ready)
+                        SizedBox(height: _searchRowHeight, child: _searchRow(theme))
+                      else
+                        const SizedBox(height: _searchRowHeight),
+                      // Status tabs stay pinned while scrolling down.
+                      _ready ? _tabBar() : const SizedBox(height: 46),
+                      Divider(
+                        height: 1,
+                        thickness: 0.5,
+                        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ],
-      body: !_ready
-          ? const SizedBox.shrink()
-          : TabBarView(
-              key: ValueKey('tabs-$_category'),
-              controller: _tabs,
-              children: [
-                for (final status in _statuses) _tab(context, status),
-              ],
-            ),
     );
     if (!_canSelect) return view;
-    return Stack(
+    final body = Stack(
       children: [
         view,
         ListenableBuilder(
@@ -586,9 +749,24 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
         ),
       ],
     );
+    // When hosted inside HomeScreen's ShellBackScope, _handleBack intercepts
+    // predictive back cleanly before ShellBackScope switches back to Home.
+    // Outside ShellBackScope (standalone route), use a local PopScope.
+    if (_backScope != null) return body;
+    return ListenableBuilder(
+      listenable: _selection,
+      builder: (context, child) => PopScope(
+        canPop: !_selection.active,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && _selection.active) _selection.stop();
+        },
+        child: child!,
+      ),
+      child: body,
+    );
   }
 
-  Widget _tab(BuildContext context, ListEntryStatus? status) {
+  Widget _tab(BuildContext context, ListEntryStatus? status, {double topPadding = 0}) {
     final settings = _current;
     final display = settings.display;
     return UserListTab(
@@ -596,13 +774,11 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
       controller: _controllerFor(_category, status),
       adapter: _adapter,
       display: display,
-      cardProfile: display.subType == DisplaySubType.custom
-          ? _cardProfile(context, display.cardProfileId)
-          : null,
       actions: _actions,
       style: _style(context, showStatus: status == null),
       onClearFilters: _clearFilters,
       selection: _canSelect ? _selection : null,
+      topPadding: topPadding,
     );
   }
 
@@ -619,9 +795,9 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
       shown: [for (final e in _shownEntries) e.id],
       actions: [
         BulkAction(
-          icon: Icons.swap_horiz_rounded,
-          label: s.Bulk_Set_Status,
-          onPressed: picked.isEmpty ? null : () => _bulkStatus(picked),
+          icon: Icons.edit_outlined,
+          label: s.Bulk_Edit,
+          onPressed: picked.isEmpty ? null : () => _bulkEdit(picked),
         ),
         BulkAction(
           icon: Icons.delete_outline_rounded,
@@ -633,16 +809,27 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     );
   }
 
-  Future<void> _bulkStatus(List<ListEntryView> picked) async {
-    final status = await pickBulkStatus(context, isAnime: _isAnime, count: picked.length);
-    if (status == null || !mounted) return;
+  Future<void> _bulkEdit(List<ListEntryView> picked) async {
+    if (_adapter is! MalUserListAdapter) {
+      await _adapter.bulkEdit(context, picked, onSaved: (old, saved) {
+        if (mounted) _applyChange(saved, old: old);
+      });
+      if (mounted) _selection.stop();
+      return;
+    }
+    final edit = await showBulkEditSheet(
+      context,
+      entries: picked,
+      isAnime: _isAnime,
+    );
+    if (edit == null || edit.isEmpty || !mounted) return;
     final writer = MalBulkWriter(cache: _cache);
     await runBulkWithProgress(
       context,
       total: picked.length,
-      work: (onProgress) => writer.setStatus(
+      work: (onProgress) => writer.applyEdit(
         picked,
-        status,
+        edit,
         onProgress: onProgress,
         onSaved: (old, saved) {
           if (mounted) _applyChange(saved, old: old);
@@ -653,6 +840,13 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   }
 
   Future<void> _bulkRemove(List<ListEntryView> picked) async {
+    if (_adapter is! MalUserListAdapter) {
+      await _adapter.bulkRemove(context, picked, onRemoved: (e) {
+        if (mounted) _removeEverywhere(e);
+      });
+      if (mounted) _selection.stop();
+      return;
+    }
     if (!await confirmBulkRemove(context, picked.length) || !mounted) return;
     final writer = MalBulkWriter(cache: _cache);
     await runBulkWithProgress(
@@ -669,39 +863,27 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     if (mounted) _selection.stop();
   }
 
-  Widget _header(ThemeData theme) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          height: 46,
-          child: TabBar(
-            controller: _tabs,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [
-              for (final status in _statuses) Tab(child: _TabLabel(
+  Widget _tabBar() {
+    return SizedBox(
+      height: 46,
+      child: TabBar(
+        controller: _tabs,
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        tabs: [
+          for (final status in _statuses)
+            Tab(
+              child: _TabLabel(
                 key: ValueKey('label-$_category-${status?.name ?? 'all'}'),
                 controller: _controllerFor(_category, status),
                 label: status == null
                     ? S.current.UserList_All
                     : _adapter.statusLabel(status, isAnime: _isAnime),
                 countFromProfile: _profileCount(status),
-              )),
-            ],
-          ),
-        ),
-        SizedBox(height: 48, child: _toolbar(theme)),
-        if (_showsTime)
-          SizedBox(
-            height: _timeLineHeight,
-            child: _TimeLine(
-              tabs: _tabs,
-              statuses: _statuses,
-              controllerOf: (status) => _controllerFor(_category, status),
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -712,79 +894,117 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     return counts[status];
   }
 
-  Widget _toolbar(ThemeData theme) {
-    final settings = _current;
-    final sort = _adapter
-        .sortOptions(_category)
-        .where((o) => o.key == settings.sortKey)
-        .firstOrNull;
-    final filterCount = activeListFilter(settings.filter).activeCount;
-    final asc = settings.direction == SortDirection.ascending;
+  List<Widget> _headerActions(ThemeData theme) => [
+        // "3 pending" while edits wait to reach the tracker (offline, rate limit);
+        // nothing when the queue is empty.
+        const SyncQueuePill(),
+        if (_canSelect) _selectTitlesButton(theme),
+      ];
+
+  Widget _selectTitlesButton(ThemeData theme) => ListenableBuilder(
+        listenable: _selection,
+        builder: (context, _) => IconButton(
+          tooltip: S.current.Bulk_Select,
+          isSelected: _selection.active,
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints.tightFor(width: 42, height: 44),
+          padding: EdgeInsets.zero,
+          icon: const Icon(Icons.checklist_rounded, size: 22.5),
+          selectedIcon: Icon(
+            Icons.checklist_rounded,
+            size: 22.5,
+            color: theme.colorScheme.primary,
+          ),
+          onPressed: () => _selection.active ? _selection.stop() : _selection.start(),
+        ),
+      );
+
+  Widget _filtersButton(ThemeData theme) {
+    final filterCount = activeListFilter(_current.filter).activeCount;
+    return IconButton(
+      tooltip: S.current.UserList_Filter,
+      onPressed: () => _openSheet(ListSortFilterTab.filter),
+      icon: Badge(
+        isLabelVisible: filterCount > 0,
+        label: Text('$filterCount'),
+        child: Icon(filterCount > 0 ? Icons.filter_alt_rounded : Icons.filter_alt_outlined),
+      ),
+    );
+  }
+
+  Widget _searchRow(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    final showInlineSelect = widget.headerBuilder == null && _canSelect;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 8, 6),
       child: Row(
         children: [
-          IconButton(
-            tooltip: _searching ? S.current.UserList_Close_Search : S.current.UserList_Search_In_List,
-            icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded),
-            onPressed: _toggleSearch,
-          ),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              switchInCurve: const Cubic(0.23, 1, 0.32, 1),
-              child: _searching
-                  ? TextField(
+            child: Container(
+              height: 42,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                children: [
+                  Tooltip(
+                    message: S.current.UserList_Search_In_List,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _searchFocus.requestFocus(),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
+                        child: Icon(
+                          Icons.search_rounded,
+                          size: 20,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: TextField(
                       key: const ValueKey('search'),
                       controller: _search,
                       focusNode: _searchFocus,
                       onChanged: _onSearchChanged,
+                      onTapOutside: (_) => _searchFocus.unfocus(),
                       textInputAction: TextInputAction.search,
+                      style: theme.textTheme.bodyMedium,
                       decoration: InputDecoration(
-                        hintText: S.current.UserList_Search_Hint,
+                        hintText: S.current.UserList_Search_In_List,
+                        hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                         isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 10),
                         border: InputBorder.none,
                       ),
-                    )
-                  : Align(
-                      key: const ValueKey('sort'),
-                      alignment: AlignmentDirectional.centerStart,
-                      child: ActionChip(
-                        avatar: Icon(asc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                            size: 16),
-                        label: Text(sort?.label ?? S.current.UserList_Sort,
-                            overflow: TextOverflow.ellipsis),
-                        tooltip: S.current.UserList_Sort,
-                        onPressed: () => _openSheet(ListSortFilterTab.sort),
-                      ),
                     ),
-            ),
-          ),
-          if (_canSelect)
-            ListenableBuilder(
-              listenable: _selection,
-              builder: (context, _) => IconButton(
-                tooltip: S.current.Bulk_Select,
-                isSelected: _selection.active,
-                icon: const Icon(Icons.checklist_rounded),
-                selectedIcon: Icon(Icons.checklist_rounded, color: theme.colorScheme.primary),
-                onPressed: () => _selection.active ? _selection.stop() : _selection.start(),
+                  ),
+                  if (_search.text.isNotEmpty)
+                    IconButton(
+                      tooltip: S.current.UserList_Close_Search,
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                      icon: Icon(Icons.close_rounded, size: 18, color: scheme.onSurfaceVariant),
+                      onPressed: () {
+                        _search.clear();
+                        _applyQuery();
+                        setState(() {});
+                      },
+                    )
+                  else
+                    const SizedBox(width: 12),
+                ],
               ),
             ),
-          IconButton(
-            tooltip: S.current.UserList_Filter,
-            onPressed: () => _openSheet(ListSortFilterTab.filter),
-            icon: Badge(
-              isLabelVisible: filterCount > 0,
-              label: Text('$filterCount'),
-              child: Icon(filterCount > 0 ? Icons.filter_alt_rounded : Icons.filter_alt_outlined),
-            ),
           ),
-          IconButton(
-            tooltip: S.current.UserList_Display,
-            onPressed: () => _openSheet(ListSortFilterTab.display),
-            icon: Icon(settings.display.isGrid ? Icons.grid_view_rounded : Icons.view_agenda_outlined),
-          ),
+          const SizedBox(width: 4),
+          if (showInlineSelect) _selectTitlesButton(theme),
+          _filtersButton(theme),
         ],
       ),
     );
@@ -832,49 +1052,6 @@ class _TabLabel extends StatelessWidget {
               ),
             ],
           ],
-        );
-      },
-    );
-  }
-}
-
-/// "Time left: 41 d 3 h" under the toolbar: follows the visible tab and its controller.
-class _TimeLine extends StatelessWidget {
-  final TabController tabs;
-  final List<ListEntryStatus?> statuses;
-  final UserListTabController Function(ListEntryStatus? status) controllerOf;
-
-  const _TimeLine({required this.tabs, required this.statuses, required this.controllerOf});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: tabs,
-      builder: (context, _) {
-        final status = statuses[tabs.index];
-        return ListenableBuilder(
-          listenable: controllerOf(status),
-          builder: (context, _) {
-            final c = controllerOf(status);
-            final summary = c.isStarted
-                ? listTimeSummary(c.entries, status, partial: c.hasMore)
-                : null;
-            if (summary == null) return const SizedBox.shrink();
-            final theme = Theme.of(context);
-            return Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(start: 16, end: 16),
-                child: Text(
-                  summary.label(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
-              ),
-            );
-          },
         );
       },
     );

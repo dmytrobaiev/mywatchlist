@@ -12,9 +12,9 @@ import 'package:mywatchlist/services/tracker_sync_service.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/Anilist/list/anilist_bulk_edit.dart';
 import 'package:mywatchlist/widgets/Anilist/list/anilist_entry_editor.dart';
-import 'package:mywatchlist/widgets/Anilist/list/anilist_sections.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/widgets/user/list/list_query.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
 import 'package:mywatchlist/widgets/user/sync/tracker_clients.dart';
@@ -229,54 +229,61 @@ void main() {
     });
   });
 
-  group('sections', () {
-    AnilistListEntry d(int id, String status,
-            {bool hidden = false, List<String> lists = const [], String format = 'TV'}) =>
-        AnilistListEntry(
-          entryId: id,
-          mediaId: id,
-          category: 'anime',
-          status: status,
-          hiddenFromStatusLists: hidden,
-          customLists: lists,
-          format: format,
-        );
+  group('status tabs and custom lists', () {
+    test('an entry hidden from the status lists is only in All and its custom lists', () async {
+      final service = _service(_gql([
+        _row(1, 'CURRENT', customLists: [
+          {'name': 'Favourites', 'enabled': true}
+        ]),
+        _row(2, 'COMPLETED', hidden: true, customLists: [
+          {'name': 'Later', 'enabled': true}
+        ]),
+        _row(3, 'COMPLETED'),
+      ]));
+      final adapter = AnilistUserListAdapter(service: service);
+      final all = await adapter.fetch(category: 'anime', status: null, offset: 0, limit: 1000);
+      expect(all.entries.map((e) => e.id).toSet(), {1, 2, 3});
+      final completed = await adapter.fetch(
+          category: 'anime', status: ListEntryStatus.completed, offset: 0, limit: 1000);
+      expect(completed.entries.map((e) => e.id), [3]);
+      expect((await adapter.statusCounts('anime'))![ListEntryStatus.completed], 1);
 
-    test('follow the account order, custom lists included, Rewatching only when used', () {
-      final options = AnilistListOptions.fromJson(_options, isAnime: true);
-      final keys = anilistSections(options, [d(1, 'CURRENT')], isAnime: true)
-          .map((s) => s.key)
-          .toList();
-      expect(keys, [
-        'all',
-        'status:COMPLETED',
-        'status:CURRENT',
-        'custom:Favourites',
-        'status:PLANNING',
-        'status:PAUSED',
-        'status:DROPPED',
-        'custom:Later',
-      ]);
-      final withRewatch =
-          anilistSections(options, [d(1, 'REPEATING')], isAnime: true).map((s) => s.key);
-      expect(withRewatch, contains('status:REPEATING'));
+      final facet = adapter.extraFacets('anime', all.entries).single;
+      expect(facet.key, AnilistFacetKeys.customList);
+      expect(facet.options.map((o) => o.value), ['Favourites', 'Later']);
+      final later = filterEntries(
+        all.entries,
+        const ListFilter(included: {
+          AnilistFacetKeys.customList: {'Later'}
+        }),
+        extraValues: adapter.facetValues,
+      );
+      expect(later.map((e) => e.id), [2]);
     });
 
-    test('split Completed by format and keep hidden entries out of status lists', () {
-      const options = AnilistListOptions(splitCompletedSectionByFormat: true);
-      final details = [
-        d(1, 'COMPLETED'),
-        d(2, 'COMPLETED', format: 'MOVIE'),
-        d(3, 'COMPLETED', format: 'TV_SHORT', hidden: true, lists: ['X']),
-      ];
-      final sections = anilistSections(options, details, isAnime: true);
-      final keys = sections.map((s) => s.key).toList();
-      expect(keys, containsAllInOrder(['status:COMPLETED:TV', 'status:COMPLETED:MOVIE']));
-      expect(keys, isNot(contains('status:COMPLETED:TV_SHORT')));
-      final counts = anilistSectionCounts(sections, details);
-      expect(counts[AnilistSection.all], 3);
-      expect(counts[const AnilistSection.status('COMPLETED', format: 'MOVIE')], 1);
-      expect(const AnilistSection.custom('X').contains(details[2]), isTrue);
+    test('an account without custom lists has no custom list filter', () async {
+      final service = _service(_gql([_row(1, 'CURRENT')], options: const {
+        'scoreFormat': 'POINT_10',
+        'animeList': {'customLists': <String>[]},
+        'mangaList': <String, Object>{},
+      }));
+      final adapter = AnilistUserListAdapter(service: service);
+      final all = await service.all('anime');
+      expect(adapter.extraFacets('anime', all), isEmpty);
+    });
+
+    test('the list sorts AniList keys itself and the rest like MyAnimeList', () async {
+      final service = _service(_gql([
+        _row(1, 'COMPLETED', raw: 73),
+        _row(2, 'COMPLETED', raw: 75),
+        _row(3, 'COMPLETED', raw: 71),
+      ]));
+      final adapter = AnilistUserListAdapter(service: service);
+      final rows = await service.all('anime');
+      final exact = adapter.sortList(rows, 'anime', AnilistSortKeys.exactScore, SortDirection.descending);
+      expect(exact.map((e) => e.id), [2, 1, 3], reason: 'the exact 0-100 score, not the rounded 7');
+      final title = adapter.sortList(rows, 'anime', ListSortKeys.title, SortDirection.ascending);
+      expect(title.map((e) => e.id), [1, 2, 3]);
     });
   });
 
@@ -513,6 +520,11 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(find.text('One'), findsOneWidget);
+      // Nothing changed yet: Save waits for an edit.
+      final save = find.byKey(const ValueKey('al-edit-save'));
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      await tester.tap(find.byKey(const ValueKey('al-edit-status-PAUSED')));
+      await tester.pump();
       await tester.runAsync(() async {
         await tester.tap(find.text(S.current.Edit_Save));
         await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -524,6 +536,7 @@ void main() {
         'mediaId', 'status', 'scoreRaw', 'progress', 'repeat', 'priority', 'private', 'notes',
         'hiddenFromStatusLists', 'customLists', 'advancedScores', 'startedAt', 'completedAt',
       });
+      expect(vars['status'], 'PAUSED');
       expect(vars['scoreRaw'], 75);
       expect(vars['notes'], 'n');
       expect(vars['customLists'], ['Later']);

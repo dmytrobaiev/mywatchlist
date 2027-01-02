@@ -1,0 +1,17 @@
+{
+  "@@locale": "fr_FR",
+  "Kti_Lang_Canonical": "CAN",
+  "Kti_Lang_Canonical_Long": "Titre canonique",
+  "Kti_Canonical_Title": "Titre canonique",
+  "Kti_Romanized_Title": "Romanisé",
+  "Kti_Original_Language": "Langue originale",
+  "Kti_Rating_Rank": "Rang par note",
+  "Kti_Popularity_Rank": "Rang de popularité",
+  "Kti_Kitsu_Page": "Page Kitsu",
+  "Kti_Read": "Lu",
+  "Kti_Approval": "Approbation de la communauté",
+  "Kti_Previous_Chapter": "Chapitre précédent",
+  "Kti_Next_Chapter": "Chapitre suivant",
+  "Kti_Top_Rated": "Les mieux notés",
+  "Kti_Most_Popular": "Les plus populaires"
+}

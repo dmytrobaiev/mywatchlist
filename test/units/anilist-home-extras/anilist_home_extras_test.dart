@@ -9,9 +9,7 @@ import 'package:mywatchlist/services/api/Anilist/anilist_feeds_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_notifications_service.dart';
 import 'package:mywatchlist/services/notifications/notification_service.dart';
-import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/Anilist/anilist_home_sections.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/no_network.dart';
@@ -165,34 +163,22 @@ void main() {
     });
   });
 
-  group('home', () {
-    HomeSectionPreference section(SectionType type) => HomeSectionPreference(type: type, itemCount: 10);
+  group('home parts', () {
+    AnilistFeedsService service(AnilistGraphql gql, {bool signedIn = false}) => AnilistFeedsService(
+          client: gql,
+          discover: AnilistDiscoverService(client: gql, signedIn: () => false, appAdult: () => false),
+          signedIn: () => signedIn,
+          titleLang: () => 'ro',
+          userScope: () => 'u:test',
+          batchWindow: const Duration(milliseconds: 5),
+        );
 
-    test('the plan maps sections to rows; suggested asks recommendations only signed in', () {
-      final sections = [
-        section(SectionType.userList),
-        section(SectionType.suggested),
-        section(SectionType.news),
-        section(SectionType.topScore),
-        section(SectionType.forum),
-      ];
-      final out = AnilistHomePlan.of(sections, signedIn: false);
-      expect(out.sections.map((s) => s.type),
-          [SectionType.userList, SectionType.suggested, SectionType.topScore, SectionType.forum]);
-      expect(out.rowOf, {1: 0, 2: 1});
-      expect(out.recommended, isFalse);
-      expect(out.forum, isTrue);
-      final signedIn = AnilistHomePlan.of(sections, signedIn: true);
-      expect(signedIn.recommended, isTrue);
-      expect(signedIn.key, isNot(out.key));
-    });
-
-    test('one signed-in request; recommendations drop what is on the list', () async {
+    test('parts asked together go out in one signed-in request, parsed per part', () async {
       final log = <({String query, bool auth})>[];
       final gql = _fake(log, (q, auth) => {
             'data': {
-              'row0': {'media': [_media(1)]},
-              'recommended': {
+              'p0': {'media': [_media(1)]},
+              'p1': {
                 'recommendations': [
                   {'id': 1, 'rating': 10, 'media': {'id': 50, 'type': 'ANIME', 'title': {'userPreferred': 'Mine'}},
                     'mediaRecommendation': _media(60, entry: {'status': 'CURRENT'})},
@@ -204,49 +190,84 @@ void main() {
                     'mediaRecommendation': _media(61)},
                 ],
               },
-              'following': {
-                'activities': [
-                  {'__typename': 'ListActivity', 'id': 5, 'status': 'watched episode', 'progress': '4',
-                    'user': {'id': 2, 'name': 'Ann'}, 'media': {'id': 1, 'type': 'ANIME', 'title': {'userPreferred': 'T'}}},
-                ],
-              },
-              'forum': {'threads': [{'id': 8, 'title': 'Best of 2026'}]},
-              'birthdayCharacters': {'characters': [{'id': 1, 'name': {'userPreferred': 'Kuririn'}}]},
-              'birthdayStaff': {'staff': []},
+              'p2': {'threads': [{'id': 8, 'title': 'Best of 2026'}]},
             },
           });
-      final plan = AnilistHomePlan.of(
-        [section(SectionType.suggested), section(SectionType.forum)],
-        signedIn: true,
-      );
-      final feed = await plan.load(_service(gql, signedIn: true));
-      expect(log, hasLength(1));
+      final s = service(gql, signedIn: true);
+      const query = AnilistMediaQuery(category: 'anime', sort: 'SCORE_DESC');
+      final answers = await Future.wait([
+        s.homePart('top', (adult) => AnilistFeedsService.mediaPart(query, 10, adult: adult)),
+        s.homePart('forYou', (_) => AnilistFeedsService.recommendationsPart(fromMyList: true), auth: true),
+        s.homePart('forum', (_) => AnilistFeedsService.threadsPart()),
+      ]);
+      expect(log, hasLength(1), reason: 'one request for the three parts');
       expect(log.single.auth, isTrue);
       expect(log.single.query, contains('recommendations(onList: true, sort: [RATING_DESC])'));
-      expect(log.single.query, contains('activities(isFollowing: true'));
-      final recs = feed.recommendations(AnilistHomeParts.recommended, notOnList: true)!;
+      expect(log.single.query, contains('isAdult: false'));
+      expect(answers[0].media(AnilistHomeParts.one)!.single.id, 1);
+      final recs = answers[1].recommendations(AnilistHomeParts.one, notOnList: true)!;
       expect(recs.map((r) => r.to.id), [61], reason: 'not on the list, voted, once');
-      expect(recs.single.from!.title, 'Mine');
-      expect(feed.activities(AnilistHomeParts.following)!.single.user!.name, 'Ann');
-      expect(feed.threads(AnilistHomeParts.forum)!.single.title, 'Best of 2026');
-      expect(feed.people(AnilistHomeParts.birthdayCharacters, isStaff: false)!.single.person.name, 'Kuririn');
-      expect(feed.media(AnilistHomeParts.row(0))!.single.id, 1);
+      expect(answers[2].threads(AnilistHomeParts.one)!.single.title, 'Best of 2026');
+
+      expect(s.peekHomePart('top', maxAge: const Duration(minutes: 5)), isNotNull);
+      await s.homePart('top', (adult) => AnilistFeedsService.mediaPart(query, 10, adult: adult));
+      expect(log, hasLength(1), reason: 'kept');
+      s.clear();
+      expect(s.peekHomePart('top', maxAge: const Duration(minutes: 5)), isNull);
     });
 
-    test('a dead session sends the public parts anonymously', () async {
+    test('the same part asked twice is asked once; many parts split', () async {
+      final log = <({String query, bool auth})>[];
+      final gql = _fake(log, (q, auth) => {
+            'data': {for (var i = 0; i < 10; i++) 'p$i': {'threads': []}},
+          });
+      final s = service(gql);
+      final futures = [
+        for (var i = 0; i < 12; i++) s.homePart('forum$i', (_) => AnilistFeedsService.threadsPart()),
+        s.homePart('forum0', (_) => AnilistFeedsService.threadsPart()),
+      ];
+      await Future.wait(futures);
+      expect(log, hasLength(2), reason: 'at most ${AnilistFeedsService.maxPartsPerRequest} parts a request');
+      expect('forum: Page'.allMatches(log.first.query), isEmpty);
+      expect('threads('.allMatches(log.first.query).length + 'threads('.allMatches(log.last.query).length, 12);
+    });
+
+    test('a dead session sends the public parts anonymously; auth parts fail alone', () async {
       final log = <({String query, bool auth})>[];
       final gql = AnilistGraphql(sender: (body, {required auth}) async {
         final query = (jsonDecode(body) as Map<String, dynamic>)['query'] as String;
         log.add((query: query, auth: auth));
         if (auth) throw const AnilistSessionExpired();
-        return http.Response(jsonEncode({'data': {'row0': {'media': []}}}), 200);
+        return http.Response(jsonEncode({'data': {'p0': {'media': []}}}), 200);
       });
-      final plan = AnilistHomePlan.of([section(SectionType.suggested)], signedIn: true);
-      final feed = await plan.load(_service(gql, signedIn: true));
+      final s = service(gql, signedIn: true);
+      final answers = await Future.wait([
+        s.homePart('trending', (adult) => AnilistFeedsService.mediaPart(
+            const AnilistMediaQuery(category: 'anime', sort: 'TRENDING_DESC'), 10, adult: adult)),
+        s.homePart('following', (_) => AnilistFeedsService.followingPart(), auth: true),
+      ]);
       expect(log.map((l) => l.auth), [true, false]);
-      expect(log.last.query, isNot(contains('recommendations')));
-      expect(feed.media(AnilistHomeParts.row(0)), isEmpty);
-      expect(feed.recommendations(AnilistHomeParts.recommended), isNull);
+      expect(log.last.query, isNot(contains('activities')));
+      expect(answers[0].media(AnilistHomeParts.one), isEmpty);
+      expect(answers[1].activities(AnilistHomeParts.one), isNull);
+    });
+
+    test('the week schedule keeps every episode, of the given titles only', () async {
+      final part = AnilistFeedsService.airingPart(DateTime.utc(2027), DateTime.utc(2027, 1, 8), mediaIds: [1, 2]);
+      expect(part, contains('mediaId_in: [1, 2]'));
+      final feed = AnilistFeed(
+        AnilistBatch({
+          AnilistHomeParts.one: {
+            'airingSchedules': [
+              {'episode': 5, 'airingAt': 1798761600, 'media': _media(1)},
+              {'episode': 6, 'airingAt': 1798848000, 'media': _media(1)},
+            ],
+          },
+        }, const {}),
+        at: DateTime(2027),
+      );
+      expect(feed.schedule(AnilistHomeParts.one)!.map((m) => m.nextEpisode), [5, 6]);
+      expect(feed.airing(AnilistHomeParts.one)!.map((m) => m.nextEpisode), [5]);
     });
   });
 

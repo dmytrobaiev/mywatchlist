@@ -188,7 +188,7 @@ void main() {
     });
   });
 
-  testWidgets('the search over every catalogue shows one row per catalogue', (tester) async {
+  testWidgets('the search over every catalogue shows one tab per catalogue with results', (tester) async {
     await S.load(const Locale('en'));
     final asked = <String>[];
     final client = SimklClient(
@@ -213,9 +213,13 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(asked.toSet(), {'/search/tv', '/search/anime', '/search/movie'});
-    expect(find.text('Dune show'), findsOneWidget);
+    expect(find.widgetWithText(Tab, 'Movies'), findsOneWidget);
+    expect(find.widgetWithText(Tab, 'TV shows'), findsOneWidget);
+    expect(find.widgetWithText(Tab, 'Anime'), findsNothing, reason: 'no anime matches');
     expect(find.text('Dune movie'), findsOneWidget);
-    expect(find.text('No results found'), findsOneWidget, reason: 'no anime matches');
+    await tester.tap(find.widgetWithText(Tab, 'TV shows'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dune show'), findsOneWidget);
   });
 }
 

@@ -20,8 +20,8 @@ import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
 import 'fixtures.dart';
 
 /// MAL over a fake HTTP client: `GET /{anime|manga}/{id}` answers [content]
-/// with the stored list entry, `PUT …/my_list_status` merges the form body
-/// into it and answers the whole entry, as the real API does.
+/// with the stored list entry, `PATCH` / `PUT …/my_list_status` merges the form
+/// body into it and answers the whole entry, as the real API does.
 class _FakeMal {
   _FakeMal(this.content, {required this.isAnime})
       : entry = Map<String, dynamic>.from(
@@ -46,7 +46,7 @@ class _FakeMal {
   };
 
   MockClient get client => MockClient((req) async {
-        if (req.method == 'PUT') {
+        if (req.method == 'PATCH' || req.method == 'PUT') {
           final form = Uri.splitQueryString(req.body);
           puts.add(form);
           for (final e in form.entries) {

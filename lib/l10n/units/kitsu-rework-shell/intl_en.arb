@@ -1,0 +1,86 @@
+{
+  "@@locale": "en",
+  "Ksh_Account_Settings": "Titles, ratings and adult content",
+  "Ksh_Account_Settings_Desc": "How Kitsu shows titles and scores, and where adult content appears",
+  "Ksh_Notif_Settings": "Notification settings",
+  "Ksh_Notif_Settings_Desc": "What Kitsu notifies you about, by email, in its app and in the browser",
+  "Ksh_Sec_On_Kitsu": "On Kitsu",
+  "Ksh_Prefs_Title": "Kitsu preferences",
+  "Ksh_Prefs_Desc": "Start page, trailers, adding titles",
+  "Ksh_Group_Titles": "Titles",
+  "Ksh_Title_Language": "Title language",
+  "Ksh_Title_Canonical": "Most common title",
+  "Ksh_Title_Romanized": "Romanized title",
+  "Ksh_Title_Localized": "English title",
+  "Ksh_Group_Ratings": "Ratings",
+  "Ksh_Rating_System": "Rating system",
+  "Ksh_Rating_Simple": "Simple (4 smileys)",
+  "Ksh_Rating_Regular": "Regular (5 stars, half stars)",
+  "Ksh_Rating_Advanced": "Advanced (1 to 10, half points)",
+  "Ksh_Group_Adult": "Adult content",
+  "Ksh_Sfw_Filter": "Adult content",
+  "Ksh_Sfw_Hide": "Hide all adult content",
+  "Ksh_Sfw_Following": "Only in the following feed",
+  "Ksh_Sfw_Everywhere": "Show everywhere",
+  "Ksh_Notif_Type_Mentions": "Mentions",
+  "Ksh_Notif_Type_Replies": "Replies",
+  "Ksh_Notif_Type_Likes": "Likes",
+  "Ksh_Notif_Type_Follows": "New followers",
+  "Ksh_Notif_Type_Posts": "Posts on your profile",
+  "Ksh_Notif_Type_Reaction_Votes": "Likes on your reactions",
+  "Ksh_Notif_Type_Airing": "New episodes",
+  "Ksh_Channel_Web": "Browser",
+  "Ksh_Channel_Mobile": "Kitsu mobile app",
+  "Ksh_Channel_Email": "Email",
+  "Ksh_Save_Failed": "Kitsu did not save the change",
+  "Ksh_Load_Failed": "Kitsu settings couldn't be loaded",
+  "Ksh_Retry": "Retry",
+  "Ksh_Notif_Group_Episodes": "Episodes",
+  "Ksh_Notif_Post_Mention": "mentioned you in a post",
+  "Ksh_Notif_Comment_Mention": "mentioned you in a comment",
+  "Ksh_Notif_Reply": "replied to you",
+  "Ksh_Notif_Post_Like": "liked your post",
+  "Ksh_Notif_Comment_Like": "liked your comment",
+  "Ksh_Notif_Reaction_Vote": "liked your reaction",
+  "Ksh_Notif_Invited": "invited you to a group",
+  "Ksh_Notif_Other": "sent you a notification",
+  "Ksh_Notif_Mark_Failed": "Notifications couldn't be marked as read",
+  "Ksh_Notif_Aired_Episode": "Episode {number} of {title} is out",
+  "@Ksh_Notif_Aired_Episode": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "Ksh_Notif_Aired_Chapter": "Chapter {number} of {title} is out",
+  "@Ksh_Notif_Aired_Chapter": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "Ksh_Notif_Aired_Title": "{title}: a new release is out",
+  "@Ksh_Notif_Aired_Title": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "Ksh_And_Others": "{count, plural, one{and 1 other} other{and {count} others}}",
+  "@Ksh_And_Others": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
+}

@@ -67,10 +67,8 @@ void main() {
 
   test('the settings only offer what the tracker can draw', () {
     expect(homeSectionAvailable(AccountType.myanimelist, SectionType.features), isTrue);
-    expect(homeSectionAvailable(AccountType.anilist, SectionType.features), isFalse);
-    expect(homeSectionAvailable(AccountType.anilist, SectionType.forum), isTrue);
     expect(homeSectionAvailable(AccountType.kitsu, SectionType.forum), isFalse);
-    expect(homeSectionAvailable(AccountType.simkl, SectionType.topManga), isFalse);
-    expect(homeSectionAvailable(AccountType.simkl, SectionType.topScore), isTrue);
+    // AniList and Simkl have their own home settings (lib/pages/Anilist/anilist_home_settings_page.dart,
+    // lib/pages/Simkl/simkl_home_settings_page.dart).
   });
 }

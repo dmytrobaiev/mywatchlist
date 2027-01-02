@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_viewer.dart';
 import 'package:mywatchlist/user/base_user.dart' show AuthStatus;
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
@@ -320,9 +321,10 @@ class AnilistMediaQuery {
 
   bool get hasSearch => (search ?? '').trim().isNotEmpty;
 
-  /// The sort actually sent: `SEARCH_MATCH` without a text means nothing to AniList, so the
-  /// most popular come first then.
-  String get effectiveSort => sort == AnilistSorts.searchMatch && !hasSearch ? 'POPULARITY_DESC' : sort;
+  /// The sort actually sent. AniList's `SEARCH_MATCH` ranks badly ("dragon" puts Tobidase!
+  /// Machine Hiryuu before Dragon Ball) and means nothing without a text: the relevance sort is
+  /// the most popular matches first, which still finds an exact title (the search filters).
+  String get effectiveSort => sort == AnilistSorts.searchMatch ? 'POPULARITY_DESC' : sort;
 
   String get key => [
         category, sort, search, season, seasonYear, status, statuses.join('+'), formats.join('+'),
@@ -694,11 +696,15 @@ class AnilistDiscoverService {
     bool Function()? signedIn,
     bool Function()? appAdult,
     DateTime Function()? clock,
+    AnilistViewer? viewer,
   })  : _client = client,
         _titleLang = titleLang ?? (() => Preferences.general.preferredTitle.name),
         _signedIn = signedIn ?? _anilistSignedIn,
         _appAdult = appAdult ?? (() => Preferences.general.nsfw),
-        _clock = clock ?? DateTime.now;
+        _ownViewer = viewer ??
+            (client == null && clock == null
+                ? null
+                : AnilistViewer(client: client, clock: clock, owner: () => null));
 
   static AnilistDiscoverService instance = AnilistDiscoverService();
 
@@ -706,9 +712,12 @@ class AnilistDiscoverService {
   final String Function() _titleLang;
   final bool Function() _signedIn;
   final bool Function() _appAdult;
-  final DateTime Function() _clock;
+  final AnilistViewer? _ownViewer;
 
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
+
+  /// The shared `Viewer` read ([AnilistViewer.instance] unless a client or clock is given).
+  AnilistViewer get _viewer => _ownViewer ?? AnilistViewer.instance;
 
   static bool _anilistSignedIn() {
     final user = UserAnilistV2.instance;
@@ -740,36 +749,20 @@ class AnilistDiscoverService {
     return (season, m == 12 ? date.year + 1 : date.year);
   }
 
-  ({DateTime at, bool value})? _viewerAdult;
-  Future<bool>? _viewerAdultLoading;
-
   /// Whether adult titles may show: signed in to AniList, the account's own
-  /// `displayAdultContent` (kept an hour); signed out, or when it cannot be read, the app's
-  /// NSFW switch.
+  /// `displayAdultContent` (from the shared [AnilistViewer], kept an hour); signed out, or
+  /// when it cannot be read, the app's NSFW switch.
   Future<bool> adultAllowed() async {
-    if (!_signedIn()) {
-      _viewerAdult = null;
+    if (!_signedIn()) return _appAdult();
+    try {
+      return (await _viewer.get()).displayAdultContent;
+    } catch (_) {
       return _appAdult();
     }
-    final kept = _viewerAdult;
-    if (kept != null && _clock().difference(kept.at) < const Duration(hours: 1)) return kept.value;
-    return _viewerAdultLoading ??= () async {
-      try {
-        final data = await _gql.query('query { Viewer { options { displayAdultContent } } }', auth: true);
-        final options = (data['Viewer'] as Map?)?['options'];
-        final value = options is Map && options['displayAdultContent'] == true;
-        _viewerAdult = (at: _clock(), value: value);
-        return value;
-      } catch (_) {
-        return _appAdult();
-      } finally {
-        _viewerAdultLoading = null;
-      }
-    }();
   }
 
   /// Forgets the account's adult option (account change, settings changed on anilist.co).
-  void resetAdult() => _viewerAdult = null;
+  void resetAdult() => _viewer.invalidate();
 
   /// Titles of [q] as cards (home and explore rows).
   Future<AnilistMediaPage> media(AnilistMediaQuery q, {int page = 1, int perPage = 20}) async {

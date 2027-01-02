@@ -1,0 +1,16 @@
+{
+  "@@locale": "en",
+  "Alpe_Sort_Favourites": "Most favourited",
+  "Alpe_Full_Name": "Full name",
+  "Alpe_Native_Name": "Native name",
+  "Alpe_Description": "Description",
+  "Alpe_Appearances": "Appearances",
+  "Alpe_Production": "Production credits",
+  "Alpe_Studio": "Studio",
+  "Alpe_Share_Studio": "Share studio",
+  "Alpe_Animation_Studio": "Animation studio",
+  "Alpe_Producer": "Producer",
+  "Alpe_Titles": "Titles",
+  "Alpe_Co_Productions": "Other studios",
+  "Alpe_Co_Production": "Not the main studio"
+}

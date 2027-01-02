@@ -1,0 +1,10 @@
+{
+  "@@locale": "en",
+  "Alr_Rate_Limited": "AniList is limiting requests: the order shows what has loaded so far.",
+  "Alr_Rate_Limited_Root": "AniList is limiting requests. Wait a minute, then try again.",
+  "Alr_Source": "SOURCE",
+  "Alr_Adaptation": "ADAPTATION",
+  "Alr_Chapters_Short": "{count, plural, =1{1 ch} other{{count} chs}}",
+  "@Alr_Chapters_Short": { "placeholders": { "count": { "type": "int" } } },
+  "Alr_Share_Order": "Share the watch order"
+}

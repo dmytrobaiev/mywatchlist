@@ -12,9 +12,9 @@ import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media_detail.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
+import 'package:mywatchlist/services/api/Anilist/meta/anilist_art_client.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/Anilist/list/anilist_entry_editor.dart';
-import 'package:mywatchlist/widgets/Anilist/media/anilist_media_entry.dart';
 import 'package:mywatchlist/widgets/Anilist/media/anilist_media_format.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -224,6 +224,11 @@ class _Fake {
           if (q.contains('threads:')) 'threads': _threads,
         });
       }
+      if (q.contains('activities(')) {
+        return _ok({
+          'Page': {'pageInfo': {'hasNextPage': false}, 'activities': []}
+        });
+      }
       if (q.contains('characters(page')) {
         return _ok({
           'Media': {
@@ -267,6 +272,8 @@ class _Fake {
   AnilistMediaDetailService service({bool signedIn = false}) =>
       AnilistMediaDetailService(client: client, signedIn: signedIn);
 }
+
+AnilistArtClient _noArt() => AnilistArtClient(fetch: (_) async => http.Response('{}', 404));
 
 Widget _app(Widget home) => MaterialApp(
       localizationsDelegates: const [S.delegate],
@@ -344,7 +351,7 @@ void main() {
       expect(d!.entry, isNull);
     });
 
-    test('keeps the page ten minutes', () async {
+    test('keeps the page thirty minutes', () async {
       final fake = _Fake();
       final service = fake.service();
       await service.detail(154587);
@@ -356,37 +363,6 @@ void main() {
   });
 
   group('rules', () {
-    final today = DateTime(2026, 10, 29);
-    AnilistListEntry entry(String status, int progress, {String? completed, int repeat = 0}) =>
-        AnilistListEntry(
-          entryId: 1,
-          mediaId: 2,
-          category: 'anime',
-          status: status,
-          progress: progress,
-          repeat: repeat,
-          scoreRaw: 75,
-          completedAt: completed,
-        );
-
-    test('+1 sends the progress alone, never the score', () {
-      final vars = anilistPlusOne(entry('CURRENT', 3), total: 12, today: today).toVariables();
-      expect(vars['progress'], 4);
-      expect(vars.containsKey('score'), isFalse);
-      expect(vars.containsKey('scoreRaw'), isFalse);
-      expect(vars.containsKey('status'), isFalse);
-    });
-
-    test('+1 on a planned title starts it; the last episode completes it', () {
-      final start = anilistPlusOne(entry('PLANNING', 0), total: 12, today: today).toVariables();
-      expect(start['status'], 'CURRENT');
-      expect(start['startedAt'], isNotNull);
-      final last = anilistPlusOne(entry('REPEATING', 11, repeat: 1), total: 12, today: today).toVariables();
-      expect(last['status'], 'COMPLETED');
-      expect(last['repeat'], 2);
-      expect(last['completedAt'], isNotNull);
-    });
-
     test('a vote moves the rating by the difference', () {
       const r = AnilistRecommendation(
         id: 1,
@@ -409,32 +385,33 @@ void main() {
   group('page', () {
     Future<void> pumpPage(WidgetTester tester, _Fake fake,
         {bool signedIn = false, AnilistListWrite? write}) async {
-      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.physicalSize = const Size(800, 6000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(_app(AnilistMediaPage(
+      await tester.pumpWidget(_app(AnilistDetailScreen(
         id: 154587,
         service: fake.service(signedIn: signedIn),
         actions: AnilistActions(client: fake.client),
         social: AnilistSocialService(client: fake.client, signedIn: signedIn),
         write: write ?? AnilistListWrite(client: fake.client),
         lists: AnilistListService(client: fake.client),
+        art: _noArt(),
         clock: () => DateTime(2026, 10, 29),
       )));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('shows AniList scores, labels, rankings and tabs', (tester) async {
+    testWidgets('shows AniList scores, rankings, sections and the list button', (tester) async {
       await pumpPage(tester, _Fake());
       expect(find.text('Sousou no Frieren'), findsWidgets);
-      expect(find.text('91%'), findsOneWidget);
-      expect(find.text('90%'), findsOneWidget);
+      expect(find.text('91%'), findsWidgets);
+      expect(find.text('90%'), findsWidgets);
+      expect(find.text('# 1'), findsOneWidget);
       expect(find.text('#1 Highest rated all time'), findsOneWidget);
-      expect(find.text('Ep 8 in ' '${AnilistMediaFormat.countdown(DateTime.fromMillisecondsSinceEpoch(4102444800 * 1000, isUtc: true))}'),
-          findsOneWidget);
-      expect(find.text('Overview'), findsOneWidget);
-      expect(find.text('Relations'), findsOneWidget);
-      expect(find.text('Add to list'), findsOneWidget);
+      expect(find.text('Synopsis'), findsOneWidget);
+      expect(find.text('Related'), findsWidgets);
+      // Signed out: no list button.
+      expect(find.byType(FloatingActionButton), findsNothing);
       // Spoiler tags stay hidden until asked.
       expect(find.textContaining('Travel'), findsOneWidget);
       expect(find.textContaining('Time Skip'), findsNothing);
@@ -443,27 +420,16 @@ void main() {
       expect(find.textContaining('Time Skip'), findsOneWidget);
     });
 
-    testWidgets('signed in: entry card, followed users, and +1 writes the progress only', (tester) async {
+    testWidgets('signed in: no entry card (status on the header and the list button), followed users',
+        (tester) async {
       final fake = _Fake(entry: _entry);
       await pumpPage(tester, fake, signedIn: true);
-      expect(find.text('6 / 28'), findsOneWidget);
-      expect(find.text('8.5'), findsOneWidget);
+      expect(find.text('6 / 28'), findsWidgets); // the header's progress
+      expect(find.byTooltip('Add one'), findsNothing);
       expect(find.text('Continue watching'), findsOneWidget);
-      expect(fake.writes, isEmpty);
-
-      await tester.tap(find.byTooltip('Add one'));
-      await tester.pumpAndSettle();
-      final save = fake.writes.single;
-      expect(save['query'], contains('SaveMediaListEntry'));
-      expect((save['variables'] as Map)['progress'], 7);
-      expect((save['variables'] as Map).containsKey('scoreRaw'), isFalse);
-      expect(find.text('7 / 28'), findsOneWidget);
-
-      await tester.tap(find.text('Social'));
-      await tester.pumpAndSettle();
       expect(find.text('Friend'), findsOneWidget);
-      expect(find.byIcon(Icons.star_rounded), findsWidgets);
       expect(find.text('Episode 7 Discussion'), findsOneWidget);
+      expect(fake.writes, isEmpty);
     });
 
     testWidgets('favourite and recommendation vote are written only on tap', (tester) async {
@@ -475,7 +441,9 @@ void main() {
       expect(fake.writes.single['query'], contains('animeId'));
       expect(find.byTooltip('Remove from favourites'), findsOneWidget);
 
-      await tester.tap(find.text('Relations'));
+      final viewAll = find.byKey(const ValueKey('anilist-view-all-recommendations'));
+      await tester.ensureVisible(viewAll);
+      await tester.tap(viewAll);
       await tester.pumpAndSettle();
       expect(find.text('Violet Evergarden'), findsWidgets);
       await tester.tap(find.byTooltip('Good recommendation').first);
@@ -497,15 +465,16 @@ void main() {
 
     testWidgets('the editor result replaces the entry', (tester) async {
       final fake = _Fake(entry: _entry);
-      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.physicalSize = const Size(800, 6000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       AnilistEditTarget? opened;
-      await tester.pumpWidget(_app(AnilistMediaPage(
+      await tester.pumpWidget(_app(AnilistDetailScreen(
         id: 154587,
         service: fake.service(signedIn: true),
         social: AnilistSocialService(client: fake.client, signedIn: true),
         lists: AnilistListService(client: fake.client),
+        art: _noArt(),
         editor: (context, target) async {
           opened = target;
           return AnilistEditSaved(AnilistListEntry.fromJson(
@@ -517,7 +486,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened!.total, 28);
       expect(opened!.entry!.scoreRaw, 85);
-      expect(find.text('28 / 28'), findsOneWidget);
+      expect(find.text('28 / 28'), findsWidgets);
       expect(fake.writes, isEmpty);
     });
   });
@@ -527,8 +496,13 @@ void main() {
         (tester) async {
       final fake = _Fake();
       final previous = AnilistMediaDetailService.instance;
+      final previousArt = AnilistArtClient.instance;
       AnilistMediaDetailService.instance = fake.service();
-      addTearDown(() => AnilistMediaDetailService.instance = previous);
+      AnilistArtClient.instance = _noArt();
+      addTearDown(() {
+        AnilistMediaDetailService.instance = previous;
+        AnilistArtClient.instance = previousArt;
+      });
       await tester.pumpWidget(_app(Builder(
         builder: (context) => Column(
           children: [
@@ -546,13 +520,13 @@ void main() {
       )));
       await tester.tap(find.text('title'));
       await tester.pumpAndSettle();
-      expect(find.byType(AnilistMediaPage), findsOneWidget);
-      Navigator.of(tester.element(find.byType(AnilistMediaPage))).pop();
+      expect(find.byType(AnilistDetailScreen), findsOneWidget);
+      Navigator.of(tester.element(find.byType(AnilistDetailScreen))).pop();
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('row'));
       await tester.pumpAndSettle();
-      expect(find.byType(AnilistMediaPage), findsOneWidget);
+      expect(find.byType(AnilistDetailScreen), findsOneWidget);
     });
 
     test('anilist.co title links go to the native page', () {

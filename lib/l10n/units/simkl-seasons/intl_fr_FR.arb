@@ -1,0 +1,22 @@
+{
+  "@@locale": "fr_FR",
+  "Sks_Seasons": "Saisons",
+  "Sks_Season_Number": "Saison {number}",
+  "Sks_Current_Season": "Saison en cours",
+  "Sks_Episode_Count": "{count, plural, =0{Aucun épisode} =1{1 épisode} other{{count} épisodes}}",
+  "Sks_Watched_Count": "{watched}/{total} vus",
+  "Sks_No_Seasons": "Aucune saison répertoriée",
+  "Sks_Latest": "Dernier",
+  "Sks_Up_Next": "À suivre",
+  "Sks_Finale": "Final",
+  "Sks_Watched": "Vu",
+  "Sks_Mark_Watched": "Marquer comme vu",
+  "Sks_Mark_Unwatched": "Marquer comme non vu",
+  "Sks_Directed_By": "Réalisation",
+  "Sks_Written_By": "Scénario",
+  "Sks_Guest_Stars": "Invités",
+  "Sks_Crew_Count": "{count, plural, =1{1 membre de l'équipe} other{{count} membres de l'équipe}}",
+  "Sks_Season_Cast": "Distribution de la saison",
+  "Sks_Open_Tmdb": "Ouvrir sur TMDB",
+  "Sks_Open_Imdb": "Ouvrir sur IMDb"
+}

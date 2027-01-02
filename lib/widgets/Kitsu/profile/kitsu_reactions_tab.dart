@@ -1,23 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_social.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_profile.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_social.dart' show KitsuPager;
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_paged_tab.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_rows.dart';
 
-/// The "Reactions" tab: the short takes the user wrote on titles, newest first.
+/// The "Reactions" tab: the short takes the user wrote on titles, newest first. The first page
+/// is read when the tab first shows and kept like the profile.
 class KitsuReactionsTab extends StatelessWidget {
-  final String slug;
-  final KitsuSocial? social;
+  final String userId;
+  final KitsuProfiles? profiles;
 
-  const KitsuReactionsTab({super.key, required this.slug, this.social});
+  const KitsuReactionsTab({super.key, required this.userId, this.profiles});
 
   @override
   Widget build(BuildContext context) {
-    final api = social ?? KitsuSocial.instance;
+    final api = profiles ?? KitsuProfiles.instance;
     return KitsuPagedList<KitsuReaction>(
-      storageKey: 'kitsu_reactions_$slug',
-      createPager: () => KitsuPager((page) => api.reactions(slug, page)),
+      storageKey: 'kitsu_reactions_$userId',
+      createPager: () => KitsuPager((page) => api.reactions(userId, page)),
       emptyText: S.of(context).Kitsu_Reactions_Empty,
       itemBuilder: (context, reaction) => _ReactionCard(key: ValueKey(reaction.id), reaction: reaction),
     );

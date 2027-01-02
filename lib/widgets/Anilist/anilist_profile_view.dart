@@ -1,33 +1,41 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/widgets/common/app_colors.dart';
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:mywatchlist/cache/bookmarks.dart' show BookmarkKind;
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/pages/Anilist/anilist_other_list_page.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_settings_page.dart';
-import 'package:mywatchlist/screens/user_profile/user_profile_data.dart'
-    show UserProfileUnavailable;
 import 'package:mywatchlist/services/api/Anilist/anilist_follow_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_profile_service.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
+import 'package:mywatchlist/widgets/Anilist/profile/profile_about.dart';
+import 'package:mywatchlist/widgets/Anilist/profile/profile_actions.dart';
 import 'package:mywatchlist/widgets/Anilist/profile/profile_favourites.dart';
 import 'package:mywatchlist/widgets/Anilist/profile/profile_find_user.dart';
+import 'package:mywatchlist/widgets/Anilist/profile/profile_format.dart';
 import 'package:mywatchlist/widgets/Anilist/profile/profile_header.dart';
-import 'package:mywatchlist/widgets/Anilist/profile/profile_overview.dart';
+import 'package:mywatchlist/widgets/Anilist/profile/profile_history.dart';
 import 'package:mywatchlist/widgets/Anilist/profile/profile_social.dart';
+import 'package:mywatchlist/widgets/Anilist/profile/profile_states.dart';
 import 'package:mywatchlist/widgets/Anilist/profile/profile_stats.dart';
-import 'package:mywatchlist/widgets/Anilist/social/anilist_activity_feed.dart';
+import 'package:mywatchlist/widgets/Anilist/profile/profile_tabs.dart';
+import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
-import 'package:mywatchlist/widgets/user/profile/profile_format.dart';
-import 'package:mywatchlist/widgets/user/profile/profile_states.dart';
 
-/// An AniList profile, as AniList's own apps draw it: the user's banner, avatar, name and
-/// badges over five lazily built tabs, Overview, Activity, Favourites, Stats and Social.
+export 'package:mywatchlist/widgets/Anilist/profile/profile_tabs.dart' show AnilistProfileTab;
+
+/// An AniList profile on MAL's profile UI: a pinned header (the user's AniList banner,
+/// avatar, name, supporter badge, join date, follower counts, Follow and Message) over MAL's
+/// icon tab strip and lazily built tabs (Lists, Stats, Social, About, Favourites, History).
+/// Every number comes from AniList.
+///
 /// [username] null = the signed-in user. Without a [Scaffold] of its own, so it sits in the
-/// home shell as well as in a pushed page.
+/// home shell as well as in a pushed page. Another user's profile opens on their lists (as on
+/// MAL), the own one on Stats, or on the tab left last.
 class AnilistProfileView extends StatefulWidget {
   final String? username;
   final bool showBack;
@@ -37,6 +45,12 @@ class AnilistProfileView extends StatefulWidget {
   /// Buttons shown before the menu of the header (the AniList app's bar buttons).
   final List<Widget> barActions;
 
+  /// The tab to open on; null = the default one (see the class doc).
+  final AnilistProfileTab? initialTab;
+
+  /// Test hook: replaces the History tab's activity feed.
+  final Widget? historyFeed;
+
   const AnilistProfileView({
     super.key,
     this.username,
@@ -44,7 +58,13 @@ class AnilistProfileView extends StatefulWidget {
     this.service,
     this.follow,
     this.barActions = const [],
+    this.initialTab,
+    this.historyFeed,
   });
+
+  /// Tests: forget the tab left last on the own profile.
+  @visibleForTesting
+  static void resetLastTab() => _BodyState._lastSelfTab = null;
 
   @override
   State<AnilistProfileView> createState() => _AnilistProfileViewState();
@@ -71,7 +91,6 @@ class _AnilistProfileViewState extends State<AnilistProfileView> {
       final profile = await _service.load(
         username: widget.username,
         force: force,
-        maxAge: const Duration(minutes: 5),
       );
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -83,6 +102,13 @@ class _AnilistProfileViewState extends State<AnilistProfileView> {
       // A refresh that fails keeps the profile already on screen.
       if (_profile == null) setState(() => _error = e);
     }
+  }
+
+  /// Pull to refresh: the profile and its statistics are read again.
+  Future<void> _refresh() async {
+    _service.clear();
+    (widget.follow ?? AnilistFollowService.instance).clear();
+    await _load(force: true);
   }
 
   void _retry() {
@@ -101,12 +127,13 @@ class _AnilistProfileViewState extends State<AnilistProfileView> {
           AppBar(
             automaticallyImplyLeading: widget.showBack,
             title: Text(widget.username ?? s.Prof_Title_Own),
+            actions: widget.barActions,
           ),
           Expanded(
             child: error == null
-                ? ProfileLoading(label: s.Prof_Loading)
+                ? AnilistProfileLoading(label: s.Prof_Loading)
                 : error is AnilistSessionExpired
-                    ? ProfileMessage(
+                    ? AnilistProfileMessage(
                         icon: Icons.lock_outline,
                         title: s.Al_Session_Expired,
                         body: s.Al_Profile_Session_Expired_Body,
@@ -116,14 +143,12 @@ class _AnilistProfileViewState extends State<AnilistProfileView> {
                           if (mounted) _retry();
                         },
                       )
-                    : ProfileMessage(
-                        icon: error is UserProfileUnavailable
+                    : AnilistProfileMessage(
+                        icon: error is AnilistUserNotFound
                             ? Icons.person_off_outlined
                             : Icons.cloud_off_outlined,
                         title: s.Prof_Error_Title,
-                        body: error is UserProfileUnavailable
-                            ? s.Prof_Not_Found_Body
-                            : s.Prof_Error_Body,
+                        body: error is AnilistUserNotFound ? s.Prof_Not_Found_Body : s.Prof_Error_Body,
                         actionLabel: s.Prof_Retry,
                         onAction: _retry,
                       ),
@@ -132,15 +157,20 @@ class _AnilistProfileViewState extends State<AnilistProfileView> {
       );
     }
     final own = UserAnilistV2.instance.username;
-    return _Body(
-      key: ValueKey(profile.data.username.toLowerCase()),
-      profile: profile,
-      isSelf: widget.username == null ||
-          (own != null && own.toLowerCase() == profile.data.username.toLowerCase()),
-      showBack: widget.showBack,
-      service: widget.service,
-      follow: widget.follow,
-      barActions: widget.barActions,
+    return AnilistProfileRefresh(
+      onRefresh: _refresh,
+      child: _Body(
+        key: ValueKey(profile.data.username.toLowerCase()),
+        profile: profile,
+        isSelf: widget.username == null ||
+            (own != null && own.toLowerCase() == profile.data.username.toLowerCase()),
+        showBack: widget.showBack,
+        service: widget.service,
+        follow: widget.follow,
+        barActions: widget.barActions,
+        initialTab: widget.initialTab,
+        historyFeed: widget.historyFeed,
+      ),
     );
   }
 }
@@ -152,6 +182,8 @@ class _Body extends StatefulWidget {
   final AnilistProfileService? service;
   final AnilistFollowService? follow;
   final List<Widget> barActions;
+  final AnilistProfileTab? initialTab;
+  final Widget? historyFeed;
 
   const _Body({
     super.key,
@@ -161,6 +193,8 @@ class _Body extends StatefulWidget {
     this.barActions = const [],
     this.service,
     this.follow,
+    this.initialTab,
+    this.historyFeed,
   });
 
   @override
@@ -168,15 +202,66 @@ class _Body extends StatefulWidget {
 }
 
 class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
-  static const double _tabBarHeight = 48;
-  static const int _socialTab = 4;
-  late final TabController _tabs = TabController(length: 5, vsync: this);
+  static const double _tabBarHeight = AnilistProfileTabStrip.height;
+
+  /// The tab of the own profile left last: coming back to the Profile tab of the AniList
+  /// app (which rebuilds the page) opens it again.
+  static AnilistProfileTab? _lastSelfTab;
+
+  late final List<AnilistProfileTab> _tabList = anilistProfileTabsFor(isSelf: widget.isSelf);
+
+  late final TabController _tabs = TabController(
+    length: _tabList.length,
+    initialIndex: _tabList.indexOf(_openingTab),
+    vsync: this,
+  )..addListener(_rememberTab);
+
+  AnilistProfileTab get _openingTab {
+    final asked = widget.initialTab ??
+        (widget.isSelf ? (_lastSelfTab ?? AnilistProfileTab.stats) : AnilistProfileTab.lists);
+    return _tabList.contains(asked) ? asked : _tabList.first;
+  }
+
+  void _rememberTab() {
+    if (widget.isSelf && !_tabs.indexIsChanging) _lastSelfTab = _tabList[_tabs.index];
+  }
+
+  /// "Details expanded" off = the header opens collapsed, as on MAL's profile.
+  late final ScrollController _scroll = ScrollController(
+    initialScrollOffset: Preferences.general.detailsExpanded
+        ? 0
+        : AnilistProfileHeader.bandHeight(isSelf: widget.isSelf),
+  );
+
+  int? _followers;
+  int? _following;
+  late bool _isFollowing = widget.profile.isFollowing;
   AnilistSocialList _socialList = AnilistSocialList.followers;
   int _socialNonce = 0;
+
+  AnilistFollowService get _follow => widget.follow ?? AnilistFollowService.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    final id = widget.profile.data.id;
+    if (id > 0) {
+      // Decoration: a failure leaves the counts as dashes.
+      _follow.counts(id).then((c) {
+        if (mounted) {
+          setState(() {
+            _followers = c.followers;
+            _following = c.following;
+          });
+        }
+      }).catchError((Object _) {});
+    }
+  }
 
   @override
   void dispose() {
     _tabs.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -185,19 +270,24 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
       _socialList = list;
       _socialNonce++;
     });
-    _tabs.animateTo(_socialTab);
+    _tabs.animateTo(_tabList.indexOf(AnilistProfileTab.social));
+  }
+
+  void _message() {
+    final p = widget.profile;
+    showAnilistMessage(context,
+        recipientId: p.data.id, name: p.data.username, service: widget.follow);
   }
 
   void _share() {
     final p = widget.profile;
     final s = S.current;
-    String line(String label, int entries, double? mean) =>
-        '$label: ${s.Prof_Entry_Count(entries)}${(mean ?? 0) > 0 ? ' · ${profileMean(mean)}' : ''}';
+    String line(String label, AnilistListStats stats) =>
+        '$label: ${s.Prof_Entry_Count(stats.totalEntries)}'
+        '${(stats.meanScore ?? 0) > 0 ? ' · ${anilistMean(stats.meanScore)}' : ''}';
     final summary = [
-      if (p.data.anime.totalEntries > 0)
-        line(s.Prof_Anime, p.data.anime.totalEntries, p.data.anime.meanScore),
-      if (p.data.manga.totalEntries > 0)
-        line(s.Prof_Manga, p.data.manga.totalEntries, p.data.manga.meanScore),
+      if (p.anime.list.totalEntries > 0) line(s.Prof_Anime, p.anime.list),
+      if (p.manga.list.totalEntries > 0) line(s.Prof_Manga, p.manga.list),
     ].join('\n');
     showShareBuilder(
       context,
@@ -211,12 +301,44 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
     );
   }
 
+  Widget _tabBody(AnilistProfileTab tab) {
+    final p = widget.profile;
+    final key = 'al_profile_${p.data.username}_${tab.name}';
+    return switch (tab) {
+      AnilistProfileTab.lists => AnilistListSection(
+          username: p.data.username,
+          storageKey: key,
+          inProfile: true,
+          isSelf: widget.isSelf,
+        ),
+      AnilistProfileTab.stats =>
+        AnilistStatsSection(profile: p, storageKey: key, service: widget.service),
+      AnilistProfileTab.social => AnilistSocialSection(
+          key: ValueKey((_socialList, _socialNonce)),
+          userId: p.data.id,
+          username: p.data.username,
+          isSelf: widget.isSelf,
+          initial: _socialList,
+          service: widget.follow,
+          storageKey: key,
+        ),
+      AnilistProfileTab.about =>
+        AnilistAboutSection(profile: p, isSelf: widget.isSelf, storageKey: key),
+      AnilistProfileTab.favourites => AnilistFavouritesSection(
+          profile: p, isSelf: widget.isSelf, storageKey: key, service: widget.service),
+      AnilistProfileTab.history => AnilistHistorySection(
+          profile: p, isSelf: widget.isSelf, service: widget.service, feed: widget.historyFeed),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     final cs = Theme.of(context).colorScheme;
     final profile = widget.profile;
+    final isSelf = widget.isSelf;
     return NestedScrollView(
+      controller: _scroll,
       headerSliverBuilder: (context, innerBoxIsScrolled) => [
         SliverOverlapAbsorber(
           handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
@@ -224,121 +346,84 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
             pinned: true,
             automaticallyImplyLeading: widget.showBack,
             forceElevated: innerBoxIsScrolled,
-            expandedHeight: kToolbarHeight + AnilistProfileBanner.bandHeight + _tabBarHeight,
+            expandedHeight:
+                kToolbarHeight + AnilistProfileHeader.bandHeight(isSelf: isSelf) + _tabBarHeight,
+            // Opaque and themed, as MAL's: the title, icons, tabs and status bar always sit
+            // on the surface they were made for.
             backgroundColor: cs.surface,
-            // Over the banner (it reaches the top of the screen), the buttons and the status bar
-            // are light.
-            foregroundColor: profile.bannerUrl != null ? AppColors.of(context).onImageScrim : cs.onSurface,
-            systemOverlayStyle: profile.bannerUrl != null ? SystemUiOverlayStyle.light : null,
+            foregroundColor: cs.onSurface,
             title: _CollapsedTitle(profile.data.username),
             actions: [
               ...widget.barActions,
+              if (!isSelf)
+                BookmarkButton(
+                  tracker: AccountType.anilist.name,
+                  kind: BookmarkKind.user,
+                  id: profile.data.username,
+                  title: profile.data.username,
+                  imageUrl: profile.data.pictureUrl,
+                ),
               AppBarMenu(
                 onShare: _share,
-                onOpenInBrowser: () => openLink(context, profile.url),
+                onOpenInBrowser: () => openInBrowser(context, profile.url),
                 items: [
+                  if (isSelf)
+                    AppBarMenuItem(
+                      label: s.Prof_Edit_Profile,
+                      icon: Icons.edit_outlined,
+                      onTap: () => AppRoutes.push<void>(context, const AnilistSettingsPage()),
+                    )
+                  else if (profile.data.id > 0)
+                    AppBarMenuItem(
+                      label: s.Alpp_Message,
+                      icon: Icons.mail_outline_rounded,
+                      onTap: _message,
+                    ),
                   AppBarMenuItem(
                     label: s.Alpp_Find_User,
                     icon: Icons.person_search_outlined,
-                    onTap: () => AppRoutes.push<void>(
-                        context, AnilistFindUserPage(service: widget.follow)),
+                    onTap: () =>
+                        AppRoutes.push<void>(context, AnilistFindUserPage(service: widget.follow)),
                   ),
-                  if (widget.isSelf)
-                    AppBarMenuItem(
-                      label: s.Als_Title,
-                      icon: Icons.settings_outlined,
-                      onTap: () => AppRoutes.push<void>(context, const AnilistSettingsPage()),
-                    ),
                 ],
               ),
             ],
-            flexibleSpace:
-                AnilistProfileBanner(profile: profile, bottomInset: _tabBarHeight),
-            bottom: TabBar(
-              controller: _tabs,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              tabs: [
-                Tab(text: s.Alpp_Tab_Overview),
-                Tab(text: s.Alpp_Tab_Activity),
-                Tab(text: s.Prof_Tab_Favorites),
-                Tab(text: s.Prof_Tab_Stats),
-                Tab(text: s.Alpp_Tab_Social),
-              ],
+            flexibleSpace: AnilistProfileHeader(
+              profile: profile,
+              isSelf: isSelf,
+              bottomInset: _tabBarHeight,
+              social: AnilistHeaderSocial(
+                followers: _followers,
+                following: _following,
+                isFollowing: _isFollowing,
+                service: widget.follow,
+                onOpenList: _openSocial,
+                onMessage: _message,
+                onFollowChanged: (state) {
+                  setState(() {
+                    // The follower count moves with the viewer's own follow.
+                    if (_followers != null && state.isFollowing != _isFollowing) {
+                      _followers = _followers! + (state.isFollowing ? 1 : -1);
+                    }
+                    _isFollowing = state.isFollowing;
+                  });
+                },
+              ),
             ),
+            bottom: AnilistProfileTabStrip(controller: _tabs, tabs: _tabList),
           ),
         ),
       ],
       body: TabBarView(
         controller: _tabs,
-        children: [
-          AnilistOverviewTab(
-            profile: profile,
-            isSelf: widget.isSelf,
-            onOpenSocial: _openSocial,
-            follow: widget.follow,
-            service: widget.service,
-          ),
-          _ActivityTab(profile: profile, isSelf: widget.isSelf),
-          AnilistFavouritesTab(profile: profile, isSelf: widget.isSelf, service: widget.service),
-          AnilistStatsTab(profile: profile, service: widget.service),
-          AnilistSocialTab(
-            key: ValueKey((_socialList, _socialNonce)),
-            userId: profile.data.id,
-            username: profile.data.username,
-            isSelf: widget.isSelf,
-            initial: _socialList,
-            service: widget.follow,
-          ),
-        ],
+        children: [for (final tab in _tabList) _tabBody(tab)],
       ),
     );
   }
 }
 
-/// The user's activity (statuses, list updates, messages) with likes and replies, from the
-/// shared feed. The feed scrolls by itself, so it starts under the pinned bar by a spacer as
-/// tall as the overlap the bar absorbs.
-class _ActivityTab extends StatefulWidget {
-  final AnilistProfile profile;
-  final bool isSelf;
-
-  const _ActivityTab({required this.profile, required this.isSelf});
-
-  @override
-  State<_ActivityTab> createState() => _ActivityTabState();
-}
-
-class _ActivityTabState extends State<_ActivityTab> with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    if (widget.profile.data.id <= 0) {
-      return const SizedBox.shrink();
-    }
-    final handle = NestedScrollView.sliverOverlapAbsorberHandleFor(context);
-    return Column(
-      children: [
-        ListenableBuilder(
-          listenable: handle,
-          builder: (context, _) => SizedBox(height: handle.layoutExtent ?? 0),
-        ),
-        Expanded(
-          child: AnilistActivityFeed(
-            userId: widget.profile.data.id,
-            showComposer: widget.isSelf,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// The user name in the toolbar, shown once the header has scrolled away (a text colour
-/// alpha, not an opacity layer).
+/// The user name in the toolbar, shown once the header (which carries it in large) has
+/// scrolled away (MAL's collapsed title: a text colour alpha, no opacity layer).
 class _CollapsedTitle extends StatelessWidget {
   final String username;
 

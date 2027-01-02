@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/data/cache/query_cache.dart';
 
 /// HTTP gateway of every Tenrai call (`https://api.tenrai.org/v1`).
 ///
@@ -34,7 +35,11 @@ class TenraiClient {
     Future<void> Function(Duration)? delay,
   })  : _client = client,
         _now = now ?? DateTime.now,
-        _delay = delay ?? Future<void>.delayed;
+        _delay = delay ?? Future<void>.delayed,
+        _queryCache = (now != null || maxCacheEntries != 150)
+            ? QueryCache(maxMemoryEntries: maxCacheEntries, clock: now)
+            : QueryCache.instance,
+        _usesSharedCache = now == null && maxCacheEntries == 150;
 
   /// Base URL of the API (no trailing slash).
   static const String baseUrl = 'https://api.tenrai.org/v1';
@@ -54,12 +59,15 @@ class TenraiClient {
   final Duration unreachableCooldown;
   final DateTime Function() _now;
   final Future<void> Function(Duration) _delay;
+  final QueryCache _queryCache;
+  final bool _usesSharedCache;
 
   DateTime _nextSlot = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime? _unreachableUntil;
   final Queue<DateTime> _window = Queue();
   final Map<String, Future<http.Response>> _inFlight = {};
-  final LinkedHashMap<String, _CacheEntry> _cache = LinkedHashMap();
+
+  static String _cacheKey(String url) => 'tenrai:$url';
 
   /// Tenrai URL of [path] (`/anime/1`) with [query].
   static Uri uri(String path, [Map<String, String> query = const {}]) {
@@ -88,11 +96,8 @@ class TenraiClient {
   Future<http.Response> get(Uri url, {bool useCache = true}) {
     final key = url.toString();
     if (useCache) {
-      final cached = _cache[key];
-      if (cached != null) {
-        if (_now().isBefore(cached.expires)) return Future.value(cached.response);
-        _cache.remove(key);
-      }
+      final cached = _queryCache.peek<http.Response>(_cacheKey(key), now: _now());
+      if (cached != null) return Future.value(cached);
       final pending = _inFlight[key];
       if (pending != null) return pending;
     }
@@ -106,7 +111,13 @@ class TenraiClient {
     return future;
   }
 
-  void clearCache() => _cache.clear();
+  void clearCache() {
+    if (_usesSharedCache) {
+      _queryCache.invalidateByTag('tenrai');
+    } else {
+      _queryCache.evictMemory();
+    }
+  }
 
   /// True while requests fail fast after Tenrai did not answer.
   bool get isUnreachable {
@@ -133,6 +144,10 @@ class TenraiClient {
       } on http.ClientException catch (e) {
         _unreachableUntil = _now().add(unreachableCooldown);
         throw TenraiUnavailable(url, e.message);
+      } on Exception catch (e) {
+        // TLS handshake and other socket failures not wrapped by package:http.
+        _unreachableUntil = _now().add(unreachableCooldown);
+        throw TenraiUnavailable(url, '$e');
       }
       _unreachableUntil = null;
       if (response.statusCode == 429 && attempt < maxRetries) {
@@ -178,11 +193,14 @@ class TenraiClient {
   }
 
   void _store(String key, http.Response response) {
-    _cache.remove(key);
-    _cache[key] = _CacheEntry(response, _now().add(cacheTtl));
-    while (_cache.length > maxCacheEntries) {
-      _cache.remove(_cache.keys.first);
-    }
+    _queryCache.putMemory<http.Response>(
+      _cacheKey(key),
+      response,
+      staleAfter: cacheTtl,
+      expireAfter: cacheTtl,
+      tags: const <String>{'tenrai'},
+      fetchedAt: _now(),
+    );
   }
 }
 
@@ -206,10 +224,4 @@ class TenraiHttpError implements Exception {
 
   @override
   String toString() => 'TenraiHttpError($url): HTTP $statusCode';
-}
-
-class _CacheEntry {
-  final http.Response response;
-  final DateTime expires;
-  _CacheEntry(this.response, this.expires);
 }

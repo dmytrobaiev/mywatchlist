@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_thread_page.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_thread_composer.dart'
     show anilistCategoryName;
-import 'package:mywatchlist/widgets/common/app_image.dart';
+import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart' show formatAnilistTime;
 
 /// A category name of a thread row in the app language.
 String _categoryLabel(String name) {
@@ -15,8 +14,10 @@ String _categoryLabel(String name) {
   return name;
 }
 
-/// One AniList forum thread: title, author, counts and the last reply date. A tap opens the
-/// thread page.
+/// One AniList forum thread as a MyAnimeList topic row: a regular-weight title (pinned and
+/// locked marks before it), one meta line (category, author, last reply) on the left and the
+/// reply count on the right, a divider under it. A tap opens the thread page; a long press
+/// shows its views and likes.
 class AnilistThreadTile extends StatelessWidget {
   final AnilistThread thread;
 
@@ -28,93 +29,57 @@ class AnilistThreadTile extends StatelessWidget {
     final cs = theme.colorScheme;
     final s = S.of(context);
     final replied = thread.repliedAt;
-    final info = [
+    final meta = [
+      if (thread.categories.isNotEmpty) _categoryLabel(thread.categories.first),
       if (thread.author != null) thread.author!,
-      s.Al_Replies(thread.replyCount),
-      s.Al_Views(thread.viewCount),
-      if (replied != null) DateFormat.MMMd(Intl.getCurrentLocale()).format(replied),
-    ].join(' · ');
-    return InkWell(
-      onTap: () => openAnilistThread(context, thread.id),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipOval(
-              child: AppImage(
-                url: thread.avatarUrl,
-                width: 40,
-                height: 40,
-                placeholderColor: cs.secondaryContainer,
-                errorWidget: (_) => ColoredBox(
-                  color: cs.secondaryContainer,
-                  child: Icon(Icons.person, color: cs.onSecondaryContainer),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
+      if (replied != null) formatAnilistTime(replied),
+    ].join(' \u00b7 ');
+    final metaStyle = theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant);
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: () => openAnilistThread(context, thread.id),
+        child: DecoratedBox(
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: cs.outlineVariant))),
+          child: Tooltip(
+            message: [s.Al_Views(thread.viewCount), s.Als_Likes_Count(thread.likeCount)].join(' \u00b7 '),
+            triggerMode: TooltipTriggerMode.longPress,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Text.rich(
+                    TextSpan(children: [
+                      if (thread.sticky)
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 4),
+                            child: Icon(Icons.push_pin_outlined, size: 16, color: cs.primary, semanticLabel: s.Als_Pinned),
+                          ),
+                        ),
+                      TextSpan(text: thread.title),
+                    ]),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(color: cs.onSurface, fontWeight: FontWeight.w400),
+                  ),
+                  const SizedBox(height: 6),
                   Row(
                     children: [
-                      if (thread.sticky)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 4),
-                          child: Icon(Icons.push_pin_outlined, size: 16, color: cs.primary),
-                        ),
-                      if (thread.locked)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 4),
-                          child: Icon(Icons.lock_outline, size: 16, color: cs.onSurfaceVariant),
-                        ),
-                      Expanded(
-                        child: Text(
-                          thread.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                      ),
+                      Expanded(child: Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: metaStyle)),
+                      if (thread.locked) ...[
+                        Icon(Icons.lock_outline, size: 14, color: cs.onSurfaceVariant, semanticLabel: s.Als_Locked),
+                        const SizedBox(width: 8),
+                      ],
+                      Text(s.Al_Replies(thread.replyCount), style: metaStyle),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    info,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                  ),
-                  if (thread.categories.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        for (final c in thread.categories.take(3))
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: cs.secondaryContainer,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              child: Text(
-                                _categoryLabel(c),
-                                style: theme.textTheme.labelSmall
-                                    ?.copyWith(color: cs.onSecondaryContainer),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
                 ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -7,7 +7,7 @@ import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart'
     show formatAnilistTime;
 import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumAvatar;
+import 'package:mywatchlist/widgets/Anilist/social/anilist_forum_common.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 
 /// The sentence of [n] in the app language, split in the part to show in bold (the user
@@ -91,8 +91,9 @@ Future<void> openAnilistNotification(BuildContext context, AnilistNotification n
   return openLink(context, 'https://anilist.co/${subject.type}/${subject.id}', confirm: false);
 }
 
-/// One row of the inbox: cover (titles) or avatar (people), the sentence, its time, and a
-/// dot while it is unread. A tap opens its target.
+/// One row of the inbox in MyAnimeList's inbox look: the person's picture (or the title's
+/// cover), the sentence (bold while unread), the detail and the time (accent while unread) on
+/// a tinted row until the inbox is marked read. A tap opens its target.
 class AnilistNotificationTile extends StatelessWidget {
   const AnilistNotificationTile({
     super.key,
@@ -107,28 +108,32 @@ class AnilistNotificationTile extends StatelessWidget {
   /// Replaces the default navigation (tests).
   final VoidCallback? onOpen;
 
-  static const double _size = 48;
+  static const double _size = 44;
 
   Widget _leading(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final n = notification;
     if (n.kind?.hasUser ?? false) {
-      return ForumAvatar(
-          username: n.user?.name, url: n.user?.avatarUrl, size: _size, tappable: false);
+      return AnilistAvatar(username: n.user?.name, url: n.user?.avatarUrl, size: _size);
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: AppImage(
-        url: n.subject?.imageUrl,
-        width: _size,
-        height: _size * 1.3,
-        placeholderColor: scheme.secondaryContainer,
-        errorWidget: (_) => ColoredBox(
-          color: scheme.secondaryContainer,
-          child: Icon(Icons.notifications_none, color: scheme.onSecondaryContainer),
-        ),
+    return AppImage(
+      url: n.subject?.imageUrl,
+      width: _size,
+      height: _size * 1.4,
+      borderRadius: BorderRadius.circular(6),
+      placeholderColor: scheme.secondaryContainer,
+      errorWidget: (_) => ColoredBox(
+        color: scheme.secondaryContainer,
+        child: Icon(_icon(n.kind), color: scheme.onSecondaryContainer),
       ),
     );
+  }
+
+  static IconData _icon(AnilistNotificationKind? kind) {
+    if (kind == AnilistNotificationKind.airing) return Icons.live_tv_outlined;
+    if (kind?.isThread ?? false) return Icons.forum_outlined;
+    if (kind?.isActivity ?? false) return Icons.dynamic_feed_outlined;
+    return Icons.notifications_none;
   }
 
   @override
@@ -138,70 +143,60 @@ class AnilistNotificationTile extends StatelessWidget {
     final s = S.of(context);
     final n = notification;
     final sentence = describeAnilistNotification(n, s);
-    final extra = [if (n.status != null) n.status!, if (n.reason != null) n.reason!].join(' · ');
+    final extra = [if (n.status != null) n.status!, if (n.reason != null) n.reason!].join(' \u00b7 ');
     final time = formatAnilistTime(n.createdAt);
-    return Material(
-      color: unread ? scheme.primaryContainer.withValues(alpha: 0.3) : Colors.transparent,
-      child: InkWell(
-        onTap: onOpen ?? () => openAnilistNotification(context, n),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _leading(context),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(children: [
-                        if (sentence.lead.isNotEmpty)
-                          TextSpan(
-                              text: '${sentence.lead} ',
-                              style: const TextStyle(fontWeight: FontWeight.w700)),
-                        TextSpan(text: sentence.text),
-                      ]),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                    if (extra.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
+    return Semantics(
+      label: unread ? s.Aln_Unread : null,
+      child: Material(
+        color: unread ? scheme.secondaryContainer.withValues(alpha: 0.35) : Colors.transparent,
+        child: InkWell(
+          onTap: onOpen ?? () => openAnilistNotification(context, n),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _leading(context),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text.rich(
+                        TextSpan(children: [
+                          if (sentence.lead.isNotEmpty)
+                            TextSpan(text: '${sentence.lead} ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                          TextSpan(text: sentence.text),
+                        ]),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
+                        ),
+                      ),
+                      if (extra.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
                           extra,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
+                          style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                         ),
-                      ),
-                    if (time.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
+                      ],
+                      if (time.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
                           time,
                           style: theme.textTheme.labelSmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
+                              ?.copyWith(color: unread ? scheme.primary : scheme.onSurfaceVariant),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              if (unread)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 8, top: 6),
-                  child: Semantics(
-                    label: s.Aln_Unread,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
-                      child: const SizedBox(width: 8, height: 8),
-                    ),
+                      ],
+                    ],
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

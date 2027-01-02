@@ -1,0 +1,20 @@
+{
+  "@@locale": "fr_FR",
+  "Ml_Library": "Bibliothèque",
+  "Ml_Liked": "Titres aimés",
+  "Ml_Playlists": "Playlists",
+  "Ml_No_Playlists": "Aucune playlist pour l’instant",
+  "Ml_Rename": "Renommer",
+  "Ml_Delete_Playlist": "Supprimer « {name} » ?",
+  "Ml_Playlist_Empty": "Cette playlist est vide",
+  "Ml_Remove_From_Playlist": "Retirer de cette playlist",
+  "Ml_Removed_From": "Retiré de {name}",
+  "Ml_Undo": "Annuler",
+  "Ml_No_Liked": "Aucun titre aimé pour l’instant",
+  "Ml_Clear_History": "Effacer l’historique",
+  "Ml_Clear_History_Ask": "Effacer l’historique ?",
+  "Ml_Clear": "Effacer",
+  "Ml_No_History": "Rien d’écouté pour l’instant",
+  "Ml_Recent": "Récents",
+  "Ml_Most_Played": "Les plus écoutés"
+}

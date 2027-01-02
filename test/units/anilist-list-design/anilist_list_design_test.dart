@@ -14,10 +14,8 @@ import 'package:mywatchlist/services/tracker_sync_service.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/Anilist/list/anilist_list_look.dart';
-import 'package:mywatchlist/widgets/Anilist/list/anilist_list_tab.dart';
-import 'package:mywatchlist/widgets/Anilist/list/anilist_list_view.dart';
-import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/widgets/user/list/user_list_view.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
 import 'package:mywatchlist/widgets/user/sync/tracker_clients.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -67,9 +65,11 @@ class _FakeSync implements TrackerEntryClient {
   Future<String?> findByMalId(int malId, {required bool isAnime}) async => null;
 }
 
-AnilistUserListAdapter _adapter(AnilistListService service, {_FakeSync? sync}) =>
+AnilistUserListAdapter _adapter(AnilistListService service,
+        {_FakeSync? sync, bool askBeforeComplete = false}) =>
     AnilistUserListAdapter(
       service: service,
+      askBeforeComplete: askBeforeComplete,
       sync: TrackerSyncService(clients: {AccountType.anilist: sync ?? _FakeSync()}),
       clock: () => DateTime(2026, 10, 29),
       opener: (context, {required category, required id}) async {},
@@ -89,14 +89,6 @@ Widget _app(Widget child, {double textScale = 1}) => MaterialApp(
       ),
       home: Scaffold(body: child),
     );
-
-final _noActions = EntryActions(
-  onOpen: (_) {},
-  onEdit: (_) {},
-  onStep: (_, __) {},
-  canStep: (_) => true,
-  busy: ValueNotifier(const <int>{}),
-);
 
 /// Lets the status cache's delayed save run before the test ends.
 Future<void> _settle(WidgetTester tester) async {
@@ -210,82 +202,14 @@ void main() {
     });
   });
 
-  group('AniList row', () {
-    Future<void> pumpRow(WidgetTester tester, ListEntryView e, AnilistListEntry? d,
-        {AnilistScoreFormat format = AnilistScoreFormat.point100,
-        bool compact = false,
-        bool showStatus = false,
-        double textScale = 1}) async {
-      await tester.pumpWidget(_app(
-        Center(
-          child: SizedBox(
-            width: 360,
-            height: anilistRowExtent(compact: compact, scaler: TextScaler.linear(textScale)),
-            child: AnilistEntryRow(
-              entry: e,
-              detail: d,
-              format: format,
-              compact: compact,
-              actions: _noActions,
-              style: EntryCardStyle(showStatus: showStatus),
-              now: DateTime.utc(2026, 10, 29),
-            ),
-          ),
-        ),
-        textScale: textScale,
-      ));
-    }
-
-    testWidgets('score in the account format, % and the label rail', (tester) async {
-      final service = _service();
-      final rows = await tester.runAsync(() => service.all('anime'));
-      final frieren = rows!.firstWhere((e) => e.id == 1);
-      final detail = service.detailOf('anime', 1);
-      await pumpRow(tester, frieren, detail, showStatus: true);
-      expect(find.text('73'), findsOneWidget);
-      expect(find.text('80%'), findsOneWidget);
-      final rail = find.textContaining('2 behind', findRichText: true);
-      expect(rail, findsOneWidget);
-      expect(find.textContaining('TV', findRichText: true), findsWidgets);
-      expect(find.textContaining('Watching', findRichText: true), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('stars and faces are drawn, not numbers', (tester) async {
-      final service = _service(format: 'POINT_5');
-      final rows = await tester.runAsync(() => service.all('anime'));
-      final mushishi = rows!.firstWhere((e) => e.id == 3);
-      await pumpRow(tester, mushishi, service.detailOf('anime', 3),
-          format: AnilistScoreFormat.point5);
-      expect(find.byIcon(Icons.star_rounded), findsNWidgets(4));
-      expect(find.byIcon(Icons.star_outline_rounded), findsOneWidget);
-
-      await pumpRow(tester, mushishi, service.detailOf('anime', 3),
-          format: AnilistScoreFormat.point3);
-      expect(find.byIcon(Icons.sentiment_satisfied_alt_rounded), findsWidgets);
-    });
-
-    testWidgets('fits 360 dp in both densities, large text included', (tester) async {
-      final service = _service();
-      final rows = await tester.runAsync(() => service.all('anime'));
-      for (final e in rows!) {
-        for (final compact in [false, true]) {
-          await pumpRow(tester, e, service.detailOf('anime', e.id),
-              compact: compact, showStatus: true, textScale: 1.3);
-          expect(tester.takeException(), isNull, reason: '${e.title} compact=$compact');
-        }
-      }
-    });
-  });
-
-  group('list view', () {
+  group('list view (MyAnimeList\'s list)', () {
     Future<(AnilistUserListAdapter, _FakeSync)> pumpList(WidgetTester tester) async {
       final sync = _FakeSync();
       final service = _service();
-      final adapter = _adapter(service, sync: sync);
+      final adapter = _adapter(service, sync: sync, askBeforeComplete: true);
       await tester.binding.setSurfaceSize(const Size(360, 780));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(_app(AnilistListView(
+      await tester.pumpWidget(_app(UserListView(
         adapter: adapter,
         titleBuilder: (context, categorySwitch) => categorySwitch,
         cache: ListStatusCache(),
@@ -297,38 +221,51 @@ void main() {
       return (adapter, sync);
     }
 
-    testWidgets('sections in the account order with custom lists, AniList scores in the rows',
-        (tester) async {
+    testWidgets('status tabs with AniList words, AniList scores on the cards', (tester) async {
       await pumpList(tester);
-      for (final label in ['All', 'Watching', 'Completed', 'Paused', 'Planning', 'Favourites']) {
+      for (final label in ['All', 'Watching', 'Completed', 'Paused', 'Dropped', 'Planning']) {
         expect(find.textContaining(label), findsWidgets, reason: label);
       }
-      // The section adapters carry AniList's look: 73 (POINT_100), not the rounded 7.
+      // The cards carry AniList's look: 73 (POINT_100), not the rounded 7.
       expect(find.text('73'), findsOneWidget);
-      expect(find.text('7'), findsNothing);
       expect(find.text('80%'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _settle(tester);
     });
 
-    testWidgets('the +1 to the last episode asks first; "Only +1" does not complete',
-        (tester) async {
+    testWidgets('the +1 to the last episode asks; "Only +1" keeps it watching', (tester) async {
       final (_, sync) = await pumpList(tester);
-      final dandadanRow = find.ancestor(
-          of: find.text('Dandadan'), matching: find.byType(AnilistEntryRow));
-      final plus = find.descendant(
-          of: dandadanRow, matching: find.byTooltip(S.current.UserList_Plus_One));
-      await tester.tap(plus);
-      await tester.pumpAndSettle();
+      // "All", newest first: Frieren, then Dandadan (11/12).
+      await tester.tap(find.byTooltip(S.current.UserList_Plus_One).at(1));
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(sync.writes.single.status, 'watching', reason: 'the +1 alone, not completed');
+      expect(sync.writes.single.progress, 12);
       expect(find.text(S.current.Ald_Complete_Title), findsOneWidget);
-      expect(sync.writes, isEmpty, reason: 'nothing is written before the answer');
 
       await tester.tap(find.text(S.current.Ald_Complete_Only_Progress));
       await tester.pump();
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 50));
-      expect(sync.writes.single.status, 'watching');
-      expect(sync.writes.single.progress, 12);
+      expect(sync.writes, hasLength(1), reason: '"Only +1" writes nothing more');
+      await _settle(tester);
+    });
+
+    testWidgets('"Completed" completes the entry in a second write', (tester) async {
+      final (adapter, sync) = await pumpList(tester);
+      final dandadan = adapter.lists.keptEntries('anime')!.firstWhere((e) => e.id == 2);
+      final context = tester.element(find.byType(UserListView));
+      final after = adapter.afterStep(context, dandadan.copyWith(progress: 12), before: dandadan);
+      await tester.pumpAndSettle();
+      expect(find.text(S.current.Ald_Complete_Title), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, S.current.Ald_Complete_Yes));
+      await tester.pump();
+      final done = await tester.runAsync(() => after);
+      expect(done!.status, ListEntryStatus.completed);
+      expect(sync.writes.single.status, 'completed');
+      expect(sync.writes.single.finishDate, '2026-10-29');
       await _settle(tester);
     });
   });

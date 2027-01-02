@@ -1,0 +1,7 @@
+{
+  "@@locale": "ja",
+  "Edit_Clear_Dates_Web_Desc": "MyAnimeListの公式APIでは日付を消去できません。日付を消去するには、MyAnimeListのウェブセッションを接続してください。",
+  "Edit_Swipe_Hint_Expand": "上にスワイプしてその他のオプション",
+  "Edit_Swipe_Hint_Collapse": "下にスワイプして折りたたむ",
+  "Video_Replay": "もう一度再生"
+}

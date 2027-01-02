@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
@@ -8,14 +9,17 @@ import 'package:mywatchlist/screens/forum/club_comments_screen.dart';
 import 'package:mywatchlist/screens/forum/club_forum_screen.dart';
 import 'package:mywatchlist/screens/forum/club_members_screen.dart';
 import 'package:mywatchlist/services/api/MAL/mal_clubs_api.dart';
+import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
 import 'package:mywatchlist/services/api/MAL/models/club/club_data.dart';
 import 'package:mywatchlist/services/api/MAL/models/club/club_html.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
+import 'package:mywatchlist/widgets/forum/club_html_webview.dart';
 import 'package:mywatchlist/widgets/forum/club_tiles.dart';
 import 'package:mywatchlist/widgets/forum/forum_common.dart';
 
@@ -59,12 +63,33 @@ class _ClubScreenState extends State<ClubScreen> {
     final data = await _clubsApi.getClubData(_id);
     if (!mounted) return;
     final positions = <String, String>{};
+    final staffUsernames = <String>[];
     for (final staff in data?.details?.staffs ?? const <ClubStaff>[]) {
       final position = staff.position?.replaceAll('(', '').replaceAll(')', '').trim();
       final username = staff.user?.username;
-      if (username != null && position != null && position.isNotEmpty) {
-        positions[username] = position;
+      if (username != null && username.isNotEmpty) {
+        staffUsernames.add(username);
+        if (position != null && position.isNotEmpty) {
+          positions[username] = position;
+        }
       }
+    }
+    if (data != null && staffUsernames.isNotEmpty) {
+      final known = <String, String?>{};
+      for (final member in data.members ?? const <ClubMember>[]) {
+        final name = member.username;
+        if (name != null && name.isNotEmpty && (member.imageUrl?.isNotEmpty ?? false)) {
+          known[name] = member.imageUrl;
+        }
+      }
+      for (final comment in data.comments ?? const <ClubComment>[]) {
+        final name = comment.by?.username;
+        final img = comment.by?.imageUrl;
+        if (name != null && name.isNotEmpty && (img?.isNotEmpty ?? false)) {
+          known.putIfAbsent(name, () => img);
+        }
+      }
+      MalUserPictures.instance.prefetch(staffUsernames, known: known);
     }
     setState(() {
       _clubData = data;
@@ -81,7 +106,7 @@ class _ClubScreenState extends State<ClubScreen> {
 
   String? get _imageUrl => _clubData?.details?.pictureUrl ?? widget.clubHtml.imgUrl;
 
-  List<_Section> _sections() {
+  List<_Section> _sections({required bool hideForums}) {
     final data = _clubData;
     if (data == null) return const [];
     final relations = data.details?.clubRelations;
@@ -89,7 +114,8 @@ class _ClubScreenState extends State<ClubScreen> {
     return [
       _Section(S.current.Fc_Tab_General, _buildGeneral),
       if (data.comments?.isNotEmpty ?? false) _Section(S.current.Fc_Tab_Comments, _buildComments),
-      if (data.forumTopics?.isNotEmpty ?? false) _Section(S.current.Fc_Tab_Forums, _buildForumTopics),
+      if (!hideForums && (data.forumTopics?.isNotEmpty ?? false))
+        _Section(S.current.Fc_Tab_Forums, _buildForumTopics),
       if (staffs.isNotEmpty) _Section(S.current.Fc_Tab_Staff, _buildStaff),
       if (data.members?.isNotEmpty ?? false) _Section(S.current.Fc_Tab_Members, _buildMembers),
       if (relations?.anime?.isNotEmpty ?? false)
@@ -128,7 +154,7 @@ class _ClubScreenState extends State<ClubScreen> {
 
   Widget _menu() => AppBarMenu(
         onShare: _share,
-        onOpenInBrowser: () => launchWebView(ForumUrls.club(_id), context: context),
+        onOpenInBrowser: () => openInBrowser(context, ForumUrls.club(_id)),
       );
 
   @override
@@ -140,7 +166,13 @@ class _ClubScreenState extends State<ClubScreen> {
       );
     }
 
-    final sections = _sections();
+    bool hideForums;
+    try {
+      hideForums = context.select((PreferencesBloc b) => b.state.content.hideForums);
+    } on ProviderNotFoundException {
+      hideForums = Preferences.content.hideForums;
+    }
+    final sections = _sections(hideForums: hideForums);
     final scaffold = Scaffold(
       floatingActionButton: _clubData == null
           ? null
@@ -195,8 +227,9 @@ class _ClubScreenState extends State<ClubScreen> {
           fit: StackFit.expand,
           children: [
             if (image != null && image.isNotEmpty)
-              GestureDetector(
-                onTap: () => zoomInImage(context, image),
+              PreviewableImageHero(
+                url: image,
+                placeholderFit: BoxFit.cover,
                 child: AppImage(url: image, errorWidget: (_) => const SizedBox.shrink()),
               ),
             // A plain gradient (no blur, no Opacity) keeps the title readable over any picture.
@@ -252,7 +285,10 @@ class _ClubScreenState extends State<ClubScreen> {
         ),
         const SizedBox(height: 16),
         if (info != null && info.isNotEmpty)
-          MalHtmlBody(info, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurface))
+          ClubHtmlWebView(
+            html: info,
+            fallbackStyle: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
+          )
         else
           Text(
             desc != null && desc.isNotEmpty ? desc : S.current.Fc_Club_Info_Empty,

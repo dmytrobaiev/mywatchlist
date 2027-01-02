@@ -1,0 +1,12 @@
+{
+  "@@locale": "en",
+  "Alpr_Country_Japan": "Japan",
+  "Alpr_Country_Korea": "South Korea",
+  "Alpr_Country_China": "China",
+  "Alpr_Country_Taiwan": "Taiwan",
+  "Alpr_Std_Dev": "Standard deviation",
+  "Alpr_Days_Planned": "Days planned",
+  "Alpr_Chapters_Planned": "Chapters planned",
+  "Alpr_Chart_By_Chapters": "By chapters",
+  "Alpr_Year_Started_Reading": "Year started reading"
+}

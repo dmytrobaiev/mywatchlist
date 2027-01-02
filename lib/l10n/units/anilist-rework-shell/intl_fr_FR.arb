@@ -1,0 +1,12 @@
+{
+  "@@locale": "fr_FR",
+  "Alsh_Prefs_Title": "Préférences AniList",
+  "Alsh_Prefs_Desc": "Page de démarrage, ajout à la liste et bandes-annonces",
+  "Alsh_Sec_On_Anilist": "Sur AniList",
+  "Alsh_Account_Settings": "Paramètres du compte",
+  "Alsh_Account_Settings_Desc": "Langue des titres, contenu adulte, activité et profil, enregistrés sur AniList",
+  "Alsh_List_Settings": "Paramètres des listes",
+  "Alsh_List_Settings_Desc": "Format des notes, ordre des lignes, sections et listes personnalisées, enregistrés sur AniList",
+  "Alsh_Notif_Settings": "Notifications AniList",
+  "Alsh_Notif_Settings_Desc": "Épisodes diffusés et types de notifications envoyées par AniList"
+}

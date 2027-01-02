@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media_detail.dart';
@@ -55,7 +56,7 @@ class FakeKitsu {
 
   KitsuGraphql get gql => KitsuGraphql(client: client, rest: KitsuHttp(publicClient: client));
 
-  KitsuMediaDetailService service() => KitsuMediaDetailService(graphql: gql);
+  KitsuMediaDetailService service() => KitsuMediaDetailService(graphql: gql, cache: KitsuMemoryCache());
 
   int get graphqlCalls => requests.where((r) => r.method == 'POST').length;
 }

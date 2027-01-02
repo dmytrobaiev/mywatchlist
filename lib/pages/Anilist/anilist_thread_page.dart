@@ -11,8 +11,7 @@ import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_thread_composer.dart'
     show anilistCategoryName;
-import 'package:mywatchlist/widgets/forum/forum_common.dart'
-    show ForumMessage, ForumSkeleton, ForumStatChip;
+import 'package:mywatchlist/widgets/Anilist/social/anilist_forum_common.dart';
 
 /// Opens the AniList forum thread [id]; [commentId] (links to
 /// `/forum/thread/<id>/comment/<commentId>`) is highlighted once its page is loaded (AniList
@@ -249,12 +248,12 @@ class _AnilistThreadPageState extends State<AnilistThreadPage> {
       bottomNavigationBar: canReply ? AnilistReplyBar(onTap: () => _reply()) : null,
       body: thread == null
           ? (_error != null
-              ? ForumMessage(
+              ? AnilistMessage(
                   icon: Icons.cloud_off_outlined,
                   title: anilistErrorText(_error!),
                   onRetry: _load,
                 )
-              : const ForumSkeleton(count: 6, round: true, rowHeight: 88))
+              : const AnilistSkeleton(count: 6, round: true, rowHeight: 88))
           : _content(context, thread, canReply),
     );
   }
@@ -308,18 +307,18 @@ class _AnilistThreadPageState extends State<AnilistThreadPage> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        ForumStatChip(
+                        AnilistStatChip(
                           icon: Icons.visibility_outlined,
                           label: number.format(thread.viewCount),
                         ),
                         const SizedBox(width: 6),
-                        ForumStatChip(
+                        AnilistStatChip(
                           icon: Icons.mode_comment_outlined,
                           label: number.format(thread.replyCount),
                         ),
                         if (thread.isLocked) ...[
                           const SizedBox(width: 6),
-                          ForumStatChip(icon: Icons.lock_outline, label: s.Als_Locked),
+                          AnilistStatChip(icon: Icons.lock_outline, label: s.Als_Locked),
                         ],
                         const Spacer(),
                         AnilistLikeButton(
@@ -347,7 +346,7 @@ class _AnilistThreadPageState extends State<AnilistThreadPage> {
             const SliverToBoxAdapter(child: Divider(height: 24)),
             if (rows.isEmpty && !_hasNext)
               SliverToBoxAdapter(
-                child: ForumMessage(
+                child: AnilistMessage(
                   icon: Icons.forum_outlined,
                   title: s.Als_No_Comments,
                   scrollable: false,

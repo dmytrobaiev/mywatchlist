@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart' show KitsuRatingSystem;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuRatingFrequencies;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
@@ -20,6 +21,7 @@ import 'package:mywatchlist/widgets/user/sync/tracker_clients.dart';
 import 'package:mywatchlist/widgets/user/sync/tracker_entry_editor.dart';
 
 import '../kitsu-pages/kitsu_fakes.dart';
+import '../kitsu-rework-foundation/fakes.dart';
 
 Widget app(Widget child) => MaterialApp(
       localizationsDelegates: const [S.delegate],
@@ -48,7 +50,8 @@ class _FakeClient implements TrackerEntryClient {
 
 KitsuProfiles profilesOver(FakeKitsu fake) => KitsuProfiles(
       http: fake.kitsu,
-      library: KitsuLibrary(http: fake.kitsu, owner: () => 'me'),
+      cache: KitsuMemoryCache(),
+      library: KitsuLibrary(http: fake.kitsu, owner: () => 'me', viewer: kitsuTestViewer('7')),
     );
 
 Future<http.Response> followsHandler(http.Request r, {String? existing}) async {

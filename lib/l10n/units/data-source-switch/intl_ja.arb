@@ -1,4 +1,13 @@
 {
   "@@locale": "ja",
-  "Dss_Made_With_Flutter": "Flutterで作成"
+  "Dss_Made_With_Flutter": "Flutterで作成",
+  "Dss_Muted_Until": "Tenraiは{date}までミュート",
+  "Dss_Muted_Next_Open": "このセッション中はTenraiをミュート",
+  "Dss_Mute_Duration": "Tenraiをミュートする期間",
+  "Dss_Next_App_Open": "このセッション",
+  "Dss_One_Hour": "1時間",
+  "Dss_One_Day": "1日",
+  "Dss_Test_Again": "Tenraiを再テスト",
+  "Dss_Jikan_Up": "Tenraiが応答しました: 再びソースになります",
+  "Dss_Jikan_Down": "Tenraiが応答しません: Jikanを使用します"
 }

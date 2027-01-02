@@ -1,0 +1,22 @@
+{
+  "@@locale": "es_ES",
+  "Asq_Title": "Cola de sincronización",
+  "Asq_Empty": "No hay cambios pendientes",
+  "Asq_All_Synced": "Todos los cambios de la lista están sincronizados.",
+  "Asq_Summary": "{pending} pendientes · {paused} en pausa · {failed} fallidos",
+  "Asq_Pill_Pending": "{count} sincronizando",
+  "Asq_Pill_Issues": "{count} problemas de sincronización",
+  "Asq_Retry_All": "Reintentar todo",
+  "Asq_Retry": "Reintentar",
+  "Asq_Discard": "Descartar",
+  "Asq_Sign_In": "Iniciar sesión",
+  "Asq_Action_Delete": "Quitar de la lista",
+  "Asq_State_Pending": "En cola",
+  "Asq_State_Auth_Paused": "Hay que iniciar sesión",
+  "Asq_State_Rate_Paused": "Límite de peticiones",
+  "Asq_State_Failed": "Fallido",
+  "Asq_Mirror_Title": "Replicar cambios automáticamente",
+  "Asq_Mirror_Desc": "Replica automáticamente los cambios hechos en {source} en los trackers conectados que elijas.",
+  "Asq_Mirror_Target": "Replicar en {target}",
+  "Asq_Open_Queue": "Abrir la cola de sincronización"
+}

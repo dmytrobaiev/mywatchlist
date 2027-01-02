@@ -1,0 +1,23 @@
+{
+  "@@locale": "en",
+  "Mp_Openings": "Openings",
+  "Mp_Endings": "Endings",
+  "Mp_Inserts": "Insert songs",
+  "Mp_Episodes": "Episodes {range}",
+  "@Mp_Episodes": { "placeholders": { "range": { "type": "String" } } },
+  "Mp_Episode": "Episode {number}",
+  "@Mp_Episode": { "placeholders": { "number": { "type": "String" } } },
+  "Mp_Franchises": "{count, plural, =1{Franchise} other{Franchises}}",
+  "@Mp_Franchises": { "placeholders": { "count": { "type": "int" } } },
+  "Mp_Not_On_Tracker": "The active tracker does not list this anime.",
+  "Mp_No_Songs": "AnimeThemes has no songs for this anime.",
+  "Mp_Not_Found": "Not found on AnimeThemes.",
+  "Mp_Anime": "Anime",
+  "Mp_Anime_Count": "{count, plural, =1{1 anime} other{{count} anime}}",
+  "@Mp_Anime_Count": { "placeholders": { "count": { "type": "int" } } },
+  "Mp_Songs": "Songs",
+  "Mp_Other_Year": "Other",
+  "Mp_Format_Movie": "Movie",
+  "Mp_Format_Special": "Special",
+  "Mp_Format_Tv_Short": "TV short"
+}

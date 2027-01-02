@@ -1,29 +1,48 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/apps/kitsu/kitsu_top_bar.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType, HomePageTileSize, getTileSizeValues;
+import 'package:mywatchlist/apps/kitsu/kitsu_top_bar.dart' show KitsuBarActions;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_browse_screen.dart';
+import 'package:mywatchlist/pages/Kitsu/kitsu_search_page.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuCategory;
-import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuMedia;
-import 'package:mywatchlist/user/user_manager.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_explore_feed.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_media_row.dart';
-import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
-import 'package:mywatchlist/widgets/MAL/home/section_header.dart';
-import 'package:mywatchlist/widgets/home/home_sections.dart';
+import 'package:mywatchlist/widgets/Kitsu/cards/kitsu_title_card.dart' show KitsuCardScope;
+import 'package:mywatchlist/widgets/Kitsu/explore/kitsu_explore_categories.dart';
+import 'package:mywatchlist/widgets/Kitsu/explore/kitsu_explore_sections.dart';
+import 'package:mywatchlist/widgets/Kitsu/explore/kitsu_explore_ui.dart';
+import 'package:mywatchlist/widgets/common/category_toggle.dart';
 
-/// The Kitsu Explore tab in the order of kitsu.app's explore page: a search bar (the Kitsu
-/// catalogue), an Anime / Manga switch, "Surprise me" (any title, or one of the user's own
-/// "Want to watch" when signed in), then trending this week, airing now, upcoming, highest
-/// rated, most popular and the biggest categories. Each row has its own "View all" grid.
+/// The Explore tab of the Kitsu app: MyAnimeList's Explore page, section for section, over
+/// Kitsu's data. The Anime / Manga toggle, the random picks, the rankings, Kitsu's category
+/// groups and the formats as bundled picture cards, the seasonal picker (anime), then Kitsu's
+/// own: the most liked reactions of the titles trending now, what the people the user follows
+/// are watching, and the community (feed, news, groups). Kitsu gives no popularity for
+/// characters or people, so there is no "top characters" strip.
+///
+/// Nothing above the strips asks Kitsu anything. The strips load when they come near the
+/// screen, all of them in ONE GraphQL request ([KitsuExploreFeed.strips]), kept 30 minutes in
+/// memory and on the device: leaving the tab and coming back (or restarting the app) sends
+/// nothing until they expire or the page is pulled to refresh. Searching lives in the search
+/// screen (the search button of the bar), as on MyAnimeList.
 class KitsuExplorePage extends StatefulWidget {
-  const KitsuExplorePage({super.key, this.embedded = false});
+  const KitsuExplorePage({
+    super.key,
+    this.embedded = false,
+    this.feed,
+    this.catalog,
+    this.now,
+    this.barActions = const KitsuBarActions(showSearch: false),
+  });
 
-  /// The Kitsu app's "Search" tab: its title with the Kitsu bar buttons.
+  /// The Kitsu buttons of the bar (settings, account); replaced in tests.
+  final Widget barActions;
+
+  /// The Kitsu app's tab (no back button); a pushed page gets one.
   final bool embedded;
+
+  /// Replaced in tests.
+  final KitsuExploreFeed? feed;
+  final KitsuCatalog? catalog;
+  final DateTime Function()? now;
 
   @override
   State<KitsuExplorePage> createState() => _KitsuExplorePageState();
@@ -32,254 +51,175 @@ class KitsuExplorePage extends StatefulWidget {
 class _KitsuExplorePageState extends State<KitsuExplorePage> {
   bool _isAnime = true;
   int _refresh = 0;
-  bool _picking = false;
+  final _scrolled = ValueNotifier<bool>(false);
 
-  /// Opens a random title of the current kind: any title of the catalogue, or with [planned]
-  /// one of the user's own "Want to watch" (or "Want to read") list.
-  Future<void> _surprise({bool planned = false}) async {
-    if (_picking) return;
-    setState(() => _picking = true);
-    final isAnime = _isAnime;
-    KitsuMedia? pick;
-    var failed = false;
-    try {
-      pick = planned
-          ? await KitsuCatalog.instance.randomPlanned(await KitsuLibrary.instance.userId(), isAnime: isAnime)
-          : await KitsuCatalog.instance.randomMedia(isAnime: isAnime, needsMalPage: false);
-    } catch (_) {
-      failed = true;
-    }
-    if (!mounted) return;
-    setState(() => _picking = false);
-    if (pick != null) {
-      openKitsuMedia(context, pick);
-      return;
-    }
-    final s = S.current;
-    final message = planned && !failed
-        ? (isAnime ? s.Kr_Planned_Empty : s.Kr_Planned_Empty_Manga)
-        : s.Kitsu_Surprise_Failed;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  KitsuExploreFeed get _feed => widget.feed ?? KitsuExploreFeed.instance;
+
+  @override
+  void dispose() {
+    _scrolled.dispose();
+    super.dispose();
   }
 
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth == 0 && n.metrics.axis == Axis.vertical) _scrolled.value = n.metrics.extentBefore > 0;
+    return false;
+  }
+
+  Future<KitsuExploreStrips> _load({bool force = false}) =>
+      _feed.strips(isAnime: _isAnime, signedIn: KitsuCardScope.of(context).signedIn, force: force);
+
+  /// Pull to refresh: the strips asked again (one request), then shown.
   Future<void> _onRefresh() async {
-    HomeSectionCache.clear();
-    setState(() => _refresh++);
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    try {
+      await _load(force: true);
+    } catch (_) {
+      // Each strip shows its own failure.
+    }
+    if (mounted) setState(() => _refresh++);
   }
 
   @override
   Widget build(BuildContext context) {
+    Localizations.localeOf(context);
     final s = S.of(context);
-    final tile = getTileSizeValues(HomePageTileSize.m);
-    final h = tile.containerHeight;
-    final w = h * (2 / 3);
     final isAnime = _isAnime;
-
-    Widget row(String id, String title, KitsuMediaQuery query) => KitsuMediaRow.query(
-          key: ValueKey('$id:${query.key}'),
-          title: title,
-          query: query,
-          cardWidth: w,
-          cardHeight: h,
-          refresh: _refresh,
-          onViewAll: () =>
-              AppRoutes.push<void>(context, KitsuBrowseScreen(title: title, query: query)),
-        );
-
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: RefreshIndicator(
-        onRefresh: _onRefresh,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverAppBar(
-              automaticallyImplyLeading: false,
-              // Empty list does not suppress the automatic endDrawer button; a placeholder does.
-              actions: const [SizedBox.shrink()],
-              floating: true,
-              snap: true,
-              titleSpacing: 0,
-              toolbarHeight: kToolbarHeight,
-              backgroundColor: Colors.transparent,
-              title: widget.embedded
-                  ? KitsuTitleRow(title: s.Search)
-                  : AppBarHome(title: s.Explore_Title, transparent: true, showSettings: true),
+    final signedIn = KitsuCardScope.of(context).signedIn;
+    final canPop = !widget.embedded && (ModalRoute.of(context)?.impliesAppBarDismissal ?? false);
+    final slivers = <Widget>[
+      SliverAppBar(
+        automaticallyImplyLeading: canPop,
+        // Empty list does not suppress the automatic endDrawer button; a placeholder does.
+        actions: const [SizedBox.shrink()],
+        floating: true,
+        snap: true,
+        titleSpacing: canPop ? 0 : 16,
+        toolbarHeight: kToolbarHeight,
+        backgroundColor: Colors.transparent,
+        title: Row(
+          children: [
+            Expanded(child: Text(s.Explore_Title, style: Theme.of(context).textTheme.titleLarge)),
+            IconButton(
+              key: const ValueKey('kse-explore-search'),
+              tooltip: s.Search,
+              icon: const Icon(Icons.search_rounded),
+              onPressed: () => AppRoutes.push<void>(context, const KitsuSearchPage()),
             ),
-            SliverToBoxAdapter(
-              child: _SearchTile(
-                onTap: () => AppRoutes.push<void>(
-                    context, KitsuBrowseScreen.search(isAnime: isAnime)),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                child: SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                        value: true,
-                        icon: const Icon(Icons.tv_rounded, size: 18),
-                        label: Text(s.Explore_Anime)),
-                    ButtonSegment(
-                        value: false,
-                        icon: const Icon(Icons.menu_book_rounded, size: 18),
-                        label: Text(s.Explore_Manga)),
-                  ],
-                  selected: {isAnime},
-                  onSelectionChanged: (v) => setState(() => _isAnime = v.first),
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                child: ListenableBuilder(
-                  listenable: UserManager.instance,
-                  builder: (context, _) => Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton.tonalIcon(
-                        onPressed: _picking ? null : () => _surprise(),
-                        icon: _picking
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.casino_outlined, size: 18),
-                        label: Text(s.Kitsu_Surprise_Me),
-                      ),
-                      if (UserManager.instance.isAuthenticated(AccountType.kitsu))
-                        OutlinedButton.icon(
-                          onPressed: _picking ? null : () => _surprise(planned: true),
-                          icon: const Icon(Icons.bookmark_outline_rounded, size: 18),
-                          label: Text(isAnime ? s.Kr_Surprise_Planned : s.Kr_Surprise_Planned_Manga),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: KitsuMediaRow(
-                key: ValueKey('trending:$isAnime'),
-                cacheKey: 'kitsu:trending:${isAnime ? 'anime' : 'manga'}',
-                title: isAnime ? s.Kitsu_Trending : s.Kitsu_Trending_Manga,
-                isAnime: isAnime,
-                load: () => KitsuCatalog.instance.trending(isAnime: isAnime),
-                cardWidth: w,
-                cardHeight: h,
-                refresh: _refresh,
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: row(
-                  'now',
-                  isAnime ? s.Kitsu_Row_Airing : s.Kitsu_Row_Publishing,
-                  KitsuMediaQuery(
-                      isAnime: isAnime, filters: const {'status': 'current'}, sort: '-userCount')),
-            ),
-            SliverToBoxAdapter(
-              child: row(
-                  'soon',
-                  s.Kitsu_Row_Upcoming,
-                  KitsuMediaQuery(
-                      isAnime: isAnime,
-                      filters: const {'status': 'upcoming'},
-                      sort: '-userCount')),
-            ),
-            SliverToBoxAdapter(
-              child: row('top', s.Kitsu_Row_Top_Rated,
-                  KitsuMediaQuery(isAnime: isAnime, sort: 'ratingRank')),
-            ),
-            SliverToBoxAdapter(
-              child: row('popular', s.Kitsu_Row_Popular,
-                  KitsuMediaQuery(isAnime: isAnime, sort: 'popularityRank')),
-            ),
-            SliverToBoxAdapter(child: SectionHeader(title: s.Kitsu_Categories)),
-            SliverToBoxAdapter(
-              child: HomeAsync<List<KitsuCategory>>(
-                cacheKey: 'kitsu:categories',
-                maxAge: const Duration(hours: 24),
-                refresh: _refresh,
-                load: () => KitsuCatalog.instance.categories(),
-                loading: const SizedBox(height: 96),
-                builder: (context, categories) => Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final c in categories)
-                        ActionChip(
-                          label: Text(c.title),
-                          onPressed: () => AppRoutes.push<void>(
-                            context,
-                            KitsuBrowseScreen(
-                              title: c.title,
-                              trendingCategoryId: c.id,
-                              query: KitsuMediaQuery(
-                                isAnime: isAnime,
-                                filters: {'categories': c.slug},
-                                sort: 'popularityRank',
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            widget.barActions,
           ],
         ),
       ),
-    );
-  }
-}
-
-class _SearchTile extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _SearchTile({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Material(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(28),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            height: 52,
-            child: Row(
-              children: [
-                const SizedBox(width: 18),
-                Icon(Icons.search_rounded, color: scheme.onSurfaceVariant),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    S.current.Kitsu_Search_Hint,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: scheme.onSurfaceVariant),
-                  ),
-                ),
-                const SizedBox(width: 18),
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(kKitsuExplorePadding, 14, kKitsuExplorePadding, 14),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: CategoryToggle<bool>(
+              key: const ValueKey('kse-explore-toggle'),
+              fontSize: 19,
+              items: [
+                CategoryToggleItem(value: true, label: s.Explore_Anime),
+                CategoryToggleItem(value: false, label: s.Explore_Manga),
               ],
+              selected: isAnime,
+              onSelected: (v) => setState(() => _isAnime = v),
             ),
           ),
         ),
       ),
+      SliverToBoxAdapter(
+        key: const PageStorageKey('kse-explore-random'),
+        child: KitsuRandomRow(isAnime: isAnime, feed: widget.feed, catalog: widget.catalog),
+      ),
+      SliverToBoxAdapter(
+        child: KitsuSectionHeader(
+          title: s.Explore_Rankings,
+          onViewAll: () => AppRoutes.push<void>(context, KitsuRankingsScreen(isAnime: isAnime)),
+        ),
+      ),
+      SliverToBoxAdapter(child: KitsuRankingsRow(isAnime: isAnime, now: widget.now)),
+      SliverToBoxAdapter(child: KitsuSectionHeader(title: s.Kitsu_Categories)),
+      SliverToBoxAdapter(child: KitsuCategoryGroupsRow(isAnime: isAnime, feed: widget.feed)),
+      SliverToBoxAdapter(child: KitsuSectionHeader(title: s.Sxp_Formats)),
+      SliverToBoxAdapter(child: KitsuFormatsRow(isAnime: isAnime)),
+      if (isAnime) ...[
+        SliverToBoxAdapter(child: KitsuSectionHeader(title: s.Seasonal)),
+        SliverToBoxAdapter(child: KitsuSeasonPicker(now: widget.now)),
+      ],
+      // A lazy list: a strip is built (and asks its data) only when it comes near the screen;
+      // both strips share the one request.
+      SliverList.list(
+        children: [
+          // A list always builds its first child, even far below the screen: an empty one keeps
+          // the first strip (and its request) waiting until it comes near.
+          const SizedBox.shrink(),
+          KeyedSubtree(
+            key: PageStorageKey('kse-explore-strip-reactions-$isAnime'),
+            child: _strip(
+              key: 'reactions',
+              title: s.Kse_Sec_Reactions,
+              skeleton: const KitsuStripSkeleton(
+                  itemWidth: KitsuReactionCard.cardWidth, itemHeight: KitsuReactionCard.cardHeight),
+              isEmpty: (d) => d.reactions.isEmpty,
+              builder: (d) => KitsuReactionsStrip(items: d.reactions),
+            ),
+          ),
+          if (signedIn)
+            KeyedSubtree(
+              key: PageStorageKey('kse-explore-strip-following-$isAnime'),
+              child: _strip(
+                key: 'following',
+                title: s.Kitsu_Following_Trending,
+                skeleton: KitsuStripSkeleton(itemHeight: kitsuStripCardHeight(context)),
+                isEmpty: (d) => d.following.isEmpty,
+                builder: (d) => KitsuExploreTitleStrip(items: d.following),
+              ),
+            ),
+          KitsuSectionHeader(title: s.Alx_Sec_Community),
+          const KitsuCommunityBlock(),
+        ],
+      ),
+      SliverToBoxAdapter(child: SizedBox(height: 96 + MediaQuery.paddingOf(context).bottom)),
+    ];
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Stack(
+        children: [
+          NotificationListener<ScrollNotification>(
+            onNotification: _onScroll,
+            child: RefreshIndicator(
+              onRefresh: _onRefresh,
+              child: CustomScrollView(key: PageStorageKey('kse-explore-$isAnime'), slivers: slivers),
+            ),
+          ),
+          PositionedDirectional(top: 0, start: 0, end: 0, child: KitsuStatusBarScrim(scrolled: _scrolled)),
+        ],
+      ),
     );
   }
+
+  /// A strip of the bottom: its header and its data, drawn only when Kitsu has some (a header
+  /// over nothing is useless text).
+  Widget _strip({
+    required String key,
+    required String title,
+    required Widget skeleton,
+    required bool Function(KitsuExploreStrips data) isEmpty,
+    required Widget Function(KitsuExploreStrips data) builder,
+  }) =>
+      KitsuAsyncSection<KitsuExploreStrips>(
+        key: ValueKey('kse-explore-$key-$_isAnime'),
+        reloadKey: '$_isAnime|$_refresh',
+        load: _load,
+        isEmpty: isEmpty,
+        hideWhenEmpty: true,
+        skeleton: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [KitsuSectionHeader(title: title), skeleton],
+        ),
+        builder: (context, data) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [KitsuSectionHeader(key: ValueKey('kse-explore-header-$key'), title: title), builder(data)],
+        ),
+      );
 }

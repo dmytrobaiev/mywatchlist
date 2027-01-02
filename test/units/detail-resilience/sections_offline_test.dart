@@ -5,6 +5,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/content_stats_source.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
@@ -155,7 +156,7 @@ void main() {
     testWidgets('no shadow, no elevation, a circle clip', (tester) async {
       await pumpInApp(tester, RoundAvatar(url: 'https://cdn.myanimelist.net/images/questionmark_23.gif', onTap: () {}));
       expect(find.byType(ClipOval), findsOneWidget);
-      expect(find.byIcon(Icons.person), findsOneWidget, reason: "MAL's question mark becomes the themed placeholder");
+      expect(find.byType(PersonPlaceholder), findsOneWidget, reason: "MAL's question mark becomes the kaomoji");
       for (final box in tester.widgetList<DecoratedBox>(find.byType(DecoratedBox))) {
         final decoration = box.decoration;
         if (decoration is BoxDecoration) {
@@ -171,7 +172,7 @@ void main() {
       }
     });
 
-    testWidgets('staff rows use round avatars', (tester) async {
+    testWidgets('staff rows use empty avatar placeholder when picture is missing', (tester) async {
       final staff = [
         CharacterNode(
           image: 'https://cdn.myanimelist.net/images/questionmark_23.gif',
@@ -181,7 +182,8 @@ void main() {
       ];
       await pumpInApp(tester, SizedBox(width: 400, child: AnimeCharacterWidget(staffList: staff, horizPadding: 0)));
       expect(find.text('Director Name'), findsOneWidget);
-      expect(find.byType(RoundAvatar), findsOneWidget);
+      expect(find.byType(CastPicture), findsOneWidget);
+      expect(find.byType(PersonPlaceholder), findsOneWidget);
     });
   });
 }

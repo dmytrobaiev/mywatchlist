@@ -181,9 +181,19 @@ void main() {
       expect(asked.single.toString(), 'https://myanimelist.net/character/417');
       expect(find.text(S.current.Fch_Load_Failed), findsNothing);
       expect(find.text('Lelouch Lamperouge'), findsWidgets);
+      expect(find.text('Biography'), findsOneWidget);
+      // The lists are under the Details half of the About / Details switch.
       await tester.tap(find.text(S.current.Fch_Details));
       await _settle(tester);
-      expect(find.textContaining(S.current.Fch_Animeography, findRichText: true), findsOneWidget);
+      final animeographyFinder =
+          find.textContaining(S.current.Fch_Animeography, findRichText: true);
+      await tester.scrollUntilVisible(
+        animeographyFinder,
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await _settle(tester);
+      expect(animeographyFinder, findsOneWidget);
     });
 
     testWidgets('a person loads from MyAnimeList\'s page', (tester) async {
@@ -192,6 +202,11 @@ void main() {
       await _settle(tester);
       expect(asked.single.toString(), 'https://myanimelist.net/people/118');
       expect(find.text('Hiroshi Kamiya'), findsWidgets);
+      expect(find.text('神谷 浩史'), findsOneWidget);
+      expect(find.text('Biography'), findsOneWidget);
+      expect(find.text('Show more'), findsNothing, reason: 'About shows the whole biography');
+      expect(find.textContaining(S.current.Fch_Voice_Roles, findRichText: true), findsNothing,
+          reason: 'the roles are under Details');
       await tester.tap(find.text(S.current.Fch_Details));
       await _settle(tester);
       expect(find.textContaining(S.current.Fch_Voice_Roles, findRichText: true), findsOneWidget);

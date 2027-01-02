@@ -7,7 +7,7 @@ import 'package:mywatchlist/widgets/Anilist/social/anilist_activity_tile.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_composer.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_html.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumMessage, ForumSkeleton;
+import 'package:mywatchlist/widgets/Anilist/social/anilist_forum_common.dart';
 
 /// Opens the AniList activity [id] with its replies. [initial] (the row tapped in a feed)
 /// shows at once while the replies load. Completes with the activity as it was when the
@@ -68,7 +68,8 @@ class _AnilistActivityPageState extends State<AnilistActivityPage> {
     }
   }
 
-  void _update(AnilistActivity a) => setState(() => _activity = a.copyWith(replies: _activity?.replies));
+  void _update(AnilistActivity a) =>
+      setState(() => _activity = a.copyWith(replies: _activity?.replies));
 
   void _setReplies(List<AnilistActivityReply> replies) {
     final a = _activity;
@@ -94,7 +95,8 @@ class _AnilistActivityPageState extends State<AnilistActivityPage> {
 
   Future<void> _editReply(AnilistActivityReply reply) async {
     final s = S.of(context);
-    final source = await runAnilistWrite(context, () => _service.replySource(reply.id), service: _service);
+    final source =
+        await runAnilistWrite(context, () => _service.replySource(reply.id), service: _service);
     if (source == null || !mounted) return;
     await showAnilistComposer(
       context,
@@ -146,8 +148,7 @@ class _AnilistActivityPageState extends State<AnilistActivityPage> {
             IconButton(
               tooltip: s.Open_In_Browser,
               icon: const Icon(Icons.open_in_browser),
-              onPressed: () => openLink(
-                  context, 'https://anilist.co/activity/${widget.activityId}',
+              onPressed: () => openLink(context, 'https://anilist.co/activity/${widget.activityId}',
                   confirm: false),
             ),
           ],
@@ -155,12 +156,12 @@ class _AnilistActivityPageState extends State<AnilistActivityPage> {
         bottomNavigationBar: a == null ? null : AnilistReplyBar(onTap: _reply),
         body: a == null
             ? (_error != null
-                ? ForumMessage(
+                ? AnilistMessage(
                     icon: Icons.cloud_off_outlined,
                     title: anilistErrorText(_error!),
                     onRetry: _load,
                   )
-                : const ForumSkeleton(count: 4, round: true, rowHeight: 88))
+                : const AnilistSkeleton(count: 4, round: true, rowHeight: 88))
             : RefreshIndicator(
                 onRefresh: _load,
                 child: CustomScrollView(
@@ -182,17 +183,17 @@ class _AnilistActivityPageState extends State<AnilistActivityPage> {
                     if (!_repliesLoaded)
                       SliverToBoxAdapter(
                         child: _error != null
-                            ? ForumMessage(
+                            ? AnilistMessage(
                                 icon: Icons.cloud_off_outlined,
                                 title: anilistErrorText(_error!),
                                 onRetry: _load,
                                 scrollable: false,
                               )
-                            : const ForumSkeleton(count: 3, round: true),
+                            : const AnilistSkeleton(count: 3, round: true),
                       )
                     else if (a.replies.isEmpty)
                       SliverToBoxAdapter(
-                        child: ForumMessage(
+                        child: AnilistMessage(
                           icon: Icons.mode_comment_outlined,
                           title: s.Als_No_Replies,
                           scrollable: false,
@@ -247,51 +248,61 @@ class _ReplyTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final scheme = Theme.of(context).colorScheme;
+    // A reply hangs on the guide line of the post it answers, like a forum reply.
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 4, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AnilistAuthorLine(
-            user: reply.user,
-            time: reply.createdAt,
-            size: 32,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnilistLikeButton(
-                  isLiked: reply.isLiked,
-                  count: reply.likeCount,
-                  type: AnilistLikeable.activityReply,
-                  id: reply.id,
-                  onToggle: () => toggleAnilistLike(
-                    context,
-                    type: AnilistLikeable.activityReply,
-                    id: reply.id,
-                    isLiked: reply.isLiked,
-                    count: reply.likeCount,
-                    service: service,
-                    apply: (liked, count) =>
-                        onChanged(reply.copyWith(isLiked: liked, likeCount: count)),
-                  ),
+      padding: const EdgeInsetsDirectional.only(start: 30),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: BorderDirectional(start: BorderSide(color: scheme.outlineVariant, width: 2)),
+        ),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 4, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AnilistAuthorLine(
+                user: reply.user,
+                time: reply.createdAt,
+                size: 30,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnilistLikeButton(
+                      isLiked: reply.isLiked,
+                      count: reply.likeCount,
+                      type: AnilistLikeable.activityReply,
+                      id: reply.id,
+                      onToggle: () => toggleAnilistLike(
+                        context,
+                        type: AnilistLikeable.activityReply,
+                        id: reply.id,
+                        isLiked: reply.isLiked,
+                        count: reply.likeCount,
+                        service: service,
+                        apply: (liked, count) =>
+                            onChanged(reply.copyWith(isLiked: liked, likeCount: count)),
+                      ),
+                    ),
+                    if (mine)
+                      PopupMenuButton<int>(
+                        icon: Icon(Icons.more_vert, size: 20, color: scheme.onSurfaceVariant),
+                        onSelected: (v) => v == 0 ? onEdit() : onDelete(),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(value: 0, child: Text(s.Edit)),
+                          PopupMenuItem(value: 1, child: Text(s.Delete)),
+                        ],
+                      ),
+                  ],
                 ),
-                if (mine)
-                  PopupMenuButton<int>(
-                    icon: Icon(Icons.more_vert, size: 20, color: scheme.onSurfaceVariant),
-                    onSelected: (v) => v == 0 ? onEdit() : onDelete(),
-                    itemBuilder: (_) => [
-                      PopupMenuItem(value: 0, child: Text(s.Edit)),
-                      PopupMenuItem(value: 1, child: Text(s.Delete)),
-                    ],
-                  ),
-              ],
-            ),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(40, 2, 12, 10),
+                child:
+                    AnilistHtml(reply.html, maxImageWidth: MediaQuery.sizeOf(context).width - 100),
+              ),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(42, 4, 12, 8),
-            child: AnilistHtml(reply.html, maxImageWidth: MediaQuery.sizeOf(context).width - 74),
-          ),
-        ],
+        ),
       ),
     );
   }

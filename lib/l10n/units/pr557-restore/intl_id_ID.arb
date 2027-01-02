@@ -1,0 +1,21 @@
+{
+  "@@locale": "id_ID",
+  "Dls_Save_To": "Simpan ke",
+  "Dls_Save_To_Desc": "Tempat gambar disimpan",
+  "Dls_Location_Pictures": "Galeri (Gambar)",
+  "Dls_Location_Downloads": "Unduhan",
+  "Dls_Folder": "Nama folder",
+  "Dls_Folder_Path": "Disimpan di {path}",
+  "Dls_Folder_Invalid": "Gunakan huruf, angka, spasi, - atau _",
+  "Fcv_Forums_Home": "Sembunyikan forum di beranda",
+  "Fcv_Forums_Detail": "Sembunyikan forum di halaman anime dan manga",
+  "Fcv_Forums_Search": "Sembunyikan forum di pencarian",
+  "Fcv_Clubs_Home": "Sembunyikan klub di beranda",
+  "Fcv_Clubs_Detail": "Sembunyikan klub di halaman anime dan manga",
+  "Fcv_Clubs_Search": "Sembunyikan klub di pencarian",
+  "Fcv_Clubs_Profiles": "Sembunyikan klub di profil",
+  "Fch_Biography": "Biografi",
+  "Asq_Changed_On_Tracker": "Diubah di tracker sejak edit ini: ketuk Coba lagi untuk tetap mengirimnya",
+  "Prof_Banner_Change": "Ganti banner",
+  "Prof_Banner_Remove": "Hapus banner"
+}

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/widgets/common/select/select_option.dart';
 import 'package:mywatchlist/widgets/common/select/select_sheet.dart';
 import 'package:mywatchlist/widgets/common/select/top_sheet.dart';
@@ -77,18 +78,18 @@ class SelectButton<T> extends StatelessWidget {
   }
 
   Widget _menu(BuildContext context) {
-    return PopupMenuButton<T>(
+    return AppPopupMenu<T>(
       tooltip: title ?? S.current.Show_Menu,
-      initialValue: selected,
       onSelected: (value) {
         if (value != selected) onChanged(value);
       },
       itemBuilder: (_) => [
         for (final option in options)
-          CheckedPopupMenuItem<T>(
+          AppMenuItem<T>(
             value: option.value,
-            checked: option.value == selected,
-            child: Text(option.label),
+            label: option.label,
+            icon: option.icon,
+            selected: option.value == selected,
           ),
       ],
       icon: icon == null ? null : Icon(icon),
@@ -109,7 +110,7 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final face = Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 8, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 10, 8),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -118,18 +119,24 @@ class _Pill extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(color: scheme.onSecondaryContainer),
+              style: Theme.of(context)
+                  .textTheme
+                  .labelLarge
+                  ?.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w500),
             ),
           ),
-          Icon(Icons.arrow_drop_down, color: scheme.onSecondaryContainer),
+          const SizedBox(width: 4),
+          Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: scheme.onSurfaceVariant),
         ],
       ),
     );
     return Material(
-      color: scheme.secondaryContainer,
-      shape: const StadiumBorder(),
+      color: scheme.surfaceContainerHigh,
+      shape: StadiumBorder(
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45)),
+      ),
       clipBehavior: Clip.antiAlias,
-      // In menu mode the PopupMenuButton handles the tap.
+      // In menu mode AppPopupMenu handles the tap.
       child: onTap == null ? face : InkWell(onTap: onTap, child: face),
     );
   }

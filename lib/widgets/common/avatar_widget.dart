@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/cache/cachemanager.dart';
@@ -58,6 +57,7 @@ class AvatarWidget extends StatelessWidget {
               borderRadius: clipRadius,
               placeholder: (context) => _buildShimmerLoader(context, radius),
               errorWidget: (_) => PersonPlaceholder(radius: clipRadius),
+              person: true,
             )
           : url == null
               ? PersonPlaceholder(radius: clipRadius)
@@ -67,27 +67,41 @@ class AvatarWidget extends StatelessWidget {
                 ),
     );
 
-    return GestureDetector(
-      onTap: onTap as void Function()?,
-      onLongPress: onLongPress != null
-          ? onLongPress as void Function()?
-          : (url != null
-              ? () => zoomInImage(context, url!, isNetworkImage)
-              : null),
-      // A plain border: avatars repeat in lists, a blurred shadow on each one is re-rasterized
-      // on every scrolled frame (docs/PERFORMANCE.md).
-      child: isCircular
-          ? DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: effectiveBorderColor,
-                  width: borderWidth,
-                ),
+    final decorated = isCircular
+        ? DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: effectiveBorderColor,
+                width: borderWidth,
               ),
-              child: image,
-            )
-          : image,
+            ),
+            child: image,
+          )
+        : image;
+
+    final usesBuiltInPreview = onLongPress == null && url != null;
+    if (!usesBuiltInPreview) {
+      return GestureDetector(
+        onTap: onTap as void Function()?,
+        onLongPress: onLongPress as void Function()?,
+        child: decorated,
+      );
+    }
+
+    final canHero = context.findAncestorWidgetOfExactType<Hero>() == null;
+    final explicitSize = (width != null || height != null)
+        ? Size(width ?? 0, height ?? 0)
+        : null;
+    return PreviewableImageHero(
+      url: url,
+      showButtons: isNetworkImage,
+      placeholderFit: fit ?? BoxFit.cover,
+      placeholderSize: explicitSize,
+      enableHero: canHero,
+      openOnLongPress: true,
+      onTap: onTap as void Function()?,
+      child: decorated,
     );
   }
 
@@ -107,37 +121,26 @@ class AvatarWidget extends StatelessWidget {
 /// A missing or broken user picture: a person icon on a tonal circle (or
 /// rounded box with [radius]), the theme's colours in light, dark and black,
 /// like the detail sections' `RoundAvatar`.
+/// A person without a picture: MAL's kaomoji on a quiet background, in a
+/// circle (or the given rounded box).
 class PersonPlaceholder extends StatelessWidget {
   final BorderRadius? radius;
+
+  /// Kept for callers that used to show initials; the kaomoji replaces them.
   final String? initials;
 
   const PersonPlaceholder({super.key, this.radius, this.initials});
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final initials = this.initials;
+    // The kaomoji has a white background: the whole shape is white.
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: scheme.secondaryContainer,
+        color: Colors.white,
         shape: radius == null ? BoxShape.circle : BoxShape.rectangle,
         borderRadius: radius,
       ),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final side = box.biggest.shortestSide.isFinite ? box.biggest.shortestSide : 40.0;
-          return Center(
-            child: initials == null
-                ? Icon(Icons.person, size: side * 0.55, color: scheme.onSecondaryContainer)
-                : AutoSizeText(
-                    initials,
-                    maxLines: 1,
-                    minFontSize: 10,
-                    style: TextStyle(fontSize: 22, color: scheme.onSecondaryContainer),
-                  ),
-          );
-        },
-      ),
+      child: Image.asset(AppImage.currentNoPictureAsset, fit: BoxFit.contain, cacheWidth: 256),
     );
   }
 }
@@ -156,6 +159,7 @@ Widget cachedImage(
   return AppImage(
     url: url,
     fit: effectiveFit,
+    person: useUserImageOnError == true,
     placeholder: (context) =>
         _shimmerLoader(context, radius, userRoundBorderforLoading),
     errorWidget: (context) => useUserImageOnError
@@ -225,6 +229,8 @@ class AvatarAspect extends StatelessWidget {
         type: MaterialType.transparency,
         borderRadius: radius ?? BorderRadius.circular(28),
         child: InkWell(
+          splashColor: AppColors.imageSplash,
+          highlightColor: AppColors.imageHighlight,
           onTap: onTap == null
               ? null
               : () {

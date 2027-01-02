@@ -7,7 +7,11 @@ import 'package:mywatchlist/pages/Kitsu/kitsu_browse_screen.dart';
 import 'package:mywatchlist/pages/Kitsu/kitsu_media_page.dart' as title_page;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media_detail.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_disk_cache.dart';
+import 'package:mywatchlist/widgets/Kitsu/cards/kitsu_title_card.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'kitsu_fakes.dart';
 
@@ -20,8 +24,18 @@ Future<void> pumpBrowse(WidgetTester tester, Widget screen) => tester.pumpWidget
 void main() {
   setUpAll(() => S.load(const Locale('en')));
   late KitsuCatalog original;
-  setUp(() => original = KitsuCatalog.instance);
-  tearDown(() => KitsuCatalog.instance = original);
+  late KitsuMemoryCache originalCache;
+  setUp(() {
+    original = KitsuCatalog.instance;
+    originalCache = KitsuMemoryCache.instance;
+    // Each test its own answers: the search keeps them 10 minutes.
+    KitsuMemoryCache.instance = KitsuMemoryCache(disk: KitsuDiskCache());
+    SharedPreferences.setMockInitialValues({});
+  });
+  tearDown(() {
+    KitsuCatalog.instance = original;
+    KitsuMemoryCache.instance = originalCache;
+  });
 
   testWidgets('a browse screen lists the titles of its query', (tester) async {
     final fake = FakeKitsu((r) async => jsonResponse({
@@ -58,7 +72,8 @@ void main() {
         const KitsuBrowseScreen(title: 'x', query: KitsuMediaQuery(isAnime: true)));
     await tester.pump();
     await tester.pump();
-    await tester.tap(find.text('Dungeon Meshi'));
+    // The cover of the title card opens the title.
+    await tester.tap(find.byType(KitsuTitleCard).first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(title_page.KitsuMediaPage), findsOneWidget);
@@ -74,9 +89,9 @@ void main() {
         const KitsuBrowseScreen(title: 'x', query: KitsuMediaQuery(isAnime: true)));
     await tester.pump();
     await tester.pump();
-    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
     fail = false;
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Retry'));
     await tester.pump();
     await tester.pump();
     expect(find.text('Frieren'), findsOneWidget);
@@ -89,12 +104,14 @@ void main() {
         }));
     KitsuCatalog.instance = KitsuCatalog(http: fake.kitsu);
     await pumpBrowse(tester, KitsuBrowseScreen.search());
-    expect(find.text('Type a title to search the Kitsu catalogue.'), findsOneWidget);
+    await tester.pump();
+    expect(find.text('Anime rankings'), findsOneWidget);
     expect(fake.requests, isEmpty);
     await tester.enterText(find.byType(TextField), 'frieren');
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
     await tester.pump();
     expect(fake.requests.single.url.queryParameters['filter[text]'], 'frieren');
-    expect(find.text('Frieren'), findsOneWidget);
+    expect(find.text('Frieren'), findsWidgets);
   });
 }

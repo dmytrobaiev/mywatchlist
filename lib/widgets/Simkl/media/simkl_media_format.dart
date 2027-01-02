@@ -122,22 +122,47 @@ abstract final class SimklFormat {
     return to == null || to == from ? from : '$from – $to';
   }
 
-  /// A date Simkl printed in English ("March 13, 2024", "23:49 July 1, 2024") in the locale.
+  static final _siteParsers = [
+    for (final pattern in ['MMMM d, y', 'HH:mm MMMM d, y', 'MMM d, y']) (DateFormat(pattern, 'en_US'), pattern.startsWith('HH')),
+  ];
+
+  // siteDate's answers by locale and text (a miss is kept too: "" stands for null).
+  static final Map<String, String> _siteDates = {};
+
+  /// A date Simkl printed in English ("March 13, 2024", "23:49 July 1, 2024") in the locale;
+  /// null for any other text. Each text is parsed once.
   static String? siteDate(String? text) {
     final s = text?.trim();
     if (s == null || s.isEmpty) return null;
-    for (final pattern in ['MMMM d, y', 'HH:mm MMMM d, y', 'MMM d, y']) {
+    final locale = _locale;
+    final key = '$locale\u0000$s';
+    final known = _siteDates[key];
+    if (known != null) return known.isEmpty ? null : known;
+    if (_siteDates.length >= 512) _siteDates.clear();
+    final out = _parseSiteDate(s, locale);
+    _siteDates[key] = out ?? '';
+    return out;
+  }
+
+  static String? _parseSiteDate(String s, String locale) {
+    for (final (parser, withTime) in _siteParsers) {
+      final DateTime d;
       try {
-        final d = DateFormat(pattern, 'en_US').parseStrict(s);
-        return pattern.startsWith('HH')
-            ? '${DateFormat.yMMMd(_locale).format(d)} ${DateFormat.Hm(_locale).format(d)}'
-            : DateFormat.yMMMd(_locale).format(d);
-      } catch (_) {}
+        d = parser.parseStrict(s);
+      } on FormatException {
+        continue;
+      }
+      return withTime
+          ? '${DateFormat.yMMMd(locale).format(d)} ${DateFormat.Hm(locale).format(d)}'
+          : DateFormat.yMMMd(locale).format(d);
     }
     return null;
   }
 
   static String episodeDate(DateTime date) => DateFormat.yMMMd(_locale).format(date.toLocal());
+
+  /// A calendar day (a date without time, such as TMDB's `air_date`), as it is: no time zone.
+  static String calendarDay(DateTime date) => DateFormat.yMMMd(_locale).format(date);
 
   static String? status(String? code) => switch (code?.toLowerCase()) {
         'ended' || 'finished' => S.current.Smp_Status_Ended,

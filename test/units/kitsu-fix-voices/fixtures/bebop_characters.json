@@ -1,0 +1,1196 @@
+{
+ "data": [
+  {
+   "id": "111274",
+   "type": "mediaCharacters",
+   "attributes": {
+    "role": "main"
+   },
+   "relationships": {
+    "character": {
+     "data": {
+      "type": "characters",
+      "id": "2"
+     }
+    },
+    "voices": {
+     "data": [
+      {
+       "type": "characterVoices",
+       "id": "111001"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111003"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111005"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111007"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111009"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111014"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111018"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111022"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "126387",
+   "type": "mediaCharacters",
+   "attributes": {
+    "role": "main"
+   },
+   "relationships": {
+    "character": {
+     "data": {
+      "type": "characters",
+      "id": "3"
+     }
+    },
+    "voices": {
+     "data": [
+      {
+       "type": "characterVoices",
+       "id": "111068"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111072"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111076"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111081"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111086"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111090"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111092"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111098"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "111278",
+   "type": "mediaCharacters",
+   "attributes": {
+    "role": "main"
+   },
+   "relationships": {
+    "character": {
+     "data": {
+      "type": "characters",
+      "id": "1"
+     }
+    },
+    "voices": {
+     "data": [
+      {
+       "type": "characterVoices",
+       "id": "110949"
+      },
+      {
+       "type": "characterVoices",
+       "id": "110952"
+      },
+      {
+       "type": "characterVoices",
+       "id": "110954"
+      },
+      {
+       "type": "characterVoices",
+       "id": "110957"
+      },
+      {
+       "type": "characterVoices",
+       "id": "110960"
+      },
+      {
+       "type": "characterVoices",
+       "id": "110963"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "126388",
+   "type": "mediaCharacters",
+   "attributes": {
+    "role": "main"
+   },
+   "relationships": {
+    "character": {
+     "data": {
+      "type": "characters",
+      "id": "4"
+     }
+    },
+    "voices": {
+     "data": [
+      {
+       "type": "characterVoices",
+       "id": "111140"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111144"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111147"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111150"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111155"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111157"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111159"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111161"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "126394",
+   "type": "mediaCharacters",
+   "attributes": {
+    "role": "supporting"
+   },
+   "relationships": {
+    "character": {
+     "data": {
+      "type": "characters",
+      "id": "61578"
+     }
+    },
+    "voices": {
+     "data": [
+      {
+       "type": "characterVoices",
+       "id": "111257"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "126396",
+   "type": "mediaCharacters",
+   "attributes": {
+    "role": "supporting"
+   },
+   "relationships": {
+    "character": {
+     "data": {
+      "type": "characters",
+      "id": "61580"
+     }
+    },
+    "voices": {
+     "data": [
+      {
+       "type": "characterVoices",
+       "id": "111274"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "included": [
+  {
+   "id": "2",
+   "type": "characters",
+   "attributes": {
+    "canonicalName": "Spike Spiegel",
+    "slug": "spike-spiegel",
+    "image": {
+     "small": "https://media.kitsu.app/character/2/image/small-15780261371b33cd3fa6ade69e756502.jpeg",
+     "large": "https://media.kitsu.app/character/2/image/large-30a7595b646e7be604e7df2d9d331cff.jpeg",
+     "original": "https://media.kitsu.app/characters/images/2/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "3",
+   "type": "characters",
+   "attributes": {
+    "canonicalName": "Faye Valentine",
+    "slug": "faye-valentine",
+    "image": {
+     "small": "https://media.kitsu.app/character/3/image/small-0ce443d7df979c32f77fff768ad4a8da.jpeg",
+     "large": "https://media.kitsu.app/character/3/image/large-96a51c3936a29b59b43e2b2e4d25c56e.jpeg",
+     "original": "https://media.kitsu.app/characters/images/3/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "1",
+   "type": "characters",
+   "attributes": {
+    "canonicalName": "Jet Black",
+    "slug": "jet-black",
+    "image": {
+     "small": "https://media.kitsu.app/character/1/image/small-497ddb0e8140613cb996fc31348478b1.jpeg",
+     "large": "https://media.kitsu.app/character/1/image/large-a324b26f0d863815ecf7fb944942efd1.jpeg",
+     "original": "https://media.kitsu.app/characters/images/1/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "4",
+   "type": "characters",
+   "attributes": {
+    "canonicalName": "Edward Wong Hau Pepelu Tivrusky IV",
+    "slug": "edward-wong-hau-pepelu-tivrusky-iv",
+    "image": {
+     "small": "https://media.kitsu.app/character/4/image/small-eb186c860e4b2a2d7092e8c2b09a4f5a.jpeg",
+     "large": "https://media.kitsu.app/character/4/image/large-f443f208585f6d3d72ba5b07ada2e33e.jpeg",
+     "original": "https://media.kitsu.app/characters/images/4/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "61578",
+   "type": "characters",
+   "attributes": {
+    "canonicalName": "Bartender A",
+    "slug": "bartender-a",
+    "image": {
+     "small": "https://media.kitsu.app/character/61578/image/small-6de8c1247af081b4b43f1f2a4fc88cea.jpeg",
+     "large": "https://media.kitsu.app/character/61578/image/large-5e47d568724df0959f4a64aa17f6d2a6.jpeg",
+     "original": "https://media.kitsu.app/characters/images/61578/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "61580",
+   "type": "characters",
+   "attributes": {
+    "canonicalName": "Bartender C",
+    "slug": "bartender-c",
+    "image": {
+     "small": "https://media.kitsu.app/character/61580/image/small-52bbcea7a80b0b94453894b0e2d766e0.jpeg",
+     "large": "https://media.kitsu.app/character/61580/image/large-e9928cfe41dc8cb3a7941a967641a343.jpeg",
+     "original": "https://media.kitsu.app/characters/images/61580/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "111001",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "ja_jp"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "47"
+     }
+    }
+   }
+  },
+  {
+   "id": "111003",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "en"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "48"
+     }
+    }
+   }
+  },
+  {
+   "id": "111005",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "it"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "49"
+     }
+    }
+   }
+  },
+  {
+   "id": "111007",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "de"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "51"
+     }
+    }
+   }
+  },
+  {
+   "id": "111009",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "hu"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "52"
+     }
+    }
+   }
+  },
+  {
+   "id": "111014",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "fr"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "53"
+     }
+    }
+   }
+  },
+  {
+   "id": "111018",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "ko"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "54"
+     }
+    }
+   }
+  },
+  {
+   "id": "111022",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "es"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "9496"
+     }
+    }
+   }
+  },
+  {
+   "id": "111068",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "ja_jp"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "55"
+     }
+    }
+   }
+  },
+  {
+   "id": "111072",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "en"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "56"
+     }
+    }
+   }
+  },
+  {
+   "id": "111076",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "it"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "58"
+     }
+    }
+   }
+  },
+  {
+   "id": "111081",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "hu"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "59"
+     }
+    }
+   }
+  },
+  {
+   "id": "111086",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "de"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "60"
+     }
+    }
+   }
+  },
+  {
+   "id": "111090",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "ko"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "61"
+     }
+    }
+   }
+  },
+  {
+   "id": "111092",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "es"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "1762"
+     }
+    }
+   }
+  },
+  {
+   "id": "111098",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "fr"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "9497"
+     }
+    }
+   }
+  },
+  {
+   "id": "110949",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "ja_jp"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "42"
+     }
+    }
+   }
+  },
+  {
+   "id": "110952",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "en"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "43"
+     }
+    }
+   }
+  },
+  {
+   "id": "110954",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "fr"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "44"
+     }
+    }
+   }
+  },
+  {
+   "id": "110957",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "es"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "45"
+     }
+    }
+   }
+  },
+  {
+   "id": "110960",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "ko"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "46"
+     }
+    }
+   }
+  },
+  {
+   "id": "110963",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "de"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "32567"
+     }
+    }
+   }
+  },
+  {
+   "id": "111140",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "en"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "62"
+     }
+    }
+   }
+  },
+  {
+   "id": "111144",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "ja_jp"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "63"
+     }
+    }
+   }
+  },
+  {
+   "id": "111147",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "es"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "64"
+     }
+    }
+   }
+  },
+  {
+   "id": "111150",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "de"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "65"
+     }
+    }
+   }
+  },
+  {
+   "id": "111155",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "fr"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "66"
+     }
+    }
+   }
+  },
+  {
+   "id": "111157",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "ko"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "67"
+     }
+    }
+   }
+  },
+  {
+   "id": "111159",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "it"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "22453"
+     }
+    }
+   }
+  },
+  {
+   "id": "111161",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "es"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "33712"
+     }
+    }
+   }
+  },
+  {
+   "id": "111257",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "ja_jp"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "4630"
+     }
+    }
+   }
+  },
+  {
+   "id": "111274",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "ja_jp"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "1131"
+     }
+    }
+   }
+  },
+  {
+   "id": "47",
+   "type": "people",
+   "attributes": {
+    "name": "Kouichi Yamadera",
+    "image": {
+     "small": "https://media.kitsu.app/person/47/image/small-777329ed5b97f48b4ae6b3b9ed42b035.jpeg",
+     "large": "https://media.kitsu.app/person/47/image/large-fb5cdadf6fdad8576cf14464e87298da.jpeg",
+     "original": "https://media.kitsu.app/people/images/47/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "48",
+   "type": "people",
+   "attributes": {
+    "name": "Steven Blum",
+    "image": {
+     "small": "https://media.kitsu.app/person/48/image/small-d4cee90b88fa6c0b3b0d77cdaf097526.jpeg",
+     "large": "https://media.kitsu.app/person/48/image/large-78d3240e94975cec862d6c31e8d8a0a8.jpeg",
+     "original": "https://media.kitsu.app/people/images/48/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "49",
+   "type": "people",
+   "attributes": {
+    "name": "Massimo De ambrosis",
+    "image": {
+     "small": "https://media.kitsu.app/person/49/image/small-310ade67d78f5f3d70509820f27453a3.jpeg",
+     "large": "https://media.kitsu.app/person/49/image/large-e392ded4b42b4558b738e02ff61b5097.jpeg",
+     "original": "https://media.kitsu.app/people/images/49/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "51",
+   "type": "people",
+   "attributes": {
+    "name": "Viktor Neumann",
+    "image": {
+     "small": "https://media.kitsu.app/person/51/image/small-1e1245e7db1e39566541f674c02c9d8a.jpeg",
+     "large": "https://media.kitsu.app/person/51/image/large-77d145224e5fd1783884920b608677db.jpeg",
+     "original": "https://media.kitsu.app/people/images/51/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "52",
+   "type": "people",
+   "attributes": {
+    "name": "Zoltán Juhász",
+    "image": {
+     "small": "https://media.kitsu.app/person/52/image/small-bed109e5182b246b5521503e1d063e77.jpeg",
+     "large": "https://media.kitsu.app/person/52/image/large-709a0cfe192512f918b1565249930a4e.jpeg",
+     "original": "https://media.kitsu.app/people/images/52/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "53",
+   "type": "people",
+   "attributes": {
+    "name": "Yann Pichon",
+    "image": {
+     "small": "https://media.kitsu.app/person/53/image/small-a7caab54af625bb1f17e9eba1e9e4e0a.jpeg",
+     "large": "https://media.kitsu.app/person/53/image/large-f96177e9ba5b3b34d4a9525c415be5de.jpeg",
+     "original": "https://media.kitsu.app/people/images/53/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "54",
+   "type": "people",
+   "attributes": {
+    "name": "Ja hyeong Gu",
+    "image": {
+     "small": "https://media.kitsu.app/person/54/image/small-502f0829903e3349241ce0eb5ce39129.jpeg",
+     "large": "https://media.kitsu.app/person/54/image/large-0a8b826985c0f1aa6b62b480c19a5006.jpeg",
+     "original": "https://media.kitsu.app/people/images/54/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "9496",
+   "type": "people",
+   "attributes": {
+    "name": "Joan Pera",
+    "image": {
+     "small": "https://media.kitsu.app/person/9496/image/small-bb70df201aa007777a0a067fdac8784e.jpeg",
+     "large": "https://media.kitsu.app/person/9496/image/large-a5a5c5d6ad4d66534ef05df31a8304ac.jpeg",
+     "original": "https://media.kitsu.app/people/images/9496/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "55",
+   "type": "people",
+   "attributes": {
+    "name": "Megumi Hayashibara",
+    "image": {
+     "small": "https://media.kitsu.app/person/55/image/small-7b52cc272a01d09f34017daf2c0fe28b.jpeg",
+     "large": "https://media.kitsu.app/person/55/image/large-ee42788ed5d7a85932abcbfca8387bd2.jpeg",
+     "original": "https://media.kitsu.app/people/images/55/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "56",
+   "type": "people",
+   "attributes": {
+    "name": "Wendee Lee",
+    "image": {
+     "small": "https://media.kitsu.app/person/56/image/small-c6d587fe2f077df9937f5a4a43d4d360.jpeg",
+     "large": "https://media.kitsu.app/person/56/image/large-5cf2583824a6667bd6f48d0ddff81ad4.jpeg",
+     "original": "https://media.kitsu.app/people/images/56/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "58",
+   "type": "people",
+   "attributes": {
+    "name": "Barbara De Bortoli",
+    "image": {
+     "small": "https://media.kitsu.app/person/58/image/small-617bf9bf907ac271e5426c3701afe16e.jpeg",
+     "large": "https://media.kitsu.app/person/58/image/large-0df89d0ea0621465721443de1078e66e.jpeg",
+     "original": "https://media.kitsu.app/people/images/58/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "59",
+   "type": "people",
+   "attributes": {
+    "name": "Barbara Szitás",
+    "image": {
+     "small": "https://media.kitsu.app/person/59/image/small-14ab6ee521e179b3a41cbddfbb438c56.jpeg",
+     "large": "https://media.kitsu.app/person/59/image/large-7e130f59aaefa363a1eb3de025a93096.jpeg",
+     "original": "https://media.kitsu.app/people/images/59/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "60",
+   "type": "people",
+   "attributes": {
+    "name": "Antje von der Ahe",
+    "image": {
+     "small": "https://media.kitsu.app/person/60/image/small-2712d5e27acf1d958c0f73d42881c9ff.jpeg",
+     "large": "https://media.kitsu.app/person/60/image/large-7341d578cced4910ee1686aadc85e3bc.jpeg",
+     "original": "https://media.kitsu.app/people/images/60/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "61",
+   "type": "people",
+   "attributes": {
+    "name": "Mi Sook Jeong",
+    "image": {
+     "small": "https://media.kitsu.app/person/61/image/small-dcb8d1ec7c0534bac28aafc871dd7bc8.jpeg",
+     "large": "https://media.kitsu.app/person/61/image/large-4f9edd17df7f826c2cb8b8ce1d215cf9.jpeg",
+     "original": "https://media.kitsu.app/people/images/61/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "1762",
+   "type": "people",
+   "attributes": {
+    "name": "Carmen Ambrós",
+    "image": {
+     "small": "https://media.kitsu.app/person/1762/image/small-61bf3ad3ca1b2e15e78f4a660add5ed4.jpeg",
+     "large": "https://media.kitsu.app/person/1762/image/large-5a1f1e7ca38dd729b33b47c9338f98b2.jpeg",
+     "original": "https://media.kitsu.app/people/images/1762/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "9497",
+   "type": "people",
+   "attributes": {
+    "name": "Bérangère Jean",
+    "image": {
+     "small": "https://media.kitsu.app/person/9497/image/small-832714b620c2cb40410bbe4f8a5b564e.jpeg",
+     "large": "https://media.kitsu.app/person/9497/image/large-a4ba994fe57658b11e726f06417610fa.jpeg",
+     "original": "https://media.kitsu.app/people/images/9497/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "42",
+   "type": "people",
+   "attributes": {
+    "name": "Unshou Ishizuka",
+    "image": {
+     "small": "https://media.kitsu.app/person/42/image/small-f91a8bc52f473404acb6b81322165fe9.jpeg",
+     "large": "https://media.kitsu.app/person/42/image/large-9607ba785370ae0e37f4fae25f6f897d.jpeg",
+     "original": "https://media.kitsu.app/people/images/42/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "43",
+   "type": "people",
+   "attributes": {
+    "name": "Beau Billingslea",
+    "image": {
+     "small": "https://media.kitsu.app/person/43/image/small-71052175e40ba2e8c67a290c4dee05c6.jpeg",
+     "large": "https://media.kitsu.app/person/43/image/large-d014f63f477f967bd4d53f91b82beaf1.jpeg",
+     "original": "https://media.kitsu.app/people/images/43/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "44",
+   "type": "people",
+   "attributes": {
+    "name": "Philippe Roullier",
+    "image": {
+     "small": "https://media.kitsu.app/person/44/image/small-ad86b9300561ebb39079e03cd6a28785.jpeg",
+     "large": "https://media.kitsu.app/person/44/image/large-177607fd7ecc0710d1488da2cc8020b4.jpeg",
+     "original": "https://media.kitsu.app/people/images/44/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "45",
+   "type": "people",
+   "attributes": {
+    "name": "Alfonso Ramirez",
+    "image": {
+     "small": "https://media.kitsu.app/person/45/image/small-f15194d4b0a4d3b8d6b9c4ea21940b7c.jpeg",
+     "large": "https://media.kitsu.app/person/45/image/large-1adf9feafc92ca7a22ebaf0febf29336.jpeg",
+     "original": "https://media.kitsu.app/people/images/45/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "46",
+   "type": "people",
+   "attributes": {
+    "name": "Gi hyeon Kim",
+    "image": {
+     "small": "https://media.kitsu.app/person/46/image/small-9fc77af47d930fa2466207cc8e9cfa25.jpeg",
+     "large": "https://media.kitsu.app/person/46/image/large-b474f9a374406741986f7bbdc1552369.jpeg",
+     "original": "https://media.kitsu.app/people/images/46/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "32567",
+   "type": "people",
+   "attributes": {
+    "name": "Karl Schulz",
+    "image": {
+     "small": "https://media.kitsu.app/person/32567/image/small-a7ce6038cfec1447cef444edd1eef3b3.jpeg",
+     "large": "https://media.kitsu.app/person/32567/image/large-42d0e0da4fbb55cd07b503c5c5638cba.jpeg",
+     "original": "https://media.kitsu.app/people/images/32567/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "62",
+   "type": "people",
+   "attributes": {
+    "name": "Melissa Fahn",
+    "image": {
+     "small": "https://media.kitsu.app/person/62/image/small-66d740222f0d1a7d31e4bb94222c2e92.jpeg",
+     "large": "https://media.kitsu.app/person/62/image/large-eec4cca49f1727b26ac8807a46c2260d.jpeg",
+     "original": "https://media.kitsu.app/people/images/62/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "63",
+   "type": "people",
+   "attributes": {
+    "name": "Aoi Tada",
+    "image": {
+     "small": "https://media.kitsu.app/person/63/image/small-c93aeb7fdec4bbdd242aa8289a9b547f.jpeg",
+     "large": "https://media.kitsu.app/person/63/image/large-c44129b9abffbe36d5155990f51cf632.jpeg",
+     "original": "https://media.kitsu.app/people/images/63/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "64",
+   "type": "people",
+   "attributes": {
+    "name": "Isabel Martiñón",
+    "image": {
+     "small": "https://media.kitsu.app/person/64/image/small-52939712b2b2c6801b184c1cdddce53a.jpeg",
+     "large": "https://media.kitsu.app/person/64/image/large-4d4974a637026402c3cef382886229d2.jpeg",
+     "original": "https://media.kitsu.app/people/images/64/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "65",
+   "type": "people",
+   "attributes": {
+    "name": "Ilona Otto",
+    "image": {
+     "small": "https://media.kitsu.app/person/65/image/small-24206c71c9edb04f316e25568a0c5419.jpeg",
+     "large": "https://media.kitsu.app/person/65/image/large-bdb4c4df4bf94c13bfe6b52f832a375f.jpeg",
+     "original": "https://media.kitsu.app/people/images/65/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "66",
+   "type": "people",
+   "attributes": {
+    "name": "Patricia Legrand",
+    "image": {
+     "small": "https://media.kitsu.app/person/66/image/small-f9927e0b1ecfb8c1e4bcd960cb4fcbd0.jpeg",
+     "large": "https://media.kitsu.app/person/66/image/large-c55dff25ce62dafe2723a83cbb8c35fd.jpeg",
+     "original": "https://media.kitsu.app/people/images/66/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "67",
+   "type": "people",
+   "attributes": {
+    "name": "Jeong Hwa Yang",
+    "image": {
+     "small": "https://media.kitsu.app/person/67/image/small-7b5a14899430794e6235a0eff393ddd6.jpeg",
+     "large": "https://media.kitsu.app/person/67/image/large-2f67f33ce0ce96ff1e0e2454fa02d52f.jpeg",
+     "original": "https://media.kitsu.app/people/images/67/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "22453",
+   "type": "people",
+   "attributes": {
+    "name": "Gemma Donati",
+    "image": {
+     "small": "https://media.kitsu.app/person/22453/image/small-ae23eec96ac3bebc0b5d256855c6da57.jpeg",
+     "large": "https://media.kitsu.app/person/22453/image/large-76b9c0c787a7e1d2b80309ca854141a8.jpeg",
+     "original": "https://media.kitsu.app/people/images/22453/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "33712",
+   "type": "people",
+   "attributes": {
+    "name": "Diana De Guzmán",
+    "image": {
+     "small": "https://media.kitsu.app/person/33712/image/small-4684ff066663d8dc387b01b085c45d00.jpeg",
+     "large": "https://media.kitsu.app/person/33712/image/large-1dd08e7e2eac681861367491f71955e8.jpeg",
+     "original": "https://media.kitsu.app/people/images/33712/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "4630",
+   "type": "people",
+   "attributes": {
+    "name": "Katsumi Chou",
+    "image": {
+     "small": "https://media.kitsu.app/person/4630/image/small-82b3f38c39a2c19f7ab99320757dec3a.jpeg",
+     "large": "https://media.kitsu.app/person/4630/image/large-34c20bb82c233dac5961dbabd305b924.jpeg",
+     "original": "https://media.kitsu.app/people/images/4630/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "1131",
+   "type": "people",
+   "attributes": {
+    "name": "Katsuhisa Houki",
+    "image": {
+     "small": "https://media.kitsu.app/person/1131/image/small-4baac43d38499480b13b2dc7dd3fadba.jpeg",
+     "large": "https://media.kitsu.app/person/1131/image/large-459d6c9c3ecdbd8d41271962c05e21cf.jpeg",
+     "original": "https://media.kitsu.app/people/images/1131/original.jpg"
+    }
+   }
+  }
+ ],
+ "meta": {
+  "count": 125
+ },
+ "links": {
+  "next": "https://kitsu.app/api/edge/anime/1/characters?page%5Boffset%5D=20"
+ }
+}

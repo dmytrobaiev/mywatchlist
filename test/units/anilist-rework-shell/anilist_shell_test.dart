@@ -1,0 +1,176 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mywatchlist/apps/anilist/anilist_app.dart';
+import 'package:mywatchlist/apps/anilist/anilist_app_settings_page.dart';
+import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/user/accounts/account_bloc.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/theme/theme_bloc.dart';
+import 'package:mywatchlist/widgets/Anilist/anilist_app_bar.dart';
+import 'package:mywatchlist/widgets/Anilist/anilist_start_tab.dart';
+import 'package:mywatchlist/widgets/common/bottomnavbar.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../helpers/no_network.dart';
+
+/// A tab of the test app: its name, under the AniList header on Home.
+class _FakeTab extends StatelessWidget {
+  const _FakeTab(this.tab);
+  final AnilistTab tab;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: tab == AnilistTab.home ? const AnilistAppBar() : null,
+        body: Center(child: Text('page:${tab.name}')),
+      );
+}
+
+/// The AniList app has MyAnimeList's shell: the same bottom bar (Home, Search, My List,
+/// Explore, Profile), the same header (search, bookmarks, calendar, bell, settings) and a start
+/// page of its own. No page here reaches AniList.
+void main() {
+  setUpAll(() async {
+    forbidNetwork();
+    await S.load(const Locale('en'));
+  });
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    AnilistStartTab.instance.reset();
+  });
+
+  Future<void> pumpApp(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final prefs = await tester.runAsync(SharedPreferences.getInstance) as SharedPreferences;
+    final theme = ThemeBloc(prefs: prefs, readDynamicAccent: () async => null, syncSystemBars: false);
+    final preferences = PreferencesBloc(store: PreferencesStore(prefs));
+    addTearDown(theme.close);
+    addTearDown(preferences.close);
+    await tester.pumpWidget(MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => AccountBloc()),
+        BlocProvider.value(value: theme),
+        BlocProvider.value(value: preferences),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: const [
+          S.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: S.delegate.supportedLocales,
+        home: AnilistApp(pageBuilder: (tab) => _FakeTab(tab)),
+      ),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  Finder tab(String label) => find.descendant(of: find.byType(BottomNavBar), matching: find.byTooltip(label));
+
+  testWidgets('the bottom bar is MyAnimeList\'s: Home, Search, My List, Explore, Profile', (tester) async {
+    await pumpApp(tester);
+    expect(find.byType(NavigationBar), findsNothing, reason: 'the old AniList bar is gone');
+    final bar = tester.widget<BottomNavigationBar>(find.byType(BottomNavigationBar));
+    expect([for (final i in bar.items) i.label], ['Home', 'Search', 'My List', 'Explore', 'Profile']);
+    expect(find.text('page:home'), findsOneWidget);
+    for (final (label, name) in [
+      ('Search', 'search'),
+      ('My List', 'list'),
+      ('Explore', 'explore'),
+      ('Profile', 'profile'),
+    ]) {
+      await tester.tap(tab(label));
+      await tester.pumpAndSettle();
+      expect(find.text('page:$name'), findsOneWidget, reason: label);
+    }
+  });
+
+  testWidgets('the header has music, bookmarks, calendar, the bell and settings (search is in the bottom bar)', (tester) async {
+    await pumpApp(tester);
+    for (final key in ['music', 'bookmarks', 'calendar', 'notifications', 'settings']) {
+      expect(find.byKey(ValueKey('anilist-bar-$key')), findsOneWidget, reason: key);
+    }
+    expect(find.byKey(const ValueKey('anilist-bar-search')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('anilist-bar-settings')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AnilistAppSettingsPage), findsOneWidget);
+  });
+
+  testWidgets('the start page is picked in the AniList preferences and saved', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('anilist-bar-settings')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('anilist-preferences')), 200);
+    await tester.tap(find.byKey(const ValueKey('anilist-preferences')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('anilist-start-tab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(SimpleDialog), matching: find.text('Explore')));
+    await tester.pumpAndSettle();
+    expect(AnilistStartTab.instance.value, AnilistTab.explore);
+    final prefs = await tester.runAsync(SharedPreferences.getInstance) as SharedPreferences;
+    expect(prefs.getString(AnilistStartTab.key), 'explore');
+
+    await tester.pumpWidget(const SizedBox());
+    await pumpApp(tester);
+    expect(find.text('page:explore'), findsOneWidget);
+    expect(find.text('page:home', skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('the app waits for the saved start page before building a tab', (tester) async {
+    SharedPreferences.setMockInitialValues({AnilistStartTab.key: 'list'});
+    AnilistStartTab.instance.unload();
+    await pumpApp(tester);
+    expect(find.text('page:list'), findsOneWidget);
+    expect(find.text('page:home', skipOffstage: false), findsNothing,
+        reason: 'Home is never built (nor its requests started) before the saved page is known');
+  });
+
+  testWidgets('an unknown saved start page opens Home', (tester) async {
+    SharedPreferences.setMockInitialValues({AnilistStartTab.key: 'forum'});
+    AnilistStartTab.instance.unload();
+    await pumpApp(tester);
+    expect(find.text('page:home'), findsOneWidget);
+  });
+
+  test('the real tabs are the AniList pages; the forum tab and Home sub-tabs are gone', () {
+    final app = File('lib/apps/anilist/anilist_app.dart').readAsStringSync();
+    for (final page in [
+      'AnilistHomePage(embedded: true)',
+      'AnilistSearchPage()',
+      'AnilistUserPage(embedded: true)',
+      'AnilistExplorePage(embedded: true)',
+      'AnilistUserProfilePage(',
+      'isSelf: true',
+      'BottomNavBar(',
+      'CollapsibleNavBar(',
+    ]) {
+      expect(app, contains(page), reason: page);
+    }
+    for (final gone in ['AnilistForumPage', 'AnilistActivityFeed', 'TabBar', 'NavigationBar(']) {
+      expect(app, isNot(contains(gone)), reason: gone);
+    }
+    final search = File('lib/screens/search/search_tab_page.dart').readAsStringSync();
+    expect(search, contains('return const AnilistSearchPage();'));
+  });
+
+  test('the shell and settings files never reach MyAnimeList, Simkl or Kitsu code', () {
+    final files = [
+      ...Directory('lib/apps/anilist').listSync().whereType<File>(),
+      File('lib/widgets/Anilist/anilist_app_bar.dart'),
+      File('lib/widgets/Anilist/anilist_start_tab.dart'),
+      File('lib/pages/Anilist/anilist_settings_page.dart'),
+    ];
+    final forbidden = RegExp(r"import '[^']*/(MAL|Simkl|SimKl|Kitsu|Jikan|mal_|simkl|kitsu|jikan|tenrai|mwl_api)[^']*'");
+    for (final f in files) {
+      expect(forbidden.hasMatch(f.readAsStringSync()), isFalse, reason: f.path);
+    }
+  });
+}

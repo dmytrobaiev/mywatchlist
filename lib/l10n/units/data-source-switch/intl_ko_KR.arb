@@ -1,4 +1,13 @@
 {
   "@@locale": "ko_KR",
-  "Dss_Made_With_Flutter": "Flutter로 제작"
+  "Dss_Made_With_Flutter": "Flutter로 제작",
+  "Dss_Muted_Until": "{date}까지 Tenrai 음소거",
+  "Dss_Muted_Next_Open": "이번 세션 동안 Tenrai 음소거",
+  "Dss_Mute_Duration": "Tenrai 음소거 기간",
+  "Dss_Next_App_Open": "이번 세션",
+  "Dss_One_Hour": "1시간",
+  "Dss_One_Day": "1일",
+  "Dss_Test_Again": "Tenrai 다시 테스트",
+  "Dss_Jikan_Up": "Tenrai가 응답합니다: 다시 소스가 됩니다",
+  "Dss_Jikan_Down": "Tenrai가 응답하지 않습니다: Jikan을 사용합니다"
 }

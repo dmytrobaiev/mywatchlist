@@ -1,3 +1,4 @@
+import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/auth/anilist_authresp.dart';
 import 'package:mywatchlist/user/base_user.dart';
@@ -69,5 +70,6 @@ class UserAnilistV2 extends BaseUser<AnilistAuthResponse> {
   void clear() {
     super.clear();
     AccountManager().clear();
+    AnilistDiskCache.wipeAll();
   }
 }

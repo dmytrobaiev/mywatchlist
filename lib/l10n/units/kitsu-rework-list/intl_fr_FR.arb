@@ -1,0 +1,11 @@
+{
+  "@@locale": "fr_FR",
+  "Kli_Volumes_Owned": "Volumes possédés",
+  "Kli_Rewatching": "Revisionnage en cours",
+  "Kli_Rereading": "Relecture en cours",
+  "Kli_Half_Saved": "Ajouté à Kitsu, mais les autres champs n’ont pas été enregistrés. Enregistrer n’envoie qu’eux.",
+  "Kli_Remove_Failed": "Impossible de le retirer de Kitsu",
+  "Kli_Change_Rating": "Modifier la note",
+  "Kli_Progress": "Enregistrement sur Kitsu… {done} / {total}",
+  "Kli_Remove_Desc": "Ces titres seront retirés de Kitsu avec leur progression, leur note et leurs notes personnelles."
+}

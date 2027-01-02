@@ -1,0 +1,5 @@
+{
+  "@@locale": "fr_FR",
+  "Alfb_Remove_Desc": "Leur statut, leur note et leur progression sont supprimés sur AniList.",
+  "Alfb_Progress": "Enregistrement sur AniList… {done} / {total}"
+}

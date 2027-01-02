@@ -97,12 +97,16 @@ class DetailHeader extends StatelessWidget {
         ],
       ),
     );
+    final hasBanner = data.art?.background != null;
+    final backgroundUrl = hasBanner
+        ? data.art!.background
+        : (data.artPending ? null : data.coverUrl);
     return Stack(
       fit: StackFit.expand,
       children: [
         DetailHeaderBackground(
-          url: data.art?.background ?? data.coverUrl,
-          banner: data.art?.background != null,
+          url: backgroundUrl,
+          banner: hasBanner,
           fallbackUrl: data.coverUrl,
         ),
         if (data.hasContent) Material(color: Colors.transparent, child: content) else content,

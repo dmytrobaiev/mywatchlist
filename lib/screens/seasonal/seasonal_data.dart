@@ -19,15 +19,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 ListEntryView entryFromAnime(Anime a, {String category = 'anime'}) {
   final ls = a.myListStatus;
   // The list cache first (kept current by every edit and the background list read), then
-  // what MAL sent (nothing when another tracker is active).
-  final cached = ListStatusCache.instance.entryOf(a.id, category: category);
-  final status = ListEntryStatus.fromMal(cached?.status ?? ls?.status);
+  // what MAL sent (ignored when the entry was explicitly removed this session).
+  final cache = ListStatusCache.instance;
+  final removed = cache.isRemoved(a.id, category: category);
+  final cached = removed ? null : cache.entryOf(a.id, category: category);
+  final status = removed ? null : ListEntryStatus.fromMal(cached?.status ?? ls?.status);
   final broadcast = a.broadcast;
   return ListEntryView(
     id: a.id,
     malId: a.id,
     category: category,
-    title: a.title,
+    // The preferred language (Settings), like the user's list.
+    title: a.preferredTitle(Preferences.general.preferredTitle),
     imageUrl: a.imageUrl.isEmpty ? null : mediumCover(a.imageUrl),
     largeImageUrl: a.imageUrl.isEmpty ? null : a.imageUrl,
     mediaType: a.mediaType,
@@ -35,7 +38,7 @@ ListEntryView entryFromAnime(Anime a, {String category = 'anime'}) {
     meanScore: a.score > 0 ? a.score : null,
     members: a.members > 0 ? a.members : null,
     popularity: a.popularity,
-    total: (category == 'manga' ? null : a.numEpisodes) ?? 0,
+    total: (category == 'manga' ? a.numChapters : a.numEpisodes) ?? 0,
     genres: a.genres ?? const [],
     releaseStart: a.startDate,
     releaseEnd: a.endDate,
@@ -43,11 +46,11 @@ ListEntryView entryFromAnime(Anime a, {String category = 'anime'}) {
         ? null
         : BroadcastSlot.fromMal(broadcast.dayOfTheWeek, broadcast.startTime),
     status: status,
-    score: cached?.score ?? ls?.score ?? 0,
-    progress: cached?.progress ?? ls?.numEpisodesWatched ?? 0,
-    repeating: ls?.isRewatching ?? false,
-    priority: ls?.priority ?? 0,
-    updatedAt: DateTime.tryParse(ls?.updatedAt ?? ''),
+    score: removed ? 0 : (cached?.score ?? ls?.score ?? 0),
+    progress: removed ? 0 : (cached?.progress ?? ls?.numEpisodesWatched ?? 0),
+    repeating: removed ? false : (cached?.repeating ?? ls?.isRewatching ?? false),
+    priority: removed ? 0 : (ls?.priority ?? 0),
+    updatedAt: removed ? null : DateTime.tryParse(ls?.updatedAt ?? ''),
   );
 }
 
@@ -71,7 +74,7 @@ class SeasonalData {
 
   /// Fields asked for each anime: only what the cards, sorts and filters use (the default field
   /// list also carries synopses, relations and statistics, ten times the size for 500 titles).
-  static const String fields = 'id,title,main_picture,start_date,end_date,mean,popularity,'
+  static const String fields = 'id,title,main_picture,alternative_titles,start_date,end_date,mean,popularity,'
       'num_list_users,media_type,status,genres,num_episodes,broadcast,'
       'my_list_status{status,score,num_episodes_watched,is_rewatching,updated_at,priority}';
 

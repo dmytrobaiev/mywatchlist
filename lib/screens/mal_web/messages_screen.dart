@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/mal_web/mal_chat_screen.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_conversations.dart';
@@ -10,6 +11,7 @@ import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
 import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/widgets/forum/forum_common.dart';
 import 'package:mywatchlist/widgets/mal_web/chat_tiles.dart';
 import 'package:mywatchlist/widgets/mal_web/message_tiles.dart';
@@ -197,9 +199,16 @@ class _MalMessagesScreenState extends State<MalMessagesScreen> {
       appBar: AppBar(
         title: Text(s.Pm_Title),
         actions: [
-          PopupMenuButton<int>(
+          AppPopupMenu<int>(
+            tooltip: MaterialLocalizations.of(context).showMenuTooltip,
             onSelected: (_) => launchWebView('${MalWebClient.base}/mymessages.php', context: context),
-            itemBuilder: (context) => [PopupMenuItem(value: 0, child: Text(s.Mn_Open_Web))],
+            itemBuilder: (context) => [
+              AppMenuItem(
+                value: 0,
+                icon: Icons.open_in_new_rounded,
+                label: s.Mn_Open_Web,
+              ),
+            ],
           ),
         ],
       ),
@@ -222,7 +231,7 @@ class _MalMessagesScreenState extends State<MalMessagesScreen> {
     final scheme = Theme.of(context).colorScheme;
     if (_items.isEmpty) {
       if (_loading) return const Center(child: CircularProgressIndicator());
-      return RefreshIndicator(
+      return LockedRefreshIndicator(
         onRefresh: _refresh,
         child: _error != null
             ? MalMessagesStateView(
@@ -236,7 +245,7 @@ class _MalMessagesScreenState extends State<MalMessagesScreen> {
     }
     return Column(
       children: [
-        Expanded(child: RefreshIndicator(
+        Expanded(child: LockedRefreshIndicator(
       onRefresh: _refresh,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),

@@ -5,6 +5,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart'
     show KitsuAuthor, KitsuCategory, KitsuGraphql, KitsuImage, KitsuMediaKind, KitsuMediaRef, KitsuReaction, KitsuTitles;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_viewer.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 
 /// One search of the Kitsu catalogue: anime or manga, filters, sort, optional text.
@@ -33,16 +34,99 @@ class KitsuMediaQuery {
         text: value == null || value.trim().isEmpty ? null : value.trim(),
       );
 
+  static const Object _keep = Object();
+
+  /// This query with the given parts replaced ([sort] and [text] may be set to null).
+  KitsuMediaQuery copyWith({
+    bool? isAnime,
+    Map<String, String>? filters,
+    Object? sort = _keep,
+    Object? text = _keep,
+  }) =>
+      KitsuMediaQuery(
+        isAnime: isAnime ?? this.isAnime,
+        filters: filters ?? this.filters,
+        sort: identical(sort, _keep) ? this.sort : sort as String?,
+        text: identical(text, _keep)
+            ? this.text
+            : (text as String?)?.trim().isEmpty ?? true
+                ? null
+                : (text as String).trim(),
+      );
+
+  /// The value of `filter[name]`, null when it is not set.
+  String? filter(String name) => filters[name];
+
+  /// The comma separated values of `filter[name]` (`subtype=TV,movie` → `[TV, movie]`).
+  List<String> filterList(String name) {
+    final v = filters[name];
+    if (v == null || v.isEmpty) return const [];
+    return [for (final part in v.split(',')) if (part.trim().isNotEmpty) part.trim()];
+  }
+
+  /// The range of `filter[name]` (`70..`, `..12`, `2010..2020`).
+  KitsuRange range(String name) => KitsuRange.parse(filters[name]);
+
+  /// This query with `filter[name]` set to [value] (removed when null or empty).
+  KitsuMediaQuery withFilter(String name, String? value) {
+    final next = {...filters}..remove(name);
+    if (value != null && value.isNotEmpty) next[name] = value;
+    return copyWith(filters: next);
+  }
+
+  KitsuMediaQuery withList(String name, List<String> values) =>
+      withFilter(name, values.isEmpty ? null : values.join(','));
+
+  KitsuMediaQuery withRange(String name, KitsuRange range) => withFilter(name, range.isOpen ? null : range.value);
+
+  /// Filters that only mean something for anime (or for manga): dropped by [forKind].
+  static const Set<String> animeOnly = {'season', 'seasonYear', 'streamers', 'episodeCount', 'episodeLength'};
+  static const Set<String> mangaOnly = {'chapterCount', 'volumeCount'};
+
+  /// The same search over anime (or manga): the filters of the other kind and the subtypes are
+  /// dropped, a length sort follows the kind.
+  KitsuMediaQuery forKind(bool anime) {
+    if (anime == isAnime) return this;
+    final drop = anime ? mangaOnly : animeOnly;
+    final next = {
+      for (final e in filters.entries)
+        if (!drop.contains(e.key) && e.key != 'subtype') e.key: e.value,
+    };
+    String? swap(String? s) => switch (s) {
+          'episodeCount' => 'chapterCount',
+          '-episodeCount' => '-chapterCount',
+          'chapterCount' => 'episodeCount',
+          '-chapterCount' => '-episodeCount',
+          _ => s,
+        };
+    return KitsuMediaQuery(isAnime: anime, filters: next, sort: swap(sort), text: text);
+  }
+
+  bool get hasFilters => filters.isNotEmpty;
+
+  /// Filters set, the season and its year counted once.
+  int get filterCount =>
+      filters.keys.where((k) => k != 'seasonYear' || !filters.containsKey('season')).length;
+
   String get path => isAnime ? '/anime' : '/manga';
 
-  /// Request parameters for the page starting at [offset].
-  Map<String, String> params({required int limit, required int offset}) => {
+  /// Request parameters for the page starting at [offset]. [sort] is sent with a text too (an
+  /// order the user picked); a text search without one is sorted by members: Kitsu's relevance
+  /// puts obscure titles first ("spike": Utsu Musume Sayuri and My Little Pony before Cowboy
+  /// Bebop) while the most followed matches are what people look for. [mappings] asks for the
+  /// titles' external ids.
+  Map<String, String> params({required int limit, required int offset, bool mappings = true}) => {
         for (final f in filters.entries) 'filter[${f.key}]': f.value,
         if (text != null) 'filter[text]': text!,
-        if (sort != null && text == null) 'sort': sort!,
-        'include': 'mappings',
-        'fields[mappings]': 'externalSite,externalId',
-        'fields[${isAnime ? 'anime' : 'manga'}]': KitsuCatalog.fields(isAnime),
+        if (sort != null)
+          'sort': sort!
+        else if (text != null)
+          'sort': '-userCount',
+        if (mappings) ...{
+          'include': 'mappings',
+          'fields[mappings]': 'externalSite,externalId',
+        },
+        'fields[${isAnime ? 'anime' : 'manga'}]': KitsuCatalog.fields(isAnime, mappings: mappings),
         'page[limit]': '$limit',
         'page[offset]': '$offset',
       };
@@ -60,6 +144,33 @@ class KitsuMediaQuery {
 
   /// Cache key of this query.
   String get key => '${isAnime ? 'a' : 'm'}|${(filters.entries.map((e) => '${e.key}=${e.value}').toList()..sort()).join('&')}|$sort|$text';
+}
+
+/// A range of a Kitsu range filter (`averageRating=70..90`); a missing end is open.
+@immutable
+class KitsuRange {
+  final int? min;
+  final int? max;
+  const KitsuRange({this.min, this.max});
+
+  static const KitsuRange any = KitsuRange();
+
+  bool get isOpen => min == null && max == null;
+
+  /// `70..90`, `70..`, `..90`.
+  String get value => '${min ?? ''}..${max ?? ''}';
+
+  static KitsuRange parse(String? raw) {
+    if (raw == null || !raw.contains('..')) return any;
+    final parts = raw.split('..');
+    return KitsuRange(min: int.tryParse(parts.first), max: parts.length > 1 ? int.tryParse(parts[1]) : null);
+  }
+
+  @override
+  bool operator ==(Object other) => other is KitsuRange && other.min == min && other.max == max;
+
+  @override
+  int get hashCode => Object.hash(min, max);
 }
 
 /// A page of [KitsuMedia] (named apart from the title page widget `KitsuMediaPage`).
@@ -106,6 +217,16 @@ class KitsuAccountPrefs {
         ratingSystem: KitsuRatingSystem.parse(json['ratingSystem']),
         sfwFilter: '${json['sfwFilterPreference']}'.toUpperCase() == 'SFW',
       );
+
+  @override
+  bool operator ==(Object other) =>
+      other is KitsuAccountPrefs &&
+      other.titleLang == titleLang &&
+      other.ratingSystem == ratingSystem &&
+      other.sfwFilter == sfwFilter;
+
+  @override
+  int get hashCode => Object.hash(titleLang, ratingSystem, sfwFilter);
 }
 
 /// Read-only catalogue: the rows of the home and explore tabs, the browse screens, the search.
@@ -113,9 +234,10 @@ class KitsuAccountPrefs {
 /// Media endpoints answer 20 items at most per page. Every request asks for the MyAnimeList
 /// mapping (`include=mappings`) so a tap can open the detail screen.
 class KitsuCatalog {
-  KitsuCatalog({KitsuHttp? http, KitsuGraphql? graphql})
+  KitsuCatalog({KitsuHttp? http, KitsuGraphql? graphql, KitsuViewer? viewer})
       : _http = http,
-        _graphql = graphql;
+        _graphql = graphql,
+        _viewerOverride = viewer;
 
   static KitsuCatalog instance = KitsuCatalog();
 
@@ -125,45 +247,57 @@ class KitsuCatalog {
   final KitsuGraphql? _graphql;
   KitsuGraphql get graphql => _graphql ?? KitsuGraphql.instance;
 
-  KitsuAccountPrefs? _account;
+  final KitsuViewer? _viewerOverride;
 
-  /// The signed-in account's settings once [loadAccountPrefs] answered, else null.
-  KitsuAccountPrefs? get account => _account;
+  /// The shared account read ([KitsuViewer.instance], or one of its own over an injected
+  /// [graphql]).
+  late final KitsuViewer viewer = _viewerOverride ??
+      (_graphql == null ? KitsuViewer.instance : KitsuViewer(graphql: _graphql, owner: () => null));
+
+  /// The signed-in account's settings once [loadAccountPrefs] (or any [KitsuViewer] read)
+  /// answered, else null.
+  KitsuAccountPrefs? get account => viewer.current()?.prefs;
 
   /// Largest page of a media endpoint.
   static const int maxPage = 20;
 
-  static String fields(bool isAnime) =>
+  static String fields(bool isAnime, {bool mappings = true}) =>
       'canonicalTitle,titles,abbreviatedTitles,posterImage,averageRating,userCount,'
-      'popularityRank,ratingRank,subtype,status,startDate,endDate,synopsis,mappings,'
+      'popularityRank,ratingRank,subtype,status,startDate,endDate,synopsis,${mappings ? 'mappings,' : ''}'
       '${isAnime ? 'episodeCount' : 'chapterCount,volumeCount'}';
+
+  /// The fields of a search result or a browse card: no synopsis, no external ids.
+  static String cardFields(bool isAnime) =>
+      'canonicalTitle,titles,posterImage,averageRating,userCount,popularityRank,ratingRank,subtype,status,'
+      'startDate,${isAnime ? 'episodeCount,episodeLength' : 'chapterCount,volumeCount'}';
 
   /// The signed-in account's title language wins over the app's (it is the Kitsu default the user
   /// chose on the site); without an account the app's setting applies.
-  String get _titleLang => _account?.titleLang ?? Preferences.general.preferredTitle.name;
+  String get _titleLang => account?.titleLang ?? Preferences.general.preferredTitle.name;
+
+  /// The title language the titles are written in (part of every cache key of titles).
+  String get titleLang => _titleLang;
 
   /// Reads the account's title language and rating system (needs a Kitsu token). Returns null and
   /// keeps the previous value when the call fails or nobody is signed in.
+  /// The settings come from the shared [KitsuViewer] read (memory, then device, then one
+  /// request).
   Future<KitsuAccountPrefs?> loadAccountPrefs() async {
     try {
-      final response = await graphql.execute(
-          'query { currentAccount { titleLanguagePreference ratingSystem sfwFilterPreference } }',
-          auth: true);
-      final node = response.data['currentAccount'];
-      if (node is! Map<String, dynamic>) return null;
-      return _account = KitsuAccountPrefs.fromJson(node);
+      return (await viewer.get()).prefs;
     } catch (_) {
       return null;
     }
   }
 
   /// Forgets the account settings (sign out, other account).
-  void clearAccountPrefs() => _account = null;
+  void clearAccountPrefs() => viewer.clear();
 
   /// One page of [query].
-  Future<KitsuCatalogPage> page(KitsuMediaQuery query, {int limit = maxPage, int offset = 0}) async {
+  Future<KitsuCatalogPage> page(KitsuMediaQuery query,
+      {int limit = maxPage, int offset = 0, bool mappings = true}) async {
     final json = await http.getJson(query.path,
-        query: query.params(limit: limit.clamp(1, maxPage), offset: offset));
+        query: query.params(limit: limit.clamp(1, maxPage), offset: offset, mappings: mappings));
     final doc = KitsuDocument.from(json);
     return KitsuCatalogPage(parse(doc, isAnime: query.isAnime, titleLang: _titleLang),
         hasMore: doc.hasNext);
@@ -286,12 +420,19 @@ class KitsuCatalog {
 
   /// A random title of user [userId]'s "Want to watch" (or "Want to read") list, or null when
   /// it is empty. Two requests: the count, then the entry at a random place.
-  Future<KitsuMedia?> randomPlanned(String userId, {required bool isAnime, Random? random}) async {
+  Future<KitsuMedia?> randomPlanned(String userId, {required bool isAnime, Random? random}) =>
+      randomInLibrary(userId, isAnime: isAnime, status: 'planned', random: random);
+
+  /// A random title of user [userId]'s library with Kitsu status [status] (`current`,
+  /// `planned`, `on_hold`, `completed`, `dropped`), or null when that list is empty. Two
+  /// requests: the count, then the entry at a random place.
+  Future<KitsuMedia?> randomInLibrary(String userId,
+      {required bool isAnime, required String status, Random? random}) async {
     final kind = isAnime ? 'anime' : 'manga';
     Map<String, String> base(int limit, int offset) => {
           'filter[userId]': userId,
           'filter[kind]': kind,
-          'filter[status]': 'planned',
+          'filter[status]': status,
           'page[limit]': '$limit',
           'page[offset]': '$offset',
         };
@@ -381,7 +522,7 @@ class KitsuCatalog {
     return out;
   }
 
-  @visibleForTesting
+  /// The titles of a `/anime` or `/manga` document.
   static List<KitsuMedia> parse(KitsuDocument doc,
           {required bool isAnime, required String titleLang}) =>
       [

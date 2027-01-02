@@ -1,0 +1,22 @@
+{
+  "@@locale": "ko_KR",
+  "Asq_Title": "동기화 대기열",
+  "Asq_Empty": "대기 중인 변경 사항 없음",
+  "Asq_All_Synced": "모든 목록 변경 사항이 동기화되었습니다.",
+  "Asq_Summary": "대기 {pending} · 일시 중지 {paused} · 실패 {failed}",
+  "Asq_Pill_Pending": "{count}개 동기화 중",
+  "Asq_Pill_Issues": "동기화 문제 {count}개",
+  "Asq_Retry_All": "모두 다시 시도",
+  "Asq_Retry": "다시 시도",
+  "Asq_Discard": "버리기",
+  "Asq_Sign_In": "로그인",
+  "Asq_Action_Delete": "목록에서 삭제",
+  "Asq_State_Pending": "대기 중",
+  "Asq_State_Auth_Paused": "로그인 필요",
+  "Asq_State_Rate_Paused": "요청 제한 걸림",
+  "Asq_State_Failed": "실패",
+  "Asq_Mirror_Title": "변경 사항 자동 반영",
+  "Asq_Mirror_Desc": "{source}에서 한 변경 사항을 선택한 연결된 트래커에 자동으로 반영합니다.",
+  "Asq_Mirror_Target": "{target}에 반영",
+  "Asq_Open_Queue": "동기화 대기열 열기"
+}

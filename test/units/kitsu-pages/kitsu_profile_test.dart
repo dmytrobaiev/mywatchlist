@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../kitsu-rework-foundation/fakes.dart';
 import 'kitsu_fakes.dart';
 
 Map<String, dynamic> userDoc() => {
@@ -110,8 +112,10 @@ void main() {
       return jsonResponse({'data': [], 'meta': {'count': 4}});
     });
     final profiles = KitsuProfiles(
-        http: fake.kitsu, library: KitsuLibrary(http: fake.kitsu, owner: () => 'me'));
-    final profile = await profiles.load();
+        http: fake.kitsu,
+        cache: KitsuMemoryCache(),
+        library: KitsuLibrary(http: fake.kitsu, owner: () => 'me', viewer: kitsuTestViewer('42')));
+    final profile = await profiles.load(withCounts: true);
     expect(fake.requests.first.url.queryParameters['filter[self]'], 'true');
     expect(profile.anime.statusCounts[ListEntryStatus.completed], 4);
     expect(profile.anime.totalEntries, 20);
@@ -143,10 +147,11 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('Patrice'), findsWidgets);
-    expect(find.text('12 followers'), findsOneWidget);
+    expect(find.text('12 Followers', findRichText: true), findsOneWidget);
+    // MAL's tab strip: the open tab (Stats on the own profile) shows its label.
     expect(find.text('Stats'), findsOneWidget);
-    expect(find.text('About'), findsOneWidget);
-    expect(find.text('Favorites'), findsOneWidget);
+    expect(find.byTooltip('About'), findsOneWidget);
+    expect(find.byTooltip('Favorites'), findsOneWidget);
   });
 
   testWidgets('a failed load offers a retry', (tester) async {

@@ -1,0 +1,9 @@
+{
+  "@@locale": "fr_FR",
+  "Alr_Rate_Limited": "AniList limite les requêtes : l'ordre de visionnage montre ce qui a déjà été chargé.",
+  "Alr_Rate_Limited_Root": "AniList limite les requêtes. Patientez une minute, puis réessayez.",
+  "Alr_Source": "SOURCE",
+  "Alr_Adaptation": "ADAPTATION",
+  "Alr_Chapters_Short": "{count, plural, =1{1 chap.} other{{count} chap.}}",
+  "Alr_Share_Order": "Partager l'ordre de visionnage"
+}

@@ -1,56 +1,110 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show loadingCenter;
 import 'package:mywatchlist/enums.dart' show combinedStatusMap;
+import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 
-/// Edit button: spinner while loading, extended "status + pencil" when the
-/// edit panel is closed ("status + star score" once the title is scored), compact close button when it is open. Null (no
-/// button) when the details failed to load. A title in the list takes its
-/// list status colours (theme tokens: DailyAL's green, blue, orange, red,
-/// brown chips with their own foreground); otherwise the theme's FAB colours.
+IconData _statusFabIcon(String? status) => switch (status) {
+      'watching' || 'reading' => Icons.play_arrow_rounded,
+      'completed' => Icons.check_rounded,
+      'plan_to_watch' || 'plan_to_read' => Icons.bookmark_rounded,
+      'on_hold' => Icons.pause_rounded,
+      'dropped' => Icons.close_rounded,
+      _ => Icons.add_rounded,
+    };
+
+/// Edit button: spinner while loading, extended status button when [extended]
+/// is true (displaying status icon, status label, and optional star + score in
+/// master's style), transitioning smoothly into a circular compact status-icon
+/// button when scrolled ([extended] == false). Null when the details failed to
+/// load.
 Widget? buildDetailFab({
   required DetailData data,
-  required bool editOpen,
+  bool editOpen = false,
   required VoidCallback onPressed,
+  bool extended = true,
+  String? liveStatus,
+  int? liveScore,
+  bool deletedOptimistically = false,
 }) {
   final content = data.content;
   if (content == null) {
     if (data.state == DetailLoadState.failed) return null;
     return FloatingActionButton(onPressed: () {}, child: loadingCenter());
   }
-  final editIcon = Icon(editOpen ? Icons.close : Icons.edit);
-  if (editOpen) {
-    return FloatingActionButton(
-      heroTag: 'compact-floating',
-      onPressed: onPressed,
-      child: editIcon,
-    );
-  }
-  final status = content.myListStatus?.status;
+  final status = deletedOptimistically
+      ? null
+      : (liveStatus ?? content.myListStatus?.status);
   final statusLabel = status == null ? null : combinedStatusMap[status];
-  final score = content.myListStatus?.score ?? 0;
+  final score = deletedOptimistically
+      ? 0
+      : (liveScore ?? content.myListStatus?.score ?? 0);
+  final showScore = score > 0 && status != 'completed';
+  final isExtended = status != null && extended;
+  final statusIcon = Icon(_statusFabIcon(status));
   return Builder(builder: (context) {
     final role = AppColors.of(context).statusOf(status);
-    return FloatingActionButton.extended(
-      heroTag: 'extended-floating',
-      onPressed: onPressed,
-      isExtended: true,
-      icon: statusLabel != null
-          ? Text(statusLabel, style: const TextStyle(fontWeight: FontWeight.w600))
-          : const SizedBox(),
-      label: score > 0
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.star_rounded, size: 20),
-                const SizedBox(width: 2),
-                Text('$score', style: const TextStyle(fontWeight: FontWeight.w700)),
-              ],
-            )
-          : editIcon,
-      backgroundColor: role?.container,
-      foregroundColor: role?.onContainer,
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(
+        begin: isExtended ? 1.0 : 0.0,
+        end: isExtended ? 1.0 : 0.0,
+      ),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, _) {
+        final progress = t.clamp(0.0, 1.0);
+        final radius = lerpDouble(28.0, 16.0, progress)!;
+        final endPadding = lerpDouble(16.0, 20.0, progress)!;
+        return FloatingActionButton.extended(
+          heroTag: 'extended-floating',
+          onPressed: onPressed,
+          isExtended: true,
+          extendedIconLabelSpacing: 0,
+          extendedPadding: EdgeInsetsDirectional.only(
+            start: 16.0,
+            end: endPadding,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radius),
+          ),
+          icon: statusIcon,
+          label: ClipRect(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: progress,
+              child: Opacity(
+                opacity: progress,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 8.0),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        statusLabel ?? S.current.Add_to_List,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      if (showScore) ...[
+                        const SizedBox(width: 6),
+                        const Icon(Icons.star_rounded, size: 18),
+                        const SizedBox(width: 2),
+                        Text(
+                          '$score',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          backgroundColor: role?.container,
+          foregroundColor: role?.onContainer,
+        );
+      },
     );
   });
 }

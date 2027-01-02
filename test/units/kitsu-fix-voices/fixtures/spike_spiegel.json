@@ -1,0 +1,695 @@
+{
+ "data": {
+  "id": "2",
+  "type": "characters",
+  "attributes": {
+   "canonicalName": "Spike Spiegel",
+   "names": {
+    "en": "Spike Spiegel",
+    "ja_jp": "スパイク・スピーゲル"
+   },
+   "otherNames": [],
+   "description": "Height: 185 cm (6' 1\") Weight: 70 kg (155 lbs) Blood type: O Date of Birth: June 26, 2044 Planet of Origin: Mars  Spike Spiegel is a tall and lean 27-year-old bounty hunter born on Mars. The inspirati",
+   "image": {
+    "small": "https://media.kitsu.app/character/2/image/small-15780261371b33cd3fa6ade69e756502.jpeg",
+    "large": "https://media.kitsu.app/character/2/image/large-30a7595b646e7be604e7df2d9d331cff.jpeg",
+    "original": "https://media.kitsu.app/characters/images/2/original.jpg"
+   },
+   "slug": "spike-spiegel"
+  },
+  "relationships": {
+   "mediaCharacters": {
+    "data": [
+     {
+      "type": "mediaCharacters",
+      "id": "28246"
+     },
+     {
+      "type": "mediaCharacters",
+      "id": "101915"
+     },
+     {
+      "type": "mediaCharacters",
+      "id": "111271"
+     },
+     {
+      "type": "mediaCharacters",
+      "id": "111272"
+     },
+     {
+      "type": "mediaCharacters",
+      "id": "111274"
+     }
+    ]
+   }
+  }
+ },
+ "included": [
+  {
+   "id": "28246",
+   "type": "mediaCharacters",
+   "attributes": {
+    "role": "main"
+   },
+   "relationships": {
+    "media": {
+     "data": {
+      "type": "anime",
+      "id": "2"
+     }
+    },
+    "voices": {
+     "data": [
+      {
+       "type": "characterVoices",
+       "id": "111029"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111033"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111037"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111040"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111043"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111044"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111046"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111048"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "101915",
+   "type": "mediaCharacters",
+   "attributes": {
+    "role": "main"
+   },
+   "relationships": {
+    "media": {
+     "data": {
+      "type": "anime",
+      "id": "3424"
+     }
+    },
+    "voices": {
+     "data": [
+      {
+       "type": "characterVoices",
+       "id": "261389"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "111271",
+   "type": "mediaCharacters",
+   "attributes": {
+    "role": "main"
+   },
+   "relationships": {
+    "media": {
+     "data": {
+      "type": "manga",
+      "id": "414"
+     }
+    },
+    "voices": {
+     "data": []
+    }
+   }
+  },
+  {
+   "id": "111272",
+   "type": "mediaCharacters",
+   "attributes": {
+    "role": "main"
+   },
+   "relationships": {
+    "media": {
+     "data": {
+      "type": "manga",
+      "id": "416"
+     }
+    },
+    "voices": {
+     "data": []
+    }
+   }
+  },
+  {
+   "id": "111274",
+   "type": "mediaCharacters",
+   "attributes": {
+    "role": "main"
+   },
+   "relationships": {
+    "media": {
+     "data": {
+      "type": "anime",
+      "id": "1"
+     }
+    },
+    "voices": {
+     "data": [
+      {
+       "type": "characterVoices",
+       "id": "111001"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111003"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111005"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111007"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111009"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111014"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111018"
+      },
+      {
+       "type": "characterVoices",
+       "id": "111022"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "2",
+   "type": "anime",
+   "attributes": {
+    "canonicalTitle": "Cowboy Bebop: Knockin' on Heaven's Door",
+    "slug": "cowboy-bebop-tengoku-no-tobira",
+    "posterImage": {
+     "small": "https://media.kitsu.app/anime/poster_images/2/small.jpg",
+     "large": "https://media.kitsu.app/anime/poster_images/2/large.jpg",
+     "original": "https://media.kitsu.app/anime/poster_images/2/original.jpg"
+    },
+    "subtype": "movie",
+    "startDate": "2001-09-01",
+    "averageRating": "82.01",
+    "userCount": 42208,
+    "episodeCount": 1
+   }
+  },
+  {
+   "id": "3424",
+   "type": "anime",
+   "attributes": {
+    "canonicalTitle": "Cowboy Bebop: Yose Atsume Blues",
+    "slug": "cowboy-bebop-session-xx-mish-mash-blues",
+    "posterImage": {
+     "small": "https://media.kitsu.app/anime/poster_images/3424/small.jpg",
+     "large": "https://media.kitsu.app/anime/poster_images/3424/large.jpg",
+     "original": "https://media.kitsu.app/anime/poster_images/3424/original.jpg"
+    },
+    "subtype": "special",
+    "startDate": "1998-06-26",
+    "averageRating": "74.37",
+    "userCount": 5344,
+    "episodeCount": 1
+   }
+  },
+  {
+   "id": "1",
+   "type": "anime",
+   "attributes": {
+    "canonicalTitle": "Cowboy Bebop",
+    "slug": "cowboy-bebop",
+    "posterImage": {
+     "small": "https://media.kitsu.app/anime/poster_images/1/small.jpg",
+     "large": "https://media.kitsu.app/anime/poster_images/1/large.jpg",
+     "original": "https://media.kitsu.app/anime/poster_images/1/original.jpg"
+    },
+    "subtype": "TV",
+    "startDate": "1998-04-03",
+    "averageRating": "82.28",
+    "userCount": 162729,
+    "episodeCount": 26
+   }
+  },
+  {
+   "id": "111029",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "ja_jp"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "47"
+     }
+    }
+   }
+  },
+  {
+   "id": "111033",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "en"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "48"
+     }
+    }
+   }
+  },
+  {
+   "id": "111037",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "it"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "49"
+     }
+    }
+   }
+  },
+  {
+   "id": "111040",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "pt_br"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "50"
+     }
+    }
+   }
+  },
+  {
+   "id": "111043",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "es"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "129"
+     }
+    }
+   }
+  },
+  {
+   "id": "111044",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "ko"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "54"
+     }
+    }
+   }
+  },
+  {
+   "id": "111046",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "de"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "25969"
+     }
+    }
+   }
+  },
+  {
+   "id": "111048",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "fr"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "17262"
+     }
+    }
+   }
+  },
+  {
+   "id": "261389",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "ja_jp"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "47"
+     }
+    }
+   }
+  },
+  {
+   "id": "111001",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "ja_jp"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "47"
+     }
+    }
+   }
+  },
+  {
+   "id": "111003",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "en"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "48"
+     }
+    }
+   }
+  },
+  {
+   "id": "111005",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "it"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "49"
+     }
+    }
+   }
+  },
+  {
+   "id": "111007",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "de"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "51"
+     }
+    }
+   }
+  },
+  {
+   "id": "111009",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "hu"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "52"
+     }
+    }
+   }
+  },
+  {
+   "id": "111014",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "fr"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "53"
+     }
+    }
+   }
+  },
+  {
+   "id": "111018",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "ko"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "54"
+     }
+    }
+   }
+  },
+  {
+   "id": "111022",
+   "type": "characterVoices",
+   "attributes": {
+    "locale": "es"
+   },
+   "relationships": {
+    "person": {
+     "data": {
+      "type": "people",
+      "id": "9496"
+     }
+    }
+   }
+  },
+  {
+   "id": "47",
+   "type": "people",
+   "attributes": {
+    "name": "Kouichi Yamadera",
+    "image": {
+     "small": "https://media.kitsu.app/person/47/image/small-777329ed5b97f48b4ae6b3b9ed42b035.jpeg",
+     "large": "https://media.kitsu.app/person/47/image/large-fb5cdadf6fdad8576cf14464e87298da.jpeg",
+     "original": "https://media.kitsu.app/people/images/47/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "48",
+   "type": "people",
+   "attributes": {
+    "name": "Steven Blum",
+    "image": {
+     "small": "https://media.kitsu.app/person/48/image/small-d4cee90b88fa6c0b3b0d77cdaf097526.jpeg",
+     "large": "https://media.kitsu.app/person/48/image/large-78d3240e94975cec862d6c31e8d8a0a8.jpeg",
+     "original": "https://media.kitsu.app/people/images/48/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "49",
+   "type": "people",
+   "attributes": {
+    "name": "Massimo De ambrosis",
+    "image": {
+     "small": "https://media.kitsu.app/person/49/image/small-310ade67d78f5f3d70509820f27453a3.jpeg",
+     "large": "https://media.kitsu.app/person/49/image/large-e392ded4b42b4558b738e02ff61b5097.jpeg",
+     "original": "https://media.kitsu.app/people/images/49/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "50",
+   "type": "people",
+   "attributes": {
+    "name": "Guilherme Briggs",
+    "image": {
+     "small": "https://media.kitsu.app/person/50/image/small-3489d0a504460ba6caaaa7cb027990a1.jpeg",
+     "large": "https://media.kitsu.app/person/50/image/large-98a72009c9cf05b097ab4e47a9f6e37e.jpeg",
+     "original": "https://media.kitsu.app/people/images/50/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "129",
+   "type": "people",
+   "attributes": {
+    "name": "Yamil Atala",
+    "image": {
+     "small": "https://media.kitsu.app/person/129/image/small-cd9f377779550462329452ceebbb188d.jpeg",
+     "large": "https://media.kitsu.app/person/129/image/large-c377883ddcfc4cbb1bf9deeaab7b0805.jpeg",
+     "original": "https://media.kitsu.app/people/images/129/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "54",
+   "type": "people",
+   "attributes": {
+    "name": "Ja hyeong Gu",
+    "image": {
+     "small": "https://media.kitsu.app/person/54/image/small-502f0829903e3349241ce0eb5ce39129.jpeg",
+     "large": "https://media.kitsu.app/person/54/image/large-0a8b826985c0f1aa6b62b480c19a5006.jpeg",
+     "original": "https://media.kitsu.app/people/images/54/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "25969",
+   "type": "people",
+   "attributes": {
+    "name": "Martin Halm",
+    "image": {
+     "small": "https://media.kitsu.app/person/25969/image/small-320585cbdaeb6cba629f7a0a9980e5b4.jpeg",
+     "large": "https://media.kitsu.app/person/25969/image/large-78706aa9ce87c31e07bbe93dea44b07b.jpeg",
+     "original": "https://media.kitsu.app/people/images/25969/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "17262",
+   "type": "people",
+   "attributes": {
+    "name": "Bruno Mullenaerts",
+    "image": null
+   }
+  },
+  {
+   "id": "51",
+   "type": "people",
+   "attributes": {
+    "name": "Viktor Neumann",
+    "image": {
+     "small": "https://media.kitsu.app/person/51/image/small-1e1245e7db1e39566541f674c02c9d8a.jpeg",
+     "large": "https://media.kitsu.app/person/51/image/large-77d145224e5fd1783884920b608677db.jpeg",
+     "original": "https://media.kitsu.app/people/images/51/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "52",
+   "type": "people",
+   "attributes": {
+    "name": "Zoltán Juhász",
+    "image": {
+     "small": "https://media.kitsu.app/person/52/image/small-bed109e5182b246b5521503e1d063e77.jpeg",
+     "large": "https://media.kitsu.app/person/52/image/large-709a0cfe192512f918b1565249930a4e.jpeg",
+     "original": "https://media.kitsu.app/people/images/52/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "53",
+   "type": "people",
+   "attributes": {
+    "name": "Yann Pichon",
+    "image": {
+     "small": "https://media.kitsu.app/person/53/image/small-a7caab54af625bb1f17e9eba1e9e4e0a.jpeg",
+     "large": "https://media.kitsu.app/person/53/image/large-f96177e9ba5b3b34d4a9525c415be5de.jpeg",
+     "original": "https://media.kitsu.app/people/images/53/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "9496",
+   "type": "people",
+   "attributes": {
+    "name": "Joan Pera",
+    "image": {
+     "small": "https://media.kitsu.app/person/9496/image/small-bb70df201aa007777a0a067fdac8784e.jpeg",
+     "large": "https://media.kitsu.app/person/9496/image/large-a5a5c5d6ad4d66534ef05df31a8304ac.jpeg",
+     "original": "https://media.kitsu.app/people/images/9496/original.jpg"
+    }
+   }
+  },
+  {
+   "id": "414",
+   "type": "manga",
+   "attributes": {
+    "canonicalTitle": "Cowboy Bebop",
+    "slug": "cowboy-bebop",
+    "posterImage": {
+     "small": "https://media.kitsu.app/manga/414/poster_image/small-04d981c8d132e1223f34eff92b8a8ed2.jpeg",
+     "large": "https://media.kitsu.app/manga/414/poster_image/large-88ed048b43a7a6c623926155af8e8578.jpeg",
+     "original": "https://media.kitsu.app/manga/poster_images/414/original.jpg"
+    },
+    "subtype": "manga",
+    "startDate": "1999-04-08",
+    "averageRating": "70.91",
+    "userCount": 1163,
+    "chapterCount": 11
+   }
+  },
+  {
+   "id": "416",
+   "type": "manga",
+   "attributes": {
+    "canonicalTitle": "Cowboy Bebop Shooting Star",
+    "slug": "cowboy-bebop-shooting-star",
+    "posterImage": {
+     "small": "https://media.kitsu.app/manga/416/poster_image/small-4471bdbb6aef0fafc89d40047a178ee8.jpeg",
+     "large": "https://media.kitsu.app/manga/416/poster_image/large-d815d1b70bedba30d4569cbf09a8938b.jpeg",
+     "original": "https://media.kitsu.app/manga/poster_images/416/original.jpg"
+    },
+    "subtype": "manga",
+    "startDate": "1998-05-01",
+    "averageRating": "69.21",
+    "userCount": 495,
+    "chapterCount": 10
+   }
+  }
+ ]
+}

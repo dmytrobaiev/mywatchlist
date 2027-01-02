@@ -7,6 +7,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_notifications_page.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_notifications_service.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_viewer.dart';
 import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_bell.dart';
 import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_tile.dart';
 
@@ -114,7 +115,11 @@ void main() {
       final log = <Map<String, dynamic>>[];
       var now = DateTime(2026, 10, 29, 12);
       final count = AnilistUnreadCount(
-        service: AnilistNotificationsService(client: _fake(log, unread: 4), signedIn: true),
+        service: AnilistNotificationsService(
+          client: _fake(log, unread: 4),
+          signedIn: true,
+          viewer: AnilistViewer(client: _fake(log, unread: 4), clock: () => now, owner: () => null),
+        ),
         clock: () => now,
       );
       await count.refresh();
@@ -155,25 +160,37 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('page lists, filters and marks read once', (tester) async {
+    testWidgets('page lists, filters, and marks read only on "Mark all as read"', (tester) async {
       final log = <Map<String, dynamic>>[];
       final service = AnilistNotificationsService(client: _fake(log), signedIn: true);
-      final unread = AnilistUnreadCount(service: service)..markedRead();
+      final unread = AnilistUnreadCount(service: service);
       await tester.pumpWidget(MaterialApp(
         localizationsDelegates: const [S.delegate],
         home: AnilistNotificationsPage(service: service, unread: unread),
       ));
       await tester.pump();
       await tester.pump();
+      final unreadRows = find.byWidgetPredicate((w) => w is AnilistNotificationTile && w.unread);
+      int resets() => log.where((b) => (b['query'] as String).contains('resetNotificationCount: true')).length;
       expect(find.text('Notifications'), findsOneWidget);
       expect(find.textContaining('Episode 6 of ONE PIECE aired'), findsOneWidget);
-      expect(log.where((b) => (b['query'] as String).contains('resetNotificationCount: true')).length, 1);
+      expect(resets(), 0, reason: 'reading the inbox marks nothing');
+      // Two unread: the first two rows are tinted and say so.
+      expect(unreadRows, findsNWidgets(2));
+
       await tester.tap(find.text('Follows'));
       await tester.pump();
       await tester.pump();
       expect(log.last['variables']['types'], ['FOLLOWING']);
-      // Marking read happens once, not per filter.
-      expect(log.where((b) => (b['query'] as String).contains('resetNotificationCount: true')).length, 1);
+      await tester.tap(find.text('All'));
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Mark all as read'));
+      await tester.pump();
+      await tester.pump();
+      expect(resets(), 1);
+      expect(unreadRows, findsNothing);
+      expect(find.byTooltip('Mark all as read'), findsNothing);
     });
 
     testWidgets('page signed out offers to sign in', (tester) async {

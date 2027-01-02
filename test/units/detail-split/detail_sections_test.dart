@@ -7,9 +7,11 @@ import 'package:mywatchlist/screens/MAL/detail/detail_error.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart';
 import 'package:mywatchlist/screens/MAL/detail/header/detail_title.dart';
 import 'package:mywatchlist/screens/MAL/detail/section_frame.dart';
+import 'package:mywatchlist/screens/MAL/detail/sections/forums_section.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/pump_app.dart';
 
@@ -33,6 +35,7 @@ MalAnime _content({AlternativeTitles? alt}) => MalAnime(
       title: 'Shingeki no Kyojin',
       synopsis: 'Walls.',
       alternativeTitles: alt,
+      pictures: [Picture(large: 'https://example.invalid/p.jpg')],
     );
 
 List<TabType> _types(List<DetailSection> sections) =>
@@ -55,9 +58,11 @@ void main() {
       final sections = DetailSections.build(_data(content: _content()));
       expect(_types(sections), [
         TabType.Synopsis,
+        TabType.Related,
         TabType.Episodes,
         TabType.Reviews,
         TabType.Forums,
+        TabType.Clubs,
         TabType.Pictures,
         TabType.News,
         TabType.Featured_Articles,
@@ -65,6 +70,7 @@ void main() {
         TabType.ScoreStats,
         TabType.More_Info,
       ]);
+      expect(_types(sections), isNot(contains(TabType.Adaptations)));
       expect(sections.every((s) => s.isTab), isTrue);
     });
 
@@ -82,10 +88,12 @@ void main() {
           [TabType.More_Info, TabType.Synopsis]);
     });
 
-    test('a manga page uses the manga order, without staff', () {
+    test('a manga page uses the manga order, with Related and without Staff or Adaptations', () {
       final types = _types(
           DetailSections.build(_data(category: 'manga', content: _content())));
       expect(types.first, TabType.Synopsis);
+      expect(types, contains(TabType.Related));
+      expect(types, isNot(contains(TabType.Adaptations)));
       expect(types, isNot(contains(TabType.Staff)));
       expect(types, isNot(contains(TabType.Media)));
       expect(types, isNot(contains(TabType.Episodes)));
@@ -109,6 +117,43 @@ void main() {
       expect(
           detailTabLabel(TabType.Interest_Stacks), S.current.Interest_Stacks);
       expect(detailTabLabel(TabType.ScoreStats), S.current.Score_Stats);
+      expect(detailTabLabel(TabType.Forums), S.current.Forums);
+    });
+
+    test('Forums and Clubs are two sections, each hidden (and not requested) on its own',
+        () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+      final sp = await SharedPreferences.getInstance();
+      final bloc = PreferencesBloc(store: PreferencesStore(sp));
+      addTearDown(() async {
+        await bloc.close();
+        Preferences.reset();
+      });
+
+      final data = _data(content: _content());
+      expect(detailTabLabel(TabType.Forums), S.current.Forums);
+      expect(detailTabLabel(TabType.Clubs), S.current.Clubs);
+      final forums = forumsSection(data)!;
+      expect(forums.title, S.current.Forums);
+      expect(forums.onViewAll, isNotNull);
+      expect(forums.child, isNot(isA<TitleClubsRow>()));
+      final clubs = clubsSection(data)!;
+      expect(clubs.title, S.current.Clubs);
+      expect(clubs.child, isA<TitleClubsRow>().having((r) => r.showHeader, 'showHeader', isFalse));
+
+      bloc.add(ContentPreferencesChanged((p) => p.copyWith(hideForumsOnDetail: true)));
+      await bloc.stream.first;
+      expect(forumsSection(data), isNull);
+      expect(clubsSection(data), isNotNull);
+      expect(DetailSections.order(data), isNot(contains(TabType.Forums)));
+      expect(DetailSections.order(data), contains(TabType.Clubs));
+
+      bloc.add(ContentPreferencesChanged((p) => p.copyWith(hideForumsOnDetail: false, hideClubsOnDetail: true)));
+      await bloc.stream.first;
+      expect(forumsSection(data), isNotNull);
+      expect(clubsSection(data), isNull);
+      expect(DetailSections.order(data), isNot(contains(TabType.Clubs)));
     });
   });
 

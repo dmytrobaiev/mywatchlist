@@ -1,0 +1,12 @@
+{
+  "@@locale": "ko_KR",
+  "Prefs_Display_Default_Desc": "다른 것을 고를 때까지 목록 페이지의 레이아웃",
+  "Prefs_Hide_Forums": "포럼 숨기기",
+  "Prefs_Hide_Forums_Desc": "상세 페이지, 검색, 홈, 내비게이션을 포함해 앱 전체에서 포럼을 숨깁니다.",
+  "Prefs_Hide_Clubs": "클럽 숨기기",
+  "Prefs_Hide_Clubs_Desc": "상세 페이지, 프로필, 검색, 홈을 포함해 앱 전체에서 클럽을 숨깁니다.",
+  "Prefs_Quick_Add_Action": "목록에 추가 동작",
+  "Prefs_Quick_Add_Action_Desc": "버튼이 할 일을 선택하세요",
+  "Prefs_Quick_Add_Direct": "목록에 추가",
+  "Prefs_Quick_Add_Sheet": "편집 시트 열기"
+}

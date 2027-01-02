@@ -1,0 +1,19 @@
+{
+  "@@locale": "fr_FR",
+  "Mp_Openings": "Openings",
+  "Mp_Endings": "Endings",
+  "Mp_Inserts": "Chansons insérées",
+  "Mp_Episodes": "Épisodes {range}",
+  "Mp_Episode": "Épisode {number}",
+  "Mp_Franchises": "{count, plural, =1{Franchise} other{Franchises}}",
+  "Mp_Not_On_Tracker": "Le tracker actif ne répertorie pas cet anime.",
+  "Mp_No_Songs": "AnimeThemes n’a aucune chanson pour cet anime.",
+  "Mp_Not_Found": "Introuvable sur AnimeThemes.",
+  "Mp_Anime": "Animes",
+  "Mp_Anime_Count": "{count, plural, =1{1 anime} other{{count} animes}}",
+  "Mp_Songs": "Chansons",
+  "Mp_Other_Year": "Autres",
+  "Mp_Format_Movie": "Film",
+  "Mp_Format_Special": "Spécial",
+  "Mp_Format_Tv_Short": "TV court"
+}

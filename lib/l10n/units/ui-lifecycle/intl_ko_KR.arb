@@ -1,0 +1,7 @@
+{
+  "@@locale": "ko_KR",
+  "Edit_Clear_Dates_Web_Desc": "MyAnimeList 공식 API는 날짜 지우기를 지원하지 않습니다. 날짜를 지우려면 MyAnimeList 웹 세션을 연결하세요.",
+  "Edit_Swipe_Hint_Expand": "위로 밀어 더 많은 옵션 보기",
+  "Edit_Swipe_Hint_Collapse": "아래로 밀어 접기",
+  "Video_Replay": "다시 재생"
+}

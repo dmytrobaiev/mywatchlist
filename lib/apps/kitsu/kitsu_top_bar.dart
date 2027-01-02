@@ -1,52 +1,32 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/apps/common/tracker_app_avatar.dart';
-import 'package:mywatchlist/apps/kitsu/kitsu_app_settings_page.dart';
-import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/utils/app_routes.dart';
-import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_page.dart';
+import 'package:mywatchlist/widgets/Kitsu/kitsu_app_bar.dart';
 
-/// The buttons of the Kitsu app bar: the Kitsu settings and the account avatar (a long press
-/// opens the account switcher). The search is a tab of its own.
+/// The buttons of a Kitsu page bar, kept for the pages that build their own bar (the list,
+/// Explore, the feed): the buttons of the Kitsu header ([KitsuBarButtons]: search, bookmarks,
+/// calendar, bell, settings). The account switcher is the long press of the Profile tab of the
+/// bottom bar, as on MyAnimeList.
 class KitsuBarActions extends StatelessWidget {
-  const KitsuBarActions({super.key});
+  const KitsuBarActions({super.key, this.showSearch = true});
+
+  final bool showSearch;
 
   @override
-  Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            tooltip: S.of(context).Kcal_Open,
-            icon: const Icon(Icons.calendar_month_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const KitsuCalendarPage()),
-            ),
-          ),
-          IconButton(
-            tooltip: S.of(context).Bookmarks,
-            icon: const Icon(Icons.bookmark_border),
-            onPressed: () => AppRoutes.openBookmarks(context),
-          ),
-          IconButton(
-            tooltip: S.of(context).Settings,
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const KitsuAppSettingsPage()),
-            ),
-          ),
-          const TrackerAppAvatar(),
-          const SizedBox(width: 8),
-        ],
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: KitsuBarButtons(showSearch: showSearch),
       );
 }
 
-/// The app bar of a Kitsu app page: its title, then [KitsuBarActions].
+/// The app bar of a Kitsu page pushed over the app: its title, then [KitsuBarActions].
 class KitsuTopBar extends StatelessWidget implements PreferredSizeWidget {
-  const KitsuTopBar({super.key, required this.title});
+  const KitsuTopBar({super.key, required this.title, this.bottom, this.showSearch = true});
 
   final String title;
+  final PreferredSizeWidget? bottom;
+  final bool showSearch;
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
 
   @override
   Widget build(BuildContext context) => AppBar(
@@ -54,25 +34,32 @@ class KitsuTopBar extends StatelessWidget implements PreferredSizeWidget {
         backgroundColor: Colors.transparent,
         centerTitle: false,
         title: Text(title),
-        actions: const [KitsuBarActions()],
+        bottom: bottom,
+        actions: [KitsuBarActions(showSearch: showSearch)],
       );
 }
 
-/// The title row of a Kitsu page whose own app bar stays (search, quick update, library).
+/// The title row of a Kitsu page whose own app bar stays (the list, Explore): [leading] or
+/// [title], then [KitsuBarActions].
 class KitsuTitleRow extends StatelessWidget {
-  const KitsuTitleRow({super.key, this.title, this.leading});
+  const KitsuTitleRow({super.key, this.title, this.leading, this.showSearch = true});
 
   final String? title;
   final Widget? leading;
+  final bool showSearch;
 
   @override
   Widget build(BuildContext context) => Row(
         children: [
           const SizedBox(width: 16),
           if (leading != null) leading!,
-          if (title != null) Expanded(child: Text(title!, style: Theme.of(context).textTheme.titleLarge)),
+          if (title != null)
+            Expanded(
+              child: Text(title!,
+                  style: Theme.of(context).textTheme.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
           if (title == null) const Spacer(),
-          const KitsuBarActions(),
+          KitsuBarActions(showSearch: showSearch),
         ],
       );
 }

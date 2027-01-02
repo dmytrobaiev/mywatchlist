@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuDocument;
@@ -197,8 +198,11 @@ void main() {
   });
 
   testWidgets('the activity tab lists the events with their sentence', (tester) async {
-    final fake = _Fake({'ProfileConnection': 'profile_activity'});
-    KitsuSocial.instance = fake.social;
+    // The profile tabs read by id (`findProfileById`): the saved answer is served under it.
+    final client = MockClient((request) async => http.Response.bytes(
+        utf8.encode(_fixture('profile_activity').replaceFirst('findProfileBySlug', 'findProfileById')), 200,
+        headers: {'content-type': 'application/json; charset=utf-8'}));
+    final profiles = KitsuProfiles(graphql: KitsuGraphql(client: client), cache: KitsuMemoryCache());
     await tester.pumpWidget(_app(Scaffold(
       body: NestedScrollView(
         headerSliverBuilder: (context, _) => [
@@ -207,7 +211,7 @@ void main() {
             sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
           ),
         ],
-        body: const KitsuActivityTab(slug: 'Tamaya'),
+        body: KitsuActivityTab(userId: '7', profiles: profiles),
       ),
     )));
     await tester.pump();
@@ -241,22 +245,32 @@ void main() {
     expect(find.text('Tamaya'), findsWidgets);
   });
 
-  testWidgets('another user gets a List tab, the signed-in user does not', (tester) async {
+  testWidgets('the own profile opens on Stats, another user on their library', (tester) async {
     const profile = KitsuProfile(id: '1', name: 'Pat', slug: 'pat');
     SharedPreferences.setMockInitialValues({});
     final bloc = PreferencesBloc(store: PreferencesStore(await SharedPreferences.getInstance()));
     addTearDown(bloc.close);
+    final client = MockClient((request) async => http.Response('{"data":[],"meta":{}}', 200,
+        headers: {'content-type': 'application/vnd.api+json'}));
+    final profiles = KitsuProfiles(http: KitsuHttp(publicClient: client), cache: KitsuMemoryCache());
     for (final self in [true, false]) {
+      KitsuProfileView.resetLastTab();
       await tester.pumpWidget(BlocProvider<PreferencesBloc>.value(
         value: bloc,
-        child: _app(KitsuProfileView(userId: self ? null : '1', loader: (_) async => profile)),
+        child: _app(KitsuProfileView(
+          key: ValueKey(self),
+          userId: self ? null : '1',
+          loader: (_) async => profile,
+          profiles: profiles,
+          signedIn: () => false,
+        )),
       ));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Activity'), findsOneWidget);
-      expect(find.text('Reactions'), findsOneWidget);
-      expect(find.text('Posts'), findsOneWidget);
-      expect(find.text('List'), self ? findsNothing : findsOneWidget);
+      for (final tab in ['Reactions', 'Posts', 'Groups', 'Social']) {
+        expect(find.byTooltip(tab), findsOneWidget);
+      }
+      expect(find.text(self ? 'Stats' : 'Lists'), findsOneWidget);
     }
   });
 

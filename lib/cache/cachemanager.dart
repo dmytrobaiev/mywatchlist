@@ -2,6 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
+import 'package:mywatchlist/data/cache/query_cache.dart';
+import 'package:mywatchlist/data/db/app_database.dart';
+import 'package:mywatchlist/data/repositories/entry_write_queue_repository.dart';
+import 'package:mywatchlist/data/repositories/work_identity_repository.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/models/search_result.dart';
 import 'package:mywatchlist/user/private_notes/private_notes_store.dart';
@@ -77,6 +81,25 @@ class CacheManager {
     String key, [
     int expiresIn = 60 * 60 * 24,
   ]) async {
+    final maxAge = Duration(seconds: expiresIn);
+    final qcKey = 'cm:$serviceName:$key';
+    if (AppDatabase.instanceOrNull != null) {
+      final mem = QueryCache.instance.peek<String>(qcKey, maxAge: maxAge);
+      if (mem != null) return mem;
+      final disk = await QueryCache.instance.readDiskRaw(qcKey, maxAge: maxAge);
+      if (disk != null) {
+        QueryCache.instance.putMemory<String>(
+          qcKey,
+          disk.payload,
+          staleAfter: maxAge,
+          expireAfter: const Duration(days: 7),
+          tags: <String>{'cachemanager', serviceName},
+          fetchedAt: disk.fetchedAt,
+        );
+        return disk.payload;
+      }
+      return null;
+    }
     final value = await getValue("$serviceName - $key");
     if (value != null) {
       final map = jsonDecode(value);
@@ -96,6 +119,28 @@ class CacheManager {
 
   Future<void> setValueForServiceAutoExpireIn(
       String serviceName, String key, String? value) async {
+    final qcKey = 'cm:$serviceName:$key';
+    if (AppDatabase.instanceOrNull != null) {
+      if (value == null) {
+        QueryCache.instance.invalidateKey(qcKey);
+      } else {
+        QueryCache.instance.putMemory<String>(
+          qcKey,
+          value,
+          staleAfter: const Duration(hours: 2),
+          expireAfter: const Duration(days: 7),
+          tags: <String>{'cachemanager', serviceName},
+        );
+        await QueryCache.instance.writeDiskRaw(
+          qcKey,
+          value,
+          staleAfter: const Duration(hours: 2),
+          expireAfter: const Duration(days: 7),
+          tags: <String>{'cachemanager', serviceName},
+        );
+      }
+      return;
+    }
     if (value == null) {
       await pref?.remove("$serviceName - $key");
     } else {
@@ -224,6 +269,7 @@ class CacheManager {
   }
 
   Future<void> clearHomepageCache() async {
+    QueryCache.instance.invalidateByTag(homepageService);
     pref = pref ?? await SharedPreferences.getInstance();
     final keys =
         pref!.getKeys().where((key) => key.startsWith('$homepageService - '));
@@ -255,6 +301,9 @@ class CacheManager {
       entries++;
       bytes += key.length + (prefs.getString(key)?.length ?? 0);
     }
+    final qcStats = await QueryCache.instance.stats();
+    entries += qcStats.diskEntries;
+    bytes += qcStats.diskBytes;
     return (entries: entries, bytes: bytes);
   }
 
@@ -286,6 +335,12 @@ class BackupBundle {
   /// `Bookmarks.export()` payload, or null when the file has no bookmarks.
   final Map<String, dynamic>? bookmarks;
 
+  /// Format v2: exported manual cross-tracker work links (`WorkIdentityRepository`).
+  final List<Map<String, Object?>>? workLinks;
+
+  /// Format v2: exported opt-in sync mirror rules (`EntryWriteQueueRepository`).
+  final List<Map<String, Object?>>? mirrorRules;
+
   const BackupBundle({
     required this.version,
     this.createdAt,
@@ -293,13 +348,22 @@ class BackupBundle {
     this.settings = const {},
     this.notes,
     this.bookmarks,
+    this.workLinks,
+    this.mirrorRules,
   });
 
   int get settingsCount => settings.length;
   int get notesCount => (notes?['notes'] as Map?)?.length ?? 0;
   int get bookmarksCount => (bookmarks?['bookmarks'] as List?)?.length ?? 0;
+  int get workLinksCount => workLinks?.length ?? 0;
+  int get mirrorRulesCount => mirrorRules?.length ?? 0;
 
-  bool get isEmpty => settingsCount == 0 && notesCount == 0 && bookmarksCount == 0;
+  bool get isEmpty =>
+      settingsCount == 0 &&
+      notesCount == 0 &&
+      bookmarksCount == 0 &&
+      workLinksCount == 0 &&
+      mirrorRulesCount == 0;
 }
 
 /// The parts of a backup.
@@ -310,17 +374,25 @@ class BackupRestoreResult {
   final int settings;
   final int bookmarks;
   final int notes;
-  const BackupRestoreResult({this.settings = 0, this.bookmarks = 0, this.notes = 0});
+  final int workLinks;
+  final int mirrorRules;
+  const BackupRestoreResult({
+    this.settings = 0,
+    this.bookmarks = 0,
+    this.notes = 0,
+    this.workLinks = 0,
+    this.mirrorRules = 0,
+  });
 }
 
-/// Builds, checks and applies the JSON backup: preferences, bookmarks and private notes.
+/// Builds, checks and applies the JSON backup: preferences, bookmarks, private notes,
+/// and (format v2) SQLite manual work links and sync mirror rules.
 ///
-/// File shape: `{"app": "mywatchlist", "format": 1, "createdAt": iso, "appVersion": "...",
-/// "settings": {key: value}, "bookmarks": {...}, "notes": {...}}`. Account tokens live in
-/// secure storage and are never part of it; neither are device paths (background pictures,
-/// download folder) nor caches.
+/// Backwards-compatible: [parse] and [restore] accept both legacy v1 and v2 backups.
+/// Account tokens live in secure storage and are never part of it; neither are device
+/// paths (background pictures, download folder) nor caches.
 abstract final class BackupService {
-  static const int format = 1;
+  static const int format = 2;
   static const String appId = 'mywatchlist';
 
   /// Settings that travel with a backup (exact keys).
@@ -396,10 +468,18 @@ abstract final class BackupService {
     DateTime? now,
     SharedPreferences? prefs,
     PrivateNotesStore? notesStore,
+    WorkIdentityRepository? identityRepo,
+    EntryWriteQueueRepository? writeQueueRepo,
   }) async {
     prefs ??= await SharedPreferences.getInstance();
     final notes = await (notesStore ?? PrivateNotesStore.instance).export();
     final bookmarks = await Bookmarks.export();
+    final identity = identityRepo ?? WorkIdentityRepository.instanceOrNull;
+    final queue = writeQueueRepo ?? EntryWriteQueueRepository.instanceOrNull;
+    final workLinks =
+        identity != null ? await identity.exportManualLinks() : null;
+    final mirrorRules =
+        queue != null ? await queue.exportMirrorRules() : null;
     return jsonEncode({
       'app': appId,
       'format': format,
@@ -408,6 +488,8 @@ abstract final class BackupService {
       'settings': collectSettings(prefs),
       'bookmarks': bookmarks,
       'notes': notes,
+      if (workLinks != null && workLinks.isNotEmpty) 'workLinks': workLinks,
+      if (mirrorRules != null && mirrorRules.isNotEmpty) 'mirrorRules': mirrorRules,
     });
   }
 
@@ -444,6 +526,8 @@ abstract final class BackupService {
     }
     final bookmarks = _readBookmarks(root['bookmarks']);
     final notes = _readNotes(root['notes']);
+    final workLinks = _readMapList(root['workLinks']);
+    final mirrorRules = _readMapList(root['mirrorRules']);
 
     final createdRaw = root['createdAt'];
     return BackupBundle(
@@ -453,7 +537,19 @@ abstract final class BackupService {
       settings: settings,
       bookmarks: bookmarks,
       notes: notes,
+      workLinks: workLinks,
+      mirrorRules: mirrorRules,
     );
+  }
+
+  static List<Map<String, Object?>>? _readMapList(Object? raw) {
+    if (raw == null) return null;
+    if (raw is! List) return null;
+    final out = <Map<String, Object?>>[];
+    for (final item in raw) {
+      if (item is Map) out.add(Map<String, Object?>.from(item));
+    }
+    return out;
   }
 
   static final RegExp _noteKey = RegExp(r'^[a-z0-9_]+:[a-z0-9_]+:\d+$');
@@ -510,13 +606,22 @@ abstract final class BackupService {
   }
 
   /// What this device holds now, for the "N here, M in the file" lines.
-  static Future<BackupBundle> current({SharedPreferences? prefs, PrivateNotesStore? notesStore}) async {
+  static Future<BackupBundle> current({
+    SharedPreferences? prefs,
+    PrivateNotesStore? notesStore,
+    WorkIdentityRepository? identityRepo,
+    EntryWriteQueueRepository? writeQueueRepo,
+  }) async {
     prefs ??= await SharedPreferences.getInstance();
+    final identity = identityRepo ?? WorkIdentityRepository.instanceOrNull;
+    final queue = writeQueueRepo ?? EntryWriteQueueRepository.instanceOrNull;
     return BackupBundle(
       version: format,
       settings: collectSettings(prefs),
       bookmarks: await Bookmarks.export(),
       notes: await (notesStore ?? PrivateNotesStore.instance).export(),
+      workLinks: identity != null ? await identity.exportManualLinks() : null,
+      mirrorRules: queue != null ? await queue.exportMirrorRules() : null,
     );
   }
 
@@ -536,16 +641,41 @@ abstract final class BackupService {
     bool replace = false,
     SharedPreferences? prefs,
     PrivateNotesStore? notesStore,
+    WorkIdentityRepository? identityRepo,
+    EntryWriteQueueRepository? writeQueueRepo,
   }) async {
     validate(bundle);
     prefs ??= await SharedPreferences.getInstance();
     final store = notesStore ?? PrivateNotesStore.instance;
-    final before = await current(prefs: prefs, notesStore: store);
+    final identity = identityRepo ?? WorkIdentityRepository.instanceOrNull;
+    final queue = writeQueueRepo ?? EntryWriteQueueRepository.instanceOrNull;
+    final before = await current(
+      prefs: prefs,
+      notesStore: store,
+      identityRepo: identity,
+      writeQueueRepo: queue,
+    );
     try {
-      return await _write(bundle, sections, replace, prefs, store);
+      return await _write(
+        bundle,
+        sections,
+        replace,
+        prefs,
+        store,
+        identity,
+        queue,
+      );
     } catch (_) {
       try {
-        await _write(before, BackupSection.values.toSet(), true, prefs, store);
+        await _write(
+          before,
+          BackupSection.values.toSet(),
+          true,
+          prefs,
+          store,
+          identity,
+          queue,
+        );
       } catch (e) {
         debugPrint('Backup rollback failed: $e');
       }
@@ -559,32 +689,48 @@ abstract final class BackupService {
     bool replace,
     SharedPreferences prefs,
     PrivateNotesStore notesStore,
+    WorkIdentityRepository? identity,
+    EntryWriteQueueRepository? queue,
   ) async {
-    var settings = 0, bookmarks = 0, notes = 0;
-    if (sections.contains(BackupSection.settings) && bundle.settings.isNotEmpty) {
-      if (replace) {
-        for (final key in prefs.getKeys().toList()) {
-          if (isSettingsKey(key) && !bundle.settings.containsKey(key)) {
-            await prefs.remove(key);
+    var settings = 0, bookmarks = 0, notes = 0, workLinks = 0, mirrorRules = 0;
+    if (sections.contains(BackupSection.settings)) {
+      if (bundle.settings.isNotEmpty) {
+        if (replace) {
+          for (final key in prefs.getKeys().toList()) {
+            if (isSettingsKey(key) && !bundle.settings.containsKey(key)) {
+              await prefs.remove(key);
+            }
           }
         }
-      }
-      for (final entry in bundle.settings.entries) {
-        final v = entry.value;
-        if (v is String) {
-          await prefs.setString(entry.key, v);
-        } else if (v is bool) {
-          await prefs.setBool(entry.key, v);
-        } else if (v is int) {
-          await prefs.setInt(entry.key, v);
-        } else if (v is double) {
-          await prefs.setDouble(entry.key, v);
-        } else if (v is List<String>) {
-          await prefs.setStringList(entry.key, v);
-        } else {
-          continue;
+        for (final entry in bundle.settings.entries) {
+          final v = entry.value;
+          if (v is String) {
+            await prefs.setString(entry.key, v);
+          } else if (v is bool) {
+            await prefs.setBool(entry.key, v);
+          } else if (v is int) {
+            await prefs.setInt(entry.key, v);
+          } else if (v is double) {
+            await prefs.setDouble(entry.key, v);
+          } else if (v is List<String>) {
+            await prefs.setStringList(entry.key, v);
+          } else {
+            continue;
+          }
+          settings++;
         }
-        settings++;
+      }
+      if (identity != null && bundle.workLinks != null) {
+        workLinks = await identity.importManualLinks(
+          bundle.workLinks!,
+          replace: replace,
+        );
+      }
+      if (queue != null && bundle.mirrorRules != null) {
+        mirrorRules = await queue.importMirrorRules(
+          bundle.mirrorRules!,
+          replace: replace,
+        );
       }
     }
     if (sections.contains(BackupSection.bookmarks) && bundle.bookmarks != null) {
@@ -593,7 +739,13 @@ abstract final class BackupService {
     if (sections.contains(BackupSection.notes) && bundle.notes != null) {
       notes = await notesStore.import(bundle.notes!, replace: replace);
     }
-    return BackupRestoreResult(settings: settings, bookmarks: bookmarks, notes: notes);
+    return BackupRestoreResult(
+      settings: settings,
+      bookmarks: bookmarks,
+      notes: notes,
+      workLinks: workLinks,
+      mirrorRules: mirrorRules,
+    );
   }
 }
 

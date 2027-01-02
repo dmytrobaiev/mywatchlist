@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_api.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/content_preferences.dart';
@@ -120,11 +121,22 @@ class CalendarCubit extends Cubit<CalendarState> {
       statusOf: (id) => _cache.statusOf(id),
     );
     _emitWith(entries: entries, status: CalendarStatus.ready);
+
+    // Shows on the user's list that are not in the current season have no
+    // cover yet: read them once, then show the week again.
+    final missing = [
+      for (final e in entries)
+        if (e.imageUrl.isEmpty && e.listStatus != null) e.malId,
+    ];
+    if (!await CalendarCovers.fill(missing)) return;
+    if (isClosed || generation != _generation) return;
+    _emitWith(
+      entries: joinEntries(_schedule.episodes, season, statusOf: (id) => _cache.statusOf(id)),
+    );
   }
 
   /// Joins airing episodes with the season list. An episode of an anime absent
   /// from the season (a long runner) keeps LiveChart's title and has no cover.
-  @visibleForTesting
   static List<CalendarEntry> joinEntries(
     List<AiringEpisode> episodes,
     Map<int, Anime> season, {
@@ -135,18 +147,24 @@ class CalendarCubit extends Cubit<CalendarState> {
         CalendarEntry(
           malId: e.malId,
           title: season[e.malId]?.title ?? e.title ?? '#${e.malId}',
-          imageUrl: season[e.malId]?.imageUrl ?? '',
+          imageUrl: _cover(season[e.malId]?.imageUrl) ?? CalendarCovers.of(e.malId) ?? '',
           episode: e.episode,
           airingAt: e.airingAt,
           numEpisodes: _positive(season[e.malId]?.numEpisodes),
           // The list cache follows the edits; the season's copy can be half an hour old.
-          listStatus: statusOf(e.malId) ?? season[e.malId]?.myListStatus?.status,
+          listStatus: statusOf(e.malId) ??
+              (ListStatusCache.instance.isRemoved(e.malId)
+                  ? null
+                  : season[e.malId]?.myListStatus?.status),
           relatedLinks: e.relatedLinks,
+          isNsfw: season[e.malId]?.isNsfwRated ?? false,
         ),
     ];
   }
 
   static int? _positive(int? n) => n == null || n <= 0 ? null : n;
+
+  static String? _cover(String? url) => url == null || url.isEmpty ? null : url;
 
   void setFilter(String? filter) => _emitWith(filter: filter);
 
@@ -192,5 +210,50 @@ class CalendarCubit extends Cubit<CalendarState> {
         listKnown: next.listKnown,
       ),
     ));
+  }
+}
+
+/// Covers of airing shows absent from the current season (long runners, shows
+/// carried over from an earlier season), read once per session from the
+/// catalogue (Tenrai, or jikan-edge when Tenrai is muted).
+class CalendarCovers {
+  CalendarCovers._();
+
+  static final Map<int, String> _known = {};
+  static final Map<int, Future<void>> _pending = {};
+
+  /// The cover read for [malId], or null.
+  static String? of(int malId) => _known[malId];
+
+  /// Reads one cover; replaced in tests.
+  @visibleForTesting
+  static Future<String?> Function(int malId) fetch = _fetch;
+
+  static Future<String?> _fetch(int malId) async {
+    final jpg = (await JikanApi().getAnimeFullById(malId)).images?.jpg;
+    return jpg?.largeImageUrl ?? jpg?.imageUrl;
+  }
+
+  /// Reads the covers of [ids] not known yet (at most [max] per call); true
+  /// when at least one of them is now known.
+  static Future<bool> fill(Iterable<int> ids, {int max = 24}) async {
+    final missing = ids.where((id) => !_known.containsKey(id)).toSet().take(max).toList();
+    if (missing.isEmpty) return false;
+    await Future.wait([
+      for (final id in missing)
+        _pending[id] ??= fetch(id).then<void>((url) {
+          if (url != null && url.isNotEmpty) _known[id] = url;
+        }).catchError((Object _) {}).whenComplete(() {
+          _pending.remove(id);
+        }),
+    ]);
+    return missing.any(_known.containsKey);
+  }
+
+  @visibleForTesting
+  static void resetForTest() {
+    _known.clear();
+    _pending.clear();
+    fetch = _fetch;
   }
 }

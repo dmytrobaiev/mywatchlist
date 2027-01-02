@@ -1,0 +1,7 @@
+{
+  "@@locale": "es_ES",
+  "Edit_Clear_Dates_Web_Desc": "La API oficial de MyAnimeList no permite borrar fechas. Conecta tu sesión web de MyAnimeList para borrarlas.",
+  "Edit_Swipe_Hint_Expand": "Desliza hacia arriba para ver más opciones",
+  "Edit_Swipe_Hint_Collapse": "Desliza hacia abajo para contraer",
+  "Video_Replay": "Volver a ver"
+}

@@ -7,7 +7,6 @@ import 'package:mywatchlist/pages/Simkl/simkl_user_profile_page.dart';
 import 'package:mywatchlist/pages/settings/settings_section.dart';
 import 'package:mywatchlist/widgets/Anilist/calendar/anilist_calendar_page.dart';
 import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_page.dart';
-import 'package:mywatchlist/pages/side_bar.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/bookmarks_screen.dart';
 import 'package:mywatchlist/screens/calendar/calendar_screen.dart';
@@ -43,14 +42,14 @@ import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_profile_view.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_profile_view.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
-import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
+import 'package:mywatchlist/pages/Simkl/simkl_calendar_screen.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_media_widgets.dart' show openSimklTitle;
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/notifications/simkl_release_planner.dart' show parseSimklTitlePayload;
 import 'package:mywatchlist/widgets/Simkl/simkl_profile_view.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_states.dart' show simklSignedIn;
 import 'package:mywatchlist/widgets/user/profile/user_pop_sheet.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_explore_page.dart';
+import 'package:mywatchlist/pages/Kitsu/kitsu_browse_screen.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_search_all_page.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_chips.dart' show openAnilistSearch;
 import 'package:mywatchlist/screens/mal_web/notifications_screen.dart' show MalNotificationsScreen;
@@ -133,15 +132,15 @@ abstract final class AppRoutes {
       push<void>(context, BookmarksScreen(tracker: _activeTracker(context)));
 
   /// Opens the weekly airing calendar (`lib/screens/calendar/calendar_screen.dart`); a Simkl
-  /// account gets Simkl's own calendar (`SimklCalendarPage`).
-  static Future<void> openCalendar(BuildContext context) =>
+  /// account gets Simkl's own calendar (`SimklCalendarScreen`, with its kind switch).
+  static Future<void> openCalendar(BuildContext context, {int? initialWeekday}) =>
       push<void>(
           context,
           switch (_activeTracker(context)) {
-            AccountType.simkl => const SimklCalendarPage(),
+            AccountType.simkl => const SimklCalendarScreen(),
             AccountType.anilist => const AnilistCalendarPage(),
             AccountType.kitsu => const KitsuCalendarPage(),
-            _ => const CalendarScreen(),
+            _ => CalendarScreen(initialWeekday: initialWeekday),
           });
 
   /// The active tracker's own search: AniList's, Simkl's, Kitsu's search page, or the MAL one.
@@ -152,7 +151,7 @@ abstract final class AppRoutes {
       case AccountType.simkl:
         await push<void>(context, const SimklSearchAllPage());
       case AccountType.kitsu:
-        await push<void>(context, const KitsuExplorePage());
+        await push<void>(context, KitsuBrowseScreen.search());
       case _:
         await openSearch(context);
     }
@@ -175,7 +174,7 @@ abstract final class AppRoutes {
   static Future<void> openSearch(
     BuildContext context, {
     String? query,
-    String category = SearchCategory.all,
+    String category = SearchCategory.anime,
     SearchFilters? filters,
   }) =>
       push<void>(
@@ -247,6 +246,27 @@ abstract final class AppRoutes {
         ContentDetailedScreen(node: null, id: id, category: category),
       );
 
+  /// Opens an anime on the active tracker's own page from its ids there (the music pages know
+  /// an anime by its MAL, AniList and Kitsu ids). Returns false when the active tracker has no
+  /// id for it (Simkl, or an anime the tracker does not list), so the caller can say so.
+  static Future<bool> openTrackerAnime(BuildContext context,
+      {int? malId, int? anilistId, int? kitsuId}) async {
+    switch (_activeTracker(context)) {
+      case AccountType.anilist:
+        if (anilistId == null) return false;
+        await openAnilistTitle(context, category: 'anime', id: anilistId);
+      case AccountType.kitsu:
+        if (kitsuId == null) return false;
+        await openKitsuTitle(context, kind: KitsuMediaKind.anime, id: '$kitsuId');
+      case AccountType.simkl:
+        return false;
+      case _:
+        if (malId == null) return false;
+        await openContent(context, id: malId);
+    }
+    return true;
+  }
+
   /// Opens the MyAnimeList private messages on the inbox, or on the sent box with [sent].
   static Future<void> openMalMessages(BuildContext context, {bool sent = false}) =>
       push<void>(context, MalMessagesScreen(initialTab: sent ? 1 : 0));
@@ -268,17 +288,14 @@ abstract final class AppRoutes {
   static Future<void> openManageAccounts(BuildContext context) =>
       push<void>(context, const ManageAccountsPage());
 
-  /// Opens the sidebar of the home shell; outside the shell, pushes it as a page.
+  /// Opens the shell's sidebar if available, otherwise opens settings.
   static void openSidebar(BuildContext context) {
     final shell = HomeShell.maybeOf(context);
     if (shell != null) {
       shell.openSidebar();
       return;
     }
-    push<void>(
-      context,
-      const Scaffold(body: SafeArea(child: AppSidebar())),
-    );
+    openSettings(context);
   }
 
   /// Shows the user's list: the home shell's My List tab; outside the shell, the list as a page.

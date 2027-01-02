@@ -7,7 +7,7 @@ import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_tile.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart'
     show AnilistPageFooter, anilistErrorText;
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumMessage, ForumSkeleton;
+import 'package:mywatchlist/widgets/Anilist/social/anilist_forum_common.dart';
 
 /// Opens the AniList inbox.
 Future<void> openAnilistNotifications(BuildContext context) =>
@@ -22,10 +22,10 @@ class _GroupState {
   bool loaded = false;
 }
 
-/// The AniList notifications: filter chips by group (All, Airing, Activity, Forum, Follows,
-/// Media), the entries with a dot while unread, and a tap that opens what they are about.
-/// The inbox is marked read once the first page of "All" is on screen; the dots stay until
-/// the page closes.
+/// The AniList inbox in MyAnimeList's inbox look: group chips (All, Airing, Activity, Forum,
+/// Follows, Media), one row per notification (tinted and bold while unread, a divider between
+/// rows) and a tap that opens what it is about. "Mark all as read" in the app bar marks the
+/// inbox read on AniList (AniList marks the whole inbox at once, not one row).
 class AnilistNotificationsPage extends StatefulWidget {
   const AnilistNotificationsPage({super.key, this.service, this.unread});
 
@@ -43,7 +43,7 @@ class _AnilistNotificationsPageState extends State<AnilistNotificationsPage> {
   final ScrollController _scroll = ScrollController();
   AnilistNotificationGroup _group = AnilistNotificationGroup.all;
   DateTime? _unreadSince;
-  bool _markedRead = false;
+  bool _marking = false;
 
   AnilistNotificationsService get _service =>
       widget.service ?? AnilistNotificationsService.instance;
@@ -85,11 +85,10 @@ class _AnilistNotificationsPageState extends State<AnilistNotificationsPage> {
         st.page = refresh ? 1 : st.page + 1;
         st.hasNext = page.hasNext;
         st.loaded = true;
-        if (group == AnilistNotificationGroup.all && st.page == 1 && !_markedRead) {
+        if (group == AnilistNotificationGroup.all && st.page == 1) {
           _unreadSince = page.unreadSince;
         }
       });
-      if (group == AnilistNotificationGroup.all && !_markedRead) _markRead();
     } catch (e) {
       if (mounted) setState(() => st.error = e);
     } finally {
@@ -98,13 +97,27 @@ class _AnilistNotificationsPageState extends State<AnilistNotificationsPage> {
     }
   }
 
+  /// "Mark all as read": AniList marks the whole inbox at once; the rows lose their tint
+  /// and the bell its badge.
   Future<void> _markRead() async {
-    _markedRead = true;
+    if (_marking) return;
+    setState(() => _marking = true);
     try {
       await _service.markRead();
       _unread.markedRead();
-    } catch (_) {
-      _markedRead = false;
+      if (mounted) {
+        setState(() {
+          _unreadSince = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(anilistErrorText(e))));
+      }
+    } finally {
+      if (mounted) setState(() => _marking = false);
     }
   }
 
@@ -169,25 +182,26 @@ class _AnilistNotificationsPageState extends State<AnilistNotificationsPage> {
     if (st.error is AnilistSessionExpired) return _signIn(context, expired: true);
     if (!st.loaded) {
       return st.error != null
-          ? ForumMessage(
+          ? AnilistMessage(
               icon: Icons.cloud_off_outlined,
               title: anilistErrorText(st.error!),
               onRetry: () => _load(_group),
             )
-          : const ForumSkeleton(count: 6, round: true, rowHeight: 64);
+          : const AnilistSkeleton(count: 6, round: true, rowHeight: 64);
     }
     if (st.items.isEmpty) {
       return RefreshIndicator(
         onRefresh: _refresh,
-        child: ForumMessage(icon: Icons.notifications_none, title: s.Aln_Empty),
+        child: AnilistMessage(icon: Icons.notifications_none, title: s.Aln_Empty),
       );
     }
     return RefreshIndicator(
       onRefresh: _refresh,
-      child: ListView.builder(
+      child: ListView.separated(
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         itemCount: st.items.length + 1,
+        separatorBuilder: (_, __) => const Divider(height: 1),
         itemBuilder: (context, i) {
           if (i == st.items.length) {
             return AnilistPageFooter(
@@ -208,7 +222,17 @@ class _AnilistNotificationsPageState extends State<AnilistNotificationsPage> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(s.Aln_Title)),
+      appBar: AppBar(
+        title: Text(s.Aln_Title),
+        actions: [
+          if (_service.signedIn && _unreadSince != null)
+            IconButton(
+              tooltip: s.Mn_Mark_All_Read,
+              icon: const Icon(Icons.done_all_rounded),
+              onPressed: _marking ? null : _markRead,
+            ),
+        ],
+      ),
       body: Column(
         children: [
           SizedBox(

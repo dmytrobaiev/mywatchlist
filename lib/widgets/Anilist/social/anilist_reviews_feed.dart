@@ -5,7 +5,7 @@ import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_review_composer.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_review_tile.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart';
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumMessage, ForumSkeleton;
+import 'package:mywatchlist/widgets/Anilist/social/anilist_forum_common.dart';
 
 /// Opens the AniList reviews: of title [mediaId] (with "Write a review"), by user
 /// [userId], or the latest of everyone. [title] names the page (the title or the user).
@@ -163,15 +163,35 @@ class _AnilistReviewsFeedState extends State<AnilistReviewsFeed> {
             ),
             const SizedBox(width: 12),
           ],
-          for (final sort in sorts)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: ChoiceChip(
-                label: Text(sortLabel(sort)),
-                selected: _sort == sort,
-                onSelected: (_) => _change(() => _sort = sort),
-              ),
-            ),
+          // The order as MyAnimeList's review sort pill.
+          PopupMenuButton<AnilistReviewSort>(
+            key: const ValueKey('anilist-review-sort'),
+            tooltip: s.Sort,
+            initialValue: _sort,
+            onSelected: (sort) => _change(() => _sort = sort),
+            itemBuilder: (_) => [
+              for (final sort in sorts) PopupMenuItem(value: sort, child: Text(sortLabel(sort))),
+            ],
+            child: Builder(builder: (context) {
+              final scheme = Theme.of(context).colorScheme;
+              return Container(
+                padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.sort_rounded, size: 18, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 6),
+                    Text(sortLabel(_sort), style: Theme.of(context).textTheme.labelLarge),
+                    Icon(Icons.arrow_drop_down_rounded, color: scheme.onSurfaceVariant),
+                  ],
+                ),
+              );
+            }),
+          ),
         ],
       ),
     );
@@ -179,14 +199,14 @@ class _AnilistReviewsFeedState extends State<AnilistReviewsFeed> {
     final Widget body;
     if (_items.isEmpty) {
       if (_loading) {
-        body = const ForumSkeleton(count: 6, rowHeight: 96);
+        body = const AnilistSkeleton(count: 5, rowHeight: 120, round: true);
       } else if (_error != null) {
-        body = ForumMessage(
+        body = AnilistMessage(
             icon: Icons.cloud_off_outlined, title: anilistErrorText(_error!), onRetry: _load);
       } else {
         body = RefreshIndicator(
           onRefresh: _refresh,
-          child: ForumMessage(icon: Icons.rate_review_outlined, title: s.Als_Reviews_Empty),
+          child: AnilistMessage(icon: Icons.rate_review_outlined, title: s.Als_Reviews_Empty),
         );
       }
     } else {
@@ -198,7 +218,7 @@ class _AnilistReviewsFeedState extends State<AnilistReviewsFeed> {
         child: RefreshIndicator(
           onRefresh: _refresh,
           child: ListView.builder(
-            padding: const EdgeInsets.only(bottom: 88),
+            padding: const EdgeInsets.only(top: 4, bottom: 88),
             itemCount: _items.length + 1,
             itemBuilder: (context, i) {
               if (i == _items.length) {

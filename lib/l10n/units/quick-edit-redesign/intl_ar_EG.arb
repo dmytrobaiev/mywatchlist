@@ -1,0 +1,19 @@
+{
+  "@@locale": "ar_EG",
+  "Qer_Tap_Or_Drag": "اضغط أو اسحب",
+  "Qer_Started": "البداية",
+  "Qer_Finished": "النهاية",
+  "Qer_Rewatches": "مرات إعادة المشاهدة",
+  "Qer_Rereads": "مرات إعادة القراءة",
+  "Qer_Add_Note": "إضافة ملاحظة",
+  "Qer_Add_Note_Subtitle": "رأيك، وأين توقفت",
+  "Qer_Note": "ملاحظة",
+  "Qer_Tap_To_Edit": "اضغط للتعديل",
+  "Qer_Add_Private_Note": "إضافة ملاحظة خاصة",
+  "Qer_Add_Tag_Hint": "إضافة وسم",
+  "Qer_Tags_Count": "{count}/{max}",
+  "Qer_Rewatch_Times": "{count}×",
+  "Qer_Finish_Rewatch": "إنهاء إعادة المشاهدة (+1)",
+  "Qer_Finish_Reread": "إنهاء إعادة القراءة (+1)",
+  "Qer_Tap_Again_To_Remove": "اضغط مجددًا للإزالة"
+}
