@@ -1,7 +1,7 @@
 name: Release Build
 
 # A release is a tag named yyyy.m.n (year, month without leading zero, counter in the month),
-# e.g. 2026.10.1. Running the workflow by hand with a version creates that tag on the chosen commit.
+# e.g. 2026.10.1. Manual runs upload APKs as workflow artifacts only unless publish_release is true.
 on:
   push:
     tags:
@@ -12,6 +12,11 @@ on:
         description: 'Release version (yyyy.m.n, e.g. 2026.10.1)'
         required: true
         type: string
+      publish_release:
+        description: 'Publish a GitHub Release and tag on the Releases page'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -80,6 +85,8 @@ jobs:
           ANILIST_CLIENT_SECRET: ${{ secrets.ANILIST_CLIENT_SECRET }}
           SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
           SIMKL_CLIENT_SECRET: ${{ secrets.SIMKL_CLIENT_SECRET }}
+          ANIMESCHEDULE_ID: ${{ secrets.ANIMESCHEDULE_ID }}
+          ANIMESCHEDULE_TOKEN: ${{ secrets.ANIMESCHEDULE_TOKEN }}
           APP_CONFIG_URL: ${{ secrets.APP_CONFIG_URL }}
           API_URL: ${{ secrets.API_URL }}
           API_SECRET: ${{ secrets.API_SECRET }}
@@ -93,6 +100,8 @@ jobs:
             echo "ANILIST_CLIENT_SECRET=$ANILIST_CLIENT_SECRET"
             echo "SIMKL_CLIENT_ID=$SIMKL_CLIENT_ID"
             echo "SIMKL_CLIENT_SECRET=$SIMKL_CLIENT_SECRET"
+            echo "ANIMESCHEDULE_ID=$ANIMESCHEDULE_ID"
+            echo "ANIMESCHEDULE_TOKEN=$ANIMESCHEDULE_TOKEN"
             echo "APP_CONFIG_URL=$APP_CONFIG_URL"
             echo "BUILD_VARIANT=github"
             echo "API_URL=$API_URL"
@@ -168,11 +177,13 @@ jobs:
           ls -l
 
       - name: Generate release notes
+        if: github.event_name == 'push' || inputs.publish_release == true
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: tools/release/changelog.sh "$VERSION" > release_body.md
 
       - name: Create release
+        if: github.event_name == 'push' || inputs.publish_release == true
         uses: softprops/action-gh-release@v2
         with:
           files: |
