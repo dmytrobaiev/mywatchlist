@@ -21,6 +21,8 @@ import 'package:mywatchlist/screens/search/general_search_screen.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart' show SearchCategory;
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
+import 'package:mywatchlist/services/star_prompt/star_prompt.dart';
+import 'package:mywatchlist/services/star_prompt/star_prompt_sheet.dart';
 import 'package:mywatchlist/services/updater/release_service.dart';
 import 'package:mywatchlist/services/updater/update_controller.dart';
 import 'package:mywatchlist/services/updater/update_dialog.dart';
@@ -186,7 +188,7 @@ class HomeScreen extends StatefulWidget {
   /// Release lookup of the launch update check; replaceable in tests. Null = GitHub.
   final ReleaseService? releases;
 
-  /// Turns the launch update check off (tests).
+  /// Turns the launch tasks off (tests): update check, launch sync and star prompt.
   final bool checkForUpdates;
 
   const HomeScreen({
@@ -212,6 +214,9 @@ class _HomeScreenState extends State<HomeScreen> {
   AccountType? _shownTracker;
   Timer? _switching;
   static const Duration switchDelay = Duration(milliseconds: 700);
+
+  Timer? _starPromptTimer;
+  static const Duration starPromptDelay = Duration(seconds: 4);
 
   /// Trackers whose "session expired" prompt was already shown.
   final Set<AccountType> _reLoginPrompted = {};
@@ -242,8 +247,31 @@ class _HomeScreenState extends State<HomeScreen> {
       if (widget.checkForUpdates) {
         unawaited(_checkForUpdate());
         unawaited(LaunchSync.run());
+        unawaited(_scheduleStarPrompt());
       }
     });
+  }
+
+  /// Counts today as a day of use and, when the star prompt is due, shows it a few seconds
+  /// later if the home of a signed-in tracker is still the page on screen.
+  Future<void> _scheduleStarPrompt() async {
+    try {
+      final prompt = StarPrompt(await SharedPreferences.getInstance());
+      await prompt.recordOpen();
+      if (!prompt.isDue || !mounted) return;
+      _starPromptTimer = Timer(starPromptDelay, () async {
+        if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+        final accounts = context.read<AccountBloc>().state;
+        if (accounts is! AccountLoaded || accounts.selectedAccountType == AccountType.none) return;
+        final answer = await showStarPromptSheet(context);
+        await prompt.answer(answer);
+        if (answer == StarPromptAnswer.star && mounted) {
+          await launchWebView(updaterRepoUrl, context: context, external: true);
+        }
+      });
+    } catch (e) {
+      debugPrint('Star prompt failed: $e');
+    }
   }
 
   /// Once a day at most, after the first frame: silent on any failure, never blocks the
@@ -284,6 +312,7 @@ class _HomeScreenState extends State<HomeScreen> {
     UserManager.instance.removeListener(_onUsersChanged);
     MalApi.sessionExpired.removeListener(_onUsersChanged);
     _switching?.cancel();
+    _starPromptTimer?.cancel();
     _navVisible.dispose();
     super.dispose();
   }

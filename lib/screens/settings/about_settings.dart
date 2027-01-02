@@ -219,6 +219,11 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
           subtitle: S.current.Abt_Mal_Terms_Desc,
           onTap: () => _open(_malTermsUrl),
         ),
+        SettingsActionTile(
+          icon: Icons.star_outline_rounded,
+          title: S.current.Star_Prompt_Settings_Tile,
+          onTap: () => launchWebView(_repoUrl, context: context, external: true),
+        ),
         const SizedBox(height: 24),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
