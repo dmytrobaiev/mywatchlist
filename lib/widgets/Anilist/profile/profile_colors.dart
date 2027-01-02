@@ -36,14 +36,3 @@ Color anilistReadableAccent(Color accent, ColorScheme scheme) {
   }
   return color;
 }
-
-/// Text colour for content drawn on [background]: the page surface or the page text colour,
-/// whichever contrasts more.
-Color anilistOn(Color background, ColorScheme scheme) {
-  double ratio(Color c) {
-    final a = background.computeLuminance(), b = c.computeLuminance();
-    return (a > b ? a + 0.05 : b + 0.05) / (a > b ? b + 0.05 : a + 0.05);
-  }
-
-  return ratio(scheme.onSurface) >= ratio(scheme.surface) ? scheme.onSurface : scheme.surface;
-}

@@ -15,7 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/no_network.dart';
 
-/// The Simkl settings are a hub like MyAnimeList's: groups of tiles opening one page each,
+/// The Simkl settings are a hub: groups of tiles opening one page each,
 /// and a search over the Simkl options and the MyWatchList pages it shows.
 void main() {
   setUpAll(() async {
@@ -62,7 +62,7 @@ void main() {
     expect(find.byKey(const ValueKey('simkl-account')), findsOneWidget);
     expect(find.byKey(const ValueKey('simkl-home-settings')), findsOneWidget);
     expect(find.byKey(const ValueKey('simkl-preferences')), findsOneWidget);
-    // Loose options are not on the hub any more.
+    // Single options live in the sub-pages, not on the hub.
     expect(find.byKey(const ValueKey('simkl-start-tab')), findsNothing);
     expect(find.byKey(const ValueKey('simkl-quick-add-action')), findsNothing);
     expect(SimklSettingsPage.appSections, [

@@ -142,7 +142,7 @@ class KitsuReadOnlyListAdapter extends UserListAdapter {
   @override
   int get maxPageSize => 1000;
 
-  /// The shared sorts without the MAL-only ones (priority, number of scorers).
+  /// The shared sorts without the ones Kitsu has no data for (priority, number of scorers).
   @override
   List<ListSortOption> sortOptions(String category) => [
         for (final o in standardSortOptions(isAnime: category == 'anime'))
@@ -252,20 +252,20 @@ class KitsuCompareLook extends ListEntryLook {
     final s = S.current;
     final own = mine[entry.id];
     if (own == null) {
-      return [ListCardBadge(icon: Icons.person_off_outlined, label: '-', detail: s.Alpp_Not_On_Your_List)];
+      return [ListCardBadge(icon: Icons.person_off_outlined, label: '-', detail: s.Kit_Not_On_Your_List)];
     }
     final label = own.twenty > 0 ? KitsuRating.text(own.twenty, KitsuRating.current) : '${own.progress}';
     return [
       ListCardBadge(
         icon: Icons.person_outline,
         label: label,
-        detail: own.twenty > 0 ? s.Alpp_Your_Score(label) : s.Alpp_Your_Progress(own.progress),
+        detail: own.twenty > 0 ? s.Kit_Your_Score(label) : s.Kit_Your_Progress(own.progress),
       ),
     ];
   }
 }
 
-/// A Kitsu user's anime and manga library, read only, as MAL's List tab of a profile: the
+/// A Kitsu user's anime and manga library, read only, as the List tab of a profile: the
 /// Anime / Manga switch and the status chips over the same cards as My List, sort, filter and
 /// display from the shared sheet, and "Compare with my list" (your rating or "Not on your list"
 /// on every card, narrowing to the titles you share or only they have). A card opens the Kitsu
@@ -507,8 +507,8 @@ class _KitsuListSectionState extends State<KitsuListSection> with AutomaticKeepA
                   fontSize: 18,
                   spacing: 18,
                   items: [
-                    CategoryToggleItem(value: 'anime', label: s.UserList_Anime),
-                    CategoryToggleItem(value: 'manga', label: s.UserList_Manga),
+                    CategoryToggleItem(value: 'anime', label: s.Kpe_Anime),
+                    CategoryToggleItem(value: 'manga', label: s.Kmp_Type_Manga),
                   ],
                   selected: _category,
                   onSelected: (v) => _select(category: v),
@@ -516,7 +516,7 @@ class _KitsuListSectionState extends State<KitsuListSection> with AutomaticKeepA
                 const Spacer(),
                 if (_canCompare) ...[
                   IconButton(
-                    tooltip: s.Alpp_Compare,
+                    tooltip: s.Kit_Compare,
                     visualDensity: VisualDensity.compact,
                     padding: EdgeInsets.zero,
                     constraints: compact,
@@ -528,7 +528,7 @@ class _KitsuListSectionState extends State<KitsuListSection> with AutomaticKeepA
                   const SizedBox(width: 8),
                 ],
                 IconButton(
-                  tooltip: s.UserList_Filter,
+                  tooltip: s.Kit_Filter,
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: compact,
@@ -554,7 +554,7 @@ class _KitsuListSectionState extends State<KitsuListSection> with AutomaticKeepA
               final status = _statuses[i];
               final controller = _controllers['$_category:${status?.name ?? 'all'}'];
               final count = controller?.totalCount;
-              final label = status == null ? s.UserList_All : kitsuStatusLabel(status, isAnime: _isAnime);
+              final label = status == null ? s.Kitsu_List_All : kitsuStatusLabel(status, isAnime: _isAnime);
               return ChoiceChip(
                 label: Text(count == null ? label : s.Pl_Count_Label(label, count)),
                 selected: status == _status,
@@ -573,9 +573,9 @@ class _KitsuListSectionState extends State<KitsuListSection> with AutomaticKeepA
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               children: [
                 for (final (filter, icon, label) in [
-                  (KitsuCompareFilter.all, Icons.list_rounded, s.Alpp_Compare_All),
-                  (KitsuCompareFilter.onMine, Icons.person_rounded, s.Alpp_Compare_On_Mine),
-                  (KitsuCompareFilter.notOnMine, Icons.person_off_outlined, s.Alpp_Compare_Not_On_Mine),
+                  (KitsuCompareFilter.all, Icons.list_rounded, s.Kitsu_List_All),
+                  (KitsuCompareFilter.onMine, Icons.person_rounded, s.Kpe_On_My_List),
+                  (KitsuCompareFilter.notOnMine, Icons.person_off_outlined, s.Kit_Compare_Not_On_Mine),
                 ])
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
@@ -602,15 +602,15 @@ class _KitsuListSectionState extends State<KitsuListSection> with AutomaticKeepA
       final error = c.error;
       final filtered = !activeListFilter(c.settings.filter).isEmpty;
       if (!c.isStarted || c.isLoading || (filtered && c.hasMore && error == null)) {
-        return [kitsuTabFill(KitsuProfileLoading(label: s.Prof_Loading))];
+        return [kitsuTabFill(KitsuProfileLoading(label: s.Kit_Loading))];
       }
       if (error != null) {
         return [
           kitsuTabFill(KitsuProfileMessage(
             icon: Icons.cloud_off_outlined,
-            title: s.Prof_Error_Title,
-            body: s.Prof_Error_Body,
-            actionLabel: s.Prof_Retry,
+            title: s.Kit_Error_Title,
+            body: s.Kpe_Error,
+            actionLabel: s.Kc_Retry,
             onAction: c.refresh,
           )),
         ];
@@ -619,8 +619,8 @@ class _KitsuListSectionState extends State<KitsuListSection> with AutomaticKeepA
         return [
           kitsuTabFill(KitsuProfileMessage(
             icon: Icons.filter_alt_off_outlined,
-            title: s.UserList_No_Match,
-            actionLabel: s.UserList_Clear_Filters,
+            title: s.Kit_No_Match,
+            actionLabel: s.Kit_Clear_Filters,
             onAction: () => _apply(_category, _settingsOf(_category).copyWith(filter: ListFilter.none)),
           )),
         ];
@@ -677,8 +677,8 @@ class _KitsuListSectionState extends State<KitsuListSection> with AutomaticKeepA
         SliverToBoxAdapter(
           child: ListTile(
             leading: const Icon(Icons.cloud_off_outlined),
-            title: Text(s.Prof_Error_Body),
-            trailing: TextButton(onPressed: _loadMine, child: Text(s.Prof_Retry)),
+            title: Text(s.Kpe_Error),
+            trailing: TextButton(onPressed: _loadMine, child: Text(s.Kc_Retry)),
           ),
         ),
       const SliverToBoxAdapter(child: SizedBox(height: 4)),
@@ -705,7 +705,7 @@ class _Footer extends StatelessWidget {
           child: TextButton.icon(
             onPressed: c.loadMore,
             icon: const Icon(Icons.refresh_rounded),
-            label: Text(S.of(context).UserList_Load_More_Failed),
+            label: Text(S.of(context).Kit_Load_More_Failed),
           ),
         ),
       );

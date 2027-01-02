@@ -232,15 +232,6 @@ class MalWebSession extends ChangeNotifier {
   Future<bool> captureFromWebView({String? username}) async =>
       finishCapture(await beginCapture(), username: username);
 
-  /// Records which MAL account the cookies belong to, once the sign in knows the name.
-  Future<void> setUsername(String? name) async {
-    if (name == null || name.isEmpty || name == _username) return;
-    _username = name;
-    if (_state == MalWebSessionState.connected || _state == MalWebSessionState.expired) {
-      await _persist();
-    }
-  }
-
   /// Applies a `Set-Cookie` answer of MAL (it renews or drops cookies) to the stored jar.
   Future<void> applySetCookie(String? header) async {
     if (!isConnected) return;

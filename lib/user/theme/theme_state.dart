@@ -72,7 +72,7 @@ class ThemeState extends Equatable {
   /// Whether the device offers a Material You accent.
   bool get dynamicColorAvailable => dynamicAccent != null;
 
-  /// A new install: DailyAL's default theme (Fall background, its Brown accent through
+  /// A new install: the default theme (Fall background, its Brown accent through
   /// "Auto (season)").
   factory ThemeState.initial() => ThemeState.fromPreferences(
         seedColor: AppThemes.defaultSeedColor,

@@ -51,8 +51,6 @@ class AnimeGraphResult {
 
   const AnimeGraphResult(this.json,
       {required this.complete, this.rateLimited = false});
-
-  int get nodeCount => (json['nodes'] as List?)?.length ?? 0;
 }
 
 /// Builds the relation graph of an anime in the app, with the algorithm of mwl-rust-api
@@ -410,9 +408,6 @@ class AnimeGraphRepository {
   /// Titles found so far by the walk of [id] (0 before it starts).
   ValueListenable<int> progressOf(int id) =>
       _progress.putIfAbsent(id, () => ValueNotifier<int>(0));
-
-  /// Forgets the graphs of this session (the disk keeps its copies).
-  void clearSession() => _session.clear();
 
   /// The graph of [id]; a second call while a walk runs joins it.
   Future<AnimeGraphResult> load(int id) =>

@@ -4,8 +4,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart' show detailTabLabel;
 import 'package:mywatchlist/user/preferences/preferences.dart';
 
-/// Order and visibility of the sections of the anime / manga detail page (DAL "Customize
-/// tabs"). A switch picks the category; the sections are one reorderable sliver list.
+/// Order and visibility of the sections of the anime / manga detail page. A switch picks the category; the sections are one reorderable sliver list.
 class DetailTabsEditor extends StatefulWidget {
   const DetailTabsEditor({super.key});
 
@@ -80,7 +79,7 @@ class _DetailTabsEditorState extends State<DetailTabsEditor> {
                 Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 12, 8),
                   child: Text(
-                    '${S.current.Prefs_Tabs_Hint} ${S.current.Prefs_Tabs_Count(shown, tabs.length)}.',
+                    '${S.current.Prefs_Tabs_Hint}\n${S.current.Prefs_Tabs_Count(shown, tabs.length)}',
                     style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                   ),
                 ),

@@ -45,7 +45,7 @@ enum PayloadKind {
 }
 
 /// A tracker-tagged notification payload: the one string format every notification of the
-/// app carries (`flutter_local_notifications` payload), written by the notification units and
+/// app carries (`flutter_local_notifications` payload), written by the notification service and
 /// parsed by the router (`AppRoutes.openFromNotification`).
 ///
 /// ## Format (frozen)
@@ -75,7 +75,7 @@ enum PayloadKind {
 /// [parse] never throws: an empty, unknown or malformed payload is null (the tap does nothing).
 /// [isLegacy] tells a legacy payload from a new one.
 ///
-/// ## Opening rule (owner, 2026-10-29)
+/// ## Opening rule
 ///
 /// A tap on a payload of tracker T switches the active account to T first (when T is
 /// connected), then opens T's own screen for [kind].

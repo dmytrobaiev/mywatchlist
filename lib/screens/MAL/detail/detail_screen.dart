@@ -194,7 +194,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       _data = _data.copyWith(content: content, state: DetailLoadState.loaded);
       if (first) _afterContent(content);
     } catch (e) {
-      debugPrint('Error loading MAL details for $_id: $e');
+      if (kDebugMode) debugPrint('Error loading MAL details for $_id: $e');
       if (!mounted) return;
       // A failed refresh after an edit keeps the details already shown.
       if (!_data.hasContent) {
@@ -249,7 +249,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     try {
       html = await MwlApi.i.getAnimeDetailedHtml(widget.category, _id);
     } catch (e) {
-      debugPrint('Error loading HTML details for $_id: $e');
+      if (kDebugMode) debugPrint('Error loading HTML details for $_id: $e');
     }
     if (!mounted) return;
 
@@ -274,17 +274,17 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     await _loadSupplement();
   }
 
-  /// Tenrai's detail supplement (`/full`, `/characters`, `/staff`); laid under the MAL page
-  /// [over] when there is one (its links and lists win where they have more).
-  Future<void> _loadSupplement({Map<String, dynamic>? over}) async {
+  /// Tenrai's detail supplement (`/full`, `/characters`, `/staff`), used when the MAL page
+  /// did not answer.
+  Future<void> _loadSupplement() async {
     Map<String, dynamic>? supplement;
     try {
       supplement = await TenraiDetailSupplement.fetch(category: widget.category, id: _id);
     } catch (e) {
-      debugPrint('Tenrai detail supplement for $_id failed: $e');
+      if (kDebugMode) debugPrint('Tenrai detail supplement for $_id failed: $e');
     }
     if (!mounted || supplement == null) return;
-    final merged = over == null ? Map<String, dynamic>.from(supplement) : mergeDetailHtml(supplement, over);
+    final merged = Map<String, dynamic>.from(supplement);
     final stacks = _data.html?['interestStacks'];
     if (stacks is List && stacks.isNotEmpty) merged['interestStacks'] = stacks;
     _data = _data.copyWith(html: merged);
@@ -303,7 +303,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       _data = _data.copyWith(html: merged);
       _refreshSections();
     } catch (e) {
-      debugPrint('Error loading Tenrai interest stacks for $_id: $e');
+      if (kDebugMode) debugPrint('Error loading Tenrai interest stacks for $_id: $e');
     }
   }
 
@@ -321,7 +321,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       _data = _data.copyWith(videos: videos);
       _refreshSections();
     } catch (e) {
-      debugPrint('Error loading Jikan videos for $_id: $e');
+      if (kDebugMode) debugPrint('Error loading Jikan videos for $_id: $e');
     }
   }
 
@@ -663,7 +663,6 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
         builder: (sheetContext, scrollController, controls) => DetailEditPanel(
           data: _data,
           showCrossTracker: _crossTrackerEnabled && _hasOtherTrackers,
-          live: _liveStatus,
           deletedOptimistically: _deletedOptimistically,
           scrollController: scrollController,
           sheetControls: controls,

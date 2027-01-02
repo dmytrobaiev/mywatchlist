@@ -50,7 +50,7 @@ void main() {
     JikanFallbacks.reset();
   });
 
-  group('#361: an empty fallback never wins against a loading Jikan leg', () {
+  group('an empty fallback never wins against a loading Jikan leg', () {
     test('an empty list waits; the slower Jikan answer wins', () async {
       JikanFallbacks.headStart = Duration.zero;
       final result = await JikanFallbacks.race<List<int>>(

@@ -3,8 +3,7 @@ import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
 // The watch order of an AniList franchise: the titles AniList relates through `Media.relations`,
 // sorted into a main story and its detours, one tab per media type (anime, then manga and
-// novels). The ordering is MAL's watch order (`relations_timeline_model.dart`) rewritten on
-// AniList's data, as the Simkl app did.
+// novels).
 
 /// The media types of a franchise, in tab order: anime first.
 enum AnilistRelationKind {
@@ -429,7 +428,7 @@ String _detourRelation(String raw) => switch (raw) {
 /// Sorts [nodes] and [edges] into a [AnilistWatchOrder]: the sequel / prequel chain around
 /// [rootId] (TV, movies, ONA; manga and novels; OVA only when there is nothing else) in release
 /// order, every other title as a detour placed by its release date, and the "coming up" divider
-/// before what has not aired yet. MAL's ordering (`buildRelationsTimeline`) on AniList's words.
+/// before what has not aired yet.
 ///
 /// With [adaptations] (the titles of the other media type, never walked: the source manga of
 /// an anime, the adaptations of a manga), every title is listed in release order with the

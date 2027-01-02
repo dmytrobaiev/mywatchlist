@@ -1,64 +1,69 @@
-// ignore_for_file: library_private_types_in_public_api, deprecated_member_use
-
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:animated_text_kit/animated_text_kit.dart';
+import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/settings/language_settings.dart';
 import 'package:mywatchlist/screens/onboarding_trackers.dart';
 import 'package:mywatchlist/screens/settings/theme_settings.dart';
 
-/// Intro screen with multiple setup pages
+/// First-launch setup: a welcome page, then trackers, language and theme.
 class IntroScreen extends StatefulWidget {
-  final int index; // start page index
-  final Function(bool)? onRtlChange; // callback for RTL change
   final VoidCallback? onDone;
-  const IntroScreen({this.onRtlChange, this.onDone, super.key, this.index = 0});
+  const IntroScreen({this.onDone, super.key});
 
   @override
-  _IntroScreenState createState() => _IntroScreenState();
+  State<IntroScreen> createState() => _IntroScreenState();
 }
 
-/// State for handling page navigation and UI
+/// Which container colour a feature card is painted with.
+enum _FeatureTone { primary, secondary, tertiary }
+
+typedef _Feature = ({
+  IconData icon,
+  String title,
+  String description,
+  _FeatureTone tone,
+});
+
 class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin {
-  int pageLength = 4; // total pages count
-  int pageIndex = 0; // current page index
-  late PageController pageController; // controls page transitions
-  late PageController featurePageController; // controls feature carousel
+  static const int pageLength = 4;
+  int pageIndex = 0;
+  late PageController pageController;
+  late PageController featurePageController;
   int currentFeatureIndex = 0;
   Timer? _featureTimer;
   late AnimationController _logoAnimationController;
   late Animation<double> _logoRotateAnimation;
   late Animation<double> _logoScaleAnimation;
 
-  final List<Map<String, dynamic>> features = [
-    {
-      'icon': Icons.playlist_add_check_rounded,
-      'title': 'Track Everything',
-      'description': 'Manage your anime, manga, and shows in one place',
-      'color': 0,
-    },
-    {
-      'icon': Icons.explore_rounded,
-      'title': 'Discover & Explore',
-      'description': 'Find your next favorite with smart recommendations',
-      'color': 1,
-    },
-    {
-      'icon': Icons.sync_rounded,
-      'title': 'Multi-Platform Sync',
-      'description': 'Connect MAL, AniList, Kitsu & Simkl accounts',
-      'color': 2,
-    },
-  ];
+  /// Read at each build, so a language picked on a later page applies here too.
+  List<_Feature> get features => [
+        (
+          icon: Icons.playlist_add_check_rounded,
+          title: S.current.Intro_Track_Title,
+          description: S.current.Intro_Track_Description,
+          tone: _FeatureTone.primary,
+        ),
+        (
+          icon: Icons.explore_rounded,
+          title: S.current.Intro_Discover_Title,
+          description: S.current.Intro_Discover_Description,
+          tone: _FeatureTone.secondary,
+        ),
+        (
+          icon: Icons.sync_rounded,
+          title: S.current.Intro_Sync_Title,
+          description: S.current.Intro_Sync_Description,
+          tone: _FeatureTone.tertiary,
+        ),
+      ];
 
   @override
   void initState() {
     super.initState();
-    pageIndex = widget.index;
-    pageController = PageController(initialPage: pageIndex);
+    pageController = PageController();
     featurePageController = PageController();
 
-    // Logo animation
     _logoAnimationController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 3),
@@ -78,7 +83,6 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
       ),
     );
 
-    // Auto carousel for features - change every 4 seconds
     _featureTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
       if (pageIndex == 0 && mounted) {
         final nextIndex = (currentFeatureIndex + 1) % features.length;
@@ -94,7 +98,6 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
     });
   }
 
-  /// Animate to given page index
   void changePage(int index) {
     pageController.animateToPage(index,
         duration: const Duration(milliseconds: 500), curve: Curves.easeInOut);
@@ -117,14 +120,13 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
   bool get _showPageNavigator => !lastPage;
   bool get lastPage => pageIndex == (pageLength - 1);
   bool get isLoginPage => pageIndex == 1;
-  String get _nextButtonText => isLoginPage ? "Skip" : "Next";
+  String get _nextButtonText => isLoginPage ? S.current.Skip : S.current.Next;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Stack(
         children: [
-          // main pages
           PageView(
             controller: pageController,
             onPageChanged: (value) {
@@ -136,19 +138,17 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
             },
             children: [
               _welcomePage(),
-              const OnboardingTrackers(fromIntro: true),
+              const OnboardingTrackers(),
               const LanguageSettings(isIntroPage: true),
               ThemeSettings(isIntroPage: true, onDone: widget.onDone)
             ],
           ),
-          // page navigation controls
           if (_showPageNavigator) _pageNavigator(),
         ],
       ),
     );
   }
 
-  /// First welcome page with animated features carousel
   Widget _welcomePage() {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -172,7 +172,6 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
             children: [
               const Spacer(flex: 1),
 
-              // Animated logo
               AnimatedBuilder(
                 animation: _logoAnimationController,
                 builder: (context, child) {
@@ -207,7 +206,6 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
 
               const SizedBox(height: 32),
 
-              // App title with animated subtitle
               Column(
                 children: [
                   Text(
@@ -230,11 +228,11 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
                       child: AnimatedTextKit(
                         animatedTexts: [
                           TypewriterAnimatedText(
-                            'Your Ultimate Anime Companion',
+                            S.current.Intro_Tagline,
                             speed: const Duration(milliseconds: 80),
                           ),
                           TypewriterAnimatedText(
-                            'Track. Discover. Enjoy.',
+                            S.current.Intro_Motto,
                             speed: const Duration(milliseconds: 100),
                           ),
                         ],
@@ -248,7 +246,6 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
 
               const Spacer(flex: 1),
 
-              // Feature carousel with page indicator
               SizedBox(
                 height: 220,
                 child: Column(
@@ -268,7 +265,6 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
                       ),
                     ),
                     const SizedBox(height: 16),
-                    // Page indicator
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: List.generate(
@@ -299,32 +295,14 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
     );
   }
 
-  /// Animated feature card
-  Widget _buildFeatureCard(Map<String, dynamic> feature) {
+  Widget _buildFeatureCard(_Feature feature) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-
-    List<Color> getGradientColors(int colorIndex) {
-      switch (colorIndex) {
-        case 0:
-          return [
-            colorScheme.primaryContainer,
-            colorScheme.primaryContainer.withValues(alpha: 0.6),
-          ];
-        case 1:
-          return [
-            colorScheme.secondaryContainer,
-            colorScheme.secondaryContainer.withValues(alpha: 0.6),
-          ];
-        case 2:
-          return [
-            colorScheme.tertiaryContainer,
-            colorScheme.tertiaryContainer.withValues(alpha: 0.6),
-          ];
-        default:
-          return [colorScheme.primaryContainer, colorScheme.primaryContainer];
-      }
-    }
+    final container = switch (feature.tone) {
+      _FeatureTone.primary => colorScheme.primaryContainer,
+      _FeatureTone.secondary => colorScheme.secondaryContainer,
+      _FeatureTone.tertiary => colorScheme.tertiaryContainer,
+    };
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
@@ -344,7 +322,7 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: getGradientColors(feature['color']),
+            colors: [container, container.withValues(alpha: 0.6)],
           ),
           borderRadius: BorderRadius.circular(28),
           border: Border.all(
@@ -361,7 +339,7 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Icon(
-                feature['icon'],
+                feature.icon,
                 color: colorScheme.primary,
                 size: 32,
               ),
@@ -379,10 +357,10 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
                         ) ??
                         const TextStyle(),
                     child: AnimatedTextKit(
-                      key: ValueKey(feature['title']),
+                      key: ValueKey(feature.title),
                       animatedTexts: [
                         TypewriterAnimatedText(
-                          feature['title'],
+                          feature.title,
                           speed: const Duration(milliseconds: 60),
                         ),
                       ],
@@ -391,7 +369,7 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    feature['description'],
+                    feature.description,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -405,7 +383,6 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
     );
   }
 
-  /// Page navigator - Material Design 3
   Widget _pageNavigator() {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -439,7 +416,7 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
               FilledButton.icon(
                 onPressed: () => changePage(1),
                 icon: const Icon(Icons.arrow_forward_rounded, size: 20),
-                label: const Text('Get Started'),
+                label: Text(S.current.Intro_Get_Started),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 24,
@@ -454,9 +431,7 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
               Row(
                 children: [
                   FilledButton.tonal(
-                    onPressed: pageIndex == 0
-                        ? null
-                        : () => changePage(pageIndex - 1),
+                    onPressed: () => changePage(pageIndex - 1),
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
@@ -466,12 +441,11 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
                         borderRadius: BorderRadius.circular(20),
                       ),
                     ),
-                    child: const Text('Back'),
+                    child: Text(S.current.Intro_Back),
                   ),
                   const SizedBox(width: 12),
                   FilledButton(
-                    onPressed:
-                        lastPage ? null : () => changePage(pageIndex + 1),
+                    onPressed: () => changePage(pageIndex + 1),
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 24,
@@ -491,7 +465,6 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
     );
   }
 
-  /// Dots indicator row
   Widget _dots() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -511,7 +484,6 @@ class _IntroScreenState extends State<IntroScreen> with TickerProviderStateMixin
     );
   }
 
-  /// Single dot widget - Material Design 3
   Widget _dot(int index) {
     final colorScheme = Theme.of(context).colorScheme;
     final isActive = pageIndex == index;

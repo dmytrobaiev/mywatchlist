@@ -22,7 +22,7 @@ void main() {
     SimklTitlePreference.now = DateTime.now;
   });
 
-  group('S2 D3 title language', () {
+  group('title language', () {
     test('a second caller waits for the running settings request', () async {
       final hold = Completer<void>();
       final server = FakeSimklServer((r) async {
@@ -71,7 +71,7 @@ void main() {
     });
   });
 
-  group('B11 CDN retitle', () {
+  group('CDN retitle', () {
     test('a kept answer is retitled once per language', () async {
       final body = jsonEncode([
         {

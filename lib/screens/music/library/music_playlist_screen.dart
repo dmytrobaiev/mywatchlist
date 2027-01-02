@@ -122,7 +122,7 @@ class _MusicPlaylistScreenState extends State<MusicPlaylistScreen> with MusicLib
         ],
       ),
       body: playlist == null || tracks == null
-          ? const Center(child: CircularProgressIndicator())
+          ? loadingOrFailed()
           : CustomScrollView(
               slivers: [
                 SliverToBoxAdapter(child: _Header(playlist: playlist, tracks: tracks)),

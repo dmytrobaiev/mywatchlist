@@ -8,23 +8,15 @@ import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_client.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
+import '../../helpers/without_keys.dart';
+
 /// Fixtures saved from the live metadata API (`/tmdb/tv/{id}` and `/tmdb/tv/{id}/season/1`,
 /// trimmed): 1399 = Game of Thrones, 46004 = Date A Live.
 Object? fixtureJson(String name) =>
     jsonDecode(File('test/units/simkl-seasons/fixtures/$name').readAsStringSync());
 
-/// Drops every picture path so a widget test never asks the network for one.
-Object? withoutPictures(Object? json) {
-  if (json is Map) {
-    return {
-      for (final e in json.entries)
-        if (!const {'poster_path', 'profile_path', 'still_path', 'images'}.contains(e.key))
-          e.key: withoutPictures(e.value),
-    };
-  }
-  if (json is List) return [for (final e in json) withoutPictures(e)];
-  return json;
-}
+/// Drops every picture so a widget test never asks the network for one.
+Object? withoutPictures(Object? json) => withoutKeys(json, const {'poster_path', 'profile_path', 'still_path', 'images'});
 
 /// A TMDB client answering from the fixtures, recording the paths asked.
 SimklTmdbClient fakeTmdb({List<String>? calls}) => SimklTmdbClient(

@@ -247,7 +247,7 @@ void main() {
     });
 
     test('the list is asked for it and the service keeps it', () async {
-      await service.anime();
+      await service.entries();
       final pull = account.calls.firstWhere((c) => c.url.path == '/sync/all-items/anime');
       expect(pull.url.queryParameters['next_watch_info'], 'yes');
       final next = service.nextToWatch(1)!;
@@ -267,7 +267,7 @@ void main() {
 
     test('the next-episode card uses Simkl\'s answer over the computation', () async {
       await initializeDateFormatting('en');
-      final entries = await service.anime();
+      final entries = await service.entries();
       final now = DateTime.utc(2026, 10, 29);
       final next = simklNextUp(
         title: record(),
@@ -292,7 +292,7 @@ void main() {
     });
 
     test('an answer about another episode than the progress is not trusted', () async {
-      final entries = await service.anime();
+      final entries = await service.entries();
       final next = simklNextUp(
         title: record(),
         episodes: const [],

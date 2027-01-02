@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Owner rule: the Simkl home is Simkl's own app. Its files never import MyAnimeList's (or
+/// The Simkl home is Simkl's own app. Its files never import MyAnimeList's (or
 /// another tracker's) widgets, services, models or preferences.
 void main() {
   const files = [
@@ -26,7 +26,7 @@ void main() {
     });
   }
 
-  test('the Simkl home no longer reads the shared home preferences', () {
+  test('the Simkl home does not read the shared home preferences', () {
     expect(File('lib/widgets/Simkl/simkl_home_plan.dart').existsSync(), isFalse);
     final page = File('lib/pages/Simkl/simkl_home_page.dart').readAsStringSync();
     expect(page, isNot(contains('HomePreferencesBloc')));

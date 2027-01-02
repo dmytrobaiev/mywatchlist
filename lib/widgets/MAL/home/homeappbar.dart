@@ -15,18 +15,11 @@ import 'package:mywatchlist/widgets/mal_web/notification_tiles.dart' show MalNot
 
 /// The header of the home tabs: logo (or [titleWidget]) and the shortcut buttons.
 ///
-/// Search now lives on its own bottom navigation tab, so [showSearch] defaults
-/// to `false`. Account switching lives on the right-most Profile tab long-press
-/// menu (the sidebar and top-right avatar have been removed).
+/// Search has its own bottom navigation tab, so [showSearch] defaults to
+/// `false`.
 class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
-  /// Kept for source compatibility with callers; unused now that the top-right
-  /// account avatar has been removed.
-  final VoidCallback? onUiChange;
   final Widget? titleWidget;
   final String? title;
-
-  /// Kept for source compatibility; top-right avatar is no longer shown.
-  final bool showAvatar;
   final bool showSearch;
   final bool showBookmarks;
 
@@ -52,10 +45,8 @@ class AppBarHome extends StatelessWidget implements PreferredSizeWidget {
 
   const AppBarHome({
     super.key,
-    this.onUiChange,
     this.titleWidget,
     this.title,
-    this.showAvatar = false,
     this.showSearch = false,
     this.showBookmarks = true,
     this.showMusic = false,

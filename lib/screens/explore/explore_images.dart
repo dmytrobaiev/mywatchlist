@@ -11,7 +11,7 @@ abstract final class ExploreImages {
   static const String folder = 'assets/images/explore';
   static const String licenseAsset = '$folder/DAILYAL_LICENSE.txt';
 
-  /// Every DailyAL picture is 225 px wide: decoding wider would only upscale.
+  /// Every bundled picture is 225 px wide: decoding wider would only upscale.
   static const int sourceWidth = 225;
 
   /// Picture of a ranking card: [ranking] is the MAL ranking word (`all`, `airing`,

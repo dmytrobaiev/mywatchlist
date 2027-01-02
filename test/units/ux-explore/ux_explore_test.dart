@@ -38,7 +38,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_forward_outlined));
     expect(opened, 1);
 
-    // Regular weight, like DailyAL's titles.
+    // Titles use the regular weight.
     final title = tester.widget<Text>(find.text('Reviews'));
     expect(title.style?.fontWeight, isNot(FontWeight.w700));
     // Both headers are as tall, with or without the arrow.

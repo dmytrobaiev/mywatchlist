@@ -13,9 +13,7 @@ import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
-// =============================================================================
-// Paging
-// =============================================================================
+// -- Paging ---------------------------------------------------------------------------------------
 
 /// The rows of one long list of a people page (appearances, voice roles, credits): the first
 /// page comes with the page, the next ones from [_loader] after the last cursor. [merge] joins
@@ -110,11 +108,9 @@ List<Widget> kitsuPagerState({required bool empty, KitsuPeoplePager<Object?, Obj
   return const [];
 }
 
-// =============================================================================
-// Page frame
-// =============================================================================
+// -- Page frame -----------------------------------------------------------------------------------
 
-/// The frame of the three Kitsu people pages (MyAnimeList's person page): a pinned app bar whose
+/// The frame of the three Kitsu people pages: a pinned app bar whose
 /// title fades in once the name in the header scrolls under it, then [slivers]. [onNearEnd]
 /// runs when the end of the content is close (the next page of the shown list).
 class KitsuPersonFrame extends StatefulWidget {
@@ -299,7 +295,7 @@ class KitsuPersonHeader extends StatelessWidget {
   }
 }
 
-/// MyAnimeList's About / Details switch under the header.
+/// The About / Details switch under the header.
 class KitsuPersonSwitch extends StatelessWidget {
   const KitsuPersonSwitch({super.key, required this.tab, required this.onChanged, this.labels});
 
@@ -326,7 +322,7 @@ class KitsuPersonSwitch extends StatelessWidget {
   }
 }
 
-/// Section title with an optional count and trailing buttons (MyAnimeList's person page).
+/// Section title with an optional count and trailing buttons.
 class KitsuSectionHeader extends StatelessWidget {
   const KitsuSectionHeader({
     super.key,
@@ -370,7 +366,7 @@ class KitsuSectionHeader extends StatelessWidget {
   }
 }
 
-/// A chip of a filter row (MyAnimeList's full cast page look).
+/// A chip of a filter row.
 class KitsuChoiceChip extends StatelessWidget {
   const KitsuChoiceChip({super.key, required this.label, required this.selected, required this.onTap});
 
@@ -453,9 +449,7 @@ class KitsuViewButton extends StatelessWidget {
       );
 }
 
-// =============================================================================
-// About
-// =============================================================================
+// -- About ----------------------------------------------------------------------------------------
 
 /// One fact of the About part: icon, label, value; a spoiler value shows after a tap.
 class KitsuFactRow {
@@ -467,7 +461,7 @@ class KitsuFactRow {
   final bool spoiler;
 }
 
-/// The facts of a person (MyAnimeList's icon rows).
+/// The facts of a person, as icon rows.
 class KitsuFacts extends StatelessWidget {
   const KitsuFacts({super.key, required this.rows});
 
@@ -641,9 +635,7 @@ class _SpoilerHtmlState extends State<_SpoilerHtml> {
   }
 }
 
-// =============================================================================
-// Titles
-// =============================================================================
+// -- Titles ---------------------------------------------------------------------------------------
 
 /// The [KitsuCardTitle] of a title of a people page (the status / "+" corner and the edit sheet).
 KitsuCardTitle kitsuPeopleCardTitle(KitsuPeopleMedia media) => KitsuCardTitle(
@@ -736,7 +728,7 @@ Widget kitsuCardList<T>({
       ),
     );
 
-/// A title as a list card (MyAnimeList's voice role card): cover with the status / "+" corner,
+/// A title as a list card: cover with the status / "+" corner,
 /// "YEAR · FORMAT" badge, title, [detail] (role), and [below] (the characters or voice actors).
 class KitsuAppearanceTile extends StatelessWidget {
   const KitsuAppearanceTile({
@@ -938,7 +930,7 @@ class KitsuPeopleRow extends StatelessWidget {
   }
 }
 
-/// A person as a round card (MyAnimeList's person page rows): picture, name, [subtitle].
+/// A person as a round card: picture, name, [subtitle].
 class KitsuPersonCard extends StatelessWidget {
   const KitsuPersonCard({super.key, required this.person, required this.onTap, this.subtitle});
 
@@ -995,9 +987,7 @@ class KitsuPersonCard extends StatelessWidget {
   }
 }
 
-// =============================================================================
-// States
-// =============================================================================
+// -- States ---------------------------------------------------------------------------------------
 
 /// An empty state ([onRetry] null) or an error with a Retry button.
 class KitsuPersonMessage extends StatelessWidget {
@@ -1095,7 +1085,7 @@ class KitsuRowsSkeleton extends StatelessWidget {
   }
 }
 
-/// Loading look of a person page (MyAnimeList's person page skeleton).
+/// Loading look of a person page.
 class KitsuPersonSkeleton extends StatelessWidget {
   const KitsuPersonSkeleton({super.key, this.picture = true});
 

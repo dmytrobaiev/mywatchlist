@@ -9,11 +9,10 @@ import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_fields.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
-// The controls of the Kitsu edit sheet and bulk sheet. They draw like MyAnimeList's Quick Edit
-// fields (same sizes, fills, rings and motion) but work on Kitsu's five statuses in Kitsu's
-// words and on the rating system of the account, and stay in the Kitsu app.
+// The controls of the Kitsu edit sheet and bulk sheet: Kitsu's five statuses in Kitsu's words
+// and the rating system of the account.
 
-/// Kitsu's statuses in the order of the sheet's circles (MyAnimeList's order).
+/// Kitsu's statuses in the order of the sheet's circles.
 const List<ListEntryStatus> kitsuEditStatuses = [
   ListEntryStatus.current,
   ListEntryStatus.completed,

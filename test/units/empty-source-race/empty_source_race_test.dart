@@ -24,8 +24,8 @@ void main() {
     JikanFallbacks.reset();
   });
 
+  // The head start outlasts the budget: waiting for it would return the empty answer.
   test('an empty Jikan-leg answer starts the fallback at once, which wins', () async {
-    final watch = Stopwatch()..start();
     final result = await JikanFallbacks.race<List<String>>(
       jikan: () async => const [],
       fallback: () async {
@@ -35,7 +35,6 @@ void main() {
     );
     expect(result.value, ['review']);
     expect(result.winner, RaceWinner.fallback);
-    expect(watch.elapsed < const Duration(seconds: 1), isTrue, reason: 'no head-start wait');
   });
 
   test('both empty: the empty Jikan answer is the result', () async {

@@ -50,7 +50,7 @@ void main() {
 
   testWidgets('shows the loaded settings and saves a switch through the service', (tester) async {
     final fakeService = FakeService();
-    await pumpInApp(tester, AnilistSettingsPage(service: fakeService));
+    await pumpInApp(tester, AnilistSettingsPage(service: fakeService, signedIn: () => true));
     await tester.pumpAndSettle();
     expect(find.text('AniList settings'), findsOneWidget);
     expect(find.text('English (stylised)'), findsOneWidget);

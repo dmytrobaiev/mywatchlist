@@ -13,7 +13,7 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/widgets/mal_web/notification_tiles.dart' show hubAgo;
 
-/// The MAL home's "Friends activity" row (#339): the latest list updates of the user's MAL
+/// The MAL home's "Friends activity" row: the latest list updates of the user's MAL
 /// friends, read through [MalNotificationsHub.loadActivity] (the notifications screen's Friends
 /// tab and its 3 h refresh), [HomeSectionPreference.itemCount] at most. Hidden without a MAL
 /// session, while nothing has loaded, and when the friends have no recent update. A card opens

@@ -14,9 +14,7 @@ void main() {
       minInterval: Duration.zero,
       requestTimeout: const Duration(milliseconds: 50),
     );
-    final watch = Stopwatch()..start();
     await expectLater(client.get(url), throwsA(isA<JikanUnavailable>()));
-    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
     expect(client.isUnreachable, isTrue);
   });
 

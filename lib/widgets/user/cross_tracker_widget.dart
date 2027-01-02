@@ -21,17 +21,11 @@ import 'package:mywatchlist/widgets/user/tracker_search_sheet.dart';
 /// Nothing loads until the user opens the section: when an edit sheet of the
 /// same entry is mounted next to it, the section lives inside that sheet's
 /// "More options" (see [EditExtras]); otherwise it draws itself as a
-/// collapsed card.
-///
-/// [malStatus], [malScore] and [malProgress] are no longer shown (the sheet
-/// already shows them); a sync reads the MAL entry itself.
+/// collapsed card. A sync reads the MAL entry itself.
 class CrossTrackerWidget extends StatefulWidget {
   final int malId;
   final String title;
   final String category;
-  final String? malStatus;
-  final int? malScore;
-  final int? malProgress;
 
   /// Default: the shared service and the signed-in trackers; tests inject
   /// fakes.
@@ -43,9 +37,6 @@ class CrossTrackerWidget extends StatefulWidget {
     required this.malId,
     required this.title,
     required this.category,
-    this.malStatus,
-    this.malScore,
-    this.malProgress,
     this.service,
     this.trackers,
   });

@@ -9,8 +9,8 @@ import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
 
 const String simklSite = 'https://simkl.com';
 
-/// Title page `https://simkl.com/anime/{id}/{slug}`: watcher distribution (C1), counters (C7),
-/// the first reviews (C3), tags, links, studios, producers and licensors (C9).
+/// Title page `https://simkl.com/anime/{id}/{slug}`: watcher distribution, counters,
+/// the first reviews, tags, links, studios, producers and licensors.
 SimklTitlePage parseSimklTitlePage(String html) {
   final doc = html_parser.parse(html);
   final about = _guard(() => _aboutRows(doc)) ?? const <String, Element>{};
@@ -26,13 +26,13 @@ SimklTitlePage parseSimklTitlePage(String html) {
   );
 }
 
-/// Reviews page `…/reviews/` (C3): summary and every review card.
+/// Reviews page `…/reviews/`: summary and every review card.
 SimklReviews? parseSimklReviews(String html) => _guard(() => _reviews(html_parser.parse(html)));
 
-/// Comments page `…/comments/` (C4), in page order (replies follow their comment).
+/// Comments page `…/comments/`, in page order (replies follow their comment).
 List<SimklComment>? parseSimklComments(String html) => _guard(() => _comments(html_parser.parse(html)));
 
-/// Memos page `…/memos/` (C5): every memo with the rating bucket of its column.
+/// Memos page `…/memos/`: every memo with the rating bucket of its column.
 List<SimklMemo>? parseSimklMemos(String html) => _guard(() => _memos(html_parser.parse(html)));
 
 /// Episode page `…/episode-{n}/` (anime) or `…/season-{s}/episode-{n}/` (shows): the titles,
@@ -79,7 +79,7 @@ String? _avatar(Element? img) {
   return src;
 }
 
-// --- C1 watcher distribution ------------------------------------------------------------------
+// --- watcher distribution --------------------------------------------------------------------
 
 const _bucketByClass = {
   'bg5': SimklWatcherStatus.watching,
@@ -127,7 +127,7 @@ SimklWatchers? _watchers(Document doc) {
   return SimklWatchers(buckets, total);
 }
 
-// --- C7 counters ------------------------------------------------------------------------------
+// --- counters --------------------------------------------------------------------------------
 
 SimklCounters? _counters(Document doc) {
   int? read(String id) {
@@ -146,7 +146,7 @@ SimklCounters? _counters(Document doc) {
   return c.isEmpty ? null : c;
 }
 
-// --- C3 reviews -------------------------------------------------------------------------------
+// --- reviews ---------------------------------------------------------------------------------
 
 const _aspectByLabel = {
   'story': SimklReviewAspect.story,
@@ -244,7 +244,7 @@ SimklReview? _review(Element card) {
   );
 }
 
-// --- C9 tags, links, studios, producers, licensors --------------------------------------------
+// --- tags, links, studios, producers, licensors ----------------------------------------------
 
 /// The About table: `<td><strong>Label:</strong></td><td>value</td>`, keyed by the lower-case
 /// label without its colon ("studios", "links"…).
@@ -291,7 +291,7 @@ List<String>? _names(Element? cell) {
   return names.where((n) => n.isNotEmpty).toSet().toList();
 }
 
-// --- C4 comments ------------------------------------------------------------------------------
+// --- comments --------------------------------------------------------------------------------
 
 List<SimklComment>? _comments(Document doc) {
   final list = doc.querySelectorAll('.SimklTVCommentsItem');
@@ -335,7 +335,7 @@ SimklComment? _comment(Element item) {
   );
 }
 
-// --- C5 memos ---------------------------------------------------------------------------------
+// --- memos -----------------------------------------------------------------------------------
 
 List<SimklMemo>? _memos(Document doc) {
   final columns = doc.querySelectorAll('.detailmemostabcontentcolumn');

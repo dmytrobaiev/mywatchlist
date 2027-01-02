@@ -334,8 +334,6 @@ class EntryWriteQueueRepository {
   /// True while any provider is actively draining.
   bool get isDraining => _draining.isNotEmpty;
 
-  bool isDrainingProvider(AccountType provider) => _draining.contains(provider);
-
   void _emitChange() {
     if (!_changes.isClosed) _changes.add(null);
   }

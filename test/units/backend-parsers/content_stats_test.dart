@@ -11,7 +11,7 @@ import 'package:mywatchlist/services/api/mwl_api.dart';
 import '../../helpers/html_fixtures.dart';
 
 /// MAL's stats page (`/anime/<id>/x/stats`) gives the score distribution
-/// and the status counts, so Score Stats works without Jikan (issue #134).
+/// and the status counts, so Score Stats works without Jikan.
 /// `anime_stats.html` is a trimmed copy of Cowboy Bebop's real page,
 /// fetched on 2026-10-27.
 void main() {

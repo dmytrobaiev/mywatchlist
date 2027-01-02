@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/music/home/music_seasons.dart';
 import 'package:mywatchlist/screens/music/music_routes.dart';
+import 'package:mywatchlist/screens/music/pages/music_page_parts.dart' show musicFormatName;
 import 'package:mywatchlist/services/music/music_models.dart';
 import 'package:mywatchlist/services/music/music_service.dart';
 import 'package:mywatchlist/widgets/music/music_widgets.dart';
@@ -167,7 +168,7 @@ class _AnimeHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final format = musicFormatLabel(anime.format);
+    final format = musicFormatName(anime.format) ?? '';
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: ListTile(

@@ -95,18 +95,12 @@ void main() {
       expect(find.text('Last aired'), findsNothing);
     });
 
-    testWidgets('next-episode card marks the aired episode; status bar opens the editor', (tester) async {
+    testWidgets('next-episode card marks the aired episode', (tester) async {
       int? marked;
-      var edits = 0;
       await pumpPage(
         tester,
         Scaffold(
           body: Column(children: [
-            SimklMyStatusBar(
-              entry: const ListEntryView(id: 1, category: 'anime', title: 'T', status: ListEntryStatus.current, progress: 3, total: 12, score: 8),
-              total: 12,
-              onEdit: () => edits++,
-            ),
             SimklNextEpisodeCard(
               next: const SimklNextUp(SimklNextKind.watchNext, episode: 4, episodeTitle: 'The fourth'),
               now: DateTime(2026),
@@ -119,16 +113,11 @@ void main() {
           ]),
         ),
       );
-      expect(find.text('Watching'), findsOneWidget);
-      expect(find.text('8'), findsOneWidget);
-      expect(find.text('3 / 12'), findsOneWidget);
       expect(find.text('Ep. 4 · The fourth'), findsOneWidget);
       expect(find.textContaining('in 2d 4h'), findsOneWidget);
       await tester.tap(find.byTooltip('Mark Ep. 4 watched'));
       expect(marked, 4);
       expect(find.byTooltip('Mark Ep. 5 watched'), findsNothing, reason: 'not aired yet');
-      await tester.tap(find.text('Watching'));
-      expect(edits, 1);
     });
   });
 
@@ -187,7 +176,7 @@ void main() {
     });
   });
 
-  testWidgets('calendar: My shows first, All anime on demand, finale of a listed title', (tester) async {
+  testWidgets('calendar: My anime first, All anime on demand, finale of a listed title', (tester) async {
     final now = DateTime.now();
     final at = DateTime(now.year, now.month, now.day, 23, 30).toUtc().toIso8601String();
     final fake = FakeSimkl(

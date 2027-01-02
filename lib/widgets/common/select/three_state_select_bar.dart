@@ -22,7 +22,7 @@ class CycleOption<T> {
 /// selected chip clears it (`onChanged(null)`). An optional [cycle] chip comes
 /// first and cycles off → exclude → include → off; its two values share the
 /// same [selected] slot as the regular [options], so one filter value at most
-/// is active at a time (DailyAL behaviour).
+/// is active at a time.
 ///
 /// ```dart
 /// ThreeStateSelectBar<String>(

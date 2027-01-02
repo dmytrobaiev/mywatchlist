@@ -93,8 +93,7 @@ class KitsuSearchService {
   static const int perPage = KitsuCatalog.maxPage;
 
   /// The request parameters of a page of titles of [query]: the card fields only.
-  @visibleForTesting
-  static Map<String, String> mediaParams(KitsuMediaQuery query, {required int limit, required int offset}) => {
+  static Map<String, String> _mediaParams(KitsuMediaQuery query, {required int limit, required int offset}) => {
         ...query.params(limit: limit, offset: offset, mappings: false),
         'fields[${query.isAnime ? 'anime' : 'manga'}]': KitsuCatalog.cardFields(query.isAnime),
       };
@@ -110,7 +109,7 @@ class KitsuSearchService {
       maxAge: maxAge,
       force: force,
       cache: _cache,
-      load: () => _http.getJson(query.path, query: mediaParams(query, limit: size, offset: offset)),
+      load: () => _http.getJson(query.path, query: _mediaParams(query, limit: size, offset: offset)),
       parse: (json) {
         final doc = KitsuDocument.from(json is Map<String, dynamic> ? json : const {});
         final items = KitsuCatalog.parse(doc, isAnime: query.isAnime, titleLang: lang);
@@ -143,7 +142,7 @@ class KitsuSearchService {
           }),
           parse: (json) {
             final doc = KitsuDocument.from(json is Map<String, dynamic> ? json : const {});
-            final items = parseCharacters(doc);
+            final items = _parseCharacters(doc);
             return KitsuSearchPage(items, next: doc.hasNext && items.isNotEmpty ? '${offset + doc.data.length}' : null);
           },
         );
@@ -163,7 +162,7 @@ class KitsuSearchService {
             });
             return page.data;
           },
-          parse: (json) => KitsuSearchPage(parsePeople(json)),
+          parse: (json) => KitsuSearchPage(_parsePeople(json)),
         );
       case KitsuSearchKind.users:
         return kitsuCached(
@@ -219,7 +218,7 @@ class KitsuSearchService {
         final ids = [for (final r in KitsuDocument.from(json).data) '${r['id']}'];
         if (ids.isEmpty) return {'ids': <String>[], 'doc': const <String, dynamic>{}};
         final query = KitsuMediaQuery(isAnime: isAnime, filters: {'id': ids.join(',')});
-        final doc = await _http.getJson(query.path, query: mediaParams(query, limit: perPage, offset: 0));
+        final doc = await _http.getJson(query.path, query: _mediaParams(query, limit: perPage, offset: 0));
         return {'ids': ids, 'doc': doc};
       },
       parse: (json) {
@@ -256,8 +255,7 @@ query SearchUsers($username: String!, $first: Int!, $after: String) {
     return {direct, reversed}.toList();
   }
 
-  @visibleForTesting
-  static List<KitsuSearchHit> parseCharacters(KitsuDocument doc) {
+  static List<KitsuSearchHit> _parseCharacters(KitsuDocument doc) {
     final out = <KitsuSearchHit>[];
     for (final r in doc.data) {
       final a = kitsuAttrs(r);
@@ -278,8 +276,7 @@ query SearchUsers($username: String!, $first: Int!, $after: String) {
     return out;
   }
 
-  @visibleForTesting
-  static List<KitsuSearchHit> parsePeople(Object? json) {
+  static List<KitsuSearchHit> _parsePeople(Object? json) {
     if (json is! Map) return const [];
     final out = <KitsuSearchHit>[];
     final seen = <String>{};

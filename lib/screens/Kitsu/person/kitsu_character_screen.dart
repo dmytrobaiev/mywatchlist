@@ -12,7 +12,7 @@ import 'package:mywatchlist/widgets/Kitsu/people/kitsu_people_widgets.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
 
-/// A Kitsu character on MyAnimeList's character page: the round picture (tap to zoom), the
+/// A Kitsu character: the round picture (tap to zoom), the
 /// name, then About (the original, romanized and per-language names, the other names, Kitsu's
 /// description with its spoilers behind a tap) and Details (every voice actor with the
 /// language, Japanese first; the anime and manga appearances with the role and the user's list
@@ -131,10 +131,6 @@ class _KitsuCharacterScreenState extends State<KitsuCharacterScreen> {
           if (seen.add(v.id)) v,
     ]);
   }
-
-  // ---------------------------------------------------------------------------
-  // Build
-  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -305,7 +301,7 @@ class _KitsuCharacterScreenState extends State<KitsuCharacterScreen> {
     ];
   }
 
-  /// Under a title of the list: its Japanese voices, like MyAnimeList's row (every language is
+  /// Under a title of the list: its Japanese voices (every language is
   /// in the Voice actors section); a title without one shows the others with their language.
   static List<KitsuPeopleRef> _rowActors(List<KitsuPeopleRef> voices) {
     final japanese = [for (final p in voices) if (p.isJapanese) p];

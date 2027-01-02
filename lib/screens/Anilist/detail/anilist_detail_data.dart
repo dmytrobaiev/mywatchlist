@@ -191,9 +191,6 @@ class AnilistDetailData {
   /// AniList's large cover, else the tapped tile's.
   String? get coverUrl => detail?.coverLargeUrl ?? detail?.coverUrl ?? fallbackCover;
 
-  /// The cover at the size of a card.
-  String? get coverCardUrl => detail?.coverUrl ?? detail?.coverLargeUrl ?? fallbackCover;
-
   /// AniList's banner (`bannerImage`); the header falls back to the cover.
   String? get bannerUrl => detail?.bannerUrl;
 

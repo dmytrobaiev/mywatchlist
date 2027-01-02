@@ -247,7 +247,7 @@ void main() {
   });
 
   group('app', () {
-    test('an unchanged snapshot is not written nor redrawn again (#527)', () async {
+    test('an unchanged snapshot is not written nor redrawn again', () async {
       final platform = FakePlatform()..widgets = 1;
       final widgets = service(platform);
       await widgets.refresh();
@@ -354,7 +354,7 @@ void main() {
       // The setup page: day by day, Watching only, then add.
       await tester.tap(find.text(S.current.Hsw_View_Day));
       await tester.pump();
-      await tester.tap(find.text(S.current.Kit_Status_Plan_To_Watch));
+      await tester.tap(find.text(S.current.Plan_To_Watch));
       await tester.pump();
       expect(HomeWidgets.instance.settings.value.view, CalendarWidgetView.day);
       expect(HomeWidgets.instance.settings.value.filter, CalendarFilter.watching,

@@ -35,7 +35,6 @@ class _MalUserPageState extends State<MalUserPage> {
   ]) =>
       AppBarHome(
         titleWidget: categorySwitch,
-        showAvatar: false,
         showSearch: false,
         showBookmarks: false,
         showCalendar: false,

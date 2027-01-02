@@ -11,8 +11,7 @@ import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart'
     show AnilistScorePill, formatAnilistTime;
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
-/// Opens an AniList title of a home or Explore row: always AniList's own page (owner rule,
-/// never the MyAnimeList one, mapped or not).
+/// Opens an AniList title of a home or Explore row ([openAnilistTitle]).
 void openAnilistHomeMedia(BuildContext context, AnilistMedia media) =>
     openAnilistTitle(context, category: media.category, id: media.id);
 

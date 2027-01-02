@@ -6,7 +6,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_feed_list.dart';
 
-/// The posts about one Kitsu title, in MyAnimeList's forum look; signed in, a button posts about
+/// The posts about one Kitsu title; signed in, a button posts about
 /// the title. The Kitsu title page opens it from its "posts" link:
 /// `gotoPage(context: context, newPage: KitsuMediaDiscussionPage(kind: kind, mediaId: id, title: t))`.
 class KitsuMediaDiscussionPage extends StatefulWidget {

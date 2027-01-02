@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/calendar/calendar_logic.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_tiles.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -91,17 +90,6 @@ void main() {
     clock.dispose();
   });
 
-  testWidgets('day strip selects a day on tap and labels today', (tester) async {
-    final days = [
-      for (var i = 0; i < 7; i++) CalendarDay(DateTime.utc(2026, 10, 27 + i), const []),
-    ];
-    int? picked;
-    await _pump(tester, const Locale('en'), DayStrip(days: days, selected: 0, onSelected: (i) => picked = i));
-    expect(find.text('Today'), findsOneWidget);
-    await tester.tap(find.text('30'));
-    expect(picked, 3);
-  });
-
   testWidgets('adult calendar poster renders unobstructed without 18+ spoiler even when nsfw setting is off',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -134,33 +122,5 @@ void main() {
     await tester.tap(find.text('Frieren'));
     await tester.pump();
     expect(opened, 1);
-  });
-
-  testWidgets('MatureCoverSpoiler renders child unobstructed and passes taps through',
-      (tester) async {
-    var tapped = 0;
-    await _pump(
-      tester,
-      const Locale('en'),
-      GestureDetector(
-        onTap: () => tapped++,
-        child: SizedBox(
-          width: 48,
-          height: 72,
-          child: MatureCoverSpoiler(
-            isNsfw: true,
-            borderRadius: BorderRadius.circular(10),
-            interactive: false,
-            compact: true,
-            child: const ColoredBox(color: Colors.blue),
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text(S.current.Dsb_Adult), findsNothing);
-    await tester.tap(find.byType(MatureCoverSpoiler));
-    await tester.pump();
-    expect(tapped, 1);
   });
 }

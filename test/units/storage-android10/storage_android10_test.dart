@@ -14,7 +14,7 @@ import 'package:mywatchlist/services/list_export/mal_xml_import.dart';
 import 'package:mywatchlist/services/notifications/notification_backend.dart';
 import 'package:mywatchlist/services/notifications/notification_service.dart';
 import 'package:mywatchlist/utils/app_restart.dart';
-import 'package:mywatchlist/utils/file_service.dart';
+import 'package:mywatchlist/utils/file_storage.dart';
 import 'package:mywatchlist/utils/gallery_saver.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_export.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_models.dart';

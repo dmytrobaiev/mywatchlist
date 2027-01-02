@@ -8,13 +8,14 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/Kitsu/relations/kitsu_relation_graph_screen.dart';
 import 'package:mywatchlist/screens/Kitsu/relations/kitsu_relations_routes.dart';
 import 'package:mywatchlist/screens/Kitsu/relations/kitsu_watch_order_screen.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart' show KitsuMyEntry;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_relations_service.dart';
 import 'package:mywatchlist/user/Kitsu/kitsu_list_statuses.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_entry_sheet.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart' show KitsuMyEntry;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -90,6 +91,9 @@ void main() {
     expect(cache.entryOf(3, category: 'anime', tracker: AccountType.kitsu)?.status, 'plan_to_watch');
     await links.statuses(graph);
     expect(asked, hasLength(1), reason: 'titles asked once per session');
+    SessionScopedCaches.clearFor(AccountType.kitsu, keepDisk: true);
+    await links.statuses(graph);
+    expect(asked, hasLength(2), reason: 'another account asks its own entries');
     expect(await KitsuRelationsLinks(signedIn: () => false).statuses(graph), same(KitsuRelationStatuses.empty));
   });
 

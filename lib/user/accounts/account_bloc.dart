@@ -188,7 +188,7 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
   ListStatusCache get _cache => _listCache ?? ListStatusCache.instance;
 
   /// A signed-out tracker: its list status cache goes too, so no card keeps the
-  /// previous account's badges (#97).
+  /// previous account's badges.
   Future<void> _onRemoveAccount(
       RemoveAccountEvent event, Emitter<AccountState> emit) async {
     SessionScopedCaches.clearFor(event.accountTypeToRemove);

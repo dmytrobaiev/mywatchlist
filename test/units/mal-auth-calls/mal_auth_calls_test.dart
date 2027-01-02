@@ -109,7 +109,7 @@ void main() {
           200);
     }));
 
-    await MalApi().updateMyAnimeListStatus(animeId: 1, score: 8);
+    await MalApi().saveAnimeListStatus(animeId: 1, score: 8);
     expect(sentMethod, 'PATCH');
     expect(sentAuth, 'Bearer NEW');
     expect(sentBody, contains('score=8'));
@@ -149,7 +149,7 @@ void main() {
     }));
 
     await expectLater(
-        MalUser.getAllUserList('@me', 'anime'), throwsA(isA<MalSessionExpired>()));
+        MalUser.getMyContentListResult(), throwsA(isA<MalSessionExpired>()));
     expect(user.needsReLogin, isTrue);
     expect(user.authResponse, isNull);
   });
@@ -158,6 +158,6 @@ void main() {
       () async {
     AccountManagerSingleton().updateAccountType(AccountType.none);
     useClient(MockClient((req) async => fail('no request expected')));
-    await expectLater(MalApi().deleteAnimeFromList(1), throwsA(isA<String>()));
+    await expectLater(MalApi().deleteAnimeFromList(1), throwsA(isA<MalAccountRequired>()));
   });
 }

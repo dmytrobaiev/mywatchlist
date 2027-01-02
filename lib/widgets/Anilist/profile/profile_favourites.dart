@@ -34,7 +34,7 @@ void openAnilistFavourite(BuildContext context, AnilistFavouriteKind kind, Anili
   }
 }
 
-/// Favourites tab, MAL's: one horizontal shelf per kind (anime, manga, characters, staff,
+/// Favourites tab: one horizontal shelf per kind (anime, manga, characters, staff,
 /// studios) with the first twelve the profile read, and "View all" for the whole list (and,
 /// on the own profile, to reorder it).
 class AnilistFavouritesSection extends StatefulWidget {
@@ -118,7 +118,7 @@ class _AnilistFavouritesSectionState extends State<AnilistFavouritesSection>
   }
 }
 
-/// One kind of favourites: its title and a row of covers (MAL's shelf); studios, which have
+/// One kind of favourites: its title and a row of covers; studios, which have
 /// no picture, are chips.
 class _Shelf extends StatelessWidget {
   final String title;

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 
-/// The tabs of an AniList profile, MAL's where AniList has the same thing: the lists (first on
-/// another user's profile, as on MAL), Stats, Social (MAL's Friends), About, Favourites and
+/// The tabs of an AniList profile: the lists (first on another user's profile), Stats,
+/// Social, About, Favourites and
 /// History (the activity feed and its heatmap).
 enum AnilistProfileTab { lists, stats, social, about, favourites, history }
 
@@ -18,7 +18,7 @@ List<AnilistProfileTab> anilistProfileTabsFor({required bool isSelf}) => isSelf
       ]
     : AnilistProfileTab.values;
 
-/// Label and icon of a tab (MAL's icons where MAL has the tab).
+/// Label and icon of a tab.
 (String, IconData) anilistProfileTabLook(AnilistProfileTab tab, S s) => switch (tab) {
       AnilistProfileTab.lists => (s.Alpp_Lists, Icons.view_list_rounded),
       AnilistProfileTab.stats => (s.Prof_Tab_Stats, Icons.stacked_bar_chart_rounded),
@@ -28,7 +28,7 @@ List<AnilistProfileTab> anilistProfileTabsFor({required bool isSelf}) => isSelf
       AnilistProfileTab.history => (s.Prof_Tab_History, Icons.history_rounded),
     };
 
-/// MAL's profile tab strip: one icon per tab, the selected one widened into a tonal pill with
+/// The profile tab strip: one icon per tab, the selected one widened into a tonal pill with
 /// its label. Driven by [TabController.animation], so a swipe widens and narrows the pills and
 /// scrolls the strip frame by frame.
 class AnilistProfileTabStrip extends StatefulWidget implements PreferredSizeWidget {

@@ -3,9 +3,9 @@ import 'package:mywatchlist/screens/Kitsu/detail/kitsu_detail_data.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart' show KitsuLibrary;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media_detail.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
 import 'package:mywatchlist/user/Kitsu/kitsu_list_statuses.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 
 /// [e] as Kitsu's `myLibraryEntry` object (the fields of [KitsuGraphql.myEntryFields]), to keep

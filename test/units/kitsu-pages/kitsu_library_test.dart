@@ -2,17 +2,17 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/date_symbol_data_local.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
-import 'package:mywatchlist/widgets/common/list_sort_filter.dart' show SortDirection;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_user_list_adapter.dart';
+import 'package:mywatchlist/widgets/Kitsu/media/kitsu_entry_sheet.dart';
+import 'package:mywatchlist/widgets/common/list_sort_filter.dart' show SortDirection;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_entry_sheet.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../kitsu-rework-foundation/fakes.dart';

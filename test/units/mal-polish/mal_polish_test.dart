@@ -114,7 +114,7 @@ void main() {
     test('read from the profile status list only', () {
       final other = parseMalProfilePage(_fixture('profile_xinil_2026-10.html'))!;
       expect(other['is_supporter'], isTrue);
-      final owner = parseMalProfilePage(_fixture('profile_goddivor_2026-10.html'))!;
+      final owner = parseMalProfilePage(_fixture('profile_sample_2026-10.html'))!;
       expect(owner['is_supporter'], isFalse);
     });
   });

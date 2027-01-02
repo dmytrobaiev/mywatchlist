@@ -2,14 +2,13 @@
 ///
 /// One [DetailSectionBuilder] per [TabType]; each lives in its own file under
 /// `sections/`. [DetailSections.build] walks the user's order (the
-/// `ContentPreferences.animeTabs` / `mangaTabs` contract, hidden tabs dropped)
+/// `ContentPreferences.animeTabs` / `mangaTabs`, hidden tabs dropped)
 /// and keeps the sections that have data.
 ///
-/// Extension points:
-/// - a new section = a new `TabType` (contract unit) + a builder file in
-///   `sections/` + one line in [DetailSections.registry];
-/// - reordering / hiding = writing the contract pref (`ContentPreferencesChanged`);
-///   the open screen listens to the bloc and rebuilds its sections.
+/// A new section is a new `TabType`, a builder file in `sections/` and one
+/// line in [DetailSections.registry]. Reordering or hiding sections writes
+/// the content preferences (`ContentPreferencesChanged`); the open screen
+/// listens to the bloc and rebuilds its sections.
 library;
 
 import 'package:flutter/widgets.dart';
@@ -27,7 +26,6 @@ import 'package:mywatchlist/screens/MAL/detail/sections/more_info_section.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/news_section.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/pictures_section.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/recommendations_section.dart';
-import 'package:mywatchlist/screens/MAL/detail/sections/related_anime_section.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/related_section.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/reviews_section.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/score_stats_section.dart';
@@ -92,7 +90,6 @@ String detailTabLabel(TabType type) {
     TabType.Forums => s.Forums,
     TabType.Clubs => s.Clubs,
     TabType.Pictures => s.Dh_Tab_Pictures,
-    TabType.Related_Anime => s.Dh_Tab_Related_Anime,
     TabType.News => s.Dh_Tab_News,
     TabType.Featured_Articles => s.Dh_Tab_Featured_Articles,
     TabType.User_Updates => s.Dh_Tab_User_Updates,
@@ -118,7 +115,6 @@ abstract final class DetailSections {
     TabType.Forums: forumsSection,
     TabType.Clubs: clubsSection,
     TabType.Pictures: picturesSection,
-    TabType.Related_Anime: relatedAnimeSection,
     TabType.News: newsSection,
     TabType.Featured_Articles: featuredSection,
     TabType.User_Updates: userUpdatesSection,
@@ -128,7 +124,7 @@ abstract final class DetailSections {
     TabType.Episodes: episodesSection,
   };
 
-  /// The user's visible section order for this category (contract pref).
+  /// The user's visible section order for this category.
   static List<TabType> order(DetailData data, [ContentPreferences? prefs]) {
     final effective = prefs ?? Preferences.content;
     return [

@@ -1,4 +1,7 @@
+import 'package:mywatchlist/services/api/Jikan/jikan_common.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
+
+export 'package:mywatchlist/services/api/Jikan/jikan_common.dart' show Pagination;
 
 class Producer {
   final int? malId;
@@ -87,24 +90,6 @@ class ImageFormat {
   factory ImageFormat.fromJson(Map<String, dynamic> json) {
     return ImageFormat(
       imageUrl: jikanStr(json['image_url'] ?? json['imageUrl'] ?? json['medium']),
-    );
-  }
-}
-
-class Pagination {
-  final int? lastVisiblePage;
-  final bool? hasNextPage;
-
-  Pagination({
-    this.lastVisiblePage,
-    this.hasNextPage,
-  });
-
-  factory Pagination.fromJson(Map<String, dynamic>? json) {
-    if (json == null) return Pagination(hasNextPage: false);
-    return Pagination(
-      lastVisiblePage: jikanLastVisiblePage(json),
-      hasNextPage: jikanHasNextPage(json),
     );
   }
 }

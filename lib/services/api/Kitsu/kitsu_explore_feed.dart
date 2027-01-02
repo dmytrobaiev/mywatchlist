@@ -148,12 +148,11 @@ class KitsuExploreFeed {
         }
         return page.data;
       },
-      parse: parseStrips,
+      parse: _parseStrips,
     );
   }
 
-  @visibleForTesting
-  static KitsuExploreStrips parseStrips(Object? json) {
+  static KitsuExploreStrips _parseStrips(Object? json) {
     final data = json is Map ? json : const {};
     final reactions = <KitsuReaction>[];
     final nodes = (data['reactions'] is Map ? (data['reactions'] as Map)['nodes'] : null);

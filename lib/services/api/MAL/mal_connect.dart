@@ -9,12 +9,16 @@ import 'package:mwl_api/handlers/handler_core.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
 
-/// Network utility class for MAL API calls.
-/// Provides retry logic, connectivity checks, and maintenance detection.
-/// Supports in-process backend calls for local server URLs.
+/// Network helpers of the MAL calls: GET with retries, authenticated
+/// requests and a connectivity check. Local backend URLs are answered
+/// in-process.
 class MalConnect {
   static const int _maxAttempts = 8;
   static const Duration _retryTimeout = Duration(seconds: 10);
+
+  /// No new attempt starts after this: a network that times out instead of
+  /// refusing fails in about half a minute, not after eight timeouts.
+  static const Duration _retryDeadline = Duration(seconds: 25);
 
   static HandlerCore? _handlerCore;
   static final http.Client _sharedClient = http.Client();
@@ -52,7 +56,7 @@ class MalConnect {
 
   /// Perform an HTTP GET with automatic retry on transient failures.
   /// Retries up to [_maxAttempts] times on SocketException, TimeoutException,
-  /// or http.ClientException.
+  /// or http.ClientException, and starts no attempt after [_retryDeadline].
   /// For local backend URLs, routes requests in-process via HandlerCore once
   /// (avoiding nested retries since the backend retries upstream calls itself)
   /// and propagates the real HTTP status code.
@@ -75,6 +79,7 @@ class MalConnect {
     }
 
     Object? lastError;
+    final elapsed = Stopwatch()..start();
 
     for (int attempt = 1; attempt <= _maxAttempts; attempt++) {
       try {
@@ -98,51 +103,13 @@ class MalConnect {
           debugPrint('MalConnect: retry $attempt/$_maxAttempts (ClientException)');
         }
       }
-      // Brief delay before next attempt
       if (attempt < _maxAttempts) {
         await Future<void>.delayed(_delayFor(attempt));
+        if (elapsed.elapsed >= _retryDeadline) break;
       }
     }
 
     throw lastError ?? Exception('Failed after $_maxAttempts attempts');
-  }
-
-  /// Perform an HTTP PUT with automatic retry on transient failures.
-  static Future<http.Response> retryPut(
-    String url,
-    Map<String, String> headers, {
-    Object? body,
-  }) async {
-    Object? lastError;
-
-    for (int attempt = 1; attempt <= _maxAttempts; attempt++) {
-      try {
-        final response = await _client
-            .put(Uri.parse(url), headers: headers, body: body)
-            .timeout(_retryTimeout);
-        return response;
-      } on SocketException catch (e) {
-        lastError = e;
-        if (kDebugMode) {
-          debugPrint('MalConnect: PUT retry $attempt/$_maxAttempts (SocketException)');
-        }
-      } on TimeoutException catch (e) {
-        lastError = e;
-        if (kDebugMode) {
-          debugPrint('MalConnect: PUT retry $attempt/$_maxAttempts (Timeout)');
-        }
-      } on http.ClientException catch (e) {
-        lastError = e;
-        if (kDebugMode) {
-          debugPrint('MalConnect: PUT retry $attempt/$_maxAttempts (ClientException)');
-        }
-      }
-      if (attempt < _maxAttempts) {
-        await Future<void>.delayed(_delayFor(attempt));
-      }
-    }
-
-    throw lastError ?? Exception('PUT failed after $_maxAttempts attempts');
   }
 
   // ---------------------------------------------------------------------
@@ -162,19 +129,6 @@ class MalConnect {
       _authSend(user, (client, token) => client.get(
             Uri.parse(url),
             headers: {...?headers, 'Authorization': 'Bearer $token'},
-          ));
-
-  /// Authenticated PUT (form encoded or raw [body], as given).
-  static Future<http.Response> authPut(
-    String url, {
-    Map<String, String>? headers,
-    Object? body,
-    BaseUser? user,
-  }) =>
-      _authSend(user, (client, token) => client.put(
-            Uri.parse(url),
-            headers: {...?headers, 'Authorization': 'Bearer $token'},
-            body: body,
           ));
 
   /// Authenticated PATCH (form encoded or raw [body], as given).
@@ -219,34 +173,6 @@ class MalConnect {
       return false;
     }
   }
-
-  /// Check if the device can actually reach the internet.
-  /// Performs a lightweight HEAD request to MAL's CDN.
-  static Future<bool> hasInternetAccess() async {
-    if (!await hasConnection()) return false;
-    try {
-      final response = await http
-          .head(Uri.parse('https://myanimelist.net'))
-          .timeout(const Duration(seconds: 5));
-      return response.statusCode < 500;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  /// Check if MAL API is under maintenance.
-  /// Returns true if the API returns 503 or is unreachable.
-  static Future<bool> isUnderMaintenance() async {
-    if (!await hasConnection()) return false;
-    try {
-      final response = await http
-          .get(Uri.parse('https://api.myanimelist.net/v2/anime/1?fields=id'))
-          .timeout(const Duration(seconds: 5));
-      return response.statusCode == 503;
-    } catch (e) {
-      return false;
-    }
-  }
 }
 
 /// The MAL account has no valid credentials and must sign in again.
@@ -255,4 +181,13 @@ class MalSessionExpired implements Exception {
 
   @override
   String toString() => 'MalSessionExpired: sign in again';
+}
+
+/// A list write was attempted while the selected account is not a
+/// MyAnimeList account.
+class MalAccountRequired implements Exception {
+  const MalAccountRequired();
+
+  @override
+  String toString() => 'MalAccountRequired: sign in with MyAnimeList';
 }

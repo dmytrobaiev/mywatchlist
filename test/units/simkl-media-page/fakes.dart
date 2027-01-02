@@ -6,21 +6,15 @@ import 'package:mywatchlist/services/api/SimKl/scrapper/simkl_web_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
 
+import '../../helpers/without_keys.dart';
+
 String fixture(String name) => File('test/units/simkl-media-page/fixtures/$name').readAsStringSync();
 
 /// Drops every picture so a widget test never asks the network for one.
 String withoutImages(String html) => html.replaceAll(RegExp(r'<img\b[^>]*>', caseSensitive: false), '');
 
-Object? withoutPictures(Object? json) {
-  if (json is Map) {
-    return {
-      for (final e in json.entries)
-        if (!const {'poster', 'fanart', 'img', 'trailers'}.contains(e.key)) e.key: withoutPictures(e.value),
-    };
-  }
-  if (json is List) return [for (final e in json) withoutPictures(e)];
-  return json;
-}
+/// Drops every picture so a widget test never asks the network for one.
+Object? withoutPictures(Object? json) => withoutKeys(json, const {'poster', 'fanart', 'img', 'trailers'});
 
 Future<R> inlineRunner<Q, R>(R Function(Q input) parse, Q input) async => parse(input);
 

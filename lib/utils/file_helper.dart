@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -162,24 +161,6 @@ class FileHelper {
     } catch (e) {
       debugPrint('Error checking if file exists: $e');
       return false;
-    }
-  }
-  
-  /// Get file size in readable format
-  Future<String> getFileSize(String filePath, {int decimals = 1}) async {
-    try {
-      final file = File(filePath);
-      final bytes = await file.length();
-      
-      if (bytes <= 0) return "0 B";
-      
-      const suffixes = ["B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"];
-      var i = (math.log(bytes) / math.log(1024)).floor();
-      
-      return '${(bytes / math.pow(1024, i)).toStringAsFixed(decimals)} ${suffixes[i]}';
-    } catch (e) {
-      debugPrint('Error getting file size: $e');
-      return "Unknown";
     }
   }
 }

@@ -15,11 +15,8 @@ import 'package:mywatchlist/services/api/Jikan/jikan_anime_videos.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_animeuserupdate.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_characterfull.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_genre.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_personfull.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_producer.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_producerfull.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/models/paging.dart';
 import 'package:mywatchlist/services/api/MAL/models/search_result.dart';
@@ -484,7 +481,7 @@ class JikanApi {
       final jsonData = jsonDecode(response.body);
       return AnimeVideos.fromJson(jsonData['data']);
     } else {
-      debugPrint('Jikan API error: ${response.statusCode} for $url');
+      if (kDebugMode) debugPrint('Jikan API error: ${response.statusCode} for $url');
       throw Exception('Failed to load anime videos (${response.statusCode})');
     }
   }
@@ -529,17 +526,6 @@ class JikanApi {
       out.add((id: malId, title: title, imageUrl: img, votes: votes));
     }
     return out;
-  }
-
-  /// Episode synopsis from Jikan / Tenrai (`/anime/{id}/episodes/{number}`).
-  /// Returns null when the source does not expose a synopsis or fails.
-  Future<String?> getAnimeEpisodeSynopsis(int animeId, int number) async {
-    final url = Uri.parse('$_baseUrl/$animeId/episodes/$number');
-    final response = await JikanClient.instance.get(url);
-    if (response.statusCode != 200) return null;
-    final decoded = jsonDecode(response.body);
-    final data = decoded is Map ? jikanMap(decoded['data']) : null;
-    return jikanStr(data?['synopsis']);
   }
 
   static Future<AnimeStatistics> getAnimeStatistics(int animeId,
@@ -648,131 +634,6 @@ class JikanApi {
     }
   }
 
-  Future<List<JikanAnime>> getAnimeSearch({
-    bool? unapproved,
-    int? page,
-    int? limit,
-    String? q,
-    AnimeSearchQueryType? type,
-    double? score,
-    double? minScore,
-    double? maxScore,
-    AnimeSearchQueryStatus? status,
-    AnimeSearchQueryRating? rating,
-    bool? sfw,
-    String? genres,
-    String? genresExclude,
-    AnimeSearchQueryOrderBy? orderBy,
-    SearchQuerySort? sort,
-    String? letter,
-    String? producers,
-    String? startDate,
-    String? endDate,
-  }) async {
-    final result = await getAnimeSearchPaged(
-      page: page,
-      q: q,
-      type: type,
-      score: score,
-      minScore: minScore,
-      status: status,
-      rating: rating,
-      genres: genres,
-      genresExclude: genresExclude,
-      producers: producers,
-      orderBy: orderBy,
-      sort: sort,
-      letter: letter,
-      startDate: startDate,
-      endDate: endDate,
-    );
-    return result.data;
-  }
-
-  Future<GenreResponse> getGenre(GenreCategory category,
-      {GenreQueryFilter? filter}) async {
-    final queryParameters = {
-      if (filter != null) 'filter': filter.value,
-    };
-
-    final url = Uri.parse('$_jikanv4/genres/${category.value}')
-        .replace(queryParameters: queryParameters);
-    final response = await JikanClient.instance.get(url);
-
-    if (response.statusCode == 200) {
-      final jsonData = jsonDecode(response.body);
-      return GenreResponse.fromJson(jsonData);
-    } else {
-      throw Exception('Failed to load genres');
-    }
-  }
-
-  Future<CharacterFull> getCharacterFullById(int id) async {
-    final url = Uri.parse('$_jikanv4/characters/$id/full');
-    final response = await JikanClient.instance.get(url);
-
-    if (response.statusCode == 200) {
-      final jsonData = jsonDecode(response.body);
-      return CharacterFull.fromJson(jsonData['data']);
-    } else {
-      throw Exception('Failed to load character details');
-    }
-  }
-
-  Future<PersonFull> getPersonFullById(int id) async {
-    final url = Uri.parse('$_jikanv4/people/$id/full');
-    final response = await JikanClient.instance.get(url);
-
-    if (response.statusCode == 200) {
-      final jsonData = jsonDecode(response.body);
-      return PersonFull.fromJson(jsonData['data']);
-    } else {
-      throw Exception('Failed to load person details');
-    }
-  }
-
-  Future<ProducerFull> getProducerFullById(int id) async {
-    final url = Uri.parse('$_jikanv4/producers/$id/full');
-    final response = await JikanClient.instance.get(url);
-
-    if (response.statusCode == 200) {
-      final jsonData = jsonDecode(response.body);
-      return ProducerFull.fromJson(jsonData['data']);
-    } else {
-      throw Exception('Failed to load producer details');
-    }
-  }
-
-  Future<ProducersResponse> getProducers({
-    int? page,
-    int? limit,
-    String? q,
-    ProducersQueryOrderBy? orderBy,
-    SearchQuerySort? sort,
-    String? letter,
-  }) async {
-    final queryParameters = <String, String>{
-      if (q != null) 'q': q,
-      if (page != null) 'page': page.toString(),
-      if (limit != null) 'limit': limit.toString(),
-      if (orderBy != null) 'order_by': orderBy.value,
-      if (sort != null) 'sort': sort.value,
-      if (letter != null) 'letter': letter,
-    };
-
-    final url = Uri.parse('$_jikanv4/producers').replace(
-      queryParameters: queryParameters.isEmpty ? null : queryParameters,
-    );
-    final response = await JikanClient.instance.get(url);
-
-    if (response.statusCode == 200) {
-      final jsonData = jsonDecode(response.body);
-      return ProducersResponse.fromJson(jsonData);
-    } else {
-      throw Exception('Failed to load producers');
-    }
-  }
-
   // ---- Manga endpoints ----
 
   Future<({List<JikanAnime> data, bool hasNextPage})> getMangaSearchPaged({
@@ -826,57 +687,6 @@ class JikanApi {
     }
   }
 
-  Future<List<JikanAnime>> getMangaSearch({
-    bool? unapproved,
-    int? page,
-    int? limit,
-    String? q,
-    String? type,
-    double? score,
-    double? minScore,
-    double? maxScore,
-    String? status,
-    bool? sfw,
-    String? genres,
-    String? genresExclude,
-    String? orderBy,
-    String? sort,
-    String? letter,
-    String? magazines,
-    String? startDate,
-    String? endDate,
-  }) async {
-    final result = await getMangaSearchPaged(
-      page: page,
-      q: q,
-      type: type,
-      score: score,
-      minScore: minScore,
-      status: status,
-      genres: genres,
-      genresExclude: genresExclude,
-      orderBy: orderBy,
-      sort: sort,
-      letter: letter,
-      magazines: magazines,
-      startDate: startDate,
-      endDate: endDate,
-    );
-    return result.data;
-  }
-
-  Future<JikanAnime> getMangaFullById(int id) async {
-    final url = Uri.parse('$_jikanv4/manga/$id/full');
-    final response = await JikanClient.instance.get(url);
-
-    if (response.statusCode == 200) {
-      final jsonData = jsonDecode(response.body);
-      return JikanAnime.fromJson(jsonData['data']);
-    } else {
-      throw Exception('Failed to load manga data');
-    }
-  }
-
   Future<List<Map<String, dynamic>>> getMangaCharacters(int id) async {
     final url = Uri.parse('$_jikanv4/manga/$id/characters');
     final response = await JikanClient.instance.get(url);
@@ -889,55 +699,7 @@ class JikanApi {
     }
   }
 
-  /// Use [getAnimePictures] with `category: "manga"` instead.
-  @Deprecated('Use getAnimePictures(id, category: "manga") instead')
-  Future<AnimePicturesResponse> getMangaPictures(int id) async {
-    return getAnimePictures(id, category: "manga");
-  }
-
-  /// Use [getAnimeStatistics] with `category: "manga"` instead.
-  @Deprecated('Use getAnimeStatistics(id, category: "manga") instead')
-  static Future<AnimeStatistics> getMangaStatistics(int id) async {
-    return getAnimeStatistics(id, category: "manga");
-  }
-
-  /// Use [getAnimeReviews] with `category: "manga"` instead.
-  @Deprecated('Use getAnimeReviews(id, category: "manga") instead')
-  Future<AnimeReviewsResponse> getMangaReviews(int id, {int page = 1}) async {
-    return getAnimeReviews(id, page: page, category: "manga");
-  }
-
   // ---- Seasons & Schedule endpoints ----
-
-  Future<List<Anime>> getSeasonByYearAndSeason(int year, String season,
-      {String? filter, int? limit, int? page, bool? continuing}) async {
-    final queryParameters = <String, String>{
-      if (page != null) 'page': page.toString(),
-      if (continuing != null) 'continuing': continuing.toString(),
-    };
-
-    final url = Uri.parse('$_jikanv4/seasons/$year/$season').replace(
-      queryParameters: queryParameters.isEmpty ? null : queryParameters,
-    );
-    final response = await JikanClient.instance.get(url);
-
-    if (response.statusCode == 200) {
-      final jsonData = jsonDecode(response.body);
-      var list = ((jsonData['data'] as List?) ?? const [])
-          .whereType<Map>()
-          .map((e) => Anime.fromJikanJson(Map<String, dynamic>.from(e)))
-          .toList();
-      if (filter != null && filter.isNotEmpty) {
-        final f = filter.toLowerCase();
-        final filtered = list.where((a) => (a.mediaType ?? '').toLowerCase() == f).toList();
-        if (filtered.isNotEmpty) list = filtered;
-      }
-      if (limit != null && limit > 0) list = list.take(limit).toList();
-      return list;
-    } else {
-      throw Exception('Failed to load season data for $season $year');
-    }
-  }
 
   Future<Map<String, dynamic>> getSeasonsList() async {
     final url = Uri.parse('$_jikanv4/seasons');

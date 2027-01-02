@@ -1,0 +1,10 @@
+{
+  "@@locale": "es_ES",
+  "Time_Years_Ago": "hace {count} años",
+  "Time_Months_Ago": "hace {count} meses",
+  "Time_Weeks_Ago": "hace {count} semanas",
+  "Time_Days_Ago": "hace {count} días",
+  "Time_Hours_Ago": "hace {count} horas",
+  "Time_Minutes_Ago": "hace {count} minutos",
+  "Time_Seconds_Ago": "hace {count} segundos"
+}

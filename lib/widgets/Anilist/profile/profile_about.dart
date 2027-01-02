@@ -6,7 +6,7 @@ import 'package:mywatchlist/widgets/Anilist/profile/profile_states.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_html.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_reviews_feed.dart' show openAnilistReviews;
 
-/// About tab (MAL's): the user's AniList bio (their markdown, as AniList renders it), their
+/// About tab: the user's AniList bio (their markdown, as AniList renders it), their
 /// roles and supporter badge, previous names, and a link to their reviews.
 class AnilistAboutSection extends StatelessWidget {
   final AnilistProfile profile;

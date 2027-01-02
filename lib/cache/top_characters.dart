@@ -55,7 +55,7 @@ class FileTopCharactersStore implements TopCharactersStore {
   }
 }
 
-/// The latest Top MAL characters (100 favorites or more), DailyAL `TopCharactersManager`.
+/// The latest Top MAL characters (100 favorites or more).
 ///
 /// Data source: https://github.com/Joelis57/TopMalCharacters (raw files in `/data`). The
 /// character screen reads [favoritesOf] for an instant favorites count and the Explore page can
@@ -97,11 +97,6 @@ class TopCharacters {
   List<int> get topIds => _sortedIds;
 
   int? favoritesOf(int id) => _byId[id]?.favorites;
-
-  TopChar? characterOf(int id) => _byId[id];
-
-  /// Favorites by character id.
-  Map<int, int> favoritesMap() => {for (final e in _byId.entries) e.key: e.value.favorites};
 
   /// Loads the list once (from disk when fresh, else downloaded); [force] downloads it again.
   /// Concurrent callers share one load. Never throws: offline leaves the list empty.

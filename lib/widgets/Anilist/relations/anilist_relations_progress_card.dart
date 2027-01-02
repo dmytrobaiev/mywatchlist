@@ -6,8 +6,8 @@ import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
-/// Franchise progress card at the top of the AniList watch order (MAL's `RelationsProgressCard`
-/// on the user's AniList list):
+/// Franchise progress card at the top of the AniList watch order, from the user's AniList
+/// list:
 /// - Main-story completion count and episode/chapter counter
 /// - Adaptive segmented progress bar (switches to a smooth stacked bar for 15+
 ///   entries)

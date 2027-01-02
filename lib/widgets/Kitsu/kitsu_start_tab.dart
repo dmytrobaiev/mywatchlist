@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The tabs of the Kitsu app's bottom bar, in bar order (the order of MyAnimeList's bar).
+/// The tabs of the Kitsu app's bottom bar, in bar order.
 enum KitsuTab { home, search, list, explore, profile }
 
 /// Translated name of a tab, as the start page setting shows it.

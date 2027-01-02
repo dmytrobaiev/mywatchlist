@@ -11,7 +11,7 @@ String fixture(String name) => File('test/units/simkl-media-page/fixtures/$name'
 
 void main() {
   group('API record', () {
-    test('B1: ratings, rank, drop rate, airs, trailers, recommendations, relations, studios', () {
+    test('ratings, rank, drop rate, airs, trailers, recommendations, relations, studios', () {
       final t = SimklTitle.fromJson(jsonDecode(fixture('simkl_anime_831411.json')))!;
       expect(t.simklId, 831411);
       expect(t.slug, 'kimetsu-no-yaiba');
@@ -54,7 +54,7 @@ void main() {
       expect(SimklTitle.fromJson(jsonDecode('[]')), isNull);
     });
 
-    test('B2: episodes and specials', () {
+    test('episodes and specials', () {
       final eps = SimklEpisode.listFrom(jsonDecode(fixture('simkl_episodes_aot.json')));
       expect(eps, hasLength(2));
       expect(eps[0].number, 1);
@@ -76,7 +76,7 @@ void main() {
       mashle = parseSimklTitlePage(fixture('simkl_title_mashle.html'));
     });
 
-    test('C1: watcher distribution by status', () {
+    test('watcher distribution by status', () {
       final w = frieren.watchers!;
       expect(w.total, 34432);
       expect(w.buckets.map((b) => b.status), SimklWatcherStatus.values);
@@ -87,7 +87,7 @@ void main() {
       expect(mashle.watchers!.total, 2414);
     });
 
-    test('C7: counters', () {
+    test('counters', () {
       final c = frieren.counters!;
       expect(c.reactions, 245);
       expect(c.reviews, 6);
@@ -97,7 +97,7 @@ void main() {
       expect(mashle.counters!.comments, 0);
     });
 
-    test('C3: review cards with sub-scores and the summary', () {
+    test('review cards with sub-scores and the summary', () {
       final r = frieren.reviews!;
       expect(r.summary!.positivePercent, 100);
       expect(r.summary!.positive, 6);
@@ -128,7 +128,7 @@ void main() {
       expect(mashle.reviews!.items, isEmpty);
     });
 
-    test('C9: tags, links, studios, producers, licensors', () {
+    test('tags, links, studios, producers, licensors', () {
       expect(frieren.tags, hasLength(76));
       expect(frieren.tags!.first, 'magic circles');
       expect(frieren.tags, contains('mono no aware'));
@@ -159,7 +159,7 @@ void main() {
     expect(r.items.every((e) => e.author.isNotEmpty && e.text.isNotEmpty), isTrue);
   });
 
-  test('C4: comments page', () {
+  test('comments page', () {
     final c = parseSimklComments(fixture('simkl_comments_frieren.html'))!;
     expect(c, hasLength(3));
     expect(c.first.id, '17264');
@@ -176,7 +176,7 @@ void main() {
     expect(parseSimklComments('<html></html>'), isEmpty);
   });
 
-  test('C5: memos page with their rating bucket', () {
+  test('memos page with their rating bucket', () {
     final m = parseSimklMemos(fixture('simkl_memos_frieren.html'))!;
     expect(m, hasLength(230)); // 235 cards, 5 without a name or a text
     expect(m.first.author, 'Rivka');

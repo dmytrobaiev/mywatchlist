@@ -14,7 +14,7 @@ Future<void> openKitsuGroup(BuildContext context, String id, String name, {Kitsu
       builder: (_) => KitsuGroupScreen(group: KitsuGroup(id: id, name: name), feed: feed),
     ));
 
-/// One Kitsu group, as a MyAnimeList forum board: its picture, members and tagline, then the
+/// One Kitsu group, as a board: its picture, members and tagline, then the
 /// feed of its posts; signed in, a button posts in it (Kitsu refuses it to non-members).
 class KitsuGroupScreen extends StatefulWidget {
   final KitsuGroup group;

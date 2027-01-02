@@ -1,0 +1,10 @@
+{
+  "@@locale": "tr_TR",
+  "Time_Years_Ago": "{count} yıl önce",
+  "Time_Months_Ago": "{count} ay önce",
+  "Time_Weeks_Ago": "{count} hafta önce",
+  "Time_Days_Ago": "{count} gün önce",
+  "Time_Hours_Ago": "{count} saat önce",
+  "Time_Minutes_Ago": "{count} dakika önce",
+  "Time_Seconds_Ago": "{count} saniye önce"
+}

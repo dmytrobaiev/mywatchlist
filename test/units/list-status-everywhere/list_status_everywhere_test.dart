@@ -3,11 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/search/search_tiles.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/list_cache/list_status_sync.dart';
-import 'package:mywatchlist/widgets/user/list/list_status_pill.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 String _page(List<(int, String, int)> rows, {String? next, bool manga = false}) => jsonEncode({
@@ -59,7 +56,7 @@ void main() {
 
     setUp(() {
       asked = [];
-      owner = 'goddivor';
+      owner = 'sample_user';
       now = DateTime(2026, 11, 20, 8);
     });
 
@@ -97,37 +94,6 @@ void main() {
         return null;
       }).syncIfDue();
       expect(asked, isEmpty);
-    });
-  });
-
-  group('pill', () {
-    Future<void> pump(WidgetTester tester, Widget child) => tester.pumpWidget(MaterialApp(
-          localizationsDelegates: const [S.delegate],
-          supportedLocales: S.delegate.supportedLocales,
-          home: Scaffold(body: child),
-        ));
-
-    testWidgets('not in the list: nothing; in it: the status and the score', (tester) async {
-      await pump(tester, const ListStatusPill(id: 21, category: 'anime'));
-      expect(find.byType(Container), findsNothing);
-      ListStatusCache.instance.put(21, const CachedListStatus(status: 'completed', score: 8));
-      await tester.pump();
-      expect(find.text('CMP'), findsOneWidget);
-      expect(find.text('8'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 1)); // the cache's delayed save
-    });
-
-    testWidgets('list result rows omit the status badge pill', (tester) async {
-      ListStatusCache.instance.put(5114, const CachedListStatus(status: 'on_hold'));
-      await pump(
-        tester,
-        MediaTile(
-          item: Anime(id: 5114, title: 'FMA:B', imageUrl: '', score: 9.1, members: 3000000),
-          category: 'anime',
-        ),
-      );
-      expect(find.byType(ListStatusPill), findsNothing);
-      await tester.pump(const Duration(seconds: 1)); // the cache's delayed save
     });
   });
 }

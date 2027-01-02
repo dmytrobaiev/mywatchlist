@@ -1,4 +1,4 @@
-// ignore_for_file: deprecated_member_use, unnecessary_const, unnecessary_null_comparison, unnecessary_this, constant_identifier_names
+// ignore_for_file: constant_identifier_names
 
 export 'package:mwl_commons/src/constants/constant.dart' show ContentType;
 
@@ -36,8 +36,6 @@ enum DisplaySubType { compact, comfortable, cover_only_grid, spacious }
 enum TitleLang { en, ja, ro }
 
 class Constants {
-  static const String chars =
-      'AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz1234567890-._~';
 
   // MyAnimeList client id, secret and redirect URI
   static String get malclientId => dotenv.env['MAL_CLIENT_ID'] ?? '';
@@ -60,6 +58,10 @@ class Constants {
   // Backend config
   static String get appConfigUrl => dotenv.env['APP_CONFIG_URL'] ?? '';
   static String get buildVariant => dotenv.env['BUILD_VARIANT'] ?? 'github';
+
+  /// The F-Droid build: no self-updater, and the anonymous usage count starts off.
+  /// False when `assets/.env` is not loaded (tests).
+  static bool get isFdroidBuild => dotenv.isInitialized && buildVariant == 'fdroid';
   static String get apiUrl => dotenv.env['API_URL'] ?? '';
   static String get apiSecret => dotenv.env['API_SECRET'] ?? '';
 
@@ -69,8 +71,6 @@ class Constants {
       'https://myanimelist.net/v1/oauth2/authorize';
   static const String maltokenEndPoint =
       'https://myanimelist.net/v1/oauth2/token';
-  static const String maluserEndPoint =
-      'https://api.myanimelist.net/v2/users/@me';
   static const String maluserBaseEndPoint =
       'https://api.myanimelist.net/v2/users';
   static const String malanimeEndPoint = 'https://api.myanimelist.net/v2/anime';
@@ -96,15 +96,8 @@ class Constants {
       'https://anilist.co/api/v2/oauth/token';
 
   // Simkl API endpoints
-  static const String simklapiUrl = 'https://api.simkl.com/';
   static const String simklOAuthEndPoint = 'https://simkl.com/oauth/authorize';
   static const String simklTokenEndPoint = 'https://api.simkl.com/oauth/token';
-  static const String simkUserSettingEndPoint =
-      'https://api.simkl.com/users/settings';
-
-  // Standard token keys for all APIs
-  static const String refreshToken = 'refreshToken';
-  static const String expiresAt = 'expiresAt';
 
   // MyAnimeList scraping endpoints
   static const String malnewsUrl = 'https://myanimelist.net/news';
@@ -114,27 +107,20 @@ class Constants {
   static const String malnewsTagsUrl = 'https://myanimelist.net/news/tag';
   static const String malanimeUrl = 'https://myanimelist.net/anime';
   static const String malmangaUrl = 'https://myanimelist.net/manga';
-  static const String malanimeGenreUrl = 'https://myanimelist.net/anime/genre';
-  static const String malanimeGenrephp = 'https://myanimelist.net/manga/genre';
   static const String malproducerUrl = 'https://myanimelist.net/anime/producer';
   static const String malmagazineUrl = 'https://myanimelist.net/manga/magazine';
   static const String maluserHistoryUrl = 'https://myanimelist.net/history';
   static const String maluserProfileUrl = 'https://myanimelist.net/profile';
-  static const String malcharacterUrl = 'https://myanimelist.net/character.php';
   static const String malcdnEndPoint = "https://cdn.myanimelist.net/";
   static const String malUserImageEndPoint =
       "${malcdnEndPoint}images/userimages/";
 
-  static const String malclientHeader = 'X-MAL-CLIENT-ID';
-
   static const String jikanV4 = "https://jikan.lucashdo.com/v1";
-  static const String jikanV4anime = "https://jikan.lucashdo.com/v1/anime";
-  static const String jikanSeasonGetNow =
-      "https://jikan.lucashdo.com/v1/seasons/now";
-  static const String jikanSeasonUpcoming =
-      "https://jikan.lucashdo.com/v1/seasons/upcoming";
-  static const String jikanTopAnime = "https://jikan.lucashdo.com/v1/top/anime";
-  static const String jikanTopManga = "https://jikan.lucashdo.com/v1/top/manga";
+  static const String jikanV4anime = "$jikanV4/anime";
+  static const String jikanSeasonGetNow = "$jikanV4/seasons/now";
+  static const String jikanSeasonUpcoming = "$jikanV4/seasons/upcoming";
+  static const String jikanTopAnime = "$jikanV4/top/anime";
+  static const String jikanTopManga = "$jikanV4/top/manga";
 
   static const String malAnimeFields =
       'id,title,main_picture,alternative_titles,ending_themes,opening_themes,start_date,end_date,synopsis,mean,rank,popularity,num_list_users,num_scoring_users,nsfw,created_at,updated_at,media_type,status,genres,my_list_status{status,score,num_episodes_watched,is_rewatching,updated_at,priority,num_times_rewatched,rewatch_value,start_date,finish_date,tags,comments},num_episodes,start_season,broadcast,source,average_episode_duration,rating,pictures,background,related_anime{my_list_status,mean,num_list_users,media_type},related_manga{my_list_status,mean,num_list_users,media_type},recommendations{my_list_status,mean,num_list_users,media_type},studios,statistics';
@@ -148,9 +134,6 @@ class Constants {
   // Kitsu API
   static const String kitsuApiUrl = 'https://kitsu.app/api/edge';
 
-  // AniList API
-  static const String anilistApiUrl = 'https://graphql.anilist.co';
-
   // Simkl API
   static const String simklApiBaseUrl = 'https://api.simkl.com';
 }
@@ -161,35 +144,6 @@ Future<T?> gotoPage<T>(
     context,
     // No forced Directionality: pushed pages follow the app language (Arabic is RTL).
     MaterialPageRoute(builder: (context) => newPage),
-  );
-}
-
-Widget starField(
-  String score, {
-  double starHeight = 17.0,
-  TextStyle? textStyle,
-  bool useIcon = false,
-}) {
-  return Row(
-    children: [
-      if (useIcon)
-        Icon(
-          Icons.star,
-          size: starHeight,
-        )
-      else
-        SizedBox(
-          height: starHeight,
-          child: Image.asset("assets/images/star.png"),
-        ),
-      const SizedBox(
-        width: 5,
-      ),
-      Text(
-        score,
-        style: textStyle,
-      )
-    ],
   );
 }
 
@@ -224,7 +178,7 @@ Widget title(
       title,
       overflow: textOverflow,
       textAlign: align,
-      textScaleFactor: scaleFactor,
+      textScaler: scaleFactor == null ? null : TextScaler.linear(scaleFactor),
       style: TextStyle(
         fontSize: fontSize,
         fontWeight: fontWeight,
@@ -251,136 +205,21 @@ Widget heading(String text,
   );
 }
 
-Widget cardLoading({
-  double radius = 1.0,
-  BorderRadius? borderRadius,
-  double height = 150,
-  double width = 100,
-}) {
-  return ShimmerColor(SizedBox(
-    height: height,
-    width: width,
-    child: Material(
-      borderRadius: borderRadius ?? BorderRadius.circular(radius),
-    ),
-  ));
-}
-
-Widget iconAndText(
-  IconData iconData,
-  String? text, {
-  double width = 10.0,
-  double fontSize = 13,
-  int? colorVal,
-  int? iconColorVal,
-  double iconSize = 16,
-  bool reverse = false,
-  FontStyle? fontStyle = FontStyle.normal,
-  MainAxisAlignment mainAxisAlignment = MainAxisAlignment.start,
-  MainAxisSize mainAxisSize = MainAxisSize.max,
-  TextOverflow? overflow,
-}) {
-  final iconColor = iconColorVal ?? colorVal;
-  var content = [
-    Icon(
-      iconData,
-      size: iconSize,
-      color: iconColor == null ? null : Color(iconColor),
-    ),
-    SizedBox(
-      width: width,
-    ),
-    Text(
-      text ?? '',
-      style: TextStyle(
-        fontSize: fontSize,
-        color: colorVal == null ? null : Color(colorVal),
-        fontStyle: fontStyle,
-        overflow: overflow,
-      ),
-      textAlign: TextAlign.start,
-    )
-  ];
-  if (reverse) {
-    content = content.reversed.toList();
-  }
-  return Row(
-    mainAxisAlignment: mainAxisAlignment,
-    mainAxisSize: mainAxisSize,
-    children: content,
-  );
-}
-
-/// SizedBOX & Sliver SizedBox
+/// Shared spacing: `h*` and `w*` are SizedBoxes (height / width), `lh*` their sliver form.
 class SB {
-  /// const SizedBox(height: 5)
-  static const h5 = const SizedBox(height: 5);
-
-  /// const SizedBox(height: 10)
-  static const h10 = const SizedBox(height: 10);
-
-  /// const SizedBox(height: 15)
-  static var h15 = const SizedBox(height: 15);
-
-  /// const SizedBox(height: 20)
-  static const h20 = const SizedBox(height: 20);
-
-  /// const SizedBox(height: 30)
-  static const h30 = const SizedBox(height: 30);
-  static const h35 = const SizedBox(height: 35);
-
-  /// const SizedBox(height: 40)
-  static const h40 = const SizedBox(height: 40);
-
-  /// const SizedBox(height: 60)
-  static const h60 = const SizedBox(height: 60);
-
-  /// const SizedBox(height: 80)
-  static const h80 = const SizedBox(height: 80);
-
-  /// const SizedBox()
-  static const z = const SizedBox();
-
-  /// const SizedBox(height: 120)
-  static const h120 = const SizedBox(height: 120);
-
-  /// const SizedBox(height: 200)
-  static const h200 = const SizedBox(height: 200);
-
-  /// const SizedBox(width: 5)
-  static const w5 = const SizedBox(width: 5);
-
-  /// const SizedBox(width: 10)
-  static const w10 = const SizedBox(width: 10);
-
-  /// const SizedBox(width: 10)
-  static const w15 = const SizedBox(width: 15);
-
-  /// const SizedBox(width: 20)
-  static const w20 = const SizedBox(width: 20);
-
-  /// const SizedBox(width: 30)
-  static const w30 = const SizedBox(width: 30);
-
-  /// const SizedBox(width: 40)
-  static const w40 = const SizedBox(width: 40);
-
-  /// const SizedBox(width: 60)
-  static const w60 = const SizedBox(width: 60);
-
-  static const lz = const SliverWrapper(z);
-  static const lh10 = const SliverWrapper(h10);
-  static const lh20 = const SliverWrapper(h20);
-  static const lh30 = const SliverWrapper(h30);
-  static const lh35 = const SliverWrapper(h35);
-  static const lh40 = const SliverWrapper(h40);
-  static const lh60 = const SliverWrapper(h60);
-  static const lh80 = const SliverWrapper(h80);
-  static const lh120 = const SliverWrapper(h120);
-  static const lw10 = const SliverWrapper(w10);
-  static const lw20 = const SliverWrapper(w20);
-  static const lw40 = const SliverWrapper(w40);
-  static const lw60 = const SliverWrapper(w60);
+  static const h5 = SizedBox(height: 5);
+  static const h10 = SizedBox(height: 10);
+  static const h15 = SizedBox(height: 15);
+  static const h20 = SizedBox(height: 20);
+  static const h30 = SizedBox(height: 30);
+  static const h80 = SizedBox(height: 80);
+  static const z = SizedBox();
+  static const w5 = SizedBox(width: 5);
+  static const w10 = SizedBox(width: 10);
+  static const w15 = SizedBox(width: 15);
+  static const w20 = SizedBox(width: 20);
+  static const lh10 = SliverWrapper(h10);
+  static const lh30 = SliverWrapper(h30);
 }
 
 Widget showNoContent({
@@ -404,185 +243,19 @@ Widget showNoContent({
   );
 }
 
-Widget showNoContentSliver() {
-  return SliverList(
-    delegate: SliverChildListDelegate(
-      [
-        const SizedBox(height: 20),
-        Text(
-          S.current.No_Content,
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13),
-        ),
-      ],
-    ),
-  );
-}
-
-Widget showEmptySliverWidget() {
-  return SliverList(
-    delegate: SliverChildListDelegate([]),
-  );
-}
-
 extension StringExtension on String {
-  static final RegExp numberRegExp = RegExp(r'\d');
-  static final RegExp alphaDigitExp = RegExp(r'^[a-zA-Z\d]$');
-
-  String substringToN(int n) {
-    if (n >= this.length) {
-      return this; // Return the original string if n is greater than or equal to the string's length.
-    } else {
-      return this.substring(0, n);
-    }
-  }
-
+  /// First letter upper case, the rest lower case.
   String? capitalize() {
-    if (this == null) return null;
     if (isEmpty) return this;
     return "${this[0].toUpperCase()}${substring(1).toLowerCase()}";
   }
 
-  String? capitalise() {
-    if (isEmpty) return this;
-    return "${this[0].toUpperCase()}${substring(1)}";
-  }
+  /// `"on_hold"` → `"On hold"`.
+  String? standardize() => replaceAll("_", " ").capitalize();
 
-  String? capitalizeAll() {
-    if (this == null) return null;
-    var split = this.split(" ");
-    var result = "";
-    for (var str in split) {
-      result += '${StringExtension(str).capitalize()} ';
-    }
-    return result.substring(0, result.length - 1);
-  }
+  bool get isBlank => trim().isEmpty;
 
-  String titleCase() {
-    if (isEmpty) return this;
-    return "${this[0].toUpperCase()}${substring(1).toLowerCase()}";
-  }
-
-  bool equals(String? other) {
-    if (other == null) return false;
-    return compareTo(other) == 0;
-  }
-
-  bool notEquals(String? other) {
-    return !equals(other);
-  }
-
-  bool equalsIgnoreCase(String? other) {
-    if (other == null) return false;
-    return toLowerCase().compareTo(other.toLowerCase()) == 0;
-  }
-
-  String? standardize() {
-    return StringExtension(replaceAll("_", " ")).capitalize();
-  }
-
-  String? standardizeLower() {
-    return replaceAll(" ", "_").toLowerCase();
-  }
-
-  String? toDate() {
-    if (this == null) return null;
-    return substring(0, indexOf(":") - 2);
-  }
-
-  bool isAlphaDigit() {
-    return (alphaDigitExp.hasMatch(this));
-  }
-
-  bool isDigit() {
-    return (numberRegExp.hasMatch(this));
-  }
-
-  String formattedTitleforSearch() {
-    String formattedTitle = "";
-    for (int i = 0; i < length; ++i) {
-      if (this[i] == ".") {
-        continue;
-      }
-      if (this[i] == " ") {
-        formattedTitle += "_";
-      } else {
-        formattedTitle += this[i];
-      }
-    }
-    return formattedTitle;
-  }
-
-  String? getFormattedTitleForHtml([bool includeDigits = false]) {
-    if (this == null) return null;
-    String formattedTitle = "";
-    for (int i = 0; i < length; ++i) {
-      if (includeDigits && codeUnitAt(i) ^ 0x30 <= 9) {
-        formattedTitle += this[i];
-      } else if (this[i].isAlphaDigit()) {
-        formattedTitle += this[i];
-      } else {
-        formattedTitle += "_";
-      }
-    }
-    return formattedTitle;
-  }
-
-  String? getOnlyDigits() {
-    if (this == null) return null;
-    String formattedTitle = "";
-    for (int i = 0; i < length; ++i) {
-      if (this[i].isDigit()) {
-        formattedTitle += this[i];
-      }
-    }
-    return formattedTitle;
-  }
-
-  String getAlphabets() {
-    String output = "";
-    for (int i = 0; i < length; ++i) {
-      if (this[i].isAlphaDigit()) {
-        output += this[i];
-      }
-    }
-    return output;
-  }
-
-  int countAll(String string) {
-    int count = 0;
-    String current = this;
-    while (current.contains(string)) {
-      current = current.replaceFirst(string, "");
-      count++;
-    }
-    return count;
-  }
-
-  bool get isBlank {
-    return trim().equals("");
-  }
-
-  bool get isNotBlank {
-    return !isBlank;
-  }
-}
-
-const strList = <String>[];
-
-bool shouldUpdateContent(
-    {@required dynamic result, double timeinHoursD = 0, int timeinHours = 0}) {
-  try {
-    var lastUpdated = result is String
-        ? DateTime.parse(result)
-        : result is Map
-            ? DateTime.parse(result['lastUpdated'])
-            : result?.lastUpdated;
-    return ((DateTime.now().difference(lastUpdated).inMinutes / 60.0) >=
-        (timeinHoursD + timeinHours));
-  } catch (e) {
-    return false;
-  }
+  bool get isNotBlank => !isBlank;
 }
 
 Widget loadingError() {
@@ -657,7 +330,7 @@ Widget genresWidget(List<Genre> genres, String category, BuildContext context,
   if (genres.isEmpty) return const SizedBox.shrink();
   final scheme = Theme.of(context).colorScheme;
   Widget genreTag(Genre e) => TextButton(
-        onPressed: () => onGenrePress(e, category, context),
+        onPressed: () => _onGenrePress(e, category, context),
         style: TextButton.styleFrom(
           minimumSize: Size.zero,
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -665,7 +338,7 @@ Widget genresWidget(List<Genre> genres, String category, BuildContext context,
           shape: const StadiumBorder(),
         ),
         child: Text(
-          convertGenre(e, category).replaceAll("_", " "),
+          e.name.replaceAll("_", " "),
           style: const TextStyle(fontSize: 12.0),
         ),
       );
@@ -910,18 +583,9 @@ class _RenderGenreTagWrap extends RenderBox
   }
 }
 
-String convertGenre(Genre g, [String category = "anime"]) {
-  // var genres = category.equals("anime") ? Mal.animeGenres : Mal.mangaGenres;
-  // var genre = genres[g.id];
-  // if (genre == null) {
-  // genre = g.name;
-  // }
-  return g.name;
-}
-
-/// Opens the search on the anime (or manga) of genre [e], as DailyAL's genre buttons do. The
-/// MyAnimeList id is used when it is one; the name also matches other trackers' genres.
-void onGenrePress(Genre e, String category, BuildContext context) {
+/// Opens the search on the anime (or manga) of genre [e]. The MyAnimeList id is used when it
+/// is one; the name also matches other trackers' genres.
+void _onGenrePress(Genre e, String category, BuildContext context) {
   final manga = category == 'manga';
   Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (_) => GeneralSearchScreen.byGenre(
@@ -945,19 +609,6 @@ String formatText(String text) {
   return text.replaceAll(RegExp(r'(\r\n|\n|\r)'), ' ');
 }
 
-extension ListExtension<T> on List<T> {
-  T? tryAt([int index = 0]) {
-    if (this == null) null;
-    if (index < 0) return null;
-    if (index >= length) return null;
-    try {
-      return elementAt(index);
-    } catch (e) {
-      return null;
-    }
-  }
-}
-
 Widget conditional({
   Key? key,
   required bool on,
@@ -977,132 +628,29 @@ String getUserImage(int id) {
   return "${Constants.malUserImageEndPoint}$id.jpg";
 }
 
+/// "3 days ago", "a week ago", "Just now"… for [date]. With [numericDates] false the
+/// one-unit steps read "Last year", "Last month", "Last week" and "Yesterday".
 String displayTimeAgo(DateTime date, {bool numericDates = true}) {
-  final date2 = DateTime.now();
-  final difference = date2.difference(date);
+  final s = S.current;
+  final difference = DateTime.now().difference(date);
+  final years = (difference.inDays / 365).floor();
+  final months = (difference.inDays / 30).floor();
+  final weeks = (difference.inDays / 7).floor();
 
-  if ((difference.inDays / 365).floor() >= 2) {
-    return '${(difference.inDays / 365).floor()} ${Intl.message(
-      'years ago',
-      name: 'years_ago',
-      desc: '',
-      args: [],
-    )}';
-  } else if ((difference.inDays / 365).floor() >= 1) {
-    return (numericDates)
-        ? S.current.Mq_Year_Ago
-        : Intl.message(
-            'Last year',
-            name: 'Last_year',
-            desc: '',
-            args: [],
-          );
-  } else if ((difference.inDays / 30).floor() >= 2) {
-    return '${(difference.inDays / 30).floor()} ${Intl.message(
-      'months ago',
-      name: 'months_ago',
-      desc: '',
-      args: [],
-    )}';
-  } else if ((difference.inDays / 30).floor() >= 1) {
-    return (numericDates)
-        ? Intl.message(
-            'a month ago',
-            name: 'month_ago',
-            desc: '',
-            args: [],
-          )
-        : Intl.message(
-            'Last month',
-            name: 'Last_month',
-            desc: '',
-            args: [],
-          );
-  } else if ((difference.inDays / 7).floor() >= 2) {
-    return '${(difference.inDays / 7).floor()} ${Intl.message(
-      'weeks ago',
-      name: 'weeks_ago',
-      desc: '',
-      args: [],
-    )}';
-  } else if ((difference.inDays / 7).floor() >= 1) {
-    return (numericDates)
-        ? Intl.message(
-            'a week ago',
-            name: 'week_ago',
-            desc: '',
-            args: [],
-          )
-        : Intl.message(
-            'Last week',
-            name: 'Last_week',
-            desc: '',
-            args: [],
-          );
-  } else if (difference.inDays >= 2) {
-    return '${difference.inDays} ${Intl.message(
-      'days ago',
-      name: 'days_ago',
-      desc: '',
-      args: [],
-    )}';
-  } else if (difference.inDays >= 1) {
-    return (numericDates)
-        ? Intl.message(
-            'a day ago',
-            name: 'day_ago',
-            desc: '',
-            args: [],
-          )
-        : Intl.message(
-            'Yesterday',
-            name: 'Yesterday',
-            desc: '',
-            args: [],
-          );
-  } else if (difference.inHours >= 2) {
-    return '${difference.inHours} ${Intl.message(
-      'hours ago',
-      name: 'hours_ago',
-      desc: '',
-      args: [],
-    )}';
-  } else if (difference.inHours >= 1) {
-    return Intl.message(
-      'An hour ago',
-      name: 'hour_ago',
-      desc: '',
-      args: [],
-    );
-  } else if (difference.inMinutes >= 2) {
-    return '${difference.inMinutes} ${Intl.message(
-      'minutes ago',
-      name: 'minutes_ago',
-      desc: '',
-      args: [],
-    )}';
-  } else if (difference.inMinutes >= 1) {
-    return Intl.message(
-      'a minute ago',
-      name: 'minute_ago',
-      desc: '',
-      args: [],
-    );
-  } else if (difference.inSeconds >= 3) {
-    return '${difference.inSeconds} ${Intl.message(
-      'seconds ago',
-      name: 'seconds_ago',
-      desc: '',
-      args: [],
-    )}';
-  } else {
-    return Intl.message(
-      'Just now',
-      name: 'Just_now',
-      desc: '',
-      args: [],
-    );
-  }
+  if (years >= 2) return s.Time_Years_Ago(years);
+  if (years >= 1) return numericDates ? s.Mq_Year_Ago : s.Last_year;
+  if (months >= 2) return s.Time_Months_Ago(months);
+  if (months >= 1) return numericDates ? s.month_ago : s.Last_month;
+  if (weeks >= 2) return s.Time_Weeks_Ago(weeks);
+  if (weeks >= 1) return numericDates ? s.week_ago : s.Last_week;
+  if (difference.inDays >= 2) return s.Time_Days_Ago(difference.inDays);
+  if (difference.inDays >= 1) return numericDates ? s.day_ago : s.Yesterday;
+  if (difference.inHours >= 2) return s.Time_Hours_Ago(difference.inHours);
+  if (difference.inHours >= 1) return s.hour_ago;
+  if (difference.inMinutes >= 2) return s.Time_Minutes_Ago(difference.inMinutes);
+  if (difference.inMinutes >= 1) return s.minute_ago;
+  if (difference.inSeconds >= 3) return s.Time_Seconds_Ago(difference.inSeconds);
+  return s.Just_now;
 }
 
 enum TabType {
@@ -1117,7 +665,6 @@ enum TabType {
   Staff,
   Forums,
   Pictures,
-  Related_Anime,
   News,
   Featured_Articles,
   User_Updates,
@@ -1136,12 +683,10 @@ Widget loadingGraph(BuildContext context) {
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: List.generate(5, (index) {
-          // Create bars of varying heights to simulate a graph
-          double height =
-              (index + 1) * 40.0; // Each bar has a different height
+          // Bars of growing heights, the outline of a chart.
           return Container(
-            width: 20, // Fixed bar width
-            height: height,
+            width: 20,
+            height: (index + 1) * 40.0,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
               color: AppColors.of(context).shimmerBase,
@@ -1310,8 +855,8 @@ Future<bool> showConfirmationDialog({
   return answer ?? false;
 }
 
-// DateTime extension for calculating next weekday dates
 extension DateTimeExtension on DateTime {
+  /// The next [day] of the week (DateTime.monday..sunday), today included.
   DateTime nextDateTime(int day) {
     return add(
       Duration(

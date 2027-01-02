@@ -18,7 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// running, with results, with none, or failed.
 enum KitsuSearchStage { notStarted, started, loaded, empty, error }
 
-/// The search of the Kitsu app, MyAnimeList's search screen over Kitsu: the rounded field with
+/// The search of the Kitsu app: the rounded field with
 /// the layout toggle and the filter button, the Anime / Manga / Characters / People / Users
 /// pills and the active filter chips; before a search the autocomplete (a short pause after
 /// typing, nothing under two letters, an older answer never replaces a newer one), the recent
@@ -589,7 +589,7 @@ class _KitsuSearchViewState extends State<KitsuSearchView> {
       case KitsuSearchStage.error:
         return _message(
           icon: Icons.cloud_off_rounded,
-          title: S.current.Al_Load_Failed,
+          title: S.current.Kit_Load_Failed,
           action: FilledButton.tonalIcon(
             onPressed: () => _run(_text, record: false),
             icon: const Icon(Icons.refresh_rounded),

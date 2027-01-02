@@ -684,7 +684,7 @@ class NotificationService {
   static AccountType _userFeedTracker() =>
       candidateTracker(UserManager.instance.currentTracker, UserManager.instance.isAuthenticated);
 
-  /// Trackers whose lists feed the reminders (#351): every connected one whose switch is on.
+  /// Trackers whose lists feed the reminders: every connected one whose switch is on.
   @visibleForTesting
   static List<AccountType> feedingTrackers(
           bool Function(AccountType tracker) isAuthenticated, NotificationPreferences prefs) =>
@@ -708,11 +708,11 @@ class NotificationService {
   }
 
   /// The watching and plan-to-watch lists of every connected tracker whose reminders are on
-  /// (owner rule: notifications come from every connected tracker, each with its own switch).
+  /// (notifications come from every connected tracker, each with its own switch).
   /// AniList, Kitsu and Simkl map their entries to MAL ids (the schedule is keyed by them). A
   /// tracker that fails is skipped; with none connected (or all off) the alarms are cleared.
   /// The watching and plan-to-watch titles of [tracker]'s lists, keyed by MAL id (also the
-  /// home screen widgets' source, #501).
+  /// home screen widgets' source).
   static Future<List<AiringCandidate>> listCandidates(AccountType tracker) => switch (tracker) {
         AccountType.anilist => AnilistListService.instance.airingCandidates(),
         AccountType.kitsu => KitsuLibrary.instance.airingCandidates(),
@@ -822,8 +822,8 @@ class NotificationService {
   }
 
   /// Simkl's Watching and Plan to watch shows on Simkl's TV calendar, and its Plan to watch
-  /// movies on the release calendar, when Simkl is connected and its reminders are on (#351:
-  /// whichever account is active).
+  /// movies on the release calendar, when Simkl is connected and its reminders are on
+  /// (whichever account is active).
   static Future<List<PlannedNotification>> _simklReleases(
       AccountType feed, NotificationPreferences prefs, DateTime now) async {
     if (!UserManager.instance.isAuthenticated(AccountType.simkl) || !prefs.airingFrom(AccountType.simkl.name)) {

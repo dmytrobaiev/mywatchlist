@@ -57,13 +57,3 @@ class MusicSeasonId {
   @override
   String toString() => '$season $year';
 }
-
-/// "TV", "TV Short", "Movie"… from AnimeThemes' `TV_SHORT`, `MOVIE`.
-String musicFormatLabel(String? format) {
-  if (format == null || format.isEmpty) return '';
-  if (format == 'TV' || format == 'OVA' || format == 'ONA') return format;
-  return format
-      .split('_')
-      .map((w) => w == 'TV' ? w : '${w[0]}${w.substring(1).toLowerCase()}')
-      .join(' ');
-}

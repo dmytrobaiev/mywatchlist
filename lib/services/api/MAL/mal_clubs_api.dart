@@ -49,7 +49,7 @@ class MalClubsApi {
     switch (type) {
       case 'members':
         final members = await _api.getClubMembers(clubId, offset: offset);
-        return members.map(_toMember).where((m) => m.username?.isNotEmpty ?? false).toList();
+        return members.map(_toMember).toList();
       case 'forum':
         final topics = await _api.getClubForumTopics(clubId, offset: offset);
         return topics.map(_toTopic).toList();

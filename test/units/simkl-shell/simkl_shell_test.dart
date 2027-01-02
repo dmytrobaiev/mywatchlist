@@ -104,10 +104,10 @@ void main() {
 
   Finder tab(String label) => find.descendant(of: find.byType(BottomNavBar), matching: find.byTooltip(label));
 
-  testWidgets('the bottom bar is MyAnimeList\'s: Home, Search, My List, Explore, Profile', (tester) async {
+  testWidgets('the bottom bar has Home, Search, My List, Explore, Profile', (tester) async {
     await pumpApp(tester);
     expect(find.byType(BottomNavBar), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing, reason: 'the old catalogue bar is gone');
+    expect(find.byType(NavigationBar), findsNothing, reason: 'one bottom bar only');
     final bar = tester.widget<BottomNavigationBar>(find.byType(BottomNavigationBar));
     expect([for (final i in bar.items) i.label], ['Home', 'Search', 'My List', 'Explore', 'Profile']);
     expect(find.byType(SimklHomePage), findsOneWidget, reason: 'the app opens on Home');
@@ -143,7 +143,7 @@ void main() {
 
   testWidgets('the calendar is the header button, with its kind switch', (tester) async {
     await pumpApp(tester);
-    expect(find.text('Calendar'), findsNothing, reason: 'no calendar tab any more');
+    expect(find.text('Calendar'), findsNothing, reason: 'the calendar is not a tab');
     await tester.tap(find.byKey(const ValueKey('simkl-bar-calendar')));
     await tester.pumpAndSettle();
     expect(find.byType(SimklCalendarScreen), findsOneWidget);

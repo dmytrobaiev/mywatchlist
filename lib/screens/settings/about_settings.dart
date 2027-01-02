@@ -5,15 +5,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:line_icons/line_icons.dart';
+import 'package:mywatchlist/constants/constants.dart' show Constants;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/settings/settings_section.dart';
 import 'package:mywatchlist/screens/explore/explore_images.dart';
-import 'package:mywatchlist/screens/settings/storage_settings.dart';
+import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/services/updater/release_service.dart';
 import 'package:mywatchlist/services/updater/update_controller.dart';
 import 'package:mywatchlist/services/updater/update_dialog.dart';
+import 'package:mywatchlist/services/usage/usage_ping.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 export 'package:mywatchlist/services/updater/release_service.dart'
     show ReleaseInfo, ReleaseService, ReleaseAsset, isNewerVersion;
@@ -57,6 +60,8 @@ class AboutSettingsPage extends StatefulWidget {
 
 class _AboutSettingsPageState extends State<AboutSettingsPage> {
   PackageInfo? _info;
+  /// Null until read from the preferences.
+  bool? _usageCount;
   /// Opened here only when the caller injects no service; closed in [dispose].
   late final http.Client? _ownClient = widget.releases == null ? http.Client() : null;
   late final ReleaseService _releases =
@@ -75,12 +80,27 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
   }
 
   Future<void> _load() async {
+    unawaited(_loadUsageCount());
     try {
       final info = await PackageInfo.fromPlatform();
       if (mounted) setState(() => _info = info);
     } catch (e) {
-      debugPrint('Package info failed: $e');
+      if (kDebugMode) debugPrint('Package info failed: $e');
     }
+  }
+
+  Future<void> _loadUsageCount() async {
+    try {
+      final enabled = UsagePing.isEnabled(await SharedPreferences.getInstance());
+      if (mounted) setState(() => _usageCount = enabled);
+    } catch (e) {
+      debugPrint('Usage count setting: $e');
+    }
+  }
+
+  Future<void> _setUsageCount(bool enabled) async {
+    setState(() => _usageCount = enabled);
+    await UsagePing.setEnabled(await SharedPreferences.getInstance(), enabled);
   }
 
   String get _version => _info?.version ?? '';
@@ -128,18 +148,30 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
         _Hero(
           version: info == null ? null : S.current.Abt_Version_Value(info.version, info.buildNumber),
         ),
-        // One plain list, then the links as logo buttons (DailyAL's About).
+        // One plain list, then the links as logo buttons.
         SettingsActionTile(
           icon: Icons.new_releases_outlined,
           title: S.current.ChangeLog,
           subtitle: S.current.Abt_Changelog_Desc,
           onTap: info == null ? null : _showChangelog,
         ),
+        // F-Droid builds and updates the app itself: no self-updater there.
+        if (!Constants.isFdroidBuild)
+          SettingsActionTile(
+            icon: Icons.system_update_alt_rounded,
+            title: S.current.Check_for_updates,
+            subtitle: S.current.Abt_Check_Updates_Desc,
+            onTap: info == null ? null : _checkUpdates,
+          ),
         SettingsActionTile(
-          icon: Icons.system_update_alt_rounded,
-          title: S.current.Check_for_updates,
-          subtitle: S.current.Abt_Check_Updates_Desc,
-          onTap: info == null ? null : _checkUpdates,
+          icon: Icons.insights_outlined,
+          title: S.current.Abt_Usage_Count,
+          subtitle: S.current.Abt_Usage_Count_Desc,
+          trailing: Switch(
+            value: _usageCount ?? false,
+            onChanged: _usageCount == null ? null : _setUsageCount,
+          ),
+          onTap: _usageCount == null ? null : () => _setUsageCount(!_usageCount!),
         ),
         SettingsActionTile(
           icon: Icons.bug_report_outlined,
@@ -170,8 +202,8 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
           title: S.current.Licenses,
           subtitle: S.current.Abt_Licenses_Desc,
           onTap: () {
-            // DailyAL's licence is listed even when Explore was never opened
-            // (main.dart is outside this unit; registering twice is a no-op).
+            // The Explore pictures' licence is listed even when Explore was never
+            // opened; registering twice is a no-op.
             ExploreImages.registerLicense();
             _registerCredits();
             showLicensePage(
@@ -186,6 +218,11 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
           title: S.current.Abt_Mal_Terms,
           subtitle: S.current.Abt_Mal_Terms_Desc,
           onTap: () => _open(_malTermsUrl),
+        ),
+        SettingsActionTile(
+          icon: Icons.star_outline_rounded,
+          title: S.current.Star_Prompt_Settings_Tile,
+          onTap: () => launchWebView(_repoUrl, context: context, external: true),
         ),
         const SizedBox(height: 24),
         Row(
@@ -224,7 +261,7 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
   }
 }
 
-/// A raised round button with a logo (DailyAL's `ShadowButton` social links).
+/// A raised round button with a logo, for the social links.
 class _LinkButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_json.dart';
 
 /// TMDB picture URLs (`https://image.tmdb.org/t/p/{size}{file_path}`); null for an empty path.
 abstract final class SimklTmdbImages {
@@ -20,20 +21,6 @@ abstract final class SimklTmdbImages {
   static String? original(String? path) => url(path, 'original');
 }
 
-String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
-
-int? _int(Object? v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('${v ?? ''}'));
-
-double? _double(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
-
-DateTime? _date(Object? v) {
-  final t = _text(v);
-  return t == null ? null : DateTime.tryParse(t);
-}
-
-List<Map<Object?, Object?>> _maps(Object? v) =>
-    v is List ? [for (final e in v) if (e is Map) e] : const [];
-
 /// One picture of a person (`images.profiles[]`).
 @immutable
 class SimklTmdbPhoto {
@@ -45,13 +32,13 @@ class SimklTmdbPhoto {
   const SimklTmdbPhoto({required this.filePath, this.width, this.height, this.voteAverage});
 
   static SimklTmdbPhoto? fromJson(Map<Object?, Object?> m) {
-    final path = _text(m['file_path']);
+    final path = simklText(m['file_path']);
     if (path == null) return null;
     return SimklTmdbPhoto(
       filePath: path,
-      width: _int(m['width']),
-      height: _int(m['height']),
-      voteAverage: _double(m['vote_average']),
+      width: simklInt(m['width']),
+      height: simklInt(m['height']),
+      voteAverage: simklDouble(m['vote_average']),
     );
   }
 }
@@ -121,26 +108,26 @@ class SimklTmdbCredit {
   bool get isTalkOrNews => isTv && (genreIds.contains(10767) || genreIds.contains(10763));
 
   static SimklTmdbCredit? fromJson(Map<Object?, Object?> m, {required bool cast}) {
-    final id = _int(m['id']);
+    final id = simklInt(m['id']);
     final type = SimklTmdbMediaType.of(m['media_type']);
-    final title = _text(m['title']) ?? _text(m['name']) ?? _text(m['original_title']) ?? _text(m['original_name']);
+    final title = simklText(m['title']) ?? simklText(m['name']) ?? simklText(m['original_title']) ?? simklText(m['original_name']);
     if (id == null || type == null || title == null) return null;
-    final role = cast ? _text(m['character']) : _text(m['job']);
+    final role = cast ? simklText(m['character']) : simklText(m['job']);
     final genres = m['genre_ids'];
     return SimklTmdbCredit(
       id: id,
       mediaType: type,
       title: title,
-      posterPath: _text(m['poster_path']),
-      date: _date(m['release_date']) ?? _date(m['first_air_date']),
-      department: cast ? SimklTmdbPerson.acting : (_text(m['department']) ?? 'Crew'),
+      posterPath: simklText(m['poster_path']),
+      date: simklDate(m['release_date']) ?? simklDate(m['first_air_date']),
+      department: cast ? SimklTmdbPerson.acting : (simklText(m['department']) ?? 'Crew'),
       roles: [if (role != null) role],
-      episodeCount: _int(m['episode_count']),
-      voteAverage: _double(m['vote_average']),
-      voteCount: _int(m['vote_count']) ?? 0,
-      popularity: _double(m['popularity']) ?? 0,
-      genreIds: genres is List ? [for (final g in genres) if (_int(g) case final i?) i] : const [],
-      order: cast ? _int(m['order']) : null,
+      episodeCount: simklInt(m['episode_count']),
+      voteAverage: simklDouble(m['vote_average']),
+      voteCount: simklInt(m['vote_count']) ?? 0,
+      popularity: simklDouble(m['popularity']) ?? 0,
+      genreIds: genres is List ? [for (final g in genres) if (simklInt(g) case final i?) i] : const [],
+      order: cast ? simklInt(m['order']) : null,
     );
   }
 
@@ -297,22 +284,22 @@ class SimklTmdbPerson {
   /// ("fr-FR", "pt-BR", "ja"): its biography is picked from `translations`.
   static SimklTmdbPerson? fromJson(Object? json, {String language = 'en'}) {
     if (json is! Map) return null;
-    final id = _int(json['id']);
-    final name = _text(json['name']);
+    final id = simklInt(json['id']);
+    final name = simklText(json['name']);
     if (id == null || name == null) return null;
 
     final images = json['images'];
     final photos = [
-      for (final m in _maps(images is Map ? images['profiles'] : null))
+      for (final m in simklMaps(images is Map ? images['profiles'] : null))
         if (SimklTmdbPhoto.fromJson(m) case final p?) p,
     ];
 
     final combined = json['combined_credits'];
     final raw = <SimklTmdbCredit>[
       if (combined is Map) ...[
-        for (final m in _maps(combined['cast']))
+        for (final m in simklMaps(combined['cast']))
           if (SimklTmdbCredit.fromJson(m, cast: true) case final c?) c,
-        for (final m in _maps(combined['crew']))
+        for (final m in simklMaps(combined['crew']))
           if (SimklTmdbCredit.fromJson(m, cast: false) case final c?) c,
       ],
     ];
@@ -322,9 +309,9 @@ class SimklTmdbPerson {
       if (ext is Map)
         for (final e in ext.entries)
           if (e.key case final String k)
-            if (_text(e.value) case final v?) k: v,
+            if (simklText(e.value) case final v?) k: v,
     };
-    if (_text(json['imdb_id']) case final imdb? when !externalIds.containsKey('imdb_id')) {
+    if (simklText(json['imdb_id']) case final imdb? when !externalIds.containsKey('imdb_id')) {
       externalIds['imdb_id'] = imdb;
     }
 
@@ -333,13 +320,13 @@ class SimklTmdbPerson {
     return SimklTmdbPerson(
       id: id,
       name: name,
-      alsoKnownAs: aka is List ? [for (final a in aka) if (_text(a) case final t? when t != name) t] : const [],
-      knownForDepartment: _text(json['known_for_department']),
-      birthday: _date(json['birthday']),
-      deathday: _date(json['deathday']),
-      placeOfBirth: _text(json['place_of_birth']),
-      profilePath: _text(json['profile_path']),
-      homepage: _text(json['homepage']),
+      alsoKnownAs: aka is List ? [for (final a in aka) if (simklText(a) case final t? when t != name) t] : const [],
+      knownForDepartment: simklText(json['known_for_department']),
+      birthday: simklDate(json['birthday']),
+      deathday: simklDate(json['deathday']),
+      placeOfBirth: simklText(json['place_of_birth']),
+      profilePath: simklText(json['profile_path']),
+      homepage: simklText(json['homepage']),
       biography: bio,
       biographyLanguage: bioLang,
       photos: photos,
@@ -355,10 +342,10 @@ class SimklTmdbPerson {
     final lang = parts.first.toLowerCase();
     final region = parts.length > 1 ? parts[1].toUpperCase() : null;
     final tr = json['translations'];
-    final list = _maps(tr is Map ? tr['translations'] : tr);
+    final list = simklMaps(tr is Map ? tr['translations'] : tr);
     String? bioOf(Map<Object?, Object?> t) {
       final data = t['data'];
-      return data is Map ? _text(data['biography']) : null;
+      return data is Map ? simklText(data['biography']) : null;
     }
 
     String? find(String l, {String? r}) {
@@ -373,7 +360,7 @@ class SimklTmdbPerson {
     final own = (region == null ? null : find(lang, r: region)) ?? find(lang);
     if (own != null) return (own, lang);
     final en = find('en', r: 'US') ?? find('en');
-    final top = _text(json['biography']);
+    final top = simklText(json['biography']);
     // TMDB may answer the English text for a language it has no biography in.
     if (top != null) return (top, top == en ? 'en' : lang);
     if (en != null) return (en, 'en');
@@ -406,29 +393,29 @@ class SimklTmdbCastMember {
 
   static SimklTmdbCastMember? fromJson(Object? json) {
     if (json is! Map) return null;
-    final id = _int(json['id']);
-    final name = _text(json['name']) ?? _text(json['original_name']);
+    final id = simklInt(json['id']);
+    final name = simklText(json['name']) ?? simklText(json['original_name']);
     if (id == null || name == null) return null;
     final roles = <String>[];
-    int? episodes = _int(json['total_episode_count']);
-    final list = _maps(json['roles']);
+    int? episodes = simklInt(json['total_episode_count']);
+    final list = simklMaps(json['roles']);
     if (list.isNotEmpty) {
       var sum = 0;
       for (final r in list) {
-        if (_text(r['character']) case final c? when !roles.contains(c)) roles.add(c);
-        sum += _int(r['episode_count']) ?? 0;
+        if (simklText(r['character']) case final c? when !roles.contains(c)) roles.add(c);
+        sum += simklInt(r['episode_count']) ?? 0;
       }
       episodes ??= sum > 0 ? sum : null;
-    } else if (_text(json['character']) case final c?) {
+    } else if (simklText(json['character']) case final c?) {
       roles.addAll(c.split(RegExp(r'\s+/\s+')).where((s) => s.isNotEmpty));
     }
     return SimklTmdbCastMember(
       id: id,
       name: name,
       roles: roles,
-      profilePath: _text(json['profile_path']),
-      episodeCount: episodes ?? _int(json['episode_count']),
-      order: _int(json['order']) ?? 9999,
+      profilePath: simklText(json['profile_path']),
+      episodeCount: episodes ?? simklInt(json['episode_count']),
+      order: simklInt(json['order']) ?? 9999,
     );
   }
 }
@@ -457,25 +444,25 @@ class SimklTmdbCrewMember {
 
   static SimklTmdbCrewMember? fromJson(Object? json) {
     if (json is! Map) return null;
-    final id = _int(json['id']);
-    final name = _text(json['name']) ?? _text(json['original_name']);
+    final id = simklInt(json['id']);
+    final name = simklText(json['name']) ?? simklText(json['original_name']);
     if (id == null || name == null) return null;
     final jobs = <String>[];
-    final list = _maps(json['jobs']);
+    final list = simklMaps(json['jobs']);
     if (list.isNotEmpty) {
       for (final j in list) {
-        if (_text(j['job']) case final t? when !jobs.contains(t)) jobs.add(t);
+        if (simklText(j['job']) case final t? when !jobs.contains(t)) jobs.add(t);
       }
-    } else if (_text(json['job']) case final t?) {
+    } else if (simklText(json['job']) case final t?) {
       jobs.add(t);
     }
     return SimklTmdbCrewMember(
       id: id,
       name: name,
-      department: _text(json['department']) ?? _text(json['known_for_department']) ?? 'Crew',
+      department: simklText(json['department']) ?? simklText(json['known_for_department']) ?? 'Crew',
       jobs: jobs,
-      profilePath: _text(json['profile_path']),
-      episodeCount: _int(json['total_episode_count']) ?? _int(json['episode_count']),
+      profilePath: simklText(json['profile_path']),
+      episodeCount: simklInt(json['total_episode_count']) ?? simklInt(json['episode_count']),
     );
   }
 }
@@ -499,7 +486,7 @@ class SimklTmdbCredits {
     if (block is! Map) return const SimklTmdbCredits();
     final cast = <SimklTmdbCastMember>[];
     final seenCast = <int, int>{};
-    for (final m in _maps(block['cast'])) {
+    for (final m in simklMaps(block['cast'])) {
       final c = SimklTmdbCastMember.fromJson(m);
       if (c == null) continue;
       final at = seenCast[c.id];
@@ -522,7 +509,7 @@ class SimklTmdbCredits {
 
     final crew = <SimklTmdbCrewMember>[];
     final seenCrew = <String, int>{};
-    for (final m in _maps(block['crew'])) {
+    for (final m in simklMaps(block['crew'])) {
       final c = SimklTmdbCrewMember.fromJson(m);
       if (c == null) continue;
       final key = '${c.id}:${c.department}';

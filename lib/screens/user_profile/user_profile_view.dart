@@ -30,8 +30,8 @@ import 'package:mywatchlist/widgets/user/profile/profile_header.dart';
 import 'package:mywatchlist/widgets/user/profile/profile_states.dart';
 import 'package:mywatchlist/widgets/user/profile/report_user.dart';
 
-/// The tabs of a profile, in display order. [list] is only on another user's profile (first,
-/// like DailyAL), [weekly] only on your own.
+/// The tabs of a profile, in display order. [list] is only on another user's profile (first),
+/// [weekly] only on your own.
 enum UserProfileTab {
   list,
   stats,
@@ -61,7 +61,7 @@ List<UserProfileTab> profileTabsFor({required bool isSelf}) {
 }
 
 /// The tab a profile opens on: another user's opens on their list unless a tab other than
-/// the default Stats is asked (DailyAL always opens a user on the list).
+/// the default Stats is asked.
 UserProfileTab openingProfileTab(UserProfileTab asked, {required bool isSelf}) {
   final tabs = profileTabsFor(isSelf: isSelf);
   if (!isSelf && asked == UserProfileTab.stats) return UserProfileTab.list;
@@ -69,7 +69,7 @@ UserProfileTab openingProfileTab(UserProfileTab asked, {required bool isSelf}) {
 }
 
 /// A MyAnimeList profile: pinned header (background, avatar, name) over lazily built tabs
-/// behind DailyAL's icon strip. [username] null = the signed-in user. Without a [Scaffold] of
+/// behind an icon strip ([ProfileTabStrip]). [username] null = the signed-in user. Without a [Scaffold] of
 /// its own so it can sit in the home shell as well as in [UserProfileScreen].
 class UserProfileView extends StatefulWidget {
   final String? username;
@@ -250,7 +250,7 @@ class _ProfileBodyState extends State<_ProfileBody> with SingleTickerProviderSta
     if (widget.isSelf && !_tabs.indexIsChanging) _lastSelfTab = _tabList[_tabs.index];
   }
 
-  /// "Details expanded" off = the header opens collapsed (DailyAL `detailsExpanded`).
+  /// "Details expanded" off = the header opens collapsed.
   late final ScrollController _scroll = ScrollController(
     initialScrollOffset: Preferences.general.detailsExpanded ? 0 : ProfileHeader.bandHeight,
   );
@@ -287,7 +287,7 @@ class _ProfileBodyState extends State<_ProfileBody> with SingleTickerProviderSta
         ),
       UserProfileTab.history => HistorySection(username: data.username),
       UserProfileTab.comments => CommentsSection(username: data.username),
-      UserProfileTab.reviews => ReviewsSection(username: data.username),
+      UserProfileTab.reviews => ReviewsSection(username: data.username, pictureUrl: data.pictureUrl),
       UserProfileTab.recommendations => RecommendationsSection(username: data.username),
       UserProfileTab.stacks => StacksSection(username: data.username),
       UserProfileTab.blog => BlogSection(username: data.username),
@@ -447,7 +447,7 @@ class _CollapsedTitle extends StatelessWidget {
   }
 }
 
-/// Label and icon of a profile tab (DailyAL's icons where it has the tab).
+/// Label and icon of a profile tab.
 (String, IconData) profileTabLook(UserProfileTab tab, S s) => switch (tab) {
       UserProfileTab.list => (s.Pl_Tab_List, Icons.view_list_rounded),
       UserProfileTab.stats => (s.Prof_Tab_Stats, Icons.stacked_bar_chart_rounded),
@@ -464,10 +464,9 @@ class _CollapsedTitle extends StatelessWidget {
       UserProfileTab.weekly => (s.Pl_Tab_Weekly, Icons.weekend_rounded),
     };
 
-/// DailyAL's profile tab strip: one icon per tab, the selected one widened into a tonal
-/// pill with its label, so every tab fits on a phone. Driven directly by
-/// [TabController.animation] so swipe gestures expand/collapse pills and track horizontal
-/// scroll 1:1 in real time with zero settle delay.
+/// The profile tab strip: one icon per tab, the selected one widened into a tonal pill with
+/// its label, so every tab fits on a phone. It follows [TabController.animation], so the
+/// pills grow and shrink with the finger during a swipe.
 class ProfileTabStrip extends StatefulWidget implements PreferredSizeWidget {
   final TabController controller;
   final List<UserProfileTab> tabs;

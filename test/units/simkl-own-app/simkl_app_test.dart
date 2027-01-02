@@ -25,7 +25,7 @@ void main() {
 
   test('the Simkl settings have no MyAnimeList-only page', () {
     const malOnly = {
-      // The home layout is per tracker since #348: not MyAnimeList-only any more.
+      // The home layout is per tracker, so it is not in this set.
       SettingsSection.animeManga,
       SettingsSection.dub,
       SettingsSection.dataSources,

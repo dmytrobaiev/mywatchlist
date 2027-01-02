@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
@@ -229,7 +230,7 @@ class KitsuProfile {
   /// What GraphQL looks a profile up by: the slug, else the numeric id (a user may have no slug).
   String get handle => slug ?? id;
 
-  String get webUrl => 'https://kitsu.app/users/${slug ?? id}';
+  String get webUrl => '${KitsuFeed.siteUrl}/users/${slug ?? id}';
 
   /// The husbando word when the user picked it, else waifu.
   bool get isHusbando => (waifuLabel ?? '').toLowerCase() == 'husbando';
@@ -308,12 +309,6 @@ class KitsuFollowLimit {
   bool get canFollow {
     _prune();
     return _follows.length < max;
-  }
-
-  /// When the next follow may be sent, null when now.
-  DateTime? get nextAllowed {
-    _prune();
-    return _follows.length < max ? null : _follows.first.add(window);
   }
 
   void record() => _follows.add(_clock());
@@ -585,7 +580,7 @@ class KitsuProfiles {
         cache: cache,
       );
 
-  // -- tabs (GraphQL, by id) --------------------------------------------------
+  // -- tabs (GraphQL, by id) ----------------------------------------------------------------------
 
   static const String _image = 'original { url width height }';
   static const String _author = 'id name slug avatarImage { $_image }';
@@ -622,9 +617,6 @@ comments(first: 1) { totalCount }'''),
         KitsuProfileFeed.followers => 'followers',
         KitsuProfileFeed.following => 'following',
       };
-
-  @visibleForTesting
-  static String documentOf(KitsuProfileFeed feed) => _documents[feed]!;
 
   /// One page of a tab of profile [userId]. The first page is kept ([maxAge]); the next ones
   /// are read as the list scrolls.
@@ -681,7 +673,7 @@ comments(first: 1) { totalCount }'''),
     return kitsuCached<KitsuFeedPage>('profile:$userId:feed', maxAge: maxAge, load: read, parse: parse, cache: cache);
   }
 
-  // -- library (the Lists tab) ------------------------------------------------
+  // -- library (the Lists tab) --------------------------------------------------------------------
 
   /// Library entries per request of the Lists tab (Kitsu serves up to 500).
   static const int libraryPage = 500;

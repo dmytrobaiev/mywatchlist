@@ -14,7 +14,7 @@ T contentPref<T>(BuildContext context, T Function(ContentPreferences) read) {
 }
 
 /// Cover picture behind the header, faded into the page color from 78 % to
-/// 100 % (as DailyAL). With the "detail background" preference off, or no
+/// 100 %. With the "detail background" preference off, or no
 /// picture, it is just the page color. The picture is decoded at its
 /// displayed size ([AppImage]) and the fade is a plain gradient.
 class DetailHeaderBackground extends StatelessWidget {

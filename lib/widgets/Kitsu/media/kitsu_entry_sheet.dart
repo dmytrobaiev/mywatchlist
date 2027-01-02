@@ -9,8 +9,8 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart' show KitsuRat
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuMediaKind;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart' show kitsuStatusOf;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/Kitsu/list/kitsu_edit_fields.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_rating.dart';
 import 'package:mywatchlist/widgets/common/tracker_add_status.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_fields.dart';
@@ -61,7 +61,7 @@ Map<String, Object?> kitsuAttributesOf(KitsuMyEntry e) => {
       if (e.volumesOwned != null) 'volumesOwned': e.volumesOwned,
     };
 
-/// Kitsu's own edit sheet, drawn as MyAnimeList's Quick Edit (draggable, Cancel / Save header,
+/// Kitsu's own edit sheet (draggable, Cancel / Save header,
 /// status circles in Kitsu's words, progress pills, the rating in the account's system, Started
 /// / Finished / Rewatches; pulled up: volumes owned, notes, rewatching, private, delete). The
 /// edits stay on the device until Save sends them in one request (only the fields that
@@ -458,7 +458,7 @@ class KitsuEntrySheetState extends State<KitsuEntrySheet> {
     );
   }
 
-  // ---- UI ---------------------------------------------------------------
+  // -- UI -----------------------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -799,7 +799,6 @@ class KitsuEntrySheetState extends State<KitsuEntrySheet> {
               EditNoteCard(
                 key: const ValueKey('kitsu-edit-notes'),
                 emptyTitle: S.current.Qer_Add_Note,
-                emptySubtitle: S.current.Qer_Add_Note_Subtitle,
                 populatedCaption: S.current.Kr_Notes,
                 text: _notes,
                 enabled: !_busy,

@@ -1,7 +1,6 @@
 // ignore_for_file: constant_identifier_names
 
 import 'package:flutter/foundation.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import 'package:html/parser.dart' as parser;
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
@@ -17,19 +16,10 @@ import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
 import 'package:mywatchlist/services/api/MAL/models/paging.dart';
 import 'package:mywatchlist/services/api/MAL/models/search_result.dart';
 import 'package:mywatchlist/services/api/MAL/models/all_search_result.dart';
-import 'package:mywatchlist/services/api/MAL/models/my_anime_list_status.dart'
-    as mal_status;
-import 'package:mywatchlist/services/api/MAL/models/my_manga_list_status.dart'
-    as manga_status;
 import 'package:mywatchlist/services/api/MAL/scrapper/html_parsers.dart';
 import 'package:mywatchlist/user/accounts/provider/account_manager_singleton.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
-
-enum SeasonalAnimeSortOption {
-  score,
-  numListUsers,
-}
 
 enum AnimeListStatus {
   watching,
@@ -46,29 +36,11 @@ enum AnimeListSort {
   animeStartDate,
 }
 
-enum MangaListStatus {
-  reading,
-  completed,
-  onHold,
-  dropped,
-  planToRead,
-}
-
-enum MangaListSort {
-  listScore,
-  listUpdatedAt,
-  mangaTitle,
-  mangaStartDate,
-  mangaId,
-}
-
 class MalApi {
   static String? _clientIdOverride;
   static String get clientId => _clientIdOverride ?? Constants.malclientId;
   @visibleForTesting
   static set clientId(String value) => _clientIdOverride = value;
-  @visibleForTesting
-  static void resetClientIdForTest() => _clientIdOverride = null;
   static const String animeEndPoint = Constants.malanimeEndPoint;
   static const String mangaEndPoint = Constants.malmangaEndPoint;
   static const String animeRankingEndPoint = Constants.malanimeRankingEndPoint;
@@ -83,8 +55,6 @@ class MalApi {
   static const String userBaseEndPoint = Constants.maluserBaseEndPoint;
   static const String forumEndPoint = Constants.malforumEndPoint;
 
-  AccountType selectedAcc = AccountType.none;
-
   // Get anime details - GET /anime/{anime_id}
   Future<MalAnime> getAnimeDetails(int animeId) async {
     final fields = animeDetailFields;
@@ -97,7 +67,7 @@ class MalApi {
       final data = json.decode(response.body);
       return MalAnime.fromJson(data);
     } else {
-      debugPrint('MAL API error: ${response.statusCode} for $url');
+      if (kDebugMode) debugPrint('MAL API error: ${response.statusCode} for $url');
       throw Exception('Failed to load anime details (${response.statusCode})');
     }
   }
@@ -109,6 +79,19 @@ class MalApi {
   /// Manga detail fields; [Constants.malMangaFields] already asks for the
   /// whole list entry.
   static const String mangaDetailFields = Constants.malMangaFields;
+
+  /// Fields of a manga list or search card: MAL's defaults for anime
+  /// ([Constants.malDefaultAnimeListFields]) have no chapter or volume total.
+  static const String defaultMangaListFields =
+      'id,title,main_picture,alternative_titles,start_date,end_date,synopsis,'
+      'mean,rank,popularity,num_list_users,num_scoring_users,nsfw,media_type,'
+      'status,genres,my_list_status,num_volumes,num_chapters';
+
+  /// Card fields asked when a caller gives none, for [category] `anime` or
+  /// `manga`.
+  static String defaultListFields(String category) => category == 'manga'
+      ? defaultMangaListFields
+      : Constants.malDefaultAnimeListFields;
 
   /// The `my_list_status{…}` part of [Constants.malAnimeFields] / [Constants.malMangaFields].
   static String _entryFields(String fields) =>
@@ -140,7 +123,7 @@ class MalApi {
       final data = json.decode(response.body) as Map<String, dynamic>;
       return MalAnime.fromJson(data);
     } else {
-      debugPrint('MAL API error: ${response.statusCode} for $url');
+      if (kDebugMode) debugPrint('MAL API error: ${response.statusCode} for $url');
       throw Exception('Failed to load manga details (${response.statusCode})');
     }
   }
@@ -161,19 +144,11 @@ class MalApi {
     final response = await _get(url);
 
     if (response.statusCode == 200) {
-      // Up to 500 anime (calendar): decoded off the UI isolate when large.
       final fullResponse = await _decode(response.body) as Map<String, dynamic>;
       return SearchResult.fromJson(fullResponse);
     } else {
       throw Exception('Failed to search anime');
     }
-  }
-
-  Future<List<Anime>> searchAnime(String query,
-      {int limit = 100, int offset = 0, List<String>? fields}) async {
-    return (await searchAnimeResult(query,
-            limit: limit, offset: offset, fields: fields))
-        .data;
   }
 
   // Search manga - GET /manga
@@ -186,26 +161,17 @@ class MalApi {
       url +=
           "&fields=${fields.reduce((value, element) => ("$value,$element"))}";
     } else {
-      url +=
-          "&fields=id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity,num_list_users,num_scoring_users,nsfw,media_type,status,genres,my_list_status,num_volumes,num_chapters";
+      url += "&fields=$defaultMangaListFields";
     }
 
     final response = await _get(url);
 
     if (response.statusCode == 200) {
-      // Up to 500 anime (calendar): decoded off the UI isolate when large.
       final fullResponse = await _decode(response.body) as Map<String, dynamic>;
       return SearchResult.fromJson(fullResponse);
     } else {
       throw Exception('Failed to search manga');
     }
-  }
-
-  Future<List<Anime>> searchManga(String query,
-      {int limit = 100, int offset = 0, List<String>? fields}) async {
-    return (await searchMangaResult(query,
-            limit: limit, offset: offset, fields: fields))
-        .data;
   }
 
   // Get anime/manga ranking - GET /anime/ranking or /manga/ranking
@@ -221,12 +187,10 @@ class MalApi {
       return JikanApi().getTopAnimeResult(
           type: 'ona', limit: limit, offset: offset, sfw: !Preferences.general.nsfw);
     }
-    // Get the ranking type name using enum
     String rankingTypeValue = (category == "anime"
         ? rankingMap[rankingType]
         : mangaRankingMap[rankingType])!;
 
-    // Determine the endpoint based on the category
     String endpoint =
         category == "anime" ? animeRankingEndPoint : mangaRankingEndPoint;
 
@@ -237,17 +201,16 @@ class MalApi {
       url +=
           "&fields=${fields.reduce((value, element) => ("$value,$element"))}";
     } else {
-      url += "&fields=${Constants.malDefaultAnimeListFields}";
+      url += "&fields=${defaultListFields(category)}";
     }
 
     final response = await _get(url);
 
     if (response.statusCode == 200) {
-      // Up to 500 anime (calendar): decoded off the UI isolate when large.
       final fullResponse = await _decode(response.body) as Map<String, dynamic>;
       return SearchResult.fromJson(fullResponse);
     } else {
-      throw Exception('Failed to get anime ranking');
+      throw Exception('Failed to get $category ranking');
     }
   }
 
@@ -260,33 +223,6 @@ class MalApi {
   }) async {
     return (await getContentRankingResult(rankingType,
             limit: limit, offset: offset, category: category, fields: fields))
-        .data;
-  }
-
-  static Future<SearchResult> getCurrentSeasonResult({
-    SortType? sortType,
-    int limit = 100,
-    int offset = 0,
-    List<String>? fields,
-  }) async {
-    return await getAnimeSeasonalResult(
-      MalApi.getSeasonType(),
-      MalApi.getCurrentSeasonYear(),
-      sortType: sortType,
-      limit: limit,
-      offset: offset,
-      fields: fields,
-    );
-  }
-
-  static Future<List<Anime>> getCurrentSeason({
-    SortType? sortType,
-    int limit = 100,
-    int offset = 0,
-    List<String>? fields,
-  }) async {
-    return (await getCurrentSeasonResult(
-            sortType: sortType, limit: limit, offset: offset, fields: fields))
         .data;
   }
 
@@ -318,7 +254,6 @@ class MalApi {
     final response = await _get(url);
 
     if (response.statusCode == 200) {
-      // Up to 500 anime (calendar): decoded off the UI isolate when large.
       final fullResponse = await _decode(response.body) as Map<String, dynamic>;
       return SearchResult.fromJson(fullResponse);
     } else {
@@ -366,7 +301,6 @@ class MalApi {
     final response = await _get(url);
 
     if (response.statusCode == 200) {
-      // Up to 500 anime (calendar): decoded off the UI isolate when large.
       final fullResponse = await _decode(response.body) as Map<String, dynamic>;
       return SearchResult.fromJson(fullResponse);
     } else {
@@ -425,7 +359,6 @@ class MalApi {
     final response = await _get(url);
 
     if (response.statusCode == 200) {
-      // Up to 500 anime (calendar): decoded off the UI isolate when large.
       final fullResponse = await _decode(response.body) as Map<String, dynamic>;
       return SearchResult.fromJson(fullResponse);
     } else {
@@ -433,152 +366,9 @@ class MalApi {
     }
   }
 
-  Future<List<Anime>> getUserAnimeList({
-    String userName = '@me',
-    AnimeListStatus? status,
-    AnimeListSort? sort,
-    int limit = 1000,
-    int offset = 0,
-    List<String>? fields,
-  }) async {
-    return (await getUserAnimeListResult(
-            userName: userName,
-            status: status,
-            sort: sort,
-            limit: limit,
-            offset: offset,
-            fields: fields))
-        .data;
-  }
-
-  // Update anime list status - PUT /anime/{anime_id}/my_list_status
-  // MAL requires application/x-www-form-urlencoded format
-  Future<mal_status.MyAnimeListStatus?> updateMyAnimeListStatus({
-    required int animeId,
-    String? status,
-    bool? isRewatching,
-    int? score,
-    int? numWatchedEpisodes,
-    int? priority,
-    int? numTimesRewatched,
-    int? rewatchValue,
-    String? tags,
-    String? comments,
-    String? startDate,
-    String? finishDate,
-  }) async {
-    String url = '$animeEndPoint/$animeId/my_list_status';
-
-    _requireMalAccount('Access token required for updating list status');
-
-    // MAL requires form-urlencoded format, not JSON
-    Map<String, String> requestBody = {};
-
-    if (status != null) requestBody['status'] = status;
-    if (isRewatching != null) {
-      requestBody['is_rewatching'] = isRewatching.toString();
-    }
-    if (score != null) requestBody['score'] = score.toString();
-    if (numWatchedEpisodes != null) {
-      requestBody['num_watched_episodes'] = numWatchedEpisodes.toString();
-    }
-    if (priority != null) requestBody['priority'] = priority.toString();
-    if (numTimesRewatched != null) {
-      requestBody['num_times_rewatched'] = numTimesRewatched.toString();
-    }
-    if (rewatchValue != null) {
-      requestBody['rewatch_value'] = rewatchValue.toString();
-    }
-    if (tags != null) requestBody['tags'] = tags;
-    if (comments != null) requestBody['comments'] = comments;
-    if (startDate != null) requestBody['start_date'] = startDate;
-    if (finishDate != null) requestBody['finish_date'] = finishDate;
-
-    final response = await _signedWrite(() => MalConnect.authPatch(
-          url,
-          headers: const {'Content-Type': 'application/x-www-form-urlencoded'},
-          body: requestBody,
-        ));
-
-    if (response.statusCode == 200) {
-      final responseData = json.decode(response.body) as Map<String, dynamic>;
-      if (kDebugMode) {
-        print('List status updated successfully: $responseData');
-      }
-      return mal_status.MyAnimeListStatus.fromJson(responseData);
-    } else {
-      throw Exception(
-          'Failed to update anime list status: ${response.statusCode}');
-    }
-  }
-
-  // Update manga list status - PUT /manga/{manga_id}/my_list_status
-  Future<manga_status.MyMangaListStatus?> updateMyMangaListStatus({
-    required int mangaId,
-    String? status,
-    bool? isRereading,
-    int? score,
-    int? numVolumesRead,
-    int? numChaptersRead,
-    int? priority,
-    int? numTimesReread,
-    int? rereadValue,
-    String? tags,
-    String? comments,
-    String? startDate,
-    String? finishDate,
-  }) async {
-    String url = '$mangaEndPoint/$mangaId/my_list_status';
-
-    _requireMalAccount('Access token required for updating list status');
-
-    Map<String, String> requestBody = {};
-
-    if (status != null) requestBody['status'] = status;
-    if (isRereading != null) {
-      requestBody['is_rereading'] = isRereading.toString();
-    }
-    if (score != null) requestBody['score'] = score.toString();
-    if (numVolumesRead != null) {
-      requestBody['num_volumes_read'] = numVolumesRead.toString();
-    }
-    if (numChaptersRead != null) {
-      requestBody['num_chapters_read'] = numChaptersRead.toString();
-    }
-    if (priority != null) requestBody['priority'] = priority.toString();
-    if (numTimesReread != null) {
-      requestBody['num_times_reread'] = numTimesReread.toString();
-    }
-    if (rereadValue != null) {
-      requestBody['reread_value'] = rereadValue.toString();
-    }
-    if (tags != null) requestBody['tags'] = tags;
-    if (comments != null) requestBody['comments'] = comments;
-    if (startDate != null) requestBody['start_date'] = startDate;
-    if (finishDate != null) requestBody['finish_date'] = finishDate;
-
-    final response = await _signedWrite(() => MalConnect.authPatch(
-          url,
-          headers: const {'Content-Type': 'application/x-www-form-urlencoded'},
-          body: requestBody,
-        ));
-
-    if (response.statusCode == 200) {
-      final responseData = json.decode(response.body) as Map<String, dynamic>;
-      if (kDebugMode) {
-        print('Manga list status updated successfully: $responseData');
-      }
-      return manga_status.MyMangaListStatus.fromJson(responseData);
-    } else {
-      throw Exception(
-          'Failed to update manga list status: ${response.statusCode}');
-    }
-  }
-
-  /// Updates an anime list entry and returns it with MAL's own text dates
-  /// (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`), which [updateMyAnimeListStatus]'s
-  /// model would turn into a `DateTime` and so lose when partial. Dates are
-  /// sent as given.
+  /// Updates an anime list entry (PATCH /anime/{id}/my_list_status) and
+  /// returns it with MAL's own text dates (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`),
+  /// which a `DateTime` would lose when partial. Dates are sent as given.
   Future<MyListStatus> saveAnimeListStatus({
     required int animeId,
     String? status,
@@ -647,7 +437,7 @@ class MalApi {
 
   Future<MyListStatus> _saveListStatus(
       String url, Map<String, Object?> fields) async {
-    _requireMalAccount('Access token required for updating list status');
+    _requireMalAccount();
     final body = listStatusBody(fields);
     final response = await _signedWrite(() => MalConnect.authPatch(
           url,
@@ -665,7 +455,7 @@ class MalApi {
   Future<void> deleteAnimeFromList(int animeId) async {
     String url = '$animeEndPoint/$animeId/my_list_status';
 
-    _requireMalAccount('Access token required for deleting from list');
+    _requireMalAccount();
 
     final response = await _signedWrite(() => MalConnect.authDelete(url));
 
@@ -679,7 +469,7 @@ class MalApi {
   Future<void> deleteMangaFromList(int mangaId) async {
     String url = '$mangaEndPoint/$mangaId/my_list_status';
 
-    _requireMalAccount('Access token required for deleting from list');
+    _requireMalAccount();
 
     final response = await _signedWrite(() => MalConnect.authDelete(url));
 
@@ -689,32 +479,17 @@ class MalApi {
     }
   }
 
-  // Utility methods
+  /// Anime season of today. A season starts on the 28th of the month before
+  /// its first month: 28 December is already next year's winter.
   static SeasonType getSeasonType() {
     final date = DateTime.now();
-    final month = date.month;
-    final day = date.day;
-    SeasonType seasonType;
-
-    if ((month == 12 && day >= 28) ||
-        (month == 1) ||
-        (month == 2) ||
-        (month == 3 && day < 28)) {
-      seasonType = SeasonType.WINTER;
-    } else if ((month == 3 && day >= 28) ||
-        (month == 4) ||
-        (month == 5) ||
-        (month == 6 && day < 28)) {
-      seasonType = SeasonType.SPRING;
-    } else if ((month == 6 && day >= 28) ||
-        (month == 7) ||
-        (month == 8) ||
-        (month == 9 && day < 28)) {
-      seasonType = SeasonType.SUMMER;
-    } else {
-      seasonType = SeasonType.FALL;
-    }
-    return seasonType;
+    final shifted = date.day >= 28 ? date.month % 12 + 1 : date.month;
+    return switch (shifted) {
+      1 || 2 || 3 => SeasonType.WINTER,
+      4 || 5 || 6 => SeasonType.SPRING,
+      7 || 8 || 9 => SeasonType.SUMMER,
+      _ => SeasonType.FALL,
+    };
   }
 
   static String getSeasonName(SeasonType seasonType) {
@@ -727,40 +502,6 @@ class MalApi {
         return "Summer";
       case SeasonType.FALL:
         return "Fall";
-    }
-  }
-
-  static String getRankingTypeValue(RankingType rankingType) {
-    switch (rankingType) {
-      case RankingType.ALL:
-        return "all";
-      case RankingType.AIRING:
-        return "airing";
-      case RankingType.UPCOMING:
-        return "upcoming";
-      case RankingType.TV:
-        return "tv";
-      case RankingType.OVA:
-        return "ova";
-      case RankingType.MOVIE:
-        return "movie";
-      case RankingType.SPECIAL:
-        return "special";
-      case RankingType.BYPOPULARITY:
-        return "bypopularity";
-      case RankingType.FAVOURITE:
-        return "favorite";
-      case RankingType.ONA:
-        return "ona";
-    }
-  }
-
-  static String getSeasonalSortOptionValue(SeasonalAnimeSortOption option) {
-    switch (option) {
-      case SeasonalAnimeSortOption.score:
-        return "anime_score";
-      case SeasonalAnimeSortOption.numListUsers:
-        return "anime_num_list_users";
     }
   }
 
@@ -792,61 +533,11 @@ class MalApi {
     }
   }
 
-  String getMangaListStatusValue(MangaListStatus status) {
-    switch (status) {
-      case MangaListStatus.reading:
-        return 'reading';
-      case MangaListStatus.completed:
-        return 'completed';
-      case MangaListStatus.onHold:
-        return 'on_hold';
-      case MangaListStatus.dropped:
-        return 'dropped';
-      case MangaListStatus.planToRead:
-        return 'plan_to_read';
-    }
-  }
-
-  String getMangaListSortValue(MangaListSort sort) {
-    switch (sort) {
-      case MangaListSort.listScore:
-        return 'list_score';
-      case MangaListSort.listUpdatedAt:
-        return 'list_updated_at';
-      case MangaListSort.mangaTitle:
-        return 'manga_title';
-      case MangaListSort.mangaStartDate:
-        return 'manga_start_date';
-      case MangaListSort.mangaId:
-        return 'manga_id';
-    }
-  }
-
+  /// Year of the season of [getSeasonType]: from 28 December it is the
+  /// winter season of the next year.
   static int getCurrentSeasonYear() {
     final date = DateTime.now();
-    final month = date.month;
-    final day = date.day;
-    if ((month == 12 && day >= 28) ||
-        (month == 1) ||
-        (month == 2) ||
-        (month == 3 && day < 28)) {
-      if (month == 12 && day >= 28) {
-        return date.year + 1;
-      }
-      return date.year;
-    } else if ((month == 3 && day >= 28) ||
-        (month == 4) ||
-        (month == 5) ||
-        (month == 6 && day < 28)) {
-      return date.year;
-    } else if ((month == 6 && day >= 28) ||
-        (month == 7) ||
-        (month == 8) ||
-        (month == 9 && day < 28)) {
-      return date.year;
-    } else {
-      return date.year;
-    }
+    return date.month == 12 && date.day >= 28 ? date.year + 1 : date.year;
   }
 
   /// GET on the MAL API for the selected account. A MyAnimeList account goes
@@ -990,9 +681,9 @@ class MalApi {
       };
 
   /// List writes need a signed in MyAnimeList account.
-  static void _requireMalAccount(String message) {
+  static void _requireMalAccount() {
     if (AccountManagerSingleton().selectedAcc != AccountType.myanimelist) {
-      throw message;
+      throw const MalAccountRequired();
     }
   }
 
@@ -1013,21 +704,11 @@ class MalApi {
   ]) {
     timezonePref ??= Preferences.content.timezone;
     try {
-      final weekday = weekdaysOrderMap[broadcast.dayOfTheWeek];
-      if (weekday == null || broadcast.startTime.isEmpty) return null;
-
-      final timeSplit = broadcast.startTime.split(":");
-      final hours = int.tryParse(timeSplit[0]);
-      final mins = int.tryParse(timeSplit[1]);
-      if (hours == null || mins == null) return null;
-
-      final now = DateTime.now();
-
-      // Get airing date in UTC (subtracts 9h from JST)
+      // Airing date in UTC (9 h before the JST slot); null for an unknown slot.
       final airingDate = getAiringDate(broadcast);
       if (airingDate == null) return null;
 
-      // Adjust time based on user's timezone preference
+      final now = DateTime.now();
       final adjustedTime = getAdjustedTime(airingDate, now, timezonePref);
 
       dateFormat ??= DateFormat('EEEE h:mm a');
@@ -1036,7 +717,7 @@ class MalApi {
 
       return '${dateFormat.format(adjustedTime)} ($tzName)';
     } catch (e) {
-      debugPrint('Error formatting airing date: $e');
+      if (kDebugMode) debugPrint('Error formatting airing date: $e');
     }
     return null;
   }
@@ -1045,8 +726,8 @@ class MalApi {
     final nowDate = DateTime.now();
     try {
       final weekday = weekdaysOrderMap[broadcast.dayOfTheWeek];
-      if (weekday != null) {
-        final timeSplit = broadcast.startTime.split(":");
+      final timeSplit = broadcast.startTime.split(":");
+      if (weekday != null && timeSplit.length >= 2) {
         final hours = int.tryParse(timeSplit[0]);
         final mins = int.tryParse(timeSplit[1]);
         if (hours != null && mins != null) {
@@ -1133,7 +814,7 @@ class MalApi {
       'popularity,num_list_users,num_scoring_users,media_type,status,genres,num_episodes,'
       'broadcast,my_list_status{status,score,num_episodes_watched,is_rewatching,updated_at,priority}';
 
-  /// Weekly schedule of a season (DailyAL `getSchedule`): every anime of [seasonType] of
+  /// Weekly schedule of a season: every anime of [seasonType] of
   /// [year] (all pages of 500), as the raw MAL `node` maps grouped in 8 lists, Monday to
   /// Sunday then "others" (no broadcast slot). The day is the broadcast day in the time zone
   /// [pref] (the preference by default), see [scheduleWeekday].
@@ -1241,50 +922,6 @@ class MalApi {
     return SearchResult(data: [content]);
   }
 
-  /// Convenience method to update the episode count for an anime.
-  /// Validates bounds and auto-completes when reaching total episodes.
-  /// Returns the updated status or null on failure.
-  Future<mal_status.MyAnimeListStatus?> updateEpisodeCount(
-    dynamic content, {
-    int? episodes,
-    int? add,
-  }) async {
-    int totalEpisodes = (episodes ?? 0) + (add ?? 0);
-    if (totalEpisodes < 0) return null;
-
-    String? watchStatus;
-
-    // Check bounds if we have episode count info
-    int? maxEpisodes;
-    int? contentId;
-
-    if (content is MalAnime) {
-      maxEpisodes = content.numEpisodes;
-      contentId = content.id;
-    } else if (content is Anime) {
-      maxEpisodes = content.numEpisodes;
-      contentId = content.id;
-    }
-
-    if (contentId == null) return null;
-
-    if (maxEpisodes != null && maxEpisodes > 0) {
-      if (totalEpisodes > maxEpisodes) {
-        unawaited(Fluttertoast.showToast(msg: "Maximum reached!"));
-        return null;
-      }
-      if (totalEpisodes == maxEpisodes) {
-        watchStatus = "completed";
-      }
-    }
-
-    return await updateMyAnimeListStatus(
-      animeId: contentId,
-      numWatchedEpisodes: totalEpisodes,
-      status: watchStatus,
-    );
-  }
-
   static bool? _maintenance;
   static DateTime _maintenanceCheckedAt =
       DateTime.fromMillisecondsSinceEpoch(0);
@@ -1318,11 +955,6 @@ class MalApi {
   @visibleForTesting
   static void resetMaintenanceCache() => _maintenance = null;
 
-  /// Check if the device has network connectivity.
-  static Future<bool> hasConnection() async {
-    return MalConnect.hasConnection();
-  }
-
   /// Search across all MAL categories (anime, manga, character, person, etc.) via HTML scraping.
   static Future<AllSearchResult?> searchAllCategories(String query) async {
     try {
@@ -1334,7 +966,7 @@ class MalApi {
         return HtmlParsersApp.parseAllSearchResults(document);
       }
     } catch (e) {
-      debugPrint('Error searching all categories: $e');
+      if (kDebugMode) debugPrint('Error searching all categories: $e');
     }
     return null;
   }

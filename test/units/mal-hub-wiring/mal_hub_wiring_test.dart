@@ -217,7 +217,7 @@ void main() {
   group('web client', () {
     test('postJson sends the JSON with the token and the cookies, and retries a refused token', () async {
       final session = MalWebSession(cookies: _FakeCookies('MALSESSIONID=abc123; is_logged_in=1'), platformSupported: true);
-      expect(await session.captureFromWebView(username: 'goddivor'), isTrue);
+      expect(await session.captureFromWebView(username: 'sample_user'), isTrue);
       var token = 0;
       final posts = <http.Request>[];
       final client = MalWebClient(
@@ -257,7 +257,7 @@ void main() {
       addTearDown(tester.view.reset);
       UserMalV2.instance
         ..authResponse = AuthResponse(accessToken: 'token')
-        ..username = 'goddivor'
+        ..username = 'sample_user'
         ..needsReLogin = false
         ..status = AuthStatus.AUTHENTICATED;
       addTearDown(() => UserMalV2.instance

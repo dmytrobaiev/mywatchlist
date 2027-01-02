@@ -1,9 +1,7 @@
-// ignore_for_file: constant_identifier_names
-
 import 'package:flutter/services.dart';
 
 
-enum FilterType { select, date, multiple, equal, single_list }
+enum FilterType { select, date, multiple, equal, singleList }
 
 class FilterOption {
   final FilterType? type;

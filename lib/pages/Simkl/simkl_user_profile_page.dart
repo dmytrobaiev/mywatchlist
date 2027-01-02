@@ -6,13 +6,9 @@ import 'package:mywatchlist/widgets/Simkl/simkl_profile_view.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_states.dart';
 
 /// The "Profile" tab of the home shell for a Simkl account: the signed-in user's own profile
-/// (MAL-like header and tabs from Simkl's data), or a sign-in prompt.
-///
-/// Simkl shows no other user's profile, so [isSelf] false is not used by the shell.
+/// (header and tabs from Simkl's data), or a sign-in prompt. Simkl shows no other user's profile.
 class SimklUserProfilePage extends StatelessWidget {
-  final bool isSelf;
-
-  const SimklUserProfilePage({super.key, required this.isSelf});
+  const SimklUserProfilePage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +17,7 @@ class SimklUserProfilePage extends StatelessWidget {
       listenable: user,
       builder: (context, _) {
         if (!simklSignedIn) {
-          // MAL's signed-out profile: the title bar with the settings, then the prompt.
+          // Signed out: the title bar with the settings, then the prompt.
           return Column(
             children: [
               AppBar(

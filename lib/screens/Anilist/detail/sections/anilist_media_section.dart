@@ -190,7 +190,7 @@ class AnilistLinkChip extends StatelessWidget {
 }
 
 /// A video card: picture with the play button, the title under it. Tap plays it; a long press
-/// copies the link (the MAL page's video card).
+/// copies the link.
 class AnilistVideoCard extends StatelessWidget {
   final String? thumbnail;
   final String title;

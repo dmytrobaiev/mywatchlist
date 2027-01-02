@@ -1,5 +1,3 @@
-// ignore_for_file: deprecated_member_use, unnecessary_null_comparison
-
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/widgets/common/custombutton.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
@@ -56,7 +54,7 @@ class HeaderWidget extends StatelessWidget {
       height: height,
       width: width,
       child: ScrollablePositionedList.builder(
-        initialScrollIndex: validIndex(selectedIndex) ? selectedIndex : 0,
+        initialScrollIndex: selectedIndex >= 0 ? selectedIndex : 0,
         itemCount: header.length,
         scrollDirection: Axis.horizontal,
         itemScrollController: itemScrollController,
@@ -65,10 +63,6 @@ class HeaderWidget extends StatelessWidget {
             headerBodyWidget(header.elementAt(index), index, context),
       ),
     );
-  }
-
-  bool validIndex(int? index) {
-    return index != null && index >= 0;
   }
 
   Widget headerBodyWidget(

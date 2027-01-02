@@ -55,7 +55,6 @@ class _KitsuLoginDialogState extends State<KitsuLoginDialog> {
     String? error;
     try {
       await KitsuAuth().signInWithKitsu(
-        context,
         _username.text.trim(),
         _password.text,
       );

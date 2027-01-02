@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Build configuration the app relies on at startup (#132): checked on the files themselves.
+/// Build configuration the app relies on at startup, checked on the files themselves.
 void main() {
   final pubspec = File('pubspec.yaml').readAsStringSync();
   final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();

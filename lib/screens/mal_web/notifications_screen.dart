@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/main.dart' show appNavigatorKey;
@@ -302,7 +303,7 @@ class MalMessagesFeed extends ChangeNotifier {
       api.prefetchPictures(page.messages);
       notifyListeners();
     } catch (e) {
-      debugPrint('MAL messages feed: $e');
+      if (kDebugMode) debugPrint('MAL messages feed: $e');
     }
   }
 

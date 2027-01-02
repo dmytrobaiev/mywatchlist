@@ -19,22 +19,16 @@ import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Saved Simkl answers of `fixtures/` (copied from the simkl-media-page unit's real captures).
-String fixture(String name) => File('test/units/simkl-redesign/fixtures/$name').readAsStringSync();
+import '../../helpers/without_keys.dart';
+
+/// Saved Simkl answers, shared with the simkl-media-page tests.
+String fixture(String name) => File('test/units/simkl-media-page/fixtures/$name').readAsStringSync();
 
 /// Drops every picture so a widget test never asks the network for one.
 String withoutImages(String html) => html.replaceAll(RegExp(r'<img\b[^>]*>', caseSensitive: false), '');
 
-Object? withoutPictures(Object? json) {
-  if (json is Map) {
-    return {
-      for (final e in json.entries)
-        if (!const {'poster', 'fanart', 'img', 'trailers'}.contains(e.key)) e.key: withoutPictures(e.value),
-    };
-  }
-  if (json is List) return [for (final e in json) withoutPictures(e)];
-  return json;
-}
+/// Drops every picture so a widget test never asks the network for one.
+Object? withoutPictures(Object? json) => withoutKeys(json, const {'poster', 'fanart', 'img', 'trailers'});
 
 http.Response jsonResponse(Object? body, [int status = 200]) => http.Response.bytes(
       utf8.encode(body is String ? body : jsonEncode(body)),

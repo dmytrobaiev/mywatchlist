@@ -251,21 +251,14 @@ String primaryStaffRole(String raw) {
   return bestRole;
 }
 
-/// Theme-aware foreground for empty character/person/staff avatar icons:
-/// black on light themes, white on dark/black themes.
-Color emptyAvatarIconColor(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black;
-
-/// Which outer corners of a [CastPicture] are rounded: DailyAL rounds the
-/// side facing the edge of the row (character on the left, voice actor on
-/// the right).
+/// Which outer corners of a [CastPicture] are rounded: the side facing the
+/// edge of the row (character on the left, voice actor on the right).
 enum CastPictureSide { start, end, all }
 
-/// A character's, voice actor's or staff member's portrait in DailyAL's
-/// shape: a 5:6 picture with rounded outer corners. Unlike DailyAL there is
-/// no elevation and nothing painted behind the picture (owner's rule: no
-/// grey shadow or box). A missing picture (MAL's question mark, broken link)
-/// is the round person placeholder of [RoundAvatar], never a grey rectangle.
+/// A character's, voice actor's or staff member's portrait: a 5:6 picture
+/// with rounded outer corners, without elevation or anything painted behind
+/// it. A missing picture (MAL's question mark, broken link) is the round
+/// person placeholder of [RoundAvatar], never a grey rectangle.
 class CastPicture extends StatelessWidget {
   final String? url;
   final double width;
@@ -578,7 +571,7 @@ class _StaffCrewTile extends StatelessWidget {
 }
 
 /// Characters (with their voice actor), manga characters or staff of a
-/// detail page, laid out like DailyAL: pages of three rows (grid, swiped
+/// detail page: pages of three rows (grid, swiped
 /// sideways) or one vertical list. An anime row is the character's portrait,
 /// name and role on the left, the voice actor's name, language and portrait
 /// on the right; a manga or staff row is the portrait, the name and the role.
@@ -625,7 +618,7 @@ class AnimeCharacterWidget extends StatelessWidget {
       return _CharacterPages(
         length: _length,
         itemBuilder: _row,
-        // DailyAL shows a slice of the next page; manga rows are narrower.
+        // A slice of the next page shows; manga rows are narrower.
         viewportFraction: (_isManga || _isStaff) ? .79 : .89,
         itemsPerPage: _rowsPerPage,
         itemHeight: _rowHeight,
@@ -661,7 +654,7 @@ Widget _castPicture(
   );
 }
 
-/// DailyAL's anime row: character portrait | names | voice actor portrait.
+/// An anime row: character portrait | names | voice actor portrait.
 class _CharacterVoiceRow extends StatelessWidget {
   final CharactersVoiceActors details;
 
@@ -707,7 +700,7 @@ class _CharacterVoiceRow extends StatelessWidget {
   }
 }
 
-/// DailyAL's manga row (also used for staff): portrait, then name and role.
+/// A manga row (also used for staff): portrait, then name and role.
 class _SingleRow extends StatelessWidget {
   final CharacterNode node;
   final String role;
@@ -754,7 +747,7 @@ class _SingleRow extends StatelessWidget {
   }
 }
 
-/// A name and, under it, a smaller role (DailyAL's two-line label). [end]
+/// A name and, under it, a smaller role. [end]
 /// aligns both to the end of the row (voice actor side).
 class CastNameAndRole extends StatelessWidget {
   final String name;
@@ -803,7 +796,7 @@ class CastNameAndRole extends StatelessWidget {
   }
 }
 
-/// Pages of [itemsPerPage] rows (DailyAL's paging grid). The page controller
+/// Pages of [itemsPerPage] rows. The page controller
 /// lives in the state (created once, disposed) and each page is a plain
 /// column of at most [itemsPerPage] rows of a fixed height.
 class _CharacterPages extends StatefulWidget {

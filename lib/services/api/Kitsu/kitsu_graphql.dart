@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_cast_jsonapi.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_json.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_transport.dart' show kitsuGraphqlFields;
 
 /// Kitsu answered a GraphQL request with errors and nothing usable in `data`.
@@ -82,21 +83,7 @@ enum KitsuMediaKind {
       value == 'Manga' ? KitsuMediaKind.manga : KitsuMediaKind.anime;
 }
 
-// ---------------------------------------------------------------------------
-// Parsing helpers
-// ---------------------------------------------------------------------------
-
-Map<String, dynamic>? _map(Object? v) => v is Map<String, dynamic> ? v : null;
-
-String? _str(Object? v) {
-  if (v == null) return null;
-  final s = v.toString();
-  return s.isEmpty ? null : s;
-}
-
-int? _int(Object? v) => v is num ? v.toInt() : (v is String ? int.tryParse(v) : null);
-
-double? _dbl(Object? v) => v is num ? v.toDouble() : (v is String ? double.tryParse(v) : null);
+// -- Parsing helpers ------------------------------------------------------------------------------
 
 bool _bool(Object? v) => v == true;
 
@@ -105,26 +92,13 @@ DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v) : null;
 List<String> _strings(Object? v) =>
     v is List ? [for (final e in v) if (e is String) e] : const [];
 
-/// First non-empty value of a locale map (`{"en": "..."}`), English first.
-String? _localized(Object? v) {
-  final m = _map(v);
-  if (m == null) return null;
-  final en = _str(m['en']);
-  if (en != null) return en;
-  for (final value in m.values) {
-    final s = _str(value);
-    if (s != null) return s;
-  }
-  return null;
-}
-
 /// The non-null `nodes` of a connection, each mapped by [parse] (a `null` result drops the node).
 List<T> _mapNodes<T>(Object? connection, T? Function(Map<String, dynamic>) parse) {
-  final nodes = _map(connection)?['nodes'];
+  final nodes = kitsuMap(connection)?['nodes'];
   if (nodes is! List) return const [];
   final out = <T>[];
   for (final node in nodes) {
-    final m = _map(node);
+    final m = kitsuMap(node);
     if (m == null) continue;
     final parsed = parse(m);
     if (parsed != null) out.add(parsed);
@@ -132,9 +106,7 @@ List<T> _mapNodes<T>(Object? connection, T? Function(Map<String, dynamic>) parse
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// Pagination
-// ---------------------------------------------------------------------------
+// -- Pagination -----------------------------------------------------------------------------------
 
 /// Arguments of one cursor page: `first` items after the opaque cursor [after].
 class KitsuPageArgs {
@@ -186,21 +158,19 @@ class KitsuConnection<T> {
 
   /// Parses a connection object (`totalCount`, `pageInfo`, `nodes`); [json] may be `null`.
   static KitsuConnection<T> parse<T>(Object? json, T? Function(Map<String, dynamic>) parseNode) {
-    final m = _map(json);
+    final m = kitsuMap(json);
     if (m == null) return KitsuConnection<T>(nodes: const []);
-    final info = _map(m['pageInfo']);
+    final info = kitsuMap(m['pageInfo']);
     return KitsuConnection<T>(
       nodes: _mapNodes(m, parseNode),
-      totalCount: _int(m['totalCount']),
+      totalCount: kitsuInt(m['totalCount']),
       hasNextPage: _bool(info?['hasNextPage']),
-      endCursor: _str(info?['endCursor']),
+      endCursor: kitsuStr(info?['endCursor']),
     );
   }
 }
 
-// ---------------------------------------------------------------------------
-// Shared value types
-// ---------------------------------------------------------------------------
+// -- Shared value types ---------------------------------------------------------------------------
 
 class KitsuImage {
   final String url;
@@ -209,10 +179,10 @@ class KitsuImage {
   const KitsuImage(this.url, {this.width, this.height});
 
   static KitsuImage? parse(Object? json) {
-    final original = _map(_map(json)?['original']);
-    final url = _str(original?['url']);
+    final original = kitsuMap(kitsuMap(json)?['original']);
+    final url = kitsuStr(original?['url']);
     if (url == null) return null;
-    return KitsuImage(url, width: _int(original?['width']), height: _int(original?['height']));
+    return KitsuImage(url, width: kitsuInt(original?['width']), height: kitsuInt(original?['height']));
   }
 }
 
@@ -236,12 +206,12 @@ class KitsuTitles {
   String get display => canonical ?? romanized ?? translated ?? original ?? '';
 
   static KitsuTitles parse(Object? json) {
-    final m = _map(json);
+    final m = kitsuMap(json);
     return KitsuTitles(
-      canonical: _str(m?['canonical']),
-      romanized: _str(m?['romanized']),
-      translated: _str(m?['translated']),
-      original: _str(m?['original']),
+      canonical: kitsuStr(m?['canonical']),
+      romanized: kitsuStr(m?['romanized']),
+      translated: kitsuStr(m?['translated']),
+      original: kitsuStr(m?['original']),
       alternatives: _strings(m?['alternatives']),
     );
   }
@@ -259,14 +229,14 @@ class KitsuAuthor {
   String get handle => slug ?? id;
 
   static KitsuAuthor? parse(Object? json) {
-    final m = _map(json);
-    final id = _str(m?['id']);
-    final name = _str(m?['name']);
+    final m = kitsuMap(json);
+    final id = kitsuStr(m?['id']);
+    final name = kitsuStr(m?['name']);
     if (m == null || id == null || name == null) return null;
     return KitsuAuthor(
       id: id,
       name: name,
-      slug: _str(m['slug']),
+      slug: kitsuStr(m['slug']),
       avatar: KitsuImage.parse(m['avatarImage']),
     );
   }
@@ -302,28 +272,26 @@ class KitsuMediaRef {
   });
 
   static KitsuMediaRef? parse(Object? json) {
-    final m = _map(json);
-    final id = _str(m?['id']);
-    final type = _str(m?['__typename']);
+    final m = kitsuMap(json);
+    final id = kitsuStr(m?['id']);
+    final type = kitsuStr(m?['__typename']);
     if (m == null || id == null || (type != 'Anime' && type != 'Manga')) return null;
     return KitsuMediaRef(
       kind: KitsuMediaKind.fromTypename(type),
       id: id,
-      slug: _str(m['slug']),
+      slug: kitsuStr(m['slug']),
       titles: KitsuTitles.parse(m['titles']),
       poster: KitsuImage.parse(m['posterImage']),
-      subtype: _str(m['subtype']),
-      averageRating: _dbl(m['averageRating']),
-      userCount: _int(m['userCount']),
+      subtype: kitsuStr(m['subtype']),
+      averageRating: kitsuDouble(m['averageRating']),
+      userCount: kitsuInt(m['userCount']),
       startDate: _date(m['startDate']),
-      total: _int(m['episodeCount']) ?? _int(m['chapterCount']) ?? 0,
+      total: kitsuInt(m['episodeCount']) ?? kitsuInt(m['chapterCount']) ?? 0,
     );
   }
 }
 
-// ---------------------------------------------------------------------------
-// Media detail
-// ---------------------------------------------------------------------------
+// -- Media detail ---------------------------------------------------------------------------------
 
 class KitsuCategory {
   final String id;
@@ -332,9 +300,9 @@ class KitsuCategory {
   const KitsuCategory({required this.id, required this.slug, required this.title});
 
   static KitsuCategory? parse(Map<String, dynamic> m) {
-    final slug = _str(m['slug']);
+    final slug = kitsuStr(m['slug']);
     if (slug == null) return null;
-    return KitsuCategory(id: _str(m['id']) ?? slug, slug: slug, title: _localized(m['title']) ?? slug);
+    return KitsuCategory(id: kitsuStr(m['id']) ?? slug, slug: slug, title: kitsuLocalized(m['title']) ?? slug);
   }
 }
 
@@ -346,7 +314,7 @@ class KitsuRelation {
 
   static KitsuRelation? parse(Map<String, dynamic> m) {
     final media = KitsuMediaRef.parse(m['destination']);
-    return media == null ? null : KitsuRelation(_str(m['kind']) ?? 'OTHER', media);
+    return media == null ? null : KitsuRelation(kitsuStr(m['kind']) ?? 'OTHER', media);
   }
 }
 
@@ -365,11 +333,11 @@ class KitsuStreamingLink {
   });
 
   static KitsuStreamingLink? parse(Map<String, dynamic> m) {
-    final url = _str(m['url']);
+    final url = kitsuStr(m['url']);
     if (url == null) return null;
     return KitsuStreamingLink(
       url: url,
-      site: _str(_map(m['streamer'])?['siteName']) ?? Uri.tryParse(url)?.host ?? url,
+      site: kitsuStr(kitsuMap(m['streamer'])?['siteName']) ?? Uri.tryParse(url)?.host ?? url,
       subs: _strings(m['subs']),
       dubs: _strings(m['dubs']),
       regions: _strings(m['regions']),
@@ -399,16 +367,16 @@ class KitsuUnit {
   });
 
   static KitsuUnit? parse(Map<String, dynamic> m) {
-    final id = _str(m['id']);
-    final number = _int(m['number']);
+    final id = kitsuStr(m['id']);
+    final number = kitsuInt(m['number']);
     if (id == null || number == null) return null;
     return KitsuUnit(
       id: id,
       number: number,
-      title: _str(_map(m['titles'])?['canonical']),
-      description: _localized(m['description']),
+      title: kitsuStr(kitsuMap(m['titles'])?['canonical']),
+      description: kitsuLocalized(m['description']),
       releasedAt: _date(m['releasedAt'] ?? m['published']),
-      length: _int(m['length']),
+      length: kitsuInt(m['length']),
       thumbnail: KitsuImage.parse(m['thumbnail']),
     );
   }
@@ -437,17 +405,17 @@ class KitsuReaction {
   });
 
   static KitsuReaction? parse(Map<String, dynamic> m) {
-    final id = _str(m['id']);
-    final text = _str(m['reaction']);
+    final id = kitsuStr(m['id']);
+    final text = kitsuStr(m['reaction']);
     final author = KitsuAuthor.parse(m['author']);
     if (id == null || text == null || author == null) return null;
     return KitsuReaction(
       id: id,
       text: text,
-      progress: _int(m['progress']) ?? 0,
+      progress: kitsuInt(m['progress']) ?? 0,
       createdAt: _date(m['createdAt']),
       author: author,
-      likes: _int(_map(m['likes'])?['totalCount']) ?? 0,
+      likes: kitsuInt(kitsuMap(m['likes'])?['totalCount']) ?? 0,
       media: KitsuMediaRef.parse(m['media']),
     );
   }
@@ -482,19 +450,19 @@ class KitsuPost {
   });
 
   static KitsuPost? parse(Map<String, dynamic> m) {
-    final id = _str(m['id']);
+    final id = kitsuStr(m['id']);
     final author = KitsuAuthor.parse(m['author']);
     if (id == null || author == null) return null;
     return KitsuPost(
       id: id,
-      content: _str(m['content']) ?? '',
-      contentHtml: _str(m['contentFormatted']),
+      content: kitsuStr(m['content']) ?? '',
+      contentHtml: kitsuStr(m['contentFormatted']),
       isSpoiler: _bool(m['isSpoiler']),
       isNsfw: _bool(m['isNsfw']),
       createdAt: _date(m['createdAt']),
       author: author,
-      likes: _int(_map(m['likes'])?['totalCount']) ?? 0,
-      comments: _int(_map(m['comments'])?['totalCount']) ?? 0,
+      likes: kitsuInt(kitsuMap(m['likes'])?['totalCount']) ?? 0,
+      comments: kitsuInt(kitsuMap(m['comments'])?['totalCount']) ?? 0,
       media: KitsuMediaRef.parse(m['media']),
     );
   }
@@ -521,18 +489,18 @@ class KitsuComment {
   });
 
   static KitsuComment? parse(Map<String, dynamic> m) {
-    final id = _str(m['id']);
+    final id = kitsuStr(m['id']);
     final author = KitsuAuthor.parse(m['author']);
     if (id == null || author == null) return null;
     final replies = _mapNodes(m['replies'], parse);
     return KitsuComment(
       id: id,
-      content: _str(m['content']) ?? '',
-      contentHtml: _str(m['contentFormatted']),
+      content: kitsuStr(m['content']) ?? '',
+      contentHtml: kitsuStr(m['contentFormatted']),
       createdAt: _date(m['createdAt']),
       author: author,
-      likes: _int(_map(m['likes'])?['totalCount']) ?? 0,
-      repliesCount: _int(_map(m['replies'])?['totalCount']) ?? replies.length,
+      likes: kitsuInt(kitsuMap(m['likes'])?['totalCount']) ?? 0,
+      repliesCount: kitsuInt(kitsuMap(m['replies'])?['totalCount']) ?? replies.length,
       replies: replies,
     );
   }
@@ -552,16 +520,16 @@ class KitsuVoiceActor {
   bool get isJapanese => locale == null || locale!.toLowerCase().startsWith('ja');
 
   static KitsuVoiceActor? parse(Map<String, dynamic> v) {
-    final p = _map(v['person']);
-    final id = _str(p?['id']);
-    final name = _str(p?['name']);
+    final p = kitsuMap(v['person']);
+    final id = kitsuStr(p?['id']);
+    final name = kitsuStr(p?['name']);
     if (p == null || id == null || name == null) return null;
     return KitsuVoiceActor(
       id: id,
       name: name,
-      slug: _str(p['slug']),
+      slug: kitsuStr(p['slug']),
       image: KitsuImage.parse(p['image']),
-      locale: _str(v['locale']),
+      locale: kitsuStr(v['locale']),
     );
   }
 }
@@ -591,19 +559,19 @@ class KitsuCharacterRole {
   });
 
   static KitsuCharacterRole? parse(Map<String, dynamic> m) {
-    final c = _map(m['character']);
-    final id = _str(c?['id']);
-    final name = _str(_map(c?['names'])?['canonical']);
+    final c = kitsuMap(m['character']);
+    final id = kitsuStr(c?['id']);
+    final name = kitsuStr(kitsuMap(c?['names'])?['canonical']);
     if (c == null || id == null || name == null) return null;
     final all = _mapNodes(m['voices'], KitsuVoiceActor.parse);
     // The Japanese voices first, the others in Kitsu's order.
     final voices = [...all.where((v) => v.isJapanese), ...all.where((v) => !v.isJapanese)];
     return KitsuCharacterRole(
       characterId: id,
-      characterSlug: _str(c['slug']),
+      characterSlug: kitsuStr(c['slug']),
       name: name,
       image: KitsuImage.parse(c['image']),
-      role: _str(m['role']) ?? 'BACKGROUND',
+      role: kitsuStr(m['role']) ?? 'BACKGROUND',
       voice: voices.isEmpty || !voices.first.isJapanese ? null : voices.first,
       voices: voices,
     );
@@ -625,16 +593,16 @@ class KitsuStaffMember {
   });
 
   static KitsuStaffMember? parse(Map<String, dynamic> m) {
-    final p = _map(m['person']);
-    final id = _str(p?['id']);
-    final name = _str(p?['name']);
+    final p = kitsuMap(m['person']);
+    final id = kitsuStr(p?['id']);
+    final name = kitsuStr(p?['name']);
     if (p == null || id == null || name == null) return null;
     return KitsuStaffMember(
       personId: id,
-      personSlug: _str(p['slug']),
+      personSlug: kitsuStr(p['slug']),
       name: name,
       image: KitsuImage.parse(p['image']),
-      role: _str(m['role']) ?? '',
+      role: kitsuStr(m['role']) ?? '',
     );
   }
 }
@@ -648,12 +616,12 @@ class KitsuProduction {
   const KitsuProduction({required this.companyId, required this.name, required this.role});
 
   static KitsuProduction? parse(Map<String, dynamic> m) {
-    final c = _map(m['company']);
-    final id = _str(c?['id']);
-    final name = _str(c?['name']);
+    final c = kitsuMap(m['company']);
+    final id = kitsuStr(c?['id']);
+    final name = kitsuStr(c?['name']);
     return id == null || name == null
         ? null
-        : KitsuProduction(companyId: id, name: name, role: _str(m['role']) ?? '');
+        : KitsuProduction(companyId: id, name: name, role: kitsuStr(m['role']) ?? '');
   }
 }
 
@@ -663,13 +631,13 @@ class KitsuQuote {
   const KitsuQuote(this.id, this.lines);
 
   static KitsuQuote? parse(Map<String, dynamic> m) {
-    final id = _str(m['id']);
+    final id = kitsuStr(m['id']);
     if (id == null) return null;
     final lines = _mapNodes<({String? character, String text})>(m['lines'], (l) {
-      final text = _str(l['content']);
+      final text = kitsuStr(l['content']);
       return text == null
           ? null
-          : (character: _str(_map(_map(l['character'])?['names'])?['canonical']), text: text);
+          : (character: kitsuStr(kitsuMap(kitsuMap(l['character'])?['names'])?['canonical']), text: text);
     });
     return KitsuQuote(id, lines);
   }
@@ -794,44 +762,44 @@ class KitsuMediaDetail {
       [for (final p in productions) if (p.role.toUpperCase() == role) p];
 
   static KitsuMediaDetail? parse(Object? json) {
-    final m = _map(json);
-    final id = _str(m?['id']);
-    final slug = _str(m?['slug']);
+    final m = kitsuMap(json);
+    final id = kitsuStr(m?['id']);
+    final slug = kitsuStr(m?['slug']);
     if (m == null || id == null || slug == null) return null;
-    final kind = KitsuMediaKind.fromTypename(_str(m['__typename']));
+    final kind = KitsuMediaKind.fromTypename(kitsuStr(m['__typename']));
     final isAnime = kind == KitsuMediaKind.anime;
     return KitsuMediaDetail(
       kind: kind,
       id: id,
       slug: slug,
       titles: KitsuTitles.parse(m['titles']),
-      description: _localized(m['description']),
+      description: kitsuLocalized(m['description']),
       poster: KitsuImage.parse(m['posterImage']),
       banner: KitsuImage.parse(m['bannerImage']),
-      status: _str(m['status']),
-      tba: _str(m['tba']),
+      status: kitsuStr(m['status']),
+      tba: kitsuStr(m['tba']),
       startDate: _date(m['startDate']),
       endDate: _date(m['endDate']),
-      ageRating: _str(m['ageRating']),
-      ageRatingGuide: _str(m['ageRatingGuide']),
+      ageRating: kitsuStr(m['ageRating']),
+      ageRatingGuide: kitsuStr(m['ageRatingGuide']),
       sfw: m['sfw'] != false,
-      averageRating: _dbl(m['averageRating']),
-      averageRatingRank: _int(m['averageRatingRank']),
-      userCount: _int(m['userCount']),
-      userCountRank: _int(m['userCountRank']),
-      favoritesCount: _int(m['favoritesCount']),
+      averageRating: kitsuDouble(m['averageRating']),
+      averageRatingRank: kitsuInt(m['averageRatingRank']),
+      userCount: kitsuInt(m['userCount']),
+      userCountRank: kitsuInt(m['userCountRank']),
+      favoritesCount: kitsuInt(m['favoritesCount']),
       nextRelease: _date(m['nextRelease']),
       originCountries: _strings(m['originCountries']),
       originLanguages: _strings(m['originLanguages']),
-      subtype: _str(m['subtype']),
-      season: _str(m['season']),
-      episodeCount: _int(m['episodeCount']),
-      episodeLength: _int(m['episodeLength']),
-      totalLength: _int(m['totalLength']),
-      youtubeTrailerVideoId: _str(m['youtubeTrailerVideoId']),
+      subtype: kitsuStr(m['subtype']),
+      season: kitsuStr(m['season']),
+      episodeCount: kitsuInt(m['episodeCount']),
+      episodeLength: kitsuInt(m['episodeLength']),
+      totalLength: kitsuInt(m['totalLength']),
+      youtubeTrailerVideoId: kitsuStr(m['youtubeTrailerVideoId']),
       streamingLinks: _mapNodes(m['streamingLinks'], KitsuStreamingLink.parse),
-      chapterCount: _int(m['chapterCount']),
-      volumeCount: _int(m['volumeCount']),
+      chapterCount: kitsuInt(m['chapterCount']),
+      volumeCount: kitsuInt(m['volumeCount']),
       units: KitsuConnection.parse(isAnime ? m['episodes'] : m['chapters'], KitsuUnit.parse),
       volumes: _mapNodes(m['volumes'], KitsuUnit.parse),
       categories: _mapNodes(m['categories'], KitsuCategory.parse),
@@ -842,7 +810,7 @@ class KitsuMediaDetail {
       staff: KitsuConnection.parse(m['staff'], KitsuStaffMember.parse),
       productions: _mapNodes(m['productions'], KitsuProduction.parse),
       quotes: KitsuConnection.parse(m['quotes'], KitsuQuote.parse),
-      myLibraryEntry: _map(m['myLibraryEntry']),
+      myLibraryEntry: kitsuMap(m['myLibraryEntry']),
       mineAsked: m.containsKey('myLibraryEntry'),
     );
   }
@@ -886,11 +854,11 @@ class KitsuRatingFrequencies {
   }
 
   static KitsuRatingFrequencies parse(Map<String, dynamic> document) {
-    final raw = _map(_map(_map(document['data'])?['attributes'])?['ratingFrequencies']);
+    final raw = kitsuMap(kitsuMap(kitsuMap(document['data'])?['attributes'])?['ratingFrequencies']);
     final counts = <int, int>{};
     raw?.forEach((key, value) {
       final step = int.tryParse(key);
-      final count = _int(value);
+      final count = kitsuInt(value);
       if (step != null && count != null && count > 0) counts[step] = count;
     });
     return KitsuRatingFrequencies(counts);
@@ -904,9 +872,7 @@ class KitsuPostThread {
   const KitsuPostThread(this.post, this.comments);
 }
 
-// ---------------------------------------------------------------------------
-// Profile
-// ---------------------------------------------------------------------------
+// -- Profile --------------------------------------------------------------------------------------
 
 class KitsuSiteLink {
   final String site;
@@ -971,31 +937,31 @@ class KitsuProfileSummary {
   });
 
   static KitsuProfileSummary? parse(Object? json) {
-    final m = _map(json);
-    final id = _str(m?['id']);
-    final name = _str(m?['name']);
+    final m = kitsuMap(json);
+    final id = kitsuStr(m?['id']);
+    final name = kitsuStr(m?['name']);
     if (m == null || id == null || name == null) return null;
-    int count(String key) => _int(_map(m[key])?['totalCount']) ?? 0;
-    final waifu = _map(m['waifu']);
-    final pinned = _map(m['pinnedPost']);
+    int count(String key) => kitsuInt(kitsuMap(m[key])?['totalCount']) ?? 0;
+    final waifu = kitsuMap(m['waifu']);
+    final pinned = kitsuMap(m['pinnedPost']);
     return KitsuProfileSummary(
       id: id,
       name: name,
-      slug: _str(m['slug']),
-      about: _str(m['about']),
-      location: _str(m['location']),
-      gender: _str(m['gender']),
+      slug: kitsuStr(m['slug']),
+      about: kitsuStr(m['about']),
+      location: kitsuStr(m['location']),
+      gender: kitsuStr(m['gender']),
       birthday: _date(m['birthday']),
       createdAt: _date(m['createdAt']),
-      url: _str(m['url']),
-      proTier: _str(m['proTier']),
-      proMessage: _str(m['proMessage']),
+      url: kitsuStr(m['url']),
+      proTier: kitsuStr(m['proTier']),
+      proMessage: kitsuStr(m['proMessage']),
       avatar: KitsuImage.parse(m['avatarImage']),
       banner: KitsuImage.parse(m['bannerImage']),
       pinnedPost: pinned == null ? null : KitsuPost.parse(pinned),
       siteLinks: _mapNodes(m['siteLinks'], (l) {
-        final url = _str(l['url']);
-        return url == null ? null : KitsuSiteLink(_str(_map(l['site'])?['name']) ?? '', url);
+        final url = kitsuStr(l['url']);
+        return url == null ? null : KitsuSiteLink(kitsuStr(kitsuMap(l['site'])?['name']) ?? '', url);
       }),
       followers: count('followers'),
       following: count('following'),
@@ -1003,9 +969,9 @@ class KitsuProfileSummary {
       comments: count('comments'),
       reactions: count('mediaReactions'),
       activity: count('libraryEvents'),
-      waifuName: _str(_map(waifu?['names'])?['canonical']),
+      waifuName: kitsuStr(kitsuMap(waifu?['names'])?['canonical']),
       waifuImage: KitsuImage.parse(waifu?['image']),
-      waifuOrHusbando: _str(m['waifuOrHusbando']),
+      waifuOrHusbando: kitsuStr(m['waifuOrHusbando']),
     );
   }
 }
@@ -1036,16 +1002,16 @@ class KitsuLibraryEvent {
   }
 
   static KitsuLibraryEvent? parse(Map<String, dynamic> m) {
-    final id = _str(m['id']);
+    final id = kitsuStr(m['id']);
     final media = KitsuMediaRef.parse(m['media']);
     if (id == null || media == null) return null;
     final changes = <String, List<Object?>>{};
-    _map(m['changedData'])?.forEach((key, value) {
+    kitsuMap(m['changedData'])?.forEach((key, value) {
       if (value is List) changes[key] = List<Object?>.from(value);
     });
     return KitsuLibraryEvent(
       id: id,
-      kind: _str(m['kind']) ?? 'UPDATED',
+      kind: kitsuStr(m['kind']) ?? 'UPDATED',
       media: media,
       createdAt: _date(m['createdAt']),
       changes: changes,
@@ -1073,22 +1039,22 @@ class KitsuFavourite {
   });
 
   static KitsuFavourite? parse(Map<String, dynamic> m) {
-    final id = _str(m['id']);
-    final item = _map(m['item']);
-    final type = _str(item?['__typename']);
-    final itemId = _str(item?['id']);
+    final id = kitsuStr(m['id']);
+    final item = kitsuMap(m['item']);
+    final type = kitsuStr(item?['__typename']);
+    final itemId = kitsuStr(item?['id']);
     if (id == null || item == null || type == null || itemId == null) return null;
     final name = switch (type) {
-      'Character' => _str(_map(item['names'])?['canonical']),
-      'Person' => _str(item['name']),
-      _ => _str(_map(item['titles'])?['canonical']),
+      'Character' => kitsuStr(kitsuMap(item['names'])?['canonical']),
+      'Person' => kitsuStr(item['name']),
+      _ => kitsuStr(kitsuMap(item['titles'])?['canonical']),
     };
     if (name == null) return null;
     return KitsuFavourite(
       id: id,
       type: type,
       itemId: itemId,
-      slug: _str(item['slug']),
+      slug: kitsuStr(item['slug']),
       name: name,
       image: KitsuImage.parse(type == 'Anime' || type == 'Manga' ? item['posterImage'] : item['image']),
     );
@@ -1115,22 +1081,20 @@ class KitsuLibraryItem {
   });
 
   static KitsuLibraryItem? parse(Map<String, dynamic> m) {
-    final id = _str(m['id']);
+    final id = kitsuStr(m['id']);
     final media = KitsuMediaRef.parse(m['media']);
     if (id == null || media == null) return null;
     return KitsuLibraryItem(
       id: id,
-      status: _str(m['status']) ?? 'CURRENT',
-      progress: _int(m['progress']) ?? 0,
-      rating: _int(m['rating']),
+      status: kitsuStr(m['status']) ?? 'CURRENT',
+      progress: kitsuInt(m['progress']) ?? 0,
+      rating: kitsuInt(m['rating']),
       media: media,
     );
   }
 }
 
-// ---------------------------------------------------------------------------
-// Feeds and groups (JSON:API: GraphQL has no feed or group types)
-// ---------------------------------------------------------------------------
+// -- Feeds and groups (JSON:API: GraphQL has no feed or group types) ------------------------------
 
 /// What an activity of a feed is about.
 enum KitsuFeedVerb { post, comment, mediaReaction, other }
@@ -1220,7 +1184,7 @@ class KitsuFeedPage {
   bool get hasMore => nextCursor != null;
 
   static String? cursorOf(Map<String, dynamic> document) {
-    final next = _str(_map(document['links'])?['next']);
+    final next = kitsuStr(kitsuMap(document['links'])?['next']);
     if (next == null) return null;
     return Uri.tryParse(next)?.queryParameters['page[cursor]'];
   }
@@ -1231,23 +1195,23 @@ class KitsuFeedPage {
     final included0 = document['included'];
     if (included0 is List) {
       for (final e in included0) {
-        final m = _map(e);
+        final m = kitsuMap(e);
         if (m == null) continue;
         included['${m['type']}:${m['id']}'] = m;
       }
     }
 
     KitsuFeedUser? user(Map<String, dynamic> resource) {
-      final ref = _map(_map(_map(resource['relationships'])?['user'])?['data']);
+      final ref = kitsuMap(kitsuMap(kitsuMap(resource['relationships'])?['user'])?['data']);
       final u = included['users:${ref?['id']}'];
-      final attributes = _map(u?['attributes']);
-      final name = _str(attributes?['name']);
+      final attributes = kitsuMap(u?['attributes']);
+      final name = kitsuStr(attributes?['name']);
       if (u == null || name == null) return null;
       return KitsuFeedUser(
-        id: _str(u['id']) ?? '',
+        id: kitsuStr(u['id']) ?? '',
         name: name,
-        slug: _str(attributes?['slug']),
-        avatarUrl: _str(_map(attributes?['avatar'])?['original']),
+        slug: kitsuStr(attributes?['slug']),
+        avatarUrl: kitsuStr(kitsuMap(attributes?['avatar'])?['original']),
       );
     }
 
@@ -1255,10 +1219,10 @@ class KitsuFeedPage {
     final order = <String>[];
     if (data is List) {
       for (final g in data) {
-        final refs = _map(_map(_map(g)?['relationships'])?['activities'])?['data'];
+        final refs = kitsuMap(kitsuMap(kitsuMap(g)?['relationships'])?['activities'])?['data'];
         if (refs is List) {
           for (final r in refs) {
-            final id = _str(_map(r)?['id']);
+            final id = kitsuStr(kitsuMap(r)?['id']);
             if (id != null) order.add(id);
           }
         }
@@ -1268,12 +1232,12 @@ class KitsuFeedPage {
     final items = <KitsuFeedItem>[];
     for (final id in order) {
       final a = included['activities:$id'];
-      final attributes = _map(a?['attributes']);
-      final foreignId = _str(attributes?['foreignId']);
+      final attributes = kitsuMap(a?['attributes']);
+      final foreignId = kitsuStr(attributes?['foreignId']);
       if (a == null || attributes == null || foreignId == null) continue;
       final colon = foreignId.indexOf(':');
       final subjectId = colon < 0 ? foreignId : foreignId.substring(colon + 1);
-      final verb = switch (_str(attributes['verb'])) {
+      final verb = switch (kitsuStr(attributes['verb'])) {
         'post' => KitsuFeedVerb.post,
         'comment' => KitsuFeedVerb.comment,
         'media_reaction' => KitsuFeedVerb.mediaReaction,
@@ -1283,28 +1247,28 @@ class KitsuFeedPage {
       KitsuFeedComment? comment;
       if (verb == KitsuFeedVerb.post) {
         final p = included['posts:$subjectId'];
-        final pa = _map(p?['attributes']);
+        final pa = kitsuMap(p?['attributes']);
         if (p != null && pa != null) {
           post = KitsuFeedPost(
             id: subjectId,
-            content: _str(pa['content']) ?? '',
-            contentHtml: _str(pa['contentFormatted']),
+            content: kitsuStr(pa['content']) ?? '',
+            contentHtml: kitsuStr(pa['contentFormatted']),
             isSpoiler: _bool(pa['spoiler']),
             isNsfw: _bool(pa['nsfw']),
             createdAt: _date(pa['createdAt']),
-            commentsCount: _int(pa['commentsCount']) ?? 0,
-            likesCount: _int(pa['postLikesCount']) ?? 0,
+            commentsCount: kitsuInt(pa['commentsCount']) ?? 0,
+            likesCount: kitsuInt(pa['postLikesCount']) ?? 0,
             user: user(p),
           );
         }
       } else if (verb == KitsuFeedVerb.comment) {
         final c = included['comments:$subjectId'];
-        final ca = _map(c?['attributes']);
+        final ca = kitsuMap(c?['attributes']);
         if (c != null && ca != null) {
           comment = KitsuFeedComment(
             id: subjectId,
-            content: _str(ca['content']) ?? '',
-            contentHtml: _str(ca['contentFormatted']),
+            content: kitsuStr(ca['content']) ?? '',
+            contentHtml: kitsuStr(ca['contentFormatted']),
             createdAt: _date(ca['createdAt']),
             user: user(c),
           );
@@ -1316,7 +1280,7 @@ class KitsuFeedPage {
         foreignId: foreignId,
         subjectId: subjectId,
         time: _date(attributes['time']),
-        progress: _int(attributes['progress']),
+        progress: kitsuInt(attributes['progress']),
         post: post,
         comment: comment,
       ));
@@ -1346,19 +1310,19 @@ class KitsuGroup {
   });
 
   static KitsuGroup? parse(Map<String, dynamic> resource) {
-    final id = _str(resource['id']);
-    final a = _map(resource['attributes']);
-    final name = _str(a?['name']);
+    final id = kitsuStr(resource['id']);
+    final a = kitsuMap(resource['attributes']);
+    final name = kitsuStr(a?['name']);
     if (id == null || a == null || name == null) return null;
     return KitsuGroup(
       id: id,
       name: name,
-      slug: _str(a['slug']),
-      tagline: _str(a['tagline']),
-      membersCount: _int(a['membersCount']) ?? 0,
+      slug: kitsuStr(a['slug']),
+      tagline: kitsuStr(a['tagline']),
+      membersCount: kitsuInt(a['membersCount']) ?? 0,
       lastActivityAt: _date(a['lastActivityAt']),
       nsfw: _bool(a['nsfw']),
-      avatarUrl: _str(_map(a['avatar'])?['medium']) ?? _str(_map(a['avatar'])?['original']),
+      avatarUrl: kitsuStr(kitsuMap(a['avatar'])?['medium']) ?? kitsuStr(kitsuMap(a['avatar'])?['original']),
     );
   }
 }
@@ -1372,9 +1336,7 @@ class KitsuGroupPage {
   const KitsuGroupPage(this.groups, this.total, this.nextOffset);
 }
 
-// ---------------------------------------------------------------------------
-// The client
-// ---------------------------------------------------------------------------
+// -- The client -----------------------------------------------------------------------------------
 
 /// The one place that talks to the Kitsu GraphQL API.
 ///
@@ -1408,7 +1370,7 @@ class KitsuGraphql {
     'Content-Type': 'application/json',
   };
 
-  // -- transport ------------------------------------------------------------
+  // -- transport ----------------------------------------------------------------------------------
 
   static bool _isMutation(String document) => document.trimLeft().startsWith('mutation');
 
@@ -1482,7 +1444,7 @@ class KitsuGraphql {
     final untied = <String>[];
     for (final e in decoded.rawErrors) {
       final path = e['path'];
-      final message = _str(e['message']) ?? 'unknown error';
+      final message = kitsuStr(e['message']) ?? 'unknown error';
       if (path is List && path.isNotEmpty && parts.containsKey(path.first)) {
         (errors[path.first as String] ??= KitsuGraphqlError([])).messages.add(message);
       } else {
@@ -1513,17 +1475,17 @@ class KitsuGraphql {
     } else {
       json = text.length > 32 * 1024 ? await compute(_decodeBody, text) : _decodeBody(text);
     }
-    final data = _map(json['data']);
+    final data = kitsuMap(json['data']);
     final errors = <String>[];
     final raw = <Map<String, dynamic>>[];
     var unauthenticated = false;
     final rawErrors = json['errors'];
     if (rawErrors is List) {
       for (final e in rawErrors) {
-        final m = _map(e);
+        final m = kitsuMap(e);
         if (m != null) raw.add(m);
-        errors.add(_str(m?['message']) ?? 'unknown error');
-        final code = _str(_map(m?['extensions'])?['code'])?.toLowerCase() ?? '';
+        errors.add(kitsuStr(m?['message']) ?? 'unknown error');
+        final code = kitsuStr(kitsuMap(m?['extensions'])?['code'])?.toLowerCase() ?? '';
         if (code.contains('unauthenticated') || code.contains('unauthorized')) {
           unauthenticated = true;
         }
@@ -1535,7 +1497,7 @@ class KitsuGraphql {
     return KitsuGraphqlResponse(data ?? const {}, errors, raw);
   }
 
-  // -- documents ------------------------------------------------------------
+  // -- documents ----------------------------------------------------------------------------------
 
   static const String _image = 'original { url width height }';
   static const String _author = 'id name slug avatarImage { $_image }';
@@ -1584,7 +1546,7 @@ $_mediaCard averageRating userCount startDate
 id status progress rating reconsumeCount reconsuming private notes startedAt finishedAt
 nextUnit { id number titles { canonical } thumbnail { $_image } }''';
 
-  /// The query of [mediaDetail]: [bySlug] picks `findXBySlug` over `findXById`; [mine] adds the
+  /// The query of [mediaDetailJson]: [bySlug] picks `findXBySlug` over `findXById`; [mine] adds the
   /// signed-in user's `myLibraryEntry` (sent with the token).
   ///
   /// Everything the first screen of the title page shows, in one request: the header, the
@@ -1650,12 +1612,9 @@ query MediaConnection(\$id: ID!, \$type: MediaTypeEnum!, \$first: Int!, \$after:
 
   static final String mediaReactionsDocument = _mediaConnection(
       'reactions', ', sort: [{ on: UP_VOTES_COUNT, direction: DESCENDING }]', _reactionFields);
-  static final String mediaPostsDocument = _mediaConnection(
-      'posts', ', sort: [{ on: CREATED_AT, direction: DESCENDING }]', _postFields);
   static final String mediaStaffDocument = _mediaConnection('staff', '', _staffFields);
 
-  @visibleForTesting
-  static String unitsDocument(KitsuMediaKind kind) {
+  static String _unitsDocument(KitsuMediaKind kind) {
     final anime = kind == KitsuMediaKind.anime;
     final root = anime ? 'findAnimeById' : 'findMangaById';
     final field = anime ? 'episodes' : 'chapters';
@@ -1667,8 +1626,7 @@ query MediaUnits(\$id: ID!, \$first: Int!, \$after: String) {
 }''';
   }
 
-  @visibleForTesting
-  static const String postDocument = '''
+  static const String _postDocument = '''
 query Post(\$id: ID!, \$first: Int!, \$after: String) {
   findPostById(id: \$id) {
     $_postFields
@@ -1687,8 +1645,7 @@ query Post(\$id: ID!, \$first: Int!, \$after: String) {
   }
 }''';
 
-  @visibleForTesting
-  static const String profileDocument = '''
+  static const String _profileDocument = '''
 query Profile(\$slug: String!) {
   findProfileBySlug(slug: \$slug) {
     id name slug about location gender birthday createdAt url proTier proMessage waifuOrHusbando
@@ -1713,27 +1670,21 @@ query ProfileConnection(\$slug: String!, \$first: Int!, \$after: String) {
   }
 }''';
 
-  @visibleForTesting
-  static final String profileActivityDocument = _profileConnection(
+  static final String _profileActivityDocument = _profileConnection(
       'libraryEvents',
       ', sort: [{ on: CREATED_AT, direction: DESCENDING }]',
       'id kind changedData createdAt media { $_mediaCard }');
-  @visibleForTesting
-  static final String profileReactionsDocument = _profileConnection(
+  static final String _profileReactionsDocument = _profileConnection(
       'mediaReactions',
       ', sort: [{ on: CREATED_AT, direction: DESCENDING }]',
       '$_reactionFields media { $_mediaCard }');
-  @visibleForTesting
-  static final String profilePostsDocument = _profileConnection(
+  static final String _profilePostsDocument = _profileConnection(
       'posts', ', sort: [{ on: CREATED_AT, direction: DESCENDING }]', _postFields);
-  @visibleForTesting
-  static final String profileFollowersDocument =
+  static final String _profileFollowersDocument =
       _profileConnection('followers', ', sort: [{ on: CREATED_AT, direction: DESCENDING }]', _author);
-  @visibleForTesting
-  static final String profileFollowingDocument =
+  static final String _profileFollowingDocument =
       _profileConnection('following', ', sort: [{ on: CREATED_AT, direction: DESCENDING }]', _author);
-  @visibleForTesting
-  static final String profileFavouritesDocument = _profileConnection('favorites', '', '''
+  static final String _profileFavouritesDocument = _profileConnection('favorites', '', '''
 id
 item {
   __typename
@@ -1743,8 +1694,7 @@ item {
   ... on Person { id slug name image { $_image } }
 }''');
 
-  @visibleForTesting
-  static const String profileLibraryDocument = '''
+  static const String _profileLibraryDocument = '''
 query ProfileLibrary(\$slug: String!, \$type: MediaTypeEnum, \$status: [LibraryEntryStatusEnum!], \$first: Int!, \$after: String) {
   findProfileBySlug(slug: \$slug) {
     library {
@@ -1756,31 +1706,18 @@ query ProfileLibrary(\$slug: String!, \$type: MediaTypeEnum, \$status: [LibraryE
   }
 }''';
 
-  @visibleForTesting
-  static const String searchProfilesDocument = '''
+  static const String _searchProfilesDocument = '''
 query SearchProfiles(\$username: String!, \$first: Int!, \$after: String) {
   searchProfileByUsername(username: \$username, first: \$first, after: \$after) {
     $_pageInfo nodes { $_author }
   }
 }''';
 
-  // -- media ----------------------------------------------------------------
+  // -- media --------------------------------------------------------------------------------------
 
-  /// One request for the whole title page ([mediaDetailDocument]). [id] (preferred) or [slug]
-  /// must be given; [units] is the size of the first page of episodes (anime) or chapters (manga).
-  /// Returns `null` when Kitsu has no such title.
-  Future<KitsuMediaDetail?> mediaDetail(
-    KitsuMediaKind kind, {
-    String? slug,
-    String? id,
-    int units = 12,
-    bool auth = false,
-    bool mine = false,
-  }) async =>
-      KitsuMediaDetail.parse(
-          await mediaDetailJson(kind, slug: slug, id: id, units: units, auth: auth, mine: mine));
-
-  /// The title object of [mediaDetail] as Kitsu sent it (what the device keeps); null when
+  /// The whole title page in one request ([mediaDetailDocument]), as Kitsu sent it (what the
+  /// device keeps; `KitsuMediaDetail.parse` reads it). [id] (preferred) or [slug] must be given;
+  /// [units] is the size of the first page of episodes (anime) or chapters (manga). Null when
   /// Kitsu has no such title.
   Future<Map<String, dynamic>?> mediaDetailJson(
     KitsuMediaKind kind, {
@@ -1799,7 +1736,7 @@ query SearchProfiles(\$username: String!, \$first: Int!, \$after: String) {
       auth: auth || mine,
     );
     final root = '${kind == KitsuMediaKind.anime ? 'findAnime' : 'findManga'}${bySlug ? 'BySlug' : 'ById'}';
-    return _map(response.data[root]);
+    return kitsuMap(response.data[root]);
   }
 
   /// The signed-in user's `myLibraryEntry` of the title ([myEntryFields]); null when the title
@@ -1811,7 +1748,7 @@ query SearchProfiles(\$username: String!, \$first: Int!, \$after: String) {
       variables: {'id': id},
       auth: true,
     );
-    return _map(_map(response.data[root])?['myLibraryEntry']);
+    return kitsuMap(kitsuMap(response.data[root])?['myLibraryEntry']);
   }
 
   /// The rating histogram (JSON:API: GraphQL does not expose `ratingFrequencies`).
@@ -1831,7 +1768,7 @@ query SearchProfiles(\$username: String!, \$first: Int!, \$after: String) {
   ) async {
     final response = await execute(document,
         variables: {'id': id, 'type': kind.graphql, ...page.toVariables()});
-    return _map(response.data['findMediaByIdAndType']);
+    return kitsuMap(response.data['findMediaByIdAndType']);
   }
 
   Future<KitsuConnection<KitsuReaction>> mediaReactions(KitsuMediaKind kind, String id,
@@ -1839,11 +1776,6 @@ query SearchProfiles(\$username: String!, \$first: Int!, \$after: String) {
       KitsuConnection.parse(
           (await mediaRootJson(mediaReactionsDocument, kind, id, page))?['reactions'],
           KitsuReaction.parse);
-
-  Future<KitsuConnection<KitsuPost>> mediaPosts(KitsuMediaKind kind, String id,
-          [KitsuPageArgs page = const KitsuPageArgs()]) async =>
-      KitsuConnection.parse(
-          (await mediaRootJson(mediaPostsDocument, kind, id, page))?['posts'], KitsuPost.parse);
 
   /// Characters with every voice actor and their language, main ones first (JSON:API: see
   /// [mediaCastJson]).
@@ -1867,35 +1799,31 @@ query SearchProfiles(\$username: String!, \$first: Int!, \$after: String) {
       KitsuConnection.parse(
           (await mediaRootJson(mediaStaffDocument, kind, id, page))?['staff'], KitsuStaffMember.parse);
 
-  /// Episodes (anime) or chapters (manga), in order, after the ones [mediaDetail] returned.
-  Future<KitsuConnection<KitsuUnit>> mediaUnits(KitsuMediaKind kind, String id,
-          [KitsuPageArgs page = const KitsuPageArgs()]) async =>
-      KitsuConnection.parse(await mediaUnitsJson(kind, id, page), KitsuUnit.parse);
-
-  /// The `episodes` (anime) or `chapters` (manga) connection of [mediaUnits] as Kitsu sent it.
+  /// Episodes (anime) or chapters (manga), in order, after the ones of [mediaDetailJson]: the
+  /// `episodes` or `chapters` connection as Kitsu sent it.
   Future<Map<String, dynamic>?> mediaUnitsJson(KitsuMediaKind kind, String id,
       [KitsuPageArgs page = const KitsuPageArgs()]) async {
-    final response = await execute(unitsDocument(kind), variables: {'id': id, ...page.toVariables()});
-    final root = _map(response.data[kind == KitsuMediaKind.anime ? 'findAnimeById' : 'findMangaById']);
-    return _map(root?[kind == KitsuMediaKind.anime ? 'episodes' : 'chapters']);
+    final response = await execute(_unitsDocument(kind), variables: {'id': id, ...page.toVariables()});
+    final root = kitsuMap(response.data[kind == KitsuMediaKind.anime ? 'findAnimeById' : 'findMangaById']);
+    return kitsuMap(root?[kind == KitsuMediaKind.anime ? 'episodes' : 'chapters']);
   }
 
-  // -- posts ----------------------------------------------------------------
+  // -- posts --------------------------------------------------------------------------------------
 
   /// A post with a page of its comments (each with its first replies); `null` when deleted.
   Future<KitsuPostThread?> post(String id, [KitsuPageArgs page = const KitsuPageArgs()]) async {
-    final response = await execute(postDocument, variables: {'id': id, ...page.toVariables()});
-    final root = _map(response.data['findPostById']);
+    final response = await execute(_postDocument, variables: {'id': id, ...page.toVariables()});
+    final root = kitsuMap(response.data['findPostById']);
     final post = root == null ? null : KitsuPost.parse(root);
     if (root == null || post == null) return null;
     return KitsuPostThread(post, KitsuConnection.parse(root['thread'], KitsuComment.parse));
   }
 
-  // -- profiles -------------------------------------------------------------
+  // -- profiles -----------------------------------------------------------------------------------
 
   /// The header of a profile by slug (or the user's name); `null` when it does not exist.
   Future<KitsuProfileSummary?> profile(String slug) async {
-    final response = await execute(profileDocument, variables: {'slug': slug});
+    final response = await execute(_profileDocument, variables: {'slug': slug});
     return KitsuProfileSummary.parse(response.data['findProfileBySlug']);
   }
 
@@ -1907,33 +1835,33 @@ query SearchProfiles(\$username: String!, \$first: Int!, \$after: String) {
     T? Function(Map<String, dynamic>) parse,
   ) async {
     final response = await execute(document, variables: {'slug': slug, ...page.toVariables()});
-    return KitsuConnection.parse(_map(response.data['findProfileBySlug'])?[field], parse);
+    return KitsuConnection.parse(kitsuMap(response.data['findProfileBySlug'])?[field], parse);
   }
 
   Future<KitsuConnection<KitsuLibraryEvent>> profileActivity(String slug,
           [KitsuPageArgs page = const KitsuPageArgs()]) =>
-      _profileList(profileActivityDocument, slug, 'libraryEvents', page, KitsuLibraryEvent.parse);
+      _profileList(_profileActivityDocument, slug, 'libraryEvents', page, KitsuLibraryEvent.parse);
 
   Future<KitsuConnection<KitsuReaction>> profileReactions(String slug,
           [KitsuPageArgs page = const KitsuPageArgs()]) =>
-      _profileList(profileReactionsDocument, slug, 'mediaReactions', page, KitsuReaction.parse);
+      _profileList(_profileReactionsDocument, slug, 'mediaReactions', page, KitsuReaction.parse);
 
   Future<KitsuConnection<KitsuPost>> profilePosts(String slug,
           [KitsuPageArgs page = const KitsuPageArgs()]) =>
-      _profileList(profilePostsDocument, slug, 'posts', page, KitsuPost.parse);
+      _profileList(_profilePostsDocument, slug, 'posts', page, KitsuPost.parse);
 
   Future<KitsuConnection<KitsuAuthor>> profileFollowers(String slug,
           [KitsuPageArgs page = const KitsuPageArgs()]) =>
-      _profileList(profileFollowersDocument, slug, 'followers', page, KitsuAuthor.parse);
+      _profileList(_profileFollowersDocument, slug, 'followers', page, KitsuAuthor.parse);
 
   Future<KitsuConnection<KitsuAuthor>> profileFollowing(String slug,
           [KitsuPageArgs page = const KitsuPageArgs()]) =>
-      _profileList(profileFollowingDocument, slug, 'following', page, KitsuAuthor.parse);
+      _profileList(_profileFollowingDocument, slug, 'following', page, KitsuAuthor.parse);
 
   /// Favourite titles, characters and people; filter by [KitsuFavourite.type] on the client.
   Future<KitsuConnection<KitsuFavourite>> profileFavourites(String slug,
           [KitsuPageArgs page = const KitsuPageArgs()]) =>
-      _profileList(profileFavouritesDocument, slug, 'favorites', page, KitsuFavourite.parse);
+      _profileList(_profileFavouritesDocument, slug, 'favorites', page, KitsuFavourite.parse);
 
   /// A public library page. [statuses] are `LibraryEntryStatusEnum` values (`CURRENT`,
   /// `PLANNED`, `COMPLETED`, `ON_HOLD`, `DROPPED`), `null` for every status; [kind] `null` for
@@ -1944,33 +1872,33 @@ query SearchProfiles(\$username: String!, \$first: Int!, \$after: String) {
     List<String>? statuses,
     KitsuPageArgs page = const KitsuPageArgs(),
   }) async {
-    final response = await execute(profileLibraryDocument, variables: {
+    final response = await execute(_profileLibraryDocument, variables: {
       'slug': slug,
       'type': kind?.graphql,
       'status': statuses,
       ...page.toVariables(),
     });
-    final library = _map(_map(response.data['findProfileBySlug'])?['library']);
+    final library = kitsuMap(kitsuMap(response.data['findProfileBySlug'])?['library']);
     return KitsuConnection.parse(library?['all'], KitsuLibraryItem.parse);
   }
 
   Future<KitsuConnection<KitsuAuthor>> searchProfiles(String username,
       [KitsuPageArgs page = const KitsuPageArgs()]) async {
     final response =
-        await execute(searchProfilesDocument, variables: {'username': username, ...page.toVariables()});
+        await execute(_searchProfilesDocument, variables: {'username': username, ...page.toVariables()});
     return KitsuConnection.parse(response.data['searchProfileByUsername'], KitsuAuthor.parse);
   }
 
-  // -- feeds and groups (JSON:API) -------------------------------------------
+  // -- feeds and groups (JSON:API) ----------------------------------------------------------------
 
-  Future<KitsuFeedPage> _feed(String path, String? cursor, int limit, {Map<String, String>? extra, bool auth = false}) async {
+  Future<KitsuFeedPage> _feed(String path, String? cursor, int limit, {Map<String, String>? extra}) async {
     final query = <String, String>{
       'include': 'subject,subject.user',
       'page[limit]': '${limit.clamp(1, 40)}',
       if (cursor != null) 'page[cursor]': cursor,
       ...?extra,
     };
-    return KitsuFeedPage.parse(await _rest.getJson(path, query: query, auth: auth));
+    return KitsuFeedPage.parse(await _rest.getJson(path, query: query));
   }
 
   /// The site-wide feed: posts, comments and reactions, newest first.
@@ -1991,10 +1919,6 @@ query SearchProfiles(\$username: String!, \$first: Int!, \$after: String) {
   Future<KitsuFeedPage> userFeed(String userId, {String? cursor, int limit = 20}) =>
       _feed('/feeds/user_aggr/$userId', cursor, limit);
 
-  /// The timeline of the signed-in user (people they follow). Needs the token.
-  Future<KitsuFeedPage> timelineFeed(String userId, {String? cursor, int limit = 20}) =>
-      _feed('/feeds/timeline/$userId', cursor, limit, auth: true);
-
   /// The groups directory, most recently active first by default.
   Future<KitsuGroupPage> groups({
     int offset = 0,
@@ -2014,10 +1938,10 @@ query SearchProfiles(\$username: String!, \$first: Int!, \$after: String) {
     final groups = <KitsuGroup>[
       if (raw is List)
         for (final e in raw)
-          if (_map(e) case final m? when KitsuGroup.parse(m) != null) KitsuGroup.parse(m)!,
+          if (kitsuMap(e) case final m? when KitsuGroup.parse(m) != null) KitsuGroup.parse(m)!,
     ];
-    final total = _int(_map(document['meta'])?['count']);
-    final hasNext = _map(document['links'])?['next'] != null;
+    final total = kitsuInt(kitsuMap(document['meta'])?['count']);
+    final hasNext = kitsuMap(document['links'])?['next'] != null;
     return KitsuGroupPage(groups, total, hasNext ? offset + size : null);
   }
 }

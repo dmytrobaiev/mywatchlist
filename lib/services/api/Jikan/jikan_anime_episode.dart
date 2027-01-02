@@ -1,4 +1,7 @@
+import 'package:mywatchlist/services/api/Jikan/jikan_common.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart';
+
+export 'package:mywatchlist/services/api/Jikan/jikan_common.dart' show Pagination;
 
 class AnimeEpisode {
   final int? malId;
@@ -54,24 +57,6 @@ class AnimeEpisode {
       recap: json['recap'] as bool?,
       forumUrl: (json['forumUrl'] ?? json['forum_url']) as String?,
       imageUrl: rawImage is String && rawImage.trim().isNotEmpty ? rawImage.trim() : null,
-    );
-  }
-}
-
-class Pagination {
-  final int? lastVisiblePage;
-  final bool? hasNextPage;
-
-  Pagination({
-    this.lastVisiblePage,
-    this.hasNextPage,
-  });
-
-  factory Pagination.fromJson(Map<String, dynamic>? json) {
-    if (json == null) return Pagination(hasNextPage: false);
-    return Pagination(
-      lastVisiblePage: jikanLastVisiblePage(json),
-      hasNextPage: jikanHasNextPage(json),
     );
   }
 }

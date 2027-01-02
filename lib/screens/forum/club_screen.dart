@@ -5,9 +5,7 @@ import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/character_screen.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
-import 'package:mywatchlist/screens/forum/club_comments_screen.dart';
-import 'package:mywatchlist/screens/forum/club_forum_screen.dart';
-import 'package:mywatchlist/screens/forum/club_members_screen.dart';
+import 'package:mywatchlist/screens/forum/club_view_all_screen.dart';
 import 'package:mywatchlist/services/api/MAL/mal_clubs_api.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
 import 'package:mywatchlist/services/api/MAL/models/club/club_data.dart';
@@ -306,10 +304,10 @@ class _ClubScreenState extends State<ClubScreen> {
         if (index == comments.length) {
           return _viewAllButton(
             S.current.Fc_View_All_Comments,
-            () => ClubCommentsScreen(
+            () => ClubViewAllScreen.comments(
               clubId: _id,
               clubTitle: _clubTitle,
-              staffPositionMap: _staffPositions,
+              staffPositions: _staffPositions,
             ),
           );
         }
@@ -328,7 +326,7 @@ class _ClubScreenState extends State<ClubScreen> {
         if (index == topics.length) {
           return _viewAllButton(
             S.current.Fc_View_All_Topics,
-            () => ClubForumScreen(clubId: _id, clubTitle: _clubTitle),
+            () => ClubViewAllScreen.topics(clubId: _id, clubTitle: _clubTitle),
           );
         }
         return ClubTopicTile(topic: topics[index]);
@@ -338,13 +336,6 @@ class _ClubScreenState extends State<ClubScreen> {
 
   Widget _buildStaff() {
     final staffs = _clubData?.details?.staffs ?? const <ClubStaff>[];
-    if (staffs.isEmpty) {
-      return ForumMessage(
-        icon: Icons.badge_outlined,
-        title: S.current.Fc_Staff_Empty,
-        scrollable: false,
-      );
-    }
     return ListView.builder(
       padding: const EdgeInsets.only(top: 8, bottom: 96),
       itemCount: staffs.length,
@@ -365,10 +356,10 @@ class _ClubScreenState extends State<ClubScreen> {
         if (index == members.length) {
           return _viewAllButton(
             S.current.Fc_View_All_Members,
-            () => ClubMembersScreen(
+            () => ClubViewAllScreen.members(
               clubId: _id,
               clubTitle: _clubTitle,
-              staffPositionMap: _staffPositions,
+              staffPositions: _staffPositions,
             ),
           );
         }

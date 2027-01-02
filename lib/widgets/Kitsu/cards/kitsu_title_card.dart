@@ -9,6 +9,7 @@ import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/widgets/Kitsu/cards/kitsu_quick_add_flow.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_user_list_adapter.dart' show kitsuStatusShortLabel;
+import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_format.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_rows.dart' show kitsuStatusLabel;
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
@@ -19,9 +20,7 @@ export 'package:mywatchlist/widgets/Kitsu/cards/kitsu_quick_add_flow.dart'
     show KitsuCardEditor, KitsuCardEnvironment, KitsuCardScope, KitsuCardTitle, kitsuAddOrEdit, kitsuCardBusy;
 
 // One NumberFormat per locale: a card is built many times while a row scrolls.
-final Map<String, NumberFormat> _compact = {};
 final Map<String, NumberFormat> _percent = {};
-String _compactOf(int n) => _compact.putIfAbsent(Intl.getCurrentLocale(), NumberFormat.compact).format(n);
 String _percentOf(int score) =>
     _percent.putIfAbsent(Intl.getCurrentLocale(), NumberFormat.percentPattern).format(score / 100);
 
@@ -33,15 +32,15 @@ AppColorRole kitsuScoreRole(BuildContext context, int score) {
   return colors.success;
 }
 
-/// How a [KitsuTitleCard] is drawn (MyAnimeList's home card `DisplaySubType`).
+/// How a [KitsuTitleCard] is drawn (the same choices as `DisplaySubType`).
 enum KitsuTitleCardLayout {
   /// The cover with the title over a bottom scrim, Kitsu's approval and members top-start,
   /// an optional band along the top, an optional progress bar, and the status / "+" corner
-  /// bottom-end (MyAnimeList's compact home card).
+  /// bottom-end.
   compact,
 
   /// The cover, a bar with the score and the status button (short status, your score), then
-  /// the title and an optional line under it (MyAnimeList's comfortable card).
+  /// the title and an optional line under it.
   comfortable,
 }
 
@@ -64,7 +63,7 @@ CachedListStatus? kitsuCardEntry({
 }
 
 /// The one Kitsu title card: Home rows, Explore, Search, the people pages, the title page rows.
-/// Drawn like MyAnimeList's home card with its status corner: "+" when the title is not in the
+/// It carries a status corner: "+" when the title is not in the
 /// user's library (a tap adds it with the status for added titles, or opens the Kitsu edit
 /// sheet, see [kitsuAddOrEdit]), the status colour and icon when it is. The status comes from
 /// the shared list status cache, so the corner follows an edit made anywhere; nothing is asked
@@ -514,8 +513,7 @@ class _ProgressPainter extends CustomPainter {
       old.value != value || old.track != track || old.color != color || old.direction != direction;
 }
 
-/// Kitsu's approval (a percentage) and members on a cover, like MyAnimeList's score and members
-/// badge.
+/// Kitsu's approval (a percentage) and members as a badge on a cover.
 class KitsuScoreBadge extends StatelessWidget {
   final int? score;
   final int? popularity;
@@ -548,7 +546,7 @@ class KitsuScoreBadge extends StatelessWidget {
               if (showPopularity) ...[
                 Icon(Icons.people_alt_outlined, size: 11, color: soft),
                 const SizedBox(width: 2),
-                Text(_compactOf(popularity), style: text),
+                Text(KitsuMediaFormat.compact(popularity), style: text),
               ],
             ],
           ),
@@ -589,7 +587,7 @@ String _semantics(CachedListStatus? entry, bool isAnime) {
   return S.current.Card_Edit_Status(kitsuStatusLabel(status, isAnime: isAnime));
 }
 
-/// The status corner of a compact Kitsu card (MyAnimeList's `CardEditButton`): "+" on the
+/// The status corner of a compact Kitsu card (the look of `CardEditButton`): "+" on the
 /// image scrim off the list, the status colour and icon on it.
 class KitsuCardStatusButton extends StatelessWidget {
   final CachedListStatus? entry;
@@ -826,11 +824,9 @@ class _EntryScopeState extends State<_EntryScope> {
   }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Rows and grids
-// ---------------------------------------------------------------------------------------------
+// -- Rows and grids -------------------------------------------------------------------------------
 
-/// A lazy horizontal row of title cards with MyAnimeList's home row metrics: [cardHeight] tall
+/// A lazy horizontal row of title cards: [cardHeight] tall
 /// with 8 of padding, each card [cardWidth] wide plus 12 of side padding.
 class KitsuTitleRow extends StatelessWidget {
   final int itemCount;

@@ -29,7 +29,6 @@ import 'package:mywatchlist/screens/user_profile/user_profile_view.dart'
 import 'package:mywatchlist/widgets/MAL/home/animecharacterwidget.dart'
     show
         StaffCrewSection,
-        emptyAvatarIconColor,
         formatPersonName,
         primaryStaffRole,
         sortStaffBySeniority,
@@ -116,7 +115,7 @@ Widget _wrap(Widget child) => MaterialApp(
 void main() {
   setUpAll(() => S.load(const Locale('en')));
 
-  group('Item 1: AnimePictures 4:3 adaptive height', () {
+  group('AnimePictures 4:3 adaptive height', () {
     test('stripHeightFor adapts to 4:3 width with min 200 and max 280', () {
       expect(AnimePictures.stripHeightFor(390), closeTo(256, 0.01));
       expect(AnimePictures.stripHeightFor(280), 200);
@@ -124,7 +123,7 @@ void main() {
     });
   });
 
-  group('Item 3: Episode countdown without space between value and unit', () {
+  group('Episode countdown without space between value and unit', () {
     test('formats days+hours, hours+minutes, and minutes cleanly', () {
       final now = DateTime.utc(2026, 4, 1, 12, 0);
       final inDays = _sampleEntry(nextAiringAt: now.add(const Duration(days: 6, hours: 5, minutes: 10)));
@@ -137,7 +136,7 @@ void main() {
     });
   });
 
-  group('Item 4: New Comfortable Grid & A/B preference', () {
+  group('Comfortable Grid styles and preference', () {
     test('ListPreferences persists newComfortableGrid (default true)', () {
       const defaults = ListPreferences();
       expect(defaults.newComfortableGrid, isTrue);
@@ -163,7 +162,7 @@ void main() {
       );
     });
 
-    testWidgets('EntryGridCard A/B switches between Classic and New Comfortable', (tester) async {
+    testWidgets('EntryGridCard switches between the classic and the new Comfortable Grid', (tester) async {
       final entry = _sampleEntry(
         progress: 4,
         total: 12,
@@ -221,7 +220,7 @@ void main() {
     });
   });
 
-  group('Item 5: Rapid +1 optimistic stepping & error rollback', () {
+  group('Rapid +1 optimistic stepping & error rollback', () {
     test('coalesces rapid taps while first commit is in flight and rolls back on failure', () async {
       final entry = _sampleEntry(progress: 5, total: 12);
       final sentDeltas = <int>[];
@@ -290,7 +289,7 @@ void main() {
     });
   });
 
-  group('Item 6 & 7: List metadata, accented episode badge & Rewatched cover badge', () {
+  group('List metadata, accented episode badge & Rewatched cover badge', () {
     test('mediaLine omits episode count when includeCount is false', () {
       final entry = _sampleEntry(mediaType: 'tv', total: 24, releaseStart: '2024-01-01');
       expect(mediaLine(entry), 'TV · 24 ep. · 2024');
@@ -354,7 +353,7 @@ void main() {
     });
   });
 
-  group('Item 8 & 11: Range filters, 4-season chips, and legacy custom Display coercion', () {
+  group('Range filters, 4-season chips, and legacy custom Display coercion', () {
     test('ListDisplay.fromJson coerces legacy custom subtype to comfortable', () {
       final display = ListDisplay.fromJson({
         'type': 'list_vert',
@@ -594,7 +593,7 @@ void main() {
     });
   });
 
-  group('Item 10: Home Airing this week calendar strip & preferences migration', () {
+  group('Home Airing this week calendar strip & preferences migration', () {
     test('MalHomePreferences.withCalendarRow inserts airingCalendar at top once', () {
       final legacy = MalHomePreferences.fromJson({
         'sections': [
@@ -692,7 +691,7 @@ void main() {
     });
   });
 
-  group('Round 6: Pick for me unaired filter, Creative review tag & M tile size', () {
+  group('Pick for me unaired filter, Creative review tag & M tile size', () {
     test('pickablePlanEntries excludes notYetReleased entries', () {
       final entries = [
         _sampleEntry(id: 1, releaseState: ReleaseState.finished),
@@ -728,7 +727,7 @@ void main() {
       expect(facets.any((f) => f.key == ListFacetKeys.source), isTrue);
     });
 
-    testWidgets('Redesigned Episode sheet loads Tenrai details, navigates prev/next, and omits bottom buttons',
+    testWidgets('Episode sheet loads Tenrai details, navigates prev/next, and omits bottom buttons',
         (tester) async {
       TenraiEpisodesStore.clearCache();
       TenraiEpisodesStore.loader = (animeId, page) async => {
@@ -785,7 +784,7 @@ void main() {
     });
   });
 
-  group('Round 8: Episode sheet meta priority, pendingMeta, Airing pill & Grid My Score', () {
+  group('Episode sheet meta priority, pendingMeta, Airing pill & Grid My Score', () {
     test('EpisodeExtras suppresses Tenrai video thumbnails while pendingMeta is true', () {
       final videos = AnimeVideos.fromJson({
         'episodes': [
@@ -1054,7 +1053,7 @@ void main() {
     });
   });
 
-  group('Round 9: CategoryToggle, InterestStackPictures, Relative time & BlockedReviewers', () {
+  group('CategoryToggle, InterestStackPictures, Relative time & BlockedReviewers', () {
     testWidgets('InterestStackPictures renders 1 image by default and 2 when showBackImages is true',
         (tester) async {
       const urls = [
@@ -1140,7 +1139,7 @@ void main() {
     });
   });
 
-  group('Round 10: Staff crew layout & Display description', () {
+  group('Staff crew layout & Display description', () {
     testWidgets('StaffCrewSection renders circular avatars, formatted medium names, primary roles, and sorts by seniority',
         (tester) async {
       final staff = [
@@ -1252,27 +1251,6 @@ void main() {
       expect(friendsAlign.widthFactor, closeTo(0.5, 0.01));
     });
 
-    testWidgets('emptyAvatarIconColor adapts to light and dark themes', (tester) async {
-      Color? lightColor;
-      Color? darkColor;
-      await tester.pumpWidget(Theme(
-        data: ThemeData.light(),
-        child: Builder(builder: (c) {
-          lightColor = emptyAvatarIconColor(c);
-          return const SizedBox.shrink();
-        }),
-      ));
-      await tester.pumpWidget(Theme(
-        data: ThemeData.dark(),
-        child: Builder(builder: (c) {
-          darkColor = emptyAvatarIconColor(c);
-          return const SizedBox.shrink();
-        }),
-      ));
-      expect(lightColor, Colors.black);
-      expect(darkColor, Colors.white);
-    });
-
     testWidgets('AppPopupMenu opens custom trigger and invokes onSelected', (tester) async {
       String? picked;
       await tester.pumpWidget(_wrap(Center(
@@ -1298,7 +1276,7 @@ void main() {
     });
   });
 
-  group('Round 11: Unified Comfortable Grid highlight & damped picture drag', () {
+  group('Unified Comfortable Grid highlight & damped picture drag', () {
     test('previewDampedDragOffset decreases sensitivity as drag grows and is symmetric', () {
       const h = 800.0;
       final d1 = previewDampedDragOffset(50, h);

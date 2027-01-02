@@ -64,8 +64,6 @@ Map<String, dynamic> kitsuAttrs(Map<String, dynamic> resource) {
 }
 
 /// An anime or manga of the Kitsu catalogue, with its MyAnimeList id when Kitsu maps one.
-///
-/// The app's detail screens are MyAnimeList screens, so [malId] is what a tap opens.
 @immutable
 class KitsuMedia {
   final int id;

@@ -151,7 +151,6 @@ void main() {
         Icons.flag_outlined,
       ]);
       expect(badges.first.detail, 'Watch with subs');
-      expect(adapter.fillsEpisodeLength, isTrue);
     });
 
     test('another score format changes every score', () async {

@@ -1,11 +1,13 @@
 /// Represents the authentication response from the MyAnimeList API.
 /// This class encapsulates the data received after a successful authentication.
 class AuthResponse {
-  final String? tokenType; /// The type of token, typically "Bearer".
-  final int? expiresIn; /// The number of seconds until the access token expires.
-  final String? accessToken; /// The access token used for authenticated API requests.
-  final String? refreshToken; /// The refresh token used to obtain a new access token when the current one expires.
-  final DateTime? createdTime; /// The timestamp when this authentication response was created.
+  final String? tokenType;
+  /// Seconds until [accessToken] expires.
+  final int? expiresIn;
+  final String? accessToken;
+  final String? refreshToken;
+  /// When this response was created.
+  final DateTime? createdTime;
 
   /// Constructs an AuthResponse instance.
   ///

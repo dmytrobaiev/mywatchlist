@@ -4,8 +4,8 @@ import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
 // The watch order of a Kitsu franchise: the titles Kitsu relates through `mediaRelationships`
 // (GraphQL `Media.relationships`), sorted into a main story and its detours, one tab per media
-// type (anime, then manga and novels). The ordering is MAL's watch order
-// (`relations_timeline_model.dart`) rewritten on Kitsu's data, as the AniList app did.
+// type (anime, then manga and novels). The ordering follows `relations_timeline_model.dart`,
+// on Kitsu's data.
 //
 // Kitsu numbers anime and manga separately (anime 1 and manga 1 are two titles), so a title of
 // the franchise is known by its [KitsuRelationEntry.id], a number made of its Kitsu id and its
@@ -35,10 +35,16 @@ int? kitsuRelationUid(KitsuRelationKind kind, Object? mediaId) {
   return id * 2 + (kind == KitsuRelationKind.manga ? 1 : 0);
 }
 
+/// The media type of a [kitsuRelationUid].
+KitsuRelationKind kitsuRelationKindOf(int uid) => uid.isEven ? KitsuRelationKind.anime : KitsuRelationKind.manga;
+
+/// The Kitsu id of a [kitsuRelationUid].
+int kitsuRelationIdOf(int uid) => uid ~/ 2;
+
 /// Kitsu's `MediaRelationshipKindEnum` as the snake-case word of the generic graph and the
-/// ordering (MAL's words): `SPINOFF` → `spin_off`, the others in lower case. Kitsu says
+/// ordering: `SPINOFF` → `spin_off`, the others in lower case. Kitsu says
 /// `ADAPTATION` both ways between an anime and its manga: from an anime ([from]) to a manga
-/// ([to]) it is the anime's `source`, as MAL and AniList say.
+/// ([to]) it is the anime's `source`.
 String kitsuRelationWord(String? raw, {KitsuRelationKind? from, KitsuRelationKind? to}) {
   final w = (raw ?? '').trim().toUpperCase();
   return switch (w) {
@@ -445,7 +451,7 @@ String _detourRelation(String raw) => switch (raw) {
 /// Sorts [nodes] and [edges] into a [KitsuWatchOrder]: the sequel / prequel chain around
 /// [rootId] (TV, movies, ONA; manga and novels; OVA only when there is nothing else) in release
 /// order, every other title as a detour placed by its release date, and the "coming up" divider
-/// before what has not aired yet. MAL's ordering (`buildRelationsTimeline`) on Kitsu's words.
+/// before what has not aired yet: the ordering of `buildRelationsTimeline`, on Kitsu's words.
 ///
 /// With [adaptations] (the titles of the other media type, never walked: the source manga of
 /// an anime, the adaptations of a manga), every title is listed in release order with the

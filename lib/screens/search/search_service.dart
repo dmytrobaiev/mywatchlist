@@ -195,7 +195,7 @@ class SearchService {
       }
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('Tenrai ${news ? 'news' : 'articles'} search failed, falling back to MAL HTML: $e');
+        if (kDebugMode) debugPrint('Tenrai ${news ? 'news' : 'articles'} search failed, falling back to MAL HTML: $e');
       }
     }
 
@@ -453,7 +453,7 @@ class SearchService {
         page.paged = result;
         answer = SourceAnswer(MediaSource.malApi, List.of(result.data), hasMore: result.hasNextPage);
       } catch (e) {
-        debugPrint('MAL API search failed, trying the search page: $e');
+        if (kDebugMode) debugPrint('MAL API search failed, trying the search page: $e');
         answer = await _malPageOf(page.category, query, filters, 1);
       }
     } else {
@@ -500,26 +500,29 @@ class SearchService {
     ]);
   }
 
-  /// Expands multi-select filters (`producers`, `magazines`, `letters`,
-  /// `ratings`, `statuses`, `types`) into single-value sub-queries so APIs
-  /// that accept only one value per parameter still return full OR-unioned
-  /// results across all selected options.
+  /// The most sub-queries one page of results may cost.
+  static const int maxBranches = 6;
+
+  /// Splits multi-select filters into single-value sub-queries, because the search
+  /// sources take one value per parameter; the pages of the branches are merged.
+  ///
+  /// Studios, magazines and statuses come first, as MyAnimeList's search page rows
+  /// cannot be filtered on them afterwards. An axis is split only while the total stays
+  /// within [maxBranches]; the values of an axis left whole are filtered on the rows
+  /// (see [_malSinglePageOf] and [_jikanSinglePageOf]). Types are never split, only
+  /// filtered on the rows.
   @visibleForTesting
   static List<SearchFilters> expandMultiSelectBranches(SearchFilters filters) {
     final axes = <(String key, List<Object> values)>[
       if (filters.producers.length > 1) (FilterKey.producer, filters.producers),
       if (filters.magazines.length > 1) (FilterKey.magazine, filters.magazines),
+      if (filters.statuses.length > 1) (FilterKey.status, filters.statuses),
       if (filters.letters.length > 1) (FilterKey.letter, filters.letters),
       if (filters.ratings.length > 1) (FilterKey.rating, filters.ratings),
-      if (filters.statuses.length > 1) (FilterKey.status, filters.statuses),
     ];
-    if (axes.isEmpty) return [filters];
     var branches = <SearchFilters>[filters];
     for (final (key, values) in axes) {
-      if (branches.length > 1 && branches.length * values.length > 6) {
-        // Keep fan-out bounded; remaining multi-select filters are post-filtered.
-        break;
-      }
+      if (branches.length * values.length > maxBranches) break;
       branches = [
         for (final base in branches)
           for (final v in values) base.set(key, v),
@@ -528,17 +531,14 @@ class SearchService {
     return branches;
   }
 
-  /// One page of MyAnimeList's own search page; throws when it failed.
-  Future<SourceAnswer> _malPageOf(
-    String category,
-    String query,
+  /// Runs [single] on every branch of [filters], four at a time, and merges the pages.
+  /// Throws the last error when every branch failed.
+  static Future<({List<Anime> items, bool hasMore})> _fanOut(
     SearchFilters filters,
-    int pageNumber,
+    Future<({List<Anime> items, bool hasMore})> Function(SearchFilters branch) single,
   ) async {
     final branches = expandMultiSelectBranches(filters);
-    if (branches.length == 1) {
-      return _malSinglePageOf(category, query, branches.first, pageNumber);
-    }
+    if (branches.length == 1) return single(branches.first);
     final merged = <Anime>[];
     final seen = <int>{};
     var anyMore = false;
@@ -548,8 +548,8 @@ class SearchService {
       final chunk = branches.sublist(start, (start + 4).clamp(0, branches.length));
       final results = await Future.wait([
         for (final branch in chunk)
-          _malSinglePageOf(category, query, branch, pageNumber)
-              .then<SourceAnswer?>((r) => r)
+          single(branch)
+              .then<({List<Anime> items, bool hasMore})?>((r) => r)
               .catchError((Object e) {
             lastError = e;
             return null;
@@ -566,15 +566,39 @@ class SearchService {
     }
     if (successes == 0 && lastError != null) throw lastError!;
     _sortMergedResults(merged, filters);
-    return SourceAnswer(MediaSource.malPage, merged, hasMore: anyMore);
+    return (items: merged, hasMore: anyMore);
   }
 
+  /// One page of MyAnimeList's own search page; throws when it failed.
+  Future<SourceAnswer> _malPageOf(
+    String category,
+    String query,
+    SearchFilters filters,
+    int pageNumber,
+  ) async {
+    final result = await _fanOut(filters, (branch) async {
+      final page = await _malSinglePageOf(category, query, branch, pageNumber);
+      return (items: page.items, hasMore: page.hasMore);
+    });
+    return SourceAnswer(MediaSource.malPage, result.items, hasMore: result.hasMore);
+  }
+
+  /// One branch on MyAnimeList's search page. Its rows carry no studio, magazine or
+  /// status, so a branch that still needs one of those filtered (an exclusion, or several
+  /// values left whole) is declined and Jikan answers alone.
   Future<SourceAnswer> _malSinglePageOf(
     String category,
     String query,
     SearchFilters filters,
     int pageNumber,
   ) async {
+    if (filters.producersOut.isNotEmpty ||
+        filters.magazinesOut.isNotEmpty ||
+        filters.producers.length > 1 ||
+        filters.magazines.length > 1 ||
+        filters.statuses.length > 1) {
+      throw UnsupportedError('MyAnimeList search page cannot filter these rows');
+    }
     final result = await malSearchPage(
       category: category,
       query: query,
@@ -619,45 +643,17 @@ class SearchService {
     SearchFilters filters,
     int pageNumber,
   ) async {
-    // jikan-edge strictly rejects genres_exclude and producers with 400; let MAL's search page answer.
     final source = JikanClient.instance.source ?? JikanSource.instance;
     await source.ready;
-    if (source.active == DataSource.jikan &&
-        (filters.genresOut.isNotEmpty || filters.producers.isNotEmpty)) {
-      throw UnsupportedError('jikan-edge does not support genres_exclude or producers');
-    }
-    final branches = expandMultiSelectBranches(filters);
-    if (branches.length == 1) {
-      return _jikanSinglePageOf(category, query, branches.first, pageNumber);
-    }
-    final merged = <Anime>[];
-    final seen = <int>{};
-    var anyMore = false;
-    var successes = 0;
-    Object? lastError;
-    for (var start = 0; start < branches.length; start += 4) {
-      final chunk = branches.sublist(start, (start + 4).clamp(0, branches.length));
-      final results = await Future.wait([
-        for (final branch in chunk)
-          _jikanSinglePageOf(category, query, branch, pageNumber)
-              .then<({List<Anime> items, bool hasMore})?>((r) => r)
-              .catchError((Object e) {
-            lastError = e;
-            return null;
-          }),
-      ]);
-      for (final res in results) {
-        if (res == null) continue;
-        successes++;
-        if (res.hasMore) anyMore = true;
-        for (final item in res.items) {
-          if (seen.add(item.id)) merged.add(item);
-        }
+    return _fanOut(filters, (branch) async {
+      // jikan-edge answers 400 to genres_exclude and producers; MyAnimeList's search
+      // page answers those.
+      if (source.active == DataSource.jikan &&
+          (branch.genresOut.isNotEmpty || branch.producers.length == 1)) {
+        throw UnsupportedError('jikan-edge does not support genres_exclude or producers');
       }
-    }
-    if (successes == 0 && lastError != null) throw lastError!;
-    _sortMergedResults(merged, filters);
-    return (items: merged, hasMore: anyMore);
+      return _jikanSinglePageOf(category, query, branch, pageNumber);
+    });
   }
 
   Future<({List<Anime> items, bool hasMore})> _jikanSinglePageOf(
@@ -719,23 +715,27 @@ class SearchService {
             startDate: startDate,
             endDate: endDate,
           );
+    final producersIn = filters.producers;
     final producersOut = filters.producersOut;
+    final magazinesIn = filters.magazines;
     final magazinesOut = filters.magazinesOut;
     final items = <Anime>[];
     for (final raw in result.data) {
       final normRating = normalizeRating(raw.rating);
       if (ratings.length > 1 && !ratings.contains(normRating)) continue;
-      if (producersOut.isNotEmpty) {
+      if (producersIn.length > 1 || producersOut.isNotEmpty) {
         final rawIds = {
           for (final p in raw.studios ?? const []) if (p.malId != null) p.malId!,
           for (final p in raw.producers ?? const []) if (p.malId != null) p.malId!,
         };
+        if (producersIn.length > 1 && !producersIn.any(rawIds.contains)) continue;
         if (producersOut.any(rawIds.contains)) continue;
       }
-      if (magazinesOut.isNotEmpty) {
+      if (magazinesIn.length > 1 || magazinesOut.isNotEmpty) {
         final rawIds = {
           for (final m in raw.serializations ?? const []) if (m.malId != null) m.malId!,
         };
+        if (magazinesIn.length > 1 && !magazinesIn.any(rawIds.contains)) continue;
         if (magazinesOut.any(rawIds.contains)) continue;
       }
       final anime = jikanToAnime(raw);

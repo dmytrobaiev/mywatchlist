@@ -152,7 +152,7 @@ class KitsuFeedService {
     }
   }
 
-  // -- feeds ----------------------------------------------------------------------------------
+  // -- feeds --------------------------------------------------------------------------------------
 
   /// One page of [scope] (posts only, newest first) with each post's title and group and, signed
   /// in, which of them the user liked.
@@ -176,7 +176,7 @@ class KitsuFeedService {
         'page[limit]': '$pageSize',
         if (cursor != null) 'page[cursor]': cursor,
       }),
-      parse: (json) => parseFeed(json is Map<String, dynamic> ? json : const {}),
+      parse: (json) => _parseFeed(json is Map<String, dynamic> ? json : const {}),
     );
     if (me == null) return chunk;
     final ids = [
@@ -193,8 +193,7 @@ class KitsuFeedService {
   }
 
   /// A feed document with the title and group of each included post.
-  @visibleForTesting
-  static KitsuFeedChunk parseFeed(Map<String, dynamic> json) {
+  static KitsuFeedChunk _parseFeed(Map<String, dynamic> json) {
     final page = KitsuFeedPage.parse(json);
     final doc = KitsuDocument.from(json);
     final extras = <String, KitsuPostExtras>{};
@@ -229,7 +228,7 @@ class KitsuFeedService {
     );
   }
 
-  // -- likes ----------------------------------------------------------------------------------
+  // -- likes --------------------------------------------------------------------------------------
 
   /// Like id by post id, for the [postIds] the signed-in user liked (one request per page).
   Future<Map<String, String>> postLikes(List<String> postIds, {bool force = false}) =>
@@ -312,14 +311,13 @@ class KitsuFeedService {
     return me;
   }
 
-  // -- posts and comments ---------------------------------------------------------------------
+  // -- posts and comments -------------------------------------------------------------------------
 
   static const String _image = 'original { url width height }';
   static const String _author = 'id name slug avatarImage { $_image }';
   static const String _commentFields = 'id content contentFormatted createdAt author { $_author } likes(first: 1) { totalCount }';
 
-  @visibleForTesting
-  static const String threadDocument = '''
+  static const String _threadDocument = '''
 query KitsuPostThread(\$id: ID!, \$first: Int!, \$after: String) {
   findPostById(id: \$id) {
     id content contentFormatted isSpoiler isNsfw createdAt
@@ -346,12 +344,11 @@ query KitsuPostThread(\$id: ID!, \$first: Int!, \$after: String) {
         large: true,
         cache: _cache,
         load: () async =>
-            (await _gql.execute(threadDocument, variables: {'id': postId, ...page.toVariables()})).data,
-        parse: parseThread,
+            (await _gql.execute(_threadDocument, variables: {'id': postId, ...page.toVariables()})).data,
+        parse: _parseThread,
       );
 
-  @visibleForTesting
-  static KitsuPostThread? parseThread(Object? json) {
+  static KitsuPostThread? _parseThread(Object? json) {
     final root = json is Map ? json['findPostById'] : null;
     if (root is! Map<String, dynamic>) return null;
     final post = KitsuPost.parse(root);
@@ -521,7 +518,7 @@ query KitsuPostThread(\$id: ID!, \$first: Int!, \$after: String) {
     if (parentId != null) await _memory.forgetPrefix('replies:$parentId:');
   }
 
-  // -- groups ---------------------------------------------------------------------------------
+  // -- groups -------------------------------------------------------------------------------------
 
   /// A page of the groups directory, most recently active first; [query] searches by name.
   Future<KitsuGroupPage> groups({int offset = 0, String? query, String sort = '-lastActivityAt', bool force = false}) {
@@ -538,12 +535,11 @@ query KitsuPostThread(\$id: ID!, \$first: Int!, \$after: String) {
         'fields[groups]': 'name,slug,membersCount,tagline,lastActivityAt,nsfw,avatar',
         if (q.isNotEmpty) 'filter[query]': q,
       }),
-      parse: (json) => parseGroups(json is Map<String, dynamic> ? json : const {}, offset),
+      parse: (json) => _parseGroups(json is Map<String, dynamic> ? json : const {}, offset),
     );
   }
 
-  @visibleForTesting
-  static KitsuGroupPage parseGroups(Map<String, dynamic> json, int offset) {
+  static KitsuGroupPage _parseGroups(Map<String, dynamic> json, int offset) {
     final doc = KitsuDocument.from(json);
     final groups = [
       for (final r in doc.data)

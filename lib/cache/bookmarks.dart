@@ -8,7 +8,7 @@ import 'package:sqflite/sqflite.dart';
 /// What a bookmark points to. Stored by name: append new kinds, never rename one.
 ///
 /// [club], [news], [featured] and [interestStack] are MyAnimeList pages keyed by their MAL id
-/// (club id, article id, stack id), like DailyAL's bookmark types of the same name.
+/// (club id, article id, stack id).
 enum BookmarkKind {
   anime,
   manga,
@@ -326,7 +326,7 @@ class BookmarkStore extends ChangeNotifier {
   }
 }
 
-/// The API other units call.
+/// The bookmarks API used by the screens.
 ///
 /// ```dart
 /// // Toggle (adds with the snapshot, removes when present); returns the new state.

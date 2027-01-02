@@ -161,13 +161,11 @@ class BbcodeWidget extends StatelessWidget {
   final Color? color;
   final bool minimize;
   final bool alignCenter;
-  final bool shrinkWrap;
 
   const BbcodeWidget({
     super.key,
     required this.body,
     this.color,
-    this.shrinkWrap = true,
     this.minimize = false,
     this.alignCenter = false,
   });

@@ -146,7 +146,7 @@ class JustAudioBackend implements ThemeAudioBackend {
   Future<void> move(int from, int to) => _player.moveAudioSource(from, to);
 }
 
-/// The app's music player of openings and endings (#500): one for the whole app, so the music
+/// The app's music player of openings and endings: one for the whole app, so the music
 /// goes on outside the anime page, on the home screen of the phone and with the screen off.
 ///
 /// Tapping a song of an anime makes that anime's songs the playlist (a song of another anime

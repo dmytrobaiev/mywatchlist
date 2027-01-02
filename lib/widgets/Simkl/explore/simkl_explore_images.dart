@@ -5,8 +5,9 @@ part 'simkl_explore_images_data.dart';
 
 /// The pictures of the Simkl Explore cards (rankings, genres, anime formats): one Simkl poster
 /// per card, of a well-known title of that list, bundled under `assets/images/simkl_explore/`
-/// by `tools/simkl_explore_images/fetch.py` (sources in that folder's `SOURCES.md`). Every
-/// lookup returns null when no picture is bundled; the card then keeps its tonal look.
+/// by `tools/simkl_explore_images/fetch.py` (Simkl CDN posters; the title and Simkl id of each
+/// picture are listed in `assets/images/simkl_explore/SOURCES.md`). Every lookup returns null
+/// when no picture is bundled; the card then keeps its tonal look.
 abstract final class SimklExploreImages {
   static const String folder = 'assets/images/simkl_explore';
 

@@ -51,7 +51,7 @@ void main() {
   testWidgets('the website and Discord buttons open outside the app',
       (tester) async {
     await pump(tester);
-    // Logo buttons under the list, found by their tooltip (DailyAL's About).
+    // Logo buttons under the list, found by their tooltip.
     await tester.tap(find.byTooltip(S.current.Abt_Website));
     await tester.tap(find.byTooltip(S.current.Abt_Discord));
     await tester.pump();

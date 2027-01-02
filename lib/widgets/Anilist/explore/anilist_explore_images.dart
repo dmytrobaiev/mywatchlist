@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 part 'anilist_explore_images_data.dart';
 
 /// The pictures of the AniList Explore and search cards (rankings, genre groups, genres,
-/// formats), as MyAnimeList's and Simkl's cards have theirs: one hand-picked AniList title per
+/// formats): one hand-picked AniList title per
 /// card, its banner (else its cover) bundled under `assets/images/anilist_explore/` by
 /// `tools/anilist_explore_images/fetch.py` (sources in that folder's `SOURCES.md`). Nothing is
 /// asked of AniList to draw a card. Every lookup returns null when no picture is bundled (an

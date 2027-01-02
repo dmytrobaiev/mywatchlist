@@ -9,7 +9,7 @@ import 'package:mywatchlist/widgets/Kitsu/kitsu_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/list_session.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_view.dart';
 
-/// "My list" tab for Kitsu, on MyAnimeList's list: the Anime / Manga switch, status tabs with
+/// "My list" tab for Kitsu: the Anime / Manga switch, status tabs with
 /// counts (Kitsu's words), search in the list, the sort / filter / display sheet, list and
 /// grid cards with the rating in the account's system and Kitsu's next episode date, quick
 /// +1 / -1, Kitsu's edit sheet on a long press and a selection changed or removed at once.
@@ -32,7 +32,7 @@ class _KitsuUserPageState extends State<KitsuUserPage> {
 
   bool get _signedIn => UserKitsuV2.instance.status == AuthStatus.AUTHENTICATED;
 
-  /// MyAnimeList's My List header: the switch and the list's own actions (select); pushed from
+  /// The My List header: the switch and the list's own actions (select); pushed from
   /// Home, a back button and the Kitsu buttons too.
   Widget _title(BuildContext context, Widget categorySwitch, [List<Widget> actions = const []]) {
     final canPop = !widget.embedded && (ModalRoute.of(context)?.canPop ?? false);
@@ -122,7 +122,7 @@ class _SignInPrompt extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: () => AppRoutes.signInAgain(context, AccountType.kitsu),
                     icon: const Icon(Icons.login_rounded),
-                    label: Text(expired ? S.current.UserList_Sign_In_Again : S.current.UserList_Sign_In),
+                    label: Text(expired ? S.current.Kit_Sign_In_Again : S.current.Kit_Sign_In),
                   ),
                 ],
               ),

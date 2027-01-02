@@ -117,7 +117,10 @@ bool _start(String key) {
   return true;
 }
 
-void _end(String key) => anilistCardBusy.value = {...anilistCardBusy.value}..remove(key);
+void _end(String key) {
+  if (!anilistCardBusy.value.contains(key)) return;
+  anilistCardBusy.value = {...anilistCardBusy.value}..remove(key);
+}
 
 /// The user's entry of [t] as AniList holds it now (null = not on the list), and the list
 /// options when [withOptions]: from the shared [AnilistViewer] when it holds them, else read
@@ -216,6 +219,7 @@ Future<void> anilistAddOrEdit(BuildContext context, AnilistCardTitle t, {Anilist
     if (!context.mounted) return;
     final view = current == null ? t.view : anilistApplyDetail(t.view, current);
     final opts = options ?? read.options ?? const AnilistListOptions();
+    // The card is free while the editor is open; the other paths free it in `finally`.
     _end(key);
     final result = env.editor != null
         ? await env.editor!(context, view, current, opts)

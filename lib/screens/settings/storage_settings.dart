@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/screens/settings/diagnostics_screen.dart';
@@ -21,68 +21,6 @@ import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
-
-/// Page scaffold of About, Backup and Storage: large collapsing title and a lazy list.
-class SettingsScaffold extends StatelessWidget {
-  final String title;
-  final List<Widget> children;
-
-  const SettingsScaffold({super.key, required this.title, required this.children});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          SettingsSliverHeader(title: title),
-          SliverList.list(children: children),
-          SliverToBoxAdapter(
-            child: SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// One row of a [PrefGroup]: icon, title, optional subtitle and trailing widget.
-/// A null [onTap] shows the row disabled. [danger] tints the icon with the danger role.
-class SettingsActionTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-  final bool danger;
-
-  const SettingsActionTile({
-    super.key,
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    this.trailing,
-    this.onTap,
-    this.danger = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final role = AppColors.of(context).danger;
-    return ListTile(
-      contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
-      enabled: onTap != null,
-      leading: danger ? Icon(icon, color: role.color) : PrefIcon(icon),
-      title: Text(title, style: danger ? TextStyle(color: role.color) : null),
-      subtitle: subtitle == null ? null : Text(subtitle!),
-      trailing: trailing ??
-          (onTap == null
-              ? null
-              : Icon(Icons.chevron_right_rounded, color: colors.onSurfaceVariant)),
-      onTap: onTap,
-    );
-  }
-}
 
 /// "12,3 Mo" for a byte count (1024 steps, one decimal from KB up), with the number
 /// format and the unit names of the app language ("12.3 MB" in English).
@@ -245,17 +183,30 @@ abstract final class AppStorage {
       images = scan.images;
       other = scan.other;
     } catch (e) {
-      debugPrint('Storage scan failed: $e');
+      if (kDebugMode) debugPrint('Storage scan failed: $e');
     }
-    final data = await CacheManager.instance.dataCacheStats();
-    final notes = await PrivateNotesStore.instance.export();
+    var dataBytes = 0, dataEntries = 0, notes = 0;
+    try {
+      final data = await CacheManager.instance.dataCacheStats();
+      dataBytes = data.bytes;
+      dataEntries = data.entries;
+    } catch (e) {
+      if (kDebugMode) debugPrint('Data cache stats failed: $e');
+    }
+    try {
+      final export = await PrivateNotesStore.instance.export();
+      final list = export['notes'];
+      notes = list is Map ? list.length : 0;
+    } catch (e) {
+      if (kDebugMode) debugPrint('Private notes count failed: $e');
+    }
     return StorageUsage(
       images: images,
       temp: other,
-      dataBytes: data.bytes,
-      dataEntries: data.entries,
+      dataBytes: dataBytes,
+      dataEntries: dataEntries,
       bookmarks: Bookmarks.listenable.length,
-      notes: (notes['notes'] as Map).length,
+      notes: notes,
     );
   }
 
@@ -294,12 +245,12 @@ abstract final class AppStorage {
     try {
       await NotificationService.instance.cancelAll();
     } catch (e) {
-      debugPrint('Erase: cancel notifications failed: $e');
+      if (kDebugMode) debugPrint('Erase: cancel notifications failed: $e');
     }
     try {
       await cancelWorkmanager();
     } catch (e) {
-      debugPrint('Erase: cancel workmanager failed: $e');
+      if (kDebugMode) debugPrint('Erase: cancel workmanager failed: $e');
     }
   }
 }
@@ -341,7 +292,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
       await action();
       if (mounted) _say(id == 'all' ? S.current.Sto_Cleared_All : S.current.Sto_Cleared(label));
     } catch (e) {
-      debugPrint('Storage clear $id failed: $e');
+      if (kDebugMode) debugPrint('Storage clear $id failed: $e');
       if (mounted) _say(S.current.Sto_Clear_Failed);
     }
     if (mounted) setState(() => _busy.remove(id));
@@ -394,7 +345,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
       _say(S.current.Sto_Erased);
       await AppRestart.restart(context);
     } catch (e) {
-      debugPrint('Erase failed: $e');
+      if (kDebugMode) debugPrint('Erase failed: $e');
       if (mounted) {
         setState(() => _busy.remove('erase'));
         _say(S.current.Sto_Clear_Failed);
@@ -479,8 +430,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
             ),
           ],
         ),
-        // The database, the request cache (RAM and disk) and the pending edits,
-        // formerly Settings > About > Diagnostics.
+        // The database, the request cache (RAM and disk) and the pending edits.
         const DiagnosticsGroups(),
       ],
     );

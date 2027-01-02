@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
-/// Side margin of the title page (DailyAL's 15 dp, titles indented by 10 more).
+/// Side margin of the title page (titles indented by 10 more).
 const double kitsuPagePadding = 15;
 
-/// A section title (22 sp as DailyAL) with an arrow to the full list when [onViewAll] is given.
+/// A section title (22 sp) with an arrow to the full list when [onViewAll] is given.
 class KitsuSectionTitle extends StatelessWidget {
   final String title;
   final VoidCallback? onViewAll;

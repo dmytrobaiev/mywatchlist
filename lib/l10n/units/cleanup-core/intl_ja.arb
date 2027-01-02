@@ -1,0 +1,10 @@
+{
+  "@@locale": "ja",
+  "Time_Years_Ago": "{count}年前",
+  "Time_Months_Ago": "{count}か月前",
+  "Time_Weeks_Ago": "{count}週間前",
+  "Time_Days_Ago": "{count}日前",
+  "Time_Hours_Ago": "{count}時間前",
+  "Time_Minutes_Ago": "{count}分前",
+  "Time_Seconds_Ago": "{count}秒前"
+}

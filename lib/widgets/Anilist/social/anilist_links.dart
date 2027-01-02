@@ -89,8 +89,8 @@ AnilistLink? parseAnilistLink(String url) {
 
 /// The one place every AniList entry point opens a title ([category] `anime` | `manga`,
 /// AniList [id]): list rows, home and explore cards, search results, people pages, social
-/// screens, notifications. Owner rule (2026-10-29): it is always the native AniList title
-/// page, never the MyAnimeList one, whether AniList maps the title to MyAnimeList or not.
+/// screens, notifications. It always opens AniList's own title page, even when the title
+/// maps to MyAnimeList.
 /// [title] and [coverUrl] show while the page loads.
 Future<void> openAnilistTitle(
   BuildContext context, {

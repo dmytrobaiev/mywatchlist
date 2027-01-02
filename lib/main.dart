@@ -1,5 +1,3 @@
-// ignore_for_file: library_private_types_in_public_api
-
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -43,6 +41,7 @@ import 'package:mywatchlist/services/notifications/mal_hub_poller.dart';
 import 'package:mywatchlist/services/notifications/notification_backend.dart' show PluginNotificationBackend;
 import 'package:mywatchlist/services/notifications/notification_service.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
+import 'package:mywatchlist/user/base_user.dart' show BaseUser;
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:app_links/app_links.dart';
 import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
@@ -71,16 +70,12 @@ import 'package:workmanager/workmanager.dart';
 // The message poller lives with the hub poller; kept visible here for the settings screen.
 export 'package:mywatchlist/services/notifications/mal_hub_poller.dart' show MalHubMessagesPoller, MalMessagesWatcher;
 
-/// Global UserManager instance (POO architecture for multi-tracker)
+/// The users of every tracker and the active one.
 late UserManager userManager;
-/// Initial index for home navigation
-final int homeIndex = 0;
 
 /// Navigator of the app: lets a tapped notification open a screen from outside the widget tree.
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
-/// Application entry point
-/// Initializes services, preferences and runs the app
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   CrashRecovery.install();
@@ -89,10 +84,8 @@ void main() async {
   // Run at the panel's highest refresh rate (90/120 Hz) instead of the 60 Hz default.
   await _useHighRefreshRate();
 
-  // Load environment variables from .env
   await dotenv.load(fileName: "assets/.env");
 
-  // Load shared preferences
   final sharedPreferences = await SharedPreferences.getInstance();
 
   // Open SQLite data layer (Android/iOS/macOS) and run one-time transactional migration
@@ -144,7 +137,7 @@ void main() async {
   // or a light Jikan probe decides, without blocking the launch; requests wait for it (5 s max).
   unawaited(JikanSource.instance.start(sharedPreferences));
 
-  // DailyAL preferences (the contract read by every feature): legacy keys moved first, then
+  // The app preferences (read by every feature): legacy keys moved first, then
   // the bloc starts from the saved values so the first frame already uses them.
   final preferencesStore = PreferencesStore(sharedPreferences);
   await preferencesStore.migrateLegacy();
@@ -166,7 +159,6 @@ void main() async {
   await ListStatusCache.instance.ensureLoaded();
   await TrackerAddStatus.loadAll();
 
-  // Initialize UserManager (POO architecture with BaseUser inheritance)
   userManager = UserManager.instance;
   await userManager.initializeAllUsers();
   // Each tracker's app shows its own "no picture" kaomoji (it holds that tracker's sign).
@@ -195,19 +187,17 @@ void main() async {
   unawaited(MalBackgroundPolling.instance.start(preferencesBloc.stream, userManager));
   HomeWidgets.instance.onActiveChanged = () => unawaited(MalBackgroundPolling.instance.sync());
 
-  // Initialize API clients
-  final jikanApi = JikanApi(); // Jikan REST client
-  final malApi = MalApi();     // MAL REST client
-  final malScraper = MalScraper(); // MAL scraper client
+  final jikanApi = JikanApi();
+  final malApi = MalApi();
+  final malScraper = MalScraper();
 
-  // Initialize Blocs for state management
   final accountBloc = AccountBloc();
   final themeBloc = ThemeBloc(prefs: sharedPreferences);
   // Starts from the saved language; its strings are loaded before the first frame.
   final languageBloc = LanguageBloc(prefs: sharedPreferences);
   await languageBloc.applyCurrent();
 
-  // Openings and endings (#500): one music player for the whole app, playing on with the
+  // Openings and endings: one music player for the whole app, playing on with the
   // screen off or the app in the background, with its controls in a media notification.
   await JustAudioBackground.init(
     androidNotificationChannelId: 'com.teen.mywatchlist.music',
@@ -215,11 +205,9 @@ void main() async {
     androidNotificationIcon: 'drawable/ic_stat_notification',
   );
 
-  // Trigger initial loading of data in Blocs
   accountBloc.add(LoadAccountEvent());
   themeBloc.add(ThemeLoadStarted());
 
-  // Update account singleton on account changes
   AccountType? playingFor;
   accountBloc.stream.listen((state) {
     if (state is AccountLoaded) {
@@ -229,12 +217,12 @@ void main() async {
       }
       playingFor = state.selectedAccountType;
       AccountManagerSingleton().updateAccountType(state.selectedAccountType);
-      // Tracker settings are per tracker (#349): the active account's apply.
+      // Tracker settings are per tracker: the active account's apply.
       preferencesBloc.add(PreferencesTrackerChanged(state.selectedAccountType));
     }
   });
 
-  // Run the Flutter app with Phoenix for hot restart
+  // Phoenix lets the app restart itself (account switch, restored backup).
   runApp(
     Phoenix(
       child: MultiRepositoryProvider(
@@ -254,7 +242,6 @@ void main() async {
         ],
         child: MultiProvider(
           providers: [
-            // UserManager with V2 architecture (legacy V1 User* providers retired)
             ChangeNotifierProvider.value(value: userManager),
           ],
           child: MultiBlocProvider(
@@ -286,7 +273,7 @@ void main() async {
 }
 
 /// Asks Android for the display mode with the highest refresh rate at the current resolution
-/// (DailyAL does the same). Without it most 90/120 Hz phones keep Flutter at 60 Hz. Never throws:
+/// Without it most 90/120 Hz phones keep Flutter at 60 Hz. Never throws:
 /// unsupported devices (Android < 6, emulators without modes) simply stay where they are.
 Future<void> _useHighRefreshRate() async {
   if (kIsWeb || !Platform.isAndroid) return;
@@ -302,7 +289,7 @@ class MyWatchListApp extends StatefulWidget {
   const MyWatchListApp({super.key});
 
   @override
-  _MyWatchListAppState createState() => _MyWatchListAppState();
+  State<MyWatchListApp> createState() => _MyWatchListAppState();
 }
 
 class _MyWatchListAppState extends State<MyWatchListApp> {
@@ -329,7 +316,7 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
     });
     // myanimelist.net links (tapped in the app or handed by the system) open their screen.
     unawaited(DeepLinks.start());
-    // Listen for deep links (OAuth callbacks from multiple trackers)
+    // OAuth redirects of the trackers' sign-in flows.
     final appLinks = AppLinks();
     _sub = appLinks.uriLinkStream.listen((Uri? uri) {
       if (uri != null && uri.scheme == 'com.teen.mywatchlist') {
@@ -344,59 +331,23 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
     AppRoutes.openFromNotification(context, payload);
   }
 
-  /// Route OAuth callbacks to the appropriate tracker auth handler
-  /// Based on the callback host (myanimelist-callback, anilist-callback, simkl-callback)
-  /// Uses new V2 Auth classes with UserManager architecture
+  /// Hands an OAuth redirect to the sign-in flow of the tracker its host names
+  /// (`myanimelist-callback`, `anilist-callback`, `simkl-callback`). Each flow updates its
+  /// user, and [UserManager] tells the app.
   Future<void> _handleOAuthCallback(Uri uri) async {
-    print('🔗 OAuth callback received: ${uri.toString()}');
-    print('   Host: ${uri.host}');
-    print('   Code: ${uri.queryParameters['code']?.substring(0, 10)}...');
-
-    // Route based on callback host
     switch (uri.host) {
       case 'myanimelist-callback':
-        print('✅ Routing to MAL auth handler (V2)');
-        final malAuth = MalAuthV2();
-        final success = await malAuth.checkIfSignIn(uri);
-        if (success) {
-          print('   ✅ MAL authentication successful');
-          // UserMalV2 is already updated via setAuthResponse
-          // UserManager listeners will propagate the change
-        } else {
-          print('   ❌ MAL authentication failed');
-        }
-        break;
-
+        await MalAuthV2().checkIfSignIn(uri);
       case 'anilist-callback':
-        print('✅ Routing to AniList auth handler (V2)');
-        final anilistAuth = AnilistAuthV2();
-        final success = await anilistAuth.checkIfSignIn(uri);
-        if (success) {
-          print('   ✅ AniList authentication successful');
-        } else {
-          print('   ❌ AniList authentication failed');
-        }
-        break;
-
+        await AnilistAuthV2().checkIfSignIn(uri);
       case 'simkl-callback':
-        print('✅ Routing to Simkl auth handler (V2)');
-        final simklAuth = SimklAuthV2();
-        final success = await simklAuth.checkIfSignIn(uri);
-        if (success) {
-          print('   ✅ Simkl authentication successful');
-        } else {
-          print('   ❌ Simkl authentication failed');
-        }
-        break;
-
-      default:
-        print('❌ Unknown callback host: ${uri.host}');
+        await SimklAuthV2().checkIfSignIn(uri);
     }
   }
 
   @override
   void dispose() {
-    _sub?.cancel(); // Cancel deep link subscription
+    _sub?.cancel();
     if (NotificationService.instance.onOpen == _openNotification) {
       NotificationService.instance.onOpen = null;
     }
@@ -405,7 +356,6 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
 
   @override
   Widget build(BuildContext context) {
-    // Rebuild UI when theme or language changes
     // Only what MaterialApp reads may rebuild it: a rebuild here re-runs every route's build.
     return BlocConsumer<LanguageBloc, LanguageState>(
       listenWhen: (previous, current) => previous != current,
@@ -434,12 +384,12 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
           localeListResolutionCallback: (deviceLocales, supported) =>
               localeFromCode(SupportedLanguages.resolveSystem(deviceLocales ?? const [])),
           supportedLocales: S.delegate.supportedLocales,
-          theme: themeState.lightThemeData, // Light theme
-          darkTheme: themeState.darkThemeData, // Dark theme
-          themeMode: themeState.themeMode, // Theme mode (light/dark/system)
+          theme: themeState.lightThemeData,
+          darkTheme: themeState.darkThemeData,
+          themeMode: themeState.themeMode,
           home: OpenScreen(notificationPayload: _launchPayload),
-          // The music player floats over every page (#500); every message is the app's pill
-          // (#518): AppMessenger sits under MaterialApp's messenger, so pages find it first.
+          // The music player floats over every page; every message is the app's pill:
+          // AppMessenger sits under MaterialApp's messenger, so pages find it first.
           builder: (context, child) => AppMessenger(
             child: Stack(
               children: [
@@ -473,15 +423,6 @@ class _MyWatchListAppState extends State<MyWatchListApp> {
   }
 }
 
-/// Restarts the application using Phoenix
-void restartApp(BuildContext context) {
-  // Another account may follow, or a backup was restored: nothing the session kept in
-  // memory is shown again.
-  NavigationMemory.clearAll();
-  Phoenix.rebirth(context);
-}
-
-
 // ---------------------------------------------------------------------------------------------
 // MAL hub and AniList notifications in the background
 // ---------------------------------------------------------------------------------------------
@@ -501,6 +442,9 @@ void malHubCallbackDispatcher() {
     await runAnilistWorker();
     await runAiringWorker();
     await runWidgetsWorker();
+    // A token refreshed during the round is on the device before the isolate ends.
+    final users = UserManager.instance;
+    await Future.wait(<BaseUser>[users.mal, users.anilist, users.kitsu, users.simkl].map((u) => u.flushPersistence()));
     // Never "retry": the next period comes in 30 minutes anyway.
     return true;
   });
@@ -565,7 +509,7 @@ Future<void> runAiringWorker({Future<SharedPreferences> Function()? storage}) as
   }
 }
 
-/// The home screen widgets' part of a background round (#501): a new snapshot of the active
+/// The home screen widgets' part of a background round: a new snapshot of the active
 /// account's list and its episodes, so the calendar keeps going without the app. Skipped when
 /// no widget is on the home screen. Never throws.
 Future<void> runWidgetsWorker({Future<SharedPreferences> Function()? storage}) async {

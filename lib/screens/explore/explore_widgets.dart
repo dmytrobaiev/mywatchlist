@@ -14,7 +14,7 @@ String compactCount(BuildContext context, num value) =>
     NumberFormat.compact(locale: Localizations.localeOf(context).toString())
         .format(value);
 
-/// Title row of a section (DailyAL's `_titleWidget`): a regular-weight title and, when the
+/// Title row of a section: a regular-weight title and, when the
 /// section has a full list, an arrow button that opens it.
 class ExploreSectionHeader extends StatelessWidget {
   final String title;
@@ -26,7 +26,7 @@ class ExploreSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      // The arrow keeps the row as tall as DailyAL's; a header without it gets the same height.
+      // A header without the arrow keeps the height of one with it.
       padding: const EdgeInsetsDirectional.fromSTEB(
           kExplorePadding, 20, kExplorePadding - 8, 6),
       child: ConstrainedBox(
@@ -195,12 +195,11 @@ Widget horizontalSkeleton({double height = 200, double width = 130}) =>
     );
 
 /// A rounded tonal tile with an icon and a label: the card of a ranking or genre that has no
-/// DailyAL picture. Theme roles only; [hue] is kept for callers and no longer used.
+/// bundled picture. Theme roles only.
 class ExploreTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final String? caption;
-  final double hue;
   final VoidCallback onTap;
   final double width;
   final double height;
@@ -209,7 +208,6 @@ class ExploreTile extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
-    required this.hue,
     required this.onTap,
     this.caption,
     this.width = 148,
@@ -220,7 +218,6 @@ class ExploreTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final base = scheme.secondaryContainer;
-    final accent = scheme.onSecondaryContainer;
     final textColor = scheme.onSecondaryContainer;
     return SizedBox(
       width: width,
@@ -236,7 +233,7 @@ class ExploreTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, color: accent, size: 24),
+                Icon(icon, color: textColor, size: 24),
                 const Spacer(),
                 Text(
                   label,
@@ -377,9 +374,8 @@ class CornerBadge extends StatelessWidget {
   }
 }
 
-/// A DailyAL Explore card: its bundled picture under the `imageScrim` token with the label
-/// centred in `onImageScrim` (DailyAL fades the picture to 30 % behind the text; a flat scrim
-/// keeps the same look and stays readable on every picture, in every theme mode).
+/// An Explore card: its bundled picture under the `imageScrim` token with the label centred
+/// in `onImageScrim` (a flat scrim stays readable on every picture, in every theme mode).
 ///
 /// The picture is decoded at the card's size (never above the 225 px source), so a row of
 /// cards scrolls without decoding full pictures. Without a picture the card is an
@@ -389,7 +385,6 @@ class ExplorePictureCard extends StatelessWidget {
   final String label;
   final String? caption;
   final IconData icon;
-  final double hue;
   final VoidCallback onTap;
   final double width;
   final double height;
@@ -399,7 +394,6 @@ class ExplorePictureCard extends StatelessWidget {
     required this.asset,
     required this.label,
     required this.icon,
-    required this.hue,
     required this.onTap,
     this.caption,
     this.width = 148,
@@ -414,7 +408,6 @@ class ExplorePictureCard extends StatelessWidget {
         icon: icon,
         label: label,
         caption: caption,
-        hue: hue,
         onTap: onTap,
         width: width,
         height: height,
@@ -433,7 +426,6 @@ class ExplorePictureCard extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            // DailyAL's card title: regular weight, 15.
             style: TextStyle(color: foreground, fontSize: 15, height: 1.15),
           ),
           if (caption != null) ...[

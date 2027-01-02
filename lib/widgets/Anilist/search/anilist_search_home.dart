@@ -26,7 +26,7 @@ class AnilistSuggestions {
   bool get isEmpty => items.isEmpty && hits.isEmpty;
 }
 
-/// The search screen before a search, MyAnimeList's `SearchHomeView`: the autocomplete while
+/// The search screen before a search: the autocomplete while
 /// typing, the recent searches, the recently opened anime and manga, the season picker, then
 /// the anime and manga rankings as picture cards (each opens its list). Nothing here asks
 /// AniList anything: the history is on the device and the cards are bundled.

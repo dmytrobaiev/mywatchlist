@@ -7,7 +7,7 @@ import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEnt
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
 /// Opens a Kitsu title from the profile on its native Kitsu page (`openKitsuTitle`): the
-/// profile never goes through the MyAnimeList pages, each tracker is its own app. Tests replace
+/// profile never opens another tracker's pages. Tests replace
 /// [opener].
 class KitsuTitleLinks {
   const KitsuTitleLinks._();

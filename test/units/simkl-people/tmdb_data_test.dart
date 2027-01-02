@@ -134,7 +134,6 @@ void main() {
       expect(meta.calls.single.toString(), 'https://meta.mywatchlist.goddivor.dev/tmdb/person/17419?lang=fr-FR');
       expect(client.peekPerson(17419), same(person));
       await client.person(17419);
-      await client.personJson(17419);
       expect(meta.calls, hasLength(1));
     });
 

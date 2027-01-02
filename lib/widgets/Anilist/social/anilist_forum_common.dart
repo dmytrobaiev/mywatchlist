@@ -5,8 +5,8 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
-/// The building blocks of the AniList forum, activity, review and inbox screens, in the look
-/// of MyAnimeList's forum (round avatars, flat rows, centred messages), for AniList users:
+/// The building blocks of the AniList forum, activity, review and inbox screens (round
+/// avatars, flat rows, centred messages), for AniList users:
 /// an avatar opens the AniList profile, never a MyAnimeList one.
 
 /// A round user picture, the kaomoji placeholder while it loads or without a picture. With

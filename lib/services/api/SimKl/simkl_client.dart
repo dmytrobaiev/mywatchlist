@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_http.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_json.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -157,31 +158,26 @@ class SimklClient {
   }
 
   /// GET with the signed-in session; the decoded JSON body.
-  Future<dynamic> getAuth(String path, {Map<String, String>? query}) async {
+  Future<dynamic> getAuth(String path, {Map<String, String>? query}) async =>
+      _decode(await _sendAuthGet(path, query));
+
+  Future<http.Response?> _sendAuthGet(String path, Map<String, String>? query) async {
     await _prepare();
     final target = uri(path, query);
-    final response = await _auth(
+    return _auth(
       (c, t) => c.get(target, headers: _headers(t)),
       idempotent: true,
       timeout: authGetTimeout,
     );
-    return _decode(response);
   }
 
   /// GET with the signed-in session, decoded and turned into [parse]'s result in one go: off the
   /// UI isolate for a large answer (a whole list). [parse] must not capture an instance (a
   /// top-level or static function, or a closure made in one).
   Future<R> getAuthParsed<R>(String path, R Function(Object? data) parse, {Map<String, String>? query}) async {
-    await _prepare();
-    final target = uri(path, query);
-    final response = await _auth(
-      (c, t) => c.get(target, headers: _headers(t)),
-      idempotent: true,
-      timeout: authGetTimeout,
-    );
-    final body = _checked(response);
+    final body = _checked(await _sendAuthGet(path, query));
     if (body.trim().isEmpty) return parse(null);
-    return body.length > 32 * 1024 ? compute(_decodeAndParse<R>, (body: body, parse: parse)) : parse(_decodeJson(body));
+    return body.length > simklIsolateDecodeLength ? compute(_decodeAndParse<R>, (body: body, parse: parse)) : parse(_decodeJson(body));
   }
 
   /// POST with the signed-in session; the decoded JSON body (null for an empty one).
@@ -233,7 +229,7 @@ class SimklClient {
     final body = _checked(response);
     if (body.trim().isEmpty) return null;
     // A whole anime list can be several MB: decode it off the UI isolate.
-    return body.length > 32 * 1024 ? compute(_decodeJson, body) : _decodeJson(body);
+    return body.length > simklIsolateDecodeLength ? compute(_decodeJson, body) : _decodeJson(body);
   }
 
   /// The body of a 2xx answer; the errors (session, 429, status) are thrown.

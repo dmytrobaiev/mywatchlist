@@ -32,7 +32,7 @@ class CalendarFilter {
   static const watching = 'watching';
   static const planToWatch = 'plan_to_watch';
 
-  /// Watching or Plan to Watch: DailyAL's default (both status chips on).
+  /// Watching or Plan to Watch: the default (both status chips on).
   static const watchingOrPlanned = 'watching_or_planned';
   static const inList = 'in_list';
   static const notInList = 'not_in_list';
@@ -52,8 +52,8 @@ bool matchesFilter(CalendarEntry entry, String? filter, {required bool listKnown
   };
 }
 
-/// The filter value after tapping a status chip of the calendar (DailyAL's
-/// All / Plan to Watch / Watching toggles): All clears the others, a status
+/// The filter value after tapping a status chip of the calendar (All / Plan
+/// to Watch / Watching): All clears the others, a status
 /// chip toggles itself, and turning both statuses off falls back to All.
 String toggleFilter(String? current, String tapped) {
   if (tapped == CalendarFilter.all) return CalendarFilter.all;

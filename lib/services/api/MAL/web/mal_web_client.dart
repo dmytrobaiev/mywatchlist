@@ -257,43 +257,24 @@ class MalWebClient {
     String? referer,
     bool ajax = true,
     String? csrfOverride,
-  }) async {
+  }) {
     final targetUri = _uri(path);
-    await session.ensureLoaded();
-    if (!session.isConnected) throw const MalWebNoSession();
-    var token = (csrfOverride != null && csrfOverride.isNotEmpty)
-        ? csrfOverride
-        : await csrfToken();
-    for (var attempt = 0; attempt < 2; attempt++) {
-      final response = await _serial(() async {
+    return _postWithCsrf(
+      (token) {
         final headers = _headers(withSession: true, referer: referer ?? '$base/', ajax: ajax);
         if (!ajax) {
           headers['Origin'] = base;
           headers['Accept'] =
               'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
         }
-        final request = http.Request('POST', targetUri)
+        return http.Request('POST', targetUri)
           ..followRedirects = false
           ..headers.addAll(headers)
           ..headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8'
           ..bodyFields = {...fields, 'csrf_token': token};
-        return _send(request);
-      });
-      if (response.isRedirect || (response.statusCode >= 300 && response.statusCode < 400)) {
-        if (isLoginRedirect(response.headers['location'])) {
-          await _expire();
-          throw const MalWebSessionExpired();
-        }
-        return response;
-      }
-      final refused = response.statusCode == 400 || response.statusCode == 403;
-      if (refused && attempt == 0) {
-        token = await csrfToken(refresh: true);
-        continue;
-      }
-      return response;
-    }
-    throw const MalWebActionFailed();
+      },
+      csrfOverride: csrfOverride,
+    );
   }
 
   /// POSTs a JSON body to MAL, as its own scripts do (`ajaxPrefilter` adds the page's
@@ -305,36 +286,47 @@ class MalWebClient {
     String path,
     Map<String, Object?> body, {
     String? referer,
-  }) async {
+  }) {
     final targetUri = _uri(path);
+    return _postWithCsrf(
+      (token) => http.Request('POST', targetUri)
+        ..followRedirects = false
+        ..headers.addAll(_headers(withSession: true, referer: referer ?? '$base/', ajax: true))
+        ..headers['Accept'] = 'application/json, text/javascript, */*; q=0.01'
+        ..headers['Content-Type'] = 'application/json'
+        ..body = jsonEncode({...body, 'csrf_token': token}),
+    );
+  }
+
+  /// Sends the request [build] makes with the `csrf_token` ([csrfOverride] when given),
+  /// with the rules of [postForm].
+  Future<http.Response> _postWithCsrf(
+    http.Request Function(String token) build, {
+    String? csrfOverride,
+  }) async {
     await session.ensureLoaded();
     if (!session.isConnected) throw const MalWebNoSession();
-    var token = await csrfToken();
-    for (var attempt = 0; attempt < 2; attempt++) {
-      final response = await _serial(() async {
-        final request = http.Request('POST', targetUri)
-          ..followRedirects = false
-          ..headers.addAll(_headers(withSession: true, referer: referer ?? '$base/', ajax: true))
-          ..headers['Accept'] = 'application/json, text/javascript, */*; q=0.01'
-          ..headers['Content-Type'] = 'application/json'
-          ..body = jsonEncode({...body, 'csrf_token': token});
-        return _send(request);
-      });
-      if (response.isRedirect || (response.statusCode >= 300 && response.statusCode < 400)) {
-        if (isLoginRedirect(response.headers['location'])) {
-          await _expire();
-          throw const MalWebSessionExpired();
-        }
-        return response;
-      }
-      final refused = response.statusCode == 400 || response.statusCode == 403;
-      if (refused && attempt == 0) {
-        token = await csrfToken(refresh: true);
-        continue;
-      }
-      return response;
+    var token = (csrfOverride != null && csrfOverride.isNotEmpty)
+        ? csrfOverride
+        : await csrfToken();
+    var response = await _postOnce(build(token));
+    if (response.statusCode == 400 || response.statusCode == 403) {
+      token = await csrfToken(refresh: true);
+      response = await _postOnce(build(token));
     }
-    throw const MalWebActionFailed();
+    return response;
+  }
+
+  /// One POST; a redirect to the login page expires the session.
+  Future<http.Response> _postOnce(http.Request request) async {
+    final response = await _serial(() => _send(request));
+    final redirect =
+        response.isRedirect || (response.statusCode >= 300 && response.statusCode < 400);
+    if (redirect && isLoginRedirect(response.headers['location'])) {
+      await _expire();
+      throw const MalWebSessionExpired();
+    }
+    return response;
   }
 
   /// Forgets the cached token and check (after a sign out or a reconnect).

@@ -163,7 +163,7 @@ class _AnilistReviewsFeedState extends State<AnilistReviewsFeed> {
             ),
             const SizedBox(width: 12),
           ],
-          // The order as MyAnimeList's review sort pill.
+          // The order as a sort pill.
           PopupMenuButton<AnilistReviewSort>(
             key: const ValueKey('anilist-review-sort'),
             tooltip: s.Sort,

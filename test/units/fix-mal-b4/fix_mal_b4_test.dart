@@ -100,7 +100,7 @@ class _FakeCookies implements WebViewCookies {
 
 Future<MalWebSession> _connected() async {
   final session = MalWebSession(cookies: _FakeCookies(), platformSupported: true);
-  expect(await session.captureFromWebView(username: 'goddivor'), isTrue);
+  expect(await session.captureFromWebView(username: 'sample_user'), isTrue);
   return session;
 }
 
@@ -134,7 +134,7 @@ MalNotificationItem _item(String id, DateTime at) => MalNotificationItem.fromJso
       'isRead': false,
       'createdAt': at.millisecondsSinceEpoch ~/ 1000,
       'commentUserName': 'Ren_99',
-      'url': 'https://myanimelist.net/profile/goddivor',
+      'url': 'https://myanimelist.net/profile/sample_user',
       'text': 'hello $id',
     })!;
 

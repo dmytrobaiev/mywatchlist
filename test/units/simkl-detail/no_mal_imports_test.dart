@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The Simkl title page uses Simkl and TMDB only: none of its files may import MAL, Jikan,
 /// Tenrai, AniList or Kitsu code. Only the generic header background of the MAL folder is
-/// shared (owner's list of reusable widgets).
+/// shared.
 void main() {
   const allowed = {'package:mywatchlist/screens/MAL/detail/header/header_background.dart'};
   final forbidden = RegExp(

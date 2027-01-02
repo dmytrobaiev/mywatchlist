@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_json.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart'
     show AnilistSocialUser;
 import 'package:mywatchlist/services/api/Anilist/anilist_viewer.dart';
@@ -11,10 +12,6 @@ import 'package:mywatchlist/user/user_anilist_v2.dart';
 DateTime? _time(Object? seconds) => seconds is num
     ? DateTime.fromMillisecondsSinceEpoch(seconds.toInt() * 1000)
     : null;
-
-int? _intOrNull(Object? v) => v is num ? v.toInt() : null;
-
-String? _strOrNull(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
 
 /// The 20 values of AniList's `NotificationType` (checked against the live schema on
 /// 2026-10-29), by `__typename` of the `NotificationUnion` member.
@@ -147,28 +144,28 @@ class AnilistNotificationSubject {
 
   static AnilistNotificationSubject? media(Object? json) {
     if (json is! Map) return null;
-    final id = _intOrNull(json['id']);
+    final id = anilistIntOrNull(json['id']);
     if (id == null) return null;
     final title = json['title'];
     final cover = json['coverImage'];
     return AnilistNotificationSubject(
       id: id,
       type: json['type'] == 'MANGA' ? 'manga' : 'anime',
-      title: title is Map ? _strOrNull(title['userPreferred']) : null,
+      title: title is Map ? anilistText(title['userPreferred']) : null,
       imageUrl: cover is Map ? cover['medium'] as String? : null,
     );
   }
 
   static AnilistNotificationSubject? person(Object? json, String type) {
     if (json is! Map) return null;
-    final id = _intOrNull(json['id']);
+    final id = anilistIntOrNull(json['id']);
     if (id == null) return null;
     final name = json['name'];
     final image = json['image'];
     return AnilistNotificationSubject(
       id: id,
       type: type,
-      title: name is Map ? _strOrNull(name['userPreferred']) : null,
+      title: name is Map ? anilistText(name['userPreferred']) : null,
       imageUrl: image is Map ? image['medium'] as String? : null,
     );
   }
@@ -232,7 +229,7 @@ class AnilistNotification {
       final parts = contexts.whereType<String>().map((e) => e.trim()).where((e) => e.isNotEmpty);
       return parts.isEmpty ? null : parts.join(' ');
     }
-    return _strOrNull(contexts);
+    return anilistText(contexts);
   }
 
   /// The GraphQL selection of every member of the union.
@@ -264,16 +261,16 @@ __typename
     if (v is List) {
       final parts = [
         for (final e in v)
-          if (_strOrNull(e) case final t?) t,
+          if (anilistText(e) case final t?) t,
       ];
       return parts.isEmpty ? null : parts.join(', ');
     }
-    return _strOrNull(v);
+    return anilistText(v);
   }
 
   static AnilistNotification? fromJson(Object? json) {
     if (json is! Map) return null;
-    final id = _intOrNull(json['id']);
+    final id = anilistIntOrNull(json['id']);
     if (id == null) return null;
     final kind = AnilistNotificationKind.fromWire(json['type']);
     final thread = json['thread'];
@@ -288,17 +285,17 @@ __typename
       subject: AnilistNotificationSubject.media(json['media']) ??
           AnilistNotificationSubject.person(json['staff'], 'staff') ??
           AnilistNotificationSubject.person(json['character'], 'character'),
-      episode: _intOrNull(json['episode']),
-      activityId: _intOrNull(json['activityId']),
-      threadId: _intOrNull(json['threadId']) ?? (thread is Map ? _intOrNull(thread['id']) : null),
-      threadTitle: thread is Map ? _strOrNull(thread['title']) : null,
-      commentId: _intOrNull(json['commentId']),
+      episode: anilistIntOrNull(json['episode']),
+      activityId: anilistIntOrNull(json['activityId']),
+      threadId: anilistIntOrNull(json['threadId']) ?? (thread is Map ? anilistIntOrNull(thread['id']) : null),
+      threadTitle: thread is Map ? anilistText(thread['title']) : null,
+      commentId: anilistIntOrNull(json['commentId']),
       context: _joinContexts(json['context'] ?? json['contexts']),
-      reason: isSubmission ? _strOrNull(json['notes']) : _strOrNull(json['reason']),
-      status: _strOrNull(json['status']),
+      reason: isSubmission ? anilistText(json['notes']) : anilistText(json['reason']),
+      status: anilistText(json['status']),
       otherTitle: _joinTitles(json['deletedMediaTitles']) ??
-          _strOrNull(json['deletedMediaTitle']) ??
-          _strOrNull(json['submittedTitle']),
+          anilistText(json['deletedMediaTitle']) ??
+          anilistText(json['submittedTitle']),
     );
   }
 }
@@ -389,7 +386,7 @@ query (\$page: Int${filtered ? r', $types: [NotificationType]' : ''}) {
     final result = data['Page'];
     final list = result is Map ? result['notifications'] : null;
     final info = result is Map ? result['pageInfo'] : null;
-    final unread = viewer is Map ? _intOrNull(viewer['unreadNotificationCount']) ?? 0 : 0;
+    final unread = viewer is Map ? anilistIntOrNull(viewer['unreadNotificationCount']) ?? 0 : 0;
     _viewer.noteUnread(unread);
     return AnilistNotificationBatch(
       items: [

@@ -33,7 +33,7 @@ class TitleClubs {
         : await MalConnect.retryGet(target.toString(), {})
             .then((r) => (status: r.statusCode, body: r.body));
     if (response.status != 200) {
-      debugPrint('TitleClubs error: ${response.status} for $target');
+      if (kDebugMode) debugPrint('TitleClubs error: ${response.status} for $target');
       throw Exception('Failed to load clubs (${response.status})');
     }
     if (!response.body.contains('id="contentWrapper"')) {

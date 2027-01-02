@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_relations_model.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
-// Labels and status colours of the Simkl watch order (MAL's `relations_helpers.dart` on the
-// Simkl list's entries).
+// Labels and status colours of the Simkl watch order.
 
 /// Upper-case label of a detour's relation (`SIDE STORY`, `RECAP`…).
 String simklDetourLabel(String? relationType) {
@@ -23,10 +21,19 @@ String simklDetourLabel(String? relationType) {
   };
 }
 
-/// Sentence-case form of [simklDetourLabel] (`Side story`), inside a metadata line.
+/// Sentence-case label of a detour's relation (`Side story`), inside a metadata line.
 String simklDetourSentence(String? relationType) {
-  final raw = simklDetourLabel(relationType).toLowerCase();
-  return raw.isEmpty ? raw : '${raw[0].toUpperCase()}${raw.substring(1)}';
+  final s = S.current;
+  return switch (relationType) {
+    'prequel' => s.Prequel,
+    'sequel' => s.Sequel,
+    'side_story' => s.Skcu_Rel_Side_Story,
+    'spin_off' => s.Skcu_Rel_Spin_Off,
+    'alternative' || 'alternative_setting' || 'alternative_version' => s.Skcu_Rel_Alternative,
+    'summary' => s.Skcu_Rel_Recap,
+    'character' => s.Skcu_Rel_Character,
+    _ => s.Skcu_Rel_Other,
+  };
 }
 
 /// `Movie`, `TV`, `OVA`… of a franchise title.
@@ -35,13 +42,6 @@ String simklFormatLabel(String format) => switch (format) {
       'SPECIAL' => S.current.Rg_Type_Special,
       'MUSIC' => S.current.Rg_Type_Music,
       final f => f,
-    };
-
-/// Tab label of a kind of the franchise.
-String simklKindLabel(SimklKind kind) => switch (kind) {
-      SimklKind.tv => S.current.Skpe_Shows,
-      SimklKind.anime => S.current.Anime_Caps,
-      SimklKind.movie => S.current.Skpe_Movies,
     };
 
 /// `1h 52m`, `2h`, `24m`.

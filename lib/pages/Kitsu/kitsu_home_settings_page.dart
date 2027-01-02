@@ -14,7 +14,7 @@ import 'package:mywatchlist/widgets/common/custombutton.dart';
 Future<void> openKitsuHomeSettings(BuildContext context) =>
     AppRoutes.push<void>(context, const KitsuHomeSettingsPage());
 
-/// The Kitsu home settings, built like MyAnimeList's home settings: the size of the cards,
+/// The Kitsu home settings: the size of the cards,
 /// then the sections (add, edit, switch on or off, drag to reorder). Each section has a kind, a
 /// media type (anime or manga, where Kitsu has both), a subtype for the charts, a custom title
 /// and a number of items. Every change is saved at once.
@@ -439,7 +439,7 @@ class _KitsuSectionEditDialogState extends State<KitsuSectionEditDialog> {
                 if (_type.categories.length > 1)
                   _field(
                     theme,
-                    s.Alh_Media_Type,
+                    s.Kit_Media_Type,
                     SegmentedButton<String>(
                       key: const ValueKey('kitsu-home-category'),
                       showSelectedIcon: false,
@@ -453,7 +453,7 @@ class _KitsuSectionEditDialogState extends State<KitsuSectionEditDialog> {
                       }),
                     ),
                   ),
-                if (_type.filtered) _field(theme, s.Alh_Format, _filterPicker(theme)),
+                if (_type.filtered) _field(theme, s.Kit_Format, _filterPicker(theme)),
                 _field(
                   theme,
                   s.Hw_Set_Custom_Title,

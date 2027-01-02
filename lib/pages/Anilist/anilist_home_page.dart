@@ -12,7 +12,7 @@ import 'package:mywatchlist/widgets/Anilist/anilist_home_sections.dart';
 import 'package:mywatchlist/widgets/Anilist/home/anilist_home_async.dart' show anilistHomeCachePrefix;
 import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 
-/// The AniList home, laid out like MyAnimeList's home: every section of AniList's own home
+/// The AniList home: every section of AniList's own home
 /// settings ([AnilistHomePreferencesCubit], see `openAnilistHomeSettings`) in their order. The
 /// user's sections (the week, up next, recently updated, following, recommended for you) show
 /// only signed in. Sections load as they come near the screen, the ones built together in one

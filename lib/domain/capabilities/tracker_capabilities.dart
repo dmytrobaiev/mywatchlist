@@ -64,7 +64,6 @@ class FieldCapability {
       : kind = FieldSupportKind.unsupported;
 
   bool get isSupported => kind != FieldSupportKind.unsupported;
-  bool get isNative => kind == FieldSupportKind.native;
   bool get isTransformed => kind == FieldSupportKind.transformed;
 }
 

@@ -23,13 +23,11 @@ import 'package:mywatchlist/widgets/home/profile_account_menu.dart';
 class BottomNavBar extends StatefulWidget {
   final int? startIndex;
   final ValueChanged<int>? onChanged;
-  final bool forceBackground;
 
   const BottomNavBar({
     super.key,
     this.onChanged,
     this.startIndex = 0,
-    this.forceBackground = false,
   });
 
   /// Tab icons, in `HomeTab` order (home, search, list, explore, profile).

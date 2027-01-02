@@ -7,13 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_disk_cache.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuGraphql;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_home_service.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_disk_cache.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_home_service.dart';
 import 'package:mywatchlist/user/Kitsu/kitsu_home_preferences.dart';
 import 'package:mywatchlist/widgets/Kitsu/home/kitsu_home_sections.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_media_row.dart';
@@ -205,8 +205,6 @@ void main() {
       const query = KitsuMediaQuery(isAnime: true);
       await fake.catalog.loadAccountPrefs();
       expect((await fake.catalog.page(query)).items.single.title, 'Title 1 EN');
-      fake.catalog.clearAccountPrefs();
-      expect(fake.catalog.account, isNull);
     });
 
     test('a failure keeps nothing and does not throw', () async {
@@ -262,7 +260,7 @@ void main() {
     }
 
     testWidgets('shows the posts of group 596', (tester) async {
-      final body = File('test/units/kitsu-home-extras/fixtures/feed_group.json')
+      final body = File('test/units/kitsu-graphql/fixtures/feed_group.json')
           .readAsStringSync()
           .replaceAll(RegExp(r'https://media\.kitsu[^"]*'), '');
       final fake = _Fake((r) async => http.Response.bytes(utf8.encode(body), 200,

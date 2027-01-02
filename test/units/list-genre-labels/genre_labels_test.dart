@@ -5,7 +5,7 @@ import 'package:mywatchlist/screens/search/search_catalog.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
 
 void main() {
-  test('list genre chips read in French, other names kept (#119)', () async {
+  test('list genre chips read in French, other names kept', () async {
     await S.load(const Locale('fr', 'FR'));
     expect(genreLabelOf('Slice of Life', isAnime: true), 'Tranche de vie');
     expect(genreLabelOf('Comedy', isAnime: true), 'Comédie');

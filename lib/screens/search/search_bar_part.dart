@@ -138,7 +138,7 @@ extension _SearchBar on _GeneralSearchScreenState {
                   ],
                 ),
               ),
-            // Hidden under an open panel, as in DailyAL: the panel's category tab replaces them.
+            // The category tabs of the "all" results.
             if (loadedAll)
               TabBar(
                 controller: _tabController,
@@ -267,7 +267,7 @@ extension _SearchBar on _GeneralSearchScreenState {
       onTapOutside: (_) => _focusNode.unfocus(),
       textInputAction: TextInputAction.search,
       onSubmitted: (value) {
-        if (value.trim().isNotEmpty || _filters.isNotEmpty || SearchCategory.isBrowsable(_category)) {
+        if (_hasSearch(value)) {
           _runSearch(value);
         }
       },

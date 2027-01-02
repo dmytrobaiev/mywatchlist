@@ -50,7 +50,7 @@ const _jar = 'MALSESSIONID=abc123; is_logged_in=1';
 
 Future<MalWebSession> _connected() async {
   final session = MalWebSession(cookies: _FakeCookies(_jar), platformSupported: true);
-  expect(await session.captureFromWebView(username: 'goddivor'), isTrue);
+  expect(await session.captureFromWebView(username: 'sample_user'), isTrue);
   return session;
 }
 
@@ -112,7 +112,7 @@ void main() {
     MalMessagesApi.unread.value = 0;
     UserMalV2.instance
       ..authResponse = AuthResponse(accessToken: 'token')
-      ..username = 'goddivor'
+      ..username = 'sample_user'
       ..needsReLogin = false;
   });
 
@@ -176,7 +176,7 @@ void main() {
         _fixture('read_reconstructed.html'),
         subject: 'Frieren rewatch',
         counterpart: 'Kineta',
-        me: 'goddivor',
+        me: 'sample_user',
       )!;
       expect(t.subject, 'Frieren rewatch');
       expect(t.counterpart, 'Kineta');
@@ -185,7 +185,7 @@ void main() {
       expect(t.canReply, isTrue);
       expect(t.avatarUrl, 'https://cdn.myanimelist.net/images/userimages/1.jpg');
       expect(t.messages, hasLength(3));
-      expect(t.messages[0].sender, 'goddivor');
+      expect(t.messages[0].sender, 'sample_user');
       expect(t.messages[0].isMine, isTrue);
       expect(t.messages[1].sender, 'Kineta');
       final last = t.messages.last;
@@ -263,7 +263,7 @@ void main() {
       expect(_pages.last.submitted, isTrue);
 
       final thread = parseMessageThread(_fixture('read_reconstructed.html'),
-          subject: 'Frieren rewatch', counterpart: 'Kineta', me: 'goddivor')!;
+          subject: 'Frieren rewatch', counterpart: 'Kineta', me: 'sample_user')!;
       await api.reply(thread, 'Sure');
       expect(_pages.last.loaded.toString(),
           'https://myanimelist.net/mymessages.php?go=send&replyid=90000003&threadid=70000001&toname=Kineta');

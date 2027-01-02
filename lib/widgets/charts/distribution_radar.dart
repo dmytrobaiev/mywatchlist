@@ -8,8 +8,7 @@ class RadarSeries {
   const RadarSeries(this.color, this.values);
 }
 
-/// A radar chart of a breakdown (genres, media types, sources, studios), DailyAL's view:
-/// one axis per item, one shape per series (a list status, or a single one). Needs at least
+/// A radar chart of a breakdown (genres, media types, sources, studios): one axis per item, one shape per series (a list status, or a single one). Needs at least
 /// 3 axes; every series has one value per axis.
 class DistributionRadar extends StatelessWidget {
   /// Most axes drawn: past this the labels overlap on a phone.

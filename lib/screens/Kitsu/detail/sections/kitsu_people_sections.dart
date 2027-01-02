@@ -9,8 +9,8 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_format.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
-/// Characters, main ones first, each with its Japanese voice actor like MAL's title page, in the
-/// MAL page's paged rows; the full cast behind the arrow has every voice actor with their
+/// Characters, main ones first, each with its Japanese voice actor, in paged rows; the full
+/// cast behind the arrow has every voice actor with their
 /// language. A tap on either side opens the character or the actor. Hidden when Kitsu has no
 /// character for the title (recent titles often have none yet).
 ///
@@ -20,7 +20,7 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 KitsuDetailSection? kitsuCharactersSection(KitsuDetailData data, KitsuDetailHost host) {
   final d = data.detail;
   if (d == null || d.characters.nodes.isEmpty) return null;
-  // MAL's: a slice of the next page shows; manga rows (no voice actor) are narrower.
+  // A slice of the next page shows; manga rows (no voice actor) are narrower.
   final fraction = d.isAnime ? .89 : .79;
   final expected = (d.characters.totalCount ?? d.characters.nodes.length).clamp(1, kitsuCharacterRows);
   Widget rows(List<KitsuCharacterRole> cast) => KitsuRowPages(
@@ -50,7 +50,7 @@ KitsuDetailSection? kitsuCharactersSection(KitsuDetailData data, KitsuDetailHost
 /// The characters the title page shows (the full cast has them all).
 const int kitsuCharacterRows = 12;
 
-/// One character row, MyAnimeList's (DailyAL's) cast row copied: the character's portrait
+/// One character row: the character's portrait
 /// (100×120, rounded on the outer side), then the whole middle for the names (the character and
 /// its role at the top, the voice actor and the language at the bottom, end-aligned), then the
 /// voice actor's portrait. A tap on either side opens the character or the actor.
@@ -144,7 +144,7 @@ class KitsuCharacterRow extends StatelessWidget {
   }
 }
 
-/// Staff: the MAL page's layout, pages of two columns by three rows, round photo, name, role.
+/// Staff: pages of two columns by three rows, round photo, name, role.
 /// Hidden when Kitsu has no staff for the title.
 KitsuDetailSection? kitsuStaffSection(KitsuDetailData data, KitsuDetailHost host) {
   final d = data.detail;

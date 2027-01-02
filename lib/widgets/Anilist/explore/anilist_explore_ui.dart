@@ -14,14 +14,14 @@ import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
-/// Side margin of every section of the AniList Explore tab and search (MyAnimeList's).
+/// Side margin of every section of the AniList Explore tab and search.
 const double kAnilistExplorePadding = 16;
 
 /// Opens an AniList title of a strip: always the AniList title page.
 void openAnilistExploreMedia(BuildContext context, AnilistMedia media) =>
     openAnilistMediaPage(context, id: media.id, title: media.title, coverUrl: media.coverUrl);
 
-/// Title row of a section (MyAnimeList's Explore): a regular-weight title and, when the
+/// Title row of a section: a regular-weight title and, when the
 /// section has a full list, an arrow button that opens it.
 class AnilistSectionHeader extends StatelessWidget {
   final String title;
@@ -105,7 +105,7 @@ class AnilistStrip extends StatelessWidget {
       );
 }
 
-/// MyAnimeList's poster card over an AniList title: the cover (2:3), two lines of title and
+/// A poster card of an AniList title: the cover (2:3), two lines of title and
 /// a detail line (the episode airing, else AniList's score and the year).
 class AnilistPosterCard extends StatelessWidget {
   final AnilistMedia media;
@@ -154,7 +154,7 @@ class AnilistPosterCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // MyAnimeList's card corner: "+" off the list, the status once listed.
+              // The card corner: "+" off the list, the status once listed.
               Stack(children: [
                 AppImage(
                   url: media.coverUrl,
@@ -306,7 +306,7 @@ class AnilistExploreTile extends StatelessWidget {
   }
 }
 
-/// MyAnimeList's Explore card: its bundled picture ([AnilistExploreImages]) under the
+/// An Explore card: its bundled picture ([AnilistExploreImages]) under the
 /// `imageScrim` token with the label centred on it. The picture is decoded at the card's size
 /// (never above the 320 px source), so a row of cards scrolls without decoding full pictures.
 /// Without a picture the card is an [AnilistExploreTile].
@@ -371,7 +371,6 @@ class AnilistPictureCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  // MyAnimeList's card title: regular weight, 15.
                   style: TextStyle(color: tokens.onImageScrim, fontSize: 15, height: 1.15),
                 ),
               ),
@@ -391,7 +390,7 @@ class AnilistPictureCard extends StatelessWidget {
   }
 }
 
-/// A wide entry card (MyAnimeList's studios entry): icon, title, optional caption, chevron.
+/// A wide entry card (the studios entry): icon, title, optional caption, chevron.
 class AnilistEntryCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -447,7 +446,7 @@ class AnilistEntryCard extends StatelessWidget {
   }
 }
 
-/// A character or staff member as MyAnimeList's person tile: picture, name, favourites.
+/// A character or staff member tile: picture, name, favourites.
 class AnilistPersonTile extends StatelessWidget {
   final AnilistPersonCard person;
   final double width;
@@ -542,8 +541,8 @@ String anilistCompact(num value) {
   return '${(m * 10).round() / 10}M'.replaceAll('.0M', 'M');
 }
 
-/// Paints the status bar area with the app bar's colour, scrolled under or not (MyAnimeList's
-/// Explore keeps the status bar tinted so no card is drawn under the clock).
+/// Paints the status bar area with the app bar's colour, scrolled under or not, so no card
+/// is drawn under the clock.
 class AnilistStatusBarScrim extends StatelessWidget {
   final ValueListenable<bool> scrolled;
 
@@ -573,7 +572,7 @@ class AnilistStatusBarScrim extends StatelessWidget {
 
 /// Loads a section when it is first built (a sliver builds it only near the viewport, so a
 /// section below the fold costs nothing until the user scrolls to it) and shows [skeleton],
-/// the data, an empty note, or a failure with "Try again" (MyAnimeList's `AsyncSection`).
+/// the data, an empty note, or a failure with "Try again".
 /// [load] is asked again when [reloadKey] changes; it reads the shared cache first, so a
 /// section built again (tab left and opened again) sends nothing.
 class AnilistAsyncSection<T> extends StatefulWidget {

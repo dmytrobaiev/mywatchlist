@@ -63,7 +63,7 @@ void main() {
     await tester.pump();
     final earlyOpacity = tester.widget<Opacity>(
       find.ancestor(
-        of: find.byKey(const ValueKey('playful-refresh-icon')),
+        of: find.byKey(const ValueKey('refresh-indicator-icon')),
         matching: find.byType(Opacity),
       ).first,
     );
@@ -76,10 +76,10 @@ void main() {
     expect(lock.pullLocked, isTrue);
     expect(outerController.offset, 0.0);
     expect(tester.getCenter(find.text('Item 2')).dy, greaterThan(start.dy + 40));
-    expect(find.byKey(const ValueKey('playful-refresh-icon')), findsOneWidget);
+    expect(find.byKey(const ValueKey('refresh-indicator-icon')), findsOneWidget);
     final armedOpacity = tester.widget<Opacity>(
       find.ancestor(
-        of: find.byKey(const ValueKey('playful-refresh-icon')),
+        of: find.byKey(const ValueKey('refresh-indicator-icon')),
         matching: find.byType(Opacity),
       ).first,
     );

@@ -314,28 +314,3 @@ class MalSessionGate extends StatelessWidget {
     );
   }
 }
-
-/// The unread count as a small badge (nothing when zero).
-class MalMessagesUnreadBadge extends StatelessWidget {
-  const MalMessagesUnreadBadge({super.key, this.child});
-
-  final Widget? child;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ValueListenableBuilder<int>(
-      valueListenable: MalMessagesApi.unread,
-      builder: (context, count, child) {
-        if (count == 0) return child ?? const SizedBox.shrink();
-        return Badge(
-          backgroundColor: scheme.error,
-          textColor: scheme.onError,
-          label: Text(count > 99 ? '99+' : '$count'),
-          child: child,
-        );
-      },
-      child: child,
-    );
-  }
-}

@@ -70,7 +70,7 @@ enum ListStatusTone { watching, completed, onHold, dropped, planned, rewatching 
 /// Screens never hardcode `Colors.*` or `Color(0x…)`: they use `Theme.of(context).colorScheme`
 /// for the accent and surfaces, and these tokens for meaning (score, list status, success,
 /// warning, danger, text on images, badges, shimmer). The score and feedback tokens are derived
-/// from a fixed hue harmonised with the theme accent; the list statuses use DailyAL's fixed
+/// from a fixed hue harmonised with the theme accent; the list statuses use fixed
 /// colours. Every token has light and dark values with readable pairs. Table and usage:
 /// docs/THEME.md.
 @immutable
@@ -104,7 +104,7 @@ class AppColors extends ThemeExtension<AppColors> {
   static const Color successBase = Color(0xFF2E7D32);
   static const Color warningBase = Color(0xFFEF6C00);
 
-  /// DailyAL's list status colours (Material 500): green, blue, orange, red, brown. They are
+  /// The list status colours (Material 500): green, blue, orange, red, brown. They are
   /// also the default stats chart colours (lib/widgets/charts/chart_palette.dart).
   static const Color watchingBase = Color(0xFF4CAF50);
   static const Color completedBase = Color(0xFF2196F3);
@@ -120,7 +120,7 @@ class AppColors extends ThemeExtension<AppColors> {
   static const Color imageSplash = Color(0x16000000);
 
   /// Status chips (`container` with high-contrast bold text, same in every mode):
-  /// DailyAL hues plus `#BDF164` lime for active Rewatching/Rereading.
+  /// The status hues plus `#BDF164` lime for active Rewatching/Rereading.
   static const Map<ListStatusTone, Color> statusChips = {
     ListStatusTone.watching: Color(0xFF43A047),
     ListStatusTone.completed: Color(0xFF2196F3),
@@ -141,7 +141,7 @@ class AppColors extends ThemeExtension<AppColors> {
     ListStatusTone.rewatching: Color(0xFF557D00),
   };
 
-  /// Status marks on dark and black surfaces (`color`, with black `onColor`): the DailyAL hue,
+  /// Status marks on dark and black surfaces (`color`, with black `onColor`): the status hue,
   /// brown one shade lighter (brown 300) since brown 500 is below 3:1 on a dark page.
   static const Map<ListStatusTone, Color> statusMarksDark = {
     ListStatusTone.watching: Color(0xFF4CAF50),
@@ -152,7 +152,7 @@ class AppColors extends ThemeExtension<AppColors> {
     ListStatusTone.rewatching: Color(0xFFBDF164),
   };
 
-  /// The role of a list status for [brightness]: DailyAL's hues, not harmonised with the
+  /// The role of a list status for [brightness]: fixed hues, not harmonised with the
   /// accent, so a status reads the same whatever the theme.
   static AppColorRole statusRole(ListStatusTone tone, Brightness brightness) {
     final dark = brightness == Brightness.dark;

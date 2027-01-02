@@ -17,14 +17,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() => LanguageBloc.apply('en'));
 
-  test('status colours follow the preference, the theme marker keeps the default', () {
-    final colors = statusChartColors([0xFF112233, -1, -1, -1, -1]);
-    expect(colors.first, const Color(0xFF112233));
-    expect(colors[1], defaultStatusChartColors[1]);
-    expect(colors, hasLength(5));
-    expect(statusChartColors(const []), defaultStatusChartColors);
-  });
-
   testWidgets('status chart draws one bar per status', (tester) async {
     await pumpInApp(
       tester,

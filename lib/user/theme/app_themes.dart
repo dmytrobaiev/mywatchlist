@@ -55,15 +55,14 @@ class AppThemes {
     'Quicksand': 'Quicksand',
   };
 
-  /// Default accent (DailyAL's default theme: Brown).
+  /// Default accent: Brown.
   static const Color defaultSeedColor = Color(0xFF795548);
 
-  /// Default home background (DailyAL's default theme: the Fall picture).
+  /// Default home background: the Fall picture.
   static const String defaultBackground = 'assets/images/fall.jpg';
 
-  /// The accent each seasonal background gives in "Auto (season)" (DailyAL's season themes:
-  /// spring pink, summer deep orange, fall brown, winter light blue). Values are presets of
-  /// [predefinedColors].
+  /// The accent each seasonal background gives in "Auto (season)": spring pink, summer deep
+  /// orange, fall brown, winter light blue. Values are presets of [predefinedColors].
   static const Map<String, Color> seasonAccents = {
     'assets/images/spring.jpg': Color(0xFFE91E63), // Pink
     'assets/images/summer.jpg': Color(0xFFFF5722), // Deep Orange
@@ -79,7 +78,7 @@ class AppThemes {
   /// Default font family
   static const String defaultFontFamily = 'Poppins';
 
-  /// Black mode surfaces (DailyAL's black): a near-black page (`#0C0404`), then dark greys
+  /// Black mode surfaces: a near-black page (`#0C0404`), then dark greys
   /// for the elevated levels so cards, sheets and dialogs stay distinguishable from the page.
   static const Color blackSurface = Color(0xFF0C0404);
   static const Color _blackLow = Color(0xFF161212);
@@ -87,7 +86,7 @@ class AppThemes {
   static const Color _blackHigh = Color(0xFF252121);
   static const Color _blackHighest = Color(0xFF2E2A2A);
 
-  /// The colour scheme of one accent, DailyAL's recipe: `ColorScheme.fromSeed` with
+  /// The colour scheme of one accent: `ColorScheme.fromSeed` with
   /// Material's default variant (tonalSpot), which gives soft, pastel accents (tone 40 on light
   /// surfaces, tone 80 on dark ones, so accent text keeps 4.5:1) and surfaces tinted by the
   /// accent.
@@ -190,8 +189,8 @@ class AppThemes {
         surfaceTintColor: cs.surfaceTint,
         iconTheme: IconThemeData(color: cs.onSurface),
         actionsIconTheme: IconThemeData(color: cs.onSurfaceVariant),
-        // Never derived from the bar colour: a transparent bar over a picture used to give
-        // white icons on light themes.
+        // Never derived from the bar colour: a transparent bar over a picture would give white
+        // icons on light themes.
         systemOverlayStyle: overlay,
       ),
       cardTheme: CardThemeData(

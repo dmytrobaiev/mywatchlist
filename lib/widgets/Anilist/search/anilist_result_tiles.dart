@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media_detail.dart';
@@ -143,24 +142,6 @@ Future<AnilistSearchMedia?> editAnilistSearchEntry(
         'completedAt': SyncDates.toFuzzy(d.completedAt),
       }));
   }
-}
-
-/// [saved] as the entry a result row keeps (and the editor reads next time).
-AnilistListEntry? anilistEntryOf(SyncEntry saved, {int fallbackId = 0}) {
-  final status = saved.status == null ? null : StatusMaps.toTracker(saved.status!, AccountType.anilist);
-  if (status == null) return null;
-  final id = int.tryParse(saved.entryId ?? '') ?? fallbackId;
-  return AnilistListEntry(id: id, status: status, json: {
-    'id': id,
-    'status': status,
-    'score': saved.score,
-    'progress': saved.progress,
-    'progressVolumes': saved.volumes,
-    'repeat': saved.repeat,
-    'notes': saved.notes,
-    'startedAt': SyncDates.toFuzzy(saved.startDate),
-    'completedAt': SyncDates.toFuzzy(saved.finishDate),
-  });
 }
 
 NumberFormat _compact() => NumberFormat.compact(locale: Intl.getCurrentLocale());

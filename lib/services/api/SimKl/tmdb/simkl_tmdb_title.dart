@@ -1,30 +1,15 @@
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_json.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_models.dart';
 
 // The TMDB movie or show of a Simkl title, read from the metadata API's bundle
 // (`/tmdb/movie/{id}` or `/tmdb/tv/{id}`: TMDB's object with its `append_to_response` parts).
 
-String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
-
-int? _int(Object? v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('${v ?? ''}'));
-
-double? _double(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
-
-DateTime? _date(Object? v) {
-  final t = _text(v);
-  return t == null ? null : DateTime.tryParse(t);
-}
-
-List<Map<Object?, Object?>> _maps(Object? v) =>
-    v is List ? [for (final e in v) if (e is Map) e] : const [];
-
-Map<Object?, Object?> _map(Object? v) => v is Map ? v : const {};
-
 /// The `results` list of an appended block (`videos.results`, `reviews.results`...).
-List<Map<Object?, Object?>> _results(Object? block, [String key = 'results']) => _maps(_map(block)[key]);
+List<Map<Object?, Object?>> _results(Object? block, [String key = 'results']) => simklMaps(simklMap(block)[key]);
 
 List<String> _names(Object? v, [String key = 'name']) =>
-    [for (final m in _maps(v)) if (_text(m[key]) case final n?) n];
+    [for (final m in simklMaps(v)) if (simklText(m[key]) case final n?) n];
 
 // Derived lists of a title, computed once per parsed title (it is immutable).
 final _orderedSeasons = Expando<List<SimklTmdbSeasonSummary>>();
@@ -81,9 +66,9 @@ class SimklTmdbImage {
   String? get original => SimklTmdbImages.original(_drawable);
 
   static List<SimklTmdbImage> listFrom(Object? v) => [
-        for (final m in _maps(v))
-          if (_text(m['file_path']) case final p?)
-            SimklTmdbImage(p, language: _text(m['iso_639_1']), width: _int(m['width']), height: _int(m['height'])),
+        for (final m in simklMaps(v))
+          if (simklText(m['file_path']) case final p?)
+            SimklTmdbImage(p, language: simklText(m['iso_639_1']), width: simklInt(m['width']), height: simklInt(m['height'])),
       ];
 }
 
@@ -115,18 +100,18 @@ class SimklTmdbVideo {
   String? get thumbnail => isYouTube ? 'https://img.youtube.com/vi/$key/hqdefault.jpg' : null;
 
   static SimklTmdbVideo? fromJson(Map<Object?, Object?> m) {
-    final key = _text(m['key']);
-    final site = _text(m['site']);
+    final key = simklText(m['key']);
+    final site = simklText(m['site']);
     if (key == null || site == null) return null;
     if (!const {'youtube', 'vimeo'}.contains(site.toLowerCase())) return null;
     return SimklTmdbVideo(
       key: key,
       site: site,
-      name: _text(m['name']) ?? '',
-      type: _text(m['type']) ?? '',
+      name: simklText(m['name']) ?? '',
+      type: simklText(m['type']) ?? '',
       official: m['official'] == true,
-      language: _text(m['iso_639_1']),
-      publishedAt: _date(m['published_at']),
+      language: simklText(m['iso_639_1']),
+      publishedAt: simklDate(m['published_at']),
     );
   }
 }
@@ -144,9 +129,9 @@ class SimklTmdbCompany {
   String? get logoUrl => SimklTmdbImages.url(logoPath, 'w185');
 
   static List<SimklTmdbCompany> listFrom(Object? v) => [
-        for (final m in _maps(v))
-          if ((_int(m['id']), _text(m['name'])) case (final id?, final name?))
-            SimklTmdbCompany(id, name, logoPath: _text(m['logo_path']), country: _text(m['origin_country'])),
+        for (final m in simklMaps(v))
+          if ((simklInt(m['id']), simklText(m['name'])) case (final id?, final name?))
+            SimklTmdbCompany(id, name, logoPath: simklText(m['logo_path']), country: simklText(m['origin_country'])),
       ];
 }
 
@@ -164,9 +149,9 @@ class SimklTmdbProvider {
 
   static List<SimklTmdbProvider> listFrom(Object? v) {
     final out = [
-      for (final m in _maps(v))
-        if ((_int(m['provider_id']), _text(m['provider_name'])) case (final id?, final name?))
-          SimklTmdbProvider(id, name, logoPath: _text(m['logo_path']), priority: _int(m['display_priority']) ?? 999),
+      for (final m in simklMaps(v))
+        if ((simklInt(m['provider_id']), simklText(m['provider_name'])) case (final id?, final name?))
+          SimklTmdbProvider(id, name, logoPath: simklText(m['logo_path']), priority: simklInt(m['display_priority']) ?? 999),
     ]..sort((a, b) => a.priority.compareTo(b.priority));
     return out;
   }
@@ -195,9 +180,9 @@ class SimklTmdbWatchRegion {
   bool get isEmpty => stream.isEmpty && free.isEmpty && ads.isEmpty && rent.isEmpty && buy.isEmpty;
 
   static SimklTmdbWatchRegion fromJson(Object? v) {
-    final m = _map(v);
+    final m = simklMap(v);
     return SimklTmdbWatchRegion(
-      link: _text(m['link']),
+      link: simklText(m['link']),
       stream: SimklTmdbProvider.listFrom(m['flatrate']),
       free: SimklTmdbProvider.listFrom(m['free']),
       ads: SimklTmdbProvider.listFrom(m['ads']),
@@ -247,19 +232,19 @@ class SimklTmdbTitleRef {
   String? get posterUrl => SimklTmdbImages.url(posterPath, 'w342');
 
   static SimklTmdbTitleRef? fromJson(Map<Object?, Object?> m, {required bool defaultTv}) {
-    final id = _int(m['id']);
-    final type = _text(m['media_type']);
+    final id = simklInt(m['id']);
+    final type = simklText(m['media_type']);
     final tv = type == null ? defaultTv : type == 'tv';
-    final title = _text(m['title']) ?? _text(m['name']) ?? _text(m['original_title']) ?? _text(m['original_name']);
+    final title = simklText(m['title']) ?? simklText(m['name']) ?? simklText(m['original_title']) ?? simklText(m['original_name']);
     if (id == null || title == null) return null;
     return SimklTmdbTitleRef(
       id: id,
       isTv: tv,
       title: title,
-      posterPath: _text(m['poster_path']),
-      date: _date(m['release_date']) ?? _date(m['first_air_date']),
-      voteAverage: _double(m['vote_average']),
-      voteCount: _int(m['vote_count']) ?? 0,
+      posterPath: simklText(m['poster_path']),
+      date: simklDate(m['release_date']) ?? simklDate(m['first_air_date']),
+      voteAverage: simklDouble(m['vote_average']),
+      voteCount: simklInt(m['vote_count']) ?? 0,
     );
   }
 
@@ -289,11 +274,11 @@ class SimklTmdbCollection {
   });
 
   static SimklTmdbCollection? fromJson(Object? v) {
-    final m = _map(v);
-    final id = _int(m['id']);
-    final name = _text(m['name']);
+    final m = simklMap(v);
+    final id = simklInt(m['id']);
+    final name = simklText(m['name']);
     if (id == null || name == null) return null;
-    final parts = SimklTmdbTitleRef.listFrom(_maps(m['parts']), defaultTv: false)
+    final parts = SimklTmdbTitleRef.listFrom(simklMaps(m['parts']), defaultTv: false)
       ..sort((a, b) {
         final da = a.date, db = b.date;
         if (da == null && db == null) return 0;
@@ -304,9 +289,9 @@ class SimklTmdbCollection {
     return SimklTmdbCollection(
       id: id,
       name: name,
-      overview: _text(m['overview']),
-      posterPath: _text(m['poster_path']),
-      backdropPath: _text(m['backdrop_path']),
+      overview: simklText(m['overview']),
+      posterPath: simklText(m['poster_path']),
+      backdropPath: simklText(m['backdrop_path']),
       parts: parts,
     );
   }
@@ -342,18 +327,18 @@ class SimklTmdbReview {
   }
 
   static SimklTmdbReview? fromJson(Map<Object?, Object?> m) {
-    final content = _text(m['content']);
-    final details = _map(m['author_details']);
-    final author = _text(m['author']) ?? _text(details['username']) ?? _text(details['name']);
+    final content = simklText(m['content']);
+    final details = simklMap(m['author_details']);
+    final author = simklText(m['author']) ?? simklText(details['username']) ?? simklText(details['name']);
     if (content == null || author == null) return null;
     return SimklTmdbReview(
-      id: _text(m['id']) ?? '$author:${content.hashCode}',
+      id: simklText(m['id']) ?? '$author:${content.hashCode}',
       author: author,
       content: content,
-      avatarPath: _text(details['avatar_path']),
-      rating: _double(details['rating']),
-      createdAt: _date(m['created_at']),
-      url: _text(m['url']),
+      avatarPath: simklText(details['avatar_path']),
+      rating: simklDouble(details['rating']),
+      createdAt: simklDate(m['created_at']),
+      url: simklText(m['url']),
     );
   }
 }
@@ -383,17 +368,17 @@ class SimklTmdbList {
   String? get pictureUrl => SimklTmdbImages.url(backdropPath ?? posterPath, 'w300');
 
   static SimklTmdbList? fromJson(Map<Object?, Object?> m) {
-    final id = _int(m['id']);
-    final name = _text(m['name']);
+    final id = simklInt(m['id']);
+    final name = simklText(m['name']);
     if (id == null || name == null) return null;
     return SimklTmdbList(
       id: id,
       name: name,
-      description: _text(m['description']),
-      itemCount: _int(m['item_count']) ?? 0,
-      favoriteCount: _int(m['favorite_count']) ?? 0,
-      posterPath: _text(m['poster_path']),
-      backdropPath: _text(m['backdrop_path']),
+      description: simklText(m['description']),
+      itemCount: simklInt(m['item_count']) ?? 0,
+      favoriteCount: simklInt(m['favorite_count']) ?? 0,
+      posterPath: simklText(m['poster_path']),
+      backdropPath: simklText(m['backdrop_path']),
     );
   }
 }
@@ -468,17 +453,17 @@ class SimklTmdbEpisodeRef {
   });
 
   static SimklTmdbEpisodeRef? fromJson(Object? v) {
-    final m = _map(v);
-    final season = _int(m['season_number']);
-    final number = _int(m['episode_number']);
+    final m = simklMap(v);
+    final season = simklInt(m['season_number']);
+    final number = simklInt(m['episode_number']);
     if (season == null || number == null) return null;
     return SimklTmdbEpisodeRef(
       season: season,
       number: number,
-      name: _text(m['name']),
-      airDate: _date(m['air_date']),
-      stillPath: _text(m['still_path']),
-      runtime: _int(m['runtime']),
+      name: simklText(m['name']),
+      airDate: simklDate(m['air_date']),
+      stillPath: simklText(m['still_path']),
+      runtime: simklInt(m['runtime']),
     );
   }
 }
@@ -499,7 +484,6 @@ class SimklTmdbTitle {
 
   /// Movie: `release_date`; show: `first_air_date`.
   final DateTime? releaseDate;
-  final DateTime? lastAirDate;
 
   /// Movie runtime, or a show's usual episode length, in minutes.
   final int? runtime;
@@ -541,9 +525,6 @@ class SimklTmdbTitle {
   final List<SimklTmdbSeasonSummary> seasons;
   final int? numberOfSeasons;
   final int? numberOfEpisodes;
-
-  /// TMDB's show type (`Scripted`, `Miniseries`, `Documentary`...).
-  final String? showType;
   final SimklTmdbEpisodeRef? nextEpisode;
   final SimklTmdbEpisodeRef? lastEpisode;
 
@@ -558,7 +539,6 @@ class SimklTmdbTitle {
     this.status,
     this.homepage,
     this.releaseDate,
-    this.lastAirDate,
     this.runtime,
     this.budget,
     this.revenue,
@@ -592,7 +572,6 @@ class SimklTmdbTitle {
     this.seasons = const [],
     this.numberOfSeasons,
     this.numberOfEpisodes,
-    this.showType,
     this.nextEpisode,
     this.lastEpisode,
   });
@@ -704,78 +683,77 @@ class SimklTmdbTitle {
   /// Parses the bundle; null when [json] is not a TMDB movie or show.
   static SimklTmdbTitle? fromJson(Object? json, {required bool isTv}) {
     if (json is! Map) return null;
-    final id = _int(json['id']);
-    final title = _text(isTv ? json['name'] : json['title']) ?? _text(json['title']) ?? _text(json['name']);
+    final id = simklInt(json['id']);
+    final title = simklText(isTv ? json['name'] : json['title']) ?? simklText(json['title']) ?? simklText(json['name']);
     if (id == null || title == null) return null;
-    final images = _map(json['images']);
-    final keywords = _map(json['keywords']);
+    final images = simklMap(json['images']);
+    final keywords = simklMap(json['keywords']);
     final runTimes = json['episode_run_time'];
 
     final releases = <SimklTmdbRelease>[
       for (final c in _results(json['release_dates']))
-        if (_text(c['iso_3166_1']) case final country?)
-          for (final r in _maps(c['release_dates']))
+        if (simklText(c['iso_3166_1']) case final country?)
+          for (final r in simklMaps(c['release_dates']))
             SimklTmdbRelease(
               country,
-              certification: _text(r['certification']),
-              date: _date(r['release_date']),
-              type: _int(r['type']),
-              note: _text(r['note']),
+              certification: simklText(r['certification']),
+              date: simklDate(r['release_date']),
+              type: simklInt(r['type']),
+              note: simklText(r['note']),
             ),
       for (final c in _results(json['content_ratings']))
-        if ((_text(c['iso_3166_1']), _text(c['rating'])) case (final country?, final rating?))
+        if ((simklText(c['iso_3166_1']), simklText(c['rating'])) case (final country?, final rating?))
           SimklTmdbRelease(country, certification: rating),
     ];
 
     final providers = <String, SimklTmdbWatchRegion>{};
-    _map(_map(json['watch_providers'])['results']).forEach((k, v) {
+    simklMap(simklMap(json['watch_providers'])['results']).forEach((k, v) {
       if (k is String && k.length == 2) providers[k.toUpperCase()] = SimklTmdbWatchRegion.fromJson(v);
     });
 
     final ext = <String, String>{};
-    _map(json['external_ids']).forEach((k, v) {
-      final value = v is num ? '$v' : _text(v);
+    simklMap(json['external_ids']).forEach((k, v) {
+      final value = v is num ? '$v' : simklText(v);
       if (k is String && value != null && value.isNotEmpty) ext[k] = value;
     });
-    if (_text(json['imdb_id']) case final imdb? when !ext.containsKey('imdb_id')) ext['imdb_id'] = imdb;
+    if (simklText(json['imdb_id']) case final imdb? when !ext.containsKey('imdb_id')) ext['imdb_id'] = imdb;
 
     final translations = <SimklTmdbTranslation>[
-      for (final t in _maps(_map(json['translations'])['translations']))
-        if (_text(t['iso_639_1']) case final lang?)
+      for (final t in simklMaps(simklMap(json['translations'])['translations']))
+        if (simklText(t['iso_639_1']) case final lang?)
           SimklTmdbTranslation(
             lang,
-            country: _text(t['iso_3166_1']),
-            title: _text(_map(t['data'])['title']) ?? _text(_map(t['data'])['name']),
-            overview: _text(_map(t['data'])['overview']),
-            tagline: _text(_map(t['data'])['tagline']),
+            country: simklText(t['iso_3166_1']),
+            title: simklText(simklMap(t['data'])['title']) ?? simklText(simklMap(t['data'])['name']),
+            overview: simklText(simklMap(t['data'])['overview']),
+            tagline: simklText(simklMap(t['data'])['tagline']),
           ),
     ];
 
-    final alt = _map(json['alternative_titles']);
+    final alt = simklMap(json['alternative_titles']);
     final altTitles = <SimklTmdbAltTitle>[
-      for (final a in [..._maps(alt['titles']), ..._maps(alt['results'])])
-        if (_text(a['title']) case final t?) SimklTmdbAltTitle(t, country: _text(a['iso_3166_1']), type: _text(a['type'])),
+      for (final a in [...simklMaps(alt['titles']), ...simklMaps(alt['results'])])
+        if (simklText(a['title']) case final t?) SimklTmdbAltTitle(t, country: simklText(a['iso_3166_1']), type: simklText(a['type'])),
     ];
 
     return SimklTmdbTitle(
       id: id,
       isTv: isTv,
       title: title,
-      originalTitle: _text(json['original_title']) ?? _text(json['original_name']),
-      originalLanguage: _text(json['original_language']),
-      tagline: _text(json['tagline']),
-      overview: _text(json['overview']),
-      status: _text(json['status']),
-      homepage: _text(json['homepage']),
-      releaseDate: _date(json['release_date']) ?? _date(json['first_air_date']),
-      lastAirDate: _date(json['last_air_date']),
-      runtime: _int(json['runtime']) ?? (runTimes is List && runTimes.isNotEmpty ? _int(runTimes.first) : null),
-      budget: _int(json['budget']),
-      revenue: _int(json['revenue']),
-      voteAverage: _double(json['vote_average']),
-      voteCount: _int(json['vote_count']) ?? 0,
-      posterPath: _text(json['poster_path']),
-      backdropPath: _text(json['backdrop_path']),
+      originalTitle: simklText(json['original_title']) ?? simklText(json['original_name']),
+      originalLanguage: simklText(json['original_language']),
+      tagline: simklText(json['tagline']),
+      overview: simklText(json['overview']),
+      status: simklText(json['status']),
+      homepage: simklText(json['homepage']),
+      releaseDate: simklDate(json['release_date']) ?? simklDate(json['first_air_date']),
+      runtime: simklInt(json['runtime']) ?? (runTimes is List && runTimes.isNotEmpty ? simklInt(runTimes.first) : null),
+      budget: simklInt(json['budget']),
+      revenue: simklInt(json['revenue']),
+      voteAverage: simklDouble(json['vote_average']),
+      voteCount: simklInt(json['vote_count']) ?? 0,
+      posterPath: simklText(json['poster_path']),
+      backdropPath: simklText(json['backdrop_path']),
       genres: _names(json['genres']),
       keywords: _names(keywords['keywords'] ?? keywords['results']),
       spokenLanguages: _names(json['spoken_languages'], 'english_name'),
@@ -783,19 +761,19 @@ class SimklTmdbTitle {
       originCountries: [
         if (json['origin_country'] is List)
           for (final c in json['origin_country'] as List)
-            if (_text(c) case final code?) code,
+            if (simklText(c) case final code?) code,
       ],
       companies: SimklTmdbCompany.listFrom(json['production_companies']),
       networks: SimklTmdbCompany.listFrom(json['networks']),
       creators: [
-        for (final m in _maps(json['created_by']))
-          if ((_int(m['id']), _text(m['name'])) case (final pid?, final name?))
+        for (final m in simklMaps(json['created_by']))
+          if ((simklInt(m['id']), simklText(m['name'])) case (final pid?, final name?))
             SimklTmdbCrewMember(
               id: pid,
               name: name,
               department: 'Creator',
               jobs: const ['Creator'],
-              profilePath: _text(m['profile_path']),
+              profilePath: simklText(m['profile_path']),
             ),
       ],
       credits: SimklTmdbCredits.fromJson(json),
@@ -823,21 +801,20 @@ class SimklTmdbTitle {
       alternativeTitles: altTitles,
       collection: isTv ? null : SimklTmdbCollection.fromJson(json['collection']),
       seasons: [
-        for (final s in _maps(json['seasons']))
-          if (_int(s['season_number']) case final n?)
+        for (final s in simklMaps(json['seasons']))
+          if (simklInt(s['season_number']) case final n?)
             SimklTmdbSeasonSummary(
               number: n,
-              name: _text(s['name']) ?? '', // the card names it in the app's language
-              episodeCount: _int(s['episode_count']) ?? 0,
-              airDate: _date(s['air_date']),
-              posterPath: _text(s['poster_path']),
-              overview: _text(s['overview']),
-              voteAverage: _double(s['vote_average']),
+              name: simklText(s['name']) ?? '', // the card names it in the app's language
+              episodeCount: simklInt(s['episode_count']) ?? 0,
+              airDate: simklDate(s['air_date']),
+              posterPath: simklText(s['poster_path']),
+              overview: simklText(s['overview']),
+              voteAverage: simklDouble(s['vote_average']),
             ),
       ],
-      numberOfSeasons: _int(json['number_of_seasons']),
-      numberOfEpisodes: _int(json['number_of_episodes']),
-      showType: isTv ? _text(json['type']) : null,
+      numberOfSeasons: simklInt(json['number_of_seasons']),
+      numberOfEpisodes: simklInt(json['number_of_episodes']),
       nextEpisode: SimklTmdbEpisodeRef.fromJson(json['next_episode_to_air']),
       lastEpisode: SimklTmdbEpisodeRef.fromJson(json['last_episode_to_air']),
     );

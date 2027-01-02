@@ -17,8 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/no_network.dart';
 
-// The voice-actor language filter is gone: the title page shows the Japanese voice actor (as
-// MAL does), the full cast and the character page every language AniList has. Every AniList
+// The title page shows the Japanese voice actor, the full cast and the character page every language AniList has. Every AniList
 // answer here is a fake of the real shape (Frieren, 2027-01-01: `voiceActors(sort:)` without
 // `language` returns every language, each with `languageV2`).
 

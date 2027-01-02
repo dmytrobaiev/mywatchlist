@@ -89,7 +89,7 @@ void main() {
   });
 
   test('first load: activities, the whole list, then community scores', () async {
-    final entries = await service.anime();
+    final entries = await service.entries();
     expect(entries.map((e) => e.id), [1, 2]);
     expect(account.paths, ['/sync/activities', '/sync/all-items/anime', '/ratings/anime']);
     expect(account.calls[1].queryParameters.containsKey('date_from'), isFalse);
@@ -99,10 +99,10 @@ void main() {
   });
 
   test('nothing changed: only the activities are asked', () async {
-    await service.anime();
+    await service.entries();
     account.calls.clear();
     now = now.add(const Duration(minutes: 10));
-    final again = await service.anime();
+    final again = await service.entries();
     expect(again.length, 2);
     expect(account.paths, ['/sync/activities']);
     expect(service.fullPulls, 1);
@@ -110,19 +110,19 @@ void main() {
   });
 
   test('inside the ttl nothing is asked at all', () async {
-    await service.anime();
+    await service.entries();
     account.calls.clear();
-    await service.anime();
+    await service.entries();
     expect(account.calls, isEmpty);
   });
 
   test('changed entries come with date_from and are merged', () async {
-    await service.anime();
+    await service.entries();
     account.calls.clear();
     stamp = 't2';
     delta = [item(2, 'watching', watched: 1), item(3, 'plantowatch')];
     now = now.add(const Duration(minutes: 10));
-    final merged = await service.anime();
+    final merged = await service.entries();
     expect(merged.map((e) => e.id), [3, 1, 2]);
     expect(merged.firstWhere((e) => e.id == 2).status, ListEntryStatus.current);
     final pull = account.calls.firstWhere((c) => c.path == '/sync/all-items/anime');
@@ -133,30 +133,30 @@ void main() {
   });
 
   test('a removal downloads the list again', () async {
-    await service.anime();
+    await service.entries();
     account.calls.clear();
     stamp = 't2';
     removed = 'r1';
     list = [item(1, 'watching')];
     now = now.add(const Duration(minutes: 10));
-    final fresh = await service.anime();
+    final fresh = await service.entries();
     expect(fresh.map((e) => e.id), [1]);
     expect(service.fullPulls, 2);
   });
 
   test('a write of ours is pulled even when the stamp did not move; a removal reloads', () async {
-    final entries = await service.anime();
+    final entries = await service.entries();
     delta = [item(2, 'watching', watched: 1)];
     await service.save(entries[1], status: ListEntryStatus.current);
     account.calls.clear();
-    final after = await service.anime();
+    final after = await service.entries();
     expect(account.calls.any((c) => c.queryParameters.containsKey('date_from')), isTrue);
     expect(after.firstWhere((e) => e.id == 2).status, ListEntryStatus.current);
 
     await service.remove(entries[1]);
     account.calls.clear();
     list = [item(1, 'watching', watched: 3)];
-    final reloaded = await service.anime();
+    final reloaded = await service.entries();
     expect(reloaded.map((e) => e.id), [1]);
     expect(account.calls.where((c) => c.path == '/sync/all-items/anime').single.queryParameters.containsKey('date_from'),
         isFalse);
@@ -167,7 +167,7 @@ void main() {
       '/sync/all-items/anime': (_) => {'anime': list},
     });
     final s = SimklListService(client: broken.client, clock: () => now, owner: () => 'me');
-    final entries = await s.anime();
+    final entries = await s.entries();
     expect(entries.length, 2);
     expect(entries.first.meanScore, isNull);
   });
@@ -175,10 +175,10 @@ void main() {
   test('another account starts from scratch', () async {
     var who = 'me';
     final s = SimklListService(client: account.client, clock: () => now, owner: () => who);
-    await s.anime();
+    await s.entries();
     who = 'you';
     account.calls.clear();
-    await s.anime();
+    await s.entries();
     expect(s.fullPulls, 2);
   });
 

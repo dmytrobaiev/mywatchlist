@@ -45,7 +45,7 @@ class CountdownLabel extends StatelessWidget {
 }
 
 /// Label of a MAL list status (`watching`...), from the shared kit strings.
-String? statusLabel(String? status) => switch (status) {
+String? _statusLabel(String? status) => switch (status) {
       'watching' => S.current.Kit_Status_Watching,
       'plan_to_watch' => S.current.Kit_Status_Plan_To_Watch,
       'completed' => S.current.Kit_Status_Completed,
@@ -54,7 +54,7 @@ String? statusLabel(String? status) => switch (status) {
       _ => null,
     };
 
-/// One episode of the week, laid out like DailyAL's calendar row: round cover
+/// One episode of the week: round cover
 /// with the air time under it, the title, the episode and its countdown, the
 /// user's list status and an add-to-calendar button (hidden once aired).
 class EpisodeTile extends StatelessWidget {
@@ -83,7 +83,7 @@ class EpisodeTile extends StatelessWidget {
     final scheme = theme.colorScheme;
     final shown = inTimezone(entry.airingAt, timezone);
     final time = '${DateFormat('HH:mm').format(shown)} ${timezoneLabel(timezone)}';
-    final label = showStatus ? statusLabel(entry.listStatus) : null;
+    final label = showStatus ? _statusLabel(entry.listStatus) : null;
     final episode = entry.numEpisodes == null
         ? S.current.Cal_Episode_Short(entry.episode)
         : S.current.Cal_Episode_Of_Total(entry.episode, entry.numEpisodes!);
@@ -174,33 +174,6 @@ class EpisodeTile extends StatelessWidget {
   }
 }
 
-/// Legacy wrapper retained for source compatibility; 18+ calendar posters are
-/// rendered unobstructed directly without a spoiler overlay.
-class MatureCoverSpoiler extends StatelessWidget {
-  final Widget child;
-  final bool isNsfw;
-  final BorderRadius borderRadius;
-  final bool interactive;
-  final bool compact;
-
-  const MatureCoverSpoiler({
-    super.key,
-    required this.child,
-    required this.isNsfw,
-    required this.borderRadius,
-    this.interactive = true,
-    this.compact = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: borderRadius,
-      child: child,
-    );
-  }
-}
-
 class _StatusBadge extends StatelessWidget {
   final String label;
 
@@ -225,7 +198,7 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
-/// Header of one day of the week (DailyAL's accordion title): an arrow, the
+/// Header of one day of the week: an arrow, the
 /// weekday and the number of episodes shown. Tapping it folds the day.
 class DayHeader extends StatelessWidget {
   final DateTime date;
@@ -304,117 +277,6 @@ class NowDivider extends StatelessWidget {
           ),
           Expanded(child: Divider(color: scheme.primary, thickness: 1.5)),
         ]),
-      ),
-    );
-  }
-}
-
-/// The seven days as a row of chips (weekday, day of the month, episode count).
-class DayStrip extends StatelessWidget {
-  final List<CalendarDay> days;
-  final int selected;
-  final ValueChanged<int> onSelected;
-
-  const DayStrip({super.key, required this.days, required this.selected, required this.onSelected});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Row(
-        children: [
-          for (var i = 0; i < days.length; i++)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: _DayChip(
-                  day: days[i],
-                  isToday: i == 0,
-                  isSelected: i == selected,
-                  scheme: scheme,
-                  textTheme: theme.textTheme,
-                  onTap: () => onSelected(i),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DayChip extends StatelessWidget {
-  final CalendarDay day;
-  final bool isToday;
-  final bool isSelected;
-  final ColorScheme scheme;
-  final TextTheme textTheme;
-  final VoidCallback onTap;
-
-  const _DayChip({
-    required this.day,
-    required this.isToday,
-    required this.isSelected,
-    required this.scheme,
-    required this.textTheme,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final locale = Localizations.localeOf(context).toString();
-    final fg = isSelected ? scheme.onPrimary : scheme.onSurface;
-    final muted = isSelected ? scheme.onPrimary : scheme.onSurfaceVariant;
-    final count = day.entries.length;
-    return Semantics(
-      selected: isSelected,
-      button: true,
-      label: '${DateFormat.EEEE(locale).format(day.date)} ${day.date.day}, $count',
-      child: Material(
-        type: isSelected ? MaterialType.canvas : MaterialType.transparency,
-        color: isSelected ? scheme.primary : null,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: isToday && !isSelected ? BorderSide(color: scheme.primary) : BorderSide.none,
-        ),
-        child: InkWell(
-          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Long day names ("Aujourd'hui", "Donnerstag") shrink to the
-                // pill's width instead of being cut.
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      isToday ? S.current.Cal_Today : DateFormat.E(locale).format(day.date),
-                      style: textTheme.labelSmall?.copyWith(color: muted),
-                      maxLines: 1,
-                      softWrap: false,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text('${day.date.day}', style: textTheme.titleMedium?.copyWith(color: fg, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(
-                  '$count',
-                  style: textTheme.labelSmall?.copyWith(
-                    color: count == 0 ? muted.withValues(alpha: 0.5) : muted,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

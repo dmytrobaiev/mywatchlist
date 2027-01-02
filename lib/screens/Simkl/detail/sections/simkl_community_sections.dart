@@ -354,7 +354,7 @@ class SimklScoreRing extends StatelessWidget {
     final votes = source.votes == null || source.votes == 0 ? S.current.Skd_Votes_None : SimklFormat.votes(source.votes!);
     final score = SimklFormat.score(source.rating);
     return Semantics(
-      label: '${source.name}: $score / 10, $votes',
+      label: S.current.Skcu_Score_Semantics(source.name, score, votes),
       excludeSemantics: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,

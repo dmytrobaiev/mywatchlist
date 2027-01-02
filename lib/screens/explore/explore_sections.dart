@@ -23,16 +23,11 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/custombutton.dart' show PlainButton, ShadowButton;
 import 'package:provider/provider.dart';
 
-/// Size of a category or genre group card in a row (DailyAL's 140 x 105).
+/// Size of a category or genre group card in a row.
 const double kExploreCardWidth = 140;
 const double kExploreCardHeight = 104;
 
-/// Search query of a ranking (`#all`, `#bypopularity@manga`…), what the search screen understands.
-String rankingQuery(Enum ranking, {required bool isAnime}) => isAnime
-    ? '#${rankingMap[ranking]}'
-    : '#${mangaRankingMap[ranking]}@manga';
-
-/// The bundled DailyAL picture of a ranking card, null when there is none.
+/// The bundled picture of a ranking card, null when there is none.
 String? rankingImage(Enum ranking, {required bool isAnime}) {
   final word = isAnime ? rankingMap[ranking] : mangaRankingMap[ranking];
   return word == null ? null : ExploreImages.ranking(word, isAnime ? 'anime' : 'manga');
@@ -65,13 +60,12 @@ List<({Enum ranking, String label})> rankingEntries(bool isAnime) {
   return [for (final e in map.entries) (ranking: e.key, label: e.value)];
 }
 
-Widget _rankingCard(BuildContext context, ({Enum ranking, String label}) e, int index,
+Widget _rankingCard(BuildContext context, ({Enum ranking, String label}) e,
         {required bool isAnime, double width = kExploreCardWidth, double height = kExploreCardHeight}) =>
     ExplorePictureCard(
       asset: rankingImage(e.ranking, isAnime: isAnime),
       icon: _rankingIcon(e.ranking),
       label: e.label,
-      hue: 18.0 + index * 34,
       width: width,
       height: height,
       onTap: () => AppRoutes.push(
@@ -82,8 +76,8 @@ Widget _rankingCard(BuildContext context, ({Enum ranking, String label}) e, int 
       ),
     );
 
-/// Rankings (top by score, popularity, airing…) as a row of picture cards (DailyAL) that open
-/// the search screen.
+/// Rankings (top by score, popularity, airing…) as a row of picture cards that open the
+/// search screen.
 class RankingsRow extends StatelessWidget {
   final bool isAnime;
 
@@ -99,7 +93,7 @@ class RankingsRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: kExplorePadding),
         itemCount: entries.length,
         separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (context, i) => _rankingCard(context, entries[i], i, isAnime: isAnime),
+        itemBuilder: (context, i) => _rankingCard(context, entries[i], isAnime: isAnime),
       ),
     );
   }
@@ -126,7 +120,7 @@ class RankingsScreen extends StatelessWidget {
           mainAxisSpacing: 12,
         ),
         itemCount: entries.length,
-        itemBuilder: (context, i) => _rankingCard(context, entries[i], i,
+        itemBuilder: (context, i) => _rankingCard(context, entries[i],
             isAnime: isAnime, width: double.infinity, height: 112),
       ),
     );
@@ -152,11 +146,11 @@ IconData _genreGroupIcon(String type) => switch (type) {
 bool _watchNsfw(BuildContext context) => context.select<PreferencesBloc?, bool>(
     (bloc) => bloc?.state.general.nsfw ?? Preferences.general.nsfw);
 
-/// Genre groups (Genres, Explicit genres, Themes, Demographics) as DailyAL's picture cards; a
+/// Genre groups (Genres, Explicit genres, Themes, Demographics) as picture cards; a
 /// card opens the genres of its group. The groups come from the app's MAL tables, so the row
 /// never waits for the network.
 ///
-/// Explicit genres follow the NSFW preference like DailyAL: with it off the card is not listed
+/// Explicit genres follow the NSFW preference: with it off the card is not listed
 /// at all (no caption, no placeholder), since MyAnimeList hides those titles while it is off.
 class GenresRow extends StatelessWidget {
   final String category;
@@ -183,8 +177,7 @@ class GenresRow extends StatelessWidget {
             asset: ExploreImages.genreGroup(group.type, category),
             icon: _genreGroupIcon(group.type),
             label: _genreGroupLabel(group.type),
-            // DailyAL shows the group name only (no genre count).
-            hue: 200.0 + i * 55,
+            // The group name only, no genre count.
             width: kExploreCardWidth,
             height: kExploreCardHeight,
             onTap: () => _showGenres(context, group, category),
@@ -219,7 +212,7 @@ class GenresRow extends StatelessWidget {
   }
 }
 
-/// The genres of one group as DailyAL's picture cards (two per row on a phone), with the
+/// The genres of one group as picture cards (two per row on a phone), with the
 /// number of titles when mwl-api gives it.
 class _GenresSheet extends StatelessWidget {
   final ScrollController controller;
@@ -269,7 +262,6 @@ class _GenresSheet extends StatelessWidget {
                     icon: _genreGroupIcon(group.type),
                     label: SearchCatalog.genreLabel(id, manga: manga),
                     caption: count == null ? null : S.current.Exp_Genre_Titles(compactCount(context, count)),
-                    hue: 200.0 + i * 23,
                     width: double.infinity,
                     height: 100,
                     onTap: () => onPick(id),
@@ -350,13 +342,12 @@ class StudiosEntry extends StatelessWidget {
       );
 }
 
-/// The seasonal picker of DailyAL's Explore page (`SeasonalWidget`): a row of years, the four
+/// The seasonal picker of the Explore page: a row of years, the four
 /// seasons under it, then "Search by season" (opens the picked season) and "Weekly anime" (the
-/// airing calendar). Same rows, font sizes, gaps and margins as DailyAL; the rows grow with
-/// the text size, and the two buttons go one under the other when they do not fit side by
+/// airing calendar). The rows grow with the text size, and the two buttons go one under the other when they do not fit side by
 /// side, so no language cuts a label.
 class SeasonalPicker extends StatefulWidget {
-  /// DailyAL's side margin of the picker.
+  /// Side margin of the picker.
   static const horizPadding = 20.0;
 
   const SeasonalPicker({super.key});
@@ -378,7 +369,7 @@ class _SeasonalPickerState extends State<SeasonalPicker> {
 
   @override
   Widget build(BuildContext context) {
-    // DailyAL's rows are 45 high; they follow the text size here so large text is not clipped.
+    // Rows 45 high at the default text size; they grow with it so large text is not clipped.
     final rowHeight = MediaQuery.textScalerOf(context).scale(45);
     const listPadding = EdgeInsets.symmetric(horizontal: SeasonalPicker.horizPadding);
     return Column(
@@ -436,10 +427,10 @@ class _SeasonalPickerState extends State<SeasonalPicker> {
   }
 }
 
-/// The seasons row of [SeasonalPicker]: DailyAL's `HeaderWidget` items (font 13, 20 px
-/// inside each button, 10 px between them). `HeaderWidget` scrolls its selected item to the
-/// start, which on four items leaves only "Fall" and an empty row in autumn; this row lays
-/// out from the first season and centres the selected one as far as the row can scroll.
+/// The seasons row of [SeasonalPicker] (font 13, 20 px inside each button, 10 px between
+/// them). It lays out from the first season and centres the selected one as far as the row
+/// can scroll (scrolling the selected item to the start would leave only "Fall" and an
+/// empty row in autumn).
 ///
 /// It scrolls its own [ScrollController] only: `Scrollable.ensureVisible` would also scroll
 /// the Explore page back up to the picker each time the picker is built again.
@@ -660,7 +651,7 @@ class RecommendationCard extends StatelessWidget {
   }
 }
 
-/// DailyAL's report confirmation, then MyAnimeList's report page of the recommendation
+/// A report confirmation, then MyAnimeList's report page of the recommendation
 /// [item] at [url] in the browser (reporting needs the user's MAL website login).
 Future<void> reportRecommendation(
     BuildContext context, CommunityRecommendation item, String url) async {
@@ -673,7 +664,9 @@ Future<void> reportRecommendation(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '${S.current.Recommendation_made_by} ${item.username ?? ''}'.trim(),
+            (item.username ?? '').isEmpty
+                ? S.current.Recommendation_made_by
+                : S.current.Recommendation_By(item.username!),
             style: Theme.of(dialogContext).textTheme.titleSmall,
           ),
           const SizedBox(height: 4),

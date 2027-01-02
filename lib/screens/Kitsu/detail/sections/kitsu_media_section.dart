@@ -29,7 +29,7 @@ KitsuDetailSection? kitsuMediaSection(KitsuDetailData data, KitsuDetailHost host
               count: 1,
               itemBuilder: (context, _) => KitsuVideoCard(
                 thumbnail: KitsuTrailerCard.thumbnail(trailer),
-                title: S.current.Amp_Trailer,
+                title: S.current.Kmp_Trailer,
                 subtitle: 'YouTube',
                 url: 'https://www.youtube.com/watch?v=$trailer',
                 onTap: () => host.playTrailer(trailer),
@@ -179,7 +179,7 @@ class KitsuStreamerTile extends StatelessWidget {
 }
 
 /// A video card: picture with the play button, the title under it. Tap plays it; a long press
-/// copies the link (the MAL page's video card).
+/// copies the link.
 class KitsuVideoCard extends StatelessWidget {
   final String? thumbnail;
   final String title;

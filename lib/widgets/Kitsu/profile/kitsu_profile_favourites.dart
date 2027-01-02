@@ -7,10 +7,10 @@ import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_states.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
 String _kindTitle(S s, KitsuFavouriteKind kind) => switch (kind) {
-      KitsuFavouriteKind.anime => s.Prof_Fav_Anime,
-      KitsuFavouriteKind.manga => s.Prof_Fav_Manga,
-      KitsuFavouriteKind.character => s.Prof_Fav_Characters,
-      KitsuFavouriteKind.person => s.Prof_Fav_People,
+      KitsuFavouriteKind.anime => s.Kpe_Anime,
+      KitsuFavouriteKind.manga => s.Kmp_Type_Manga,
+      KitsuFavouriteKind.character => s.Kmp_Characters,
+      KitsuFavouriteKind.person => s.Kitsu_Fav_People,
     };
 
 /// The shared Kitsu title card of a favourite title.
@@ -37,7 +37,7 @@ void openKitsuFavourite(BuildContext context, KitsuProfileFavourite f) {
   }
 }
 
-/// Favourites tab, MAL's: one horizontal shelf per kind (anime, manga, characters, people), in
+/// Favourites tab: one horizontal shelf per kind (anime, manga, characters, people), in
 /// the user's order, all read with the profile (the tab sends nothing). "View all" shows the
 /// whole kind and, on the own profile, reorders it.
 class KitsuFavouritesSection extends StatefulWidget {
@@ -80,7 +80,7 @@ class _KitsuFavouritesSectionState extends State<KitsuFavouritesSection> with Au
     if (groups.isEmpty) {
       return KitsuProfileTabScroll(
         storageKey: widget.storageKey,
-        slivers: [kitsuTabFill(KitsuProfileMessage(icon: Icons.favorite_border, title: s.Prof_Fav_Empty))],
+        slivers: [kitsuTabFill(KitsuProfileMessage(icon: Icons.favorite_border, title: s.Kitsu_Favorites_Empty))],
       );
     }
     return KitsuProfileTabScroll(
@@ -105,7 +105,7 @@ class _KitsuFavouritesSectionState extends State<KitsuFavouritesSection> with Au
                         ),
                       ))
                   : null,
-              viewAllLabel: canReorder ? s.Alpp_View_Reorder : s.Alpp_View_All,
+              viewAllLabel: canReorder ? s.Kit_View_Reorder : s.Kmp_View_All,
             );
           },
         ),
@@ -114,7 +114,7 @@ class _KitsuFavouritesSectionState extends State<KitsuFavouritesSection> with Au
   }
 }
 
-/// One kind of favourites: its title and a row of covers (MAL's shelf).
+/// One kind of favourites: its title and a row of covers.
 class _Shelf extends StatelessWidget {
   final String title;
   final List<KitsuProfileFavourite> items;
@@ -286,10 +286,10 @@ class _KitsuFavouritesPageState extends State<KitsuFavouritesPage> {
           if (_reordering) ...[
             IconButton(tooltip: s.Cancel, icon: const Icon(Icons.close), onPressed: _saving ? null : _cancel),
             IconButton(
-                tooltip: s.Alpp_Save_Order, icon: const Icon(Icons.check), onPressed: _saving ? null : _save),
+                tooltip: s.Kit_Save_Order, icon: const Icon(Icons.check), onPressed: _saving ? null : _save),
           ] else if (widget.canReorder && _items.length > 1)
             IconButton(
-              tooltip: s.Alpp_Reorder,
+              tooltip: s.Kit_Reorder,
               icon: const Icon(Icons.swap_vert),
               onPressed: () => setState(() {
                 _before = List.of(_items);

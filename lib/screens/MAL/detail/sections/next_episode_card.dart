@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/header/next_episode.dart';
 
-/// DailyAL's countdown of the next episode, above the genres of the synopsis: a card with
+/// Countdown of the next episode, above the genres of the synopsis: a card with
 /// "Ep 20 in 06d · 06h · 49m · 29s", ticking every second. For half an hour after the episode
-/// airs it says "Currently airing"; then it goes. Unlike DailyAL it has no close button.
+/// airs it says "Currently airing"; then it goes.
 class NextEpisodeCard extends StatefulWidget {
   const NextEpisodeCard({super.key, required this.episode, this.now = DateTime.now});
 
@@ -100,7 +100,7 @@ class _NextEpisodeCardState extends State<NextEpisodeCard> {
   }
 }
 
-/// "06d · 06h · 49m · 29s" (DailyAL's): two digits per unit, the empty leading units left out,
+/// "06d · 06h · 49m · 29s": two digits per unit, the empty leading units left out,
 /// the seconds always there.
 String dalCountdown(Duration left) {
   final s = S.current;

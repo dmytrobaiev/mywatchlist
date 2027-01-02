@@ -12,7 +12,7 @@ import 'package:mywatchlist/widgets/user/sync/sync_labels.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_queue_drawer.dart';
 
 /// Settings > Accounts, opened by `AppRoutes.openManageAccounts`: every tracker in one list,
-/// like DailyAL's account screen, plus the cross-tracker sync toggle. Tap a connected account
+/// plus the cross-tracker sync toggle. Tap a connected account
 /// to make it active; the row menu signs out, and the MyAnimeList row also opens the session
 /// settings page.
 class ManageAccountsPage extends StatefulWidget {

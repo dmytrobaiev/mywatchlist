@@ -80,7 +80,7 @@ void main() {
     (DisplaySubType.compact, 12.0, 11.0, 6.0),
     (DisplaySubType.cover_only_grid, 12.0, 11.0, 6.0),
   ]) {
-    testWidgets('the ${subType.name} grid uses DailyAL gaps', (tester) async {
+    testWidgets('the ${subType.name} grid uses the standard gaps', (tester) async {
       const display = ListDisplay(type: DisplayType.grid, subType: DisplaySubType.comfortable, gridColumns: 3);
       final c = await _pumpTab(tester, cache, display.copyWith(subType: subType));
 

@@ -90,8 +90,7 @@ class ThemeBloc extends Bloc<ThemeEvent, ThemeState> {
       customColors: custom,
       fontFamily: prefs.getString(keyFontFamily) ?? AppThemes.defaultFontFamily,
       themeModeName: prefs.getString(keyThemeModeName) ?? 'auto',
-      // Nothing saved: DailyAL's default Fall picture (the home used to show spring or fall
-      // depending on the mode).
+      // Nothing saved: the default Fall picture.
       backgroundImagePath: prefs.getString(keyBgImagePath) ?? AppThemes.defaultBackground,
       customBgImagePath: prefs.getString(keyCustomBgImagePath),
       showBackground: prefs.getBool(keyShowBg) ?? true,

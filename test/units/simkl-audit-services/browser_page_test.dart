@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/services/api/SimKl/scrapper/simkl_browser_page.dart';
 
 void main() {
-  group('S6 answer without JSON', () {
+  group('answer without JSON', () {
     test('the id, the status and the raw body are split on the first two newlines', () {
       final read = SimklBrowserPage.decodeMessage('12\n200\n<html>\n"quoted" \\ body</html>')!;
       expect(read.id, 12);
@@ -17,7 +17,7 @@ void main() {
     });
   });
 
-  group('S13 challenge passed', () {
+  group('challenge passed', () {
     test('needs a real title on simkl.com', () {
       expect(SimklBrowserPage.isPastChallenge('Frieren - Simkl', 'simkl.com'), isTrue);
       expect(SimklBrowserPage.isPastChallenge('Frieren', 'www.simkl.com'), isTrue);

@@ -5,12 +5,12 @@ import 'package:mywatchlist/constants/constants.dart' show getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuMediaKind;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_home_service.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart' show KitsuMyLibrary;
 import 'package:mywatchlist/user/Kitsu/kitsu_home_preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/widgets/Kitsu/home/kitsu_home_sections.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart' show KitsuMyLibrary;
 
-/// The Kitsu home, laid out like MyAnimeList's home: every section of Kitsu's own home
+/// The Kitsu home: every section of Kitsu's own home
 /// settings ([KitsuHomePreferencesCubit], see `openKitsuHomeSettings`) in their order. The
 /// user's sections (continue watching, the week, trending with people you follow, the
 /// favourite categories, recently updated, following) show only signed in. Sections load as
@@ -117,7 +117,7 @@ class _KitsuHomePageState extends State<KitsuHomePage> {
                   // together go out in one request.
                   cacheExtent: MediaQuery.sizeOf(context).height,
                   slivers: [
-                    // Embedded in the Kitsu app, the shell draws the header (as on AniList).
+                    // Embedded in the Kitsu app, the shell draws the header.
                     if (!widget.embedded)
                     SliverAppBar(
                       automaticallyImplyLeading: false,

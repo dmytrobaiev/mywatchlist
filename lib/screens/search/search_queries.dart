@@ -1,5 +1,6 @@
 import 'package:mywatchlist/enums.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/seasonal/season_utils.dart' show seasonLabel;
 
 /// What a `#…` query asks for. Special queries are what the "Anime / Manga categories" chips, the
 /// season picker and the home sections type into the search field.
@@ -66,11 +67,7 @@ sealed class SpecialQuery {
       MangaRankingQuery(:final type) => desiredMangaRankingMapSS(s)[type],
       SuggestedQuery(:final category) =>
         category == 'manga' ? s.Hw_Sec_Suggested : s.suggested_anime,
-      SeasonQuery(:final season, :final year) => () {
-          final name = seasonMap[season] ?? '';
-          if (name.isEmpty) return '$year';
-          return '${name[0].toUpperCase()}${name.substring(1)} $year';
-        }(),
+      SeasonQuery(:final season, :final year) => '${seasonLabel(season)} $year',
     };
   }
 
@@ -100,32 +97,34 @@ sealed class SpecialQuery {
     if (!trimmed.startsWith('#')) return const [];
     final needle = trimmed.substring(1);
     final year = (now ?? DateTime.now()).year;
-    final all = <({String query, String label})>[
-      (query: '#all', label: 'Top All Anime'),
-      (query: '#airing', label: 'Top Airing Anime'),
-      (query: '#upcoming', label: 'Top Upcoming Anime'),
-      (query: '#tv', label: 'Top Anime TV Series'),
-      (query: '#ova', label: 'Top Anime OVA Series'),
-      (query: '#movie', label: 'Top Anime Movies'),
-      (query: '#special', label: 'Top Anime Specials'),
-      (query: '#bypopularity', label: 'Most Popular Anime'),
-      (query: '#favorite', label: 'Most Favorited Anime'),
-      (query: '#all@manga', label: 'Top All Manga'),
-      (query: '#manga@manga', label: 'Top Manga'),
-      (query: '#novels@manga', label: 'Top Novels'),
-      (query: '#oneshots@manga', label: 'Top One-shots'),
-      (query: '#doujin@manga', label: 'Top Doujinshi'),
-      (query: '#manhwa@manga', label: 'Top Manhwa'),
-      (query: '#manhua@manga', label: 'Top Manhua'),
-      (query: '#bypopularity@manga', label: 'Most Popular Manga'),
-      (query: '#favorite@manga', label: 'Most Favorited Manga'),
-      (query: '#winter@$year', label: 'Winter $year Anime'),
-      (query: '#spring@$year', label: 'Spring $year Anime'),
-      (query: '#summer@$year', label: 'Summer $year Anime'),
-      (query: '#fall@$year', label: 'Fall $year Anime'),
-      (query: '#suggested@anime', label: 'Suggested Anime'),
-      (query: '#suggested@manga', label: 'Suggested Manga'),
+    final queries = [
+      '#all',
+      '#airing',
+      '#upcoming',
+      '#tv',
+      '#ova',
+      '#movie',
+      '#special',
+      '#bypopularity',
+      '#favorite',
+      '#all@manga',
+      '#manga@manga',
+      '#novels@manga',
+      '#oneshots@manga',
+      '#doujin@manga',
+      '#manhwa@manga',
+      '#manhua@manga',
+      '#bypopularity@manga',
+      '#favorite@manga',
+      '#winter@$year',
+      '#spring@$year',
+      '#summer@$year',
+      '#fall@$year',
+      '#suggested@anime',
+      '#suggested@manga',
     ];
+    final s = S.current;
+    final all = [for (final q in queries) (query: q, label: displayTitle(q, s) ?? q)];
     if (needle.isEmpty) return all.take(10).toList();
     return [
       for (final item in all)
@@ -163,9 +162,6 @@ bool isIdQuery(String query) => RegExp(r'^\d{1,8}$').hasMatch(query.trim());
 
 /// Whether [query] can be a MyAnimeList user name (2 to 16 letters, digits, `_` or `-`).
 bool looksLikeUsername(String query) => RegExp(r'^[A-Za-z0-9_-]{2,16}$').hasMatch(query.trim());
-
-/// First year the season picker offers.
-const int firstSeasonYear = 1917;
 
 /// Last year the season picker offers: next year, since MyAnimeList lists announced seasons.
 int lastSeasonYear([DateTime? now]) => (now ?? DateTime.now()).year + 1;

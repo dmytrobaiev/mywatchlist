@@ -2,13 +2,13 @@ import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
-/// Local-only notes, one per list entry (DailyAL "private note").
+/// Local-only notes, one per list entry.
 ///
 /// Backed by SQLite (`private_notes` table) when [AppDatabase] is open, with
 /// graceful fallback to `SharedPreferences` (`private_note_v1:<tracker>:<category>:<id>`)
 /// for isolated tests. Blank text removes the note.
 ///
-/// The backup unit uses [export] and [import] to carry the notes in v1 format.
+/// The backup uses [export] and [import] to carry the notes in v1 format.
 class PrivateNotesStore {
   PrivateNotesStore({
     Future<SharedPreferences> Function()? prefs,

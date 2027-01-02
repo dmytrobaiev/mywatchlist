@@ -233,12 +233,13 @@ void main() {
     test('a silent Tenrai: Jikan only after the Tenrai timeout, never in parallel', () async {
       final rig = SourceRig(tenrai: ServerMode.silent, requestTimeout: const Duration(milliseconds: 60));
       await rig.source.start(await _prefs());
-      final watch = Stopwatch()..start();
-      final response = await rig.get('/anime/1/statistics');
+      final pending = rig.get('/anime/1/statistics');
+      await Future<void>.delayed(Duration.zero);
+      expect(rig.tenraiServer.requests, hasLength(1));
+      expect(rig.jikanServer.requests, isEmpty, reason: 'Jikan is asked only once Tenrai gave up, no hedge');
+      final response = await pending;
       await rig.source.confirmation;
       expect(response.body, contains('"jikan"'));
-      expect(watch.elapsed, greaterThanOrEqualTo(const Duration(milliseconds: 60)),
-          reason: 'Jikan is asked only once Tenrai gave up, no hedge');
       expect(rig.source.active, DataSource.jikan);
     });
 
@@ -552,7 +553,7 @@ void main() {
       expect(rig.tenraiServer.requests.single.queryParameters['page'], '2');
     });
 
-    test('getAnimeUserUpdates, getProducers, getSeasonByYearAndSeason, getSchedules forward params',
+    test('getAnimeUserUpdates and getSchedules forward params',
         () async {
       final rig = SourceRig(probe: true);
       rig.tenraiServer.body = (_) => jsonEncode({
@@ -569,28 +570,6 @@ void main() {
       await JikanApi.getAnimeUserUpdates(1, page: 2);
       expect(rig.jikanServer.requests.last.path, '/v1/anime/1/userupdates');
       expect(rig.jikanServer.requests.last.queryParameters['page'], '2');
-
-      await JikanApi().getProducers(
-        page: 3,
-        limit: 10,
-        q: 'kyo',
-        orderBy: ProducersQueryOrderBy.favorites,
-        sort: SearchQuerySort.desc,
-        letter: 'K',
-      );
-      expect(rig.tenraiServer.requests.last.path, '/v1/producers');
-      expect(rig.tenraiServer.requests.last.queryParameters, {
-        'q': 'kyo',
-        'page': '3',
-        'limit': '10',
-        'order_by': 'favorites',
-        'sort': 'desc',
-        'letter': 'K',
-      });
-
-      await JikanApi().getSeasonByYearAndSeason(2024, 'fall', page: 2);
-      expect(rig.tenraiServer.requests.last.path, '/v1/seasons/2024/fall');
-      expect(rig.tenraiServer.requests.last.queryParameters['page'], '2');
 
       await JikanApi().getSchedules(filter: 'monday', page: 4);
       expect(rig.tenraiServer.requests.last.path, '/v1/schedules');

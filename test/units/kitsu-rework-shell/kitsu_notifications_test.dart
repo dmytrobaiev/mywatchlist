@@ -232,6 +232,15 @@ void main() {
     expect(kitsu.requests, hasLength(2), reason: 'a minute later the bell asks Kitsu again');
   });
 
+  test('a count read before an account switch does not reach the new account', () async {
+    final kitsu = _FakeKitsu();
+    final count = KitsuUnreadCount(service: kitsu.service());
+    final pending = count.refresh();
+    count.clear();
+    await pending;
+    expect(count.count, 0);
+  });
+
   test('marking read and seen posts the group ids, then forgets the kept page', () async {
     final kitsu = _FakeKitsu();
     final service = kitsu.service();

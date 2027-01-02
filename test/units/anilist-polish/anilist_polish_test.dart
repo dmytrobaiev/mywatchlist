@@ -194,7 +194,7 @@ void main() {
           builder: (context) => Scaffold(
             body: TextButton(
               onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute(
-                builder: (_) => AnilistForumPage(service: service(), standalone: true),
+                builder: (_) => AnilistForumPage(service: service()),
               )),
               child: const Text('go'),
             ),

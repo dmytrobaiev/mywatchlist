@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/music/pages/music_page_parts.dart' show MusicCoverMosaic;
 import 'package:mywatchlist/services/music/music_library.dart';
 import 'package:mywatchlist/services/music/music_models.dart';
 import 'package:mywatchlist/widgets/music/music_widgets.dart';
@@ -35,13 +37,31 @@ mixin MusicLibraryReloader<T extends StatefulWidget> on State<T> {
 
   void _changed() => unawaited(reload());
 
+  /// Whether the last load failed (see [loadingOrFailed]).
+  bool loadFailed = false;
+
   /// Runs [read]; calls [apply] with its answer unless the page is gone or a newer load began.
   Future<void> latest<R>(Future<R> Function() read, void Function(R value) apply) async {
     final generation = ++_generation;
-    final value = await read();
+    final R value;
+    try {
+      value = await read();
+    } catch (e) {
+      if (kDebugMode) debugPrint('Music library read failed: $e');
+      if (mounted && generation == _generation) setState(() => loadFailed = true);
+      return;
+    }
     if (!mounted || generation != _generation) return;
-    setState(() => apply(value));
+    setState(() {
+      loadFailed = false;
+      apply(value);
+    });
   }
+
+  /// What a page shows before its data: a spinner, or a message once the load failed.
+  Widget loadingOrFailed() => loadFailed
+      ? MusicLibraryEmpty(icon: Icons.error_outline_rounded, text: S.current.Music_Library_Failed)
+      : const Center(child: CircularProgressIndicator());
 }
 
 /// A playlist's picture: the first cover alone, or a 2×2 mosaic of the first four.
@@ -53,29 +73,12 @@ class MusicPlaylistCover extends StatelessWidget {
   final double radius;
 
   @override
-  Widget build(BuildContext context) {
-    if (covers.length < 4) {
-      return MusicCover(
-        url: covers.firstOrNull,
+  Widget build(BuildContext context) => MusicCoverMosaic(
+        covers: covers,
         size: size,
         radius: radius,
         icon: Icons.queue_music_rounded,
       );
-    }
-    final half = size / 2;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: Wrap(
-          children: [
-            for (final c in covers.take(4)) MusicCover(url: c, size: half, radius: 0),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// A square picture with an icon on the primary colors (Liked songs, History).

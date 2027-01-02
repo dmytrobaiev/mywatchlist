@@ -11,8 +11,8 @@ import 'package:mywatchlist/user/preferences/preferences_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Which preferences belong to one tracker and where each tracker's copy is stored
-/// (owner rule 2026-10-29: switching the active account is switching app, so every
-/// tracker-related setting is kept per tracker).
+/// (switching the active account is switching app, so every tracker-related setting is kept
+/// per tracker).
 ///
 /// ## Storage (frozen)
 ///
@@ -25,7 +25,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// * the global `prefs_*_v1` blobs keep the app fields, and stay the fallback of a tracker
 ///   that never saved its own value (so nobody loses a setting and no migration is needed
 ///   to start reading per tracker);
-/// * `prefs_notifications_v1` is never split here (the notifications units own it).
+/// * `prefs_notifications_v1` is never split here (the notification settings are app-wide).
 ///
 /// Other per-tracker keys (home layout, bookmarks filter…) use [key] on their own base.
 abstract final class TrackerScope {
@@ -136,12 +136,6 @@ extension TrackerScopedPreferences on PreferencesStore {
           PreferencesStore.keyNotifications, jsonEncode(next.notifications.toJson()));
     }
   }
-
-  /// Hook for the one-time move of the global values into every tracker's copy. Does
-  /// nothing: [readFor] falls back to the global groups, so no copy is needed yet. The
-  /// prefs-per-tracker unit fills it if its split needs one; `main` may await it once
-  /// before creating the bloc. Idempotent.
-  Future<void> migrateToTrackerScope() async {}
 
   /// Deletes [tracker]'s own copies (it falls back to the global values again).
   Future<void> clearFor(AccountType tracker) async {

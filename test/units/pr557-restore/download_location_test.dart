@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/screens/settings/download_settings.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/utils/file_service.dart';
+import 'package:mywatchlist/utils/file_storage.dart';
 import 'package:mywatchlist/utils/gallery_saver.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

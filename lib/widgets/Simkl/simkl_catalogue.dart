@@ -86,7 +86,7 @@ class SimklKindSwitch extends StatelessWidget {
   }
 }
 
-/// The kinds in the order of the Simkl app's switches: Movies, TV shows, Anime (owner's order).
+/// The kinds in the order of the Simkl app's switches: Movies, TV shows, Anime.
 const List<SimklKind> simklToggleOrder = [SimklKind.movie, SimklKind.tv, SimklKind.anime];
 
 /// Movies / TV shows / Anime as a typographic toggle, like the Anime / Manga toggle of

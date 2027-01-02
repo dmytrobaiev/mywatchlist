@@ -132,7 +132,7 @@ class KitsuPeoplePrefs {
 
   static const String key = 'kitsu_person_titles_grid';
 
-  /// The last known choice (grid by default, like MyAnimeList's person page).
+  /// The last known choice (grid by default).
   static bool grid = true;
   static bool _loaded = false;
 

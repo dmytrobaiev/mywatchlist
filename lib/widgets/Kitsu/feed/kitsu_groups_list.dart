@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_feed_parts.dart';
+import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_format.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
 /// A group's square picture, a groups icon without one.
@@ -37,7 +37,7 @@ class KitsuGroupAvatar extends StatelessWidget {
   }
 }
 
-/// The groups directory in MyAnimeList's forum board look, most recently active first, with a
+/// The groups directory as a board list, most recently active first, with a
 /// search field (450 ms after the typing stops). Pages and searches are kept (reopening the tab
 /// sends nothing); pull to refresh reads Kitsu again.
 class KitsuGroupsList extends StatefulWidget {
@@ -132,7 +132,6 @@ class _KitsuGroupsListState extends State<KitsuGroupsList> with AutomaticKeepAli
     final s = S.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final number = NumberFormat.compact(locale: Intl.getCurrentLocale());
     final Widget body;
     if (_failed && _groups.isEmpty) {
       body = KitsuStateMessage(
@@ -189,7 +188,7 @@ class _KitsuGroupsListState extends State<KitsuGroupsList> with AutomaticKeepAli
                         ),
                       ),
                       const SizedBox(width: 8),
-                      KitsuStatChip(icon: Icons.person_outline, label: number.format(g.membersCount)),
+                      KitsuStatChip(icon: Icons.person_outline, label: KitsuMediaFormat.compact(g.membersCount)),
                     ],
                   ),
                 ),

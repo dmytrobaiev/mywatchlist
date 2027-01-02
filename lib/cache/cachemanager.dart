@@ -7,14 +7,13 @@ import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:mywatchlist/data/repositories/entry_write_queue_repository.dart';
 import 'package:mywatchlist/data/repositories/work_identity_repository.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
-import 'package:mywatchlist/services/api/MAL/models/search_result.dart';
 import 'package:mywatchlist/user/private_notes/private_notes_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class CacheManager {
   static const String homepageService = 'homepage';
 
-  static CacheManager instance = new CacheManager();
+  static CacheManager instance = CacheManager();
   static SharedPreferences? pref;
 
   CacheManager() {
@@ -24,56 +23,14 @@ class CacheManager {
   Future<SharedPreferences> get _pref async =>
       pref ?? await SharedPreferences.getInstance();
 
-  Future<bool> checkIfExists(String url) async {
-    try {
-      pref = pref ?? await SharedPreferences.getInstance();
-      return pref!.containsKey(url);
-    } catch (e) {
-      // logDal(e);
-    }
-    return false;
-  }
+  Future<String?> _getValue(String key) async => (await _pref).getString(key);
 
-  Future<dynamic> getCachedContent(String url) async {
-    try {
-      pref = pref ?? await SharedPreferences.getInstance();
-      if (!(await checkIfExists(url))) {
-        return null;
-      }
-      Map<String, dynamic> _map = jsonDecode(pref?.getString(url) ?? "{}");
-      return _map.isEmpty ? null : _map;
-    } catch (e) {
-      // logDal(e);
-    }
-    return null;
-  }
-
-  Future<bool> setCachedJson(String url, dynamic result,
-      {SharedPreferences? pref}) async {
-    try {
-      pref = pref ?? await SharedPreferences.getInstance();
-      return await pref.setString(url, jsonEncode(result));
-    } catch (e) {
-      // logDal(e);
-    }
-    return false;
-  }
-
-  Future<void> resetData() async {
-    pref = pref ?? await SharedPreferences.getInstance();
-    await pref?.clear();
-  }
-
-  Future<String?> getValue(String key) async {
-    return (pref ?? await SharedPreferences.getInstance()).getString(key);
-  }
-
-  Future<void> setValue(String key, String value) async {
-    (pref ?? await SharedPreferences.getInstance()).setString(key, value);
+  Future<void> _setValue(String key, String value) async {
+    await (await _pref).setString(key, value);
   }
 
   Future<String?> getValueForService(String serviceName, String key) async {
-    return getValue("$serviceName - $key");
+    return _getValue("$serviceName - $key");
   }
 
   Future<String?> getValueForServiceAutoExpire(
@@ -100,7 +57,7 @@ class CacheManager {
       }
       return null;
     }
-    final value = await getValue("$serviceName - $key");
+    final value = await _getValue("$serviceName - $key");
     if (value != null) {
       final map = jsonDecode(value);
       if (map is Map) {
@@ -142,7 +99,7 @@ class CacheManager {
       return;
     }
     if (value == null) {
-      await pref?.remove("$serviceName - $key");
+      await (await _pref).remove("$serviceName - $key");
     } else {
       await setValueForService(
           serviceName,
@@ -156,50 +113,24 @@ class CacheManager {
 
   Future<void> setValueForService(
       String serviceName, String key, String value) async {
-    setValue("$serviceName - $key", value);
+    await _setValue("$serviceName - $key", value);
   }
 
   Future<String?> getUserImage(String? username) async {
     if (username == null) return null;
-    return await CacheManager.instance
-        .getValueForService("cached-user-image", username);
+    return getValueForService("cached-user-image", username);
   }
 
   Future<void> setUserImage(String? username, String? url) async {
-    if (username != null && url != null)
-      await CacheManager.instance
-          .setValueForService("cached-user-image", username, url);
+    if (username != null && url != null) {
+      await setValueForService("cached-user-image", username, url);
+    }
   }
 
   /// The whole backup as a JSON string (settings, bookmarks, private notes); see
-  /// [BackupService]. Kept under its old name for existing callers.
+  /// [BackupService].
   Future<String> getBackUpData({String? appVersion}) =>
       BackupService.create(appVersion: appVersion);
-
-  /// Restores a backup string without asking anything (merge, every section). Screens
-  /// preview first with [BackupService.parse] and call [BackupService.restore] themselves.
-  Future<bool> restoreData(String data) async {
-    try {
-      await BackupService.restore(BackupService.parse(data));
-      return true;
-    } catch (e) {
-      debugPrint('Restore failed: $e');
-      return false;
-    }
-  }
-
-  Future<bool> isFirstTime(String key) async {
-    final value = await getValue(key);
-    if (value == null) {
-      setValue(key, "true");
-      return true;
-    }
-    return false;
-  }
-
-  void setFirstTime(String s) {
-    setValue(s, "true");
-  }
 
   // --- Homepage cache helpers ---
 
@@ -247,34 +178,12 @@ class CacheManager {
     }
   }
 
-  /// Cache a SearchResult with auto-expiry.
-  Future<void> cacheSearchResult(String sectionKey, SearchResult result) async {
-    final jsonString = jsonEncode(result.toJson());
-    await setValueForServiceAutoExpireIn(homepageService, sectionKey, jsonString);
-  }
-
-  /// Get a cached SearchResult.
-  Future<SearchResult?> getCachedSearchResult(
-      String sectionKey, [int expiresInSeconds = 7200]) async {
-    final jsonString = await getValueForServiceAutoExpire(
-        homepageService, sectionKey, expiresInSeconds);
-    if (jsonString == null) return null;
-    try {
-      final Map<String, dynamic> jsonMap = jsonDecode(jsonString);
-      return SearchResult.fromJson(jsonMap);
-    } catch (e) {
-      debugPrint('Cache error (searchResult) $sectionKey: $e');
-      return null;
-    }
-  }
-
   Future<void> clearHomepageCache() async {
     QueryCache.instance.invalidateByTag(homepageService);
-    pref = pref ?? await SharedPreferences.getInstance();
-    final keys =
-        pref!.getKeys().where((key) => key.startsWith('$homepageService - '));
+    final prefs = await _pref;
+    final keys = prefs.getKeys().where((key) => key.startsWith('$homepageService - '));
     for (final key in keys.toList()) {
-      await pref!.remove(key);
+      await prefs.remove(key);
     }
   }
 
@@ -429,7 +338,7 @@ abstract final class BackupService {
     'user_list_view_v1:',
     'user_list_place_v1:',
     'seasonal_view_v1:',
-    // One home layout per tracker (#348).
+    // One home layout per tracker.
     'mal_home_preferences:',
     'tracker_link_',
   ];
@@ -513,7 +422,7 @@ abstract final class BackupService {
       throw const FormatException('Missing backup format');
     }
     if (version > format) {
-      throw FormatException('Backup format $version is newer than this app');
+      throw BackupTooNewException(version);
     }
     final settings = <String, Object>{};
     final rawSettings = root['settings'];
@@ -747,6 +656,12 @@ abstract final class BackupService {
       mirrorRules: mirrorRules,
     );
   }
+}
+
+/// The backup file was written by a newer app, in a format this one cannot read.
+class BackupTooNewException extends FormatException {
+  final int version;
+  BackupTooNewException(this.version) : super('Backup format $version is newer than this app');
 }
 
 /// A section of a backup file (bookmarks, notes) is malformed or from a newer app; the

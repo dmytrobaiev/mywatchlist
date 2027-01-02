@@ -31,6 +31,9 @@ import 'package:mywatchlist/screens/Kitsu/relations/kitsu_relations_routes.dart'
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart' show KitsuMediaQuery;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media_detail.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_relations_model.dart' show KitsuRelationKind, kitsuRelationUid;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_relations_service.dart' show KitsuRelationsService;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_viewer.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
@@ -40,17 +43,14 @@ import 'package:mywatchlist/widgets/Kitsu/cards/kitsu_title_card.dart' show Kits
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_media_discussion_page.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_entry_sheet.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_cards.dart' show KitsuReactionCard;
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_rating.dart' show showKitsuRatingSheet;
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_unit_sheet.dart' show KitsuUnitDiscussionPage;
+import 'package:mywatchlist/widgets/Kitsu/media/kitsu_unit_discussion_page.dart';
 import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
 import 'package:mywatchlist/widgets/common/tracker_youtube_player.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_relations_model.dart' show KitsuRelationKind, kitsuRelationUid;
-import 'package:mywatchlist/services/api/Kitsu/kitsu_relations_service.dart' show KitsuRelationsService;
 
 /// Where the watch order unit tells the title page how many entries a franchise has once it
 /// knows them (the Related link then says "N entries" instead of "Watch order"). Returns null
@@ -71,8 +71,8 @@ abstract final class KitsuFranchiseEntries {
   }
 }
 
-/// The Kitsu title page (anime and manga) on the MAL page's layout, like the AniList one:
-/// collapsing header with Kitsu's cover picture and the poster card, a tab bar synced with the
+/// The Kitsu title page (anime and manga): collapsing header with Kitsu's cover picture and
+/// the poster card, a tab bar synced with the
 /// scroll position, the user's ordered sections and the library button.
 ///
 /// Data: Kitsu only. ONE GraphQL request on open carries everything the first screen shows
@@ -118,11 +118,10 @@ class KitsuDetailScreen extends StatefulWidget {
   }) : assert(id != null || slug != null, 'give an id or a slug');
 
   @override
-  State<KitsuDetailScreen> createState() => KitsuDetailScreenState();
+  State<KitsuDetailScreen> createState() => _KitsuDetailScreenState();
 }
 
-@visibleForTesting
-class KitsuDetailScreenState extends State<KitsuDetailScreen> with TickerProviderStateMixin implements KitsuDetailHost {
+class _KitsuDetailScreenState extends State<KitsuDetailScreen> with TickerProviderStateMixin implements KitsuDetailHost {
   final GlobalKey _listKey = GlobalKey();
   double _pinnedExtent = KitsuDetailHeader.toolbarHeight + KitsuDetailHeader.tabBarHeight;
   late final AutoScrollController _scroll = AutoScrollController(
@@ -217,7 +216,7 @@ class KitsuDetailScreenState extends State<KitsuDetailScreen> with TickerProvide
     super.dispose();
   }
 
-  // ---- Loading -----------------------------------------------------------
+  // -- Loading ------------------------------------------------------------------------------------
 
   void _pickLang() {
     if (_langPicked || !_data.hasContent) return;
@@ -318,7 +317,7 @@ class KitsuDetailScreenState extends State<KitsuDetailScreen> with TickerProvide
     _load(force: true);
   }
 
-  // ---- Host --------------------------------------------------------------
+  // -- Host ---------------------------------------------------------------------------------------
 
   Future<T?> _push<T>(Widget page) => Navigator.of(context).push<T>(MaterialPageRoute<T>(builder: (_) => page));
 
@@ -474,7 +473,7 @@ class KitsuDetailScreenState extends State<KitsuDetailScreen> with TickerProvide
     final d = _data.detail;
     if (d == null) return;
     unawaited(_push<void>(KitsuPagedListScreen<KitsuUnit>(
-      title: d.isAnime ? S.current.Ep_Tab_Episodes : S.current.Kmp_Chapters,
+      title: d.isAnime ? S.current.Kmp_Episodes : S.current.Kmp_Chapters,
       first: d.units,
       load: (page) => _service.units(d.kind, d.id, page),
       itemBuilder: (context, u) => KitsuUnitListRow(
@@ -604,7 +603,7 @@ class KitsuDetailScreenState extends State<KitsuDetailScreen> with TickerProvide
     unawaited(playTrackerTrailer(context, url: url, tracker: AccountType.kitsu, outside: () => openLink(context, url)));
   }
 
-  // ---- Sections and tab sync (the MAL page's) ----------------------------
+  // -- Sections and tab sync ----------------------------------------------------------------------
 
   void _refreshSections() {
     if (!mounted) return;
@@ -794,8 +793,6 @@ class KitsuDetailScreenState extends State<KitsuDetailScreen> with TickerProvide
     return false;
   }
 
-  // ---- Build -------------------------------------------------------------
-
   String get _title => _data.titleIn(_titleLang);
 
   @override
@@ -915,7 +912,7 @@ class KitsuDetailScreenState extends State<KitsuDetailScreen> with TickerProvide
           AppBarMenuItem(label: s.Kmp_Open_On_Kitsu, icon: Icons.open_in_browser, onTap: () => openUrl(_data.pageUrl)),
           if (d != null)
             AppBarMenuItem(
-              label: s.Amp_Copy_Title,
+              label: s.Kit_Copy_Title,
               icon: Icons.copy_rounded,
               onTap: () async {
                 await Clipboard.setData(ClipboardData(text: _title));

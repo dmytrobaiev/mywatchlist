@@ -8,7 +8,7 @@ import 'package:mywatchlist/widgets/loading/shimmercolor.dart' show ShimmerColor
 import 'package:mywatchlist/widgets/user/edit/edit_labels.dart';
 
 /// Colour sweep: the edit sheet, the sync widget and the home cards read the
-/// list status tokens (DailyAL's hues), and every badge over a cover stays
+/// list status tokens, and every badge over a cover stays
 /// readable in light, dark and black.
 void main() {
   // NodeStatusValue reads the translated status labels.
@@ -49,7 +49,7 @@ void main() {
       expect(statusColor(context, 'completed'), t.completed.color);
       expect(statusColor(context, 'on_hold'), t.onHold.color);
       expect(statusColor(context, 'dropped'), t.dropped.color);
-      // Plan to watch is DailyAL's brown, never the old orange.
+      // Plan to watch uses the planned token (brown).
       expect(statusColor(context, 'plan_to_watch'), t.planned.color);
       expect(statusColor(context, 'plan_to_read'), t.planned.color);
       expect(statusColor(context, null), theme.colorScheme.outline);
@@ -82,7 +82,7 @@ void main() {
 
     test('My List episode badges are solid blue / red with white text (${mode.key})', () {
       final t = themeFor(mode.value).extension<AppColors>()!;
-      // Same in every mode: DailyAL's blue 500 and red 500 with white text.
+      // Same in every mode: blue 500 and red 500 with white text.
       expect(t.completed.container, const Color(0xFF2196F3));
       expect(t.dropped.container, const Color(0xFFF44336));
       expect(t.completed.onContainer, const Color(0xFFFFFFFF));

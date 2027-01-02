@@ -16,7 +16,7 @@ import 'package:mywatchlist/widgets/charts/status_bar_chart.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/category_toggle.dart';
 
-/// The Stats tab, MAL's: the Anime / Manga switch, the key numbers, the list status chart,
+/// The Stats tab: the Anime / Manga switch, the key numbers, the list status chart,
 /// the score distribution, then the breakdowns (formats, lengths, years, countries, genres,
 /// tags, studios, voice actors, staff). Everything comes from AniList's `statistics`: the
 /// profile read brings the numbers and distributions, and the ranked statistics come in one
@@ -224,7 +224,7 @@ class _AnilistStatsSectionState extends State<AnilistStatsSection>
   }
 }
 
-/// The key numbers on one flat card (MAL's): the value in large, its label under it, the
+/// The key numbers on one flat card: the value in large, its label under it, the
 /// mean score in the score colour.
 class _SummaryCard extends StatelessWidget {
   final AnilistCategoryStats stats;
@@ -302,7 +302,7 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-/// MAL's status chart: entries per status, or the time spent in each (days watched, chapters
+/// The status chart: entries per status, or the time spent in each (days watched, chapters
 /// read).
 class _StatusCard extends StatefulWidget {
   final AnilistCategoryStats stats;

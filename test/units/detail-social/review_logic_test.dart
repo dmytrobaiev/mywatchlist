@@ -28,31 +28,20 @@ void main() {
     review(score: null, text: 'No score', user: 'd'),
   ];
 
-  group('filterReviews', () {
-    test('newest keeps the API order, oldest reverses it', () {
-      expect(filterReviews(reviews).map((r) => r.user!.username), ['a', 'b', 'c', 'd']);
-      expect(filterReviews(reviews, sort: ReviewSort.oldest).map((r) => r.user!.username), ['d', 'c', 'b', 'a']);
-    });
-
-    test('filters by any selected tag', () {
-      expect(filterReviews(reviews, tags: {'Mixed Feelings', 'Other'}).map((r) => r.user!.username), ['b']);
-      expect(filterReviews(reviews, tags: {'Recommended'}).map((r) => r.user!.username), ['a']);
-    });
-
-    test('maps ReviewSort and tags into MAL server-side query params', () {
-      expect(ReviewSort.helpful.malParam, 'mostvoted');
-      expect(ReviewSort.newest.malParam, 'newest');
-      expect(ReviewSort.oldest.malParam, 'oldest');
-      final q = malReviewQueryForTags({'Funny', 'Recommended', 'Preliminary', 'Spoiler'});
-      expect(q.filterCheck, '1,6');
-      expect(q.preliminary, 'on');
-      expect(q.spoiler, 'on');
-    });
+  test('maps ReviewSort and tags into MAL server-side query params', () {
+    expect(ReviewSort.helpful.malParam, 'mostvoted');
+    expect(ReviewSort.newest.malParam, 'newest');
+    expect(ReviewSort.oldest.malParam, 'oldest');
+    final q = malReviewQueryForTags({'Funny', 'Recommended', 'Preliminary', 'Spoiler'});
+    expect(q.filterCheck, '1,6');
+    expect(q.preliminary, 'on');
+    expect(q.spoiler, 'on');
   });
 
-  test('distribution counts scored reviews only and tags keep first-seen order', () {
-    expect(reviewScoreDistribution(reviews), {9: 2, 5: 1});
-    expect(reviewTags(reviews), ['Recommended', 'Mixed Feelings']);
+  test('review tags show a translated label, unknown tags keep their text', () {
+    expect(reviewTagLabel('Mixed Feelings'), S.current.Mrv_Mixed_Feelings);
+    expect(reviewTagLabel('Preliminary (6/28 eps)'), S.current.Social_Review_Preliminary);
+    expect(reviewTagLabel('Something new'), 'Something new');
   });
 
   test('summary texts skip blanks, cap the count and the length', () {

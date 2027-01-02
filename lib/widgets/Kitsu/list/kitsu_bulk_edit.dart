@@ -8,8 +8,8 @@ import 'package:mywatchlist/widgets/user/edit/edit_fields.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
 // The bulk edit of the Kitsu list: the sheet (status, rating and private of the picked
-// titles), and the progress dialog that names the titles that failed. Drawn like MyAnimeList's
-// and AniList's bulk edit, with Kitsu's statuses, words and rating system.
+// titles), and the progress dialog that names the titles that failed, with Kitsu's statuses,
+// words and rating system.
 
 /// What the bulk sheet changes on every picked title: [status] null keeps each one's status,
 /// [rating] null keeps each rating and 0 takes it off, [private] null keeps each setting.
@@ -86,7 +86,7 @@ class _KitsuBulkSheetState extends State<KitsuBulkSheet> {
               ),
               Expanded(
                 child: Text(
-                  S.current.Alf_Edit_Selected(widget.count),
+                  S.current.Kit_Edit_Selected(widget.count),
                   textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
@@ -109,7 +109,7 @@ class _KitsuBulkSheetState extends State<KitsuBulkSheet> {
           FieldCaption(
             S.current.Status,
             action: _status == null
-                ? Text(S.current.Alf_Unchanged,
+                ? Text(S.current.Kit_Unchanged,
                     style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant))
                 : KitsuStatusBadge(status: _status!, isAnime: widget.isAnime),
           ),
@@ -144,9 +144,9 @@ class _KitsuBulkSheetState extends State<KitsuBulkSheet> {
             key: const ValueKey('kitsu-bulk-private'),
             height: 40,
             options: [
-              (value: 0, label: S.current.Alf_Unchanged),
-              (value: 1, label: S.current.Alf_Yes),
-              (value: 2, label: S.current.Alf_No),
+              (value: 0, label: S.current.Kit_Unchanged),
+              (value: 1, label: S.current.Kit_Yes),
+              (value: 2, label: S.current.Kit_No),
             ],
             selected: _private == null ? 0 : (_private! ? 1 : 2),
             onSelected: (v) => setState(() => _private = switch (v) {
@@ -231,7 +231,7 @@ Future<KitsuBulkOutcome> runKitsuBulk(
       ? s.Kitsu_Session_Expired
       : failed.isEmpty
           ? s.Bulk_Done(result.done)
-          : '${s.Bulk_Partial(result.done, failed.length)}\n${s.Skb_Failed_Titles(kitsuFailedTitles(failed))}';
+          : '${s.Bulk_Partial(result.done, failed.length)}\n${s.Kit_Failed_Titles(kitsuFailedTitles(failed))}';
   if (messenger != null && messenger.mounted) {
     messenger
       ..hideCurrentSnackBar()

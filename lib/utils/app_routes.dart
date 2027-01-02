@@ -63,8 +63,8 @@ import 'package:mywatchlist/services/app_shortcuts/app_shortcuts.dart' show Shor
 
 export 'package:mywatchlist/pages/settings/settings_section.dart';
 
-/// Cross-unit navigation: every feature links to another feature through these helpers,
-/// so no unit has to import (or edit) another unit's screens.
+/// Navigation between features: every feature links to another one through these helpers,
+/// so no feature has to import another feature's screens.
 ///
 /// Each helper pushes a [MaterialPageRoute] on the nearest navigator (no forced text
 /// direction, so right-to-left languages keep working).
@@ -116,10 +116,6 @@ abstract final class AppRoutes {
         return const AboutSettingsPage();
     }
   }
-
-  /// Opens the About page (shortcut for `openSettingsPage(context, SettingsSection.about)`).
-  static Future<void> openAbout(BuildContext context) =>
-      openSettingsPage(context, SettingsSection.about);
 
   /// Opens the bookmarks screen (`lib/screens/bookmarks_screen.dart`).
   /// Closes the pages over the home shell and shows its tab [index] ([HomeTab]).
@@ -267,9 +263,9 @@ abstract final class AppRoutes {
     return true;
   }
 
-  /// Opens the MyAnimeList private messages on the inbox, or on the sent box with [sent].
-  static Future<void> openMalMessages(BuildContext context, {bool sent = false}) =>
-      push<void>(context, MalMessagesScreen(initialTab: sent ? 1 : 0));
+  /// Opens the MyAnimeList private messages (inbox and sent box in one list).
+  static Future<void> openMalMessages(BuildContext context) =>
+      push<void>(context, const MalMessagesScreen());
 
   /// Opens the chat that holds MyAnimeList message [id] (a message of the sent box with
   /// [sent]). Only the id is known (a notification, a link): the person comes from MAL.
@@ -288,15 +284,6 @@ abstract final class AppRoutes {
   static Future<void> openManageAccounts(BuildContext context) =>
       push<void>(context, const ManageAccountsPage());
 
-  /// Opens the shell's sidebar if available, otherwise opens settings.
-  static void openSidebar(BuildContext context) {
-    final shell = HomeShell.maybeOf(context);
-    if (shell != null) {
-      shell.openSidebar();
-      return;
-    }
-    openSettings(context);
-  }
 
   /// Shows the user's list: the home shell's My List tab; outside the shell, the list as a page.
   static void openUserList(BuildContext context, Widget page) {
@@ -356,7 +343,7 @@ abstract final class AppRoutes {
       case NotificationRouteKind.malMessage:
         await openMalMessage(context, id: route.id!, sent: route.sent, threadId: route.threadId);
       case NotificationRouteKind.malMessages:
-        await openMalMessages(context, sent: route.sent);
+        await openMalMessages(context);
       case NotificationRouteKind.myList:
         openHomeTab(context, HomeTab.userList);
       case NotificationRouteKind.search:
@@ -368,7 +355,7 @@ abstract final class AppRoutes {
   /// stays 700 ms), plus a margin; a page pushed earlier would close with the old app.
   static const Duration trackerSwitchWait = Duration(milliseconds: 1100);
 
-  /// Opens a tracker-tagged [payload] on its tracker. Owner rule: switching account is switching
+  /// Opens a tracker-tagged [payload] on its tracker. Switching account is switching
   /// app, so a notification of another connected tracker first makes it the active account (its
   /// app shows), then opens that tracker's own page. A tracker that is not signed in stays
   /// inactive and only its pages that need no account open.
@@ -414,7 +401,7 @@ abstract final class AppRoutes {
         if (link != null && link.id != null) {
           await openMalMessage(ctx, id: link.id!, sent: link.sent, threadId: link.threadId);
         } else if (link != null) {
-          await openMalMessages(ctx, sent: link.sent);
+          await openMalMessages(ctx);
         } else {
           await MalNotificationsScreen.open(ctx);
         }
@@ -448,7 +435,7 @@ enum NotificationRouteKind { content, calendar, bookmarks, malMessage, malMessag
 ///
 /// Format (plain string, what `flutter_local_notifications` carries): `anime:<malId>`,
 /// `manga:<malId>`, `calendar` or `bookmarks`; the app icon shortcuts add `mylist`, `search`
-/// and `messages`. The notifications unit writes these. A MAL hub
+/// and `messages`. The notification service writes these. A MAL hub
 /// payload pointing to `mymessages.php` (see [MalHubPayload.messageLink]) is a private
 /// message thread (`go=read&id=`) or a message box (inbox, `go=sent`).
 class NotificationRoute {
@@ -479,7 +466,7 @@ class NotificationRoute {
     if (value == 'bookmarks') {
       return const NotificationRoute._(NotificationRouteKind.bookmarks);
     }
-    // App icon shortcuts (#421, `lib/services/app_shortcuts/app_shortcuts.dart`).
+    // App icon shortcuts (`lib/services/app_shortcuts/app_shortcuts.dart`).
     if (value == ShortcutPayload.myList) {
       return const NotificationRoute._(NotificationRouteKind.myList);
     }
@@ -550,7 +537,7 @@ class TrackerProfileScreen extends StatelessWidget {
           UserSimklV2.instance,
           signedIn: (_) => simklSignedIn,
           view: (u) => SimklProfileView(key: ValueKey(u.username), showBack: true),
-          prompt: const SimklUserProfilePage(isSelf: true),
+          prompt: const SimklUserProfilePage(),
         );
       case AccountType.myanimelist:
       case AccountType.none:

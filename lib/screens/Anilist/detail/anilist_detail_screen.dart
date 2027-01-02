@@ -49,7 +49,7 @@ import 'package:mywatchlist/widgets/common/tracker_youtube_player.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// The AniList title page (anime and manga) on the MAL page's layout: collapsing header with
+/// The AniList title page (anime and manga): collapsing header with
 /// the banner, logo and cover card, a tab bar synced with the scroll position, the user's
 /// ordered sections and the list button.
 ///
@@ -137,7 +137,7 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
   AnilistActions get _favourites => widget.actions ?? AnilistActions.instance;
 
   @override
-  late final AnilistSocialService social = widget.social ?? AnilistSocialService(signedIn: _service.signedIn);
+  late final AnilistSocialService social = widget.social ?? AnilistSocialService.instance;
 
   /// What the page shows (tests).
   AnilistDetailData get data => _data;
@@ -442,9 +442,9 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
       title: _title,
       initialTab: tab,
       isAnime: _data.isAnime,
-      // The title page's rows carry only the Japanese voice actor: the full cast reads an
-      // anime's characters again with every language, and keeps a manga's (no voice actor).
-      firstCast: d == null ? null : AnilistPeoplePage(d.characters, hasNext: d.moreCharacters),
+      // The title page's rows carry only the Japanese voice actor: an anime's characters are
+      // read again with every language, a manga's (no voice actor) are reused.
+      firstCast: d == null || _data.isAnime ? null : AnilistPeoplePage(d.characters, hasNext: d.moreCharacters),
       firstStaff: d == null ? null : AnilistPeoplePage(d.staff, hasNext: d.moreStaff),
       service: _service,
     )));
@@ -496,7 +496,7 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
   void openAllReviews() => unawaited(openAnilistReviews(context, mediaId: widget.id, title: _title));
 
   @override
-  void openAllThreads() => unawaited(_push<void>(AnilistForumPage(mediaId: widget.id, standalone: true)));
+  void openAllThreads() => unawaited(_push<void>(AnilistForumPage(mediaId: widget.id)));
 
   @override
   void openActivity() => unawaited(_push<void>(Scaffold(
@@ -539,7 +539,7 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
         outside: () => openLink(context, trailer.url),
       ));
 
-  // ---- Sections and tab sync (the MAL page's) ----------------------------
+  // ---- Sections and tab sync ---------------------------------------------
 
   void _refreshSections() {
     if (!mounted) return;
@@ -728,8 +728,6 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
     });
     return false;
   }
-
-  // ---- Build -------------------------------------------------------------
 
   String get _title => _data.titleIn(_titleLang);
 

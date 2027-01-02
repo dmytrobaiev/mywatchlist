@@ -4,8 +4,7 @@ import 'package:mywatchlist/utils/app_routes.dart';
 
 export 'package:mywatchlist/screens/Anilist/detail/anilist_detail_screen.dart' show AnilistDetailScreen;
 
-/// Opens the AniList title page of AniList id [id] ([AnilistDetailScreen], the MAL page's
-/// layout fed by AniList); [title] and [coverUrl] show while it loads (the card that was
+/// Opens the AniList title page of AniList id [id] ([AnilistDetailScreen]); [title] and [coverUrl] show while it loads (the card that was
 /// tapped).
 Future<void> openAnilistMediaPage(
   BuildContext context, {

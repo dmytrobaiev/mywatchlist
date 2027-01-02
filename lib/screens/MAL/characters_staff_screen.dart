@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/constants/constants.dart';
@@ -12,12 +13,12 @@ import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
 import 'package:mywatchlist/widgets/MAL/home/animecharacterwidget.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
-/// Full cast of a title, laid out like DailyAL's "Characters & staff" page:
+/// Full cast of a title:
 /// character portrait, name, role and favorites on the left, the voice actor
 /// (name, language, portrait) on the right, or an expandable row of voice
 /// actors when there are several; staff rows are portrait, name, positions.
-/// Portraits are [CastPicture]s: DailyAL's rounded rectangles without the
-/// shadow or box behind them.
+/// Portraits are [CastPicture]s: rounded rectangles without a shadow or box
+/// behind them.
 ///
 /// Source: Jikan `characters` + `staff` raced against the mwl-api
 /// `content/characters` route (MAL characters page parsed by the backend),
@@ -108,7 +109,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
         _isLoading = false;
       });
     } catch (e) {
-      debugPrint('Characters and staff failed: $e');
+      if (kDebugMode) debugPrint('Characters and staff failed: $e');
       if (!mounted) return;
       setState(() {
         _failed = true;
@@ -532,8 +533,8 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
   // Shared widgets
   // ---------------------------------------------------------------------------
 
-  /// DailyAL's 60 x 80 portrait, rounded on the outer side, without the
-  /// elevation shadow DailyAL draws behind it (owner's rule).
+  /// A 60 x 80 portrait, rounded on the outer side, without an elevation
+  /// shadow.
   Widget _buildAvatarWidget({
     required String? imageUrl,
     required VoidCallback onTap,

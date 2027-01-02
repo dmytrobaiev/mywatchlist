@@ -11,9 +11,9 @@ import 'package:mywatchlist/widgets/Anilist/people/anilist_people_ui.dart'
     show anilistLanguageLabel, anilistRoleLabel;
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
-/// Characters, main ones first, each with its Japanese voice actor like MAL's title page
-/// (AniList needs `sort: [RELEVANCE, ID]` to give the voice actors), in the MAL page's paged
-/// rows; the full cast behind the arrow has every language. A tap on either side opens the character or the actor.
+/// Characters, main ones first, each with its Japanese voice actor (AniList needs
+/// `sort: [RELEVANCE, ID]` to give the voice actors), in paged rows; the full cast behind
+/// the arrow has every language. A tap on either side opens the character or the actor.
 AnilistDetailSection? anilistCharactersSection(AnilistDetailData data, AnilistDetailHost host) {
   final d = data.detail;
   if (d == null || d.characters.isEmpty) return null;
@@ -27,7 +27,7 @@ AnilistDetailSection? anilistCharactersSection(AnilistDetailData data, AnilistDe
             : AnilistRowPages(
                 length: cast.length,
                 itemHeight: AnilistCharacterRow.height,
-                // MAL's: a slice of the next page shows; manga rows (no voice actor) are narrower.
+                // A slice of the next page shows; manga rows (no voice actor) are narrower.
                 viewportFraction: d.isAnime ? .89 : .79,
                 itemBuilder: (i) => AnilistCharacterRow(edge: cast[i]),
               ),
@@ -35,7 +35,7 @@ AnilistDetailSection? anilistCharactersSection(AnilistDetailData data, AnilistDe
   );
 }
 
-/// One character row, MyAnimeList's (DailyAL's) cast row copied: the character's portrait
+/// One character row: the character's portrait
 /// (100×120, rounded on the outer side), then the whole middle for the names (the character
 /// and its role at the top, the voice actor and the language at the bottom, end-aligned), then
 /// the voice actor's portrait. A tap on either side opens the character or the actor.
@@ -128,7 +128,7 @@ class AnilistCharacterRow extends StatelessWidget {
   }
 }
 
-/// Staff: the MAL page's layout, pages of two columns by three rows, round photo, name, role.
+/// Staff: pages of two columns by three rows, round photo, name, role.
 AnilistDetailSection? anilistStaffSection(AnilistDetailData data, AnilistDetailHost host) {
   final d = data.detail;
   if (d == null || d.staff.isEmpty) return null;

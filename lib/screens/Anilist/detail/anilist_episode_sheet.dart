@@ -8,7 +8,7 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/draggable_reading_sheet.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 
-/// The episode sheet of an AniList title, native and in the look of the Simkl sheets: close
+/// The episode sheet of an AniList title: close
 /// button and prev/next switcher, the picture (the official thumbnail, else the banner), the
 /// title, `date · runtime · site`, the countdown of an episode to come, and the links to the
 /// streaming site and to the title on anilist.co. Everything comes from the page already

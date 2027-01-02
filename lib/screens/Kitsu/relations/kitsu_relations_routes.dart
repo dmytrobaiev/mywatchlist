@@ -6,13 +6,14 @@ import 'package:mywatchlist/screens/Kitsu/relations/kitsu_relation_graph_screen.
 import 'package:mywatchlist/screens/Kitsu/relations/kitsu_watch_order_screen.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart' show KitsuLibrary;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart' show KitsuMyEntry;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_relations_service.dart';
 import 'package:mywatchlist/user/Kitsu/kitsu_list_statuses.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_entry_sheet.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart' show KitsuMyEntry;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
 /// Opens the watch order of the Kitsu title [mediaId] (`kind` is `anime` or `manga`, [title] in
@@ -147,6 +148,7 @@ class KitsuRelationsLinks {
   /// titles (`myLibraryEntry`) and put in the cache.
   Future<KitsuRelationStatuses> statuses(KitsuFranchiseGraph graph) async {
     if (!canEdit) return KitsuRelationStatuses.empty;
+    SessionScopedCaches.register(AccountType.kitsu, resetChecked);
     final cache = this.cache;
     await cache.ensureLoaded();
     final missing = <int>[];
@@ -182,14 +184,14 @@ class KitsuRelationsLinks {
 
   static String _checkKey(KitsuRelationEntry n) => '${n.kind.name}:${n.mediaId}';
 
-  /// Forgets which titles were asked (tests, a sign-out).
-  @visibleForTesting
+  /// Forgets which titles were asked: on a sign-out or an account switch, and in tests.
   static void resetChecked() => _checked.clear();
 
   static Future<Map<int, KitsuMyEntry>> _readLibrary(List<int> ids) async {
     final batch = await KitsuGraphql.instance.batch({
       for (final uid in ids)
-        'm$uid': '${uid.isEven ? 'findAnimeById' : 'findMangaById'}(id: "${uid ~/ 2}") '
+        'm$uid': '${kitsuRelationKindOf(uid) == KitsuRelationKind.anime ? 'findAnimeById' : 'findMangaById'}'
+            '(id: "${kitsuRelationIdOf(uid)}") '
             '{ id myLibraryEntry { id status progress rating reconsuming } }',
     }, auth: true);
     return {

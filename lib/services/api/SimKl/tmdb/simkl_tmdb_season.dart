@@ -1,22 +1,10 @@
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_json.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_models.dart';
-
-String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
-
-int? _int(Object? v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('${v ?? ''}'));
-
-double? _double(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
-
-DateTime? _date(Object? v) {
-  final t = _text(v);
-  return t == null ? null : DateTime.tryParse(t);
-}
-
-List<Map<Object?, Object?>> _maps(Object? v) => v is List ? [for (final e in v) if (e is Map) e] : const [];
 
 /// A positive TMDB vote average, else null (TMDB writes 0 for "nobody voted").
 double? _vote(Object? v) {
-  final d = _double(v);
+  final d = simklDouble(v);
   return d == null || d <= 0 ? null : d;
 }
 
@@ -25,8 +13,8 @@ typedef SimklTmdbEpisodeRef = ({int season, int number});
 
 SimklTmdbEpisodeRef? _ref(Object? v) {
   if (v is! Map) return null;
-  final s = _int(v['season_number']);
-  final n = _int(v['episode_number']);
+  final s = simklInt(v['season_number']);
+  final n = simklInt(v['episode_number']);
   return s == null || n == null ? null : (season: s, number: n);
 }
 
@@ -57,15 +45,15 @@ class SimklTmdbSeasonSummary {
 
   static SimklTmdbSeasonSummary? fromJson(Object? json) {
     if (json is! Map) return null;
-    final number = _int(json['season_number']);
+    final number = simklInt(json['season_number']);
     if (number == null || number < 0) return null;
     return SimklTmdbSeasonSummary(
       number: number,
-      name: _text(json['name']) ?? '',
-      overview: _text(json['overview']),
-      posterPath: _text(json['poster_path']),
-      airDate: _date(json['air_date']),
-      episodeCount: _int(json['episode_count']) ?? 0,
+      name: simklText(json['name']) ?? '',
+      overview: simklText(json['overview']),
+      posterPath: simklText(json['poster_path']),
+      airDate: simklDate(json['air_date']),
+      episodeCount: simklInt(json['episode_count']) ?? 0,
       voteAverage: _vote(json['vote_average']),
     );
   }
@@ -89,7 +77,6 @@ class SimklTmdbShowSeasons {
   final List<SimklTmdbSeasonSummary> seasons;
   final String? imdbId;
   final SimklTmdbEpisodeRef? lastAired;
-  final SimklTmdbEpisodeRef? nextToAir;
 
   const SimklTmdbShowSeasons({
     required this.id,
@@ -98,7 +85,6 @@ class SimklTmdbShowSeasons {
     this.seasons = const [],
     this.imdbId,
     this.lastAired,
-    this.nextToAir,
   });
 
   /// The seasons other than the specials.
@@ -118,17 +104,16 @@ class SimklTmdbShowSeasons {
 
   static SimklTmdbShowSeasons? fromJson(Object? json) {
     if (json is! Map) return null;
-    final id = _int(json['id']);
+    final id = simklInt(json['id']);
     if (id == null) return null;
     final ids = json['external_ids'];
     return SimklTmdbShowSeasons(
       id: id,
-      name: _text(json['name']) ?? _text(json['original_name']) ?? '',
-      posterPath: _text(json['poster_path']),
-      seasons: sortSeasons(_maps(json['seasons']).map(SimklTmdbSeasonSummary.fromJson).whereType<SimklTmdbSeasonSummary>()),
-      imdbId: ids is Map ? _text(ids['imdb_id']) : null,
+      name: simklText(json['name']) ?? simklText(json['original_name']) ?? '',
+      posterPath: simklText(json['poster_path']),
+      seasons: sortSeasons(simklMaps(json['seasons']).map(SimklTmdbSeasonSummary.fromJson).whereType<SimklTmdbSeasonSummary>()),
+      imdbId: ids is Map ? simklText(ids['imdb_id']) : null,
       lastAired: _ref(json['last_episode_to_air']),
-      nextToAir: _ref(json['next_episode_to_air']),
     );
   }
 }
@@ -190,20 +175,20 @@ class SimklTmdbEpisode {
 
   static SimklTmdbEpisode? fromJson(Object? json, {int? season}) {
     if (json is! Map) return null;
-    final number = _int(json['episode_number']);
-    final s = _int(json['season_number']) ?? season;
+    final number = simklInt(json['episode_number']);
+    final s = simklInt(json['season_number']) ?? season;
     if (number == null || s == null) return null;
     return SimklTmdbEpisode(
       season: s,
       number: number,
-      name: _text(json['name']) ?? '',
-      overview: _text(json['overview']),
-      stillPath: _text(json['still_path']),
-      airDate: _date(json['air_date']),
-      runtime: _int(json['runtime']),
+      name: simklText(json['name']) ?? '',
+      overview: simklText(json['overview']),
+      stillPath: simklText(json['still_path']),
+      airDate: simklDate(json['air_date']),
+      runtime: simklInt(json['runtime']),
       voteAverage: _vote(json['vote_average']),
-      voteCount: _int(json['vote_count']) ?? 0,
-      type: _text(json['episode_type']),
+      voteCount: simklInt(json['vote_count']) ?? 0,
+      type: simklText(json['episode_type']),
       guestStars: _people(json['guest_stars'], SimklTmdbCastMember.fromJson),
       crew: _crew(json['crew']),
     );
@@ -213,7 +198,7 @@ class SimklTmdbEpisode {
 List<T> _people<T extends Object>(Object? raw, T? Function(Object?) parse) {
   final seen = <Object>{};
   return [
-    for (final m in _maps(raw))
+    for (final m in simklMaps(raw))
       if (parse(m) case final p? when seen.add(m['id'] ?? p)) p,
   ];
 }
@@ -221,7 +206,7 @@ List<T> _people<T extends Object>(Object? raw, T? Function(Object?) parse) {
 /// The crew of an episode, one entry per person (their jobs merged).
 List<SimklTmdbCrewMember> _crew(Object? raw) {
   final byId = <int, SimklTmdbCrewMember>{};
-  for (final m in _maps(raw)) {
+  for (final m in simklMaps(raw)) {
     final c = SimklTmdbCrewMember.fromJson(m);
     if (c == null) continue;
     final prev = byId[c.id];
@@ -283,26 +268,26 @@ class SimklTmdbSeason {
 
   static SimklTmdbSeason? fromJson(Object? json) {
     if (json is! Map) return null;
-    final number = _int(json['season_number']);
+    final number = simklInt(json['season_number']);
     if (number == null) return null;
-    final poster = _text(json['poster_path']);
+    final poster = simklText(json['poster_path']);
     final images = json['images'];
     final posters = <String>[
       if (poster != null) poster,
       if (images is Map)
-        for (final p in _maps(images['posters']))
-          if (_text(p['file_path']) case final f? when f != poster) f,
+        for (final p in simklMaps(images['posters']))
+          if (simklText(p['file_path']) case final f? when f != poster) f,
     ];
     final episodes = [
-      for (final e in _maps(json['episodes']))
+      for (final e in simklMaps(json['episodes']))
         if (SimklTmdbEpisode.fromJson(e, season: number) case final ep?) ep,
     ]..sort((a, b) => a.number.compareTo(b.number));
     return SimklTmdbSeason(
       number: number,
-      name: _text(json['name']) ?? '',
-      overview: _text(json['overview']),
+      name: simklText(json['name']) ?? '',
+      overview: simklText(json['overview']),
       posterPath: poster,
-      airDate: _date(json['air_date']),
+      airDate: simklDate(json['air_date']),
       voteAverage: _vote(json['vote_average']),
       episodes: episodes,
       posters: posters,

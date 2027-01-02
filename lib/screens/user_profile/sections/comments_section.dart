@@ -165,7 +165,8 @@ class _CommentsSectionState extends State<CommentsSection> with AutomaticKeepAli
       if (mounted) showCommentSnack(context, commentErrorText(e));
       return false;
     }
-    if (mounted) showCommentSnack(context, S.current.Ms_Comment_Posted);
+    if (!mounted) return true;
+    showCommentSnack(context, S.current.Ms_Comment_Posted);
     await _reload();
     return true;
   }

@@ -491,13 +491,12 @@ class KitsuListService {
   }
 
   static List<KitsuListRow> _parseJob((List<Map<String, dynamic>>, String) job) =>
-      [for (final r in job.$1) if (parseRow(r, titleLang: job.$2) case final row?) row];
+      [for (final r in job.$1) if (_parseRow(r, titleLang: job.$2) case final row?) row];
 
   static const KitsuDocument _noDoc = KitsuDocument([], {}, {}, false);
 
   /// One saved row as the card model and Kitsu's fields; null when it cannot be read.
-  @visibleForTesting
-  static KitsuListRow? parseRow(Map<String, dynamic> row, {required String titleLang}) {
+  static KitsuListRow? _parseRow(Map<String, dynamic> row, {required String titleLang}) {
     final e = row['e'], m = row['m'];
     if (e is! Map<String, dynamic> || m is! Map<String, dynamic>) return null;
     final isAnime = m['type'] != 'manga';
@@ -591,7 +590,7 @@ class KitsuListService {
       return;
     }
     final saved = kept.saved.copyWith(rows: rows.values.toList());
-    final parsed = removed ? null : parseRow(rows[mediaId]!, titleLang: _lang);
+    final parsed = removed ? null : _parseRow(rows[mediaId]!, titleLang: _lang);
     final views = [
       for (final v in kept.views)
         if (v.id != mediaId)

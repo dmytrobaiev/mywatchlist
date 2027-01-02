@@ -3,9 +3,9 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_entry_sheet.dart' show kitsuAttributesOf;
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_rating.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
@@ -292,50 +292,6 @@ void main() {
       });
       expect(await fake.catalog.randomPlanned('42', isAnime: false), isNull);
       expect(fake.requests, hasLength(1));
-    });
-
-    test('the latest reactions carry their author and title', () async {
-      final fake = FakeKitsu(rest: {
-        '/media-reactions': (_) => {
-              'data': [
-                {
-                  'id': 'r1',
-                  'type': 'mediaReactions',
-                  'attributes': {'reaction': 'Peak fiction', 'upVotesCount': 12, 'progress': 3},
-                  'relationships': {
-                    'user': {
-                      'data': {'type': 'users', 'id': 'u1'}
-                    },
-                    'anime': {
-                      'data': {'type': 'anime', 'id': '46474'}
-                    },
-                  },
-                },
-                {
-                  'id': 'r2',
-                  'type': 'mediaReactions',
-                  'attributes': {'reaction': 'No media'},
-                  'relationships': {},
-                },
-              ],
-              'included': [
-                {'id': 'u1', 'type': 'users', 'attributes': {'name': 'Tamaya', 'slug': 'tamaya'}},
-                {
-                  'id': '46474',
-                  'type': 'anime',
-                  'attributes': {'canonicalTitle': 'Sousou no Frieren', 'slug': 'sousou-no-frieren'}
-                },
-              ],
-            },
-      });
-      final list = await fake.catalog.recentReactions();
-      expect(list, hasLength(1));
-      expect(list.single.text, 'Peak fiction');
-      expect(list.single.likes, 12);
-      expect(list.single.author.name, 'Tamaya');
-      expect(list.single.media!.kind, KitsuMediaKind.anime);
-      expect(list.single.media!.titles.display, 'Sousou no Frieren');
-      expect(fake.requests.single.url.queryParameters['sort'], '-createdAt');
     });
 
     test('favourite categories come with their slug', () async {

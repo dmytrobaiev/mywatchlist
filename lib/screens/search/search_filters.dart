@@ -1,7 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/enums.dart';
-import 'package:mywatchlist/screens/search/search_catalog.dart';
-import 'package:mywatchlist/widgets/MAL/search/filtermodal.dart';
 
 /// The categories the search screen can look into, as the strings the rest of the app
 /// already passes (`GeneralSearchScreen(category: 'manga')`).
@@ -18,7 +16,7 @@ abstract final class SearchCategory {
   static const club = 'club';
   static const interestStack = 'interest_stack';
 
-  /// In the order of the category picker (DailyAL's order).
+  /// In the order of the category picker.
   static const values = [
     all,
     anime,
@@ -41,7 +39,7 @@ abstract final class SearchCategory {
   static bool isBrowsable(String category) => category == news || category == featured;
 }
 
-/// Keys of [SearchFilters], the names the old `FilterOption.apiFieldName` used.
+/// Keys of [SearchFilters], named after the search API parameters.
 abstract final class FilterKey {
   static const type = 'type';
   static const status = 'status';
@@ -111,59 +109,24 @@ class SearchFilters {
     return const [];
   }
 
-  /// Toggles [value] in a multi-select string filter.
-  /// Keeps a single selection stored as a `String` for API/preset compatibility.
-  SearchFilters toggleText(String key, String value) {
-    final next = List<String>.of(textList(key));
-    if (next.contains(value)) {
-      next.remove(value);
-    } else {
-      next.add(value);
-    }
+  /// Toggles [value] in a multi-select string filter. A single selection is stored as a
+  /// plain `String`, as the API and the presets take it.
+  SearchFilters toggleText(String key, String value) => _toggled(key, textList(key), value);
+
+  /// Toggles [value] in a multi-select integer filter. A single selection is stored as a
+  /// plain `int`.
+  SearchFilters toggleInt(String key, int value) => _toggled(key, intList(key), value);
+
+  SearchFilters _toggled<T extends Object>(String key, List<T> current, T value) {
+    final next = List<T>.of(current);
+    if (!next.remove(value)) next.add(value);
     if (next.isEmpty) return remove(key);
     if (next.length == 1) return set(key, next.first);
-    return set(key, List<String>.unmodifiable(next));
+    return set(key, List<T>.unmodifiable(next));
   }
 
-  /// Toggles [value] in a multi-select integer filter.
-  /// Keeps a single selection stored as an `int` for API/preset compatibility.
-  SearchFilters toggleInt(String key, int value) {
-    final next = List<int>.of(intList(key));
-    if (next.contains(value)) {
-      next.remove(value);
-    } else {
-      next.add(value);
-    }
-    if (next.isEmpty) return remove(key);
-    if (next.length == 1) return set(key, next.first);
-    return set(key, List<int>.unmodifiable(next));
-  }
-
-  /// Cycles [value] off → included → excluded → off across [includeKey] and
-  /// [excludeKey] (mirroring My List's negative-tag filter cycling).
-  SearchFilters cycleText(String includeKey, String excludeKey, String value) {
-    final inc = List<String>.of(textList(includeKey));
-    final exc = List<String>.of(textList(excludeKey));
-    final wasInc = inc.remove(value);
-    final wasExc = exc.remove(value);
-    if (!wasInc && !wasExc) {
-      inc.add(value);
-    } else if (wasInc) {
-      exc.add(value);
-    }
-    var next = inc.isEmpty
-        ? remove(includeKey)
-        : (inc.length == 1
-            ? set(includeKey, inc.first)
-            : set(includeKey, List<String>.unmodifiable(inc)));
-    next = exc.isEmpty
-        ? next.remove(excludeKey)
-        : next.set(excludeKey, List<String>.unmodifiable(exc));
-    return next;
-  }
-
-  /// Cycles integer [value] off → included → excluded → off across [includeKey]
-  /// and [excludeKey] (e.g. Studio / Magazine include & exclude).
+  /// Cycles integer [value] off → included → excluded → off across [includeKey] and
+  /// [excludeKey] (studio and magazine include and exclude).
   SearchFilters cycleInt(String includeKey, String excludeKey, int value) {
     final inc = List<int>.of(intList(includeKey));
     final exc = List<int>.of(intList(excludeKey));
@@ -205,7 +168,6 @@ class SearchFilters {
 
   List<int> get magazines => intList(FilterKey.magazine);
   List<int> get magazinesOut => intList(FilterKey.magazinesOut);
-  SearchFilters toggleMagazine(int value) => toggleInt(FilterKey.magazine, value);
   SearchFilters cycleMagazine(int value) =>
       cycleInt(FilterKey.magazine, FilterKey.magazinesOut, value);
 
@@ -505,87 +467,4 @@ class SearchFilters {
   @override
   int get hashCode => Object.hashAllUnordered(_values.entries.map((e) =>
       Object.hash(e.key, e.value is List ? Object.hashAll(e.value as List) : e.value)));
-
-  /// Reads the `FilterOption` map the other screens pass to `GeneralSearchScreen(filterOutputs:)`:
-  /// genres by name, a producer or a magazine by name or id, a news / featured tag.
-  /// Genre names go through [SearchCatalog.genreId], so `Slice_of_Life`, `Slice of Life` and
-  /// the id `36` all land on the same MyAnimeList genre.
-  static SearchFilters fromOutputs(
-    Map<String, FilterOption>? outputs, {
-    required String category,
-  }) {
-    if (outputs == null || outputs.isEmpty) return empty;
-    final manga = category == SearchCategory.manga;
-    var filters = empty;
-    for (final entry in outputs.entries) {
-      final option = entry.value;
-      final key = option.apiFieldName ?? entry.key;
-      switch (key) {
-        case 'genres':
-          filters = filters
-              .set(FilterKey.genresIn,
-                  SearchCatalog.genreIds(option.includedOptions ?? const [], manga: manga))
-              .set(FilterKey.genresOut,
-                  SearchCatalog.genreIds(option.excludedOptions ?? const [], manga: manga));
-        case FilterKey.producer:
-          final id = _idOf(option, SearchCatalog.producerId);
-          if (id != null) {
-            filters = filters
-                .set(FilterKey.producer, id)
-                .set(FilterKey.producerLabel, _labelOf(option, SearchCatalog.producerName(id)));
-          }
-        case FilterKey.magazine:
-          final id = _idOf(option, SearchCatalog.magazineId);
-          if (id != null) {
-            filters = filters
-                .set(FilterKey.magazine, id)
-                .set(FilterKey.magazineLabel, _labelOf(option, SearchCatalog.magazineName(id)));
-          }
-        case FilterKey.tag:
-          final tag = _tagOf(option);
-          if (tag != null) filters = filters.set(FilterKey.tag, tag);
-        default:
-          final value = option.value;
-          if (value != null && value.isNotEmpty && allowedKeys(category).contains(key)) {
-            final api = _apiValueOf(option);
-            filters = filters.set(key, api is int || api is String ? api : value);
-          }
-      }
-    }
-    return filters.forCategory(category);
-  }
-
-  static int? _idOf(FilterOption option, int? Function(String name) byName) {
-    final value = option.value;
-    if (value == null || value.isEmpty) return null;
-    final api = _apiValueOf(option);
-    if (api is int) return api;
-    return int.tryParse(value) ?? byName(value);
-  }
-
-  /// The name to show for an id: the table's, else the option's own text when it is not a number.
-  static String? _labelOf(FilterOption option, String? known) {
-    if (known != null) return null;
-    final value = option.value;
-    return value == null || int.tryParse(value.trim()) != null ? null : value;
-  }
-
-  /// The API value matching `option.value` in `option.values` / `option.apiValues`, if both exist.
-  static Object? _apiValueOf(FilterOption option) {
-    final values = option.values;
-    final api = option.apiValues;
-    final value = option.value;
-    if (values == null || api == null || value == null) return null;
-    final index = values.indexOf(value);
-    return index >= 0 && index < api.length ? api[index] as Object? : null;
-  }
-
-  /// A news / featured tag key: an API key as is, a display label through `apiValues`; `All`
-  /// means no tag.
-  static String? _tagOf(FilterOption option) {
-    final api = _apiValueOf(option);
-    final value = api is String ? api : option.value;
-    if (value == null || value.isEmpty || value == 'All') return null;
-    return value;
-  }
 }

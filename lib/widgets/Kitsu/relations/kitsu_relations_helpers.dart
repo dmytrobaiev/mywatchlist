@@ -1,34 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_relations_model.dart';
-import 'package:mywatchlist/widgets/graph/graph_labels.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
+import 'package:mywatchlist/widgets/graph/graph_labels.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
-// Labels and status colours of the Kitsu watch order (MAL's `relations_helpers.dart` on the
-// Kitsu library's entries).
+// Labels and status colours of the Kitsu watch order.
 
-/// Upper-case label of a detour's relation (`SIDE STORY`, `RECAP`…).
-String kitsuDetourLabel(String? relationType) {
+/// Sentence-case label of a detour's relation (`Side story`), inside a metadata line.
+String kitsuDetourSentence(String? relationType) {
   final s = S.current;
   return switch (relationType) {
-    'prequel' => s.Prequel,
-    'sequel' => s.Sequel,
-    'side_story' => s.Rel_Side_Story,
-    'spin_off' => s.Rel_Spin_Off,
-    'alternative' || 'alternative_setting' || 'alternative_version' => s.Rel_Alternative,
-    'summary' => s.Rel_Recap,
-    'character' => s.Rel_Character,
-    'source' => s.Kre_Source,
-    'adaptation' => s.Kre_Adaptation,
-    _ => s.Rel_Other,
+    'prequel' => s.Kmp_Rel_Prequel,
+    'sequel' => s.Kmp_Rel_Sequel,
+    'side_story' => s.Kmp_Rel_Side_Story,
+    'spin_off' => s.Kmp_Rel_Spin_Off,
+    'alternative' || 'alternative_setting' || 'alternative_version' => s.Kcl_Rel_Alternative,
+    'summary' => s.Kmp_Rel_Summary,
+    'character' => s.Kmp_Rel_Character,
+    'source' => s.Source,
+    'adaptation' => s.Kmp_Rel_Adaptation,
+    _ => s.Kmp_Rel_Other,
   };
-}
-
-/// Sentence-case form of [kitsuDetourLabel] (`Side story`), inside a metadata line.
-String kitsuDetourSentence(String? relationType) {
-  final raw = kitsuDetourLabel(relationType).toLowerCase();
-  return raw.isEmpty ? raw : '${raw[0].toUpperCase()}${raw.substring(1)}';
 }
 
 /// Kitsu's subtype of a franchise title as the generic graph's media type word (`tv`,

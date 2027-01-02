@@ -260,7 +260,7 @@ class KitsuNotificationsService {
     await (_cache ?? KitsuMemoryCache.instance).forget(firstPageKey(userId));
   }
 
-  // -- parsing --------------------------------------------------------------
+  // -- parsing ------------------------------------------------------------------------------------
 
   static String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
 
@@ -458,6 +458,9 @@ class KitsuUnreadCount extends ChangeNotifier {
   DateTime? _last;
   bool _loading = false;
 
+  /// Bumped by [clear]: a read started for the previous account does not set the badge.
+  int _epoch = 0;
+
   int get count => _count;
 
   void _set(int value) {
@@ -468,6 +471,7 @@ class KitsuUnreadCount extends ChangeNotifier {
 
   /// Forgets the kept count and the time of the last read (sign-out, account switch).
   void clear() {
+    _epoch++;
     _last = null;
     _set(0);
   }
@@ -497,8 +501,10 @@ class KitsuUnreadCount extends ChangeNotifier {
     final last = _last;
     if (!force && last != null && _clock().difference(last) < minInterval) return;
     _loading = true;
+    final epoch = _epoch;
     try {
       final value = await _svc.unseenCount(force: force);
+      if (epoch != _epoch) return;
       _last = _clock();
       _set(value);
     } catch (_) {

@@ -56,7 +56,7 @@ class _KitsuNotificationBellState extends State<KitsuNotificationBell>
       builder: (context, _) {
         final count = _unread.count;
         return IconButton(
-          tooltip: count > 0 ? s.Aln_Unread_Badge(count) : s.Aln_Title,
+          tooltip: count > 0 ? s.Kit_Unread_Badge(count) : s.Kit_Notifications_Title,
           onPressed: _open,
           icon: Badge(
             isLabelVisible: count > 0,

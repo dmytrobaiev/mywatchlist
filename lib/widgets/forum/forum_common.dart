@@ -70,8 +70,8 @@ abstract final class ForumAvatarPictures {
   static void clear() => _byName.clear();
 }
 
-/// A round user picture: a clean circle (clip, no shadow, no border box) with the user's
-/// initials while it loads or when there is no picture. Tapping opens the quick profile sheet.
+/// A round user picture: a clean circle (clip, no shadow, no border box) with a
+/// placeholder while it loads or when there is no picture. Tapping opens the quick profile sheet.
 class ForumAvatar extends StatelessWidget {
   const ForumAvatar({
     super.key,
@@ -105,7 +105,7 @@ class ForumAvatar extends StatelessWidget {
   Widget _build(BuildContext context, String name, String? url) {
     final scheme = Theme.of(context).colorScheme;
     // MAL's kaomoji for a member without a picture.
-    const initials = PersonPlaceholder(radius: BorderRadius.zero);
+    const placeholder = PersonPlaceholder(radius: BorderRadius.zero);
 
     final Widget content;
     if (selected) {
@@ -117,13 +117,13 @@ class ForumAvatar extends StatelessWidget {
       content = ColoredBox(
         color: scheme.surfaceContainerHighest,
         child: AppImage.isNoPicture(url)
-            ? initials
+            ? placeholder
             : AppImage(
                 url: url,
                 width: size,
                 height: size,
-                errorWidget: (_) => initials,
-                placeholder: (_) => initials,
+                errorWidget: (_) => placeholder,
+                placeholder: (_) => placeholder,
               ),
       );
     }

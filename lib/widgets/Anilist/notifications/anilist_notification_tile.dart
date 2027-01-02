@@ -67,8 +67,7 @@ import 'package:mywatchlist/utils/web_launcher.dart';
   }
 }
 
-/// Opens what [n] is about inside the app: titles through [openAnilistTitle] (never the MAL
-/// page), activities and threads on their screens, a follower on their profile. Staff and
+/// Opens what [n] is about inside the app: titles through [openAnilistTitle], activities and threads on their screens, a follower on their profile. Staff and
 /// character submissions open anilist.co (no in-app page).
 Future<void> openAnilistNotification(BuildContext context, AnilistNotification n) async {
   final kind = n.kind;
@@ -91,7 +90,7 @@ Future<void> openAnilistNotification(BuildContext context, AnilistNotification n
   return openLink(context, 'https://anilist.co/${subject.type}/${subject.id}', confirm: false);
 }
 
-/// One row of the inbox in MyAnimeList's inbox look: the person's picture (or the title's
+/// One row of the inbox: the person's picture (or the title's
 /// cover), the sentence (bold while unread), the detail and the time (accent while unread) on
 /// a tinted row until the inbox is marked read. A tap opens its target.
 class AnilistNotificationTile extends StatelessWidget {

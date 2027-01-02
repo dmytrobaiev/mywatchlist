@@ -1,5 +1,5 @@
-/// Ordered registry of the AniList title page sections (the MAL page's registry, AniList's
-/// own section list and preference).
+/// Ordered registry of the AniList title page sections (AniList's own section list and
+/// preference).
 ///
 /// One builder per [AnilistSectionType], each in `sections/`. [AnilistDetailSections.build]
 /// walks the user's order ([AnilistSectionPrefs], hidden sections dropped) and keeps the
@@ -21,7 +21,7 @@ import 'package:mywatchlist/screens/Anilist/detail/sections/anilist_titles_secti
 
 export 'package:mywatchlist/screens/Anilist/detail/anilist_section_prefs.dart' show AnilistSectionType;
 
-/// Horizontal padding shared by every section body (the MAL page's).
+/// Horizontal padding shared by every section body.
 const double anilistDetailPadding = 15.0;
 
 /// One visible section of the page.

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -231,7 +230,6 @@ class _FakeKitsu {
   final List<http.Request> requests = [];
   bool signedInProfile = true;
 
-  List<http.Request> get graphql => [for (final r in requests) if (r.url.path.endsWith('/graphql')) r];
 
   late final MockClient client = MockClient((r) async {
     requests.add(r);
@@ -515,17 +513,5 @@ void main() {
       expect(find.text('Code Geass'), findsNothing);
       expect(find.text('Cowboy Bebop'), findsOneWidget);
     });
-  });
-
-  // Writes the documents the service sends, to check them against Kitsu by hand:
-  // KITSU_PEOPLE_DUMP=/path flutter test test/units/kitsu-rework-people
-  test('dump documents', () async {
-    final out = Platform.environment['KITSU_PEOPLE_DUMP'];
-    if (out == null) return;
-    final fake = _FakeKitsu();
-    final service = fake.service(cache: memory(), signedIn: true);
-    await service.characterPage('38507');
-    await service.personPage('6097');
-    File(out).writeAsStringSync(jsonEncode([for (final r in fake.graphql) jsonDecode(r.body)]));
   });
 }

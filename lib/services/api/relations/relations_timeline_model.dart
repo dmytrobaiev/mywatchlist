@@ -124,8 +124,6 @@ class RelationEntry {
 
   bool get isAnime => category == 'anime';
 
-  bool get isReleasing => status.toUpperCase() == 'RELEASING';
-
   int? get unitCount => isAnime ? episodes : chapters;
 
   /// Resolves the best title for the user's preferred [TitleLang].
@@ -390,49 +388,6 @@ class RelationsTimeline {
       }
     }
     return null;
-  }
-
-  /// Next entry in watch order after [malId] (prefers the next main story entry
-  /// when viewing a main entry, or the next chronological timeline entry).
-  RelationEntry? nextAfterMalId(int malId) {
-    final mainIdx = mainIndexOfMalId(malId);
-    if (mainIdx >= 0) {
-      // Check if there is an immediate detour group right after this main entry
-      // or jump to the next main story entry.
-      if (mainIdx + 1 < mainStory.length) {
-        return mainStory[mainIdx + 1];
-      }
-      // After the last main entry, surface the first trailing detour if any.
-      final itemIdx = items.indexWhere(
-        (it) => it is TimelineMainItem && it.mainIndex == mainIdx,
-      );
-      if (itemIdx >= 0) {
-        for (var j = itemIdx + 1; j < items.length; j++) {
-          final it = items[j];
-          if (it is TimelineDetourItem && it.group.entries.isNotEmpty) {
-            return it.group.entries.first;
-          }
-        }
-      }
-      return null;
-    }
-    // Viewing a detour: suggest the first main story entry that comes after it.
-    var seenCurrent = false;
-    for (final it in items) {
-      if (it is TimelineDetourItem) {
-        for (var i = 0; i < it.group.entries.length; i++) {
-          if (it.group.entries[i].malId == malId) {
-            seenCurrent = true;
-            if (i + 1 < it.group.entries.length) {
-              return it.group.entries[i + 1];
-            }
-          }
-        }
-      } else if (seenCurrent && it is TimelineMainItem) {
-        return it.entry;
-      }
-    }
-    return mainStory.isNotEmpty ? mainStory.first : null;
   }
 }
 

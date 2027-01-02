@@ -62,8 +62,6 @@ void main() {
       for (final t in TrackerScope.trackers) {
         expect(store.readFor(t), store.read(), reason: t.name);
       }
-      await store.migrateToTrackerScope();
-      expect(store.readFor(AccountType.kitsu), store.read());
     });
 
     test('a tracker write does not leak into another tracker', () async {

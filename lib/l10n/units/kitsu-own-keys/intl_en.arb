@@ -1,0 +1,304 @@
+{
+  "@@locale": "en",
+  "Kit_Day_Empty": "Nothing airs this day",
+  "Kit_Day_Empty_Mine": "Nothing on your list airs this day",
+  "Kit_Group_Setting": "Setting",
+  "Kit_Top_Music": "Top music videos",
+  "Kit_Edit_Selected": "{count, plural, =1{Edit 1 entry} other{Edit {count} entries}}",
+  "@Kit_Edit_Selected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_No": "No",
+  "Kit_Unchanged": "Unchanged",
+  "Kit_Yes": "Yes",
+  "Kit_Copy_Title": "Copy title",
+  "Kit_Notifications_Empty": "No notifications",
+  "Kit_Started_Following": "started following you",
+  "Kit_Group_Follows": "Follows",
+  "Kit_Notifications_Sign_In": "Sign in to see your notifications",
+  "Kit_Unknown_Title": "A title",
+  "Kit_Unread": "Unread",
+  "Kit_Unread_Badge": "{count} unread notifications",
+  "@Kit_Unread_Badge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Notifications_Title": "Notifications",
+  "Kit_Episode_Short": "Ep {n}",
+  "@Kit_Episode_Short": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Load_Failed": "Couldn't load this page",
+  "Kit_Replies": "{count, plural, =1{1 reply} other{{count} replies}}",
+  "@Kit_Replies": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Sign_In": "Sign in",
+  "Kit_Sign_In_Again": "Sign in again",
+  "Kit_Compare": "Compare with my list",
+  "Kit_Compare_Not_On_Mine": "Not on my list",
+  "Kit_Lists": "Lists",
+  "Kit_Not_On_Your_List": "Not on your list",
+  "Kit_Previous_Names": "Previously known as {names}",
+  "@Kit_Previous_Names": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "Kit_Reorder": "Reorder",
+  "Kit_Save_Order": "Save order",
+  "Kit_Tab_Social": "Social",
+  "Kit_View_Reorder": "View all and reorder",
+  "Kit_Your_Progress": "Your progress: {count}",
+  "@Kit_Your_Progress": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Your_Score": "Your score: {score}",
+  "@Kit_Your_Score": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "Kit_Find_User": "Find a user",
+  "Kit_Chapter_Short": "Ch {n}",
+  "@Kit_Chapter_Short": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Format": "Format",
+  "Kit_Mark_Chapter": "Mark chapter {n} read",
+  "@Kit_Mark_Chapter": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Mark_Episode": "Mark episode {n} watched",
+  "@Kit_Mark_Episode": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Media_Type": "Media type",
+  "Kit_Up_Next_Empty": "Nothing in progress",
+  "Kit_Sec_Community": "Community",
+  "Kit_Sec_Upcoming_Manga": "Top upcoming manga",
+  "Kit_My_Titles": "My titles",
+  "Kit_Previous_Episode": "Previous episode",
+  "Kit_Airs_In": "Airs in {time}",
+  "@Kit_Airs_In": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "Kit_Any": "Any",
+  "Kit_Apply": "Show results",
+  "Kit_Chapters_Short": "{count} ch",
+  "@Kit_Chapters_Short": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Choose": "Choose",
+  "Kit_Kind_Users": "Users",
+  "Kit_Range": "{label} {range}",
+  "@Kit_Range": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "Kit_Sec_Duration": "Episode length (minutes)",
+  "Kit_Sec_Streaming": "Streaming on",
+  "Kit_Sort_FAVOURITES": "Favourites",
+  "Kit_Sort_SEARCH_MATCH": "Best match",
+  "Kit_Sort_START_DATE": "Start date",
+  "Kit_Sec_Year": "Year",
+  "Kit_Global": "Global",
+  "Kit_Hide_Replies": "Hide replies",
+  "Kit_Like": "Like",
+  "Kit_No_Comments": "No comments yet",
+  "Kit_Time_Days": "{n}d",
+  "@Kit_Time_Days": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Time_Hours": "{n}h",
+  "@Kit_Time_Hours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Time_Minutes": "{n}m",
+  "@Kit_Time_Minutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Time_Now": "now",
+  "Kit_Unlike": "Unlike",
+  "Kit_Copy_Link": "Copy link",
+  "Kit_Link_Copied": "Link copied",
+  "Kit_Reply": "Reply",
+  "Kit_Favorites_Semantics": "{count} favorites",
+  "@Kit_Favorites_Semantics": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "Kit_Notifications_Error": "Notifications couldn't be loaded",
+  "Kit_Mark_All_Read": "Mark all as read",
+  "Kit_Failed_Titles": "Failed: {titles}",
+  "@Kit_Failed_Titles": {
+    "placeholders": {
+      "titles": {
+        "type": "String"
+      }
+    }
+  },
+  "Kit_Daily_Posters": "Daily posters",
+  "Kit_Go_To_Date": "Go to date",
+  "Kit_Next_Month": "Next month",
+  "Kit_Next_Week": "Next week",
+  "Kit_Previous_Month": "Previous month",
+  "Kit_Previous_Week": "Previous week",
+  "Kit_Show_Month": "Show the month",
+  "Kit_Show_Week": "Show the week",
+  "Kit_Titles_Filter": "Which titles",
+  "Kit_To_Watch": "{count} to watch",
+  "@Kit_To_Watch": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Unit_Days": "{count, plural, one{day} other{days}}",
+  "@Kit_Unit_Days": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Unit_Hours": "{count, plural, one{hour} other{hours}}",
+  "@Kit_Unit_Hours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Unit_Min": "min",
+  "Kit_Tomorrow": "Tomorrow",
+  "Kit_Window_Today": "Today",
+  "Kit_Marked_Watched": "Ep. {number} marked watched",
+  "@Kit_Marked_Watched": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Progress": "Progress",
+  "Kit_Formats": "Formats",
+  "Kit_Picking_Random": "Picking a random title…",
+  "Kit_Not_Aired": "Not aired yet",
+  "Kit_Edit_Failed": "Couldn't save the changes. Check your connection and try again.",
+  "Kit_Feed_Empty": "Nothing to show right now.",
+  "Kit_All_Anime": "All anime",
+  "Kit_Calendar": "Calendar",
+  "Kit_Finale": "Finale",
+  "Kit_Mark_Watched": "Mark Ep. {number} watched",
+  "@Kit_Mark_Watched": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Premiere": "Premiere",
+  "Kit_Yesterday": "Yesterday",
+  "Kit_Clear_Filters": "Clear search and filters",
+  "Kit_Filter": "Filter",
+  "Kit_Load_More_Failed": "Couldn't load more. Tap to retry.",
+  "Kit_No_Match": "No entry matches",
+  "Kit_About_Empty": "Nothing written here yet.",
+  "Kit_About_Empty_Self": "You haven’t written an about section yet.",
+  "Kit_Birthday": "Birthday",
+  "Kit_Edit_Profile": "Edit profile",
+  "Kit_Entries_Label": "Entries",
+  "Kit_Entry_Count": "{count, plural, =1{1 entry} other{{count} entries}}",
+  "@Kit_Entry_Count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Gender": "Gender",
+  "Kit_Joined": "Joined {date}",
+  "@Kit_Joined": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "Kit_Location": "Location",
+  "Kit_Not_Found_Body": "This profile doesn’t exist or is private.",
+  "Kit_Share_Link": "Profile link",
+  "Kit_Share_Name": "Username",
+  "Kit_Share_Stats": "Stats summary",
+  "Kit_Profile_Sign_In_Title": "Sign in to see your profile",
+  "Kit_Tab_History": "History",
+  "Kit_Title_Own": "My profile",
+  "Kit_Loading": "Loading profile…",
+  "Kit_Error_Title": "Couldn’t load this profile"
+}

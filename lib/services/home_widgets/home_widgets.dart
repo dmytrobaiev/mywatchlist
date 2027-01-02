@@ -245,7 +245,7 @@ class ChannelHomeWidgets implements HomeWidgetsPlatform {
   }
 }
 
-/// Home screen widgets (#501): the release calendar, and anime widgets (cover, name, a badge
+/// Home screen widgets: the release calendar, and anime widgets (cover, name, a badge
 /// when a new episode of a title in the list airs), drawn by Android from a snapshot the app
 /// writes in its shared preferences: when it starts, when the list or the account changes, and
 /// in its background job ([runWidgetsWorker] in `main.dart`). The lists are the active account's
@@ -379,7 +379,7 @@ class HomeWidgets {
       final prefs = await SharedPreferences.getInstance();
       if (!background) {
         final count = await platform.count();
-        debugPrint('Home widgets: $count on the home screen');
+        if (kDebugMode) debugPrint('Home widgets: $count on the home screen');
         await prefs.setBool(activeKey, count > 0);
         if (_active != count > 0) {
           _active = count > 0;

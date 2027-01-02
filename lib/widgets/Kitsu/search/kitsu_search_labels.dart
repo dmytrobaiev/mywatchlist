@@ -63,13 +63,13 @@ abstract final class KitsuSorts {
   static String label(KitsuSortKey key, {required bool isAnime}) {
     final s = S.current;
     return switch (key) {
-      KitsuSortKey.relevance => s.Als_Sort_SEARCH_MATCH,
-      KitsuSortKey.popularity => s.Als_Sort_POPULARITY,
-      KitsuSortKey.score => s.Als_Sort_SCORE,
-      KitsuSortKey.favourites => s.Als_Sort_FAVOURITES,
-      KitsuSortKey.startDate => s.Als_Sort_START_DATE,
+      KitsuSortKey.relevance => s.Kit_Sort_SEARCH_MATCH,
+      KitsuSortKey.popularity => s.Kpe_Sort_Popularity,
+      KitsuSortKey.score => s.Kpe_Sort_Score,
+      KitsuSortKey.favourites => s.Kit_Sort_FAVOURITES,
+      KitsuSortKey.startDate => s.Kit_Sort_START_DATE,
       KitsuSortKey.added => s.Kse_Sort_Added,
-      KitsuSortKey.length => isAnime ? s.Als_Sort_EPISODES : s.Als_Sort_CHAPTERS,
+      KitsuSortKey.length => isAnime ? s.Kmp_Episodes : s.Kmp_Chapters,
     };
   }
 }
@@ -96,11 +96,11 @@ abstract final class KitsuLabels {
   static String kind(KitsuSearchKind kind) {
     final s = S.current;
     return switch (kind) {
-      KitsuSearchKind.anime => s.Als_Kind_Anime,
-      KitsuSearchKind.manga => s.Als_Kind_Manga,
-      KitsuSearchKind.characters => s.Als_Kind_Characters,
+      KitsuSearchKind.anime => s.Kpe_Anime,
+      KitsuSearchKind.manga => s.Kmp_Type_Manga,
+      KitsuSearchKind.characters => s.Kmp_Characters,
       KitsuSearchKind.people => s.Kse_Kind_People,
-      KitsuSearchKind.users => s.Als_Kind_Users,
+      KitsuSearchKind.users => s.Kit_Kind_Users,
     };
   }
 
@@ -131,7 +131,7 @@ List<KitsuActiveFilter> activeKitsuFilters(KitsuMediaQuery q, {KitsuCategoryTree
   void add(String label, KitsuMediaQuery Function() remove) => out.add((label: label, remove: remove));
   void addRange(String name, String label, {bool group = true, String suffix = ''}) {
     final r = q.range(name);
-    if (!r.isOpen) add(s.Als_Range(label, KitsuLabels.range(r, group: group, suffix: suffix)), () => q.withFilter(name, null));
+    if (!r.isOpen) add(s.Kit_Range(label, KitsuLabels.range(r, group: group, suffix: suffix)), () => q.withFilter(name, null));
   }
 
   void addList(String name, String Function(String v) label) {
@@ -150,15 +150,15 @@ List<KitsuActiveFilter> activeKitsuFilters(KitsuMediaQuery q, {KitsuCategoryTree
       () => q.withFilter('season', null).withFilter('seasonYear', null),
     );
   }
-  addRange('year', s.Als_Sec_Year, group: false);
+  addRange('year', s.Kit_Sec_Year, group: false);
   addList('subtype', KitsuLabels.subtype);
   addList('status', (v) => KitsuLabels.status(v, isAnime: q.isAnime));
   addList('ageRating', (v) => v);
   addList('streamers', (v) => v);
-  addRange('averageRating', s.Als_Sec_Score, suffix: '%');
-  addRange('episodeCount', s.Als_Sec_Episodes);
-  addRange('episodeLength', s.Als_Sort_DURATION);
-  addRange('chapterCount', s.Als_Sec_Chapters);
+  addRange('averageRating', s.Kpe_Sort_Score, suffix: '%');
+  addRange('episodeCount', s.Kmp_Episodes);
+  addRange('episodeLength', s.Kmp_Episode_Length);
+  addRange('chapterCount', s.Kmp_Chapters);
   const known = {
     'categories', 'season', 'seasonYear', 'year', 'subtype', 'status', 'ageRating', 'streamers',
     'averageRating', 'episodeCount', 'episodeLength', 'chapterCount',

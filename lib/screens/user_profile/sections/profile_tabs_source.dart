@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html;
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:mwl_commons/mwl_commons.dart' show UserFriendsList;
 import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/constants/constants.dart';
@@ -17,17 +18,21 @@ import 'package:mywatchlist/services/api/MAL/scrapper/user_friends.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/user_history.dart';
 import 'package:mywatchlist/services/api/mwl_api.dart';
 
-/// Where the Friends, Clubs and History tabs of a profile get their data.
+/// Where the web-only tabs of a profile get their data: friends, clubs, history, reviews,
+/// recommendations, interest stacks and blog.
 ///
-/// MyAnimeList's own profile pages answer where Jikan does not (it is unreachable on some
-/// networks), so each tab reads the MAL page first and falls back to the mwl-api route. One
+/// Friends and clubs try jikan-edge first. The other tabs read MyAnimeList's own profile page
+/// first, as Jikan is unreachable on some networks, and fall back to the mwl-api route. One
 /// call never outlasts [budget]: the tab ends in data, an empty list or an error to retry.
 /// Pages are parsed on a background isolate. Sources are fields so tests can replace them.
 class ProfileTabsSource {
   ProfileTabsSource._();
 
+  static const Duration _defaultBudget = Duration(seconds: 12);
+
   /// Longest wait for one tab, both sources included.
-  static Duration budget = const Duration(seconds: 12);
+  @visibleForTesting
+  static Duration budget = _defaultBudget;
 
   /// The MAL page gets this part of the [budget]; the fallback gets the rest.
   static Duration get _primaryShare =>
@@ -36,20 +41,31 @@ class ProfileTabsSource {
   static const Duration _minFallback = Duration(milliseconds: 500);
 
   /// GET of one MAL page, body as text; throws on a non-200 status or after the timeout.
+  @visibleForTesting
   static Future<String> Function(Uri url, Duration timeout) fetchPage = _fetchPage;
 
-  /// Primary jikan-edge routes for Friends & Clubs (overrideable in tests).
+  /// Primary jikan-edge routes for Friends & Clubs.
+  @visibleForTesting
   static Future<ProfileFriendsPage?> Function(String username) jikanFriends = _fetchJikanFriends;
+  @visibleForTesting
   static Future<List<ClubHtml>?> Function(String username) jikanClubs = _fetchJikanClubs;
 
   /// mwl-api routes (Jikan for friends, MAL pages parsed by the backend for the others).
+  @visibleForTesting
   static Future<Map<String, dynamic>?> Function(String username, int page) apiFriends =
-      (username, page) =>
-          MwlApi.i.getUserFriends(username, page: page, timeout: budget);
+      _apiFriends;
+  @visibleForTesting
   static Future<Map<String, dynamic>?> Function(String username, String type) apiHistory =
-      (username, type) => MwlApi.i.getUserHistory(username, type: type, timeout: budget);
-  static Future<Map<String, dynamic>?> Function(String username) apiClubs =
-      (username) => MwlApi.i.getUserClubs(username, timeout: budget);
+      _apiHistory;
+  @visibleForTesting
+  static Future<Map<String, dynamic>?> Function(String username) apiClubs = _apiClubs;
+
+  static Future<Map<String, dynamic>?> _apiFriends(String username, int page) =>
+      MwlApi.i.getUserFriends(username, page: page, timeout: budget);
+  static Future<Map<String, dynamic>?> _apiHistory(String username, String type) =>
+      MwlApi.i.getUserHistory(username, type: type, timeout: budget);
+  static Future<Map<String, dynamic>?> _apiClubs(String username) =>
+      MwlApi.i.getUserClubs(username, timeout: budget);
 
   /// Tests parse on the calling isolate (`compute` needs a real event loop).
   @visibleForTesting
@@ -58,15 +74,13 @@ class ProfileTabsSource {
   /// Restores the real sources and timings (tests).
   @visibleForTesting
   static void reset() {
-    budget = const Duration(seconds: 12);
+    budget = _defaultBudget;
     fetchPage = _fetchPage;
     jikanFriends = _fetchJikanFriends;
     jikanClubs = _fetchJikanClubs;
-    apiFriends = (username, page) =>
-        MwlApi.i.getUserFriends(username, page: page, timeout: budget);
-    apiHistory = (username, type) =>
-        MwlApi.i.getUserHistory(username, type: type, timeout: budget);
-    apiClubs = (username) => MwlApi.i.getUserClubs(username, timeout: budget);
+    apiFriends = _apiFriends;
+    apiHistory = _apiHistory;
+    apiClubs = _apiClubs;
     parseInline = false;
   }
 
@@ -218,7 +232,50 @@ class ProfileTabsSource {
     if (results.every((r) => r == null)) {
       throw TimeoutException('History unavailable for $username');
     }
-    return [...?results[0], ...?results[1]];
+    return sortHistoryNewestFirst([...?results[0], ...?results[1]], DateTime.now());
+  }
+
+  /// [entries] newest first, by MyAnimeList's time text; an entry whose time cannot be read
+  /// goes last, in its original order.
+  @visibleForTesting
+  static List<ProfileHistoryEntry> sortHistoryNewestFirst(
+      List<ProfileHistoryEntry> entries, DateTime now) {
+    final times = [for (final e in entries) historyTime(e.time, now)];
+    final order = List<int>.generate(entries.length, (i) => i)
+      ..sort((a, b) {
+        final ta = times[a], tb = times[b];
+        if (ta == null || tb == null) {
+          if (ta != null) return -1;
+          if (tb != null) return 1;
+          return a.compareTo(b);
+        }
+        final cmp = tb.compareTo(ta);
+        return cmp != 0 ? cmp : a.compareTo(b);
+      });
+    return [for (final i in order) entries[i]];
+  }
+
+  /// When an entry of the history happened, from MyAnimeList's wording: "Today, 9:12 AM",
+  /// "Yesterday, 11:03 PM" or "Oct 5, 2:03 AM" (no year: the last such date up to [now]).
+  /// Null when the text cannot be read.
+  @visibleForTesting
+  static DateTime? historyTime(String time, DateTime now) {
+    final comma = time.lastIndexOf(',');
+    if (comma <= 0) return null;
+    final day = time.substring(0, comma).trim();
+    final clock = time.substring(comma + 1).trim();
+    try {
+      final at = DateFormat('h:mm a', 'en_US').parseStrict(clock);
+      DateTime on(DateTime d) => DateTime(d.year, d.month, d.day, at.hour, at.minute);
+      if (day == 'Today') return on(now);
+      if (day == 'Yesterday') return on(now.subtract(const Duration(days: 1)));
+      final date = DateFormat('MMM d', 'en_US').parseStrict(day);
+      var when = DateTime(now.year, date.month, date.day, at.hour, at.minute);
+      if (when.isAfter(now)) when = DateTime(now.year - 1, date.month, date.day, at.hour, at.minute);
+      return when;
+    } on FormatException {
+      return null;
+    }
   }
 
   /// The clubs a user belongs to (jikan-edge first, falling back to MAL HTML / mwl-api).
@@ -264,8 +321,8 @@ class ProfileTabsSource {
   }
 
   // ---------------------------------------------------------------------------
-  // Session memory: a tab opened again shows its answer at once (#550 releases it
-  // after 15 minutes away); a failure is never kept, so Retry asks again.
+  // Session memory: a tab opened again shows its answer at once (released after 30
+  // minutes away); a failure is never kept, so Retry asks again.
   // ---------------------------------------------------------------------------
 
   static final SessionMemo<Object?> _memo =

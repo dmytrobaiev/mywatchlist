@@ -1,4 +1,4 @@
-extension StringExtension on String {
+extension UrlFormatting on String {
   String formatForUrl() {
     if (trim() == '...') return '-';
     

@@ -429,9 +429,8 @@ class _AddSwatch extends StatelessWidget {
   }
 }
 
-/// Auto, light, dark and black as a 2 × 2 grid of equal tiles, icon beside a full-size label:
-/// the former four-segment button scaled long labels such as "Sombre" down to a tiny font, and
-/// four tiles in a row would still break them on a small phone or with large system text.
+/// Auto, light, dark and black as a 2 × 2 grid of equal tiles, icon beside a full-size label,
+/// so long labels such as "Sombre" keep their size on a small phone or with large system text.
 class _ModeSelector extends StatelessWidget {
   const _ModeSelector({required this.state});
 
@@ -516,7 +515,7 @@ class _ModeTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: fg,
-                        fontWeight: selected ? FontWeight.w500 : FontWeight.w500,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                       ),
                     ),
                   ),

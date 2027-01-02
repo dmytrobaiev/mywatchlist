@@ -9,12 +9,12 @@ import 'package:mywatchlist/widgets/Anilist/explore/anilist_explore_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/home/anilist_season_screen.dart' show anilistSeasonLabel;
 import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
 
-/// Size of a ranking, genre group or format card in a row (MyAnimeList's 140 x 104).
+/// Size of a ranking, genre group or format card in a row.
 const double kAnilistCardWidth = 140;
 const double kAnilistCardHeight = 104;
 
-/// The ranking cards of the AniList Explore tab and search home (MyAnimeList's
-/// `rankingEntries`, over AniList's sorts and filters).
+/// The ranking cards of the AniList Explore tab and search home, over AniList's sorts and
+/// filters.
 enum AnilistRankingId {
   upcoming,
   popular,
@@ -43,8 +43,8 @@ enum AnilistRankingId {
 /// One ranking card: what it shows and the titles it opens.
 typedef AnilistRanking = ({AnilistRankingId id, String label, IconData icon, AnilistMediaQuery query, String? asset});
 
-/// The rankings of [category] in the order the row shows them: MyAnimeList's (upcoming,
-/// popular, top, airing, favourites, then by format) with AniList's trending and seasons.
+/// The rankings of [category] in the order the row shows them (upcoming, popular, top,
+/// airing, favourites, then by format) with AniList's trending and seasons.
 /// [now] gives this and next season.
 List<AnilistRanking> anilistRankings(String category, {DateTime? now}) {
   final s = S.current;
@@ -120,7 +120,7 @@ Widget _rankingCard(BuildContext context, AnilistRanking e,
       onTap: () => openAnilistBrowse(context, e.label, e.query),
     );
 
-/// The rankings of [category] as a row of picture cards (MyAnimeList's) that open the list of
+/// The rankings of [category] as a row of picture cards that open the list of
 /// that ranking.
 class AnilistRankingsRow extends StatelessWidget {
   final String category;
@@ -197,8 +197,7 @@ IconData anilistFormatIcon(String format) => switch (format) {
       _ => Icons.menu_book_rounded,
     };
 
-/// MyAnimeList's genre groups (Genres, Themes, Demographics, Explicit genres) over AniList:
-/// its genres, then its tags by their category (`Theme-…`, `Demographic`, `Cast-…`,
+/// The genre groups (Genres, Themes, Demographics, Explicit genres) over AniList: its genres, then its tags by their category (`Theme-…`, `Demographic`, `Cast-…`,
 /// `Setting-…`, `Technical`, `Sexual Content`).
 enum AnilistGenreGroupId {
   genres,
@@ -249,9 +248,9 @@ enum AnilistGenreGroupId {
   }
 }
 
-/// The genre groups as MyAnimeList's picture cards; a card opens the genres (or tags) of its
+/// The genre groups as picture cards; a card opens the genres (or tags) of its
 /// group. The row comes from the app's tables: it never waits for the network. The adult
-/// group is listed only when [adult] allows it (as MyAnimeList's explicit genres).
+/// group is listed only when [adult] allows it.
 class AnilistGenreGroupsRow extends StatelessWidget {
   final String category;
   final bool adult;
@@ -283,7 +282,7 @@ class AnilistGenreGroupsRow extends StatelessWidget {
   }
 }
 
-/// Opens the genres (or the tags) of [group] in a sheet of picture cards, MyAnimeList's.
+/// Opens the genres (or the tags) of [group] in a sheet of picture cards.
 Future<void> showAnilistGenreGroup(
   BuildContext context, {
   required AnilistGenreGroupId group,
@@ -439,7 +438,7 @@ class _GroupSheetState extends State<_GroupSheet> {
       );
 }
 
-/// A tag of a group sheet: MyAnimeList's tonal card without a picture, the name on it.
+/// A tag of a group sheet: a tonal card without a picture, the name on it.
 class AnilistTagTile extends StatelessWidget {
   final String label;
   final VoidCallback onTap;

@@ -1,0 +1,24 @@
+{
+  "@@locale": "en",
+  "Skcu_My_Anime": "My anime",
+  "Skcu_Score_Semantics": "{source}: {score} out of 10, {votes}",
+  "@Skcu_Score_Semantics": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "score": {
+        "type": "String"
+      },
+      "votes": {
+        "type": "String"
+      }
+    }
+  },
+  "Skcu_Rel_Side_Story": "Side story",
+  "Skcu_Rel_Spin_Off": "Spin-off",
+  "Skcu_Rel_Alternative": "Alternative",
+  "Skcu_Rel_Recap": "Recap",
+  "Skcu_Rel_Character": "Character",
+  "Skcu_Rel_Other": "Other"
+}

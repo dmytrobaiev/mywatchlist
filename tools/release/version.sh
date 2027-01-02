@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# version.sh — yyyy.m.n+code versioning of MyWatchList (DailyAL style).
+# version.sh — yyyy.m.n+code (calendar) versioning of MyWatchList.
 #
 #   tools/release/version.sh check <version>        validate yyyy.m.n (exit 1 otherwise)
 #   tools/release/version.sh current                print the pubspec version (name+code)

@@ -301,7 +301,7 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
       _update(_data.copyWith(page: page, pageLoading: false));
     } catch (e) {
       // Cloudflare challenge or network: the scraped sections are simply not shown.
-      debugPrint('Simkl page of ${widget.simklId} not read: $e');
+      if (kDebugMode) debugPrint('Simkl page of ${widget.simklId} not read: $e');
       _update(_data.copyWith(pageLoading: false));
     }
   }

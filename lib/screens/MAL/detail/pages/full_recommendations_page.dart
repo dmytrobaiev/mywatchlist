@@ -7,7 +7,6 @@ import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 
 /// Full recommendation page with selector tabs and user comments.
 ///
-/// Matches DailyAL's `ContentFullRecommendation`.
 class ContentFullRecommendation extends StatefulWidget {
   final int id;
   final String category;
@@ -180,7 +179,6 @@ class _RecomTabViewState extends State<_RecomTabView>
 
 /// Horizontal tab selector showing recommended anime/manga covers.
 ///
-/// Matches DailyAL's `SelectorNodesWidget`.
 class _RecommSelectorNodes extends StatefulWidget {
   final List<Map<String, dynamic>> data;
   final String category;

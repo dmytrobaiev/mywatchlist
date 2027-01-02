@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// The app's [ScaffoldMessenger] (#518): every `showSnackBar` of the app, whatever it built,
+/// The app's [ScaffoldMessenger]: every `showSnackBar` of the app, whatever it built,
 /// shows as one floating pill (dark, centred, as wide as its text, a close ×, the action
 /// left of it). Placed above the navigator by `MaterialApp.builder`, so every page's
 /// `ScaffoldMessenger.of(context)` finds it.

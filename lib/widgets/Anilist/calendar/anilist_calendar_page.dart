@@ -16,8 +16,7 @@ import 'package:mywatchlist/widgets/Anilist/calendar/anilist_calendar_views.dart
 export 'package:mywatchlist/widgets/Anilist/calendar/anilist_calendar_logic.dart'
     show anilistInZone, anilistDayStart, anilistListStatus;
 
-/// AniList's airing calendar on MyAnimeList's calendar layout (the one the Simkl app uses):
-/// an Upcoming tab (the coming episodes by day, each with its countdown) and a Calendar tab
+/// AniList's airing calendar: an Upcoming tab (the coming episodes by day, each with its countdown) and a Calendar tab
 /// (the month as dots or daily posters, or the week as a strip over poster columns, with the
 /// selected day's list below). Signed in, the "My titles" pill keeps the titles the viewer
 /// watches, plans, paused or rewatches; search narrows by title (250 ms after the typing

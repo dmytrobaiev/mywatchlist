@@ -66,7 +66,7 @@ class JikanFallbacks {
   /// answered by then (at once when Jikan failed or is known to be down).
   static Duration headStart = const Duration(seconds: 3);
 
-  /// Longest wait of a whole [race] (owner's target: about 12 s).
+  /// Longest wait of a whole [race].
   static Duration budget = const Duration(seconds: 12);
 
   /// Jikan against a fallback source. The [jikan] leg goes through
@@ -79,7 +79,7 @@ class JikanFallbacks {
   /// EMPTY fallback answer ([isEmpty]; by default null, an empty list or map)
   /// is held while the Jikan leg is still running: it is returned only when
   /// that leg fails or the [budget] ends, so a fallback with nothing to say
-  /// never hides Jikan's data (#361). The other way round too: an empty
+  /// never hides Jikan's data. The other way round too: an empty
   /// Jikan-leg answer starts the fallback at once and is returned only when
   /// the fallback fails or is empty too (Tenrai answers an empty review list
   /// for every title). When both fail, or nothing answered
@@ -237,45 +237,9 @@ class JikanFallbacks {
   static Future<updates.AnimeUserUpdatesResponse> Function(
       int id, String category, int page) mwlUserUpdates = _mwlUserUpdates;
 
-  /// Lifetime of in-memory cached user-updates responses per title.
-  static const Duration userUpdatesCacheTtl = Duration(seconds: 60);
-  static final Map<String, _TimedValue<updates.AnimeUserUpdatesResponse>>
-      _userUpdatesCache = {};
-
-  /// Returns a fresh cached user-updates response for [id]/[category]/[page], or null.
-  static updates.AnimeUserUpdatesResponse? cachedUserUpdates(
-      int id, String category, int page) {
-    final key = '$category:$id:$page';
-    final entry = _userUpdatesCache[key];
-    if (entry == null) return null;
-    if (DateTime.now().isAfter(entry.expires)) {
-      _userUpdatesCache.remove(key);
-      return null;
-    }
-    return entry.value;
-  }
-
-  /// Stores a non-empty user-updates response in memory for [userUpdatesCacheTtl].
-  static void cacheUserUpdates(
-    int id,
-    String category,
-    int page,
-    updates.AnimeUserUpdatesResponse response,
-  ) {
-    if (response.data.isEmpty) return;
-    if (_userUpdatesCache.length >= 24) {
-      _userUpdatesCache.remove(_userUpdatesCache.keys.first);
-    }
-    _userUpdatesCache['$category:$id:$page'] = _TimedValue(
-      response,
-      DateTime.now().add(userUpdatesCacheTtl),
-    );
-  }
-
   /// Clears cached fallback responses (e.g. when switching debug API source).
   static void clearCache() {
     _forumMemo.clear();
-    _userUpdatesCache.clear();
   }
 
   /// Restores the real sources and timings (tests).
@@ -291,7 +255,6 @@ class JikanFallbacks {
     headStart = const Duration(seconds: 3);
     budget = const Duration(seconds: 12);
     _forumMemo.clear();
-    _userUpdatesCache.clear();
   }
 
   /// Recent forum loads, so the forum section asking again right after a
@@ -301,7 +264,7 @@ class JikanFallbacks {
 
   static Future<List<AnimeReview>> _mwlReviews(
       int id, String category, int page) async {
-    // No answer from the backend fails (#361): an empty list would win the race.
+    // No answer from the backend fails: an empty list would win the race.
     final list = await MwlApi.i
         .requireReviewList(id: id, category: category, page: page)
         .timeout(timeout);
@@ -386,7 +349,7 @@ class JikanFallbacks {
       int id, String category) async {
     final page =
         await MwlApi.i.getContentCharacters(id, category: category).timeout(timeout);
-    // No answer from the backend fails (#361) instead of answering "nothing".
+    // No answer from the backend fails instead of answering "nothing".
     if (page == null) throw StateError('mwl-api characters page unavailable');
     return page;
   }
@@ -401,13 +364,6 @@ class _Memo<T> {
 
   bool isFresh(int currentGeneration) =>
       generation == currentGeneration && DateTime.now().isBefore(expires);
-}
-
-class _TimedValue<T> {
-  final T value;
-  final DateTime expires;
-
-  const _TimedValue(this.value, this.expires);
 }
 
 final DateFormat _malReviewDate = DateFormat('MMM d, yyyy', 'en_US');

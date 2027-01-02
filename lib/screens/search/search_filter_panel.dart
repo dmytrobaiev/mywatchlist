@@ -100,9 +100,8 @@ class SearchPanelResult {
   const SearchPanelResult(this.category, this.filters, this.display);
 }
 
-/// Opens the redesigned single draggable Search filters sheet (matching My
-/// List's draggable sheet, combined top island, inline sub-views with zero
-/// nested modals, and sticky Apply pill).
+/// Opens the search filters in one draggable sheet, with an Apply button pinned at the
+/// bottom.
 Future<SearchPanelResult?> showSearchFilterSheet(
   BuildContext context, {
   required String category,
@@ -165,9 +164,8 @@ final class _SearchPickerView<T> extends _SearchSheetView {
   });
 }
 
-/// Body of [showSearchFilterSheet]; all sub-views (Category, Sort, Display,
-/// Genres, Studio/Magazine/Board/Tag) transition inline inside this single
-/// sheet with zero nested modals.
+/// Body of [showSearchFilterSheet]; its sub-views (category, sort, display, genres,
+/// studio, magazine, board, tag) open inside the same sheet.
 class SearchFilterPanel extends StatefulWidget {
   final String category;
   final SearchFilters filters;
@@ -351,10 +349,10 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
       ].join(', ');
     }
     if (inc.isNotEmpty && exc.isNotEmpty) {
-      return '${inc.length} in, ${exc.length} out';
+      return S.current.Search_Genres_In_Out(inc.length, exc.length);
     }
-    if (inc.isNotEmpty) return '${inc.length} in';
-    return '${exc.length} out';
+    if (inc.isNotEmpty) return S.current.Search_Genres_In(inc.length);
+    return S.current.Search_Genres_Out(exc.length);
   }
 
   @override
@@ -488,7 +486,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
     Widget? trailing;
     if (isMain) {
       trailing = TextButton(
-        onPressed: _canReset && !_filters.isEmpty ? _resetAll : null,
+        onPressed: _canReset ? _resetAll : null,
         child: Text(S.current.Srch_Reset),
       );
     } else if (_view is _SearchSortView) {
@@ -812,9 +810,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                   excluded: excValues.contains(o.value),
                   onTap: () => setState(() {
                     if (excludeKey != null) {
-                      _filters = isInt
-                          ? _filters.cycleInt(keyName, excludeKey, o.value as int)
-                          : _filters.cycleText(keyName, excludeKey, o.value as String);
+                      _filters = _filters.cycleInt(keyName, excludeKey, o.value as int);
                     } else {
                       _filters = isInt
                           ? _filters.toggleInt(keyName, o.value as int)
@@ -985,8 +981,6 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
           max: 9,
           divisions: 9,
           activeValue: score?.toDouble(),
-          minLabel: '0',
-          maxLabel: '9+',
           presets: const [
             FilterSliderPreset('6+', 6),
             FilterSliderPreset('7+', 7),
@@ -1217,7 +1211,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
             options: _producerOptions,
             labelOverride: f.text(FilterKey.producerLabel),
             multiSelect: true,
-            hint: S.current.Upv2_Filter_Genres_Hint,
+            hint: S.current.Search_Studios_Hint,
           ),
           chipRow<String>(
             keyName: FilterKey.rating,
@@ -1252,7 +1246,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
             options: _magazineOptions,
             labelOverride: f.text(FilterKey.magazineLabel),
             multiSelect: true,
-            hint: S.current.Upv2_Filter_Genres_Hint,
+            hint: S.current.Search_Magazines_Hint,
           ),
           letterGridRow(),
         ];
@@ -1931,9 +1925,7 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
                   showPressHighlight: false,
                   onTap: () => setState(() {
                     if (picker.excludeKey != null) {
-                      _filters = isInt
-                          ? _filters.cycleInt(picker.filterKey, picker.excludeKey!, o.value as int)
-                          : _filters.cycleText(picker.filterKey, picker.excludeKey!, o.value as String);
+                      _filters = _filters.cycleInt(picker.filterKey, picker.excludeKey!, o.value as int);
                     } else if (picker.multiSelect) {
                       _filters = isInt
                           ? _filters.toggleInt(picker.filterKey, o.value as int)

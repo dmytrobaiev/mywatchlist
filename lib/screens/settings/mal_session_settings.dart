@@ -3,12 +3,10 @@ import 'package:intl/intl.dart';
 import 'package:mywatchlist/constants/constants.dart' show showConfirmationDialog;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
-import 'package:mywatchlist/screens/settings/storage_settings.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
 import 'package:mywatchlist/services/auth/mal_auth_v2.dart';
 import 'package:mywatchlist/services/auth/mal_web_session.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
-import 'package:mywatchlist/widgets/user/profile/profile_comments.dart' show showCommentSnack;
 
 /// The MyAnimeList website session: its state, a check, disconnect, and a one-tap connect
 /// when it is missing (the MAL sign in captures it).
@@ -26,6 +24,12 @@ class _MalSessionSettingsPageState extends State<MalSessionSettingsPage> {
   MalWebSession get _session => widget.session ?? MalWebSession.instance;
   MalWebClient get _client => widget.client ?? MalWebClient.instance;
   bool _checking = false;
+
+  void _snack(String text) {
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(behavior: SnackBarBehavior.floating, content: Text(text)));
+  }
 
   @override
   void initState() {
@@ -46,7 +50,7 @@ class _MalSessionSettingsPageState extends State<MalSessionSettingsPage> {
     }
     if (!mounted) return;
     setState(() => _checking = false);
-    showCommentSnack(context, message);
+    _snack(message);
   }
 
   Future<void> _disconnect() async {
@@ -57,7 +61,7 @@ class _MalSessionSettingsPageState extends State<MalSessionSettingsPage> {
     if (!ok) return;
     _client.reset();
     await _session.clear();
-    if (mounted) showCommentSnack(context, S.current.Ms_Disconnected);
+    if (mounted) _snack(S.current.Ms_Disconnected);
   }
 
   @override
@@ -101,9 +105,8 @@ class _MalSessionSettingsPageState extends State<MalSessionSettingsPage> {
       }
     }
     return PrefGroup(
-      title: 'MyAnimeList session',
-      description:
-          'Connect your session to use messages, notifications, profile comments, friends\' updates, and forum poll voting.',
+      title: s.Mal_Session_Title,
+      description: s.Mal_Session_Description,
       children: [
         ListTile(
           leading: Icon(icon, color: tint),

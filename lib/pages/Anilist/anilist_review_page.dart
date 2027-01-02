@@ -61,7 +61,12 @@ class _AnilistReviewPageState extends State<AnilistReviewPage> {
         _full = true;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (!mounted) return;
+      if (_full) {
+        showAnilistError(context, e);
+      } else {
+        setState(() => _error = e);
+      }
     }
   }
 

@@ -1,15 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Anilist/anilist_media_page.dart' show openAnilistMediaPage;
-import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/widgets/Anilist/cards/anilist_title_card.dart' show AnilistTitleCard;
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
-/// Opens the AniList title page of [media] (its title and cover show while it loads).
-void openAnilistHomeTitle(BuildContext context, AnilistMedia media) =>
-    openAnilistMediaPage(context, id: media.id, title: media.title, coverUrl: media.coverUrl);
-
-/// Title row of an AniList home section, drawn like MyAnimeList's home headers: the title and,
+/// Title row of an AniList home section: the title and,
 /// when [onTap] opens the whole list, the "View all" arrow. The whole row is the tap target.
 class AnilistHomeHeader extends StatelessWidget {
   final String title;

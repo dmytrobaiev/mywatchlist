@@ -52,7 +52,7 @@ void main() {
     });
   });
 
-  group('Adaptations (U14, DailyAL tile)', () {
+  group('Adaptations', () {
     test('media type comes from the relation, else from the entry kind', () {
       expect(
           adaptationKindLabel(

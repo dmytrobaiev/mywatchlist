@@ -44,7 +44,7 @@ void main() {
     return (notifier, inbox, watcher);
   }
 
-  test('messages go to their own chat channel, one notification per conversation (#352)', () async {
+  test('messages go to their own chat channel, one notification per conversation', () async {
     final (notifier, inbox, watcher) = await primed();
     inbox.page = const MalMessagesPage([
       MalMessage(id: 9, counterpart: 'Ren_99', subject: 'Re: Club night', preview: 'See you', threadId: 70, avatarUrl: 'https://x/ren.jpg', isRead: false),

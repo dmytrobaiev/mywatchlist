@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -57,27 +58,26 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
   }
 
   void _resetPreferences() {
+    final bloc = context.read<HomePreferencesBloc>();
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Text(S.current.Hw_Set_Reset_Title),
         content: Text(S.current.Hw_Set_Reset_Body),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: Text(S.current.Hw_Set_Cancel),
           ),
           TextButton(
             onPressed: () {
-              Navigator.pop(context);
-              // Use the BLoC to reset preferences
-              context
-                  .read<HomePreferencesBloc>()
-                  .add(ResetHomePreferencesEvent());
-
-              // Close the settings page after reset
-              Navigator.of(context).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
+              Navigator.pop(dialogContext);
+              bloc.add(ResetHomePreferencesEvent());
+              // The settings page closes after a reset.
+              navigator.pop();
+              messenger.showSnackBar(
                 SnackBar(
                   content: Text(S.current.Hw_Set_Reset_Done),
                   behavior: SnackBarBehavior.floating,
@@ -87,7 +87,7 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
             child: Text(
               S.current.Hw_Set_Reset_Action,
               style: TextStyle(
-                color: Theme.of(context).colorScheme.error,
+                color: Theme.of(dialogContext).colorScheme.error,
               ),
             ),
           ),
@@ -193,11 +193,11 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
     final theme = Theme.of(context);
     return BlocConsumer<HomePreferencesBloc, HomePreferencesState>(
         listener: (context, state) {
-      // If there was an error, show a message
       if (state.error != null) {
+        if (kDebugMode) debugPrint(state.error);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(state.error!),
+            content: Text(S.current.Home_Layout_Save_Failed),
             backgroundColor: theme.colorScheme.error,
             behavior: SnackBarBehavior.floating,
           ),
@@ -212,7 +212,7 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(S.current.Hw_Set_Title),
-              // Each tracker keeps its own home layout (#348): say whose this is.
+              // Each tracker keeps its own home layout: say whose this is.
               if (context.read<HomePreferencesBloc>().tracker case final tracker?)
                 Text(AppRoutes.trackerLabel(tracker),
                     style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
@@ -220,13 +220,11 @@ class _HomeSettingsPageState extends State<HomeSettingsPage> {
           ),
           elevation: 0,
           actions: [
-            // Clear cache button
             IconButton(
               icon: const Icon(Icons.delete_sweep_outlined),
               tooltip: S.current.Hw_Set_Clear_Cache,
               onPressed: _clearCache,
             ),
-            // Reset button
             IconButton(
               icon: const Icon(Icons.restore),
               tooltip: S.current.Hw_Set_Reset,
@@ -813,7 +811,7 @@ class _SectionEditDialogState extends State<_SectionEditDialog> {
   }
 }
 
-/// Whether [tracker]'s home can draw a section of [type] (#348): the settings only offer those.
+/// Whether [tracker]'s home can draw a section of [type]: the settings only offer those.
 /// MyAnimeList (and an unknown tracker) draws them all. Simkl, AniList and Kitsu have their own
 /// home settings; for Kitsu, the kinds it had no source for stay refused.
 bool homeSectionAvailable(AccountType? tracker, SectionType type) => switch (tracker) {

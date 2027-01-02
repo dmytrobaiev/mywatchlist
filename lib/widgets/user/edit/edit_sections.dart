@@ -66,27 +66,6 @@ class EditSection extends StatelessWidget {
   }
 }
 
-/// One labelled row of the advanced editor: label on the left, control on the right.
-class EditRow extends StatelessWidget {
-  final String label;
-  final Widget control;
-  const EditRow({super.key, required this.label, required this.control});
-
-  @override
-  Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
-      child: Row(
-        children: [
-          Expanded(child: Text(label)),
-          const SizedBox(width: 8),
-          control,
-        ],
-      ),
-    );
-  }
-}
-
 /// Start or finish date: shows MAL's date exactly (partial dates as is) and
 /// opens a date picker.
 class DateField extends StatelessWidget {
@@ -352,78 +331,6 @@ class _EditDatePickerDialogState extends State<_EditDatePickerDialog> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Read-only preview of a text field (comments, tags); a tap opens the popup
-/// editor (DAL ee084b6).
-class TextPreviewTile extends StatelessWidget {
-  final String label;
-  final String text;
-  final String emptyText;
-  final IconData icon;
-  final bool busy;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  const TextPreviewTile({
-    super.key,
-    required this.label,
-    required this.text,
-    required this.emptyText,
-    required this.icon,
-    required this.onTap,
-    this.busy = false,
-    this.enabled = true,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final empty = text.trim().isEmpty;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        FieldCaption(label),
-        Material(
-          color: editControlFill(scheme),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: editControlBorder(scheme),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: (enabled && !busy) ? onTap : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(icon, size: 18, color: scheme.onSurfaceVariant),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      empty ? emptyText : text,
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                      style: empty
-                          ? TextStyle(color: scheme.onSurfaceVariant)
-                          : null,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  busy
-                      ? const SmallSpinner()
-                      : Icon(Icons.edit_outlined,
-                          size: 18, color: scheme.primary),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

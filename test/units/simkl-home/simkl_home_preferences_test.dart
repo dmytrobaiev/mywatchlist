@@ -18,7 +18,7 @@ void main() {
   });
 
   group('defaults', () {
-    test('MAL-like order mixing the three catalogues', () {
+    test('the default order mixes the three catalogues', () {
       final sections = SimklHomePreferences().sections;
       expect(sections.first.type, SimklHomeSectionType.airing);
       expect(sections.first.kind, SimklHomeKind.all);

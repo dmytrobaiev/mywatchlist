@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart'
-    show KitsuAuthor, KitsuCategory, KitsuGraphql, KitsuImage, KitsuMediaKind, KitsuMediaRef, KitsuReaction, KitsuTitles;
+    show KitsuCategory, KitsuGraphql, KitsuMediaKind;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_viewer.dart';
@@ -290,9 +290,6 @@ class KitsuCatalog {
     }
   }
 
-  /// Forgets the account settings (sign out, other account).
-  void clearAccountPrefs() => viewer.clear();
-
   /// One page of [query].
   Future<KitsuCatalogPage> page(KitsuMediaQuery query,
       {int limit = maxPage, int offset = 0, bool mappings = true}) async {
@@ -456,70 +453,6 @@ class KitsuCatalog {
       if (media != null) return KitsuMedia.fromResource(media, doc, titleLang: _titleLang, isAnime: isAnime);
     }
     return null;
-  }
-
-  /// The newest reactions of the whole site, with their author and title.
-  Future<List<KitsuReaction>> recentReactions({int limit = 10}) async {
-    final json = await http.getJson('/media-reactions', query: {
-      'sort': '-createdAt',
-      'include': 'user,anime,manga',
-      'fields[mediaReactions]': 'reaction,upVotesCount,createdAt,user,anime,manga',
-      'fields[users]': 'name,slug,avatar',
-      'fields[anime]': 'canonicalTitle,titles,slug,posterImage',
-      'fields[manga]': 'canonicalTitle,titles,slug,posterImage',
-      'page[limit]': '${limit.clamp(1, maxPage)}',
-    });
-    return parseReactions(KitsuDocument.from(json));
-  }
-
-  /// Parses a `/media-reactions` document that included `user`, `anime` and `manga`.
-  @visibleForTesting
-  static List<KitsuReaction> parseReactions(KitsuDocument doc) {
-    KitsuImage? image(Object? v, String size) {
-      if (v is! Map) return null;
-      final url = v[size] ?? v['original'];
-      return url is String && url.isNotEmpty ? KitsuImage(url) : null;
-    }
-
-    final out = <KitsuReaction>[];
-    for (final r in doc.data) {
-      final a = kitsuAttrs(r);
-      final text = a['reaction'];
-      final user = doc.related(r, 'user');
-      final anime = doc.related(r, 'anime');
-      final media = anime ?? doc.related(r, 'manga');
-      if (text is! String || text.trim().isEmpty || user == null || media == null) continue;
-      final u = kitsuAttrs(user);
-      final m = kitsuAttrs(media);
-      final titles = m['titles'] is Map ? m['titles'] as Map : const {};
-      String? str(Object? v) => v is String && v.isNotEmpty ? v : null;
-      out.add(KitsuReaction(
-        id: '${r['id']}',
-        text: text.trim(),
-        progress: (a['progress'] as num?)?.toInt() ?? 0,
-        createdAt: DateTime.tryParse('${a['createdAt']}'),
-        likes: (a['upVotesCount'] as num?)?.toInt() ?? 0,
-        author: KitsuAuthor(
-          id: '${user['id']}',
-          name: str(u['name']) ?? '?',
-          slug: str(u['slug']),
-          avatar: image(u['avatar'], 'small'),
-        ),
-        media: KitsuMediaRef(
-          kind: anime != null ? KitsuMediaKind.anime : KitsuMediaKind.manga,
-          id: '${media['id']}',
-          slug: str(m['slug']),
-          titles: KitsuTitles(
-            canonical: str(m['canonicalTitle']),
-            romanized: str(titles['en_jp']),
-            translated: str(titles['en']),
-            original: str(titles['ja_jp']),
-          ),
-          poster: image(m['posterImage'], 'small'),
-        ),
-      ));
-    }
-    return out;
   }
 
   /// The titles of a `/anime` or `/manga` document.

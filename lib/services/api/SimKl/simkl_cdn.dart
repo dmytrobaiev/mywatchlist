@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart' show SimklClient, SimklHttpError;
 import 'package:mywatchlist/services/api/SimKl/simkl_http.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_json.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_store.dart';
@@ -191,7 +192,7 @@ class SimklCdn {
 
   /// The files weigh 160 KB to 270 KB: decoded off the UI isolate.
   static Future<List<SimklMedia>> _parse(List<SimklMedia> Function(String) parser, String body) =>
-      body.length > 32 * 1024 ? compute(parser, body) : Future.value(parser(body));
+      body.length > simklIsolateDecodeLength ? compute(parser, body) : Future.value(parser(body));
 }
 
 /// The items of [calendar] airing on the local day of [day], by air time.

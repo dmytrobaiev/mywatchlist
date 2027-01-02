@@ -95,7 +95,7 @@ void main() {
     date: SimklRelationDate(year: 2010),
   );
 
-  group('H1: the "+" never overwrites a title already on the list', () {
+  group('the "+" never overwrites a title already on the list', () {
     Future<BuildContext> host(WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({});
       await LanguageBloc.apply('en');
@@ -175,7 +175,7 @@ void main() {
     });
   });
 
-  group('H2: unmarking one episode takes only that one off the history', () {
+  group('unmarking one episode takes only that one off the history', () {
     late _Account account;
     late SimklSeasonWatch watch;
     setUp(() {
@@ -253,7 +253,7 @@ void main() {
   group('the franchise walk', () {
     const aot = 39687;
 
-    test('H3: a network error leaves a partial franchise, never kept nor aliased', () async {
+    test('a network error leaves a partial franchise, never kept nor aliased', () async {
       final store = MemoryRelationsStore();
       final simkl = FakeRelationsSimkl();
       final service = SimklRelationsService(
@@ -271,7 +271,7 @@ void main() {
       expect(service.peek(694485, SimklKind.anime), isNull, reason: 'not aliased');
     });
 
-    test('M1: a partial franchise is walked again after a minute', () async {
+    test('a partial franchise is walked again after a minute', () async {
       var now = DateTime(2027, 1, 1, 12);
       final simkl = FakeRelationsSimkl(rateLimitedIds: {439744});
       final service = SimklRelationsService(
@@ -289,7 +289,7 @@ void main() {
       expect(service.peek(aot, SimklKind.anime), isNull);
     });
 
-    test('M3: an anime film walks its Simkl relations, not the TMDB collection', () async {
+    test('an anime film walks its Simkl relations, not the TMDB collection', () async {
       final tmdb = FakeTmdb();
       final graph = (await relationsService(FakeRelationsSimkl(), tmdb: tmdb).load(49394, SimklKind.anime))!;
       expect(tmdb.asks, 0);
@@ -297,7 +297,7 @@ void main() {
       expect(graph.nodes.containsKey(aot), isTrue);
     });
 
-    test('L1: another title of a franchise walked last session opens from disk', () async {
+    test('another title of a franchise walked last session opens from disk', () async {
       final store = MemoryRelationsStore();
       await relationsService(FakeRelationsSimkl(), store: store).load(aot, SimklKind.anime);
       final simkl = FakeRelationsSimkl();
@@ -306,7 +306,7 @@ void main() {
       expect(graph.rootId, aot);
     });
 
-    test('L2: another title language is another franchise', () async {
+    test('another title language is another franchise', () async {
       var lang = 'english.en';
       final service = SimklRelationsService(
         fetch: FakeRelationsSimkl().fetch,
@@ -322,7 +322,7 @@ void main() {
       expect(service.cachedTitle(aot, SimklKind.anime), isNull);
     });
 
-    test('M9: the walk keeps a bounded number of records', () async {
+    test('the walk keeps a bounded number of records', () async {
       final service = SimklRelationsService(
         fetch: FakeRelationsSimkl().fetch,
         peek: (_, __) => null,
@@ -364,7 +364,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('M6: the related grid shows the status an edit saved', (tester) async {
+    testWidgets('the related grid shows the status an edit saved', (tester) async {
       const view = ListEntryView(id: 1, category: 'anime', title: 'T1');
       await pump(
         tester,
@@ -386,7 +386,7 @@ void main() {
       expect(card().entry.status, ListEntryStatus.planned);
     });
 
-    testWidgets('L4 + M2: every walked title is drawn; opened from a sibling, it is the current one',
+    testWidgets('every walked title is drawn; opened from a sibling, it is the current one',
         (tester) async {
       final service = relationsService(FakeRelationsSimkl(pictures: false));
       final graph = (await tester.runAsync(() => service.load(39687, SimklKind.anime)))!;

@@ -4,7 +4,7 @@ import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/services/home_widgets/home_widgets.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_logic.dart';
 
-/// The "Home screen" settings (#501): the calendar widget, set up before it is added (the
+/// The "Home screen" settings: the calendar widget, set up before it is added (the
 /// anime widgets are added from an anime page's menu, which asks their style).
 class HomeWidgetsSettingsGroup extends StatelessWidget {
   const HomeWidgetsSettingsGroup({super.key, HomeWidgets? widgets}) : _widgets = widgets;
@@ -83,9 +83,9 @@ class CalendarWidgetSetupPage extends StatelessWidget {
                       runSpacing: 4,
                       children: [
                         for (final chip in [
-                          (CalendarFilter.all, s.Kit_Status_All),
-                          (CalendarFilter.planToWatch, s.Kit_Status_Plan_To_Watch),
-                          (CalendarFilter.watching, s.Kit_Status_Watching),
+                          (CalendarFilter.all, s.All),
+                          (CalendarFilter.planToWatch, s.Plan_To_Watch),
+                          (CalendarFilter.watching, s.Watching),
                         ])
                           FilterChip(
                             label: Text(chip.$2),

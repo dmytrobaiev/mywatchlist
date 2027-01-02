@@ -7,7 +7,7 @@ import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// #97 item 2: signing out of a tracker forgets that tracker's list status cache, so the
+/// Signing out of a tracker forgets that tracker's list status cache, so the
 /// next account (or a signed-out app) never shows the previous user's badges.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -11,8 +11,7 @@ import 'package:mywatchlist/widgets/common/dub_icon.dart';
 import 'package:mywatchlist/widgets/common/select/select.dart';
 
 /// Settings page "Dub settings": the dub icon on cards, its language, the number of sources
-/// MyDubList needs, the icon style and links to report or support the project
-/// (DailyAL `DubSettingsPage`). Values live in `PreferencesBloc`; the data in [DubInfo].
+/// MyDubList needs, the icon style and links to report or support the project. Values live in `PreferencesBloc`; the data in [DubInfo].
 class DubSettingsPage extends StatefulWidget {
   const DubSettingsPage({super.key});
 

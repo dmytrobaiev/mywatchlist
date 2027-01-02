@@ -130,8 +130,8 @@ class _StatsSectionState extends State<StatsSection> with AutomaticKeepAliveClie
               stats: stats,
               manga: manga,
               colors: colors,
-              animeDays: widget.data.animeDays,
               // The per-status days exist for the signed-in user only.
+              animeDays: widget.data.animeDays,
               key: ValueKey('status_$_category'),
             ),
           ),
@@ -199,8 +199,6 @@ class _StatsSectionState extends State<StatsSection> with AutomaticKeepAliveClie
   static const _mal = AccountType.myanimelist;
 }
 
-String _number(num value, {int digits = 0}) => profileNumber(value, digits: digits);
-
 List<String> statusLabels(String category, S s) => [
       category == 'manga' ? s.Prof_Status_Reading : s.Prof_Status_Watching,
       s.Prof_Status_Completed,
@@ -227,14 +225,14 @@ class _SummaryCard extends StatelessWidget {
     final hasMean = (stats.meanScore ?? 0) > 0;
     final tiles = <(String, String, Color?)>[
       (s.Prof_Mean_Score, profileMean(stats.meanScore), hasMean ? tokens.score.color : null),
-      (s.Prof_Entries_Label, _number(stats.totalEntries), null),
+      (s.Prof_Entries_Label, profileNumber(stats.totalEntries), null),
       (
         s.Prof_Days_Label,
-        stats.days == null ? s.Pp_No_Value : _number(stats.days!, digits: 1),
+        stats.days == null ? s.Pp_No_Value : profileNumber(stats.days!, digits: 1),
         null,
       ),
-      (manga ? s.Prof_Chapters_Label : s.Prof_Episodes_Label, _number(stats.progress), null),
-      if (manga) (s.Prof_Volumes_Label, _number(stats.volumes), null),
+      (manga ? s.Prof_Chapters_Label : s.Prof_Episodes_Label, profileNumber(stats.progress), null),
+      if (manga) (s.Prof_Volumes_Label, profileNumber(stats.volumes), null),
     ];
     final birthday = formatProfileDate(data.birthday);
     final lastOnline = formatProfileLastOnline(data.lastOnline);
@@ -302,7 +300,7 @@ class _SummaryCard extends StatelessWidget {
                 spacing: 16,
                 runSpacing: 8,
                 children: [
-                  // Labelled facts like DailyAL's tiles (Location, Birthday…), not bare icons.
+                  // Labelled facts (Location, Birthday…), not bare icons.
                   for (final (icon, label, value) in info)
                     Row(
                       mainAxisSize: MainAxisSize.min,
@@ -392,7 +390,7 @@ class _StatusCardState extends State<_StatusCard> {
             LegendDot(
               color: widget.colors[i],
               label:
-                  '${labels[i]} · ${byDays ? s.Prof_Days_Count(_number(values[i], digits: 1)) : _number(values[i])}',
+                  '${labels[i]} · ${byDays ? s.Prof_Days_Count(profileNumber(values[i], digits: 1)) : profileNumber(values[i])}',
             ),
         ],
       ),
@@ -400,7 +398,7 @@ class _StatusCardState extends State<_StatusCard> {
         values: values,
         labels: labels.take(slots).toList(),
         colors: widget.colors.take(slots).toList(),
-        formatValue: byDays ? (v) => _number(v, digits: 1) : null,
+        formatValue: byDays ? (v) => profileNumber(v, digits: 1) : null,
       ),
     );
   }
@@ -531,7 +529,7 @@ class _DistributionCardState extends State<_DistributionCard> {
     final s = S.of(context);
     final items = widget.insights.items(widget.kind, status: _status, byMean: _byMean);
     final onTap = widget.onItemTap;
-    // Always selected (provider's rule), then this card's own choice wins.
+    // The chart preference, unless the user switched this card.
     final preferred = context
         .select<PreferencesBloc, bool>((bloc) => bloc.state.general.statsBreakdownChart);
     final bool chart = _chart ?? preferred;
@@ -769,7 +767,7 @@ class _AboveMeanShelf extends StatelessWidget {
                         Text(
                           s.Prof_Score_Compare(
                             '${entry.score}',
-                            _number(entry.mean, digits: 2),
+                            profileNumber(entry.mean, digits: 2),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

@@ -398,7 +398,6 @@ class SimklRankingsRow extends StatelessWidget {
               : SimklExploreImages.ranking(kind, f.sort ?? SimklGenreSort.rank),
           icon: e.icon,
           label: e.label,
-          hue: 18.0 + i * 34,
           width: kSimklCardWidth,
           height: kSimklCardHeight,
           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -448,7 +447,6 @@ class SimklGenresRow extends StatelessWidget {
         asset: SimklExploreImages.genre(kind, genres[i]),
         icon: _genreIcon(genres[i]),
         label: SimklFeedLabels.genre(genres[i]),
-        hue: 200.0 + i * 23,
         width: kSimklCardWidth,
         height: kSimklCardHeight,
         onTap: () => openSimklFeed(
@@ -483,7 +481,6 @@ class SimklFormatsRow extends StatelessWidget {
           _ => Icons.public_rounded,
         },
         label: SimklFeedLabels.format(formats[i]),
-        hue: 120.0 + i * 40,
         width: kSimklCardWidth,
         height: kSimklCardHeight,
         onTap: () => openSimklFeed(

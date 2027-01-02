@@ -5,8 +5,7 @@ import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
-// Labels and status colours of the AniList watch order (MAL's `relations_helpers.dart` on the
-// AniList list's entries).
+// Labels and status colours of the AniList watch order, from the AniList list's entries.
 
 /// Upper-case label of a detour's relation (`SIDE STORY`, `RECAP`…).
 String anilistDetourLabel(String? relationType) {

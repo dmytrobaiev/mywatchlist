@@ -80,7 +80,6 @@ void main() {
           ),
         );
 
-        expect(find.byType(StatusPill), findsNothing, reason: subType.name);
         if (subType == DisplaySubType.compact) {
           expect(find.byType(MyScorePill), findsNothing, reason: subType.name);
         } else {
@@ -150,7 +149,6 @@ void main() {
         ),
       );
 
-      expect(find.byType(EntryCompactSplitAction), findsNothing);
       expect(find.byType(EntryStatusButton), findsNothing);
       expect(find.byType(EntryPlusOnePill), findsNothing);
       expect(find.byType(EntryCompactSquareActions), findsOneWidget);
@@ -281,15 +279,11 @@ void main() {
 
     testWidgets('Back gesture closes Search Filters without calling goHome', (tester) async {
       SharedPreferences.setMockInitialValues({});
-      final sidebarOpen = ValueNotifier<bool>(false);
-      addTearDown(sidebarOpen.dispose);
       var goHomeCalls = 0;
 
       await tester.pumpWidget(
         MaterialApp(
           home: ShellBackScope(
-            sidebarOpen: sidebarOpen,
-            closeSidebar: () {},
             onHomeTab: false,
             goHome: () => goHomeCalls++,
             child: const GeneralSearchScreen(

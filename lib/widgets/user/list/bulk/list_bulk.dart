@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
@@ -1029,7 +1030,7 @@ class MalBulkWriter {
         );
         done++;
       } catch (err) {
-        debugPrint('Bulk edit ${e.id}: $err');
+        if (kDebugMode) debugPrint('Bulk edit ${e.id}: $err');
         failed++;
       }
       onProgress?.call(done + failed);
@@ -1069,7 +1070,7 @@ class MalBulkWriter {
         onRemoved?.call(e);
         done++;
       } catch (err) {
-        debugPrint('Bulk remove ${e.id}: $err');
+        if (kDebugMode) debugPrint('Bulk remove ${e.id}: $err');
         failed++;
       }
       onProgress?.call(done + failed);

@@ -570,7 +570,7 @@ class _PartialNotice extends StatelessWidget {
                   onPressed: onRetry,
                   style: TextButton.styleFrom(
                       foregroundColor: warning.onContainer),
-                  child: Text(S.current.Rg_Retry),
+                  child: Text(S.current.Skpe_Retry),
                 ),
             ],
           ),
@@ -632,7 +632,7 @@ class _Message extends StatelessWidget {
             if (onRetry != null) ...[
               const SizedBox(height: 16),
               FilledButton.tonal(
-                  onPressed: onRetry, child: Text(S.current.Rg_Retry)),
+                  onPressed: onRetry, child: Text(S.current.Skpe_Retry)),
             ],
           ],
         ),

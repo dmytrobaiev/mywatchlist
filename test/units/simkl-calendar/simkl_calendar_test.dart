@@ -151,7 +151,7 @@ void main() {
       expect(find.text('THURSDAY, OCTOBER 29'), findsOneWidget);
       expect(find.text('Mine'), findsOneWidget);
       expect(find.text('Past'), findsOneWidget);
-      expect(find.text('Other'), findsNothing, reason: 'My shows first');
+      expect(find.text('Other'), findsNothing, reason: 'My anime first');
       expect(find.text('2'), findsWidgets);
       expect(find.text('HOURS'), findsOneWidget);
       expect(find.text('AIRED'), findsOneWidget);

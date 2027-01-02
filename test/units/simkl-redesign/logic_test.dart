@@ -7,7 +7,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
+import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar_logic.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_format.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_progress.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_profile_view.dart';
@@ -75,18 +75,18 @@ void main() {
     const list = {1: ListEntryView(id: 1, category: 'anime', title: 'Mine', status: ListEntryStatus.current, total: 12)};
 
     test('a day in the time zone setting, by air time, joined with the list', () {
-      final day = simklAiringOn(calendar, DateTime(2026, 10, 28), list: list, zone: TimezonePref.utc);
-      expect(day.map((a) => a.media.title), ['Other', 'Mine']);
+      List<String> titles(Map<DateTime, List<SimklAiringGroup>> days, DateTime day) =>
+          [for (final g in days[day] ?? const <SimklAiringGroup>[]) g.media.title];
+      final days = simklAiringsByDay(calendar, list: list, zone: TimezonePref.utc);
+      final day = days[DateTime(2026, 10, 28)]!;
+      expect(titles(days, DateTime(2026, 10, 28)), ['Other', 'Mine']);
       expect(day.first.premiere, isTrue);
       expect(day.last.finale, isTrue, reason: 'last episode of a listed title');
       expect(day.first.finale, isFalse);
-      expect(simklAiringOn(calendar, DateTime(2026, 10, 28), list: list, mine: true, zone: TimezonePref.utc).map((a) => a.media.title),
+      expect(titles(simklAiringsByDay(calendar, list: list, mine: true, zone: TimezonePref.utc), DateTime(2026, 10, 28)),
           ['Mine']);
-      expect(simklAiringOn(calendar, DateTime(2026, 10, 28), list: list, mineFirst: true, zone: TimezonePref.utc).map((a) => a.media.title),
-          ['Mine', 'Other']);
       // 15:00 UTC is already the next day in Japan.
-      expect(simklAiringOn(calendar, DateTime(2026, 10, 29), zone: TimezonePref.jst).map((a) => a.media.title),
-          ['Mine', 'Tomorrow']);
+      expect(titles(simklAiringsByDay(calendar, zone: TimezonePref.jst), DateTime(2026, 10, 29)), ['Mine', 'Tomorrow']);
     });
   });
 

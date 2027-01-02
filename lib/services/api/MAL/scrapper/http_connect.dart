@@ -20,7 +20,7 @@ class HttpConnect {
         return {'html': response.body};
       }
     } else {
-      debugPrint('HttpConnect error: ${response.statusCode} for $url');
+      if (kDebugMode) debugPrint('HttpConnect error: ${response.statusCode} for $url');
       throw Exception('Failed to load page (${response.statusCode})');
     }
   }

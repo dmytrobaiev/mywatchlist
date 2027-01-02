@@ -131,7 +131,7 @@ class CrossTrackerController {
       _set(tracker, (s) => TrackerSlot(tracker, SlotPhase.unsupported),
           generation);
     } catch (e) {
-      debugPrint('Loading ${tracker.name} failed (${e.runtimeType})');
+      if (kDebugMode) debugPrint('Loading ${tracker.name} failed (${e.runtimeType})');
       _set(
           tracker,
           (s) => TrackerSlot(tracker, SlotPhase.failed, linkId: s.linkId),

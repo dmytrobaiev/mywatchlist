@@ -12,9 +12,9 @@ import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 /// Two modes:
 /// * paged: the tracker sorts ([UserListAdapter.apiSort] is not null), no
 ///   filter and no search — pages of [pageSize] are loaded as the user scrolls
-///   (DailyAL's `InfinitePagination`);
+///   (infinite pagination);
 /// * whole list: any other sort, a filter or a search — every page is loaded,
-///   then filtered and sorted on the device (DailyAL `getAllUserList`).
+///   then filtered and sorted on the device.
 ///
 /// Screen state, created and disposed by `UserListView`; app-wide state stays
 /// in the BLoCs and the status cache.
@@ -276,11 +276,10 @@ class UserListTabController extends ChangeNotifier {
     } catch (e) {
       if (gen == _generation) _moreError = e;
     } finally {
-      if (gen == _generation) {
-        _loadingMore = false;
-        _recompute();
-        _notify();
-      }
+      // Cleared even when a refresh replaced the list meanwhile, or no page would load again.
+      _loadingMore = false;
+      if (gen == _generation) _recompute();
+      if (!_disposed) _notify();
     }
   }
 

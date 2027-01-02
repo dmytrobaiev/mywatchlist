@@ -5,7 +5,7 @@ import 'package:mwl_api/handlers/handler_core.dart';
 import 'package:mwl_commons/mwl_commons.dart';
 
 /// Invalid request parameters are refused with a 400 before any network
-/// call (issue #72): the root test config forbids the network, so a handler
+/// call: the root test config forbids the network, so a handler
 /// that went on to fetch a page would fail here with a 500, not a 400.
 void main() {
   final core = HandlerCore();
@@ -73,7 +73,7 @@ void main() {
           throwsA(isA<BadRequest>()));
     });
 
-    test('pathParam<int> no longer throws a cast error', () {
+    test('pathParam<int> throws BadRequest on a non-numeric segment', () {
       expect(() => matcher.pathParam<int>('anime/abc'),
           throwsA(isA<BadRequest>()));
     });

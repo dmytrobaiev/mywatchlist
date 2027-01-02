@@ -110,7 +110,7 @@ void main() {
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
     final title = tester.widget<Text>(find.text('Frieren'));
     expect(title.maxLines, 1);
-    // DailyAL shows the first three genres.
+    // The card shows the first three genres.
     expect(find.text('Adventure, Drama, Fantasy'), findsOneWidget);
     // No progress text on the grid card.
     expect(find.textContaining('/ 12'), findsNothing);

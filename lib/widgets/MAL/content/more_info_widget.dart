@@ -21,7 +21,7 @@ import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 /// [html] is the scraped MAL page (`DetailData.html`): it adds the producers, licensors, themes
 /// and demographic that API v2 lacks (v2 merges themes and demographics into the genres).
 ///
-/// With [isModal] the widget owns its scroll view (DailyAL `isModal`), so a dialog can host it
+/// With [isModal] the widget owns its scroll view, so a dialog can host it
 /// without wrapping it in a second one; otherwise it is a plain column for a parent scroll view.
 class MoreInfoWidget extends StatelessWidget {
   final MalAnime? anime;

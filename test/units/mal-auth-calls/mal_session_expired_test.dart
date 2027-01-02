@@ -83,7 +83,7 @@ void main() {
   test('refresh refused: seasonal falls back to the client id call', () async {
     final server = _DeadSession();
     final result = await withClient(
-        server.client, () => MalApi.getCurrentSeasonResult());
+        server.client, () => MalApi.getAnimeSeasonalResult(SeasonType.WINTER, 2024));
 
     expect(result.data, hasLength(1));
     expect(server.calls, ['refresh', 'client-id cid']);
@@ -128,7 +128,7 @@ void main() {
           throwsA(isA<MalSessionExpired>()));
       await expectLater(MalUser.getMyContentListResult(),
           throwsA(isA<MalSessionExpired>()));
-      await expectLater(MalApi().updateMyAnimeListStatus(animeId: 1, score: 7),
+      await expectLater(MalApi().saveAnimeListStatus(animeId: 1, score: 7),
           throwsA(isA<MalSessionExpired>()));
     });
     expect(server.calls.where((c) => c.startsWith('client-id')), isEmpty);
@@ -143,8 +143,8 @@ void main() {
 
     final server = _DeadSession();
     await withClient(server.client, () async {
-      await MalApi.getCurrentSeasonResult();
-      await MalApi.getCurrentSeasonResult();
+      await MalApi.getAnimeSeasonalResult(SeasonType.WINTER, 2024);
+      await MalApi.getAnimeSeasonalResult(SeasonType.WINTER, 2024);
     });
     expect(MalApi.sessionExpired.value, isTrue);
     expect(notified, 1);
@@ -157,7 +157,7 @@ void main() {
   test('a non MAL account is not affected', () async {
     AccountManagerSingleton().updateAccountType(AccountType.anilist);
     final server = _DeadSession();
-    await withClient(server.client, () => MalApi.getCurrentSeasonResult());
+    await withClient(server.client, () => MalApi.getAnimeSeasonalResult(SeasonType.WINTER, 2024));
     expect(server.calls, ['client-id cid']);
     expect(MalApi.sessionExpired.value, isFalse);
   });

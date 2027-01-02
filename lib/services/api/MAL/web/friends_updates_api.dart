@@ -166,15 +166,6 @@ class FriendsUpdatesApi {
   @visibleForTesting
   static bool parseInline = false;
 
-  /// Restores test overrides.
-  @visibleForTesting
-  static void resetTesting() {
-    requestTimeout = const Duration(seconds: 15);
-    retryDelay = const Duration(milliseconds: 400);
-    publicGet = null;
-    parseInline = false;
-  }
-
   static bool _isRetryableStatus(int statusCode) =>
       statusCode == 429 || statusCode == 503;
 
@@ -211,16 +202,10 @@ class FriendsUpdatesApi {
   /// the rows without asking MAL. Ages ("3 hours ago") are counted when the page is read.
   static final SessionMemo<FriendsUpdates> friendsMemo =
       SessionMemo(keepFor: const Duration(minutes: 10), isComplete: (v) => v.signedIn);
-  static final SessionMemo<ContentUpdatesHtml> allMemo =
-      SessionMemo(keepFor: const Duration(minutes: 10));
 
   /// [fetch] through [friendsMemo]. A page MAL gave to a signed-out viewer is not kept.
   Future<FriendsUpdates> cached(String category, int id, FriendsSource source) =>
       friendsMemo.get('$category:$id:${source.name}', () => fetch(category, id, source));
-
-  /// [fetchAll] through [allMemo].
-  Future<ContentUpdatesHtml> cachedAll(String category, int id, {int page = 1}) =>
-      allMemo.get('$category:$id:$page', () => fetchAll(category, id, page: page));
 
   /// Throws [MalWebNoSession] without a session and [MalWebSessionExpired] when MAL
   /// refuses it; a page without the friends tabs gives [FriendsUpdates.signedIn] false.

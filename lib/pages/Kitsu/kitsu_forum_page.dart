@@ -6,7 +6,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_feed_list.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_groups_list.dart';
 
-/// The Kitsu community on MyAnimeList's forum layout (the AniList app's restyle): the tabs
+/// The Kitsu community: the tabs
 /// Following (the timeline of the people the user follows, signed in), Global (the latest posts
 /// of the site), News (the Kitsu News Network, group 596) and Groups (the directory, searchable).
 /// Posts open their thread, groups their own feed, avatars the Kitsu profile; signed in, the
@@ -62,8 +62,8 @@ class _KitsuForumPageState extends State<KitsuForumPage> with SingleTickerProvid
     final tabs = TabBar(
       controller: _tabs,
       tabs: [
-        if (_signedIn) Tab(text: s.Als_Following),
-        Tab(text: s.Als_Global),
+        if (_signedIn) Tab(text: s.Kf_Following_Button),
+        Tab(text: s.Kit_Global),
         Tab(text: s.Kc_Tab_News),
         Tab(text: s.Kc_Tab_Groups),
       ],

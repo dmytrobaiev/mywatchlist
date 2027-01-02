@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart' show mediaLine;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -58,7 +59,7 @@ class PlanToWatchBanner extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    isAnime ? 'Pick something to watch' : 'Pick something to read',
+                    isAnime ? S.current.Ptw_Pick_Watch : S.current.Ptw_Pick_Read,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelLarge?.copyWith(
@@ -401,10 +402,9 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final entry = _reel[_currentIndex.clamp(0, _reel.length - 1)];
-    final listName = widget.isAnime ? 'Plan to Watch' : 'Plan to Read';
     final subtitle = _rolling
-        ? 'Rolling through your $listName'
-        : 'Picked from your $listName';
+        ? (widget.isAnime ? S.current.Ptw_Rolling_Watch : S.current.Ptw_Rolling_Read)
+        : (widget.isAnime ? S.current.Ptw_Picked_Watch : S.current.Ptw_Picked_Read);
     final info = mediaLine(entry);
     final total = math.max(widget.entries.length, widget.displayTotal);
     final rolledCount = (1 + (_rollProgress * math.max(0, total - 1)).round())
@@ -435,7 +435,7 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Pick for me',
+                        S.current.Ptw_Pick_For_Me,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium?.copyWith(
@@ -582,9 +582,9 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
                       style: FilledButton.styleFrom(
                         shape: const StadiumBorder(),
                       ),
-                      child: const Text(
-                        'Picking',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                      child: Text(
+                        S.current.Ptw_Picking,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
                   )
@@ -597,9 +597,9 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
                             child: OutlinedButton.icon(
                               onPressed: () => unawaited(_rollRight()),
                               icon: const Icon(Icons.casino_outlined, size: 18),
-                              label: const Text(
-                                'Roll again',
-                                style: TextStyle(fontWeight: FontWeight.w600),
+                              label: Text(
+                                S.current.Ptw_Roll_Again,
+                                style: const TextStyle(fontWeight: FontWeight.w600),
                               ),
                               style: OutlinedButton.styleFrom(
                                 shape: const StadiumBorder(),
@@ -619,9 +619,9 @@ class _PickForMeSheetState extends State<_PickForMeSheet> {
                               foregroundColor: scheme.onInverseSurface,
                               shape: const StadiumBorder(),
                             ),
-                            child: const Text(
-                              'Open',
-                              style: TextStyle(fontWeight: FontWeight.w700),
+                            child: Text(
+                              S.current.Open,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
                             ),
                           ),
                         ),

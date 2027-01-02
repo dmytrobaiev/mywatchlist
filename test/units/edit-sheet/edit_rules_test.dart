@@ -275,11 +275,6 @@ void main() {
   });
 
   group('episode count of airing shows', () {
-    test('known total wins', () {
-      const c = EditableContent(id: 1, isAnime: true, numEpisodes: 24);
-      expect(episodePickerCount(c, 3, _now), 24);
-    });
-
     test('airing without total: weeks since the release start + 1', () {
       final c = EditableContent(
           id: 1,
@@ -287,8 +282,6 @@ void main() {
           airingStatus: 'currently_airing',
           releaseStart: '2026-10-06');
       expect(estimateAiredEpisodes(c, _now), 4);
-      expect(episodePickerCount(c, 2, _now), 4);
-      expect(episodePickerCount(c, 4, _now), 5);
     });
 
     test('season start when the release date is partial', () {
@@ -300,12 +293,6 @@ void main() {
           startSeason: 'fall',
           startSeasonYear: 2026);
       expect(estimateAiredEpisodes(c, _now), 4);
-    });
-
-    test('nothing known: watched + 10, or a free number', () {
-      const c = EditableContent(id: 1, isAnime: true);
-      expect(episodePickerCount(c, 5, _now), 15);
-      expect(episodePickerCount(c, 0, _now), isNull);
     });
   });
 

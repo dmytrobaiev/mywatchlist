@@ -50,7 +50,7 @@ class _MusicHistoryScreenState extends State<MusicHistoryScreen> with MusicLibra
         ],
       ),
       body: tracks == null
-          ? const Center(child: CircularProgressIndicator())
+          ? loadingOrFailed()
           : empty
               ? MusicLibraryEmpty(icon: Icons.history_rounded, text: s.Ml_No_History)
               : Column(

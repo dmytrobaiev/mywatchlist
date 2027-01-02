@@ -17,7 +17,7 @@ const _fall = 'assets/images/fall.jpg';
 const _winter = 'assets/images/winter.jpg';
 const _collage = 'assets/images/anime-collage.jpg';
 
-// DailyAL's season themes (themedata.dart v2ToV3ThemeMap) as Material presets.
+// The season themes as Material presets.
 const _pink = Color(0xFFE91E63);
 const _deepOrange = Color(0xFFFF5722);
 const _brown = Color(0xFF795548);
@@ -43,7 +43,7 @@ Future<void> _background(ThemeBloc bloc, String path) async {
 
 void main() {
   group('season accents', () {
-    test('each seasonal background maps to DailyAL\'s accent', () {
+    test('each seasonal background maps to its accent', () {
       expect(AppThemes.seasonAccentFor(_spring), _pink);
       expect(AppThemes.seasonAccentFor(_summer), _deepOrange);
       expect(AppThemes.seasonAccentFor(_fall), _brown);
@@ -61,7 +61,7 @@ void main() {
       expect(AppThemes.seasonAccents.keys, everyElement(isIn(AppThemes.backgroundImages)));
     });
 
-    test('a new install gets DailyAL\'s default: Fall background, Brown accent, Auto (season)',
+    test('a new install gets the default: Fall background, Brown accent, Auto (season)',
         () async {
       final bloc = await _loaded();
       expect(bloc.state.backgroundImagePath, _fall);

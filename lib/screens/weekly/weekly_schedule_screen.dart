@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
@@ -17,7 +18,7 @@ import 'package:mywatchlist/widgets/user/list/list_query.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart'
     show listGridDelegate, listGridGaps, listGridPadding;
 
-/// DailyAL's "Weekly anime" of one season: a tab per broadcast day (Monday to Sunday in the
+/// The weekly anime of one season: a tab per broadcast day (Monday to Sunday in the
 /// time zone of the preferences, then "Others"), each with its count, sorted by score,
 /// members or scorers and filtered by list status ("Not in list" included) on the device.
 class WeeklyScheduleScreen extends StatefulWidget {
@@ -77,7 +78,7 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen>
         _recompute();
       });
     } catch (e) {
-      debugPrint('WeeklyScheduleScreen: $e');
+      if (kDebugMode) debugPrint('WeeklyScheduleScreen: $e');
       if (!mounted) return;
       setState(() {
         _settings = saved;

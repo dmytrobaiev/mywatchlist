@@ -1,0 +1,189 @@
+{
+  "@@locale": "fr_FR",
+  "Kit_Day_Empty": "Aucun épisode ce jour-là",
+  "Kit_Day_Empty_Mine": "Aucun épisode de votre liste ce jour-là",
+  "Kit_Group_Setting": "Cadre",
+  "Kit_Top_Music": "Top clips musicaux",
+  "Kit_Edit_Selected": "{count, plural, =1{Modifier 1 entrée} other{Modifier {count} entrées}}",
+  "Kit_No": "Non",
+  "Kit_Unchanged": "Inchangé",
+  "Kit_Yes": "Oui",
+  "Kit_Copy_Title": "Copier le titre",
+  "Kit_Notifications_Empty": "Aucune notification",
+  "Kit_Started_Following": "s’est abonné à votre profil",
+  "Kit_Group_Follows": "Abonnés",
+  "Kit_Notifications_Sign_In": "Connectez-vous pour voir vos notifications",
+  "Kit_Unknown_Title": "Un titre",
+  "Kit_Unread": "Non lue",
+  "Kit_Unread_Badge": "{count} notifications non lues",
+  "@Kit_Unread_Badge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Notifications_Title": "Notifications",
+  "Kit_Episode_Short": "Ép. {n}",
+  "@Kit_Episode_Short": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Load_Failed": "Impossible de charger cette page",
+  "Kit_Replies": "{count, plural, =1{1 réponse} other{{count} réponses}}",
+  "@Kit_Replies": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Sign_In": "Se connecter",
+  "Kit_Sign_In_Again": "Se reconnecter",
+  "Kit_Compare": "Comparer avec ma liste",
+  "Kit_Compare_Not_On_Mine": "Hors de ma liste",
+  "Kit_Lists": "Listes",
+  "Kit_Not_On_Your_List": "Pas dans votre liste",
+  "Kit_Previous_Names": "Anciennement {names}",
+  "Kit_Reorder": "Réordonner",
+  "Kit_Save_Order": "Enregistrer l’ordre",
+  "Kit_Tab_Social": "Social",
+  "Kit_View_Reorder": "Tout voir et réordonner",
+  "Kit_Your_Progress": "Votre progression : {count}",
+  "Kit_Your_Score": "Votre note : {score}",
+  "Kit_Find_User": "Trouver un utilisateur",
+  "Kit_Chapter_Short": "Ch. {n}",
+  "Kit_Format": "Format",
+  "Kit_Mark_Chapter": "Marquer le chapitre {n} comme lu",
+  "Kit_Mark_Episode": "Marquer l'épisode {n} comme vu",
+  "Kit_Media_Type": "Type de média",
+  "Kit_Up_Next_Empty": "Rien en cours",
+  "Kit_Sec_Community": "Communauté",
+  "Kit_Sec_Upcoming_Manga": "Prochaines sorties manga",
+  "Kit_My_Titles": "Mes titres",
+  "Kit_Previous_Episode": "Épisode précédent",
+  "Kit_Airs_In": "Diffusion dans {time}",
+  "Kit_Any": "Tous",
+  "Kit_Apply": "Voir les résultats",
+  "Kit_Chapters_Short": "{count} chap.",
+  "Kit_Choose": "Choisir",
+  "Kit_Kind_Users": "Utilisateurs",
+  "Kit_Range": "{label} {range}",
+  "Kit_Sec_Duration": "Durée d’un épisode (minutes)",
+  "Kit_Sec_Streaming": "Disponible sur",
+  "Kit_Sort_FAVOURITES": "Favoris",
+  "Kit_Sort_SEARCH_MATCH": "Pertinence",
+  "Kit_Sort_START_DATE": "Date de début",
+  "Kit_Sec_Year": "Année",
+  "Kit_Global": "Global",
+  "Kit_Hide_Replies": "Masquer les réponses",
+  "Kit_Like": "J’aime",
+  "Kit_No_Comments": "Aucun commentaire pour l’instant",
+  "Kit_Time_Days": "{n} j",
+  "@Kit_Time_Days": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Time_Hours": "{n} h",
+  "@Kit_Time_Hours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Time_Minutes": "{n} min",
+  "@Kit_Time_Minutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Time_Now": "à l’instant",
+  "Kit_Unlike": "Je n’aime plus",
+  "Kit_Copy_Link": "Copier le lien",
+  "Kit_Link_Copied": "Lien copié",
+  "Kit_Reply": "Répondre",
+  "Kit_Favorites_Semantics": "{count} favoris",
+  "Kit_Notifications_Error": "Impossible de charger les notifications",
+  "Kit_Mark_All_Read": "Tout marquer comme lu",
+  "Kit_Failed_Titles": "Échec : {titles}",
+  "Kit_Daily_Posters": "Affiches du jour",
+  "Kit_Go_To_Date": "Aller à une date",
+  "Kit_Next_Month": "Mois suivant",
+  "Kit_Next_Week": "Semaine suivante",
+  "Kit_Previous_Month": "Mois précédent",
+  "Kit_Previous_Week": "Semaine précédente",
+  "Kit_Show_Month": "Afficher le mois",
+  "Kit_Show_Week": "Afficher la semaine",
+  "Kit_Titles_Filter": "Quels titres",
+  "Kit_To_Watch": "{count} à voir",
+  "Kit_Unit_Days": "{count, plural, one{jour} other{jours}}",
+  "Kit_Unit_Hours": "{count, plural, one{heure} other{heures}}",
+  "Kit_Unit_Min": "min",
+  "Kit_Tomorrow": "Demain",
+  "Kit_Window_Today": "Aujourd’hui",
+  "Kit_Marked_Watched": "Épisode {number} marqué comme vu",
+  "@Kit_Marked_Watched": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Progress": "Progression",
+  "Kit_Formats": "Formats",
+  "Kit_Picking_Random": "Choix d’un titre au hasard…",
+  "Kit_Not_Aired": "Pas encore diffusé",
+  "Kit_Edit_Failed": "Impossible d’enregistrer les changements. Vérifiez votre connexion et réessayez.",
+  "Kit_Feed_Empty": "Rien à afficher pour le moment.",
+  "Kit_All_Anime": "Tous les animés",
+  "Kit_Calendar": "Calendrier",
+  "Kit_Finale": "Final",
+  "Kit_Mark_Watched": "Marquer l’ép. {number} comme vu",
+  "Kit_Premiere": "Première",
+  "Kit_Yesterday": "Hier",
+  "Kit_Clear_Filters": "Effacer la recherche et les filtres",
+  "Kit_Filter": "Filtres",
+  "Kit_Load_More_Failed": "Impossible d’en charger plus. Touchez pour réessayer.",
+  "Kit_No_Match": "Aucune entrée ne correspond",
+  "Kit_About_Empty": "Rien n’est écrit ici pour l’instant.",
+  "Kit_About_Empty_Self": "Vous n’avez pas encore rédigé de section « À propos ».",
+  "Kit_Birthday": "Anniversaire",
+  "Kit_Edit_Profile": "Modifier le profil",
+  "Kit_Entries_Label": "Entrées",
+  "Kit_Entry_Count": "{count, plural, =1{1 entrée} other{{count} entrées}}",
+  "@Kit_Entry_Count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Kit_Gender": "Genre",
+  "Kit_Joined": "Inscrit le {date}",
+  "@Kit_Joined": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "Kit_Location": "Localisation",
+  "Kit_Not_Found_Body": "Ce profil n’existe pas ou est privé.",
+  "Kit_Share_Link": "Lien du profil",
+  "Kit_Share_Name": "Nom d’utilisateur",
+  "Kit_Share_Stats": "Résumé des statistiques",
+  "Kit_Profile_Sign_In_Title": "Connectez-vous pour voir votre profil",
+  "Kit_Tab_History": "Historique",
+  "Kit_Title_Own": "Mon profil",
+  "Kit_Loading": "Chargement du profil…",
+  "Kit_Error_Title": "Impossible de charger ce profil"
+}

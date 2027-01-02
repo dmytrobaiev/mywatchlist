@@ -705,10 +705,14 @@ Future<void> saveImage(String url) async {
       unawaited(showToast(S.current.Image_Save_Failed));
       return;
     }
-    final path = await downloadImage(url);
-    final bytes = await File(path).readAsBytes();
-    final fileName = _getFileName(url);
-    final ok = await GallerySaver.saveImageBytes(bytes, fileName);
+    final response = await Dio().get<List<int>>(url,
+        options: Options(responseType: ResponseType.bytes));
+    final bytes = response.data;
+    if (response.statusCode != 200 || bytes == null) {
+      throw Exception('Error downloading file');
+    }
+    final ok = await GallerySaver.saveImageBytes(
+        Uint8List.fromList(bytes), _getFileName(url));
     unawaited(
         showToast(ok ? S.current.Image_Saved : S.current.Image_Save_Failed));
   } catch (e) {
@@ -716,37 +720,34 @@ Future<void> saveImage(String url) async {
   }
 }
 
-/// download image from url and share it
+/// Downloads the image at [url] and opens the share sheet with it.
 Future<void> shareImage(String url) async {
   try {
     if (!_isHttpUrl(url)) {
       unawaited(showToast(S.current.Image_Share_Failed));
       return;
     }
-    final path = await downloadImage(url);
-    final file = XFile(path);
-    await Share.shareXFiles([file], text: S.current.Image_Share_Text);
+    final path = await _downloadToCache(url);
+    await Share.shareXFiles([XFile(path)], text: S.current.Image_Share_Text);
   } catch (e) {
     unawaited(showToast(S.current.Image_Share_Failed));
   }
 }
 
-Future<String> downloadImage(String url) async {
-  var savePath = await getLocalImagePath(url);
-  final dir = Directory(p.dirname(savePath));
+/// Downloads [url] into the cache directory under one fixed name, so each share
+/// replaces the previous file instead of leaving a new one behind.
+Future<String> _downloadToCache(String url) async {
+  final dir = Directory(p.join((await getTemporaryDirectory()).path, 'shared_image'));
   if (!await dir.exists()) {
     await dir.create(recursive: true);
   }
-  var response = await Dio().download(url, savePath);
+  final ext = p.extension(_getFileName(url));
+  final savePath = p.join(dir.path, 'image${ext.isEmpty ? '.jpg' : ext}');
+  final response = await Dio().download(url, savePath);
   if (response.statusCode != 200) {
     throw Exception('Error downloading file');
   }
   return savePath;
-}
-
-Future<String> getLocalImagePath(String url) async {
-  var path = await _getPathToDownload();
-  return '$path/${_getFileName(url)}';
 }
 
 String _getFileName(String url) {
@@ -761,42 +762,6 @@ String _getFileName(String url) {
   } else {
     return fileName;
   }
-}
-
-/// Returns the default download path (for display in settings).
-Future<String> getDefaultDownloadPath() async {
-  if (Platform.isAndroid) {
-    final dir = await getExternalStorageDirectory();
-    if (dir != null) {
-      return p.join(dir.path, "Downloads");
-    }
-  } else {
-    final dir = await getDownloadsDirectory();
-    if (dir != null) return dir.path;
-  }
-  final tempDir = await getTemporaryDirectory();
-  return tempDir.path;
-}
-
-Future<String> _getPathToDownload() async {
-  Directory? dir;
-  if (Platform.isAndroid) {
-    dir = await getExternalStorageDirectory();
-    if (dir != null) {
-      final downloadDir = Directory(p.join(dir.path, "Downloads"));
-      if (!await downloadDir.exists()) {
-        await downloadDir.create(recursive: true);
-      }
-      return downloadDir.path;
-    }
-  } else {
-    dir = await getDownloadsDirectory();
-    if (dir != null) {
-      return dir.path;
-    }
-  }
-  final tempDir = await getTemporaryDirectory();
-  return tempDir.path;
 }
 
 Center _imageLoader() {

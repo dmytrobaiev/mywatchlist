@@ -7,6 +7,7 @@ import 'package:mywatchlist/pages/Kitsu/kitsu_forum_page.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_explore_feed.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart' show kitsuStatusOf;
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_page.dart';
 import 'package:mywatchlist/widgets/Kitsu/cards/kitsu_title_card.dart';
@@ -23,12 +24,12 @@ import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 /// The first year of the season picker.
 const int kKitsuFirstYear = 1940;
 
-/// The seasonal picker of MyAnimeList's Explore page: a row of years, the four seasons under
-/// it, then "Search by season" (the titles of the picked season) and "Weekly anime" (the Kitsu
-/// calendar). Same rows, font sizes, gaps and margins as MyAnimeList's; the rows grow with the
-/// text size and the two buttons go one under the other when they do not fit side by side.
+/// The seasonal picker of the Explore page: a row of years, the four seasons under it, then
+/// "Search by season" (the titles of the picked season) and "Weekly anime" (the Kitsu
+/// calendar). The rows grow with the text size and the two buttons go one under the other when
+/// they do not fit side by side.
 class KitsuSeasonPicker extends StatefulWidget {
-  /// MyAnimeList's side margin of the picker.
+  /// Side margin of the picker.
   static const horizPadding = 20.0;
 
   const KitsuSeasonPicker({super.key, this.now});
@@ -58,7 +59,7 @@ class _KitsuSeasonPickerState extends State<KitsuSeasonPicker> {
 
   @override
   Widget build(BuildContext context) {
-    // MyAnimeList's rows are 45 high; they follow the text size so large text is not clipped.
+    // Rows are 45 high at the default text size; they grow with it so large text is not clipped.
     final rowHeight = MediaQuery.textScalerOf(context).scale(45);
     const listPadding = EdgeInsets.symmetric(horizontal: KitsuSeasonPicker.horizPadding);
     final base = Theme.of(context).textTheme.bodyMedium;
@@ -158,7 +159,7 @@ class KitsuCommunityBlock extends StatelessWidget {
       );
 }
 
-/// A reaction as MyAnimeList's review card: the title's poster, the reaction, its author and
+/// A reaction as a review card: the title's poster, the reaction, its author and
 /// its votes. A tap opens the title's Kitsu page.
 class KitsuReactionCard extends StatelessWidget {
   final KitsuReaction reaction;
@@ -258,7 +259,7 @@ class KitsuReactionsStrip extends StatelessWidget {
       );
 }
 
-/// A strip of title cards (the shared [KitsuTitleCard], MyAnimeList's home card).
+/// A strip of title cards (the shared [KitsuTitleCard]).
 class KitsuExploreTitleStrip extends StatelessWidget {
   final List<KitsuExploreTitle> items;
 
@@ -313,12 +314,10 @@ enum KitsuRandomSource {
       };
 
   /// Kitsu's library status value.
-  String? get kitsuStatus => switch (this) {
-        anywhere => null,
-        current => 'current',
-        planned => 'planned',
-        onHold => 'on_hold',
-      };
+  String? get kitsuStatus {
+    final status = this.status;
+    return status == null ? null : kitsuStatusOf(status);
+  }
 
   String label(bool isAnime) {
     final status = this.status;
@@ -326,7 +325,7 @@ enum KitsuRandomSource {
   }
 }
 
-/// MyAnimeList's row of "surprise me" buttons over Kitsu: any title, then one of the user's
+/// The row of "surprise me" buttons: any Kitsu title, then one of the user's
 /// current, want to watch and on hold lists (signed in).
 class KitsuRandomRow extends StatelessWidget {
   final bool isAnime;
@@ -394,7 +393,7 @@ Future<void> pickKitsuRandom(
   final navigator = Navigator.of(context, rootNavigator: true);
   final label = source.label(isAnime);
   final text =
-      source == KitsuRandomSource.anywhere ? S.current.Sxp_Picking_Random : S.current.Explore_Picking_From(label);
+      source == KitsuRandomSource.anywhere ? S.current.Kit_Picking_Random : S.current.Explore_Picking_From(label);
   showDialog<void>(
     context: context,
     barrierDismissible: false,

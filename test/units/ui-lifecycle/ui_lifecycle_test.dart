@@ -87,14 +87,6 @@ void main() {
       expect(nullOrEmpty(<String, int>{'a': 1}), isFalse);
     });
 
-    test('StringExtension.alphaDigitExp matches single ASCII letter or digit only', () {
-      expect(StringExtension.alphaDigitExp.hasMatch('a'), isTrue);
-      expect(StringExtension.alphaDigitExp.hasMatch('Z'), isTrue);
-      expect(StringExtension.alphaDigitExp.hasMatch('7'), isTrue);
-      expect(StringExtension.alphaDigitExp.hasMatch('ab'), isFalse);
-      expect(StringExtension.alphaDigitExp.hasMatch(''), isFalse);
-      expect(StringExtension.alphaDigitExp.hasMatch('!'), isFalse);
-    });
   });
 
   group('BbcodeWidget hardening & Round 10 Item 6 (F-52)', () {

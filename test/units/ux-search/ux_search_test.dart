@@ -96,28 +96,6 @@ void main() {
     expect(values, contains(30));
   });
 
-  testWidgets('a result row shows #rank, score with members, type and length, and a pencil',
-      (tester) async {
-    final item = Anime(
-      id: 52991,
-      title: 'Sousou no Frieren',
-      imageUrl: '',
-      score: 9.3,
-      members: 1540000,
-      numVolumes: 12,
-      mediaType: 'manga',
-    );
-    await pumpInApp(
-      tester,
-      SizedBox(width: 400, child: MediaTile(item: item, category: SearchCategory.manga, index: 2)),
-    );
-    expect(find.text('#3'), findsOneWidget);
-    expect(find.textContaining('9.3'), findsOneWidget);
-    expect(find.byIcon(Icons.edit_rounded), findsOneWidget);
-    final title = tester.widget<Text>(find.text('Sousou no Frieren'));
-    expect(title.style?.fontWeight, isNot(FontWeight.w600));
-  });
-
   testWidgets('search suggestions show only poster, title, and media type',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -163,7 +141,7 @@ void main() {
 
     expect(find.text('Re:Zero kara Hajimeru Isekai Seikatsu'), findsOneWidget);
     expect(find.text('TV'), findsOneWidget);
-    expect(find.text('Light Novel'), findsOneWidget);
+    expect(find.text(S.current.UserList_Media_Light_Novel), findsOneWidget);
     expect(find.byType(SearchThumb), findsNWidgets(2));
     // Score and member count must not appear on suggestions.
     expect(find.byIcon(Icons.star_rounded), findsNothing);

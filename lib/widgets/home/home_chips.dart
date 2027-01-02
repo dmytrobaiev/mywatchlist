@@ -21,7 +21,7 @@ class HomeChip {
   const HomeChip(this.label, this.onTap);
 }
 
-/// The shortcuts of the home, in DailyAL's order. Labels are read at each call, so a language
+/// The shortcuts of the home, in display order. Labels are read at each call, so a language
 /// change applies on the next build.
 List<HomeChip> homeChips({bool? hideForums, bool? hideClubs}) {
   final s = S.current;

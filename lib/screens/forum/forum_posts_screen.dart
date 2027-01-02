@@ -24,13 +24,11 @@ import 'package:share_plus/share_plus.dart';
 class ForumPostsScreen extends StatefulWidget {
   final ForumTopicsData? topic;
   final bool showAppbar;
-  final VoidCallback? onUiChange;
 
   const ForumPostsScreen({
     super.key,
     this.topic,
     this.showAppbar = true,
-    this.onUiChange,
   });
 
   @override
@@ -47,6 +45,9 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> {
   bool _enableShare = false;
   Set<ForumTopicPost> _selectedPosts = {};
   ForumTopicData? _data;
+
+  /// The position in the topic of the first post of [_data].
+  int _dataOffset = 0;
   bool _loading = true;
   bool _failed = false;
   int _requestId = 0;
@@ -102,6 +103,7 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> {
     if (!mounted || request != _requestId) return;
     setState(() {
       _data = result;
+      _dataOffset = offset;
       _loading = false;
       _failed = result == null;
     });
@@ -231,8 +233,7 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> {
             postList: posts,
             controller: _scrollController,
             reverse: _newestFirst,
-            offset: _pageIndex * _postLimit,
-            postLimit: _postLimit,
+            offset: _dataOffset,
             clearSelection: !_enableShare,
             onPostsSelected: (selected) {
               _selectedPosts = selected;

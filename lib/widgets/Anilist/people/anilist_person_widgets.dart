@@ -142,7 +142,7 @@ List<Widget> anilistPagerState(AnilistPersonPager<Object?> pager, {double rowHei
 // Page frame
 // =============================================================================
 
-/// The frame of the three AniList people pages (MAL's person page): a pinned app bar whose
+/// The frame of the three AniList people pages: a pinned app bar whose
 /// title fades in once the name in the header scrolls under it, then [slivers]. [onNearEnd]
 /// runs when the end of the content is close (the next page of the shown list).
 class AnilistPersonFrame extends StatefulWidget {
@@ -364,7 +364,7 @@ class AnilistPersonHeader extends StatelessWidget {
   }
 }
 
-/// MAL's About / Details switch under the header.
+/// The About / Details switch under the header.
 class AnilistPersonSwitch extends StatelessWidget {
   const AnilistPersonSwitch({super.key, required this.tab, required this.onChanged, this.labels});
 
@@ -391,7 +391,7 @@ class AnilistPersonSwitch extends StatelessWidget {
   }
 }
 
-/// Section title with an optional count and trailing buttons (the MAL person page's).
+/// Section title with an optional count and trailing buttons.
 class AnilistSectionHeader extends StatelessWidget {
   const AnilistSectionHeader({
     super.key,
@@ -435,7 +435,7 @@ class AnilistSectionHeader extends StatelessWidget {
   }
 }
 
-/// A chip of a filter row (the MAL full cast page's look).
+/// A chip of a filter row.
 class AnilistChoiceChip extends StatelessWidget {
   const AnilistChoiceChip({super.key, required this.label, required this.selected, required this.onTap});
 
@@ -532,7 +532,7 @@ class AnilistFactRow {
   final bool spoiler;
 }
 
-/// The facts of a person (Simkl's and MAL's icon rows).
+/// The facts of a person, as icon rows.
 class AnilistFacts extends StatelessWidget {
   const AnilistFacts({super.key, required this.rows});
 
@@ -779,7 +779,7 @@ Widget anilistCardList<T>({
       ),
     );
 
-/// A title as a list card (the MAL voice role card): cover with the status / "+" corner,
+/// A title as a list card: cover with the status / "+" corner,
 /// "YEAR · FORMAT" badge, title, [detail] (role), and [below] (the characters or voice actors).
 class AnilistAppearanceTile extends StatelessWidget {
   const AnilistAppearanceTile({
@@ -988,7 +988,7 @@ class AnilistPeopleRow extends StatelessWidget {
   }
 }
 
-/// A person as a round card (the MAL person page's horizontal rows): picture, name, [subtitle].
+/// A person as a round card of a horizontal row: picture, name, [subtitle].
 class AnilistPersonCard extends StatelessWidget {
   const AnilistPersonCard({super.key, required this.person, required this.onTap, this.subtitle});
 
@@ -1145,7 +1145,7 @@ class AnilistRowsSkeleton extends StatelessWidget {
   }
 }
 
-/// Loading look of a person page (the MAL person page's skeleton).
+/// Loading look of a person page.
 class AnilistPersonSkeleton extends StatelessWidget {
   const AnilistPersonSkeleton({super.key, this.picture = true});
 

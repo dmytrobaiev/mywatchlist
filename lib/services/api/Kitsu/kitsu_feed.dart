@@ -232,17 +232,6 @@ class KitsuFeed {
   KitsuFeedController media(KitsuMediaKind kind, String mediaId) =>
       _scoped(KitsuFeedScope.media(kind, mediaId), (c) => _gql.mediaFeed(kind, mediaId, cursor: c));
 
-  /// The latest [limit] news posts, for a home row (the News tab's first page: one read for both).
-  Future<List<KitsuFeedPost>> newsPosts({int limit = 10}) async {
-    final page = _legacy
-        ? await _gql.groupFeed(newsGroupId, limit: limit)
-        : (await service.feed(KitsuFeedScope.news)).page;
-    return [
-      for (final item in page.items)
-        if (item.post != null) item.post!,
-    ].take(limit).toList();
-  }
-
   /// A page of the groups directory.
   Future<KitsuGroupPage> groups({int offset = 0, String sort = '-lastActivityAt', String? query, bool force = false}) =>
       _legacy

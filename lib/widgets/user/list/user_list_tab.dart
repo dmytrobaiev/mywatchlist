@@ -14,9 +14,9 @@ import 'package:mywatchlist/widgets/user/list/plan_to_watch_picker.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_controller.dart';
 
-/// Gaps of the My List grid, DailyAL's: its grid rows put each card in an
-/// equal share of the width with a padding on both sides (5 for the
-/// comfortable card, 6 for the compact and cover-only cards) and end on a
+/// Gaps of the My List grid: each card gets an equal share of the row with a
+/// padding on both sides (5 for the comfortable card, 6 for the compact and
+/// cover-only cards), and rows end on a
 /// 7 dp bottom padding, the compact and cover-only cards adding 4 on top.
 /// So the gap between columns is twice the side padding, the screen edge
 /// keeps one side padding, and the gap between rows is 7 (11 when compact).
@@ -28,7 +28,7 @@ ListGridGaps listGridGaps(DisplaySubType subType) => switch (subType) {
       _ => (column: 10, row: 7, edge: 5),
     };
 
-/// Padding around the grid: DailyAL's edge on both sides, [top] above.
+/// Padding around the grid: the grid edge on both sides, [top] above.
 EdgeInsets listGridPadding(DisplaySubType subType, {double top = 0}) {
   final edge = listGridGaps(subType).edge;
   return EdgeInsets.fromLTRB(edge, top, edge, 0);
@@ -69,7 +69,7 @@ double dynamicGridCardHeightForWidth({
 
 /// Dynamic grid delegate that sizes every card from viewport width and column
 /// count so posters display at full uncropped proportions (rounded to whole dp)
-/// with DailyAL's column and row gaps.
+/// with the [listGridGaps] column and row gaps.
 SliverGridDelegate listGridDelegate(
   ListDisplay display, {
   TextScaler textScaler = TextScaler.noScaling,

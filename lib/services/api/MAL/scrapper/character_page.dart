@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart' show englishMonth;
 
 /// A character or person page read from MyAnimeList itself
 /// (`https://myanimelist.net/character/<id>` or `/people/<id>`), the fallback
@@ -254,12 +255,11 @@ Map<String, dynamic> parseMalPersonPage(String body) {
 /// MAL's "Feb  27, 1994" (or "Feb 27" when the year is unknown, then year 2000) as Jikan's
 /// ISO date; null for "Unknown" or anything else.
 String? malBirthday(String? text) {
-  const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
   final m = RegExp(r'^([A-Za-z]{3})[a-z]*\s+(\d{1,2})(?:,\s*(\d{4}))?').firstMatch((text ?? '').trim());
   if (m == null) return null;
-  final month = months.indexOf(m[1]!.toLowerCase()) + 1;
+  final month = englishMonth(m[1]!);
   final day = int.parse(m[2]!);
-  if (month == 0 || day < 1 || day > 31) return null;
+  if (month == null || day < 1 || day > 31) return null;
   final year = m[3] ?? '2000';
   return '$year-${'$month'.padLeft(2, '0')}-${'$day'.padLeft(2, '0')}T00:00:00+00:00';
 }

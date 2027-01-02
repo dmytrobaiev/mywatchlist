@@ -8,7 +8,7 @@ import 'package:mywatchlist/widgets/Anilist/search/anilist_tag_explorer.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart'
     show FilterSheetDragControls, FilterSheetIcon, FilterSheetPillChip, filterSheetActiveColor, showDraggableFilterModalSheet;
 
-/// AniList's filter sheet, on MyAnimeList's search sheet (the shared draggable sheet: top
+/// AniList's filter sheet (the shared draggable sheet: top
 /// bar with close and reset, islands of rows that unfold their pills, sticky Apply pill):
 /// the order, format, status, season and years, genres and tags to include or exclude,
 /// minimum tag rank, tag categories, streaming (or reading) services, country, source, length
@@ -41,8 +41,8 @@ class AnilistFilterSheet extends StatefulWidget {
   final AnilistCatalogData catalog;
   final bool signedIn;
   final bool adultAllowed;
-  final ValueChanged<AnilistMediaQuery>? onApply;
-  final VoidCallback? onClose;
+  final ValueChanged<AnilistMediaQuery> onApply;
+  final VoidCallback onClose;
   final ScrollController? scrollController;
   final FilterSheetDragControls? dragControls;
 
@@ -52,8 +52,8 @@ class AnilistFilterSheet extends StatefulWidget {
     required this.catalog,
     required this.signedIn,
     required this.adultAllowed,
-    this.onApply,
-    this.onClose,
+    required this.onApply,
+    required this.onClose,
     this.scrollController,
     this.dragControls,
   });
@@ -72,8 +72,8 @@ class _AnilistFilterSheetState extends State<AnilistFilterSheet> {
 
   List<T> _toggle<T>(List<T> list, T v) => list.contains(v) ? ([...list]..remove(v)) : [...list, v];
 
-  void _apply() => widget.onApply != null ? widget.onApply!(_q) : Navigator.of(context).pop(_q);
-  void _close() => widget.onClose != null ? widget.onClose!() : Navigator.of(context).pop();
+  void _apply() => widget.onApply(_q);
+  void _close() => widget.onClose();
 
   @override
   Widget build(BuildContext context) {

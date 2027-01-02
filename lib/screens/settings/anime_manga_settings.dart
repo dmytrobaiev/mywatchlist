@@ -5,7 +5,7 @@ import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/select/select.dart';
 
-/// Settings page "Anime/Manga page settings" (DailyAL `AnimeMangaSettings`): detail page
+/// Settings page "Anime/Manga page settings": detail page
 /// switches, time zone, status of added entries and the order of the page sections. UI only:
 /// every value lives in `PreferencesBloc`.
 class AnimeMangaSettingsPage extends StatelessWidget {

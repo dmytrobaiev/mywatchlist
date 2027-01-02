@@ -122,6 +122,10 @@ const Map<String, int> _jikanMonths = {
   'december': 12,
 };
 
+/// Month number (1 to 12) of an English month name or its abbreviation
+/// ("Feb", "february"), ignoring case; null for anything else.
+int? englishMonth(String name) => _jikanMonths[name.toLowerCase()];
+
 final RegExp _jikanFullDateRe = RegExp(
   r'^([A-Za-z]{3,9})\.?\s+(\d{1,2}),\s*(\d{4})(?:\b|$)',
 );

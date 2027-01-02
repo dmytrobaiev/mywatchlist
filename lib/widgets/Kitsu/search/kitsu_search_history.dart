@@ -5,7 +5,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The Kitsu search's own memory, on the device: the last searches and the titles last opened
-/// from it, under Kitsu keys (the MyAnimeList, AniList and Simkl searches keep their own).
+/// from it, under Kitsu keys (each tracker's search keeps its own).
 class KitsuSearchHistory {
   KitsuSearchHistory({Future<SharedPreferences> Function()? prefs}) : _prefs = prefs ?? SharedPreferences.getInstance;
 

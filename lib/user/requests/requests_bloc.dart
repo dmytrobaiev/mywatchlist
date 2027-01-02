@@ -146,12 +146,12 @@ class RequestsBloc extends Bloc<RequestsEvent, RequestsState> {
   /// Rows being fetched, with the item count asked.
   final Map<SectionType, int> _inFlight = {};
 
-  bool _newsInFlight = false;
-  bool _featuresInFlight = false;
+  /// Article lists being fetched ('news', 'features').
+  final Set<String> _articlesInFlight = {};
   final List<Completer<void>> _idleWaiters = [];
 
   bool get _hasInFlight =>
-      _inFlight.isNotEmpty || _newsInFlight || _featuresInFlight;
+      _inFlight.isNotEmpty || _articlesInFlight.isNotEmpty;
 
   void _notifyIfIdle() {
     if (_hasInFlight || _idleWaiters.isEmpty) return;
@@ -264,23 +264,20 @@ class RequestsBloc extends Bloc<RequestsEvent, RequestsState> {
         final cached = await _cache.getCachedAnimeList(
             cacheKey, event.cacheDurationHours * 3600);
         if (cached != null) {
-          debugPrint('📦 Cache hit: $cacheKey');
           show(cached);
           return;
         }
       }
 
       try {
-        debugPrint('🌐 API call: $cacheKey');
         final items = await _fetchRow(type, limit);
         show(items);
         await _cache.cacheAnimeList(cacheKey, items);
       } catch (e) {
-        debugPrint('❌ Error loading $cacheKey: $e');
+        if (kDebugMode) debugPrint('Home row $cacheKey failed: $e');
         final fallback =
             await _cache.getCachedAnimeList(cacheKey, _fallbackExpiry);
         if (fallback != null) {
-          debugPrint('📦 Offline fallback: $cacheKey');
           show(fallback);
         } else if (!superseded()) {
           emit(state.withRowFailed(type));
@@ -290,16 +287,6 @@ class RequestsBloc extends Bloc<RequestsEvent, RequestsState> {
       if (_inFlight[type] == limit) _inFlight.remove(type);
       _notifyIfIdle();
     }
-  }
-
-  Future<List<Map<String, String>>> getNewsorFeaturedList() async {
-    Map<String, dynamic>? data = await malScraper.getAnimeNews();
-    return _articles(data);
-  }
-
-  Future<List<Map<String, String>>> getFeaturedList() async {
-    Map<String, dynamic>? data = await malScraper.getAnimeFeatured();
-    return _articles(data);
   }
 
   static List<Map<String, String>> _articles(Map<String, dynamic>? data) {
@@ -313,79 +300,65 @@ class RequestsBloc extends Bloc<RequestsEvent, RequestsState> {
         .cast<Map<String, String>>();
   }
 
-  Future<void> _onLoadFeatures(
-      LoadFeaturesEvent event, Emitter<RequestsState> emit) async {
-    if (_featuresInFlight) return;
-    if (!event.forceUpdate && state.isFeaturesLoaded) return;
-    const cacheKey = 'features';
-    _featuresInFlight = true;
-    try {
-      if (!event.forceUpdate) {
-        final cached = await _cache.getCachedNewsList(
-            cacheKey, event.cacheDurationHours * 3600);
-        if (cached != null) {
-          debugPrint('📦 Cache hit: $cacheKey');
-          emit(state.copyWith(
-              features: cached, isFeaturesLoaded: true, isFeaturesFailed: false));
-          return;
-        }
-      }
-      try {
-        debugPrint('🌐 API call: $cacheKey');
-        final features = await getFeaturedList();
-        emit(state.copyWith(
-            features: features, isFeaturesLoaded: true, isFeaturesFailed: false));
-        await _cache.cacheNewsList(cacheKey, features);
-      } catch (e) {
-        final fallback =
-            await _cache.getCachedNewsList(cacheKey, _fallbackExpiry);
-        if (fallback != null) {
-          debugPrint('📦 Offline fallback: $cacheKey');
-          emit(state.copyWith(
-              features: fallback, isFeaturesLoaded: true, isFeaturesFailed: false));
-        } else {
-          emit(state.copyWith(isFeaturesFailed: true));
-        }
-      }
-    } finally {
-      _featuresInFlight = false;
-      _notifyIfIdle();
-    }
-  }
+  Future<void> _onLoadFeatures(LoadFeaturesEvent event, Emitter<RequestsState> emit) =>
+      _loadArticles(
+        cacheKey: 'features',
+        loaded: state.isFeaturesLoaded,
+        forceUpdate: event.forceUpdate,
+        cacheDurationHours: event.cacheDurationHours,
+        fetch: () async => _articles(await malScraper.getAnimeFeatured()),
+        onLoaded: (list) => emit(
+            state.copyWith(features: list, isFeaturesLoaded: true, isFeaturesFailed: false)),
+        onFailed: () => emit(state.copyWith(isFeaturesFailed: true)),
+      );
 
-  Future<void> _onLoadNews(
-      LoadNewsEvent event, Emitter<RequestsState> emit) async {
-    if (_newsInFlight) return;
-    if (!event.forceUpdate && state.isNewsLoaded) return;
-    const cacheKey = 'news';
-    _newsInFlight = true;
+  Future<void> _onLoadNews(LoadNewsEvent event, Emitter<RequestsState> emit) => _loadArticles(
+        cacheKey: 'news',
+        loaded: state.isNewsLoaded,
+        forceUpdate: event.forceUpdate,
+        cacheDurationHours: event.cacheDurationHours,
+        fetch: () async => _articles(await malScraper.getAnimeNews()),
+        onLoaded: (list) =>
+            emit(state.copyWith(news: list, isNewsLoaded: true, isNewsFailed: false)),
+        onFailed: () => emit(state.copyWith(isNewsFailed: true)),
+      );
+
+  /// Loads one article list (news or featured): the cache unless [forceUpdate], else the
+  /// website, else what the cache still holds (offline).
+  Future<void> _loadArticles({
+    required String cacheKey,
+    required bool loaded,
+    required bool forceUpdate,
+    required int cacheDurationHours,
+    required Future<List<Map<String, String>>> Function() fetch,
+    required void Function(List<Map<String, String>> list) onLoaded,
+    required void Function() onFailed,
+  }) async {
+    if (_articlesInFlight.contains(cacheKey)) return;
+    if (!forceUpdate && loaded) return;
+    _articlesInFlight.add(cacheKey);
     try {
-      if (!event.forceUpdate) {
-        final cached = await _cache.getCachedNewsList(
-            cacheKey, event.cacheDurationHours * 3600);
+      if (!forceUpdate) {
+        final cached = await _cache.getCachedNewsList(cacheKey, cacheDurationHours * 3600);
         if (cached != null) {
-          debugPrint('📦 Cache hit: $cacheKey');
-          emit(state.copyWith(news: cached, isNewsLoaded: true, isNewsFailed: false));
+          onLoaded(cached);
           return;
         }
       }
       try {
-        debugPrint('🌐 API call: $cacheKey');
-        final news = await getNewsorFeaturedList();
-        emit(state.copyWith(news: news, isNewsLoaded: true, isNewsFailed: false));
-        await _cache.cacheNewsList(cacheKey, news);
+        final list = await fetch();
+        onLoaded(list);
+        await _cache.cacheNewsList(cacheKey, list);
       } catch (e) {
-        final fallback =
-            await _cache.getCachedNewsList(cacheKey, _fallbackExpiry);
+        final fallback = await _cache.getCachedNewsList(cacheKey, _fallbackExpiry);
         if (fallback != null) {
-          debugPrint('📦 Offline fallback: $cacheKey');
-          emit(state.copyWith(news: fallback, isNewsLoaded: true, isNewsFailed: false));
+          onLoaded(fallback);
         } else {
-          emit(state.copyWith(isNewsFailed: true));
+          onFailed();
         }
       }
     } finally {
-      _newsInFlight = false;
+      _articlesInFlight.remove(cacheKey);
       _notifyIfIdle();
     }
   }

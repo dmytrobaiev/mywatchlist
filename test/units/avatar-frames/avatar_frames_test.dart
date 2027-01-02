@@ -17,23 +17,23 @@ void main() {
       batchWindow: const Duration(milliseconds: 5),
       client: MockClient((request) async {
         calls.add(request.url);
-        return http.Response(jsonEncode({'frames': {'goddivor': _flames}}), 200);
+        return http.Response(jsonEncode({'frames': {'sample_user': _flames}}), 200);
       }),
     );
 
-    final results = await Future.wait([frames.frameOf('Goddivor'), frames.frameOf('someone'), frames.frameOf('GODDIVOR')]);
+    final results = await Future.wait([frames.frameOf('Sample_user'), frames.frameOf('someone'), frames.frameOf('SAMPLE_USER')]);
 
     expect(calls, hasLength(1));
     expect(calls.single.path, '/api/frames/equipped');
     expect(calls.single.queryParameters['tracker'], 'mal');
-    expect(calls.single.queryParameters['users']!.split(','), unorderedEquals(['goddivor', 'someone']));
+    expect(calls.single.queryParameters['users']!.split(','), unorderedEquals(['sample_user', 'someone']));
     expect(results[0]!.id, 'flames');
     expect(results[0]!.scale, 1.4);
     expect(results[1], isNull);
     expect(results[2], results[0]);
 
     expect(frames.isKnown('someone'), isTrue, reason: 'no frame is an answer too');
-    await frames.frameOf('goddivor');
+    await frames.frameOf('sample_user');
     expect(calls, hasLength(1), reason: 'served from the cache');
   });
 
@@ -49,12 +49,12 @@ void main() {
       }),
     );
 
-    expect(await frames.frameOf('goddivor'), isNull);
+    expect(await frames.frameOf('sample_user'), isNull);
     now = now.add(const Duration(seconds: 30));
-    await frames.frameOf('goddivor');
+    await frames.frameOf('sample_user');
     expect(calls, 1);
     now = now.add(const Duration(minutes: 1));
-    await frames.frameOf('goddivor');
+    await frames.frameOf('sample_user');
     expect(calls, 2, reason: 'a failure is retried after failureTtl, not after the full ttl');
   });
 
@@ -80,7 +80,7 @@ void main() {
     var notified = 0;
     frames.addListener(() => notified++);
 
-    final result = await frames.equip('flames', username: 'Goddivor');
+    final result = await frames.equip('flames', username: 'Sample_user');
 
     expect(sent!.method, 'PUT');
     expect(sent!.url.path, '/api/frames/mine');
@@ -89,7 +89,7 @@ void main() {
     expect(result!.equipped, 'flames');
     expect(result.available.single.name, 'Flammes');
     expect(result.available.single.expiresAt, DateTime.utc(2026, 12, 31));
-    expect(frames.cached('goddivor')!.id, 'flames');
+    expect(frames.cached('sample_user')!.id, 'flames');
     expect(notified, 1);
   });
 
@@ -101,12 +101,12 @@ void main() {
 
   testWidgets('FramedAvatar draws the frame around the avatar without changing its size', (tester) async {
     final frames = AvatarFrames(client: MockClient((_) async => http.Response('{}', 200)));
-    frames.put('goddivor', AvatarFrame.fromJson(_flames));
+    frames.put('sample_user', AvatarFrame.fromJson(_flames));
 
     await tester.pumpWidget(MaterialApp(
       home: Center(
         child: FramedAvatar(
-          username: 'Goddivor',
+          username: 'Sample_user',
           size: 72,
           frames: frames,
           child: const ColoredBox(color: Colors.blue, key: Key('avatar')),
@@ -125,17 +125,17 @@ void main() {
     expect(frameCenter.dy, closeTo(avatarCenter.dy - 0.08 * 72, 0.01));
 
     // Removing the frame (e.g. from the sheet) updates the avatar at once.
-    frames.put('goddivor', null);
+    frames.put('sample_user', null);
     await tester.pump();
     expect(frameImage, findsNothing);
   });
 
   testWidgets('a framed avatar swaps to its borderless version', (tester) async {
     final frames = AvatarFrames(client: MockClient((_) async => http.Response('{}', 200)));
-    frames.put('goddivor', AvatarFrame.fromJson(_flames));
+    frames.put('sample_user', AvatarFrame.fromJson(_flames));
     Widget app() => MaterialApp(
           home: FramedAvatar(
-            username: 'goddivor',
+            username: 'sample_user',
             size: 36,
             frames: frames,
             framedChild: const SizedBox(key: Key('borderless')),
@@ -147,19 +147,19 @@ void main() {
     expect(find.byKey(const Key('borderless')), findsOneWidget);
     expect(find.byKey(const Key('bordered')), findsNothing);
 
-    frames.put('goddivor', null);
+    frames.put('sample_user', null);
     await tester.pump();
     expect(find.byKey(const Key('bordered')), findsOneWidget, reason: 'no frame: the usual border is back');
   });
 
   testWidgets('the picture grows to fill a hole larger than the avatar; the frame keeps its place', (tester) async {
     final frames = AvatarFrames(client: MockClient((_) async => http.Response('{}', 200)));
-    frames.put('goddivor', AvatarFrame.fromJson({..._flames, 'hole': 0.8, 'hx': 0.02, 'hy': 0.03}));
+    frames.put('sample_user', AvatarFrame.fromJson({..._flames, 'hole': 0.8, 'hx': 0.02, 'hy': 0.03}));
 
     await tester.pumpWidget(MaterialApp(
       home: Center(
         child: FramedAvatar(
-          username: 'goddivor',
+          username: 'sample_user',
           size: 50,
           frames: frames,
           child: const ColoredBox(color: Colors.blue, key: Key('avatar')),

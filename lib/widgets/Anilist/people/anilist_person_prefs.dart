@@ -7,7 +7,7 @@ class AnilistPersonPrefs {
 
   static const String key = 'anilist_person_titles_grid';
 
-  /// The last known choice (grid by default, like MAL's person page).
+  /// The last known choice (grid by default).
   static bool grid = true;
   static bool _loaded = false;
 

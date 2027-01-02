@@ -22,7 +22,7 @@ import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 /// Every data section below the first screen loads only when it scrolls near the viewport
 /// ([AsyncSection]) and its answer is cached for ten minutes, so switching between Anime and
 /// Manga or coming back to the tab is instant. Searching lives in the search screen, opened from
-/// the app bar's search icon (DailyAL has no second search field on this page).
+/// the app bar's search icon.
 class MalExplorePage extends StatefulWidget {
   const MalExplorePage({super.key});
 
@@ -60,8 +60,8 @@ class _MalExplorePageState extends State<MalExplorePage> {
   Widget build(BuildContext context) {
     final category = _category;
     final isAnime = _isAnime;
-    // The floating app bar leaves with the content; DailyAL keeps the status bar tinted, so the
-    // page never draws its cards under the clock.
+    // The floating app bar leaves with the content; the status bar stays tinted, so the page
+    // never draws its cards under the clock.
     return Stack(
       children: [
         NotificationListener<ScrollNotification>(
@@ -234,7 +234,7 @@ class _MalExplorePageState extends State<MalExplorePage> {
 ///
 /// [PageStorage] files a scroll position under the [PageStorageKey]s above it. Every horizontal
 /// list of the page sat under the page's single `explore-<category>` key, so they all shared one
-/// slot, and DailyAL's year row of the seasonal picker (a `ScrollablePositionedList`) stores an
+/// slot, and the year row of the seasonal picker (a `ScrollablePositionedList`) stores an
 /// `ItemPosition` there, not an offset: each list built after it then failed with
 /// `'ItemPosition' is not a subtype of type 'double?'` and drew a grey box.
 class ExploreStorage {

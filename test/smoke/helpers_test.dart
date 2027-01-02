@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/constants/constants.dart';
-import 'package:mywatchlist/utils/file_extensions.dart';
 import 'package:mywatchlist/utils/url_formatter.dart';
 
 void main() {
@@ -24,20 +23,6 @@ void main() {
     });
   });
 
-  group('path string helpers', () {
-    test('detect image paths case-insensitively', () {
-      expect('/tmp/cover.JPG'.isImagePath, isTrue);
-      expect('/tmp/cover.webp'.fileExtension, 'webp');
-      expect('/tmp/notes.txt'.isImagePath, isFalse);
-    });
-
-    test('split a path into name and directory', () {
-      expect('/a/b/poster.png'.fileName, 'poster.png');
-      expect('/a/b/poster.png'.fileNameWithoutExtension, 'poster');
-      expect('/a/b/poster.png'.directory, '/a/b');
-    });
-  });
-
   group('constants helpers', () {
     test('nullOrEmpty handles null, Strings, Iterables, and Maps', () {
       expect(nullOrEmpty(null), isTrue);
@@ -53,14 +38,6 @@ void main() {
 
     test('formatText flattens every kind of line break', () {
       expect(formatText('a\nb\r\nc\rd'), 'a b c d');
-    });
-
-    test('tryAt returns null out of range instead of throwing', () {
-      final list = [10, 20];
-      expect(list.tryAt(), 10);
-      expect(list.tryAt(1), 20);
-      expect(list.tryAt(2), isNull);
-      expect(list.tryAt(-1), isNull);
     });
 
     test('getUserImage builds the MAL CDN avatar URL', () {

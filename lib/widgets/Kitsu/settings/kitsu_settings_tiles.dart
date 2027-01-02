@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-// The rows of the Kitsu settings, copied from MyAnimeList's settings hub and pages.
+// The rows of the Kitsu settings hub and pages.
 
-/// The title of one group of the hub (MyAnimeList's hub header).
+/// The title of one group of the hub.
 class KitsuSettingsHeader extends StatelessWidget {
   final String title;
   const KitsuSettingsHeader(this.title, {super.key});
@@ -26,8 +26,7 @@ class KitsuSettingsHeader extends StatelessWidget {
   }
 }
 
-/// One tile of the hub: icon (or [leading]), bold title, two-line description, chevron
-/// (MyAnimeList's hub tile).
+/// One tile of the hub: icon (or [leading]), bold title, two-line description, chevron.
 class KitsuSettingsTile extends StatelessWidget {
   final IconData? icon;
   final Widget? leading;

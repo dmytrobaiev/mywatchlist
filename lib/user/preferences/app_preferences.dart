@@ -4,7 +4,7 @@ import 'package:mywatchlist/user/preferences/general_preferences.dart';
 import 'package:mywatchlist/user/preferences/list_preferences.dart';
 import 'package:mywatchlist/user/preferences/notification_preferences.dart';
 
-/// Every DailyAL preference of the app, in four groups. Immutable: change it through
+/// Every preference of the app, in four groups. Immutable: change it through
 /// `PreferencesBloc` events, read it with `Preferences.current` (or the bloc state in widgets).
 class AppPreferences extends Equatable {
   final GeneralPreferences general;

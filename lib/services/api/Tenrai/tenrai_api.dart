@@ -1,5 +1,5 @@
 // Generated from Tenrai's OpenAPI document (api.tenrai.org/documentation/openapi.json,
-// 103 GET paths) by the tenrai-client unit; edit by hand only with the spec next to you.
+// 103 GET paths), one method per path; edit by hand only with the spec next to you.
 import 'package:mywatchlist/services/api/Jikan/jikan_anime.dart' show JikanAnime;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_character.dart' show AnimeCharacter;
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart' show AnimeEpisodesResponse;

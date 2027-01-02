@@ -55,7 +55,7 @@ class MalTimeZone {
       await prefs.setInt(_askedKey, now.millisecondsSinceEpoch);
       if (fetched != null && fetched.trim().isNotEmpty) await remember(fetched, prefs: prefs);
     } catch (e) {
-      debugPrint('MAL time zone unavailable ($e)');
+      if (kDebugMode) debugPrint('MAL time zone unavailable ($e)');
     }
   }
 

@@ -12,7 +12,7 @@ bool watchShowPrivateNotes(BuildContext context) =>
     context.select<PreferencesBloc?, bool>((bloc) =>
         (bloc?.state ?? Preferences.current).content.showPrivateNotes);
 
-/// Local-only note of one entry (DAL e773650): loaded from
+/// Local-only note of one entry: loaded from
 /// [PrivateNotesStore], displayed as an [EditNoteCard] with a lock icon.
 /// When [onOpenEditor] is supplied (e.g. by Quick Edit's in-sheet note editor),
 /// tapping delegates to that callback; otherwise falls back to [showTextEditor].
@@ -100,7 +100,6 @@ class _PrivateNoteFieldState extends State<PrivateNoteField> {
       key: const ValueKey('edit-private-note'),
       icon: Icons.lock_outline,
       emptyTitle: S.current.Qer_Add_Private_Note,
-      emptySubtitle: S.current.Private_Note_Local_Only,
       populatedCaption: S.current.Private_Note,
       text: widget.textOverride ?? _text,
       enabled: _loaded,

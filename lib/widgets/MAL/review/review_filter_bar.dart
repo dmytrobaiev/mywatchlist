@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart' show recommendationColor;
@@ -28,7 +27,6 @@ class ReviewFilters {
 /// Sentiment pills, and Tag/Flag pills in one sleek horizontal M3 capsule strip.
 class ReviewFilterBar extends StatelessWidget {
   final ReviewFilters filters;
-  final Map<int, int> distribution;
   final List<String> tags;
   final ValueChanged<ReviewFilters> onChanged;
   final EdgeInsetsGeometry padding;
@@ -36,23 +34,16 @@ class ReviewFilterBar extends StatelessWidget {
   const ReviewFilterBar({
     super.key,
     required this.filters,
-    required this.distribution,
     required this.tags,
     required this.onChanged,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
   });
 
-  static const Set<String> _sentimentTags = {
-    'Recommended',
-    'Mixed Feelings',
-    'Not Recommended',
-  };
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final sentiments = [for (final t in tags) if (_sentimentTags.contains(t)) t];
-    final otherTags = [for (final t in tags) if (!_sentimentTags.contains(t)) t];
+    final sentiments = [for (final t in tags) if (malReviewSentimentTags.contains(t)) t];
+    final otherTags = [for (final t in tags) if (!malReviewSentimentTags.contains(t)) t];
 
     return Padding(
       padding: padding,
@@ -207,7 +198,7 @@ class ReviewFilterBar extends StatelessWidget {
               const SizedBox(width: 4),
             ],
             Text(
-              tag,
+              reviewTagLabel(tag),
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
@@ -250,87 +241,6 @@ class _Pill extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Bars of the number of reviews per score (1 to 10).
-class ReviewDistributionDialog extends StatelessWidget {
-  final Map<int, int> distribution;
-
-  const ReviewDistributionDialog({super.key, required this.distribution});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final format = NumberFormat.compact(locale: Localizations.localeOf(context).toString());
-    final maxCount = distribution.values.reduce((a, b) => a > b ? a : b);
-    final total = distribution.values.fold(0, (a, b) => a + b);
-
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Row(
-        children: [
-          Icon(Icons.bar_chart, color: theme.colorScheme.primary, size: 22),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(S.current.Social_Reviews_Score_Distribution, style: const TextStyle(fontSize: 16)),
-          ),
-        ],
-      ),
-      content: SizedBox(
-        width: double.maxFinite,
-        height: 260,
-        child: Column(
-          children: [
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (var score = 1; score <= 10; score++)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            if ((distribution[score] ?? 0) > 0)
-                              Text(format.format(distribution[score]), style: const TextStyle(fontSize: 9)),
-                            const SizedBox(height: 4),
-                            Container(
-                              height: maxCount > 0 ? (distribution[score] ?? 0) / maxCount * 180 : 0,
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primary,
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              '$score',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              S.current.Social_Reviews_Count(total),
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(S.current.Social_Close)),
-      ],
     );
   }
 }

@@ -17,7 +17,7 @@ import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 
-/// The expanded app bar of the AniList title page (the MAL page's header): AniList's banner
+/// The expanded app bar of the AniList title page: AniList's banner
 /// faded into the page (the cover without one), the title logo (else the title in two
 /// lines), the cover card and the facts column.
 ///
@@ -105,7 +105,7 @@ class AnilistDetailHeader extends StatelessWidget {
   }
 }
 
-/// The picture behind the header, faded into the page colour (the MAL page's): a wide banner
+/// The picture behind the header, faded into the page colour: a wide banner
 /// gets a lighter veil than the cover. With the "detail background" preference off, or no
 /// picture, it is the page colour.
 class AnilistHeaderBackground extends StatelessWidget {
@@ -362,7 +362,7 @@ class _MoreInfoButton extends StatelessWidget {
   }
 }
 
-/// The MAL cover's segmented switch with the titles AniList has: romaji, English, native. It
+/// The cover's segmented switch with the titles AniList has: romaji, English, native. It
 /// opens on the user's preferred title; a tap changes this page only.
 class AnilistTitleLangSwitch extends StatelessWidget {
   final List<AnilistTitleLang> langs;
@@ -451,7 +451,7 @@ AnilistRanking? anilistTopRanking(AnilistMediaDetail d, {required bool rated}) {
   return null;
 }
 
-/// The facts right of the cover (the MAL page's column): AniList rank and 18+ mark, the
+/// The facts right of the cover: AniList rank and 18+ mark, the
 /// score ring with AniList's %, the users who scored it, the format / season / status chips,
 /// then the user's progress or the next episode's countdown, the season, the studio, the
 /// popularity rank and the members with the favourites.

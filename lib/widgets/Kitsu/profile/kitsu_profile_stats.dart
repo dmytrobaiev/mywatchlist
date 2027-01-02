@@ -14,7 +14,7 @@ String formatKitsuTime(Duration time) {
   return s.Kitsu_Time_Hours(time.inHours, time.inMinutes % 60);
 }
 
-/// The Stats tab, MAL's: the Anime / Manga switch, the key numbers (time, titles, episodes or
+/// The Stats tab: the Anime / Manga switch, the key numbers (time, titles, episodes or
 /// chapters, completed), where the user stands among Kitsu users, the category breakdown, the
 /// activity heatmap and the release years of the list. Everything comes from Kitsu's `stats`,
 /// read with the profile: the tab sends nothing.
@@ -50,7 +50,7 @@ class _KitsuStatsSectionState extends State<KitsuStatsSection> with AutomaticKee
         ),
       if (stats.days.isNotEmpty)
         ChartCard(
-          title: s.Alpp_Activity_History,
+          title: s.Kitsu_Tab_Activity,
           subtitle: _anime
               ? s.Kpr_Heatmap_Episodes(stats.days.fold<int>(0, (a, d) => a + d.units))
               : s.Kpr_Heatmap_Chapters(stats.days.fold<int>(0, (a, d) => a + d.units)),
@@ -78,8 +78,8 @@ class _KitsuStatsSectionState extends State<KitsuStatsSection> with AutomaticKee
               child: CategoryToggle<bool>(
                 fontSize: 19,
                 items: [
-                  CategoryToggleItem(value: true, label: s.Prof_Anime),
-                  CategoryToggleItem(value: false, label: s.Prof_Manga),
+                  CategoryToggleItem(value: true, label: s.Kpe_Anime),
+                  CategoryToggleItem(value: false, label: s.Kmp_Type_Manga),
                 ],
                 selected: _anime,
                 onSelected: (value) => setState(() => _anime = value),
@@ -116,7 +116,7 @@ class _KitsuStatsSectionState extends State<KitsuStatsSection> with AutomaticKee
   }
 }
 
-/// The key numbers on one flat card (MAL's): the value in large, its label under it.
+/// The key numbers on one flat card: the value in large, its label under it.
 class _SummaryCard extends StatelessWidget {
   final KitsuMediaStats stats;
   final bool anime;
@@ -131,7 +131,7 @@ class _SummaryCard extends StatelessWidget {
     final tiles = <(String, String)>[
       (anime ? s.Kitsu_Stat_Time_Watched : s.Kitsu_Stat_Time_Read,
           stats.time == Duration.zero ? s.Pp_No_Value : formatKitsuTime(stats.time)),
-      (s.Prof_Entries_Label, kitsuNumber(stats.media)),
+      (s.Kit_Entries_Label, kitsuNumber(stats.media)),
       (anime ? s.Kitsu_Stat_Episodes : s.Kitsu_Stat_Chapters, kitsuNumber(stats.units)),
       (s.Kitsu_Stat_Completed, kitsuNumber(stats.completed)),
     ];
@@ -191,7 +191,7 @@ class _PercentileCard extends StatelessWidget {
     final rows = <(String, double)>[
       if (stats.timePercentile != null)
         (anime ? s.Kitsu_Stat_Time_Watched : s.Kitsu_Stat_Time_Read, stats.timePercentile!),
-      if (stats.mediaPercentile != null) (s.Prof_Entries_Label, stats.mediaPercentile!),
+      if (stats.mediaPercentile != null) (s.Kit_Entries_Label, stats.mediaPercentile!),
       if (stats.unitsPercentile != null)
         (anime ? s.Kitsu_Stat_Episodes : s.Kitsu_Stat_Chapters, stats.unitsPercentile!),
     ];

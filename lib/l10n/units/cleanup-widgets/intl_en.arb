@@ -1,0 +1,15 @@
+{
+  "@@locale": "en",
+  "Ptw_Pick_Watch": "Pick something to watch",
+  "Ptw_Pick_Read": "Pick something to read",
+  "Ptw_Rolling_Watch": "Rolling through your Plan to Watch",
+  "Ptw_Rolling_Read": "Rolling through your Plan to Read",
+  "Ptw_Picked_Watch": "Picked from your Plan to Watch",
+  "Ptw_Picked_Read": "Picked from your Plan to Read",
+  "Ptw_Pick_For_Me": "Pick for me",
+  "Ptw_Picking": "Picking",
+  "Ptw_Roll_Again": "Roll again",
+  "Edit_Times_Suffix": "Times",
+  "Card_Short_Rewatching": "RW",
+  "Card_Short_Rereading": "RR"
+}

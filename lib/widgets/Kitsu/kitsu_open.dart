@@ -3,7 +3,7 @@ import 'package:mywatchlist/pages/Kitsu/kitsu_media_page.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
 
-/// Opens the native Kitsu title page of [media] (MAL's layout, Kitsu's data only).
+/// Opens the native Kitsu title page of [media] (Kitsu's data only).
 Future<void> openKitsuMedia(BuildContext context, KitsuMedia media) => openKitsuTitle(
       context,
       kind: media.isAnime ? KitsuMediaKind.anime : KitsuMediaKind.manga,

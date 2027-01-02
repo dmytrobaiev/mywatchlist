@@ -8,10 +8,9 @@ import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
-// Building blocks of the Kitsu title page, in the look of the MAL page's sections (copied, not
-// shared: the MAL widgets take MAL models).
+// Building blocks of the Kitsu title page sections.
 
-/// Words separated by small dots, centred (the MAL page's genres line); tappable with [onTap].
+/// Words separated by small dots, centred (the genres line); tappable with [onTap].
 class KitsuDotWrap extends StatelessWidget {
   final List<String> words;
   final void Function(int index)? onTap;
@@ -52,7 +51,7 @@ class KitsuDotWrap extends StatelessWidget {
   }
 }
 
-/// A long body folded to [collapsedHeight] behind a fade, with the MAL page's arrow to unfold.
+/// A long body folded to [collapsedHeight] behind a fade, with an arrow to unfold.
 class KitsuFoldedBody extends StatefulWidget {
   final Widget child;
   final bool foldable;
@@ -127,7 +126,7 @@ class _KitsuFoldedBodyState extends State<KitsuFoldedBody> {
   }
 }
 
-/// MAL's text link of a section title ("Watch order ›", "12 entries ›", "View All (93) ›"):
+/// The text link of a section title ("Watch order ›", "12 entries ›", "View All (93) ›"):
 /// muted medium text and a chevron, 48 dp high.
 class KitsuTextLink extends StatelessWidget {
   final String label;
@@ -169,7 +168,7 @@ class KitsuTextLink extends StatelessWidget {
   }
 }
 
-/// Small dark label over a picture (the MAL episode card's badges).
+/// Small dark label over a picture (the episode card's badges).
 class KitsuPictureBadge extends StatelessWidget {
   final String text;
   final Widget? icon;
@@ -196,7 +195,7 @@ class KitsuPictureBadge extends StatelessWidget {
       );
 }
 
-/// Width of the episode and video cards; pictures are 16:9 (the MAL page's media cards).
+/// Width of the episode and video cards; pictures are 16:9.
 const double kitsuMediaCardWidth = 220;
 const double kitsuMediaPictureHeight = kitsuMediaCardWidth * 9 / 16;
 
@@ -267,7 +266,7 @@ class KitsuWidePicture extends StatelessWidget {
   }
 }
 
-/// A row of media cards (episodes, videos) at the MAL page's height.
+/// A row of media cards (episodes, videos).
 class KitsuCardRow extends StatelessWidget {
   final int count;
   final IndexedWidgetBuilder itemBuilder;
@@ -293,8 +292,8 @@ class KitsuCardRow extends StatelessWidget {
       );
 }
 
-/// Pages of [rowsPerPage] rows swiped sideways, a slice of the next page showing (the MAL
-/// page's characters grid).
+/// Pages of [rowsPerPage] rows swiped sideways, a slice of the next page showing (the
+/// characters grid).
 class KitsuRowPages extends StatefulWidget {
   final int length;
   final Widget Function(int index) itemBuilder;

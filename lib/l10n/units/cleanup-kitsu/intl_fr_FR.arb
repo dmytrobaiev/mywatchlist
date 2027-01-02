@@ -1,0 +1,10 @@
+{
+  "@@locale": "fr_FR",
+  "Kcl_Rel_Alternative": "Version alternative",
+  "Kcl_Episode_Short": "Ép. {number}",
+  "@Kcl_Episode_Short": { "placeholders": { "number": { "type": "int" } } },
+  "Kcl_Episode_Range": "Ép. {first} à {last}",
+  "@Kcl_Episode_Range": { "placeholders": { "first": { "type": "int" }, "last": { "type": "int" } } },
+  "Kcl_Episode_Of_Total": "{episodes} / {total}",
+  "@Kcl_Episode_Of_Total": { "placeholders": { "episodes": { "type": "String" }, "total": { "type": "int" } } }
+}

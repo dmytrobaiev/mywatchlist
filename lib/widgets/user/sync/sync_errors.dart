@@ -12,8 +12,7 @@ class SyncAuthRequired implements Exception {
 class SyncRequestFailed implements Exception {
   final AccountType tracker;
   final int? statusCode;
-  final String detail;
-  const SyncRequestFailed(this.tracker, this.statusCode, [this.detail = '']);
+  const SyncRequestFailed(this.tracker, this.statusCode);
   @override
   String toString() => 'SyncRequestFailed(${tracker.name}, $statusCode)';
 }

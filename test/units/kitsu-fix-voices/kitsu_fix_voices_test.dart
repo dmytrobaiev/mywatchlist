@@ -103,7 +103,7 @@ void main() {
     });
   });
 
-  test('no GraphQL document asks the voices of a character any more', () {
+  test('no GraphQL document asks the voices of a character', () {
     // GraphQL's voices of a character are always empty; a person's voices (person → voices →
     // mediaCharacter) are filled and stay.
     final voices = RegExp(r'(?<![A-Za-z0-9_])voices\s*\(');

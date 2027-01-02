@@ -74,7 +74,7 @@ class AppImage extends StatelessWidget {
   /// Clips the image, its placeholder and its error widget.
   final BorderRadius? borderRadius;
 
-  /// Fade from the placeholder once the image is ready. Zero (the default, as DailyAL) costs
+  /// Fade from the placeholder once the image is ready. Zero (the default) costs
   /// nothing; keep any other value short (≤ 150 ms) and off repeated list items.
   final Duration fadeInDuration;
 

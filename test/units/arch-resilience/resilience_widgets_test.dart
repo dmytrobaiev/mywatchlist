@@ -107,7 +107,7 @@ void main() {
     });
   });
 
-  group('DiagnosticsScreen', () {
+  group('DiagnosticsGroups', () {
     testWidgets('displays SQLite table counts, QueryCache stats, and outbox summary',
         (tester) async {
       late AppDatabase db;
@@ -124,10 +124,14 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: DiagnosticsScreen(
-            database: db,
-            queryCache: cache,
-            writeQueue: queue,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: DiagnosticsGroups(
+                database: db,
+                queryCache: cache,
+                writeQueue: queue,
+              ),
+            ),
           ),
         ),
       );
@@ -139,7 +143,6 @@ void main() {
       }
       await tester.pumpAndSettle();
 
-      expect(find.text(S.current.Are_Diag_Title), findsOneWidget);
       expect(find.text(S.current.Are_Diag_Sec_Sqlite), findsOneWidget);
       expect(find.text('works'), findsOneWidget);
       expect(find.text('pending_writes'), findsOneWidget);

@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/screens/music/home/music_seasons.dart';
 import 'package:mywatchlist/services/music/music_models.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/music/music_widgets.dart';
@@ -60,13 +61,10 @@ String musicAnimeLine(MusicAnime anime) {
   return [if (when.isNotEmpty) when, if (format != null) format].join(' · ');
 }
 
-String? musicSeasonName(String? season) => switch (season?.toUpperCase()) {
-      'WINTER' => S.current.Dh_Winter,
-      'SPRING' => S.current.Dh_Spring,
-      'SUMMER' => S.current.Dh_Summer,
-      'FALL' => S.current.Dh_Fall,
-      _ => null,
-    };
+String? musicSeasonName(String? season) {
+  final key = season?.toUpperCase();
+  return MusicSeasonId.all.contains(key) ? MusicSeasonId.seasonName(key!) : null;
+}
 
 String? musicFormatName(String? format) => switch (format?.toUpperCase()) {
       null || 'UNKNOWN' || '' => null,
@@ -76,13 +74,16 @@ String? musicFormatName(String? format) => switch (format?.toUpperCase()) {
       final f => f,
     };
 
+/// What [musicSeasonOrder] gives an unknown season.
+const int musicSeasonUnknown = 4;
+
 /// Order of a season inside a year (unknown last).
 int musicSeasonOrder(String? season) => switch (season?.toUpperCase()) {
       'WINTER' => 0,
       'SPRING' => 1,
       'SUMMER' => 2,
       'FALL' => 3,
-      _ => 4,
+      _ => musicSeasonUnknown,
     };
 
 /// Release order: year, then season (unknown years last).
@@ -279,23 +280,31 @@ class MusicArtistAvatar extends StatelessWidget {
   }
 }
 
-/// A 2×2 mosaic of covers (a franchise's anime); one cover fills it alone.
+/// A 2×2 mosaic of the first four covers (a franchise's anime, a playlist); with fewer,
+/// the first cover fills it alone, or [icon] without any.
 class MusicCoverMosaic extends StatelessWidget {
-  const MusicCoverMosaic({super.key, required this.covers, this.size = 132});
+  const MusicCoverMosaic({
+    super.key,
+    required this.covers,
+    this.size = 132,
+    this.radius = 12,
+    this.icon = Icons.collections_bookmark_outlined,
+  });
 
   final List<String?> covers;
   final double size;
+  final double radius;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
     final known = covers.whereType<String>().where((c) => c.isNotEmpty).toList();
     if (known.length < 4) {
-      return MusicCover(
-          url: known.firstOrNull, size: size, radius: 12, icon: Icons.collections_bookmark_outlined);
+      return MusicCover(url: known.firstOrNull, size: size, radius: radius, icon: icon);
     }
     final half = size / 2;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(radius),
       child: SizedBox(
         width: size,
         height: size,

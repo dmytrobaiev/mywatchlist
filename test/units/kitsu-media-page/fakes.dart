@@ -8,24 +8,17 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media_detail.dart';
 
+import '../../helpers/without_keys.dart';
+
 /// Saved from anonymous read-only calls to kitsu.io on 2026-10-28. Nothing here reaches Kitsu.
-String fixtureText(String name) => File('test/units/kitsu-media-page/fixtures/$name.json').readAsStringSync();
+String fixtureText(String name) => File('test/units/kitsu-graphql/fixtures/$name.json').readAsStringSync();
 
 Map<String, dynamic> fixtureJson(String name) => jsonDecode(fixtureText(name)) as Map<String, dynamic>;
 
 const _pictureKeys = {'posterImage', 'bannerImage', 'avatarImage', 'thumbnail', 'image'};
 
 /// Drops every picture so a widget test never asks the network for one.
-Object? withoutPictures(Object? json) {
-  if (json is Map) {
-    return <String, dynamic>{
-      for (final e in json.entries)
-        if (!_pictureKeys.contains(e.key)) '${e.key}': withoutPictures(e.value),
-    };
-  }
-  if (json is List) return [for (final e in json) withoutPictures(e)];
-  return json;
-}
+Object? withoutPictures(Object? json) => withoutKeys(json, _pictureKeys);
 
 /// Fake Kitsu: GraphQL documents answered by a substring of the query, JSON:API by path; records
 /// every request.

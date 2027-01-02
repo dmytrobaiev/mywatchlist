@@ -399,19 +399,6 @@ class WorkIdentityRepository {
     );
   }
 
-  /// Clears a recorded lookup miss so the next resolution retries immediately.
-  Future<void> clearMiss(
-    int workId,
-    AccountType site,
-    MediaKind kind,
-  ) async {
-    await database.raw.delete(
-      'link_misses',
-      where: 'site = ? AND kind = ? AND work_id = ?',
-      whereArgs: <Object>[site.name, kind.name, workId],
-    );
-  }
-
   /// Resolves [target]'s native ID for [workId]:
   /// 1. Returns an existing active link from `work_links`.
   /// 2. Returns null immediately if explicitly unlinked (`unlinked = 1`).
@@ -449,30 +436,6 @@ class WorkIdentityRepository {
 
     await recordMiss(workId, target, kind, backoff: missBackoff);
     return null;
-  }
-
-  /// Convenience helper for MAL-anchored callers (keeps `TrackerSyncService` ergonomic):
-  /// resolves [target]'s ID given a `(malId, kind)` pair.
-  Future<String?> resolveForMal({
-    required int malId,
-    required MediaKind kind,
-    required AccountType target,
-    Future<String?> Function()? lookupByMalId,
-    bool allowNetwork = true,
-  }) async {
-    final workId = await ensureWork(
-      AccountType.myanimelist,
-      kind,
-      '$malId',
-      origin: LinkOrigin.autoMal,
-    );
-    return resolveSiteId(
-      workId: workId,
-      target: target,
-      kind: kind,
-      allowNetwork: allowNetwork,
-      lookup: lookupByMalId == null ? null : (_) => lookupByMalId(),
-    );
   }
 
   /// Exports user-curated (`manual`) links & explicit unlinks for `BackupService`.

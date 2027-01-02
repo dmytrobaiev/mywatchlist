@@ -189,7 +189,7 @@ extension _SearchLogic on _GeneralSearchScreenState {
         _stage = page.hasResults ? SearchStage.loaded : SearchStage.empty;
       });
     } catch (e) {
-      debugPrint('Search error: $e');
+      if (kDebugMode) debugPrint('Search error: $e');
       final kind = await SearchFailures.classify(e);
       if (!mounted || token != _searchToken) return;
       _set(() {
@@ -249,7 +249,7 @@ extension _SearchLogic on _GeneralSearchScreenState {
       if (!mounted || token != _searchToken) return;
       _set(() => _loadMoreStage = SearchStage.loaded);
     } catch (e) {
-      debugPrint('Load more error: $e');
+      if (kDebugMode) debugPrint('Load more error: $e');
       if (!mounted || token != _searchToken) return;
       page.hasMore = false;
       _set(() => _loadMoreStage = SearchStage.error);
@@ -296,8 +296,17 @@ extension _SearchLogic on _GeneralSearchScreenState {
       _filters = result.filters;
       _display = result.display;
     });
+    _rerunOrReset();
+  }
+
+  /// Whether [text], with the filters and the category, asks for a search.
+  bool _hasSearch(String text) =>
+      text.trim().isNotEmpty || _filters.isNotEmpty || SearchCategory.isBrowsable(_category);
+
+  /// Searches the bar's text again, or clears the results when there is nothing to search.
+  void _rerunOrReset() {
     final text = _searchController.text;
-    if (text.trim().isNotEmpty || _filters.isNotEmpty || SearchCategory.isBrowsable(_category)) {
+    if (_hasSearch(text)) {
       _runSearch(text);
     } else {
       _resetResults();
@@ -320,12 +329,7 @@ extension _SearchLogic on _GeneralSearchScreenState {
       _filters = _filters.forCategory(category);
       _specialQuery = false;
     });
-    final text = _searchController.text;
-    if (text.trim().isNotEmpty || _filters.isNotEmpty || SearchCategory.isBrowsable(_category)) {
-      _runSearch(text);
-    } else {
-      _resetResults();
-    }
+    _rerunOrReset();
   }
 
   void _clearAll() {
@@ -345,12 +349,7 @@ extension _SearchLogic on _GeneralSearchScreenState {
       next = next.remove(key);
     }
     _set(() => _filters = next);
-    final text = _searchController.text;
-    if (text.trim().isNotEmpty || next.isNotEmpty || SearchCategory.isBrowsable(_category)) {
-      _runSearch(text);
-    } else {
-      _resetResults();
-    }
+    _rerunOrReset();
   }
 
   void _setGenreOff(int id) {
@@ -358,12 +357,7 @@ extension _SearchLogic on _GeneralSearchScreenState {
         .set(FilterKey.genresIn, [..._filters.genresIn]..remove(id))
         .set(FilterKey.genresOut, [..._filters.genresOut]..remove(id));
     _set(() => _filters = next);
-    final text = _searchController.text;
-    if (text.trim().isNotEmpty || next.isNotEmpty || SearchCategory.isBrowsable(_category)) {
-      _runSearch(text);
-    } else {
-      _resetResults();
-    }
+    _rerunOrReset();
   }
 
   /// Runs [query] typed from the history or a shortcut chip.

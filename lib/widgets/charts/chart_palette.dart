@@ -3,7 +3,7 @@ import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 
 /// Default colour of each list status slot (current, completed, on hold, dropped, planned),
-/// DailyAL's status colours, used where the user's "stats chart colors" preference leaves the
+/// used where the user's "stats chart colors" preference leaves the
 /// theme colour. Screens use [themedStatusChartColors], which gives the shade of each hue that
 /// reads on the current theme.
 const List<Color> defaultStatusChartColors = [
@@ -22,15 +22,6 @@ const List<ListStatusTone> statusChartTones = [
   ListStatusTone.dropped,
   ListStatusTone.planned,
 ];
-
-/// The five status colours: the preference when the user picked one for the slot, the
-/// default otherwise.
-List<Color> statusChartColors(List<int> preference) {
-  return [
-    for (var i = 0; i < defaultStatusChartColors.length; i++)
-      _slot(preference, i) ?? defaultStatusChartColors[i],
-  ];
-}
 
 /// The five status colours for the current theme: the preference when the user picked one
 /// for the slot, otherwise the list status token's mark colour (`AppColors.watching.color`…),

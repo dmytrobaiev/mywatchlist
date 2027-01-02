@@ -42,7 +42,6 @@ class DiskCacheEntry {
   });
 
   bool isStaleAt(DateTime now) => !now.isBefore(staleAt);
-  bool isExpiredAt(DateTime now) => !now.isBefore(expiresAt);
 }
 
 /// Runtime telemetry exposed to Storage Settings and DiagnosticsScreen.
@@ -137,10 +136,6 @@ class QueryCache {
     }
   }
 
-  void unregisterMemoryOwner(void Function() onEvict) {
-    _memoryOwners.remove(onEvict);
-  }
-
   /// Synchronous RAM lookup (safe inside `Widget.build()`).
   ///
   /// Returns `null` when absent, expired, or older than [maxAge]. Bumps LRU on hit.
@@ -162,9 +157,6 @@ class QueryCache {
     _memoryHits++;
     return entry.value as T;
   }
-
-  /// Timestamp when [key] was stored in RAM, or null when not in RAM.
-  DateTime? peekFetchedAt(String key) => _memory[key]?.fetchedAt;
 
   /// True when [key] is in RAM and younger than its `staleAt` (and optional [maxAge]).
   bool isMemoryFresh(String key, {Duration? maxAge, DateTime? now}) {
@@ -694,14 +686,6 @@ class QueryCache {
     } catch (_) {
       // Ignore cleanup errors.
     }
-  }
-
-  @visibleForTesting
-  void resetStatsForTest() {
-    _memoryHits = 0;
-    _diskHits = 0;
-    _misses = 0;
-    _inFlightCoalesced = 0;
   }
 
   @visibleForTesting

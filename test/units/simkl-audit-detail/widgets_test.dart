@@ -30,7 +30,7 @@ void main() {
         ),
       );
 
-  test("D5: TMDB's date-only air date is the local calendar day", () {
+  test("TMDB's date-only air date is the local calendar day", () {
     final air = DateTime.parse('2027-01-05'); // how the model parses `air_date`
     final now = DateTime(2027, 1, 4, 12);
     expect(simklNextAiring(show(air), now), 'S2E5 · ${SimklFormat.countdown(DateTime(2027, 1, 5), now)}');
@@ -39,7 +39,7 @@ void main() {
     expect(simklNextAiring(show(air), DateTime(2027, 1, 5, 20)), 'S2E5 · Jan 5, 2027');
   });
 
-  test('D12: siteDate reads each text once and keeps the misses', () {
+  test('siteDate reads each text once and keeps the misses', () {
     expect(SimklFormat.siteDate('March 13, 2024'), 'Mar 13, 2024');
     expect(SimklFormat.siteDate('23:49 July 1, 2024'), 'Jul 1, 2024 23:49');
     expect(SimklFormat.siteDate('Jan 5, 2027'), 'Jan 5, 2027');
@@ -48,13 +48,13 @@ void main() {
     expect(SimklFormat.siteDate('March 13, 2024'), 'Mar 13, 2024');
   });
 
-  test('D11: a compact review card lays out only the start of a long review', () {
+  test('a compact review card lays out only the start of a long review', () {
     expect(simklCompactReviewText('short'), 'short');
     final long = 'x' * 20000;
     expect(simklCompactReviewText(long).length, simklCompactReviewLength);
   });
 
-  testWidgets('D15: a season without a name is named in the app language', (tester) async {
+  testWidgets('a season without a name is named in the app language', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SimklSeasonCard(season: const SimklTmdbSeasonSummary(number: 3, name: ''), onTap: () {}),
@@ -63,7 +63,7 @@ void main() {
     expect(find.text(S.current.Sks_Season_Number(3)), findsOneWidget);
   });
 
-  testWidgets('D4: a lazy block already loaded shows at once, without loading again', (tester) async {
+  testWidgets('a lazy block already loaded shows at once, without loading again', (tester) async {
     var loads = 0;
     Widget block(List<String>? known) => MaterialApp(
           home: SimklLazyLoad<List<String>>(

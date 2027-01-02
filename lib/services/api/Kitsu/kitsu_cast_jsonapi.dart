@@ -1,7 +1,3 @@
-import 'dart:convert';
-
-import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuDocument, kitsuAttrs;
-
 /// The character voices of Kitsu, read through JSON:API.
 ///
 /// Kitsu's GraphQL answers an EMPTY `voices` list for every character of a title
@@ -13,21 +9,19 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuDocum
 /// document instead of the whole JSON:API answer.
 ///
 /// A person's voices still come from GraphQL (`findPersonById { voices }` is filled).
+library;
+
+import 'dart:convert';
+
+import 'package:mywatchlist/services/api/Kitsu/kitsu_json.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuDocument, kitsuAttrs;
 
 /// The most items of one JSON:API page.
 const int kitsuJsonApiPage = 20;
 
-Map<String, dynamic>? _map(Object? v) => v is Map<String, dynamic> ? v : null;
-
-String? _str(Object? v) {
-  if (v == null) return null;
-  final s = v.toString().trim();
-  return s.isEmpty ? null : s;
-}
-
 /// JSON:API's `role` (`main`, `supporting`, `recurring`, `cameo`) as GraphQL's
 /// `CharacterRoleEnum` (GraphQL calls a supporting character `BACKGROUND`).
-String kitsuRoleFromJsonApi(Object? role) => switch (_str(role)?.toLowerCase()) {
+String kitsuRoleFromJsonApi(Object? role) => switch (kitsuStr(role)?.toLowerCase()) {
       'main' => 'MAIN',
       'recurring' => 'RECURRING',
       'cameo' => 'CAMEO',
@@ -41,14 +35,14 @@ String kitsuRoleFromJsonApi(Object? role) => switch (_str(role)?.toLowerCase()) 
 /// those (tiny to large) are broken on its CDN (washed-out line art: Spike Spiegel), while the
 /// original is fine and small (225×350).
 Map<String, dynamic>? _image(Object? json, {String big = 'large', bool people = false}) {
-  final m = _map(json);
+  final m = kitsuMap(json);
   if (m == null) return null;
   if (people) {
-    final url = _str(m['original']) ?? _str(m['large']) ?? _str(m['medium']) ?? _str(m['small']);
+    final url = kitsuStr(m['original']) ?? kitsuStr(m['large']) ?? kitsuStr(m['medium']) ?? kitsuStr(m['small']);
     return url == null ? null : {'original': {'url': url}};
   }
-  final small = _str(m['small']) ?? _str(m['medium']);
-  final original = _str(m[big]) ?? _str(m['original']) ?? small;
+  final small = kitsuStr(m['small']) ?? kitsuStr(m['medium']);
+  final original = kitsuStr(m[big]) ?? kitsuStr(m['original']) ?? small;
   if (original == null) return null;
   return {
     if (small != null)
@@ -72,7 +66,7 @@ int kitsuOffsetOf(String? cursor) {
 
 String _cursorOf(int offset) => base64.encode(utf8.encode('$offset')).replaceAll('=', '');
 
-// -- a title's characters ------------------------------------------------------
+// -- a title's characters -------------------------------------------------------------------------
 
 /// The query of `/{anime|manga}/{id}/characters`: [limit] characters from [offset], main ones
 /// first (`sort=role`: `main` sorts before `supporting`), each with its picture and every voice
@@ -90,11 +84,11 @@ Map<String, String> kitsuCastQuery({int offset = 0, int limit = kitsuJsonApiPage
 
 Map<String, dynamic>? _voice(KitsuDocument doc, Map<String, dynamic> voice) {
   final person = doc.related(voice, 'person');
-  final id = _str(person?['id']);
-  final name = _str(kitsuAttrs(person ?? const {})['name']);
+  final id = kitsuStr(person?['id']);
+  final name = kitsuStr(kitsuAttrs(person ?? const {})['name']);
   if (person == null || id == null || name == null) return null;
   return {
-    'locale': _str(kitsuAttrs(voice)['locale']),
+    'locale': kitsuStr(kitsuAttrs(voice)['locale']),
     'person': {'id': id, 'name': name, 'image': _image(kitsuAttrs(person)['image'], people: true)},
   };
 }
@@ -113,15 +107,15 @@ Map<String, dynamic> kitsuCastFromJsonApi(Map<String, dynamic> json, {required i
   final nodes = <Map<String, dynamic>>[];
   for (final mc in doc.data) {
     final character = doc.related(mc, 'character');
-    final id = _str(character?['id']);
+    final id = kitsuStr(character?['id']);
     final a = kitsuAttrs(character ?? const {});
-    final name = _str(a['canonicalName']);
+    final name = kitsuStr(a['canonicalName']);
     if (id == null || name == null) continue;
     nodes.add({
       'role': kitsuRoleFromJsonApi(kitsuAttrs(mc)['role']),
       'character': {
         'id': id,
-        'slug': _str(a['slug']),
+        'slug': kitsuStr(a['slug']),
         'names': {'canonical': name},
         'image': _image(a['image'], people: true),
       },
@@ -139,7 +133,7 @@ Map<String, dynamic> kitsuCastFromJsonApi(Map<String, dynamic> json, {required i
   };
 }
 
-// -- a character's appearances --------------------------------------------------
+// -- a character's appearances --------------------------------------------------------------------
 
 const String _animeFields = 'canonicalTitle,slug,posterImage,subtype,startDate,averageRating,userCount,episodeCount';
 const String _mangaFields = 'canonicalTitle,slug,posterImage,subtype,startDate,averageRating,userCount,chapterCount';
@@ -171,18 +165,18 @@ Map<String, String> kitsuAppearancesQuery(String characterId, {int offset = 0, i
 
 Map<String, dynamic>? _media(Map<String, dynamic>? resource) {
   final type = resource?['type'];
-  final id = _str(resource?['id']);
+  final id = kitsuStr(resource?['id']);
   if (resource == null || id == null || (type != 'anime' && type != 'manga')) return null;
   final a = kitsuAttrs(resource);
   final anime = type == 'anime';
   return {
     '__typename': anime ? 'Anime' : 'Manga',
     'id': id,
-    'slug': _str(a['slug']),
-    'titles': {'canonical': _str(a['canonicalTitle'])},
+    'slug': kitsuStr(a['slug']),
+    'titles': {'canonical': kitsuStr(a['canonicalTitle'])},
     'posterImage': _image(a['posterImage'], big: 'original'),
-    'subtype': _str(a['subtype']),
-    'startDate': _str(a['startDate']),
+    'subtype': kitsuStr(a['subtype']),
+    'startDate': kitsuStr(a['startDate']),
     'averageRating': a['averageRating'],
     'userCount': a['userCount'],
     if (anime) 'episodeCount': a['episodeCount'] else 'chapterCount': a['chapterCount'],
@@ -201,29 +195,29 @@ Map<String, dynamic>? kitsuCharacterFromJsonApi(Map<String, dynamic> json) {
   final doc = KitsuDocument.from(json);
   if (doc.data.isEmpty) return null;
   final c = doc.data.first;
-  final id = _str(c['id']);
+  final id = kitsuStr(c['id']);
   if (id == null) return null;
   final a = kitsuAttrs(c);
-  final names = _map(a['names']) ?? const <String, dynamic>{};
+  final names = kitsuMap(a['names']) ?? const <String, dynamic>{};
   final nodes = [
     for (final mc in doc.relatedAll(c, 'mediaCharacters'))
       if (_appearance(doc, mc) case final Map<String, dynamic> node) node,
   ];
-  final description = _str(a['description']);
-  final original = _str(names['ja_jp']);
-  final romanized = _str(names['en_jp']);
+  final description = kitsuStr(a['description']);
+  final original = kitsuStr(names['ja_jp']);
+  final romanized = kitsuStr(names['en_jp']);
   return {
     'id': id,
-    'slug': _str(a['slug']),
+    'slug': kitsuStr(a['slug']),
     'names': {
-      'canonical': _str(a['canonicalName']),
+      'canonical': kitsuStr(a['canonicalName']),
       'alternatives': a['otherNames'] is List ? a['otherNames'] : const [],
       'original': original,
       'romanized': romanized,
       // The other languages: the original and romanized names show apart.
       'localized': {
         for (final e in names.entries)
-          if (_str(e.value) case final String v when v != original && v != romanized) e.key: v,
+          if (kitsuStr(e.value) case final String v when v != original && v != romanized) e.key: v,
       },
     },
     'description': description == null ? null : {'en': description},

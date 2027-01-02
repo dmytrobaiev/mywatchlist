@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 
 part 'kitsu_explore_images_data.dart';
 
-/// The pictures of the Kitsu Explore and search cards (rankings, category groups, formats), as
-/// MyAnimeList's, AniList's and Simkl's cards have theirs: one hand-picked Kitsu title per card,
+/// The pictures of the Kitsu Explore and search cards (rankings, category groups, formats):
+/// one hand-picked Kitsu title per card,
 /// its Kitsu cover (else its poster) bundled under `assets/images/kitsu_explore/` by
 /// `tools/kitsu_explore_images/fetch.py` (sources in that folder's `SOURCES.md`). Nothing is
 /// asked of Kitsu to draw a card. Every lookup returns null when no picture is bundled; the card

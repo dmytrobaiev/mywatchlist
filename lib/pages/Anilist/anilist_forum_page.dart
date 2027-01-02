@@ -11,7 +11,7 @@ import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_thread_composer.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_forum_common.dart';
 
-/// The AniList forum on MyAnimeList's forum layout: a page of its own (normal app bar with a
+/// The AniList forum: a page of its own (normal app bar with a
 /// back button) with the tabs Forum (threads by sort, category, subscribed, search; a thread
 /// opens in the app) and Activity (the Following / Global feed, post a status). The app bar
 /// menu also opens the latest reviews and the new thread editor.
@@ -24,12 +24,8 @@ class AnilistForumPage extends StatefulWidget {
     this.service,
     this.initialTab = 0,
     this.mediaId,
-    this.standalone = true,
     this.embedded = false,
   });
-
-  /// Kept for older callers: every non-embedded forum is a pushed page with its own app bar.
-  final bool standalone;
 
   /// The AniList app's "Forum" tab: the forum alone (the activity feed is on its home), under
   /// the AniList app bar.
@@ -323,7 +319,7 @@ class _AnilistThreadListState extends State<AnilistThreadList>
             icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded),
           ),
           const SizedBox(width: 4),
-          // The sort as MyAnimeList's pill: the current order, a menu for the others.
+          // The sort as a pill: the current order, a menu for the others.
           PopupMenuButton<String>(
             key: const ValueKey('anilist-forum-sort'),
             tooltip: s.Sort,

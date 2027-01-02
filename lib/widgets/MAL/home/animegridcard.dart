@@ -150,86 +150,42 @@ double? progressFraction(int? count, int? total) {
 /// - `cover_only_grid`: the cover alone.
 ///
 /// The status comes from the list status cache and follows edits. The edit
-/// button opens the edit sheet ([showContentEditSheet]) unless [onEdit] is
-/// given. Nothing here uses `Opacity`, a clip per card or a blur: the cover is
+/// button opens the edit sheet ([showContentEditSheet]). Nothing here uses `Opacity`, a clip per card or a blur: the cover is
 /// one decoration with a radius, the badges are alpha colours.
 class AnimeGridCard extends StatelessWidget {
   final Anime node;
   final String category;
-  final Function? onTap;
+  final VoidCallback? onTap;
   final bool showText;
-
-  /// Kept for compatibility: the status button shows whenever [showCardBar] is set.
-  final bool showEdit;
-  final bool showGenres;
   final double height;
   final double width;
-  final double smallHeight;
-  final double smallWidth;
-  final double? aspectRatio;
-
-  /// Shows a recommendation badge with this count.
-  final int? numRecommendations;
-
-  /// Kept for compatibility: the list status cache is always updated.
-  final bool updateCache;
-  final double borderRadius;
   final bool showTime;
   final bool showMemberCount;
   final bool showMembers;
 
   /// Shows the status / edit button (comfortable bar or compact corner).
   final bool showCardBar;
-  final VoidCallback? onEdit;
-  final NodeStatusValue? parentNsv;
-  final double horizPadding;
   final VoidCallback? onClose;
-  final bool showSelfScoreInsteadOfStatus;
-  final Widget? additionalWidget;
   final DisplaySubType? displaySubType;
   final double? gridHeight;
 
-  /// Title to show instead of `node.title` (preferred language).
-  final String? displayTitle;
-
-  /// Favourites count badge; null hides it.
-  final int? favorites;
-
-  /// Adult title: the cover is hidden while the NSFW preference is off. A
-  /// MAL `black` node (`Anime.isAdult`) counts as adult too.
-  final bool isNsfw;
+  static const double borderRadius = 6;
 
   const AnimeGridCard({
     super.key,
     required this.node,
     this.category = "anime",
     this.onTap,
-    this.numRecommendations,
     this.showText = true,
-    this.showEdit = false,
-    this.updateCache = false,
     this.height = 200,
     this.width = 140,
-    this.showGenres = false,
     this.showTime = false,
-    this.borderRadius = 6,
     this.showCardBar = false,
-    this.aspectRatio,
-    this.smallHeight = 30,
-    this.smallWidth = 30,
     this.showMemberCount = true,
     this.showMembers = true,
-    this.onEdit,
-    this.parentNsv,
-    this.horizPadding = 5.0,
     this.onClose,
-    this.showSelfScoreInsteadOfStatus = false,
-    this.additionalWidget,
     this.displaySubType,
     this.gridHeight,
-    this.displayTitle,
-    this.favorites,
-    this.isNsfw = false,
   });
 
   DisplaySubType get _displaySubType =>
@@ -240,11 +196,11 @@ class AnimeGridCard extends StatelessWidget {
   bool get isEditable =>
       showCardBar && (category == 'anime' || category == 'manga');
 
-  /// [displayTitle], else the node's title in the preferred language (Settings), rebuilt
-  /// when that setting changes.
-  String _titleOf(BuildContext context) => displayTitle ?? malNodeTitle(context, node);
+  /// The node's title in the preferred language (Settings), rebuilt when that
+  /// setting changes.
+  String _titleOf(BuildContext context) => malNodeTitle(context, node);
 
-  bool get _adult => isNsfw || node.isAdult;
+  bool get _adult => node.isAdult;
 
   /// "18+" only while adult titles are shown (otherwise the cover is hidden).
   bool _adultShown(BuildContext context) =>
@@ -258,27 +214,22 @@ class AnimeGridCard extends StatelessWidget {
     if (_compact || _coverOnly) {
       return Padding(
         padding: const EdgeInsets.only(top: 4.0, left: 6.0, right: 6.0),
-        child: aspectRatio != null
-            ? AspectRatio(
-                aspectRatio: aspectRatio!,
-                child: _cover(context, title, time),
-              )
-            : SizedBox(
-                height: gridHeight ?? height,
-                width: width,
-                child: _cover(context, title, time),
-              ),
+        child: SizedBox(
+          height: gridHeight ?? height,
+          width: width,
+          child: _cover(context, title, time),
+        ),
       );
     }
 
     final cover = gridHeight != null
         ? Expanded(child: _cover(context, title, time))
         : AspectRatio(
-            aspectRatio: aspectRatio ?? (width / height),
+            aspectRatio: width / height,
             child: _cover(context, title, time),
           );
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: horizPadding),
+      padding: const EdgeInsets.symmetric(horizontal: 5),
       child: SizedBox(
         height: gridHeight,
         width: gridHeight == null ? width : null,
@@ -289,7 +240,6 @@ class AnimeGridCard extends StatelessWidget {
             cover,
             if (isEditable) _comfortableBar(context),
             if (showText) _titleText(title),
-            if (showGenres) _genres(context),
             if (gridHeight != null) const SizedBox(height: 5),
           ],
         ),
@@ -312,21 +262,6 @@ class AnimeGridCard extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 14),
-      ),
-    );
-  }
-
-  Widget _genres(BuildContext context) {
-    final genres = node.genres;
-    if (genres == null || genres.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 5),
-      child: Text(
-        genres.take(3).join(', '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.start,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 9),
       ),
     );
   }
@@ -356,18 +291,13 @@ class AnimeGridCard extends StatelessWidget {
       node: node,
       category: category,
       editable: true,
-      onEdit: onEdit,
       builder: (context, entry, edit) => AnimeCardBar(
         radius: borderRadius,
-        nsv: parentNsv ??
-            (entry == null ? null : NodeStatusValue.fromString(entry.status)),
+        nsv: entry == null ? null : NodeStatusValue.fromString(entry.status),
         node: node,
         entry: entry,
-        showEdit: true,
-        smallHeight: smallHeight,
         smallWidth: width,
         showMemberCount: showMemberCount,
-        showSelfScoreInsteadOfStatus: showSelfScoreInsteadOfStatus,
         onTap: edit,
       ),
     );
@@ -381,7 +311,7 @@ class AnimeGridCard extends StatelessWidget {
     final showsEntry = isEditable || node.myListStatus != null;
     final topInset = time != null ? 22.0 : 6.0;
 
-    final fixedSize = aspectRatio == null && gridHeight == null && !_coverOnly
+    final fixedSize = gridHeight == null && !_coverOnly
         ? Size(width, height)
         : null;
 
@@ -402,7 +332,6 @@ class AnimeGridCard extends StatelessWidget {
                   node: node,
                   category: category,
                   editable: isEditable,
-                  onEdit: onEdit,
                   builder: (context, entry, edit) =>
                       _compactLayer(context, title, entry, edit),
                 )
@@ -427,7 +356,6 @@ class AnimeGridCard extends StatelessWidget {
               ],
             ),
           ),
-        if (additionalWidget != null && !_coverOnly) additionalWidget!,
         if (onClose != null)
           PositionedDirectional(
             top: 4,
@@ -446,8 +374,7 @@ class AnimeGridCard extends StatelessWidget {
     final watched = (category == 'anime' || category == 'manga') && entry != null
         ? progressFraction(entry.progress, total)
         : null;
-    final nsv = parentNsv ??
-        (entry == null ? null : NodeStatusValue.fromString(entry.status));
+    final nsv = entry == null ? null : NodeStatusValue.fromString(entry.status);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -565,21 +492,6 @@ class AnimeGridCard extends StatelessWidget {
           showDashWhenNoScore: showScoreDash,
           radius: borderRadius,
         ),
-      if (favorites != null && favorites! > 0)
-        _Pill(
-          radius: borderRadius,
-          semantics: S.current.Card_Favorites_Count(favorites!),
-          icon: Icons.favorite,
-          iconColor: AppColors.of(context).dropped.container,
-          text: userCountFormat.format(favorites),
-        ),
-      if (numRecommendations != null)
-        _Pill(
-          radius: borderRadius,
-          semantics: S.current.Card_Recommendations_Count(numRecommendations!),
-          icon: Icons.people,
-          text: userCountFormat.format(numRecommendations),
-        ),
     ];
     if (children.isEmpty) return const SizedBox.shrink();
     return PositionedDirectional(
@@ -609,7 +521,7 @@ class _PosterHeroCover extends StatefulWidget {
   final BorderRadius radius;
   final bool blurred;
   final Size? fixedSize;
-  final Function? onTap;
+  final VoidCallback? onTap;
 
   const _PosterHeroCover({
     required this.url,
@@ -674,7 +586,7 @@ class _PosterHeroCoverState extends State<_PosterHeroCover> {
                 borderRadius: widget.radius,
                 splashColor: AppColors.imageSplash,
                 highlightColor: AppColors.imageHighlight,
-                onTap: widget.onTap == null ? null : () => widget.onTap!(),
+                onTap: widget.onTap,
                 onLongPress: url == null ? null : () => _openPreview(context),
               ),
             ),
@@ -897,50 +809,6 @@ class ScoreMembersBadge extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
-  final double radius;
-  final IconData icon;
-  final Color? iconColor;
-  final String text;
-  final String semantics;
-
-  const _Pill({
-    required this.radius,
-    required this.icon,
-    this.iconColor,
-    required this.text,
-    required this.semantics,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = AppColors.of(context);
-    return IgnorePointer(
-      child: Semantics(
-        label: semantics,
-        excludeSemantics: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: tokens.imageScrim,
-            borderRadius: BorderRadius.circular(radius),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 12, color: iconColor ?? tokens.onImageScrim),
-                const SizedBox(width: 3),
-                Text(text, style: _badgeText(tokens)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// "18+" mark of an adult or "may not be safe" title (MAL `black` / `gray`).
 class _AdultBadge extends StatelessWidget {
   final double radius;
@@ -1155,7 +1023,6 @@ class _EntryScope extends StatefulWidget {
   final Anime node;
   final String category;
   final bool editable;
-  final VoidCallback? onEdit;
   final Widget Function(
       BuildContext context, CardListEntry? entry, VoidCallback? edit) builder;
 
@@ -1164,7 +1031,6 @@ class _EntryScope extends StatefulWidget {
     required this.category,
     required this.editable,
     required this.builder,
-    this.onEdit,
   });
 
   @override
@@ -1207,11 +1073,6 @@ class _EntryScopeState extends State<_EntryScope> {
   }
 
   void _edit(CardListEntry? current) {
-    final custom = widget.onEdit;
-    if (custom != null) {
-      custom();
-      return;
-    }
     if (current == null &&
         Preferences.content.quickAddAction == QuickAddAction.addToList) {
       unawaited(quickAddToDefaultList(
@@ -1327,21 +1188,12 @@ class NodeStatusValue {
     color = tone == null ? null : AppColors.statusChips[tone!];
   }
 
-  /// The theme role of this status (DailyAL's hue: `container` + white bold
-  /// `onContainer` for chips and buttons, `color` for marks); null when unknown.
+  /// The theme role of this status (`container` + white bold `onContainer`
+  /// for chips and buttons, `color` for marks); null when unknown.
   AppColorRole? role(BuildContext context) {
     final tone = this.tone;
     return tone == null ? null : AppColors.of(context).status(tone);
   }
-}
-
-/// Black or white, whichever reads best on [bgColor] (a colour that is not a
-/// theme role).
-Color getTextColor(Color bgColor) => readableOn(bgColor);
-
-class PriorityBadge {
-  String? status;
-  Color? color;
 }
 
 // ---------------------------------------------------------------------------
@@ -1430,7 +1282,7 @@ Future<bool> quickAddToDefaultList(
     );
     return true;
   } catch (e) {
-    debugPrint('quickAddToDefaultList(${node.id}): $e');
+    if (kDebugMode) debugPrint('quickAddToDefaultList(${node.id}): $e');
     if (previousCached != null) {
       statusCache.put(node.id, previousCached, category: cacheCategory);
     } else {
@@ -1450,12 +1302,10 @@ Future<bool> quickAddToDefaultList(
 /// Opens the edit sheet of [node] (anime or manga by [category]) and keeps the
 /// list status cache in step with what the sheet saves, so every card shows the
 /// new status at once. [onDelete] runs when the entry is removed from the list.
-/// [updateCache] is kept for old callers; the cache is always updated.
 Future<void> showContentEditSheet(
   BuildContext context,
   String category,
   Anime node, {
-  bool updateCache = false,
   VoidCallback? onDelete,
   VoidCallback? onDeleteRollback,
 }) {

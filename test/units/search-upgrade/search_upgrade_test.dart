@@ -5,7 +5,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/search/search_catalog.dart';
 import 'package:mywatchlist/screens/search/search_filters.dart';
 import 'package:mywatchlist/screens/search/search_queries.dart';
-import 'package:mywatchlist/widgets/MAL/search/filtermodal.dart';
+import 'package:mywatchlist/screens/search/general_search_screen.dart';
 
 void main() {
   group('genre names to MAL ids', () {
@@ -37,24 +37,19 @@ void main() {
       expect(SearchCatalog.genreIds(['Action', 'action', 'Comedy'], manga: false), [1, 4]);
     });
 
-    test('producers and magazines are found by name', () {
-      expect(SearchCatalog.producerId('Kyoto Animation'), 2);
-      expect(SearchCatalog.producerId('Kyoto_Animation'), 2);
+    test('the producer and magazine tables are loaded', () {
+      expect(SearchCatalog.producerName(2), 'Kyoto Animation');
       expect(SearchCatalog.producers.length, greaterThan(500));
       expect(SearchCatalog.magazines.length, greaterThan(500));
     });
   });
 
   group('filters', () {
-    test('old FilterOption genres become ids', () {
-      final filters = SearchFilters.fromOutputs({
-        'genres': FilterOption(
-          type: FilterType.multiple,
-          fieldName: 'genres',
-          includedOptions: ['Action', 'Slice_of_Life'],
-          excludedOptions: ['Ecchi'],
-        ),
-      }, category: 'anime');
+    test('genres by name become ids', () {
+      final filters = GeneralSearchScreen.byGenre(
+        names: ['Action', 'Slice_of_Life'],
+        excluded: ['Ecchi'],
+      ).filters!;
       expect(filters.genresIn, [1, 36]);
       expect(filters.genresOut, [9]);
       expect(filters.activeCount, 3);
@@ -65,17 +60,6 @@ void main() {
           .set(FilterKey.sort, 'desc')
           .set(FilterKey.type, ['tv', 'movie']);
       expect(multi.activeCount, 9);
-    });
-
-    test('a news tag keeps its API key and All means none', () {
-      final tagged = SearchFilters.fromOutputs({
-        'tags': FilterOption(apiFieldName: 'tags', type: FilterType.select, values: ['Tout', 'Interview'], apiValues: ['All', 'Interview'], value: 'Interview'),
-      }, category: 'featured');
-      expect(tagged.text(FilterKey.tag), 'Interview');
-      final all = SearchFilters.fromOutputs({
-        'tags': FilterOption(apiFieldName: 'tags', type: FilterType.select, values: ['Tout'], apiValues: ['All'], value: 'Tout'),
-      }, category: 'featured');
-      expect(all.isEmpty, isTrue);
     });
 
     test('genre cycles off, included, excluded, off', () {

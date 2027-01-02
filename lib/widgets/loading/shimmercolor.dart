@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
-import 'package:mywatchlist/widgets/common/app_image.dart';
 
 /// Shows [child] with the shimmer effect only while [showShimmer] is true.
 class ShimmerConditionally extends StatelessWidget {
@@ -12,14 +11,13 @@ class ShimmerConditionally extends StatelessWidget {
   final Color? baseColor;
   final Color? highlightColor;
 
-  // ignore: use_super_parameters
   const ShimmerConditionally({
+    super.key,
     required this.showShimmer,
     required this.child,
-    Key? key,
     this.baseColor,
     this.highlightColor,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -267,33 +265,6 @@ class ShimmerColors {
     return ShimmerColors(
       baseColor: tokens.shimmerBase,
       highlightColor: tokens.shimmerHighlight,
-    );
-  }
-}
-
-/// Network image with a shimmer while it loads, decoded at its displayed size.
-class ShimmerImageLoader extends StatelessWidget {
-  final String imageUrl;
-  final double width;
-  final double height;
-  final BoxFit fit;
-
-  const ShimmerImageLoader({
-    super.key,
-    required this.imageUrl,
-    this.width = double.infinity,
-    this.height = 200.0,
-    this.fit = BoxFit.cover,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AppImage(
-      url: imageUrl,
-      width: width,
-      height: height,
-      fit: fit,
-      shimmerPlaceholder: true,
     );
   }
 }

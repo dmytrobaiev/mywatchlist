@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 
 /// Words and numbers of the Kitsu title page. Kitsu's enums (`FINISHED`, `SIDE_STORY`, `MOVIE`)
@@ -9,6 +10,15 @@ abstract final class KitsuMediaFormat {
   static String score(double averageRating) => '${averageRating.round()}%';
 
   static String count(int value) => NumberFormat.decimalPattern().format(value);
+
+  // One format per locale: a card is built many times while a row scrolls.
+  static final Map<String, NumberFormat> _compact = {};
+
+  /// "12K", in the app's language.
+  static String compact(int n) {
+    final locale = Intl.getCurrentLocale();
+    return _compact.putIfAbsent(locale, () => NumberFormat.compact(locale: locale)).format(n);
+  }
 
   static String users(int n) => S.current.Kmp_Users(n, count(n));
   static String favorites(int n) => S.current.Kmp_Favorites(n, count(n));
@@ -108,5 +118,5 @@ abstract final class KitsuMediaFormat {
   }
 
   /// The Kitsu web page of a title.
-  static String pageUrl(KitsuMediaKind kind, String slugOrId) => 'https://kitsu.app/${kind.path}/$slugOrId';
+  static String pageUrl(KitsuMediaKind kind, String slugOrId) => '${KitsuFeed.siteUrl}/${kind.path}/$slugOrId';
 }

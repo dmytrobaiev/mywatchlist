@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
-import 'package:mywatchlist/services/notifications/notification_models.dart' show AiringCandidate;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_viewer.dart';
+import 'package:mywatchlist/services/notifications/notification_models.dart' show AiringCandidate;
 import 'package:mywatchlist/user/Kitsu/kitsu_list_statuses.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
@@ -325,7 +325,7 @@ class KitsuLibrary {
       if (next == null) continue;
       final media = KitsuMedia.fromResource(mediaRes, doc, titleLang: titleLang, isAnime: true);
       if (media.id == 0) continue;
-      items.add(KitsuCalendarItem(entryView(media, kitsuAttrs(r)), next.toUtc()));
+      items.add(KitsuCalendarItem(_entryView(media, kitsuAttrs(r)), next.toUtc()));
     }
     return (items, doc.hasNext, doc.data.length);
   }
@@ -344,7 +344,7 @@ class KitsuLibrary {
       if (mediaRes == null) continue;
       final media = KitsuMedia.fromResource(mediaRes, doc, titleLang: titleLang, isAnime: isAnime);
       if (media.id == 0) continue;
-      entries.add(entryView(media, kitsuAttrs(r)));
+      entries.add(_entryView(media, kitsuAttrs(r)));
       ids[media.id] = '${r['id']}';
       final rating = kitsuAttrs(r)['ratingTwenty'];
       final reactionRes = doc.related(r, 'mediaReaction');
@@ -358,8 +358,7 @@ class KitsuLibrary {
   }
 
   /// The card model of [media] with the library attributes [a] of its entry.
-  @visibleForTesting
-  static ListEntryView entryView(KitsuMedia media, Map<String, dynamic> a) {
+  static ListEntryView _entryView(KitsuMedia media, Map<String, dynamic> a) {
     String? date(Object? v) =>
         v is String && v.length >= 10 ? v.substring(0, 10) : null;
     final rating = a['ratingTwenty'];

@@ -20,9 +20,12 @@ class _GroupState {
   bool loading = false;
   Object? error;
   bool loaded = false;
+
+  /// Bumped by a refresh: a page asked before it is dropped when it answers.
+  int generation = 0;
 }
 
-/// The AniList inbox in MyAnimeList's inbox look: group chips (All, Airing, Activity, Forum,
+/// The AniList inbox: group chips (All, Airing, Activity, Forum,
 /// Follows, Media), one row per notification (tinted and bold while unread, a divider between
 /// rows) and a tap that opens what it is about. "Mark all as read" in the app bar marks the
 /// inbox read on AniList (AniList marks the whole inbox at once, not one row).
@@ -72,13 +75,14 @@ class _AnilistNotificationsPageState extends State<AnilistNotificationsPage> {
 
   Future<void> _load(AnilistNotificationGroup group, {bool refresh = false}) async {
     final st = _groups[group]!;
-    if (st.loading || (!refresh && st.loaded && !st.hasNext)) return;
+    if (!refresh && (st.loading || (st.loaded && !st.hasNext))) return;
+    final generation = refresh ? ++st.generation : st.generation;
     st.loading = true;
     st.error = null;
     if (mounted) setState(() {});
     try {
       final page = await _service.page(group: group, page: refresh ? 1 : st.page + 1);
-      if (!mounted) return;
+      if (!mounted || generation != st.generation) return;
       setState(() {
         if (refresh) st.items.clear();
         st.items.addAll(page.items);
@@ -90,10 +94,12 @@ class _AnilistNotificationsPageState extends State<AnilistNotificationsPage> {
         }
       });
     } catch (e) {
-      if (mounted) setState(() => st.error = e);
+      if (mounted && generation == st.generation) setState(() => st.error = e);
     } finally {
-      st.loading = false;
-      if (mounted) setState(() {});
+      if (generation == st.generation) {
+        st.loading = false;
+        if (mounted) setState(() {});
+      }
     }
   }
 
@@ -121,10 +127,7 @@ class _AnilistNotificationsPageState extends State<AnilistNotificationsPage> {
     }
   }
 
-  Future<void> _refresh() async {
-    _groups[_group]!.hasNext = true;
-    await _load(_group, refresh: true);
-  }
+  Future<void> _refresh() => _load(_group, refresh: true);
 
   void _select(AnilistNotificationGroup group) {
     if (group == _group) return;

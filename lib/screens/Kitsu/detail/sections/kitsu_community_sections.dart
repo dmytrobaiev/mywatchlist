@@ -4,8 +4,8 @@ import 'package:mywatchlist/screens/Kitsu/detail/kitsu_detail_host.dart';
 import 'package:mywatchlist/screens/Kitsu/detail/kitsu_detail_sections.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_cards.dart';
 
-/// Reactions (Kitsu's short reviews, in place of MAL's reviews): the most liked ones in a
-/// column like MAL's reviews section (a tap opens the whole text); the arrow every reaction.
+/// Reactions (Kitsu's short reviews): the most liked ones in a column (a tap opens the whole
+/// text); the arrow every reaction.
 KitsuDetailSection? kitsuReactionsSection(KitsuDetailData data, KitsuDetailHost host) {
   final d = data.detail;
   if (d == null || d.reactions.nodes.isEmpty) return null;

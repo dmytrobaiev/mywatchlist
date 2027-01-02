@@ -23,7 +23,7 @@ Map<String, dynamic> _first(Object? list) =>
 String? _image(Object? node) =>
     (((node as Map)['images'] as Map)['jpg'] as Map)['image_url'] as String?;
 
-/// Jikan as seen from the owner's network: every request fails.
+/// Jikan on a network where it is blocked: every request fails.
 JikanClient _deadJikan() => JikanClient(
       client: MockClient(
           (_) async => throw http.ClientException('Connection timed out')),

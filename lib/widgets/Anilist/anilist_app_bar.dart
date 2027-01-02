@@ -9,9 +9,9 @@ import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Anilist/calendar/anilist_calendar_page.dart';
 import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_bell.dart';
 
-/// The header of the AniList app's tabs, built like MyAnimeList's home header: the logo (or
-/// [title] / [titleWidget]) then the shortcut buttons ([AnilistBarButtons]). The account
-/// switcher is the long press of the Profile tab, as on MyAnimeList; there is no sidebar.
+/// The header of the AniList app's tabs: the logo (or [title] / [titleWidget]) then the
+/// shortcut buttons ([AnilistBarButtons]). The account switcher is the long press of the
+/// Profile tab; there is no sidebar.
 class AnilistAppBar extends StatelessWidget implements PreferredSizeWidget {
   const AnilistAppBar({
     super.key,
@@ -91,7 +91,7 @@ class AnilistAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// The shortcut buttons of the AniList header, in MyAnimeList's order: search, bookmarks,
+/// The shortcut buttons of the AniList header: search, bookmarks,
 /// the AniList calendar, the AniList bell (unread badge) and the AniList settings.
 class AnilistBarButtons extends StatelessWidget {
   const AnilistBarButtons({

@@ -196,21 +196,6 @@ class MwlApi {
   // Content endpoints (Dart backend)
   // ---------------------------------------------------------------------------
 
-  /// Fetch anime/manga detail (MAL API v2 + HTML scraping).
-  Future<Map<String, dynamic>?> getContent(
-    String category,
-    int id, {
-    bool fromCache = true,
-    int ttlHours = 1,
-  }) async {
-    final result = await httpGet(
-      '${Uri.encodeComponent(category)}/$id',
-      fromCache: fromCache,
-      ttlHours: ttlHours,
-    );
-    return result as Map<String, dynamic>?;
-  }
-
   /// Fetch only the HTML-scraped portion of content.
   Future<Map<String, dynamic>?> getContentHtml(
     String category,
@@ -281,24 +266,6 @@ class MwlApi {
     };
     final qs = _buildQuery(params);
     final result = await httpGet('reviews?$qs', fromCache: fromCache);
-    return result as Map<String, dynamic>?;
-  }
-
-  /// Fetch character info.
-  Future<Map<String, dynamic>?> getCharacterInfo(
-    int id, {
-    bool fromCache = true,
-  }) async {
-    final result = await httpGet('character/$id', fromCache: fromCache);
-    return result as Map<String, dynamic>?;
-  }
-
-  /// Fetch people/seiyuu info.
-  Future<Map<String, dynamic>?> getPeopleInfo(
-    int id, {
-    bool fromCache = true,
-  }) async {
-    final result = await httpGet('people/$id', fromCache: fromCache);
     return result as Map<String, dynamic>?;
   }
 
@@ -396,7 +363,7 @@ class MwlApi {
   /// Fetch anime schedules from Jikan (raw envelope).
   ///
   /// The backend's default source is now LiveChart: use
-  /// [getLiveChartSchedule] for DailyAL's episode countdowns.
+  /// [getLiveChartSchedule] for the episode countdowns.
   Future<Map<String, dynamic>?> getSchedules({
     String? season,
     int? year,
@@ -487,29 +454,6 @@ class MwlApi {
   Future<Map<String, dynamic>?> getInterestStackDetail(int id, {bool fromCache = true}) async {
     final result = await httpGet('stacks/detail?id=$id', fromCache: fromCache);
     return (result as Map<String, dynamic>?)?['data'] as Map<String, dynamic>?;
-  }
-
-  /// Fetch interest stacks for a specific anime/manga.
-  Future<List<InterestStack>> getInterestStacksForContent({
-    required String category,
-    required int categoryId,
-    int page = 1,
-    bool fromCache = true,
-  }) async {
-    final params = <String, dynamic>{
-      'category': category,
-      'categoryId': categoryId,
-      'page': page,
-    };
-    final qs = _buildQuery(params);
-    final result = await httpGet('stacks/content?$qs', fromCache: fromCache);
-    final data = (result as Map<String, dynamic>?)?['data'];
-    if (data is List) {
-      return data
-          .map((e) => InterestStack.fromJson(Map<String, dynamic>.from(e)))
-          .toList();
-    }
-    return [];
   }
 
   // ---------------------------------------------------------------------------
@@ -645,7 +589,7 @@ class MwlApi {
   }
 
   // ---------------------------------------------------------------------------
-  // DailyAL page routes (typed)
+  // MAL pages, typed
   // ---------------------------------------------------------------------------
 
   /// Every character (with voice actors) and the staff of an anime or manga
@@ -738,10 +682,6 @@ class MwlApi {
   Future<List<String>> getCharacterPictures(int id,
           {bool fromCache = true}) =>
       _pictures('character/$id/pics', fromCache);
-
-  /// Full-size picture URLs of a person.
-  Future<List<String>> getPeoplePictures(int id, {bool fromCache = true}) =>
-      _pictures('people/$id/pics', fromCache);
 
   Future<List<String>> _pictures(String endpoint, bool fromCache) async {
     final data = await _getData(endpoint, fromCache: fromCache);
@@ -854,10 +794,6 @@ class MwlApi {
     }
   }
 
-  /// Manga magazines: MAL id to name, most entries first.
-  Future<Map<int, String>> getMagazines({bool fromCache = true}) =>
-      _producers('magazines', fromCache);
-
   /// Anime studios and producers: MAL id to name, most entries first.
   Future<Map<int, String>> getStudios({bool fromCache = true}) =>
       _producers('studios', fromCache);
@@ -942,7 +878,7 @@ class MwlApi {
 
   /// [getReviewList] for a race: throws [MwlApiNoAnswer] when the backend gave
   /// no answer (unreachable, error status) instead of an empty list, so an
-  /// empty page always means "no reviews" (#361).
+  /// empty page always means "no reviews".
   Future<List<ReviewHtml>> requireReviewList({
     int? id,
     String category = 'anime',
@@ -1021,19 +957,6 @@ class MwlApi {
         LiveChartEpisode.fromJson);
   }
 
-  /// MAL "all" search, grouped by category (every category key present).
-  /// Null when the page failed.
-  Future<SearchAllResult?> searchAll(
-    String query, {
-    bool fromCache = true,
-  }) async {
-    final data = _mapOf(await _getData(
-      'search/all?${_buildQuery({'q': query})}',
-      fromCache: fromCache,
-    ));
-    return data == null ? null : SearchAllResult.fromJson(data);
-  }
-
   // ---------------------------------------------------------------------------
   // Rust API endpoints
   // ---------------------------------------------------------------------------
@@ -1050,7 +973,7 @@ class MwlApi {
     if (apiUrl.isEmpty) return null;
     try {
       final response = await http.get(
-        Uri.parse('$apiUrl$endpoint'),
+        Uri.parse(buildEndpointUrl(apiUrl, endpoint)),
         headers: {
           'Authorization': 'Bearer ${Constants.apiSecret}',
           'Content-Type': 'application/json',
@@ -1106,17 +1029,6 @@ class MwlApi {
   /// Check if a feature flag is enabled in the remote config.
   bool isFeatureEnabled(FeatureFlag flag) {
     return _config?.featureFlags?[flag.name] ?? false;
-  }
-
-  /// Check if a platform is under maintenance per remote config.
-  bool isPlatformUnderMaintenance(PlatformType platform) {
-    final maintenances = _config?.platformMaintenances;
-    if (maintenances == null) return false;
-    return maintenances
-            .where((m) => m.platform == platform)
-            .firstOrNull
-            ?.maintenance ??
-        false;
   }
 
   // ---------------------------------------------------------------------------

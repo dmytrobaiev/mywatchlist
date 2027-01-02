@@ -3,7 +3,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/home_widgets/home_widgets.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
-/// "Add to home screen" of an anime page (#501): asks the widget's style, drawn with the
+/// "Add to home screen" of an anime page: asks the widget's style, drawn with the
 /// anime's own cover, then asks Android to add it. The last style picked comes first next time.
 Future<void> addAnimeToHomeScreen(
   BuildContext context, {

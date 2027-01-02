@@ -279,12 +279,8 @@ class _MalForumPageState extends State<MalForumPage> with SingleTickerProviderSt
                       backgroundColor: constraints.scrollOffset >= 50
                           ? theme.appBarTheme.backgroundColor
                           : Colors.transparent,
-                      showAvatar: false,
                       showSettings: true,
                       onSettingsTap: () => AppRoutes.openSettings(context),
-                      onUiChange: () {
-                        if (mounted) setState(() {});
-                      },
                     ),
                   ),
                   titleSpacing: 0.0,

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart' show KitsuMyEntry;
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_format.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart' show KitsuMyEntry;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 
 enum KitsuDetailLoadState { loading, loaded, failed, notFound }

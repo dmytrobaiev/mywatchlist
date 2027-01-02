@@ -45,7 +45,11 @@ Map<int, List<KitsuWeekItem>> kitsuGroupWeek(KitsuHomeLibrary library, {required
     if (at == null) return;
     final local = at.toLocal();
     if (local.isBefore(start) || !local.isBefore(end)) return;
-    final day = DateTime(local.year, local.month, local.day).difference(start).inHours ~/ 24;
+    // Calendar days counted on UTC dates: local midnights are 23 or 25 hours apart on a DST
+    // change.
+    final day = DateTime.utc(local.year, local.month, local.day)
+        .difference(DateTime.utc(start.year, start.month, start.day))
+        .inDays;
     if (day < 0 || day > 6 || !seen.add('$day:${e.media.id}')) return;
     byDay.putIfAbsent(day, () => []).add(KitsuWeekItem(e, local, episode));
   }
@@ -83,7 +87,7 @@ Map<int, List<KitsuWeekItem>> kitsuGroupWeek(KitsuHomeLibrary library, {required
   return byDay;
 }
 
-/// "Airing this week" on the Kitsu home, drawn like MyAnimeList's: a strip of the seven days
+/// "Airing this week" on the Kitsu home: a strip of the seven days
 /// from today (today first and highlighted), each day the cover of the first of the user's
 /// titles airing that day with a `+N` badge, a dashed slot when nothing airs. [byDay] null
 /// draws the loading strip. The header and every day call [onOpen] (the Kitsu calendar).

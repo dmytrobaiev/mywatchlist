@@ -108,7 +108,7 @@ String anilistWeekPartKey(DateTime start, List<int> ids) =>
 /// Opens the AniList forum tab ([initialTab] 0 = Forum, 1 = Activity) as a page of its own,
 /// with an app bar and a back button.
 Future<void> openAnilistForumTab(BuildContext context, String title, {int initialTab = 0}) =>
-    AppRoutes.push<void>(context, AnilistForumPage(initialTab: initialTab, standalone: true));
+    AppRoutes.push<void>(context, AnilistForumPage(initialTab: initialTab));
 
 /// Opens the activity feed of the people the user follows (Following / Global) as a page.
 Future<void> openAnilistActivityFeed(BuildContext context, String title) => AppRoutes.push<void>(
@@ -116,7 +116,7 @@ Future<void> openAnilistActivityFeed(BuildContext context, String title) => AppR
       Scaffold(appBar: AppBar(title: Text(title)), body: const AnilistActivityFeed()),
     );
 
-/// One section of the AniList home, MyAnimeList's layout: the header (opening the whole list
+/// One section of the AniList home: the header (opening the whole list
 /// when there is one) over a row of compact cards, a week strip or a few tiles. AniList reads
 /// go through [service] (batched with the sections built at the same time), the user's list
 /// through [lists] (the list the List tab keeps).
@@ -223,7 +223,7 @@ class _Ctx {
     required Widget Function(BuildContext context, T data) builder,
   }) {
     return AnilistHomeAsync<T>(
-      cacheKey: key,
+      cacheKey: cacheKey(key),
       refresh: refresh,
       peek: () {
         final kept = lists.keptEntries(category);
@@ -245,7 +245,7 @@ Future<List<ListEntryView>> anilistHomeList(AnilistListService lists, String cat
   return entries;
 }
 
-/// Header over a body, with MyAnimeList's vertical spacing.
+/// Header over a body, with the home's vertical spacing.
 class _Block extends StatelessWidget {
   final Widget header;
   final Widget body;

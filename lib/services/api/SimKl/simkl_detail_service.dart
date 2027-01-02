@@ -32,7 +32,8 @@ Future<R> _computeRunner<Q, R>(R Function(Q input) parse, Q input) => compute(pa
 /// - the title page, its `reviews/`, `comments/`, `memos/` sub-pages and its episode pages from
 ///   simkl.com through [SimklWebClient] (desktop User-Agent, one request per second), parsed off the UI isolate.
 ///
-/// Answers are kept in memory for [ttl] (the last [maxEntries] of each kind) and concurrent
+/// Answers are kept in memory for [ttl] (the last `maxEntries * 6` of them, every kind of
+/// answer together) and concurrent
 /// asks for the same thing share one request. They are also saved for [ttl] in the app's
 /// database ([SimklStore], the raw JSON and the pages without their scripts, under the same
 /// keys), so a title opened again after a restart asks nothing while its copy is that young.
@@ -148,16 +149,13 @@ class SimklDetailService {
   static String episodePageKey(int id, SimklEpisode e, [SimklKind kind = SimklKind.anime]) =>
       '${kind.name}:episode:${e.season ?? '-'}x${e.number}:$id';
 
-  /// `https://simkl.com/{tv|anime|movies}/{id}/{slug}` (no trailing slash: that form redirects).
-  static String pageUrl(int id, String? slug, [SimklKind kind = SimklKind.anime]) => kind.pageUrl(id, slug);
-
   static String subPageUrl(int id, String? slug, String sub, [SimklKind kind = SimklKind.anime]) =>
-      '${pageUrl(id, slug, kind)}/$sub/';
+      '${kind.pageUrl(id, slug)}/$sub/';
 
   /// The page of episode [e] on simkl.com: `…/season-{s}/episode-{n}/` for a show,
   /// `…/episode-{n}/` for an anime; the title page itself for a special or an unnumbered one.
   static String episodeUrl(int id, String? slug, SimklEpisode e, [SimklKind kind = SimklKind.anime]) {
-    final base = pageUrl(id, slug, kind);
+    final base = kind.pageUrl(id, slug);
     final n = e.number;
     if (n == null || e.isSpecial) return base;
     return e.season != null ? '$base/season-${e.season}/episode-$n/' : '$base/episode-$n/';
@@ -198,7 +196,7 @@ class SimklDetailService {
 
   /// Watchers, counters, first reviews, tags and links of the title page.
   Future<SimklTitlePage> page(int id, String? slug, {SimklKind kind = SimklKind.anime, bool force = false}) =>
-      _page(pageKey(id, kind), id, pageUrl(id, slug, kind), parseSimklTitlePage, force);
+      _page(pageKey(id, kind), id, kind.pageUrl(id, slug), parseSimklTitlePage, force);
 
   /// Every review (null when the page no longer has the review markup).
   Future<SimklReviews?> reviews(int id, String? slug, {SimklKind kind = SimklKind.anime, bool force = false}) =>

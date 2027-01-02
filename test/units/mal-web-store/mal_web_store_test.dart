@@ -19,14 +19,14 @@ void main() {
 
   test('sections survive a restart, per MAL user', () async {
     final a = store();
-    await a.load('Goddivor');
+    await a.load('Sample_user');
     a.write('pm_inbox', [
       {'id': 1}
     ]);
     await a.flush();
 
     final b = store();
-    await b.load('goddivor');
+    await b.load('sample_user');
     expect(b.read('pm_inbox'), [
       {'id': 1}
     ]);
@@ -70,7 +70,7 @@ void main() {
 
   test('the hub shows what it kept before any network read', () async {
     final s = store();
-    await s.load('goddivor');
+    await s.load('sample_user');
     final item = MalNotificationItem.fromJson({
       'id': 42,
       'typeIdentifier': 'friend_request',
@@ -97,7 +97,7 @@ void main() {
       store: s,
       session: MalWebSession(cookies: _NoCookies(), platformSupported: true),
       malSignedIn: () => true,
-      malUsername: () => 'goddivor',
+      malUsername: () => 'sample_user',
     );
     hub.restore();
     expect(hub.items.single.actorName, 'Hikari_K');

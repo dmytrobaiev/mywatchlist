@@ -37,7 +37,7 @@ class AnilistBreakdownItem {
 
 enum AnilistBreakdownSort { count, mean, time }
 
-/// A breakdown card of the Stats tab, MAL's: the rows as bars (or, for the genres, tags and
+/// A breakdown card of the Stats tab: the rows as bars (or, for the genres, tags and
 /// formats, a radar of the top ones), sorted by count, mean score or time from the sort
 /// menu. [people] draws each row with its picture (staff, voice actors).
 class AnilistBreakdownCard extends StatefulWidget {

@@ -24,7 +24,7 @@ class _MusicLikedScreenState extends State<MusicLikedScreen> with MusicLibraryRe
     return Scaffold(
       appBar: AppBar(title: Text(s.Ml_Liked)),
       body: tracks == null
-          ? const Center(child: CircularProgressIndicator())
+          ? loadingOrFailed()
           : tracks.isEmpty
               ? MusicLibraryEmpty(icon: Icons.favorite_border_rounded, text: s.Ml_No_Liked)
               : MusicLibraryTrackList(tracks: tracks),

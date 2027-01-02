@@ -105,7 +105,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('B6: a list picked while another loads its next page loads its own', (tester) async {
+  testWidgets('a list picked while another loads its next page loads its own', (tester) async {
     final allPage2 = Completer<Object?>();
     const allPath = '/anime/genres/all/all/all/all/popular-this-month';
     gates['$allPath:2'] = allPage2;
@@ -134,7 +134,7 @@ void main() {
     expect(find.text('Genre isekai p2 #1'), findsOneWidget);
   });
 
-  testWidgets('B7: an older load that fails leaves the list on screen alone', (tester) async {
+  testWidgets('an older load that fails leaves the list on screen alone', (tester) async {
     final premieres = Completer<Object?>();
     gates['/anime/premieres/new:null'] = premieres;
     HomeSectionCache.put(SimklFeed.trending.cacheKeyOf(SimklKind.anime), const [
@@ -156,7 +156,7 @@ void main() {
   group('cache keys', () {
     tearDown(() => SimklTitlePreference.language = SimklTitleLanguage.english);
 
-    test('B4: the CDN lists carry the title language, the API lists do not', () {
+    test('the CDN lists carry the title language, the API lists do not', () {
       final english = SimklFeed.trending.cacheKeyOf(SimklKind.anime);
       final best = SimklFeed.best.cacheKeyOf(SimklKind.anime);
       SimklTitlePreference.language = SimklTitleLanguage.romaji;
@@ -167,14 +167,14 @@ void main() {
           SimklFeed.trending.cacheKeyOf(SimklKind.anime));
     });
 
-    test('B14: today\'s schedule is another answer past midnight', () {
+    test('today\'s schedule is another answer past midnight', () {
       expect(simklDayKey('k', DateTime(2027, 1, 1, 23, 59)), isNot(simklDayKey('k', DateTime(2027, 1, 2, 0, 1))));
       expect(simklDayKey('k', DateTime(2027, 1, 1, 1)), simklDayKey('k', DateTime(2027, 1, 1, 23)));
       expect(SimklFeed.airing.cacheKeyOf(SimklKind.tv), simklDayKey('simkl_feed_tv_airing'));
     });
   });
 
-  testWidgets('B13: a load for an older key never replaces the data of the new one', (tester) async {
+  testWidgets('a load for an older key never replaces the data of the new one', (tester) async {
     final old = Completer<String>();
     HomeSectionCache.put('b', 'B data');
     Widget async(String key) => Directionality(
@@ -199,7 +199,7 @@ void main() {
     expect(HomeSectionCache.fresh<String>('a', const Duration(minutes: 5)), 'A data', reason: 'kept for its own key');
   });
 
-  testWidgets('B15: a failed TMDB page is asked again by the retry button, not by each scroll', (tester) async {
+  testWidgets('a failed TMDB page is asked again by the retry button, not by each scroll', (tester) async {
     final calls = <int>[];
     final client = SimklTmdbClient(
       language: () => 'en',
@@ -231,12 +231,12 @@ void main() {
     expect(calls.where((p) => p == 2), hasLength(1));
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -30000));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(S.current.Hw_Retry));
+    await tester.tap(find.text(S.current.Skpe_Retry));
     await tester.pumpAndSettle();
     expect(calls.where((p) => p == 2), hasLength(2));
   });
 
-  testWidgets('B16: "View all" can be pulled to refresh while it failed', (tester) async {
+  testWidgets('"View all" can be pulled to refresh while it failed', (tester) async {
     var down = true;
     final api = SimklDiscoverService(
       client: SimklClient(

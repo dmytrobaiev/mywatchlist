@@ -15,7 +15,7 @@ import 'package:mywatchlist/widgets/common/share_builder.dart';
 /// Which titles the staff credits show.
 enum _CreditType { all, anime, manga }
 
-/// A Kitsu person (voice actor, director, mangaka…) on MyAnimeList's person page: the round
+/// A Kitsu person (voice actor, director, mangaka…): the round
 /// picture (tap to zoom), the name and its original form, then About (names, birthday and age,
 /// Kitsu's description) and Details: the voice roles (one card per title with the characters
 /// voiced and their pictures) and the staff credits (the roles of each title, anime or manga),
@@ -138,10 +138,6 @@ class _KitsuPersonScreenState extends State<KitsuPersonScreen> {
   bool _kept(KitsuPeopleMedia m) =>
       !_onList ||
       KitsuCardScope.of(context).cache.entryOf(m.intId, category: m.category, tracker: AccountType.kitsu) != null;
-
-  // ---------------------------------------------------------------------------
-  // Build
-  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {

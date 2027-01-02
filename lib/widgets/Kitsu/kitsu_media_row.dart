@@ -11,7 +11,7 @@ import 'package:mywatchlist/widgets/loading/loadingcard.dart';
 /// A horizontal row of Kitsu titles with its header: the cards of the home sections, fed by the
 /// Kitsu catalogue.
 ///
-/// Every title is drawn, mapped to MyAnimeList or not: Kitsu is its own app, and a tap opens the
+/// Every title is drawn, whether Kitsu maps it to MyAnimeList or not: a tap opens the
 /// title through the Kitsu tile. The answer is kept in memory for
 /// [maxAge] like the other home sections (cleared by a pull to refresh through [refresh]).
 class KitsuMediaRow extends StatelessWidget {

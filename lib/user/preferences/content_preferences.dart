@@ -2,13 +2,13 @@ import 'package:equatable/equatable.dart';
 import 'package:mywatchlist/constants/constants.dart' show TabType;
 import 'package:mywatchlist/user/preferences/json_read.dart';
 
-/// Time zone used to display airing times (DAL `TimezonePref`).
+/// Time zone used to display airing times.
 enum TimezonePref { utc, jst, local }
 
 /// What tapping the quick-add (`+`) button on an unadded card does.
 enum QuickAddAction { addToList, openSheet }
 
-/// Screen corner of the floating music player (openings and endings, #500).
+/// Screen corner of the floating music player (openings and endings).
 enum ThemePlayerCorner { topLeft, topRight, bottomLeft, bottomRight }
 
 /// One section of the anime/manga detail page: its place is its index in the list.
@@ -38,8 +38,7 @@ class DetailTabPreference extends Equatable {
   List<Object?> get props => [tabType, visible];
 }
 
-/// Default section order of the anime detail page (DAL order, plus MWL's Staff and
-/// Episodes sections).
+/// Default section order of the anime detail page.
 final List<TabType> defaultAnimeTabOrder = List.unmodifiable(
     ContentPreferences.defaultAnimeTabs.map((tab) => tab.tabType));
 
@@ -47,13 +46,12 @@ final List<TabType> defaultAnimeTabOrder = List.unmodifiable(
 final List<TabType> defaultMangaTabOrder = List.unmodifiable(
     ContentPreferences.defaultMangaTabs.map((tab) => tab.tabType));
 
-/// Anime/manga page preferences (DAL "Anime/Manga settings", `AnimeMangaPagePreferences`
-/// and the detail-page flags of DAL `UserPreferences`).
+/// Anime/manga page preferences (Settings > Anime/Manga settings) and the detail page flags.
 class ContentPreferences extends Equatable {
-  /// Countdown to the next episode on the detail page (DAL `showCountDownInDetailed`).
+  /// Countdown to the next episode on the detail page.
   final bool showCountdownOnDetail;
 
-  /// Blurred cover behind the detail page (DAL `showAnimeMangaBg`).
+  /// Blurred cover behind the detail page.
   final bool showDetailBackground;
   final bool showPrivateNotes;
 
@@ -145,7 +143,6 @@ class ContentPreferences extends Equatable {
     DetailTabPreference(TabType.Interest_Stacks),
     DetailTabPreference(TabType.Characters),
     DetailTabPreference(TabType.Pictures),
-    DetailTabPreference(TabType.Related_Anime),
     DetailTabPreference(TabType.Forums),
     DetailTabPreference(TabType.Clubs),
     DetailTabPreference(TabType.News),
@@ -271,7 +268,7 @@ class ContentPreferences extends Equatable {
 
   /// Keeps the saved order, drops duplicates and appends every default section the saved
   /// list does not know yet (a section added by a later version shows up, visible). A new
-  /// `ScoreStats` section goes right after `Stats`, as in DailyAL, and a new `Episodes`
+  /// `ScoreStats` section goes right after `Stats`, and a new `Episodes`
   /// section right after `Related`.
   /// Where a tab missing from a saved order goes: after the first of these
   /// tabs present in it (manga pages have no Episodes).

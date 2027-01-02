@@ -230,6 +230,31 @@ void main() {
     expect(branches.every((b) => b.text(FilterKey.status) != null), isTrue);
   });
 
+  test('expandMultiSelectBranches splits statuses first and stays within the cap', () {
+    final f = SearchFilters.empty
+        .toggleRating('g')
+        .toggleRating('pg')
+        .toggleLetter('A')
+        .toggleLetter('B')
+        .toggleStatus('airing')
+        .toggleStatus('complete')
+        .toggleStatus('upcoming');
+    final branches = SearchService.expandMultiSelectBranches(f);
+    expect(branches, hasLength(6));
+    expect(branches.every((b) => b.statuses.length == 1), isTrue);
+    expect(branches.every((b) => b.ratings.length == 2), isTrue);
+  });
+
+  test('expandMultiSelectBranches leaves an axis over the cap whole', () {
+    var f = SearchFilters.empty;
+    for (var id = 1; id <= 20; id++) {
+      f = f.toggleProducer(id);
+    }
+    final branches = SearchService.expandMultiSelectBranches(f);
+    expect(branches, hasLength(1));
+    expect(branches.single.producers, hasLength(20));
+  });
+
   test('SearchFilters supports negative (excluded) tags for Genres & Studio/Magazine only', () {
     var f = SearchFilters.empty
         .toggleType('tv')

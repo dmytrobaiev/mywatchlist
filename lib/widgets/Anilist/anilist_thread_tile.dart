@@ -14,7 +14,7 @@ String _categoryLabel(String name) {
   return name;
 }
 
-/// One AniList forum thread as a MyAnimeList topic row: a regular-weight title (pinned and
+/// One AniList forum thread as a topic row: a regular-weight title (pinned and
 /// locked marks before it), one meta line (category, author, last reply) on the left and the
 /// reply count on the right, a divider under it. A tap opens the thread page; a long press
 /// shows its views and likes.

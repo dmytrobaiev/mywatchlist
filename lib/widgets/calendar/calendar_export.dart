@@ -4,7 +4,7 @@ import 'package:add_2_calendar/add_2_calendar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/utils/file_service.dart';
+import 'package:mywatchlist/utils/file_storage.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_ics.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
 import 'package:path_provider/path_provider.dart';
@@ -73,7 +73,7 @@ class CalendarExporter {
       );
       return await Add2Calendar.addEvent2Cal(event);
     } catch (e) {
-      debugPrint('Calendar: add to device failed ($e)');
+      if (kDebugMode) debugPrint('Calendar: add to device failed ($e)');
       return false;
     }
   }
@@ -87,7 +87,7 @@ class CalendarExporter {
       await FileStorage.writeFile(_ics(entry, recurringCount), icsFileName(entry.title));
       return true;
     } catch (e) {
-      debugPrint('Calendar: saving the .ics failed ($e)');
+      if (kDebugMode) debugPrint('Calendar: saving the .ics failed ($e)');
       return false;
     }
   }
@@ -101,7 +101,7 @@ class CalendarExporter {
       await Share.shareXFiles([XFile(file.path, mimeType: 'text/calendar')]);
       return true;
     } catch (e) {
-      debugPrint('Calendar: sharing the .ics failed ($e)');
+      if (kDebugMode) debugPrint('Calendar: sharing the .ics failed ($e)');
       return false;
     }
   }

@@ -3,9 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The sections of the AniList title page, in their default order: the MAL page's order where
-/// both have the section, AniList's own ones (Tags, Following) added; no Pictures, News or
-/// Clubs (AniList has none).
+/// The sections of the AniList title page, in their default order, with AniList's own ones
+/// (Tags, Following); no Pictures, News or Clubs (AniList has none).
 enum AnilistSectionType {
   synopsis,
   media,

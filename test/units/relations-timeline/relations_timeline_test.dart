@@ -296,55 +296,7 @@ void main() {
       expect(fallback.preferredTitle(TitleLang.ja), 'Only Romaji');
     });
 
-    test('formats rewatching/rereading status summaries and movie runtime metadata', () {
-      final anime = _entry(
-        anilistId: 10,
-        malId: 1010,
-        title: 'Frieren',
-        episodes: 28,
-        season: 'FALL',
-        year: 2023,
-      );
-      expect(
-        relationStatusSummary(
-          const CachedListStatus(
-            status: 'completed',
-            progress: 5,
-            repeating: true,
-          ),
-          anime,
-        ),
-        'Rewatching · 5/28',
-      );
-      expect(
-        relationStatusSummary(
-          const CachedListStatus(status: 'completed', progress: 28),
-          anime,
-        ),
-        'Completed',
-      );
-
-      final manga = _entry(
-        anilistId: 11,
-        malId: 1011,
-        title: 'Frieren Manga',
-        category: 'manga',
-        format: 'MANGA',
-        chapters: 140,
-        volumes: 14,
-      );
-      expect(
-        relationStatusSummary(
-          const CachedListStatus(
-            status: 'completed',
-            progress: 42,
-            repeating: true,
-          ),
-          manga,
-        ),
-        'Rereading · 42/140',
-      );
-
+    test('formats movie runtime and detour metadata', () {
       final movie = _entry(
         anilistId: 12,
         malId: 1012,
@@ -602,7 +554,7 @@ void main() {
           findsNothing,
         );
 
-        // Flashy inline card clutter, filter pills, pull-to-refresh, and jump button are gone.
+        // No inline status cards, filter pills, pull-to-refresh or jump button.
         expect(find.text('Viewing'), findsNothing);
         expect(find.text('Completed'), findsNothing);
         expect(find.text('Caught up'), findsNothing);

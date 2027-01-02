@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/Kitsu/person/kitsu_person_routes.dart';
@@ -7,6 +6,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_search_service.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Kitsu/cards/kitsu_title_card.dart';
+import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_format.dart';
 import 'package:mywatchlist/widgets/Kitsu/search/kitsu_search_labels.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
@@ -14,7 +14,7 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 String kitsuTypeLine(KitsuMedia m) {
   final s = S.current;
   final length = m.total > 0
-      ? (m.isAnime ? s.Srch_Episodes_Short(m.total) : s.Als_Chapters_Short(m.total))
+      ? (m.isAnime ? s.Srch_Episodes_Short(m.total) : s.Kit_Chapters_Short(m.total))
       : (!m.isAnime && m.totalVolumes > 0 ? s.Srch_Volumes_Short(m.totalVolumes) : null);
   final year = m.startDate != null && m.startDate!.length >= 4 ? m.startDate!.substring(0, 4) : null;
   return [
@@ -65,10 +65,7 @@ Widget kitsuMediaResultsSliver({
   );
 }
 
-final Map<String, NumberFormat> _compact = {};
-String _compactOf(int n) => _compact.putIfAbsent(Intl.getCurrentLocale(), NumberFormat.compact).format(n);
-
-/// A title of the search as a row (MyAnimeList's list row): the cover with the status / "+"
+/// A title of the search as a row: the cover with the status / "+"
 /// corner, the title, the type line, Kitsu's approval and the members. Fixed height.
 class KitsuResultRow extends StatelessWidget {
   static const double height = 112;
@@ -140,7 +137,7 @@ class KitsuResultRow extends StatelessWidget {
                       if (m.userCount > 0) ...[
                         Icon(Icons.people_alt_outlined, size: 14, color: scheme.onSurfaceVariant),
                         const SizedBox(width: 3),
-                        Text(_compactOf(m.userCount),
+                        Text(KitsuMediaFormat.compact(m.userCount),
                             style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
                       ],
                     ],

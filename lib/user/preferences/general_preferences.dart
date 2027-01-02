@@ -5,7 +5,7 @@ import 'package:mwl_commons/mwl_commons.dart' show LinkType;
 import 'package:mywatchlist/constants/constants.dart' show DisplayType, TitleLang;
 import 'package:mywatchlist/user/preferences/json_read.dart';
 
-/// Page shown when the app opens (DAL `startUpPageMobile` / `startUpPageTablet`).
+/// Page shown when the app opens.
 ///
 /// The app shell maps each value to its own destination and falls back to [home] when a
 /// destination does not exist on the current layout or tracker.
@@ -26,13 +26,12 @@ const String defaultDownloadFolder = 'MyWatchList';
 /// A stats chart colour slot left to the theme.
 const int themeChartColor = -1;
 
-/// User preferences of DailyAL's "User preferences" page (DAL `UserPreferences`).
+/// The options of Settings > User preferences.
 ///
 /// Language, theme, font and background live in `LanguageBloc` / `ThemeBloc`; the home page
-/// layout lives in `HomePreferencesBloc`. Everything else DAL keeps in its user preferences is
-/// here.
+/// layout lives in `HomePreferencesBloc`.
 class GeneralPreferences extends Equatable {
-  /// Title shown for an anime or a manga everywhere (DAL `preferredAnimeTitle`, default Romaji).
+  /// Title shown for an anime or a manga everywhere (default Romaji).
   final TitleLang preferredTitle;
   final StartupPage startupPage;
 
@@ -61,7 +60,7 @@ class GeneralPreferences extends Equatable {
   final List<int> statsChartColors;
 
   /// Genres, media types, sources and studios of the profile stats shown as a radar chart
-  /// (DailyAL's) instead of the ranked list; each card can still switch.
+  /// instead of the ranked list; each card can still switch.
   final bool statsBreakdownChart;
 
   /// On another user's list, the signed-in user's own status and score on each title, and a
@@ -74,16 +73,16 @@ class GeneralPreferences extends Equatable {
   /// Display used by list pages until the user picks another one.
   final DisplayType defaultDisplayType;
 
-  /// Dub information (DAL "Dub" settings).
+  /// Dub information (Settings > Dub).
   final bool showDubStatus;
   final String dubLanguage;
   final int dubIconStyle;
   final int dubMinSourceCount;
 
-  /// Forum posts show only the last quote of a reply (DailyAL `showOnlyLastQuote`).
+  /// Forum posts show only the last quote of a reply.
   final bool showOnlyLastQuote;
 
-  /// User profiles open with their header expanded (DailyAL `detailsExpanded`).
+  /// User profiles open with their header expanded.
   final bool detailsExpanded;
 
   /// Settings > Downloads.

@@ -3,7 +3,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/widgets/MAL/content/more_info_widget.dart';
 
-/// More Info modal (DAL `_openMoreInfo`): the More Info section in a dialog,
+/// More Info modal: the More Info section in a dialog,
 /// reachable from the cover button even when the section is hidden.
 Future<void> showMoreInfoModal(BuildContext context, DetailData data) {
   final content = data.content;

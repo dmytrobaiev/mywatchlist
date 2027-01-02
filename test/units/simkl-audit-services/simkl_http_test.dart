@@ -34,7 +34,7 @@ class _Inner extends http.BaseClient {
 void main() {
   final url = Uri.parse('https://api.simkl.com/x');
 
-  test('S8 attempts closed after their answer leave the shared client open and untouched', () async {
+  test('attempts closed after their answer leave the shared client open and untouched', () async {
     final inner = _Inner();
     for (var i = 0; i < 3; i++) {
       final attempt = SimklSessionClient(inner);
@@ -49,7 +49,7 @@ void main() {
     expect(first, isA<http.Abortable>());
   });
 
-  test('S8 closing an attempt aborts only its own running request', () async {
+  test('closing an attempt aborts only its own running request', () async {
     final inner = _Inner()..hang = true;
     final stuck = SimklSessionClient(inner);
     final pending = stuck.get(url);
@@ -62,7 +62,7 @@ void main() {
     expect((await SimklSessionClient(inner).get(url)).body, 'ok GET ');
   });
 
-  test('S8 a timed-out GET is aborted and reported as a timeout', () async {
+  test('a timed-out GET is aborted and reported as a timeout', () async {
     final inner = _Inner()..hang = true;
     await expectLater(
       SimklHttp.get(url, const {}, timeout: const Duration(milliseconds: 20), client: inner),
@@ -71,7 +71,7 @@ void main() {
     expect(inner.aborted, 1);
   });
 
-  test('S8 the Simkl session sends through the shared client', () {
+  test('the Simkl session sends through the shared client', () {
     expect(UserSimklV2.instance.clientFactory(), isA<SimklSessionClient>());
   });
 }
