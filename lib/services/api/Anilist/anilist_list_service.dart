@@ -43,7 +43,7 @@ ReleaseState _release(String? status) => switch (status) {
       _ => ReleaseState.unknown,
     };
 
-/// The raw `format` as the list filters know it (MAL's media type words).
+/// The raw `format` as the list filters know it (the shared media type words).
 String? anilistMediaType(String? format) => switch (format) {
       'TV' || 'TV_SHORT' => 'tv',
       'MOVIE' => 'movie',
@@ -430,7 +430,8 @@ class AnilistListService {
   final ValueNotifier<int> _revision = ValueNotifier(0);
   int _epoch = 0;
 
-  /// Requests this service sent (tests, diagnostics).
+  /// Requests this service sent.
+  @visibleForTesting
   int requests = 0;
 
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
@@ -507,7 +508,14 @@ class AnilistListService {
     }
     if (!force && mine) {
       // Kept but old: brought up to date (one small request when the saved copy allows it).
-      return _refresh(category, who).then((_) => _kept[category]?.entries ?? kept.entries);
+      // Offline, the kept list is still shown.
+      return _refresh(category, who).then(
+        (_) => _kept[category]?.entries ?? kept.entries,
+        onError: (Object e, StackTrace stack) {
+          if (e is AnilistSessionExpired) Error.throwWithStackTrace(e, stack);
+          return kept.entries;
+        },
+      );
     }
     final running = _inFlight[category];
     if (running != null) return running;
@@ -1044,7 +1052,6 @@ class AnilistListService {
 
   static void _ensureRegistered() {
     SessionScopedCaches.register(AccountType.anilist, _clearSingleton);
-    AnilistDiskCache.ensureRegistered();
   }
 
   /// Entries per status of [entries].

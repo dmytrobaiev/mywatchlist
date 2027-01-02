@@ -133,8 +133,6 @@ void main() {
       final years = MusicSeasonId.years(DateTime(2027, 1, 2));
       expect(years.first, 2028);
       expect(years.last, 1963);
-      expect(musicFormatLabel('TV_SHORT'), 'TV Short');
-      expect(musicFormatLabel('MOVIE'), 'Movie');
     });
 
     test('"From your list" takes the watching, then the completed anime, at most 50', () {

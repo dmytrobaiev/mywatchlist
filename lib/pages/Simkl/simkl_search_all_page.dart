@@ -167,6 +167,14 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
 
   // --- Logic ------------------------------------------------------------------------------------
 
+  /// Forgets the tab controller. The tab bar built in the last frame still listens to it, so it
+  /// is disposed after the next frame.
+  void _dropTabController() {
+    final old = _tabController;
+    _tabController = null;
+    if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+  }
+
   void _onChanged(String value) {
     final text = value.trim();
     _suggestTimer?.cancel();
@@ -259,8 +267,7 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
       _results
         ..clear()
         ..addAll(fresh);
-      _tabController?.dispose();
-      _tabController = null;
+      _dropTabController();
       if (failed.length == kinds.length) {
         _stage = SimklSearchStage.error;
       } else if (tabs.isEmpty) {
@@ -288,8 +295,7 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
   /// The first page of the people named [query].
   Future<void> _runPeople(String query) async {
     final token = ++_token;
-    _tabController?.dispose();
-    _tabController = null;
+    _dropTabController();
     setState(() {
       _query = query;
       _results.clear();
@@ -419,8 +425,7 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
     _suggestToken++;
     _suggestions.value = SimklSuggestions.idle;
     _token++;
-    _tabController?.dispose();
-    _tabController = null;
+    _dropTabController();
     setState(() {
       _filters = SimklSearchFilters(kind: _filters.kind);
       _query = '';

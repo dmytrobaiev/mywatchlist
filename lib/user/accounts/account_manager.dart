@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/user/accounts/account_status.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// In-memory mirror of the active account for code that has no `BuildContext`.
 ///
@@ -30,39 +29,14 @@ class AccountManager with ChangeNotifier {
     notifyListeners();
   }
 
-  /// Saves [type] and mirrors it (for callers outside the bloc, e.g. tests).
-  Future<void> saveSelectedAccountType(AccountType type) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('selected_account_type', type.toString());
-    mirror(type);
-  }
-
-  AccountType getSelectedAccountType() => _selectedAccountType;
-
-  Future<void> loadSelectedAccountType() async {
-    final prefs = await SharedPreferences.getInstance();
-    final accountTypeString = prefs.getString('selected_account_type');
-    if (accountTypeString != null) {
-      mirror(AccountType.values.firstWhere(
-        (e) => e.toString() == accountTypeString,
-        orElse: () => AccountType.none,
-      ));
-    }
-  }
-
-  /// A tracker signed out. Before, any sign out wiped the active account (and its saved
-  /// value) even for another tracker; now the mirror only resets when the active tracker is
-  /// no longer connected nor waiting to sign in again.
+  /// A tracker signed out: the mirror resets only when the active tracker is no longer
+  /// connected nor waiting to sign in again (another tracker's sign out keeps it).
   void clear() {
     final selected = _selectedAccountType;
     if (selected != AccountType.none &&
         trackerStatus(selected) == TrackerStatus.disconnected) {
       _selectedAccountType = AccountType.none;
     }
-    notifyListeners();
-  }
-
-  void notifyAccountChange() {
     notifyListeners();
   }
 }

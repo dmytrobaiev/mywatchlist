@@ -27,8 +27,7 @@ import 'package:mywatchlist/widgets/user/list/user_list_tab.dart';
 
 const double _searchRowHeight = 52;
 
-/// The user's anime / manga list of one tracker (DailyAL user page, list
-/// part): category switch, status tabs with counts, search in the list,
+/// The user's anime / manga list of one tracker: category switch, status tabs with counts, search in the list,
 /// sort / filter / display sheet, grid and list layouts, custom cards, pull to
 /// refresh, pagination and quick edit.
 ///

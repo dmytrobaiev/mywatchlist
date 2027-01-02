@@ -33,7 +33,11 @@ class AnilistSettingsPage extends StatefulWidget {
 
   /// The part shown; null shows every setting.
   final AnilistSettingsPart? part;
-  const AnilistSettingsPage({super.key, this.service, this.part});
+
+  /// Whether an AniList account is signed in; null reads the session.
+  final bool Function()? signedIn;
+
+  const AnilistSettingsPage({super.key, this.service, this.part, this.signedIn});
 
   /// The title of the page of [part].
   static String titleOf(AnilistSettingsPart? part) => switch (part) {
@@ -55,7 +59,7 @@ class _AnilistSettingsPageState extends State<AnilistSettingsPage> {
   bool _loading = true;
   bool _busy = false;
 
-  bool get _signedIn => widget.service != null || UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
+  bool get _signedIn => widget.signedIn?.call() ?? UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
 
   @override
   void initState() {

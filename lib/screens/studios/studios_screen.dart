@@ -22,16 +22,14 @@ enum StudiosDisplay { list, grid2, grid3 }
 /// the bigger size without the signature of the small one; any other URL is kept.
 String studioLogoLarge(String? url) {
   if (url == null) return '';
-  final big = url.replaceFirst(RegExp(r'_\d+x\d+_i(\?.*)?$'), '_600x600_i');
-  return big;
+  return url.replaceFirst(RegExp(r'_\d+x\d+_i(\?.*)?$'), '_600x600_i');
 }
 
-/// Every anime studio of MyAnimeList (its company directory: name, logo, number of anime,
-/// favorites), most favorited first, with a search box. Scrolling down loads the next 50; a tap
-/// opens the anime of that studio (`GeneralSearchScreen.byStudio`).
+/// Every anime studio (name, logo, number of anime, favorites), most favorited first, with a
+/// search box. Scrolling down loads the next page (see [StudiosPager] for the sources); a tap
+/// opens the page of that studio.
 ///
-/// [initialQuery] starts with that search text (empty = the whole directory). Works without
-/// Jikan: the pages come from MyAnimeList through the mwl-api `companies` route.
+/// [initialQuery] starts with that search text (empty = the whole directory).
 class StudiosScreen extends StatefulWidget {
   const StudiosScreen({super.key, this.initialQuery = ''});
 
@@ -333,7 +331,7 @@ class _StudioTile extends StatelessWidget {
                         decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: radius),
                         child: Center(
                           child: Text(
-                            studio.name.characters.first.toUpperCase(),
+                            studioInitial(studio.name),
                             style: theme.textTheme.titleLarge?.copyWith(color: scheme.onSecondaryContainer),
                           ),
                         ),
@@ -484,7 +482,7 @@ class _StudioGridTile extends StatelessWidget {
                         color: colors.shimmerBase,
                         child: Center(
                           child: Text(
-                            studio.name.characters.first.toUpperCase(),
+                            studioInitial(studio.name),
                             style: theme.textTheme.headlineMedium
                                 ?.copyWith(color: scheme.onSecondaryContainer),
                           ),

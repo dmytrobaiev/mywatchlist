@@ -9,7 +9,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media_detail.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
 
 import '../kitsu-rework-foundation/fakes.dart';
 

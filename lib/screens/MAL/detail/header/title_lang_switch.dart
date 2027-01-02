@@ -19,7 +19,7 @@ class TitleLangSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.current;
     final scheme = Theme.of(context).colorScheme;
-    // DailyAL's switch: three small buttons side by side, no frame; the chosen one is a raised
+    // Three small buttons side by side, no frame; the chosen one is a raised
     // dark button with the text in the main colour, rounded on its outer side.
     return Semantics(
       label: s.Dh_Title_Language,
@@ -52,7 +52,7 @@ class TitleLangSwitch extends StatelessWidget {
         width: segmentWidth,
         height: segmentHeight,
         child: Material(
-          // DailyAL's ElevatedButton colours: a dark surface with the text in the main colour.
+          // A dark surface with the text in the main colour.
           color: selected ? scheme.surfaceContainerLow : Colors.transparent,
           elevation: selected ? 2 : 0,
           borderRadius: radius,

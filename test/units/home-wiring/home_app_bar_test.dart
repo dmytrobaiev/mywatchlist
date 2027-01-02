@@ -66,7 +66,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('the sidebar avatar is no longer shown in AppBarHome', (tester) async {
+  testWidgets('AppBarHome shows no sidebar avatar and no search button by default', (tester) async {
     await LanguageBloc.apply('en');
     await _pump(tester);
     await tester.pumpAndSettle();

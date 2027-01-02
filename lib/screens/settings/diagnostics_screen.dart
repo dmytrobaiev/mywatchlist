@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/data/db/app_database.dart';
@@ -14,7 +15,7 @@ import 'package:mywatchlist/services/api/Tenrai/tenrai_client.dart';
 import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_queue_drawer.dart';
 
-/// Snapshot displayed by [DiagnosticsScreen].
+/// Snapshot displayed by [DiagnosticsGroups].
 class _DiagnosticsData {
   final int dbBytes;
   final int dbVersion;
@@ -33,29 +34,6 @@ class _DiagnosticsData {
     required this.queuePaused,
     required this.queueFailed,
   });
-}
-
-/// Diagnostics on a page of their own (the same groups as at the bottom of
-/// Settings > Storage).
-class DiagnosticsScreen extends StatelessWidget {
-  const DiagnosticsScreen({
-    super.key,
-    this.database,
-    this.queryCache,
-    this.writeQueue,
-  });
-
-  final AppDatabase? database;
-  final QueryCache? queryCache;
-  final EntryWriteQueueRepository? writeQueue;
-
-  @override
-  Widget build(BuildContext context) => SettingsScaffold(
-        title: S.current.Are_Diag_Title,
-        children: [
-          DiagnosticsGroups(database: database, queryCache: queryCache, writeQueue: writeQueue),
-        ],
-      );
 }
 
 /// SQLite database metrics, QueryCache hit rates and disk usage (with the RAM and
@@ -79,6 +57,7 @@ class DiagnosticsGroups extends StatefulWidget {
 
 class _DiagnosticsGroupsState extends State<DiagnosticsGroups> {
   _DiagnosticsData? _data;
+  bool _failed = false;
   bool _busy = false;
 
   AppDatabase? get _db => widget.database ?? AppDatabase.instanceOrNull;
@@ -93,6 +72,22 @@ class _DiagnosticsGroupsState extends State<DiagnosticsGroups> {
   }
 
   Future<void> _refresh() async {
+    final _DiagnosticsData data;
+    try {
+      data = await _read();
+    } catch (e) {
+      if (kDebugMode) debugPrint('Diagnostics read failed: $e');
+      if (mounted) setState(() => _failed = true);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _data = data;
+      _failed = false;
+    });
+  }
+
+  Future<_DiagnosticsData> _read() async {
     final db = _db;
     final dbBytes = db != null && db.isOpen ? await db.databaseSizeBytes() : 0;
     final dbVersion = db != null && db.isOpen ? await db.readUserVersion() : 0;
@@ -118,19 +113,15 @@ class _DiagnosticsGroupsState extends State<DiagnosticsGroups> {
         }
       }
     }
-
-    if (!mounted) return;
-    setState(() {
-      _data = _DiagnosticsData(
-        dbBytes: dbBytes,
-        dbVersion: dbVersion,
-        tableCounts: counts,
-        cacheStats: cacheStats,
-        queuePending: pending,
-        queuePaused: paused,
-        queueFailed: failed,
-      );
-    });
+    return _DiagnosticsData(
+      dbBytes: dbBytes,
+      dbVersion: dbVersion,
+      tableCounts: counts,
+      cacheStats: cacheStats,
+      queuePending: pending,
+      queuePaused: paused,
+      queueFailed: failed,
+    );
   }
 
   Future<void> _runAction(Future<void> Function() action) async {
@@ -151,11 +142,17 @@ class _DiagnosticsGroupsState extends State<DiagnosticsGroups> {
     final jikanSource = JikanSource.instance;
     final anilistPaused = AnilistRateLimiter.shared.pausedUntil;
     final simklRemaining = SimklClient.instance.rateLimitRemaining;
+    String reach(bool unreachable) => unreachable ? s.Diag_Source_Offline : s.Diag_Source_Ok;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (data == null)
+        if (data == null && _failed)
+          Padding(
+            padding: const EdgeInsets.all(32),
+            child: Center(child: Text(s.Diag_Load_Failed, textAlign: TextAlign.center)),
+          )
+        else if (data == null)
           const Padding(
             padding: EdgeInsets.all(32),
             child: Center(child: CircularProgressIndicator()),
@@ -263,8 +260,8 @@ class _DiagnosticsGroupsState extends State<DiagnosticsGroups> {
                 contentPadding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 0),
                 title: const Text('Jikan / Tenrai'),
                 trailing: Text(
-                  '${JikanClient.instance.isUnreachable ? 'offline' : 'ok'} · '
-                  '${TenraiClient.instance.isUnreachable ? 'offline' : 'ok'}',
+                  '${reach(JikanClient.instance.isUnreachable)} · '
+                  '${reach(TenraiClient.instance.isUnreachable)}',
                 ),
               ),
               ListTile(
@@ -272,7 +269,7 @@ class _DiagnosticsGroupsState extends State<DiagnosticsGroups> {
                 contentPadding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 0),
                 title: const Text('AniList'),
                 trailing: Text(
-                  anilistPaused != null ? 'cooldown' : 'ok',
+                  anilistPaused != null ? s.Diag_Source_Cooldown : s.Diag_Source_Ok,
                 ),
               ),
               ListTile(
@@ -280,7 +277,7 @@ class _DiagnosticsGroupsState extends State<DiagnosticsGroups> {
                 contentPadding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 0),
                 title: const Text('Simkl'),
                 trailing: Text(
-                  simklRemaining != null ? '$simklRemaining left' : 'ok',
+                  simklRemaining != null ? s.Diag_Requests_Left(simklRemaining) : s.Diag_Source_Ok,
                 ),
               ),
             ],

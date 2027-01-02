@@ -222,8 +222,6 @@ class _MalChatScreenState extends State<MalChatScreen> {
     ];
   }
 
-  /// Deletes [message] from the user's MAL box when it has a row there, and hides it in the
-  /// app in any case (MAL keeps it in the history it shares with the other person).
   /// Messages the boxes list (the background check read them) that the chat read before does
   /// not have yet: shown at once from the start MAL prints in the box, until the chat is read
   /// again with their whole text.
@@ -250,6 +248,8 @@ class _MalChatScreenState extends State<MalChatScreen> {
     return out;
   }
 
+  /// Deletes [message] from the user's MAL box when it has a row there, and hides it in the
+  /// app in any case (MAL keeps it in the history it shares with the other person).
   Future<void> _delete(MalChatMessage message) async {
     final row = message.row;
     if (!await confirmDeleteMessage(context)) return;

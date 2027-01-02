@@ -11,9 +11,10 @@ import 'package:mywatchlist/utils/sidebar_bg_manager.dart';
 import 'package:mywatchlist/widgets/user/profile/profile_background.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-/// Background work done once per launch, after the first frame, with nothing asked of the user:
-/// the anonymous usage ping, and the MAL account's shared banner kept in step with the sidebar
-/// picture (uploaded when only this phone has it, downloaded when only the back-end has it).
+/// Background work done once per launch, after the first frame: the anonymous usage ping (when
+/// the user leaves it on, [UsagePing.isEnabled]), and the MAL account's shared banner kept in
+/// step with the sidebar picture (uploaded when only this phone has it, downloaded when only the
+/// back-end has it).
 class LaunchSync {
   LaunchSync._();
 
@@ -68,7 +69,7 @@ class LaunchSync {
       save: (bytes) async => sidebar.adoptBytes(bytes),
       removeLocal: () async => sidebar.removeLocalOnly(),
     );
-    debugPrint('LaunchSync: banner ${result.name}');
+    if (kDebugMode) debugPrint('LaunchSync: banner ${result.name}');
     return result;
   }
 

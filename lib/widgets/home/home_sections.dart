@@ -50,9 +50,8 @@ class HomeSectionCache {
       QueryCache.instance.invalidatePrefix(_scoped(prefix));
 }
 
-/// The anime of one season for a home row, most members first like DailyAL (MAL's
-/// `anime_score` sort of the seasonal endpoint is not a score order: it put Black Clover and
-/// Doraemon (2005) ahead of One Piece, Detective Conan and Steel Ball Run). Kept on disk: with
+/// The anime of one season for a home row, most members first (the seasonal endpoint's
+/// `anime_score` sort is not a score order). Kept on disk: with
 /// [preferCache] a copy younger than [maxAge] is served without a request, and when the request
 /// fails a copy of the last 7 days is shown before giving up.
 Future<List<Anime>> loadHomeSeasonRow({
@@ -83,8 +82,7 @@ Future<List<Anime>> loadHomeSeasonRow({
   }
 }
 
-/// Disk cache key of a home season row ("members" marks the sort, so the rows cached with the
-/// old score sort are never read back).
+/// Disk cache key of a home season row ("members" marks the sort the row was loaded with).
 String homeSeasonCacheKey(SeasonType season, int year, int limit) =>
     'homeSeason-members:${season.name}:$year@$limit';
 

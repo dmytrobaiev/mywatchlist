@@ -578,13 +578,13 @@ class _RowInfo extends StatelessWidget {
   }
 }
 
-/// Corner radius of classic grid cards (DailyAL `AnimeGridCard.borderRadius`).
+/// Corner radius of classic grid cards.
 const double gridCardRadius = 6;
 
 /// Corner radius of the redesigned Comfortable grid card (rounder poster).
 const double gridCardNewRadius = 12;
 
-/// Height of the score / status bar under a grid cover (DailyAL `smallHeight`).
+/// Height of the score / status bar under a grid cover.
 const double gridCardBarHeight = 30;
 
 /// Text scale allowed in grid cards: past it the cover would shrink too much.
@@ -611,7 +611,7 @@ double gridCardTextBlockHeight(
 
 const double _gridLineHeight = 1.3;
 
-/// One cell of the grid layout, DailyAL's grid card ([DisplaySubType.comfortable],
+/// One cell of the grid layout: the grid card ([DisplaySubType.comfortable],
 /// the default), its compact card (title over the cover) or the cover alone.
 ///
 /// The cell has the fixed extent of the grid; the cover takes what the fixed
@@ -950,9 +950,9 @@ class EntryGridCard extends StatelessWidget {
     );
   }
 
-  /// DailyAL's classic comfortable grid card: cover with Natural's top progress
-  /// bar and top-start/top-end badge placement, score / status bar, one-line
-  /// title, and one-line genres, with one unified card tap highlight.
+  /// Classic comfortable grid card: cover with a top progress bar and
+  /// top-start/top-end badges, score / status bar, one-line title and
+  /// one-line genres, with one card tap highlight.
   Widget _comfortable(BuildContext context) {
     const top = BorderRadius.vertical(top: Radius.circular(gridCardRadius));
     final cardRadius = BorderRadius.circular(gridCardRadius);
@@ -1356,7 +1356,7 @@ class EntryGridCard extends StatelessWidget {
         : S.current.UserList_Chapter_Count(entry.total);
   }
 
-  /// DailyAL's compact grid card: the title on a scrim at the bottom of the
+  /// Compact grid card: the title on a scrim at the bottom of the
   /// cover, the edit button in the status colour, watch progress on top,
   /// rewatch/unseen/dub at top-start, and my score (or mean score / members)
   /// at top-end.
@@ -1384,7 +1384,7 @@ class EntryGridCard extends StatelessWidget {
       markTopOffset: showTopEndPill ? 26 : 0,
       topBadgesAtStart: true,
       extra: [
-        // Static scrim (no blur) under the title, as DailyAL's fading effect.
+        // Static scrim (no blur) under the title.
         PositionedDirectional(
           start: 0,
           end: 0,
@@ -1437,7 +1437,7 @@ class EntryGridCard extends StatelessWidget {
   }
 }
 
-/// The bar under a grid cover (DailyAL `AnimeCardBar`): ★ mean score at the
+/// The bar under a grid cover: ★ mean score at the
 /// start ("-" when unknown, tap to reveal when scores are hidden), the status
 /// chip with the edit pencil at the end. Tapping the bar opens the edit sheet.
 class GridCardBar extends StatelessWidget {
@@ -1457,7 +1457,7 @@ class GridCardBar extends StatelessWidget {
     return SizedBox(
       height: gridCardBarHeight,
       child: Material(
-        // Flat surface instead of DailyAL's elevation 5: no blurred shadow per card.
+        // Flat surface: no blurred shadow per card.
         color: scheme.surfaceContainerHigh,
         borderRadius: radius,
         child: InkWell(
@@ -1494,7 +1494,7 @@ class GridCardBar extends StatelessWidget {
                       if (status != null) ...[
                         Text(
                           entry.repeating
-                              ? (entry.isAnime ? 'RW' : 'RR')
+                              ? (entry.isAnime ? S.current.Card_Short_Rewatching : S.current.Card_Short_Rereading)
                               : look.statusShortLabel(status, isAnime: entry.isAnime),
                           maxLines: 1,
                           style: TextStyle(

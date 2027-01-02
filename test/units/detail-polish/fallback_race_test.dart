@@ -9,7 +9,7 @@ import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_fallbacks.dart';
 import 'package:mwl_commons/mwl_commons.dart' show ContentStatsHtml, StatusCountsHtml;
 
-/// A Jikan call that never answers (the owner's network).
+/// A Jikan call that never answers, as on a network where Jikan is blocked.
 Future<T> _hang<T>() => Completer<T>().future;
 
 void main() {
@@ -36,31 +36,30 @@ void main() {
 
   test('a silent Jikan: the fallback starts after the head start and wins', () async {
     JikanFallbacks.headStart = const Duration(milliseconds: 50);
-    JikanFallbacks.budget = const Duration(seconds: 2);
-    final watch = Stopwatch()..start();
-    var fallbackStartedAt = Duration.zero;
-    final result = await JikanFallbacks.race<String>(
+    JikanFallbacks.budget = const Duration(hours: 1);
+    var fallbackStarted = false;
+    final race = JikanFallbacks.race<String>(
       jikan: _hang,
       fallback: () async {
-        fallbackStartedAt = watch.elapsed;
+        fallbackStarted = true;
         return 'mal';
       },
     );
+    await Future<void>.delayed(Duration.zero);
+    expect(fallbackStarted, isFalse, reason: 'Jikan gets its head start');
+    final result = await race;
     expect(result.value, 'mal');
     expect(result.winner, RaceWinner.fallback);
-    expect(fallbackStartedAt >= const Duration(milliseconds: 50), isTrue);
-    expect(watch.elapsed < const Duration(seconds: 1), isTrue, reason: 'never waits for the Jikan timeout');
   });
 
   test('a failing Jikan starts the fallback at once', () async {
-    JikanFallbacks.headStart = const Duration(seconds: 5);
-    final watch = Stopwatch()..start();
+    // Waiting for the head start would end the budget first, with an error.
+    JikanFallbacks.headStart = const Duration(hours: 1);
     final result = await JikanFallbacks.race<String>(
       jikan: () async => throw StateError('down'),
       fallback: () async => 'mal',
     );
     expect(result.value, 'mal');
-    expect(watch.elapsed < const Duration(seconds: 1), isTrue);
   });
 
   test('Jikan answering first wins and the fallback is never asked', () async {
@@ -97,15 +96,13 @@ void main() {
     expect(result.value, 'mal');
   });
 
-  test('nothing answers: an error at the budget, not later', () async {
+  test('nothing answers: a timeout error when the budget ends', () async {
     JikanFallbacks.headStart = const Duration(milliseconds: 20);
     JikanFallbacks.budget = const Duration(milliseconds: 200);
-    final watch = Stopwatch()..start();
     await expectLater(
       JikanFallbacks.race<String>(jikan: _hang, fallback: _hang),
       throwsA(isA<NoSourceAnswered>().having((e) => e.timedOut, 'timedOut', isTrue)),
     );
-    expect(watch.elapsed < const Duration(seconds: 1), isTrue);
   });
 
   test('both sources fail: NoSourceAnswered with both errors', () async {

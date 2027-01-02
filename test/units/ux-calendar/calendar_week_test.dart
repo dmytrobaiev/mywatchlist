@@ -70,7 +70,7 @@ void main() {
   });
 
   group('status chips', () {
-    test("toggle like DailyAL's All / Plan to Watch / Watching", () {
+    test("toggle between All / Plan to Watch / Watching", () {
       expect(toggleFilter(CalendarFilter.watchingOrPlanned, CalendarFilter.watching), CalendarFilter.planToWatch);
       expect(toggleFilter(CalendarFilter.planToWatch, CalendarFilter.planToWatch), CalendarFilter.all);
       expect(toggleFilter(CalendarFilter.all, CalendarFilter.watching), CalendarFilter.watching);

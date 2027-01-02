@@ -12,13 +12,13 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_calendar_source.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_logic.dart';
 import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_page.dart';
 import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_views.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_post_tile.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -399,7 +399,7 @@ void main() {
           zone: TimezonePref.utc,
         ),
       );
-      await tester.tap(find.widgetWithText(Tab, S.current.Skr_Calendar));
+      await tester.tap(find.widgetWithText(Tab, S.current.Kit_Calendar));
       await tester.pumpAndSettle();
       final row = find.widgetWithText(KitsuCalendarRow, 'Dated Show');
       expect(row, findsOneWidget);
@@ -514,7 +514,7 @@ void main() {
       final service = _service(fake, KitsuMemoryCache());
       await _pump(tester, KitsuForumPage(feed: KitsuFeed(service: service), showAppBar: false));
       await tester.pump(const Duration(milliseconds: 100));
-      for (final t in [S.current.Als_Following, S.current.Als_Global, S.current.Kc_Tab_News, S.current.Kc_Tab_Groups]) {
+      for (final t in [S.current.Kf_Following_Button, S.current.Kit_Global, S.current.Kc_Tab_News, S.current.Kc_Tab_Groups]) {
         expect(find.text(t), findsOneWidget);
       }
       expect(fake.requests.first.url.path, endsWith('/feeds/timeline/42'));
@@ -536,7 +536,7 @@ void main() {
         KitsuForumPage(feed: KitsuFeed(service: _service(fake, KitsuMemoryCache(), signedIn: false)), showAppBar: false),
       );
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text(S.current.Als_Following), findsNothing);
+      expect(find.text(S.current.Kf_Following_Button), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(fake.count('/post-likes'), 0);
     });

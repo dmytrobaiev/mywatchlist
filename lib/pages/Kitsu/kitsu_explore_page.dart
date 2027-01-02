@@ -11,8 +11,8 @@ import 'package:mywatchlist/widgets/Kitsu/explore/kitsu_explore_sections.dart';
 import 'package:mywatchlist/widgets/Kitsu/explore/kitsu_explore_ui.dart';
 import 'package:mywatchlist/widgets/common/category_toggle.dart';
 
-/// The Explore tab of the Kitsu app: MyAnimeList's Explore page, section for section, over
-/// Kitsu's data. The Anime / Manga toggle, the random picks, the rankings, Kitsu's category
+/// The Explore tab of the Kitsu app, over Kitsu's data. The Anime / Manga toggle, the random
+/// picks, the rankings, Kitsu's category
 /// groups and the formats as bundled picture cards, the seasonal picker (anime), then Kitsu's
 /// own: the most liked reactions of the titles trending now, what the people the user follows
 /// are watching, and the community (feed, news, groups). Kitsu gives no popularity for
@@ -22,7 +22,7 @@ import 'package:mywatchlist/widgets/common/category_toggle.dart';
 /// screen, all of them in ONE GraphQL request ([KitsuExploreFeed.strips]), kept 30 minutes in
 /// memory and on the device: leaving the tab and coming back (or restarting the app) sends
 /// nothing until they expire or the page is pulled to refresh. Searching lives in the search
-/// screen (the search button of the bar), as on MyAnimeList.
+/// screen (the search button of the bar).
 class KitsuExplorePage extends StatefulWidget {
   const KitsuExplorePage({
     super.key,
@@ -140,7 +140,7 @@ class _KitsuExplorePageState extends State<KitsuExplorePage> {
       SliverToBoxAdapter(child: KitsuRankingsRow(isAnime: isAnime, now: widget.now)),
       SliverToBoxAdapter(child: KitsuSectionHeader(title: s.Kitsu_Categories)),
       SliverToBoxAdapter(child: KitsuCategoryGroupsRow(isAnime: isAnime, feed: widget.feed)),
-      SliverToBoxAdapter(child: KitsuSectionHeader(title: s.Sxp_Formats)),
+      SliverToBoxAdapter(child: KitsuSectionHeader(title: s.Kit_Formats)),
       SliverToBoxAdapter(child: KitsuFormatsRow(isAnime: isAnime)),
       if (isAnime) ...[
         SliverToBoxAdapter(child: KitsuSectionHeader(title: s.Seasonal)),
@@ -175,7 +175,7 @@ class _KitsuExplorePageState extends State<KitsuExplorePage> {
                 builder: (d) => KitsuExploreTitleStrip(items: d.following),
               ),
             ),
-          KitsuSectionHeader(title: s.Alx_Sec_Community),
+          KitsuSectionHeader(title: s.Kit_Sec_Community),
           const KitsuCommunityBlock(),
         ],
       ),

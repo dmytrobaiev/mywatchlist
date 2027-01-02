@@ -1,0 +1,10 @@
+{
+  "@@locale": "id_ID",
+  "Time_Years_Ago": "{count} tahun yang lalu",
+  "Time_Months_Ago": "{count} bulan yang lalu",
+  "Time_Weeks_Ago": "{count} minggu yang lalu",
+  "Time_Days_Ago": "{count} hari yang lalu",
+  "Time_Hours_Ago": "{count} jam yang lalu",
+  "Time_Minutes_Ago": "{count} menit yang lalu",
+  "Time_Seconds_Ago": "{count} detik yang lalu"
+}

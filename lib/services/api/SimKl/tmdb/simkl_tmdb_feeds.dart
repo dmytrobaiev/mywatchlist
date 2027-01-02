@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_json.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_models.dart';
 
 /// The TMDB lists the metadata API serves (`/tmdb/list/{api}?page=&lang=`): trending, popular,
@@ -54,17 +55,6 @@ enum SimklTmdbItemType {
       };
 }
 
-String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
-
-int? _int(Object? v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('${v ?? ''}'));
-
-double? _double(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
-
-DateTime? _date(Object? v) {
-  final t = _text(v);
-  return t == null ? null : DateTime.tryParse(t);
-}
-
 /// A title a person is known for (`known_for[]` of a person entry).
 @immutable
 class SimklTmdbKnownFor {
@@ -78,11 +68,11 @@ class SimklTmdbKnownFor {
   bool get isTv => mediaType == SimklTmdbMediaType.tv;
 
   static SimklTmdbKnownFor? fromJson(Map<Object?, Object?> m) {
-    final id = _int(m['id']);
+    final id = simklInt(m['id']);
     final type = SimklTmdbMediaType.of(m['media_type']);
-    final title = _text(m['title']) ?? _text(m['name']);
+    final title = simklText(m['title']) ?? simklText(m['name']);
     if (id == null || type == null || title == null) return null;
-    return SimklTmdbKnownFor(id: id, mediaType: type, title: title, posterPath: _text(m['poster_path']));
+    return SimklTmdbKnownFor(id: id, mediaType: type, title: title, posterPath: simklText(m['poster_path']));
   }
 }
 
@@ -143,9 +133,9 @@ class SimklTmdbListItem {
 
   /// [fallbackType] is the list's type, for the lists whose entries have no `media_type`.
   static SimklTmdbListItem? fromJson(Map<Object?, Object?> m, {SimklTmdbItemType? fallbackType}) {
-    final id = _int(m['id']);
+    final id = simklInt(m['id']);
     final type = SimklTmdbItemType.of(m['media_type']) ?? fallbackType;
-    final title = _text(m['title']) ?? _text(m['name']);
+    final title = simklText(m['title']) ?? simklText(m['name']);
     if (id == null || type == null || title == null || m['adult'] == true) return null;
     final genres = m['genre_ids'];
     final known = m['known_for'];
@@ -153,21 +143,21 @@ class SimklTmdbListItem {
       id: id,
       type: type,
       title: title,
-      originalTitle: _text(m['original_title']) ?? _text(m['original_name']),
-      picturePath: type == SimklTmdbItemType.person ? _text(m['profile_path']) : _text(m['poster_path']),
-      backdropPath: _text(m['backdrop_path']),
-      overview: _text(m['overview']),
-      date: _date(m['release_date']) ?? _date(m['first_air_date']),
-      voteAverage: _double(m['vote_average']),
-      voteCount: _int(m['vote_count']) ?? 0,
-      popularity: _double(m['popularity']) ?? 0,
+      originalTitle: simklText(m['original_title']) ?? simklText(m['original_name']),
+      picturePath: type == SimklTmdbItemType.person ? simklText(m['profile_path']) : simklText(m['poster_path']),
+      backdropPath: simklText(m['backdrop_path']),
+      overview: simklText(m['overview']),
+      date: simklDate(m['release_date']) ?? simklDate(m['first_air_date']),
+      voteAverage: simklDouble(m['vote_average']),
+      voteCount: simklInt(m['vote_count']) ?? 0,
+      popularity: simklDouble(m['popularity']) ?? 0,
       genreIds: genres is List
           ? [
               for (final g in genres)
-                if (_int(g) case final i?) i
+                if (simklInt(g) case final i?) i
             ]
           : const [],
-      knownForDepartment: _text(m['known_for_department']),
+      knownForDepartment: simklText(m['known_for_department']),
       knownFor: known is List
           ? [
               for (final k in known)
@@ -197,9 +187,9 @@ class SimklTmdbPage {
     if (m == null) return null;
     final results = m['results'];
     return SimklTmdbPage(
-      page: _int(m['page']) ?? 1,
-      totalPages: _int(m['total_pages']) ?? 0,
-      totalResults: _int(m['total_results']) ?? 0,
+      page: simklInt(m['page']) ?? 1,
+      totalPages: simklInt(m['total_pages']) ?? 0,
+      totalResults: simklInt(m['total_results']) ?? 0,
       items: results is List
           ? [
               for (final r in results)

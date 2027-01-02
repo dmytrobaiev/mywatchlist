@@ -204,7 +204,7 @@ extension _SearchBody on _GeneralSearchScreenState {
         if (media && display.isGrid) {
           content = _gridSliver(page.media, category,
               columns: display.gridColumns, height: display.effectiveGridHeight(), subType: display.subType);
-        } else if (media) {
+        } else {
           final listSubType = switch (display.subType) {
             DisplaySubType.compact || DisplaySubType.spacious => display.subType,
             _ => DisplaySubType.comfortable,
@@ -214,21 +214,6 @@ extension _SearchBody on _GeneralSearchScreenState {
             itemCount: page.media.length,
             itemBuilder: (_, i) =>
                 _entryCard(page.media[i], category, grid: false, subType: listSubType),
-          );
-        } else {
-          final tileSize = switch (display.subType) {
-            DisplaySubType.compact => MediaTileSize.compact,
-            DisplaySubType.spacious => MediaTileSize.spacious,
-            _ => MediaTileSize.comfortable,
-          };
-          content = SliverList.builder(
-            itemCount: page.media.length,
-            itemBuilder: (_, i) => MediaTile(
-              item: page.media[i],
-              category: category,
-              size: tileSize,
-              showEdit: true,
-            ),
           );
         }
     }

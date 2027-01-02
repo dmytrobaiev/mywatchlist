@@ -18,10 +18,6 @@
          the WorkManager services and the foreground-service permissions it needs, and WorkManager
          re-registers the periodic job after a reboot by itself; nothing else is declared here. -->
 
-    <!-- Calendar (add_2_calendar): add an airing episode to the device calendar. -->
-    <uses-permission android:name="android.permission.READ_CALENDAR"/>
-    <uses-permission android:name="android.permission.WRITE_CALENDAR"/>
-
     <!-- Openings and endings (just_audio_background): keep playing with the screen off or the
          app in the background, with the controls in a media notification. -->
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
@@ -35,15 +31,14 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
 
-        <!-- Rendering backend: false = Skia (what DailyAL ships), true = Impeller (Flutter's
-             default). Skia since the batch-2 A/B (Impeller 14 to 40 % janky frames on the home
-             scroll, Skia 1.6 to 4 %): docs/PERFORMANCE.md, "Impeller vs Skia". Change it only with
-             measurements. -->
+        <!-- Rendering backend: false = Skia, true = Impeller (Flutter's default). Skia was measured
+             smoother on the home scroll (Impeller 14 to 40 % janky frames, Skia 1.6 to 4 %):
+             docs/PERFORMANCE.md, "Impeller vs Skia". Change it only with measurements. -->
         <meta-data
             android:name="io.flutter.embedding.android.EnableImpeller"
             android:value="false" />
 
-        <!-- In-app updater (#153): open_filex shares the downloaded APK with the package installer
+        <!-- In-app updater: open_filex shares the downloaded APK with the package installer
              through its own provider (authority ${applicationId}.fileProvider.com.crazecoder.openfile).
              The plugin ships it with broad paths (root, files, cache, external); this entry replaces
              only its paths resource so just <cache>/updates (UpdateEnvironment.downloadDir) can be
@@ -182,7 +177,7 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-        <!-- Home screen widgets (#501): release calendar and anime widgets. -->
+        <!-- Home screen widgets: release calendar and anime widgets. -->
         <receiver
             android:name=".widgets.CalendarWidget"
             android:exported="false"

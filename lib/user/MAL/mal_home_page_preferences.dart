@@ -387,7 +387,7 @@ class MalHomePreferences {
     };
   }
 
-  /// Set once the Friends activity row has been offered to a saved layout (#339): it is added
+  /// Set once the Friends activity row has been offered to a saved layout: it is added
   /// after the news once, and a user who removes it keeps it removed.
   static const String _friendsAddedKey = 'friendsActivityAdded';
 
@@ -432,15 +432,14 @@ class MalHomePreferences {
     );
   }
 
-  /// The key that stored the one layout every tracker shared before #348.
+  /// The key that stored the one layout every tracker shared in older versions.
   static const String legacyKey = 'mal_home_preferences';
 
-  /// Where [tracker]'s layout is saved (owner rule: each tracker is its own app, with its own
-  /// home layout). Null or none = the legacy shared key.
+  /// Where [tracker]'s layout is saved: each tracker has its own home layout. Null or none =
+  /// the legacy shared key.
   static String storageKey(AccountType? tracker) =>
       tracker == null || tracker == AccountType.none ? legacyKey : '$legacyKey:${tracker.name}';
 
-  // Save preferences to SharedPreferences
   Future<void> save({AccountType? tracker}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -451,8 +450,8 @@ class MalHomePreferences {
     }
   }
 
-  /// [tracker]'s layout. A tracker without its own yet starts from the shared layout saved
-  /// before #348 (each tracker gets its own copy the first time it saves), else the defaults.
+  /// [tracker]'s layout. A tracker without its own yet starts from the shared layout of older
+  /// versions (each tracker gets its own copy the first time it saves), else the defaults.
   static Future<MalHomePreferences> load({AccountType? tracker}) async {
     try {
       final prefs = await SharedPreferences.getInstance();

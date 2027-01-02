@@ -33,7 +33,7 @@ _Platform _recordPlatform(WidgetTester tester) {
   return platform;
 }
 
-/// A shell like the home one: a scaffold with an end drawer, a tab index and the back scope.
+/// A shell like the home one: a scaffold, a tab index and the back scope.
 class _Shell extends StatefulWidget {
   final int startTab;
   const _Shell({this.startTab = HomeTab.home});
@@ -43,29 +43,14 @@ class _Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<_Shell> {
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
-  final _sidebarOpen = ValueNotifier<bool>(false);
   late int tab = widget.startTab;
-
-  @override
-  void dispose() {
-    _sidebarOpen.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     return ShellBackScope(
-      sidebarOpen: _sidebarOpen,
-      closeSidebar: () => _scaffoldKey.currentState?.closeEndDrawer(),
       onHomeTab: tab == HomeTab.home,
       goHome: () => setState(() => tab = HomeTab.home),
-      child: Scaffold(
-        key: _scaffoldKey,
-        onEndDrawerChanged: (open) => _sidebarOpen.value = open,
-        endDrawer: const Drawer(child: Text('sidebar')),
-        body: Text('tab $tab'),
-      ),
+      child: Scaffold(body: Text('tab $tab')),
     );
   }
 }
@@ -78,9 +63,6 @@ Future<void> _pumpShell(WidgetTester tester, {int startTab = HomeTab.home}) asyn
   await tester.pumpAndSettle();
 }
 
-ScaffoldState _scaffold(WidgetTester tester) =>
-    tester.state<ScaffoldState>(find.byType(Scaffold));
-
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -88,25 +70,6 @@ void main() {
   });
 
   final android = TargetPlatformVariant.only(TargetPlatform.android);
-
-  testWidgets('Back with the sidebar open closes the sidebar, not the app',
-      (tester) async {
-    final platform = _recordPlatform(tester);
-    await _pumpShell(tester);
-
-    _scaffold(tester).openEndDrawer();
-    await tester.pumpAndSettle();
-    expect(_scaffold(tester).isEndDrawerOpen, isTrue);
-    // With predictive back (targetSdk 36), Android only hands Back to Flutter when it is told
-    // the framework handles it; otherwise it closes the activity.
-    expect(platform.frameworkHandlesBack, isTrue);
-
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(_scaffold(tester).isEndDrawerOpen, isFalse);
-    expect(find.text('tab ${HomeTab.home}'), findsOneWidget);
-    expect(platform.exits, 0);
-  }, variant: android);
 
   testWidgets('Back on another tab returns to the home tab first', (tester) async {
     final platform = _recordPlatform(tester);
@@ -150,14 +113,4 @@ void main() {
     await tester.pump();
     expect(platform.exits, 0);
   }, variant: android);
-
-  test('the sidebar swipe zone reaches past the system back-gesture zone', () {
-    const gestures = EdgeInsets.symmetric(horizontal: 30);
-    expect(sidebarEdgeDragWidth(gestures, TextDirection.ltr), greaterThan(30 + 16));
-    expect(sidebarEdgeDragWidth(EdgeInsets.zero, TextDirection.ltr),
-        greaterThanOrEqualTo(20));
-    const rtl = EdgeInsets.only(left: 40, right: 10);
-    // The end drawer sits on the left in right-to-left layouts.
-    expect(sidebarEdgeDragWidth(rtl, TextDirection.rtl), greaterThan(40 + 16));
-  });
 }

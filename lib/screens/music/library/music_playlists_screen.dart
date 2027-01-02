@@ -53,7 +53,7 @@ class _MusicPlaylistsScreenState extends State<MusicPlaylistsScreen> with MusicL
         label: Text(s.Music_New_Playlist),
       ),
       body: playlists == null
-          ? const Center(child: CircularProgressIndicator())
+          ? loadingOrFailed()
           : CustomScrollView(
               slivers: [
                 SliverToBoxAdapter(

@@ -48,25 +48,22 @@ abstract final class KitsuDetailFormat {
   /// "1,234" in the app's language.
   static String number(int n) => NumberFormat.decimalPattern(Intl.getCurrentLocale()).format(n);
 
-  /// "12K".
-  static String compact(int n) => NumberFormat.compact(locale: Intl.getCurrentLocale()).format(n);
-
   /// A voice actor's language from Kitsu's locale (`ja_jp`, `en`, `pt_br`…), in the app's
   /// language when it knows it, else as Kitsu wrote it.
   static String language(String? locale) {
     if (locale == null || locale.isEmpty) return '';
     final s = S.current;
     return switch (locale.toLowerCase().split(RegExp('[_-]')).first) {
-      'ja' => s.Alp_Lang_Japanese,
-      'en' => s.Alp_Lang_English,
-      'ko' => s.Alp_Lang_Korean,
-      'fr' => s.Alp_Lang_French,
-      'de' => s.Alp_Lang_German,
-      'it' => s.Alp_Lang_Italian,
-      'es' => s.Alp_Lang_Spanish,
-      'pt' => s.Alp_Lang_Portuguese,
-      'he' => s.Alp_Lang_Hebrew,
-      'hu' => s.Alp_Lang_Hungarian,
+      'ja' => s.Kpe_Lang_Japanese,
+      'en' => s.Kpe_Lang_English,
+      'ko' => s.Kpe_Lang_Korean,
+      'fr' => s.Kpe_Lang_French,
+      'de' => s.Kpe_Lang_German,
+      'it' => s.Kpe_Lang_Italian,
+      'es' => s.Kpe_Lang_Spanish,
+      'pt' => s.Kpe_Lang_Portuguese,
+      'he' => s.Kpe_Lang_Hebrew,
+      'hu' => s.Kpe_Lang_Hungarian,
       _ => locale,
     };
   }
@@ -79,5 +76,5 @@ abstract final class KitsuDetailFormat {
 
   /// Kitsu's web page of episode or chapter [number] of the title [slug].
   static String unitUrl(KitsuMediaKind kind, String slug, int number) =>
-      'https://kitsu.app/${kind.path}/$slug/${kind == KitsuMediaKind.anime ? 'episodes' : 'chapters'}/$number';
+      '${KitsuMediaFormat.pageUrl(kind, slug)}/${kind == KitsuMediaKind.anime ? 'episodes' : 'chapters'}/$number';
 }

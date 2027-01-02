@@ -36,7 +36,7 @@ const _jar = 'MALSESSIONID=abc123; is_logged_in=1';
 
 Future<MalWebSession> _connected() async {
   final session = MalWebSession(cookies: _FakeCookies(_jar), platformSupported: true);
-  expect(await session.captureFromWebView(username: 'goddivor'), isTrue);
+  expect(await session.captureFromWebView(username: 'sample_user'), isTrue);
   return session;
 }
 

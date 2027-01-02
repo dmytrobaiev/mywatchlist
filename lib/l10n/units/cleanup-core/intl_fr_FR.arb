@@ -1,0 +1,12 @@
+{
+  "@@locale": "fr_FR",
+  "Time_Years_Ago": "il y a {count} ans",
+  "Time_Months_Ago": "il y a {count} mois",
+  "Time_Weeks_Ago": "il y a {count} semaines",
+  "Time_Days_Ago": "il y a {count} jours",
+  "Time_Hours_Ago": "il y a {count} heures",
+  "Time_Minutes_Ago": "il y a {count} minutes",
+  "Time_Seconds_Ago": "il y a {count} secondes",
+  "Abt_Usage_Count": "Envoyer un décompte anonyme d’utilisation",
+  "Abt_Usage_Count_Desc": "Une fois par jour : un identifiant d’installation aléatoire, la version de l’application et les trackers connectés"
+}

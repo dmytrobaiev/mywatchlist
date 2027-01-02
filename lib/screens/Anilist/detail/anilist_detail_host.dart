@@ -14,8 +14,8 @@ abstract interface class AnilistDetailHost {
   /// Bumped by a pull to refresh: the lazy blocks (recent activity) load again.
   int get generation;
 
-  /// The characters of the Characters section, each with its Japanese voice actor like
-  /// MAL's title page (null while the page loads).
+  /// The characters of the Characters section, each with its Japanese voice actor (null
+  /// while the page loads).
   List<AnilistCastEdge>? get characters;
 
   void openTitle(AnilistTitleRef ref);

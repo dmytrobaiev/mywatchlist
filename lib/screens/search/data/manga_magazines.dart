@@ -1,4 +1,4 @@
-// Manga magazines of MyAnimeList, id to name, ported from the DailyAL reference.
+// Manga magazines of MyAnimeList, id to name.
 
 const mangaMagazines = <int, String>{
   1: 'Big Comic Original',

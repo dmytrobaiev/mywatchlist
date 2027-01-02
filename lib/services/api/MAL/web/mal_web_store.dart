@@ -93,7 +93,7 @@ class MalWebStore {
           _sections = {...data.map((k, v) => MapEntry('$k', v)), ..._sections};
         }
       } catch (e) {
-        debugPrint('MAL web store: $e');
+        if (kDebugMode) debugPrint('MAL web store: $e');
       }
     }();
   }
@@ -151,7 +151,7 @@ class MalWebStore {
       await tmp.writeAsString(jsonEncode(_sections), flush: true);
       await tmp.rename(file.path);
     } catch (e) {
-      debugPrint('MAL web store save: $e');
+      if (kDebugMode) debugPrint('MAL web store save: $e');
     }
   }
 

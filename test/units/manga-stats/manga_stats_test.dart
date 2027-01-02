@@ -27,7 +27,7 @@ void main() {
 
   tearDown(ContentStatsSource.reset);
 
-  test('manga pages show Stats then Score stats by default (#110)', () {
+  test('manga pages show Stats then Score stats by default', () {
     final manga = defaultMangaTabOrder;
     expect(manga, containsAll([TabType.Stats, TabType.ScoreStats]));
     expect(manga.indexOf(TabType.ScoreStats), manga.indexOf(TabType.Stats) + 1);

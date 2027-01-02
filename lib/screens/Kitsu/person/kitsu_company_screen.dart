@@ -25,7 +25,7 @@ List<(String, List<KitsuCompanyWork>)> kitsuCompanyGroups(List<KitsuCompanyWork>
   return groups;
 }
 
-/// A Kitsu company (studio, producer, licensor, magazine) on MyAnimeList's person page: the
+/// A Kitsu company (studio, producer, licensor, magazine), on the person page layout: the
 /// name and its roles (Kitsu has no picture nor description of a company), then its titles as a
 /// grid or a list, under a heading per year in the date orders, with the user's list corner:
 /// every title, or those of one role; sortable, filterable to the user's list. One request
@@ -89,10 +89,6 @@ class _KitsuCompanyScreenState extends State<KitsuCompanyScreen> {
         title: S.current.Kpe_Share_Company,
         fields: personShareFields(name: c.name),
       );
-
-  // ---------------------------------------------------------------------------
-  // Build
-  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {

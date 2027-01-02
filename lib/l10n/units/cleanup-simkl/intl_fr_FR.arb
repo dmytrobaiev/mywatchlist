@@ -1,0 +1,11 @@
+{
+  "@@locale": "fr_FR",
+  "Skcu_My_Anime": "Mes animés",
+  "Skcu_Score_Semantics": "{source} : {score} sur 10, {votes}",
+  "Skcu_Rel_Side_Story": "Histoire parallèle",
+  "Skcu_Rel_Spin_Off": "Spin-off",
+  "Skcu_Rel_Alternative": "Alternatif",
+  "Skcu_Rel_Recap": "Récapitulatif",
+  "Skcu_Rel_Character": "Personnage",
+  "Skcu_Rel_Other": "Autre"
+}

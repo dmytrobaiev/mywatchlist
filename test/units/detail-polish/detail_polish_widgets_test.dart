@@ -150,7 +150,7 @@ void main() {
     });
   });
 
-  group('Characters (DailyAL layout, no shadow behind pictures)', () {
+  group('Characters (no shadow behind pictures)', () {
     testWidgets('an anime row shows the character and the voice actor portraits', (tester) async {
       final list = [
         CharactersVoiceActors(

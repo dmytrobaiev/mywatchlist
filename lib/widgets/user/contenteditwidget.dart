@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show SystemChannels;
@@ -26,24 +27,6 @@ import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
 import 'package:mywatchlist/widgets/user/edit/number_bar.dart' show editEaseOut;
 import 'package:mywatchlist/widgets/user/edit/private_note_field.dart';
 import 'package:mywatchlist/widgets/user/edit/quick_edit_sheet.dart';
-
-/// Kept for backwards compatibility with callers/tests referencing edit fields.
-enum EditField {
-  add,
-  status,
-  score,
-  progress,
-  volumes,
-  repeating,
-  timesRepeated,
-  repeatValue,
-  startDate,
-  finishDate,
-  priority,
-  comments,
-  tags,
-  delete,
-}
 
 enum _Phase { loading, ready, failed, sessionExpired, notEditable }
 
@@ -267,22 +250,26 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       _subView = _EditSubView.main;
       _measuredSubViewBodyH = 0;
       _resetDeleteConfirm();
+      _savePendingPrivateNote(oldWidget);
       _privateNoteOverride = null;
-      _privateNoteDirty = false;
-      _privateNoteDebounce?.cancel();
       _extrasKey = EditExtras.keyOf(widget.id, widget.category);
       _load();
     }
   }
 
+  /// Writes a private note still waiting for its debounce, for the entry [w] shows.
+  void _savePendingPrivateNote(ContentEditWidget w) {
+    _privateNoteDebounce?.cancel();
+    if (!_privateNoteDirty) return;
+    _privateNoteDirty = false;
+    final category = w.category.toLowerCase() == 'anime' ? 'anime' : 'manga';
+    unawaited((w.notesStore ?? PrivateNotesStore.instance).write(w.id, category, _noteController.text));
+  }
+
   @override
   void dispose() {
     _deleteConfirmTimer?.cancel();
-    _privateNoteDebounce?.cancel();
-    if (_privateNoteDirty) {
-      unawaited((widget.notesStore ?? PrivateNotesStore.instance)
-          .write(widget.id, _isAnime ? 'anime' : 'manga', _noteController.text));
-    }
+    _savePendingPrivateNote(widget);
     _extras.removeListener(_onExtras);
     if (_claimed) _extras.release(_extrasKey);
     _progressController.dispose();
@@ -363,7 +350,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         setState(() => _phase = _Phase.sessionExpired);
       }
     } catch (e) {
-      debugPrint('ContentEditWidget: $e');
+      if (kDebugMode) debugPrint('ContentEditWidget: $e');
       if (mounted && generation == _generation && !quiet) {
         setState(() => _phase = _Phase.failed);
       }
@@ -786,7 +773,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         onListStatusChange?.call(result.status);
         onUpdate?.call(true);
       }).catchError((Object e) {
-        debugPrint('ContentEditWidget optimistic save: $e');
+        if (kDebugMode) debugPrint('ContentEditWidget optimistic save: $e');
         if (readsMal) {
           if (previousCached != null) {
             ListStatusCache.instance.put(id, previousCached, category: category);
@@ -834,7 +821,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         setState(() => _phase = _Phase.sessionExpired);
       }
     } catch (e) {
-      debugPrint('ContentEditWidget save: $e');
+      if (kDebugMode) debugPrint('ContentEditWidget save: $e');
       if (mounted) {
         _notify(S.current.Couldnt_Update);
       }
@@ -890,7 +877,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       unawaited(commit.then((_) {
         if (onDelete == null) onUpdate?.call(true);
       }).catchError((Object e) {
-        debugPrint('ContentEditWidget optimistic delete: $e');
+        if (kDebugMode) debugPrint('ContentEditWidget optimistic delete: $e');
         if (readsMal && previousCached != null) {
           ListStatusCache.instance.put(id, previousCached, category: category);
         }
@@ -928,7 +915,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         setState(() => _phase = _Phase.sessionExpired);
       }
     } catch (e) {
-      debugPrint('ContentEditWidget delete: $e');
+      if (kDebugMode) debugPrint('ContentEditWidget delete: $e');
       if (mounted) _notify(S.current.Couldnt_Delete);
     } finally {
       if (mounted) setState(() => _deleting = false);
@@ -1824,7 +1811,6 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                 EditNoteCard(
                   key: const ValueKey('edit-comments'),
                   emptyTitle: S.current.Qer_Add_Note,
-                  emptySubtitle: S.current.Qer_Add_Note_Subtitle,
                   populatedCaption: S.current.Qer_Note,
                   text: decodeMalText(draft.comments),
                   enabled: !busy,
@@ -1984,7 +1970,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           key: const ValueKey('edit-times-repeated'),
           controller: _repeatController,
           min: 0,
-          suffix: 'Times',
+          suffix: S.current.Edit_Times_Suffix,
           enabled: !busy,
           onLiveChanged: (v) => _changeTimesRepeated(v, fromTyping: true),
           onChanged: (v) => _changeTimesRepeated(v),

@@ -130,7 +130,7 @@ void main() {
     expect(find.text('Anime'), findsNothing);
     expect(find.text('Manga'), findsNothing);
 
-    await pump(tester, const SimklUserProfilePage(isSelf: true));
+    await pump(tester, const SimklUserProfilePage());
     expect(find.text('Sign in with Simkl'), findsOneWidget);
   });
 }

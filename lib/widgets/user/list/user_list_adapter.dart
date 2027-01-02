@@ -185,12 +185,6 @@ abstract class UserListAdapter extends ListEntryLook {
     required void Function(ListEntryView removed) onRemoved,
   }) async {}
 
-  /// Whether this tracker's entries carry the episode length
-  /// ([ListEntryView.episodeSeconds]), so the anime list shows its "time left / watched" line.
-  ///
-  /// Off by default: an adapter whose entries carry the length opts in.
-  bool get fillsEpisodeLength => false;
-
   /// Whether the quick +1 / -1 buttons can change [entry].
   bool canStep(ListEntryView entry) => false;
 

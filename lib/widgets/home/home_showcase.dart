@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const String _seenKey = 'home_showcase_seen_v1';
 
 /// The first-run showcase of the home settings: card size, preferred title and startup page, in
-/// one bottom sheet shown once (DailyAL's "new features" sheet). Closing it, by any means,
+/// one bottom sheet shown once. Closing it, by any means,
 /// marks it as seen.
 Future<void> showHomeShowcaseOnce(BuildContext context) async {
   SharedPreferences prefs;

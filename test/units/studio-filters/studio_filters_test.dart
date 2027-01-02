@@ -22,7 +22,7 @@ void main() {
     expect(page.anime.first.genres, isNotEmpty);
   });
 
-  test('facets: genres A to Z, years newest first, my list only when known (#461)', () {
+  test('facets: genres A to Z, years newest first, my list only when known', () {
     final facets = StudioFilters.facets([_a, _b, _c]);
     expect(facets.map((f) => f.key), [StudioFilters.genre, StudioFilters.year]);
     expect(facets.first.options.map((o) => o.label), ['Action', 'Comedy', 'Drama']);

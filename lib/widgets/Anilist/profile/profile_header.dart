@@ -34,13 +34,13 @@ class AnilistHeaderSocial {
   });
 }
 
-/// The header of an AniList profile, built like MAL's: avatar, name, supporter badge, join
+/// The header of an AniList profile: avatar, name, supporter badge, join
 /// date and the follower counts in the band between the toolbar and the tab strip, sliding
 /// under the toolbar as it collapses. On another user's profile a Follow button and a
 /// Message button sit under them.
 ///
 /// The picture behind the whole header is the user's own AniList banner (`bannerImage`); the
-/// app's MAL banner and avatar frame belong to MAL's profile and are never shown here.
+/// app's MyAnimeList banner and avatar frame are never shown here.
 /// Without a banner the header sits on the surface.
 class AnilistProfileHeader extends StatelessWidget {
   final AnilistProfile profile;
@@ -83,7 +83,7 @@ class AnilistProfileHeader extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               ExcludeSemantics(child: _Picture(url: url)),
-              // MAL's two plain gradients: the top one for the toolbar icons, the bottom one
+              // Two plain gradients: the top one for the toolbar icons, the bottom one
               // for the name.
               Align(
                 alignment: Alignment.topCenter,
@@ -340,7 +340,7 @@ class _Counts extends StatelessWidget {
   }
 }
 
-/// The supporter mark next to the name (MAL's supporter badge), with AniList's own text.
+/// The supporter mark next to the name, with AniList's own text.
 class _DonatorBadge extends StatelessWidget {
   final String label;
 

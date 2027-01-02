@@ -1,0 +1,74 @@
+{
+  "@@locale": "en",
+  "Intro_Track_Title": "Track everything",
+  "Intro_Track_Description": "Manage your anime, manga and shows in one place",
+  "Intro_Discover_Title": "Discover and explore",
+  "Intro_Discover_Description": "Find your next favorite with recommendations",
+  "Intro_Sync_Title": "All your trackers",
+  "Intro_Sync_Description": "Connect your MyAnimeList, AniList, Kitsu and Simkl accounts",
+  "Intro_Tagline": "Your anime companion",
+  "Intro_Motto": "Track. Discover. Enjoy.",
+  "Intro_Get_Started": "Get started",
+  "Intro_Back": "Back",
+  "Home_Layout_Save_Failed": "Could not update the home layout",
+  "Diag_Load_Failed": "Could not read the diagnostics",
+  "Diag_Source_Ok": "OK",
+  "Diag_Source_Offline": "Offline",
+  "Diag_Source_Cooldown": "Paused",
+  "Diag_Requests_Left": "{count} left",
+  "@Diag_Requests_Left": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Music_Library_Failed": "Could not read your music library",
+  "Search_Genres_In_Out": "{included} in, {excluded} out",
+  "@Search_Genres_In_Out": {
+    "placeholders": {
+      "included": {
+        "type": "int"
+      },
+      "excluded": {
+        "type": "int"
+      }
+    }
+  },
+  "Search_Genres_In": "{count} in",
+  "@Search_Genres_In": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Search_Genres_Out": "{count} out",
+  "@Search_Genres_Out": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Search_Studios_Hint": "Titles from any studio you include, and from none you exclude.",
+  "Search_Magazines_Hint": "Titles from any magazine you include, and from none you exclude.",
+  "Mal_Session_Title": "MyAnimeList session",
+  "Mal_Session_Description": "Connect your session to use messages, notifications, profile comments, friends' updates and forum poll voting.",
+  "Recommendation_By": "Recommendation made by {username}",
+  "@Recommendation_By": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "Shell_Opening_Tracker": "Opening {tracker}",
+  "@Shell_Opening_Tracker": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  }
+}

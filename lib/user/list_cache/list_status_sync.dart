@@ -43,14 +43,6 @@ class ListStatusSync {
     HomeSectionCache.clearPrefix('userlist:myanimelist:');
   }
 
-  /// Registers MAL session-scoped cache clear callbacks with [SessionScopedCaches].
-  static void registerSessionCaches() {
-    SessionScopedCaches.register(
-        AccountType.myanimelist, instance._onSessionClear);
-    SessionScopedCaches.register(
-        AccountType.myanimelist, clearHomeSectionCache);
-  }
-
   static const String lastSyncKey = 'list_status_sync_last_v1';
 
   /// The account the last full read was for: another account is always read at once.

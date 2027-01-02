@@ -253,8 +253,6 @@ void main() {
       expect(cold, lessThanOrEqualTo(4), reason: api.log.map(_summary).join('\n'));
       expect(api.log.where((q) => q.contains('mediaId_in: [1, 2]')), hasLength(1),
           reason: 'the week strip asks the schedule of the airing titles of the list');
-      // ignore: avoid_print
-      print('cold open: ${api.log.map(_summary).join(' | ')}');
       // The list just read feeds the corners of every card.
       expect(ListStatusCache.instance.statusOf(1, tracker: AccountType.anilist), 'watching');
 
@@ -268,7 +266,6 @@ void main() {
       expect(scrolled, lessThanOrEqualTo(4), reason: api.log.skip(cold).map(_summary).join('\n'));
       final total = api.log.length;
 
-      // Back up: every section comes from the shared cache.
       // Back up, a screen at a time, stopping at the top (further down would pull to refresh).
       final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
       expect(position.pixels, greaterThan(2000), reason: 'the flings went down the page');
@@ -303,9 +300,6 @@ void main() {
       await _settle(tester);
       expect(api.log.length, total2, reason: 'the shared home cache still has every section');
 
-      // ignore: avoid_print
-      print('AniList home requests: cold open $cold, flinging to the bottom $scrolled, '
-          'scrolling back up $back (sections the flings passed), coming back 0');
       await prefs.close();
     });
 
@@ -318,7 +312,6 @@ void main() {
       final (page, prefs) = await setup(api);
       await tester.pumpWidget(_app(page(feeds)));
       await _settle(tester);
-      final cold = api.log.length;
       final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
       while (position.pixels < position.maxScrollExtent) {
         await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
@@ -329,8 +322,6 @@ void main() {
           ...q.split(RegExp(r'\bp\d+: ')).skip(1).map((p) => p.replaceAll(RegExp(r'\s+'), ' ').trim()),
       ];
       expect(parts.toSet(), hasLength(parts.length), reason: 'a section asked twice');
-      // ignore: avoid_print
-      print('AniList home requests: slow scroll (half a screen at a time) to the bottom ${api.log.length - cold}');
       await prefs.close();
     });
 
@@ -366,8 +357,6 @@ void main() {
       await _settle(tester);
       expect(reads, hasLength(1), reason: 'the kept first screen');
       expect(find.text('Spike Spiegel'), findsWidgets);
-      // ignore: avoid_print
-      print('AniList character page requests: open 1, reopen 0');
     });
 
     testWidgets('staff and studio pages reopened ask nothing', (tester) async {

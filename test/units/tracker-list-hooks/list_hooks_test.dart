@@ -9,8 +9,6 @@ import 'package:mywatchlist/widgets/Simkl/simkl_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
-import 'package:mywatchlist/widgets/user/list/list_query.dart';
-import 'package:mywatchlist/widgets/user/list/mal_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -136,17 +134,6 @@ void main() {
       return with_ == null ? tile : _scoped(with_, tile);
     }
 
-    testWidgets('the status pill uses the tracker wording and list rows omit it', (tester) async {
-      final entry = _anime(2, status: ListEntryStatus.planned);
-      await tester.pumpWidget(_app(_scoped(look, StatusPill(entry: entry))));
-      expect(find.text('Want to watch'), findsOneWidget);
-      await tester.pumpWidget(_app(StatusPill(entry: entry)));
-      expect(find.text('Want to watch'), findsNothing);
-      expect(find.text('Plan to watch'), findsOneWidget);
-      await tester.pumpWidget(_app(row(entry, with_: look)));
-      expect(find.byType(StatusPill), findsNothing);
-    });
-
     testWidgets('user and community scores use the tracker display', (tester) async {
       await tester.pumpWidget(_app(row(_anime(2, score: 8, mean: 8.4), with_: look)));
       expect(find.text('80pts'), findsOneWidget);
@@ -233,34 +220,6 @@ void main() {
       // The follow-up's rating is on the row.
       expect(find.text('90pts'), findsWidgets);
       cache.resetForTest();
-    });
-  });
-
-  group('time line', () {
-    test('only the MyAnimeList adapter declares the episode length by default', () {
-      expect(MalUserListAdapter(get: (_) => throw UnimplementedError()).fillsEpisodeLength, isTrue);
-      expect(FakeListAdapter(const []).fillsEpisodeLength, isFalse);
-      expect(SimklUserListAdapter(service: SimklListService(), owner: () => 'me').fillsEpisodeLength,
-          isFalse);
-    });
-
-    test('MyAnimeList line unchanged', () {
-      final entries = [_anime(1, progress: 2), _anime(2, status: ListEntryStatus.planned)];
-      final left = listTimeSummary(entries, ListEntryStatus.planned)!;
-      expect(left.label(), 'Time left: 8 h 48 min');
-    });
-
-    test('an airing show without an episode total marks the time left partial', () {
-      final airing = _anime(3, total: 0, progress: 4, releaseState: ReleaseState.releasing);
-      expect(airing.timeLeft, isNull);
-      expect(airing.hasUnknownTimeLeft, isTrue);
-      final summary = listTimeSummary([_anime(1, progress: 2), airing], ListEntryStatus.current)!;
-      expect(summary.total, const Duration(minutes: 24 * 10));
-      expect(summary.partial, isTrue);
-      expect(summary.label(), 'Time left: 4 h 0 min+');
-      // Watched tabs count the progress, which is known.
-      final done = _anime(4, status: ListEntryStatus.completed, total: 0, progress: 3);
-      expect(listTimeSummary([done], ListEntryStatus.completed)!.partial, isFalse);
     });
   });
 

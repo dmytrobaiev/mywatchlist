@@ -1,22 +1,22 @@
 import 'package:equatable/equatable.dart';
 import 'package:mywatchlist/user/preferences/json_read.dart';
 
-/// Airing notification preferences (DAL `NotifPref`).
+/// Airing notification preferences.
 class NotificationPreferences extends Equatable {
   /// When the user turned airing notifications on; null = off.
   final DateTime? subscribedAt;
 
-  /// Notify new episodes of the anime in the watching list (DAL `onWatchingListUpdated`).
+  /// Notify new episodes of the anime in the watching list.
   final bool watchingList;
 
-  /// Notify when an anime of the plan-to-watch list starts airing (DAL `onPTWGoesToWatching`).
+  /// Notify when an anime of the plan-to-watch list starts airing.
   final bool planToWatchList;
 
-  /// Big picture style with the cover (DAL `preferLargeImage`).
+  /// Big picture style with the cover.
   final bool largeImage;
 
   /// The trackers (`AccountType.name`) whose lists must not feed the episode reminders. Every
-  /// connected tracker feeds them by default (#351: one switch per tracker).
+  /// connected tracker feeds them by default (one switch per tracker).
   final Set<String> airingOff;
 
   const NotificationPreferences({

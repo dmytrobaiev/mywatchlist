@@ -1,0 +1,10 @@
+{
+  "@@locale": "ar_EG",
+  "Time_Years_Ago": "{count, plural, two{منذ سنتين} few{منذ {count} سنوات} many{منذ {count} سنة} other{منذ {count} سنة}}",
+  "Time_Months_Ago": "{count, plural, two{منذ شهرين} few{منذ {count} أشهر} many{منذ {count} شهرًا} other{منذ {count} شهر}}",
+  "Time_Weeks_Ago": "{count, plural, two{منذ أسبوعين} few{منذ {count} أسابيع} many{منذ {count} أسبوعًا} other{منذ {count} أسبوع}}",
+  "Time_Days_Ago": "{count, plural, two{منذ يومين} few{منذ {count} أيام} many{منذ {count} يومًا} other{منذ {count} يوم}}",
+  "Time_Hours_Ago": "{count, plural, two{منذ ساعتين} few{منذ {count} ساعات} many{منذ {count} ساعة} other{منذ {count} ساعة}}",
+  "Time_Minutes_Ago": "{count, plural, two{منذ دقيقتين} few{منذ {count} دقائق} many{منذ {count} دقيقة} other{منذ {count} دقيقة}}",
+  "Time_Seconds_Ago": "{count, plural, two{منذ ثانيتين} few{منذ {count} ثوانٍ} many{منذ {count} ثانية} other{منذ {count} ثانية}}"
+}

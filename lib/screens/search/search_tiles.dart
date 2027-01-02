@@ -15,12 +15,9 @@ import 'package:mywatchlist/services/api/MAL/models/mal_user_search.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_news_featured.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart' show InterestStackCard;
-import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart'
-    show malNodeTitle, userCountFormat, ratingFormat, showContentEditSheet;
-import 'package:mywatchlist/widgets/common/app_colors.dart';
+import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart' show userCountFormat;
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/avatar_widget.dart';
-import 'package:mywatchlist/widgets/common/dub_icon.dart';
 
 /// Opens the detail screen of an anime or manga result.
 void openMedia(BuildContext context, Anime item, String category) {
@@ -112,197 +109,6 @@ class SearchThumb extends StatelessWidget {
         child: SizedBox(width: width, height: height),
       ),
     );
-  }
-}
-
-/// How much an anime / manga list row shows.
-enum MediaTileSize { compact, comfortable, spacious }
-
-/// An anime or manga result row as DailyAL draws it: `#rank` and the score with its member count
-/// on top, the title (regular weight) under them, the type and length, and a pencil on the
-/// right that opens the edit sheet. The spacious size adds the status and the synopsis.
-class MediaTile extends StatelessWidget {
-  final Anime item;
-  final String category;
-  final MediaTileSize size;
-
-  /// Position in the result list (0 based): the `#rank` shown. Without it the title's own MAL
-  /// rank is shown when there is one.
-  final int? index;
-
-  /// Optional widget overlaid on the cover thumbnail (e.g. a recommendation count badge).
-  final Widget? thumbOverlay;
-
-  /// Override whether the right-side quick-edit button is shown (defaults to `!compact`).
-  final bool? showEdit;
-
-  const MediaTile({
-    super.key,
-    required this.item,
-    required this.category,
-    this.size = MediaTileSize.comfortable,
-    this.index,
-    this.thumbOverlay,
-    this.showEdit,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    final compact = size == MediaTileSize.compact;
-    final (double w, double h) = switch (size) {
-      MediaTileSize.compact => (40.0, 56.0),
-      MediaTileSize.comfortable => (80.0, 112.0),
-      MediaTileSize.spacious => (100.0, 140.0),
-    };
-    final length = _lengthText(item, category);
-    final typeLine = [
-      if (item.mediaType != null && item.mediaType!.isNotEmpty) item.mediaType!.toUpperCase(),
-      if (length != null) length,
-      if (size == MediaTileSize.spacious && item.status != null) item.status!.replaceAll('_', ' '),
-    ].join(' · ');
-    final rank = index != null ? index! + 1 : item.rank;
-    final isMedia = category == SearchCategory.anime || category == SearchCategory.manga;
-    final editable = (showEdit ?? !compact) && isMedia;
-
-    final meta = Row(
-      children: [
-        if (rank != null && rank > 0 && !compact) ...[
-          Text('#$rank', style: theme.textTheme.titleMedium),
-          const SizedBox(width: 8),
-        ],
-        if (item.score > 0 || isMedia) ...[
-          Icon(Icons.star_rounded, size: 16, color: AppColors.of(context).score.color),
-          const SizedBox(width: 2),
-          Text(
-            item.score > 0 ? ratingFormat.format(item.score) : '-',
-            style: theme.textTheme.bodySmall,
-          ),
-          if (item.members > 0)
-            Flexible(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(start: 4),
-                child: Text(
-                  '(${userCountFormat.format(item.members)})',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(color: muted),
-                ),
-              ),
-            ),
-        ] else if (item.members > 0) ...[
-          Icon(Icons.people_outline, size: 14, color: muted),
-          const SizedBox(width: 3),
-          Flexible(
-            child: Text(
-              userCountFormat.format(item.members),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(color: muted),
-            ),
-          ),
-        ],
-      ],
-    );
-
-    return InkWell(
-      onTap: () => openMedia(context, item, category),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 4 : 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                SearchThumb(url: item.imageUrl, width: w, height: h),
-                if (category == SearchCategory.anime && !compact)
-                  PositionedDirectional(
-                    top: 4,
-                    end: 4,
-                    child: DubStatusBadge(animeId: item.id, radius: 5),
-                  ),
-                if (thumbOverlay != null) thumbOverlay!,
-              ],
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: h),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (!compact) ...[meta, const SizedBox(height: 4)],
-                        Text(
-                          malNodeTitle(context, item),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: size == MediaTileSize.spacious
-                              ? theme.textTheme.titleMedium
-                              : theme.textTheme.titleSmall,
-                        ),
-                        if (typeLine.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            typeLine,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (size == MediaTileSize.spacious &&
-                        item.synopsis != null &&
-                        item.synopsis!.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          item.synopsis!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                        ),
-                      ),
-                    if (compact)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: meta,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            if (editable)
-              IconButton(
-                tooltip: S.current.Edit,
-                icon: const Icon(Icons.edit_rounded),
-                visualDensity: VisualDensity.compact,
-                onPressed: () => showContentEditSheet(context, category, item),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  static String? _lengthText(Anime item, String category) {
-    if (category == SearchCategory.manga) {
-      if (item.numVolumes != null && item.numVolumes! > 0) {
-        return S.current.Srch_Volumes_Short(item.numVolumes!);
-      }
-      return null;
-    }
-    if (item.numEpisodes != null && item.numEpisodes! > 0) {
-      return S.current.Srch_Episodes_Short(item.numEpisodes!);
-    }
-    return null;
   }
 }
 
@@ -544,9 +350,6 @@ class AllItemTile extends StatelessWidget {
             category: category,
           ),
         );
-      case SearchCategory.anime:
-      case SearchCategory.manga:
-        openMedia(context, item, category);
     }
   }
 }

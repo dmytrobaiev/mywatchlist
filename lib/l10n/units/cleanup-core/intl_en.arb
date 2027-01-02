@@ -1,0 +1,61 @@
+{
+  "@@locale": "en",
+  "Time_Years_Ago": "{count} years ago",
+  "@Time_Years_Ago": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Time_Months_Ago": "{count} months ago",
+  "@Time_Months_Ago": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Time_Weeks_Ago": "{count} weeks ago",
+  "@Time_Weeks_Ago": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Time_Days_Ago": "{count} days ago",
+  "@Time_Days_Ago": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Time_Hours_Ago": "{count} hours ago",
+  "@Time_Hours_Ago": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Time_Minutes_Ago": "{count} minutes ago",
+  "@Time_Minutes_Ago": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Time_Seconds_Ago": "{count} seconds ago",
+  "@Time_Seconds_Ago": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Abt_Usage_Count": "Send an anonymous usage count",
+  "Abt_Usage_Count_Desc": "Once a day: a random install id, the app version and the connected trackers"
+}

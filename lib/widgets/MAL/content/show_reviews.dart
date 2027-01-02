@@ -2,24 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
-import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_detail_page.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_filter_bar.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_summary.dart';
 import 'package:mywatchlist/widgets/MAL/review/reviews_feed.dart';
+import 'package:mywatchlist/widgets/MAL/review/reviews_feed_host.dart';
 import 'package:mywatchlist/widgets/common/draggable_reading_sheet.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 
-/// Reviews section of a detail page, laid out like DailyAL's: the AI summary
-/// row, the filter row (score distribution, score, sort, tags) and a
-/// horizontal list of 320 dp review cards that loads the next page near its
-/// end. A tap on a review opens a swipeable sheet with the full text; the
+/// Reviews section of a detail page: the AI summary row, the filter row
+/// (sort, tags) and a horizontal list of review cards that loads the next
+/// page near its end. A tap on a review opens a swipeable sheet with the full text; the
 /// section's arrow opens [ReviewsListScreen].
 ///
-/// Source: [ReviewsFeed] (Jikan raced against the mwl-api `reviews` route).
+/// Source: [ReviewsFeed].
 class ShowAnimeReviews extends StatefulWidget {
   final int animeId;
   final String category;
@@ -36,74 +35,38 @@ class ShowAnimeReviews extends StatefulWidget {
   State<ShowAnimeReviews> createState() => _ShowAnimeReviewsState();
 }
 
-class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepAliveClientMixin {
+class _ShowAnimeReviewsState extends State<ShowAnimeReviews>
+    with AutomaticKeepAliveClientMixin, ReviewsFeedHost<ShowAnimeReviews> {
   static const _cardWidth = 324.0;
   static const _listHeight = 250.0;
-  static const _loadMoreDistance = 240.0;
 
   @override
   bool get wantKeepAlive => true;
 
-  late final ReviewsFeed _feed = ReviewsFeed(
+  @override
+  late final ReviewsFeed feed = ReviewsFeed(
     id: widget.animeId,
     category: widget.category,
   );
-  ReviewFilters _filters = const ReviewFilters();
-  List<AnimeReview> _visible = const [];
 
   // One controller drives the list, the "near the end" listener and the jump made when the
   // user swipes between full reviews.
-  final AutoScrollController _scroll = AutoScrollController(axis: Axis.horizontal);
+  @override
+  final AutoScrollController scroll = AutoScrollController(axis: Axis.horizontal);
 
   @override
-  void initState() {
-    super.initState();
-    _scroll.addListener(_onScroll);
-    BlockedReviewers.instance.ensureLoaded();
-    BlockedReviewers.instance.addListener(_onFeed);
-    // Started before listening: the feed's synchronous "loading" notice must not call
-    // setState inside initState.
-    _feed.start();
-    _feed.addListener(_onFeed);
-  }
-
-  @override
-  void dispose() {
-    BlockedReviewers.instance.removeListener(_onFeed);
-    _feed.removeListener(_onFeed);
-    _feed.dispose();
-    _scroll.removeListener(_onScroll);
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  void _onFeed() => setState(() => _visible = _filtered());
-
-  void _onScroll() {
-    if (!_scroll.hasClients || _feed.loading || !_feed.hasMore) return;
-    final position = _scroll.position;
-    if (position.pixels >= position.maxScrollExtent - _loadMoreDistance) _feed.loadMore();
-  }
-
-  List<AnimeReview> _filtered() => _feed.reviews;
-
-  void _setFilters(ReviewFilters filters) {
-    setState(() {
-      _filters = filters;
-    });
-    _feed.setQuery(sort: filters.sort, tags: filters.tags);
-  }
+  double get loadMoreDistance => 240;
 
   void _showReview(int index) {
     showReviewPager(
       context,
-      reviews: _visible,
-      feed: _feed,
+      reviews: reviews,
+      feed: feed,
       initialIndex: index,
       category: widget.category,
       onPageChanged: (page) {
-        if (_scroll.hasClients && page < _visible.length) {
-          _scroll.scrollToIndex(page, duration: const Duration(milliseconds: 200));
+        if (scroll.hasClients && page < reviews.length) {
+          scroll.scrollToIndex(page, duration: const Duration(milliseconds: 200));
         }
       },
     );
@@ -112,24 +75,18 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final reviews = _feed.reviews;
     final hasContent = reviews.isNotEmpty;
-    final showControls = hasContent ||
-        _feed.hasLoadedOnce ||
-        _feed.everLoaded ||
-        _filters.narrowed ||
-        _filters.sort != ReviewSort.helpful;
     final Widget body;
-    if (_feed.loading && !hasContent) {
+    if (feed.loading && !hasContent) {
       body = SizedBox(height: _listHeight, child: _buildLoadingState());
-    } else if (_feed.failed) {
+    } else if (feed.failed) {
       body = SectionMessage.error(
         height: 200,
         message: S.current.Social_Reviews_Failed,
-        onRetry: () => _feed.start(reset: true),
+        onRetry: () => feed.start(reset: true),
       );
-    } else if (_visible.isEmpty) {
-      body = SizedBox(height: 200, child: _buildEmptyState(filtered: _filters.narrowed));
+    } else if (reviews.isEmpty) {
+      body = SizedBox(height: 200, child: _buildEmptyState(filtered: filters.narrowed));
     } else {
       body = SizedBox(height: _listHeight, child: _buildReviewList());
     }
@@ -143,10 +100,9 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
           ),
         if (showControls)
           ReviewFilterBar(
-            filters: _filters,
-            distribution: _feed.distribution,
-            tags: _feed.tags,
-            onChanged: _setFilters,
+            filters: filters,
+            tags: feed.tags,
+            onChanged: setFilters,
           ),
         if (showControls) const SizedBox(height: 12),
         body,
@@ -155,23 +111,26 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
   }
 
   Widget _buildReviewList() {
-    final showLoader = _feed.hasMore && _feed.loading;
+    final showLoader = feed.hasMore && feed.loading;
+    final showRetry = feed.moreFailed;
     return ListView.builder(
-      controller: _scroll,
+      controller: scroll,
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 13),
       itemExtent: _cardWidth,
-      itemCount: _visible.length + (showLoader ? 1 : 0),
+      itemCount: reviews.length + (showLoader || showRetry ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index == _visible.length) return const ReviewLoadingCard();
+        if (index == reviews.length) {
+          return showRetry ? ReviewRetryCard(onRetry: feed.retryMore) : const ReviewLoadingCard();
+        }
         return AutoScrollTag(
           key: ValueKey(index),
-          controller: _scroll,
+          controller: scroll,
           index: index,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: ReviewItem(
-              review: _visible[index],
+              review: reviews[index],
               category: widget.category,
               onTap: () => _showReview(index),
             ),
@@ -198,7 +157,7 @@ class _ShowAnimeReviewsState extends State<ShowAnimeReviews> with AutomaticKeepA
   Widget _buildEmptyState({required bool filtered}) {
     return ReviewsEmptyState(
       filtered: filtered,
-      onClear: () => _setFilters(_filters.cleared()),
+      onClear: () => setFilters(filters.cleared()),
     );
   }
 }
@@ -260,7 +219,10 @@ class _ReviewPagerSheetState extends State<_ReviewPagerSheet> {
   late int _currentIndex;
 
   List<AnimeReview> get _reviews => widget.feed?.reviews ?? widget.initialReviews;
-  bool get _hasMore => widget.feed?.hasMore ?? false;
+  bool get _hasMore {
+    final feed = widget.feed;
+    return feed != null && feed.hasMore && !feed.moreFailed;
+  }
 
   @override
   void initState() {

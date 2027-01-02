@@ -22,30 +22,25 @@ export 'package:mywatchlist/screens/mal_web/mal_chat_screen.dart' show openMalCh
 Future<void> openMalMessages(BuildContext context) =>
     AppRoutes.push<void>(context, const MalMessagesScreen());
 
-/// Opens the chat with [to], or the screen that picks a person when [to] is empty. Completes
-/// with true (kept for the callers of the former compose screen).
-Future<bool> openComposeMalMessage(BuildContext context, {String? to}) async {
+/// Opens the chat with [to], or the screen that picks a person when [to] is empty.
+Future<void> openComposeMalMessage(BuildContext context, {String? to}) async {
   final name = (to ?? '').trim();
   if (name.isEmpty) {
     await AppRoutes.push<void>(context, const NewMalChatScreen());
   } else {
     await openMalChat(context, name);
   }
-  return true;
 }
 
 /// The MAL private messages as a messaging app lists them: one row per person (inbox and
 /// sent box together), the newest conversation first, with the start of its last message, its
 /// time and the unread count. A button starts a new conversation.
 class MalMessagesScreen extends StatefulWidget {
-  const MalMessagesScreen({super.key, this.api, this.source, this.outbox, this.initialTab = 0});
+  const MalMessagesScreen({super.key, this.api, this.source, this.outbox});
 
   final MalMessagesApi? api;
   final MalConversationsSource? source;
   final MalOutbox? outbox;
-
-  /// Kept for the routes that opened the former Inbox / Sent tabs; the list has both.
-  final int initialTab;
 
   @override
   State<MalMessagesScreen> createState() => _MalMessagesScreenState();

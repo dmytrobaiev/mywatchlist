@@ -122,10 +122,9 @@ class _ActiveFilters extends StatelessWidget {
     final seasonName = f.text(FilterKey.season);
     final seasonYear = f.integer(FilterKey.year);
     if (seasonName != null && seasonYear != null) {
-      final cap = seasonName.isEmpty
-          ? ''
-          : '${seasonName[0].toUpperCase()}${seasonName.substring(1)}';
-      add(FilterKey.season, '$cap $seasonYear', keys: [FilterKey.season, FilterKey.year]);
+      final season = SeasonType.values.where((t) => seasonMap[t] == seasonName).firstOrNull;
+      final name = season == null ? seasonName : seasonLabel(season);
+      add(FilterKey.season, '$name $seasonYear', keys: [FilterKey.season, FilterKey.year]);
     }
     add(FilterKey.startDate, f.text(FilterKey.startDate) == null ? null : '≥ ${f.text(FilterKey.startDate)}');
     add(FilterKey.endDate, f.text(FilterKey.endDate) == null ? null : '≤ ${f.text(FilterKey.endDate)}');

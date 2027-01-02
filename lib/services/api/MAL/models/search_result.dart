@@ -52,7 +52,6 @@ class SearchResult {
   }
 
   bool get hasNextPage => paging?.next != null;
-  bool get hasPreviousPage => paging?.previous != null;
 
   /// Convenience getter for backward compatibility
   List<Anime> get items => data;

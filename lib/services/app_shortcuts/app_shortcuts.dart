@@ -33,7 +33,7 @@ abstract final class ShortcutPayload {
   static const messages = 'messages';
 }
 
-/// The shortcuts of [tracker]'s app (#421): its list, calendar and search; MyAnimeList adds its
+/// The shortcuts of [tracker]'s app: its list, calendar and search; MyAnimeList adds its
 /// messages. Each opens the active tracker's own page.
 List<AppShortcut> shortcutsFor(AccountType tracker) {
   if (tracker == AccountType.none) return const [];

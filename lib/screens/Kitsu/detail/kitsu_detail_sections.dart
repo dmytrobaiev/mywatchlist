@@ -1,5 +1,4 @@
-/// Ordered registry of the Kitsu title page sections (the MAL page's registry, Kitsu's own
-/// section list and preference).
+/// Ordered registry of the Kitsu title page sections (Kitsu's own section list and preference).
 ///
 /// One builder per [KitsuSectionType], each in `sections/`. [KitsuDetailSections.build] walks
 /// the user's order ([KitsuSectionPrefs], hidden sections dropped) and keeps the sections that
@@ -21,7 +20,7 @@ import 'package:mywatchlist/screens/Kitsu/detail/sections/kitsu_units_sections.d
 
 export 'package:mywatchlist/screens/Kitsu/detail/kitsu_section_prefs.dart' show KitsuSectionType;
 
-/// Horizontal padding shared by every section body (the MAL page's).
+/// Horizontal padding shared by every section body.
 const double kitsuDetailPadding = 15.0;
 
 /// One visible section of the page.
@@ -50,7 +49,7 @@ String kitsuSectionLabel(KitsuSectionType type) {
     KitsuSectionType.synopsis => s.Dh_Tab_Synopsis,
     KitsuSectionType.media => s.Dh_Tab_Media,
     KitsuSectionType.related => s.Dh_Tab_Related,
-    KitsuSectionType.episodes => s.Ep_Tab_Episodes,
+    KitsuSectionType.episodes => s.Kmp_Episodes,
     KitsuSectionType.chapters => s.Kmp_Chapters,
     KitsuSectionType.volumes => s.Kmp_Volumes,
     KitsuSectionType.characters => s.Dh_Tab_Characters,

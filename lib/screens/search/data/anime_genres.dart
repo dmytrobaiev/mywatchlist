@@ -1,4 +1,4 @@
-// Anime genre ids of MyAnimeList (same ids as Jikan), data table ported from the DailyAL reference.
+// Anime genre ids of MyAnimeList (same ids as Jikan).
 
 import 'package:mywatchlist/generated/l10n.dart';
 
@@ -180,11 +180,3 @@ const animeGenreGroupIds = <List<int>>[
   [50, 51, 52, 53, 54, 81, 55, 39, 56, 57, 58, 35, 59, 13, 60, 61, 62, 63, 64, 74, 65, 66, 17, 18, 67, 38, 19, 6, 68, 69, 20, 70, 71, 40, 3, 72, 73, 21, 23, 75, 29, 11, 31, 76, 77, 78, 82, 32, 79, 83, 80, 48],
   [43, 15, 42, 25, 27],
 ];
-
-/// Anime genre type map: translated group name → translated genre names.
-Map<String, List<String>> get animeGenreTypeMap => <String, List<String>>{
-  S.current.Genres: [S.current.Gnr_Action, S.current.Gnr_Adventure, S.current.Gnr_Avant_Garde, S.current.Gnr_Award_Winning, S.current.Gnr_Boys_Love, S.current.Gnr_Comedy, S.current.Gnr_Drama, S.current.Gnr_Fantasy, S.current.Gnr_Girls_Love, S.current.Gnr_Gourmet, S.current.Gnr_Horror, S.current.Gnr_Mystery, S.current.Gnr_Romance, S.current.Gnr_Sci_Fi, S.current.Gnr_Slice_of_Life, S.current.Gnr_Sports, S.current.Gnr_Supernatural, S.current.Gnr_Suspense],
-  S.current.Explicit_Genres: [S.current.Gnr_Ecchi, S.current.Gnr_Erotica, S.current.Gnr_Hentai],
-  S.current.Themes: [S.current.Gnr_Adult_Cast, S.current.Gnr_Anthropomorphic, S.current.Gnr_CGDCT, S.current.Gnr_Childcare, S.current.Gnr_Combat_Sports, S.current.Gnr_Crossdressing, S.current.Gnr_Delinquents, S.current.Gnr_Detective, S.current.Gnr_Educational, S.current.Gnr_Gag_Humor, S.current.Gnr_Gore, S.current.Gnr_Harem, S.current.Gnr_High_Stakes_Game, S.current.Gnr_Historical, S.current.Gnr_Idols_Female, S.current.Gnr_Idols_Male, S.current.Gnr_Isekai, S.current.Gnr_Iyashikei, S.current.Gnr_Love_Polygon, S.current.Gnr_Love_Status_Quo, S.current.Gnr_Magical_Sex_Shift, S.current.Gnr_Mahou_Shoujo, S.current.Gnr_Martial_Arts, S.current.Gnr_Mecha, S.current.Gnr_Medical, S.current.Gnr_Military, S.current.Gnr_Music, S.current.Gnr_Mythology, S.current.Gnr_Organized_Crime, S.current.Gnr_Otaku_Culture, S.current.Gnr_Parody, S.current.Gnr_Performing_Arts, S.current.Gnr_Pets, S.current.Gnr_Psychological, S.current.Gnr_Racing, S.current.Gnr_Reincarnation, S.current.Gnr_Reverse_Harem, S.current.Gnr_Samurai, S.current.Gnr_School, S.current.Gnr_Showbiz, S.current.Gnr_Space, S.current.Gnr_Strategy_Game, S.current.Gnr_Super_Power, S.current.Gnr_Survival, S.current.Gnr_Team_Sports, S.current.Gnr_Time_Travel, S.current.Gnr_Urban_Fantasy, S.current.Gnr_Vampire, S.current.Gnr_Video_Game, S.current.Gnr_Villainess, S.current.Gnr_Visual_Arts, S.current.Gnr_Workplace],
-  S.current.Demographics: [S.current.Gnr_Josei, S.current.Gnr_Kids, S.current.Gnr_Seinen, S.current.Gnr_Shoujo, S.current.Gnr_Shounen],
-};

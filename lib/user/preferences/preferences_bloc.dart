@@ -10,11 +10,11 @@ import 'package:mywatchlist/user/preferences/preferences_event.dart';
 import 'package:mywatchlist/user/preferences/preferences_store.dart';
 import 'package:mywatchlist/user/preferences/tracker_scope.dart';
 
-/// App-wide DailyAL preferences. The state is the whole [AppPreferences]; it starts from the
+/// The app preferences. The state is the whole [AppPreferences]; it starts from the
 /// saved values synchronously, so the first frame already uses them. Each change is saved
 /// before it is emitted.
 ///
-/// Owner rule (2026-10-29): tracker settings are per tracker. The general, content and list
+/// Tracker settings are per tracker. The general, content and list
 /// groups are read and written for the active [tracker] ([TrackerScope]: its own copy, falling
 /// back field by field to the values saved before the split, so nothing is lost); a few app
 /// fields and the notifications stay global. [PreferencesTrackerChanged] swaps the tracker;

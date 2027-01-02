@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuMediaKind;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_entry_sheet.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_parts.dart' show kitsuPagePadding;
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_rating.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_rows.dart' show kitsuStatusLabel;
 import 'package:mywatchlist/widgets/common/tracker_add_status.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 
 /// The signed-in user's side of one title: their library entry and their favourite. The title

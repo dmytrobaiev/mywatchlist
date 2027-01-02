@@ -9,10 +9,8 @@ import 'package:mywatchlist/services/api/jikan_source.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 
-/// Settings hub: one tile per [SettingsSection], grouped by theme (DAL `SettingsPage`).
-///
-/// Every tile opens its page through [AppRoutes.settingsPageFor]; pages not built yet are
-/// "coming soon" stubs owned by their feature unit.
+/// Settings hub: one tile per [SettingsSection], grouped by theme. Every tile opens its
+/// page through [AppRoutes.settingsPageFor].
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
@@ -72,7 +70,7 @@ class SettingsPage extends StatelessWidget {
           for (final (title, sections) in _groups) ...[
             SliverToBoxAdapter(child: _SectionHeader(title())),
             SliverToBoxAdapter(
-              child: _SettingsGroup(
+              child: Column(
                 children: [
                   // The frame store opens in the browser, before About (frames are worn by MAL
                   // accounts).
@@ -81,7 +79,7 @@ class SettingsPage extends StatelessWidget {
                       icon: Icons.storefront_rounded,
                       title: S.current.Afr_Get_Frame,
                       subtitle: S.current.Afr_Get_Frame_Desc,
-                      onTap: () => openFrameStore(),
+                      onTap: openFrameStore,
                     ),
                   for (final section in sections)
                     if (section == SettingsSection.dataSources)
@@ -114,12 +112,12 @@ class SettingsPage extends StatelessWidget {
 }
 
 /// Opens the frame store in the system browser (not an in-app tab), signed in for the MAL account.
-Future<void> openFrameStore({AvatarFrames? frames}) async {
+Future<void> openFrameStore() async {
   if (!UserManager.instance.isAuthenticated(AccountType.myanimelist)) {
     showToast(S.current.Afr_Store_Sign_In);
     return;
   }
-  final link = await (frames ?? AvatarFrames.instance).storeLink();
+  final link = await AvatarFrames.instance.storeLink();
   final opened = link != null && await launchWebView(link.toString(), external: true);
   if (!opened) showToast(S.current.Afr_Store_Error);
 }
@@ -148,17 +146,6 @@ class _SectionHeader extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// The tiles of one group, as plain rows (DailyAL's settings).
-class _SettingsGroup extends StatelessWidget {
-  final List<Widget> children;
-  const _SettingsGroup({required this.children});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(children: children);
   }
 }
 

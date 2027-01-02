@@ -15,7 +15,7 @@ void main() {
     await S.load(const Locale('en'));
   });
 
-  testWidgets('More Info dialog: one scroll view, owned by MoreInfoWidget (#134)', (tester) async {
+  testWidgets('More Info dialog: one scroll view, owned by MoreInfoWidget', (tester) async {
     final data = DetailData(
       id: 1,
       category: 'anime',

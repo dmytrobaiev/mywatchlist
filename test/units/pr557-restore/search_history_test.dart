@@ -17,7 +17,7 @@ void main() {
   test('opening a title before the history was read keeps the saved titles', () async {
     SharedPreferences.setMockInitialValues({
       'search_recent_anime': [json.encode(_anime(21, 'One Piece'))],
-      'search_query_history': ['goddivor'],
+      'search_query_history': ['sample_user'],
     });
     final history = SearchHistory.instance;
 
@@ -25,7 +25,7 @@ void main() {
     await history.addQuery('frieren');
 
     expect(history.recentAnime.map((a) => a.title), ['Golden Kamuy', 'One Piece']);
-    expect(history.queries, ['frieren', 'goddivor']);
+    expect(history.queries, ['frieren', 'sample_user']);
     final saved = (await SharedPreferences.getInstance()).getStringList('search_recent_anime')!;
     expect(saved, hasLength(2));
   });

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Builds the app logo and the adaptive-icon layers from the "comet" artwork.
 
-Usage (from the repo root): python3 tools/icon/build_comet_icon.py "<source.png>"
-then tools/icon/extract.sh --layers-ready (mipmaps) and
-tools/heavy.sh dart run flutter_launcher_icons (legacy icon, iOS).
+Usage (from the repo root): tools/icon/extract.sh "<source.png>" (it runs this
+script, then writes the mipmaps), then tools/heavy.sh dart run flutter_launcher_icons
+(legacy icon, iOS).
 
 Source: a square picture of white "mwL" letters on a starry blue sky, drawn as a
 rounded square with black corners.

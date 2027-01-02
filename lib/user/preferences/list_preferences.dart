@@ -1,10 +1,10 @@
 import 'package:equatable/equatable.dart';
 import 'package:mywatchlist/user/preferences/json_read.dart';
 
-/// Category the user list opens on (DAL `defaultTab`).
+/// Category the user list opens on.
 enum ListCategory { none, anime, manga }
 
-/// User list preferences (DAL "List preferences").
+/// User list preferences (Settings > List preferences).
 class ListPreferences extends Equatable {
   /// Value of [defaultAnimeTab] / [defaultMangaTab] when no tab is forced.
   static const String noDefaultTab = 'none';

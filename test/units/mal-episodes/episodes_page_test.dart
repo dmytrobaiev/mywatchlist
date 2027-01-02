@@ -38,12 +38,6 @@ void main() {
     expect(page.hasMore, isTrue);
   });
 
-  test('synopsis is the text after its heading', () {
-    const html = '<div><h2>Synopsis</h2>First line.<br>Second.<div>x</div></div>';
-    expect(parseEpisodeSynopsis(html), contains('First line.'));
-    expect(parseEpisodeSynopsis('<h2>Synopsis</h2><div>y</div>'), isNull);
-  });
-
   test('Tenrai/Jikan is primary, preserves score/replies/flags, and seeds TenraiEpisodesStore',
       () async {
     var malHtmlCalled = false;

@@ -24,7 +24,7 @@ import 'package:mywatchlist/widgets/MAL/home/animecharacterwidget.dart';
 import '../../helpers/no_network.dart';
 import '../../helpers/pump_app.dart';
 
-/// Jikan as seen from the owner's network: every request fails.
+/// Jikan on a network where it is blocked: every request fails.
 JikanClient _deadJikan() => JikanClient(
       client: MockClient((_) async => throw http.ClientException('Connection timed out')),
       minInterval: Duration.zero,

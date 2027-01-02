@@ -66,7 +66,7 @@ class _RefreshLockInherited extends InheritedWidget {
 }
 
 /// Vertical scroll physics that routes top overscroll (and upward retraction
-/// during the same pull) into [OverscrollNotification]s so the playful refresh
+/// during the same pull) into [OverscrollNotification]s so the refresh
 /// header can smoothly displace and retract the content without scrolling or
 /// collapsing floating headers. Once released, scrolling works normally even
 /// while the refresh callback is still running.
@@ -141,7 +141,7 @@ class _PlayfulScrollBehavior extends ScrollBehavior {
     ScrollableDetails details,
   ) {
     // Suppress the default Android stretch/glow on vertical top overscroll so
-    // the playful rubber-band content pull owns the top edge cleanly.
+    // the elastic content pull owns the top edge.
     if (details.direction == AxisDirection.down) {
       return child;
     }
@@ -158,35 +158,28 @@ class _PlayfulScrollBehavior extends ScrollBehavior {
   }
 }
 
-/// Ground-zero playful pull-to-refresh container.
-///
-/// Pulling down at the top edge elastically translates [child] downward while
-/// revealing a circular badge with the standard refresh icon that winds up with
-/// pull tension, pops with haptic feedback once armed, spins cleanly while
-/// [onRefresh] runs, and springs smoothly back when finished or retracted.
+/// Pull-to-refresh that moves [child] down with the pull and shows a round
+/// refresh badge: the icon turns with the pull, a haptic tick marks the trigger
+/// point, it spins while [onRefresh] runs, and the content springs back after.
 class LockedRefreshIndicator extends StatefulWidget {
   const LockedRefreshIndicator({
     super.key,
     required this.onRefresh,
     required this.child,
     this.controller,
-    this.displacement = 40.0,
     this.edgeOffset = 0.0,
     this.notificationPredicate = defaultScrollNotificationPredicate,
     this.color,
     this.backgroundColor,
-    this.triggerMode = RefreshIndicatorTriggerMode.onEdge,
   });
 
   final RefreshCallback onRefresh;
   final Widget child;
   final RefreshLockController? controller;
-  final double displacement;
   final double edgeOffset;
   final ScrollNotificationPredicate notificationPredicate;
   final Color? color;
   final Color? backgroundColor;
-  final RefreshIndicatorTriggerMode triggerMode;
 
   /// Exposed for tests: how far the content must be pulled down to arm refresh.
   static const double triggerExtent = 72.0;
@@ -463,7 +456,7 @@ class _PlayfulRefreshHeader extends StatelessWidget {
                 ),
                 child: Center(
                   child: CustomPaint(
-                    key: const ValueKey('playful-refresh-icon'),
+                    key: const ValueKey('refresh-indicator-icon'),
                     size: const Size.square(24),
                     painter: _SwipeRefreshArrowPainter(
                       progress: painterProgress,

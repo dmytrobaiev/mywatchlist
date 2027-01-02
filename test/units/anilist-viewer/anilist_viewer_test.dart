@@ -79,6 +79,15 @@ void main() {
       AnilistNotificationsService(client: fake.client, signedIn: true, viewer: viewer);
   AnilistSocialService social() => AnilistSocialService(client: fake.client, signedIn: true, viewer: viewer);
 
+  test('a clear does not hand the read on the way to the next caller', () async {
+    final first = viewer.get();
+    viewer.clear();
+    final second = viewer.get();
+    expect(identical(first, second), isFalse);
+    await Future.wait([first, second]);
+    expect(fake.viewerReads, 2);
+  });
+
   test('a cold start asking the bell, the adult option and the viewer id sends one Viewer read', () async {
     final results = await Future.wait<Object?>([
       notifications().unreadCount(),

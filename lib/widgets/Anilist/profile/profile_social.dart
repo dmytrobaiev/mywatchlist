@@ -51,7 +51,7 @@ class AnilistUserTile extends StatelessWidget {
   }
 }
 
-/// Social tab (MAL's Friends): Followers, Following and Mutual of a user, page by page, and
+/// Social tab: Followers, Following and Mutual of a user, page by page, and
 /// "Find a user" over AniList's user search.
 class AnilistSocialSection extends StatefulWidget {
   final int userId;

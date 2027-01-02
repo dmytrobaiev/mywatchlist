@@ -8,12 +8,10 @@ import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_fields.dart';
 
-// The controls of the AniList edit sheet. They draw like MyAnimeList's Quick Edit fields (same
-// sizes, fills, rings and motion) but work on AniList's six statuses and its five score
-// formats, and stay in the AniList app.
+// The controls of the AniList edit sheet, on AniList's six statuses and its five score
+// formats.
 
-/// AniList's statuses in the order of the sheet's circles (MyAnimeList's order, Rewatching
-/// next to Watching).
+/// AniList's statuses in the order of the sheet's circles (Rewatching next to Watching).
 const List<String> anilistEditStatuses = [
   'CURRENT',
   'REPEATING',
@@ -198,7 +196,7 @@ class _StatusCircle extends StatelessWidget {
   }
 }
 
-/// The score in the account's format, on AniList's raw 0-100 value: MyAnimeList's 1-10 blocks
+/// The score in the account's format, on AniList's raw 0-100 value: 1-10 blocks
 /// for POINT_10, a slider for POINT_100 and POINT_10_DECIMAL, five stars or three faces.
 /// "Clear" takes the score off; [onChanged] gets the new raw value (0 = not scored).
 class AnilistScoreField extends StatelessWidget {

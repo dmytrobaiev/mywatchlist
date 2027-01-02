@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
-import 'package:mywatchlist/utils/file_service.dart';
+import 'package:mywatchlist/utils/file_storage.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 /// Saves images where the phone's gallery shows them: Pictures/[album] on Android (through

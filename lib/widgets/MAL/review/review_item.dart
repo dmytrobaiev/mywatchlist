@@ -241,7 +241,7 @@ class ReviewUserLockup extends StatelessWidget {
     final score = review.score ?? 0;
     final progress = review.episodesWatched;
     final prelimLabel = (progress != null && progress > 0)
-        ? (category == 'manga' ? 'CH $progress' : 'EP $progress')
+        ? (category == 'manga' ? S.current.Mrv_Chapter_Short(progress) : S.current.Mrv_Episode_Short(progress))
         : S.current.Social_Review_Preliminary;
     final hasSecondRow = flags.recommendation != null || flags.isPreliminary || flags.isSpoiler;
 
@@ -319,7 +319,7 @@ class ReviewUserLockup extends StatelessWidget {
                     Expanded(
                       child: flags.recommendation != null
                           ? Text(
-                              flags.recommendation!,
+                              reviewTagLabel(flags.recommendation!),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelSmall?.copyWith(
@@ -498,13 +498,13 @@ class ReviewItem extends StatelessWidget {
                     Icon(Icons.block_rounded, size: 24, color: scheme.onSurfaceVariant),
                     const SizedBox(height: 8),
                     Text(
-                      'Blocked user',
+                      S.current.Mrv_Blocked_User,
                       style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                     ),
                     if (username != null && username.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(
-                        'Review from $username is hidden',
+                        S.current.Mrv_Hidden_From(username),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -516,7 +516,7 @@ class ReviewItem extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                         ),
                         onPressed: () => BlockedReviewers.instance.unblock(username),
-                        child: const Text('Unblock'),
+                        child: Text(S.current.Mrv_Unblock),
                       ),
                     ],
                   ],
@@ -575,7 +575,7 @@ class ReviewItem extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'Contains spoilers · Tap to reveal',
+                                    S.current.Mrv_Card_Spoiler,
                                     textAlign: TextAlign.center,
                                     style: theme.textTheme.labelMedium?.copyWith(
                                       color: scheme.onSurfaceVariant,
@@ -622,7 +622,7 @@ class ReviewItem extends StatelessWidget {
                         label: S.current.Dp_Open_Review,
                         excludeSemantics: true,
                         child: Text(
-                          'Read more',
+                          S.current.Mrv_Read_More,
                           style: theme.textTheme.labelMedium?.copyWith(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w500,

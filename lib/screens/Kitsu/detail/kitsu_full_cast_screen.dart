@@ -9,7 +9,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_format.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
-/// The whole cast of a Kitsu title (MAL's characters and staff page): a Characters tab with
+/// The whole cast of a Kitsu title: a Characters tab with
 /// every voice actor of each character and their language (the title page's rows show only
 /// the Japanese one), and a Staff tab. Each list is read page by page as it scrolls; the Staff
 /// tab starts with the page the title page holds.

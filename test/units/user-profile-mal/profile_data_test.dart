@@ -111,7 +111,7 @@ void main() {
     expect(data.favorites.isEmpty, isFalse);
   });
 
-  test('a null birthday no longer breaks MalUserProf.fromJson', () {
+  test('MalUserProf.fromJson reads a null birthday', () {
     final prof = MalUserProf.fromJson({'id': 1, 'name': 'x', 'birthday': null});
     expect(prof.birthday, isNull);
     expect(prof.toJson()['name'], 'x');

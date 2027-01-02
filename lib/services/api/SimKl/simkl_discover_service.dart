@@ -321,14 +321,6 @@ class SimklDiscoverService {
     return SimklSearchResults(hits, hasMore: data is List && data.length >= limit);
   }
 
-  /// The MyAnimeList id of a Simkl title (`GET /anime/{id}`), null when Simkl has none.
-  Future<int?> malIdOf(int simklId) async {
-    final data = await _get('/anime/$simklId');
-    final ids = data is Map ? data['ids'] : null;
-    final mal = ids is Map ? ids['mal'] : null;
-    return mal is num ? mal.toInt() : int.tryParse('$mal');
-  }
-
   static List<SimklMedia> _take(List<SimklMedia> list, int limit) =>
       list.length > limit ? list.sublist(0, limit) : list;
 }

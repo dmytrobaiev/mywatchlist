@@ -89,7 +89,7 @@ void main() {
           check('${r.key}.color/surfaceContainerLow', r.value.color, cs.surfaceContainerLow, icon);
         }
 
-        // List statuses (DailyAL's colours): bold chip text ≥ 3:1, marks on surfaces ≥ 3:1.
+        // List statuses: bold chip text ≥ 3:1, marks on surfaces ≥ 3:1.
         for (final tone in ListStatusTone.values) {
           final r = t.status(tone);
           check('${tone.name}.onContainer/container (chip)', r.onContainer, r.container, icon);
@@ -112,7 +112,7 @@ void main() {
     }
   });
 
-  test('black mode uses DailyAL\'s #0C0404 page, white text and distinct dark-grey levels', () {
+  test('black mode uses a #0C0404 page, white text and distinct dark-grey levels', () {
     for (final seed in AppThemes.predefinedColors) {
       final cs = AppThemes.colorScheme(
         seedColor: seed,
@@ -134,7 +134,7 @@ void main() {
     }
   });
 
-  test('accent scheme is DailyAL\'s pastel recipe (fromSeed, default variant)', () {
+  test('accent scheme is the pastel recipe (fromSeed, default variant)', () {
     for (final seed in AppThemes.predefinedColors) {
       for (final brightness in Brightness.values) {
         final dal = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
@@ -153,7 +153,7 @@ void main() {
     expect(pink.primary, isNot(const Color(0xFFB80049)));
   });
 
-  test('list statuses use DailyAL\'s hues for every tracker', () {
+  test('list statuses use the same hues for every tracker', () {
     for (final brightness in Brightness.values) {
       final t = AppColors.fromScheme(
         AppThemes.colorScheme(seedColor: AppThemes.defaultSeedColor, brightness: brightness),
@@ -181,7 +181,7 @@ void main() {
     }
   });
 
-  test('default stats chart colours are DailyAL\'s', () {
+  test('default stats chart colours', () {
     expect(defaultStatusChartColors, const [
       Color(0xFF4CAF50),
       Color(0xFF2196F3),

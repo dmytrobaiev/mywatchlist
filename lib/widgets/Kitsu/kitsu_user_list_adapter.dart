@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
@@ -7,6 +8,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuMed
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_list_service.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -14,7 +16,6 @@ import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart';
 import 'package:mywatchlist/widgets/Kitsu/list/kitsu_bulk_edit.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_entry_sheet.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_library_box.dart' show kitsuWriteFailed;
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_rating.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_rows.dart' show kitsuStatusLabel;
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
@@ -27,7 +28,7 @@ import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 typedef KitsuListSheet = Future<KitsuEntryResult?> Function(
     BuildContext context, ListEntryView entry, KitsuMyEntry? initial);
 
-/// The signed-in user's Kitsu library on MyAnimeList's list widgets (`UserListView`: status
+/// The signed-in user's Kitsu library on the shared list widgets (`UserListView`: status
 /// tabs with counts, search, sort / filter sheet, list and grid cards, quick +1 / -1, the edit
 /// sheet on a long press, a selection changed or removed at once).
 ///
@@ -83,7 +84,7 @@ class KitsuUserListAdapter extends UserListAdapter {
   @override
   int get maxPageSize => 1000;
 
-  /// The shared sorts without the MAL-only ones (priority, number of scorers).
+  /// The shared sorts without the ones Kitsu has no data for (priority, number of scorers).
   @override
   List<ListSortOption> sortOptions(String category) => [
         for (final o in standardSortOptions(isAnime: category == 'anime'))
@@ -92,10 +93,6 @@ class KitsuUserListAdapter extends UserListAdapter {
 
   @override
   String? apiSort(String category, String sortKey, SortDirection direction) => null;
-
-  /// Kitsu gives each anime's episode length (`episodeLength`): the list shows its time line.
-  @override
-  bool get fillsEpisodeLength => true;
 
   @override
   Future<ListPage> fetch({
@@ -131,7 +128,7 @@ class KitsuUserListAdapter extends UserListAdapter {
     try {
       return KitsuListService.countStatuses(await lists.all(category));
     } catch (e) {
-      debugPrint('KitsuUserListAdapter.statusCounts failed (${e.runtimeType})');
+      if (kDebugMode) debugPrint('KitsuUserListAdapter.statusCounts failed (${e.runtimeType})');
       return null;
     }
   }
@@ -183,8 +180,7 @@ class KitsuUserListAdapter extends UserListAdapter {
       );
 
   /// [view] with the library [attributes] just written, and the kept list following it.
-  @visibleForTesting
-  ListEntryView applyAttributes(ListEntryView view, Map<String, Object?> attributes) {
+  ListEntryView _applyAttributes(ListEntryView view, Map<String, Object?> attributes) {
     lists.put(view.category, view.id, attributes: attributes);
     final kept = lists.keptEntries(view.category);
     final fromList = kept == null ? null : [for (final e in kept) if (e.id == view.id) e];
@@ -233,7 +229,7 @@ class KitsuUserListAdapter extends UserListAdapter {
         lists.put(entry.category, entry.id, removed: true);
         return const ListEditRemoved();
       case KitsuEntrySaved(entry: final saved):
-        return ListEditUpdated(applyAttributes(entry, kitsuAttributesOf(saved)));
+        return ListEditUpdated(_applyAttributes(entry, kitsuAttributesOf(saved)));
     }
   }
 
@@ -305,12 +301,15 @@ class KitsuUserListAdapter extends UserListAdapter {
     final picked = await _askRating(context, saved);
     if (picked == null || picked <= 0) return null;
     final id = _detail(saved)?.entryId;
+    if (id == null) {
+      if (context.mounted) kitsuWriteFailed(context);
+      return null;
+    }
     try {
-      if (id == null) throw const KitsuHttpError(404);
       final answered = await library.update(id, {'ratingTwenty': picked});
-      return applyAttributes(saved, answered);
+      return _applyAttributes(saved, answered);
     } catch (e) {
-      debugPrint('KitsuUserListAdapter.afterStep failed (${e.runtimeType})');
+      if (kDebugMode) debugPrint('KitsuUserListAdapter.afterStep failed (${e.runtimeType})');
       if (context.mounted) kitsuWriteFailed(context);
       return null;
     }
@@ -325,8 +324,7 @@ class KitsuUserListAdapter extends UserListAdapter {
   /// The attributes a +1 / -1 of [entry] sends, with Kitsu's rules: the last episode completes
   /// the entry (a rewatch ends and counts), the first one of a planned entry starts it; with the
   /// automatic dates, an empty start or finish date becomes today.
-  @visibleForTesting
-  Map<String, Object?> stepAttributes(ListEntryView entry, int delta, {KitsuListEntry? detail}) {
+  Map<String, Object?> _stepAttributes(ListEntryView entry, int delta, {KitsuListEntry? detail}) {
     var progress = entry.progress + delta;
     if (progress < 0) progress = 0;
     if (entry.total > 0 && progress > entry.total) progress = entry.total;
@@ -355,8 +353,8 @@ class KitsuUserListAdapter extends UserListAdapter {
     final detail = _detail(entry);
     final id = detail?.entryId ?? await library.entryIdOf(entry.id, isAnime: entry.isAnime);
     if (id == null) throw const KitsuHttpError(404);
-    final answered = await library.update(id, stepAttributes(entry, delta, detail: detail));
-    return applyAttributes(entry, answered);
+    final answered = await library.update(id, _stepAttributes(entry, delta, detail: detail));
+    return _applyAttributes(entry, answered);
   }
 
   // Selection ---------------------------------------------------------------
@@ -411,7 +409,7 @@ class KitsuUserListAdapter extends UserListAdapter {
         return KitsuBulkOutcome(0, picked);
       }
       for (final e in known.keys) {
-        current[e.id] = applyAttributes(e, {'status': kitsuStatusOf(status)});
+        current[e.id] = _applyAttributes(e, {'status': kitsuStatusOf(status)});
       }
     }
     final rest = input.perTitle;
@@ -421,7 +419,7 @@ class KitsuUserListAdapter extends UserListAdapter {
       if (rest.isNotEmpty && !expired) {
         try {
           final answered = await library.update(known[e]!, rest);
-          current[e.id] = applyAttributes(current[e.id]!, answered);
+          current[e.id] = _applyAttributes(current[e.id]!, answered);
         } on KitsuSessionExpired {
           expired = true;
           failed.add(e);

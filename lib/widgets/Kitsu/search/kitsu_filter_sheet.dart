@@ -10,7 +10,7 @@ import 'package:mywatchlist/widgets/Kitsu/search/kitsu_search_labels.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart'
     show FilterSheetDragControls, FilterSheetIcon, FilterSheetPillChip, filterSheetActiveColor, showDraggableFilterModalSheet;
 
-/// Kitsu's filter sheet, on MyAnimeList's search sheet (the shared draggable sheet: top bar with
+/// Kitsu's filter sheet, on the shared draggable search sheet (top bar with
 /// close and reset, islands of rows that unfold their pills, sticky Apply pill): the order, the
 /// format, the status, the season and the years, Kitsu's categories, the streaming services,
 /// the age rating, the length ranges and the score. Answers the edited query, null when
@@ -208,11 +208,11 @@ class _KitsuFilterSheetState extends State<KitsuFilterSheet> {
     );
   }
 
-  String _list(Iterable<String> values) => values.isEmpty ? S.current.Als_Any : values.join(', ');
+  String _list(Iterable<String> values) => values.isEmpty ? S.current.Kit_Any : values.join(', ');
 
   String _rangeSummary(String name, {bool group = true, String suffix = ''}) {
     final r = _q.range(name);
-    return r.isOpen ? S.current.Als_Any : KitsuLabels.range(r, group: group, suffix: suffix);
+    return r.isOpen ? S.current.Kit_Any : KitsuLabels.range(r, group: group, suffix: suffix);
   }
 
   Widget _body(BuildContext context) {
@@ -285,7 +285,7 @@ class _KitsuFilterSheetState extends State<KitsuFilterSheet> {
       _row(
         key: 'subtype',
         icon: Icons.movie_creation_outlined,
-        label: s.Als_Sec_Format,
+        label: s.Kit_Format,
         summary: _list(subtypes.map(KitsuLabels.subtype)),
         active: subtypes.isNotEmpty,
         child: _pills<String>(
@@ -298,7 +298,7 @@ class _KitsuFilterSheetState extends State<KitsuFilterSheet> {
       _row(
         key: 'status',
         icon: Icons.schedule_rounded,
-        label: s.Als_Sec_Status,
+        label: s.Kmp_Status,
         summary: _list(statuses.map((v) => KitsuLabels.status(v, isAnime: _anime))),
         active: statuses.isNotEmpty,
         child: _pills<String>(
@@ -312,8 +312,8 @@ class _KitsuFilterSheetState extends State<KitsuFilterSheet> {
         _row(
           key: 'season',
           icon: Icons.wb_sunny_outlined,
-          label: s.Als_Sec_Season,
-          summary: season == null ? s.Als_Any : '${kitsuSeasonLabel(season)}${seasonYear == null ? '' : ' $seasonYear'}',
+          label: s.Kmp_Season,
+          summary: season == null ? s.Kit_Any : '${kitsuSeasonLabel(season)}${seasonYear == null ? '' : ' $seasonYear'}',
           active: season != null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -353,7 +353,7 @@ class _KitsuFilterSheetState extends State<KitsuFilterSheet> {
       _row(
         key: 'year',
         icon: Icons.calendar_today_outlined,
-        label: s.Als_Sec_Year,
+        label: s.Kit_Sec_Year,
         summary: _rangeSummary('year', group: false),
         active: !_q.range('year').isOpen,
         child: _RangeSlider(
@@ -383,7 +383,7 @@ class _KitsuFilterSheetState extends State<KitsuFilterSheet> {
             ActionChip(
               key: const ValueKey('kse-filter-categories-choose'),
               avatar: const Icon(Icons.add_rounded, size: 18),
-              label: Text(s.Als_Choose),
+              label: Text(s.Kit_Choose),
               onPressed: _pickCategories,
             ),
           ],
@@ -399,7 +399,7 @@ class _KitsuFilterSheetState extends State<KitsuFilterSheet> {
         _row(
           key: 'streamers',
           icon: Icons.live_tv_outlined,
-          label: s.Als_Sec_Streaming,
+          label: s.Kit_Sec_Streaming,
           summary: _list(streamers),
           active: streamers.isNotEmpty,
           child: _pills<String>(
@@ -423,14 +423,14 @@ class _KitsuFilterSheetState extends State<KitsuFilterSheet> {
         ),
       ),
       if (_anime) ...[
-        _rangeRow('episodeCount', Icons.format_list_numbered_rounded, s.Als_Sec_Episodes, KitsuFilterValues.maxEpisodes),
-        _rangeRow('episodeLength', Icons.timer_outlined, s.Als_Sec_Duration, KitsuFilterValues.maxLength),
+        _rangeRow('episodeCount', Icons.format_list_numbered_rounded, s.Kmp_Episodes, KitsuFilterValues.maxEpisodes),
+        _rangeRow('episodeLength', Icons.timer_outlined, s.Kit_Sec_Duration, KitsuFilterValues.maxLength),
       ] else
-        _rangeRow('chapterCount', Icons.format_list_numbered_rounded, s.Als_Sec_Chapters, KitsuFilterValues.maxChapters),
+        _rangeRow('chapterCount', Icons.format_list_numbered_rounded, s.Kmp_Chapters, KitsuFilterValues.maxChapters),
       _row(
         key: 'averageRating',
         icon: Icons.favorite_outline_rounded,
-        label: s.Als_Sec_Score,
+        label: s.Kpe_Sort_Score,
         summary: _rangeSummary('averageRating', suffix: '%'),
         active: !_q.range('averageRating').isOpen,
         child: _RangeSlider(
@@ -617,7 +617,7 @@ class _RangeSlider extends StatelessWidget {
   }
 }
 
-/// Kitsu's categories by group (MyAnimeList's genre pills): a tap picks or unpicks one.
+/// Kitsu's categories by group, as pills: a tap picks or unpicks one.
 /// Answers the picked slugs.
 class _CategoriesSheet extends StatefulWidget {
   final Future<KitsuCategoryTree> Function() tree;
@@ -693,7 +693,7 @@ class _CategoriesSheetState extends State<_CategoriesSheet> {
                 child: FilledButton(
                   key: const ValueKey('kse-categories-apply'),
                   onPressed: () => Navigator.of(context).pop(_picked.toList()),
-                  child: Text(S.of(context).Als_Apply),
+                  child: Text(S.of(context).Kit_Apply),
                 ),
               ),
             ),

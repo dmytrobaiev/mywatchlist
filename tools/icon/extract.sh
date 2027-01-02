@@ -12,7 +12,7 @@ mkdir -p "$OUT"
 python3 -I tools/icon/build_comet_icon.py "$SRC"
 
 # Adaptive layers at 108 dp for every density, referenced by
-# mipmap-anydpi-v26/ic_launcher.xml (same layout as DailyAL).
+# mipmap-anydpi-v26/ic_launcher.xml.
 RES=android/app/src/main/res
 for d in mdpi:108 hdpi:162 xhdpi:216 xxhdpi:324 xxxhdpi:432; do
   dir=$RES/mipmap-${d%%:*}; px=${d##*:}

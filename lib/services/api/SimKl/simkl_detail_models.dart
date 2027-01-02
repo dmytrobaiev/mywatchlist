@@ -1,19 +1,17 @@
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_json.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart' show SimklImages;
 import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
 
 // Plain immutable data: everything here crosses isolates (parsed by `Isolate.run`).
 
-int? _int(Object? v) => v is num ? v.toInt() : (v is String ? int.tryParse(v.trim()) : null);
-double? _double(Object? v) => v is num ? v.toDouble() : (v is String ? double.tryParse(v.trim()) : null);
-String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
 List<Object?> _list(Object? v) => v is List ? v : const [];
 Map<String, Object?> _map(Object? v) => v is Map ? v.cast<String, Object?>() : const {};
 
 /// Text of an overview that may carry HTML line breaks (`<br>`, shows and movies).
 String? _plain(Object? v) {
-  final t = _text(v);
+  final t = simklText(v);
   if (t == null) return null;
   final out = t
       .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
@@ -27,7 +25,7 @@ String? _plain(Object? v) {
 /// `"24%"` → 24.
 double? parsePercent(Object? v) {
   if (v is num) return v.toDouble();
-  final s = _text(v);
+  final s = simklText(v);
   if (s == null) return null;
   return double.tryParse(s.replaceAll('%', '').replaceAll(',', '.').trim());
 }
@@ -43,7 +41,7 @@ abstract final class SimklMediaImages {
   static String? poster(Object? path) => SimklImages.poster(path);
 
   static String? _build(String folder, Object? path, String size) {
-    final p = _text(path);
+    final p = simklText(path);
     if (p == null) return null;
     if (p.startsWith('http')) return p;
     return 'https://simkl.in/$folder/${p}_$size.jpg';
@@ -60,9 +58,9 @@ class SimklRating {
 
   static SimklRating? fromJson(Object? raw) {
     final m = _map(raw);
-    final r = _double(m['rating']);
+    final r = simklDouble(m['rating']);
     if (r == null || r <= 0) return null;
-    return SimklRating(r, _int(m['votes']));
+    return SimklRating(r, simklInt(m['votes']));
   }
 }
 
@@ -79,7 +77,7 @@ class SimklAirs {
 
   static SimklAirs? fromJson(Object? raw) {
     final m = _map(raw);
-    final a = SimklAirs(day: _text(m['day']), time: _text(m['time']), timezone: _text(m['timezone']));
+    final a = SimklAirs(day: simklText(m['day']), time: simklText(m['time']), timezone: simklText(m['timezone']));
     return a.isEmpty ? null : a;
   }
 }
@@ -142,23 +140,23 @@ class SimklLinkedTitle {
   static SimklLinkedTitle? fromJson(Object? raw) {
     final m = _map(raw);
     final ids = _map(m['ids']);
-    final id = _int(ids['simkl']) ?? _int(ids['simkl_id']);
-    final title = _text(m['title']);
+    final id = simklInt(ids['simkl']) ?? simklInt(ids['simkl_id']);
+    final title = simklText(m['title']);
     if (id == null || title == null) return null;
     return SimklLinkedTitle(
       simklId: id,
-      slug: _text(ids['slug']),
-      malId: _int(ids['mal']),
+      slug: simklText(ids['slug']),
+      malId: simklInt(ids['mal']),
       title: title,
-      enTitle: _text(m['en_title']),
-      year: _int(m['year']),
+      enTitle: simklText(m['en_title']),
+      year: simklInt(m['year']),
       posterUrl: SimklMediaImages.poster(m['poster']),
-      animeType: _text(m['anime_type']),
+      animeType: simklText(m['anime_type']),
       kind: SimklKind.ofType(m['type'] ?? m['endpoint_type']),
-      relationType: _text(m['relation_type']),
+      relationType: simklText(m['relation_type']),
       isDirect: m['is_direct'] != false,
       usersPercent: parsePercent(m['users_percent']),
-      usersCount: _int(m['users_count']),
+      usersCount: simklInt(m['users_count']),
     );
   }
 
@@ -196,19 +194,19 @@ class SimklFranchiseItem {
   static SimklFranchiseItem? fromJson(Object? raw) {
     final m = _map(raw);
     final ids = _map(m['ids']);
-    final id = _int(ids['simkl']) ?? _int(ids['simkl_id']);
-    final title = _text(m['title']);
+    final id = simklInt(ids['simkl']) ?? simklInt(ids['simkl_id']);
+    final title = simklText(m['title']);
     final kind = SimklKind.ofType(m['type']);
     if (id == null || title == null || kind == null) return null;
     return SimklFranchiseItem(
       simklId: id,
       kind: kind,
       title: title,
-      slug: _text(ids['slug']),
-      year: _int(m['year']),
-      releaseDate: _text(m['release_date']),
+      slug: simklText(ids['slug']),
+      year: simklInt(m['year']),
+      releaseDate: simklText(m['release_date']),
       posterUrl: SimklMediaImages.poster(m['poster']),
-      tmdbId: _int(ids['tmdb']),
+      tmdbId: simklInt(ids['tmdb']),
     );
   }
 }
@@ -231,11 +229,11 @@ class SimklFranchise {
 
   static SimklFranchise? fromJson(Object? raw) {
     final m = _map(raw);
-    final id = _int(m['id']);
-    final name = _text(m['name']);
+    final id = simklInt(m['id']);
+    final name = simklText(m['name']);
     if (id == null || name == null) return null;
     final items = _list(m['top_items']).map(SimklFranchiseItem.fromJson).whereType<SimklFranchiseItem>().toList();
-    return SimklFranchise(id: id, name: name, count: _int(_map(m['counts'])['items']) ?? items.length, items: items);
+    return SimklFranchise(id: id, name: name, count: simklInt(_map(m['counts'])['items']) ?? items.length, items: items);
   }
 
   static List<SimklFranchise> listFrom(Object? raw) =>
@@ -281,9 +279,6 @@ class SimklTitle {
   final String? director;
   final int? budget;
   final int? revenue;
-
-  /// Shows: `2008 - 2013`.
-  final String? yearStartEnd;
 
   /// Every external id the record carries (`anilist`, `kitsu`, `imdb`, `tmdb`, `tvdb`, `anidb`,
   /// `mal`...), by key, as text; Simkl's own ids (`simkl`, `simkl_id`, `slug`) are left out.
@@ -333,7 +328,6 @@ class SimklTitle {
     this.director,
     this.budget,
     this.revenue,
-    this.yearStartEnd,
     this.externalIds = const {},
     this.titleRomaji,
     this.simklRating,
@@ -357,17 +351,17 @@ class SimklTitle {
     if (raw is! Map) return null;
     final m = raw.cast<String, Object?>();
     final ids = _map(m['ids']);
-    final id = _int(ids['simkl']) ?? _int(ids['simkl_id']) ?? fallbackId;
-    final title = _text(m['title']);
+    final id = simklInt(ids['simkl']) ?? simklInt(ids['simkl_id']) ?? fallbackId;
+    final title = simklText(m['title']);
     if (id == null || title == null) return null;
     final ratings = _map(m['ratings']);
-    final altNames = _list(m['alt_titles']).map((a) => a is Map ? _text(a['name']) : null).whereType<String>().toList();
-    final romaji = _text(m['title_romaji']);
+    final altNames = _list(m['alt_titles']).map((a) => a is Map ? simklText(a['name']) : null).whereType<String>().toList();
+    final romaji = simklText(m['title_romaji']);
     return SimklTitle(
       kind: SimklKind.ofType(m['type']) ?? kind,
       simklId: id,
-      slug: _text(ids['slug']),
-      malId: _int(ids['mal']),
+      slug: simklText(ids['slug']),
+      malId: simklInt(ids['mal']),
       title: SimklTitlePreference.pick(
         language ?? SimklTitlePreference.language,
         title,
@@ -379,41 +373,40 @@ class SimklTitle {
       externalIds: {
         for (final e in ids.entries)
           if (!const {'simkl', 'simkl_id', 'slug'}.contains(e.key))
-            if (_text(e.value is num ? '${e.value}' : e.value) case final v?) e.key: v,
+            if (simklText(e.value is num ? '${e.value}' : e.value) case final v?) e.key: v,
       },
-      enTitle: _text(m['en_title']),
-      year: _int(m['year']),
-      animeType: _text(m['anime_type']),
+      enTitle: simklText(m['en_title']),
+      year: simklInt(m['year']),
+      animeType: simklText(m['anime_type']),
       posterUrl: SimklMediaImages.poster(m['poster']),
       fanartUrl: SimklMediaImages.fanart(m['fanart']),
-      rank: _int(m['rank']),
+      rank: simklInt(m['rank']),
       dropRate: parsePercent(m['droprate'] ?? m['drop_rate']),
-      runtime: _int(m['runtime']),
-      certification: _text(m['certification']),
-      country: _text(m['country']),
-      originalLanguage: _text(m['original_language']),
+      runtime: simklInt(m['runtime']),
+      certification: simklText(m['certification']),
+      country: simklText(m['country']),
+      originalLanguage: simklText(m['original_language']),
       overview: _plain(m['overview']),
-      genres: _list(m['genres']).map(_text).whereType<String>().toList(),
-      network: _text(m['network']),
-      status: _text(m['status']),
-      firstAired: _text(m['first_aired']),
-      lastAired: _text(m['last_aired']),
+      genres: _list(m['genres']).map(simklText).whereType<String>().toList(),
+      network: simklText(m['network']),
+      status: simklText(m['status']),
+      firstAired: simklText(m['first_aired']),
+      lastAired: simklText(m['last_aired']),
       airs: SimklAirs.fromJson(m['airs']),
-      totalEpisodes: _int(m['total_episodes']),
-      seasonNameYear: _text(m['season_name_year']),
-      studios: _list(m['studios']).map((s) => s is Map ? _text(s['name']) : _text(s)).whereType<String>().toList(),
+      totalEpisodes: simklInt(m['total_episodes']),
+      seasonNameYear: simklText(m['season_name_year']),
+      studios: _list(m['studios']).map((s) => s is Map ? simklText(s['name']) : simklText(s)).whereType<String>().toList(),
       altTitles: altNames,
-      released: _text(m['released']),
-      director: _text(m['director']),
-      budget: _int(m['budget']),
-      revenue: _int(m['revenue']),
-      yearStartEnd: _text(m['year_start_end']),
+      released: simklText(m['released']),
+      director: simklText(m['director']),
+      budget: simklInt(m['budget']),
+      revenue: simklInt(m['revenue']),
       simklRating: SimklRating.fromJson(ratings['simkl']),
       malRating: SimklRating.fromJson(ratings['mal']),
       imdbRating: SimklRating.fromJson(ratings['imdb']),
       trailers: [
         for (final t in _list(m['trailers']))
-          if (t is Map && _text(t['youtube']) != null) SimklTrailer(_text(t['youtube'])!, _text(t['name'])),
+          if (t is Map && simklText(t['youtube']) != null) SimklTrailer(simklText(t['youtube'])!, simklText(t['name'])),
       ],
       relations: SimklLinkedTitle.listFrom(m['relations']),
       recommendations: SimklLinkedTitle.listFrom(m['users_recommendations']),
@@ -456,20 +449,20 @@ class SimklEpisode {
   static SimklEpisode? fromJson(Object? raw) {
     if (raw is! Map) return null;
     final m = raw.cast<String, Object?>();
-    final number = _int(m['episode']);
-    final title = _text(m['title']);
+    final number = simklInt(m['episode']);
+    final title = simklText(m['title']);
     if (title == null && number == null) return null;
-    final season = _int(m['season']);
+    final season = simklInt(m['season']);
     return SimklEpisode(
       title: title ?? '',
       season: season,
       number: number,
       isSpecial: m['type'] == 'special' || season == 0,
       aired: m['aired'] != false,
-      description: _text(m['description']),
+      description: simklText(m['description']),
       imageUrl: SimklMediaImages.episode(m['img']),
-      date: DateTime.tryParse(_text(m['date']) ?? ''),
-      runtime: _int(m['runtime']),
+      date: DateTime.tryParse(simklText(m['date']) ?? ''),
+      runtime: simklInt(m['runtime']),
     );
   }
 

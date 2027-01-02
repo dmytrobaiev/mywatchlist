@@ -96,7 +96,7 @@ void main() {
     test('MalUser own lists send nsfw=1 with the pref off', () async {
       await run(() => MalUser.getMyContentListResult(category: 'anime'));
       await run(() => MalUser.getMyContentListResult(category: 'manga'));
-      await run(() => MalUser.getAllUserList('@me', 'anime'));
+      await run(() => MalUser.getMyContentListResult(category: 'anime', status: null));
       final own = requests.where((u) => u.path.contains('/users/@me/'));
       expect(own, hasLength(3));
       expect(own.map(_nsfwOf), everyElement('1'));

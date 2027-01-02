@@ -56,6 +56,19 @@ void main() {
     c.dispose();
   });
 
+  test('a refresh during a page load does not block the next pages', () async {
+    final adapter = FakeListAdapter(_many(7));
+    final c = controller(adapter);
+    await c.refresh();
+    final more = c.loadMore();
+    await c.refresh();
+    await more;
+    expect(c.isLoadingMore, isFalse);
+    await c.loadMore();
+    expect(c.entries.map((e) => e.id), [1, 2, 3, 4, 5, 6]);
+    c.dispose();
+  });
+
   test('a device sort loads the whole list then sorts it', () async {
     final adapter = FakeListAdapter(_many(5), pageLimit: 2);
     final c = controller(adapter,

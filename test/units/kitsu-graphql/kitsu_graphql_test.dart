@@ -38,6 +38,15 @@ class _Fake {
 
 KitsuGraphql _one(String fixture) => _Fake({'query': fixture}).gql;
 
+/// The parsed title page and episode pages, as the app's services read them.
+extension on KitsuGraphql {
+  Future<KitsuMediaDetail?> detail(KitsuMediaKind kind, {String? slug, String? id}) async =>
+      KitsuMediaDetail.parse(await mediaDetailJson(kind, slug: slug, id: id));
+
+  Future<KitsuConnection<KitsuUnit>> units(KitsuMediaKind kind, String id) async =>
+      KitsuConnection.parse(await mediaUnitsJson(kind, id), KitsuUnit.parse);
+}
+
 void main() {
   group('transport', () {
     test('anonymous POST to kitsu.app/api/graphql without a token, query and variables in the body',
@@ -104,7 +113,7 @@ void main() {
     });
 
     test('nextPage follows endCursor and stops on the last page', () async {
-      final units = await _one('media_chapters').mediaUnits(KitsuMediaKind.manga, '56355');
+      final units = await _one('media_chapters').units(KitsuMediaKind.manga, '56355');
       expect(units.totalCount, 2027);
       expect(units.nodes.map((u) => u.number), [1, 2, 3]);
       final next = units.nextPage(first: 30)!;
@@ -118,7 +127,7 @@ void main() {
   group('media detail', () {
     test('anime: header, rank, streaming, relations, external ids', () async {
       final fake = _Fake({'findAnimeBySlug': 'media_anime'});
-      final d = (await fake.gql.mediaDetail(KitsuMediaKind.anime, slug: 'sousou-no-frieren'))!;
+      final d = (await fake.gql.detail(KitsuMediaKind.anime, slug: 'sousou-no-frieren'))!;
       expect(d.kind, KitsuMediaKind.anime);
       expect((d.id, d.slug), ('46474', 'sousou-no-frieren'));
       expect(d.titles.display, 'Sousou no Frieren');
@@ -145,7 +154,7 @@ void main() {
     test('anime: a reaction whose author was deleted is skipped, the rest stay', () async {
       final d = (await _Fake({'findAnimeBySlug': 'media_anime'})
               .gql
-              .mediaDetail(KitsuMediaKind.anime, slug: 'x'))!;
+              .detail(KitsuMediaKind.anime, slug: 'x'))!;
       expect(d.reactions.totalCount, greaterThan(100));
       expect(d.reactions.nodes, hasLength(5));
       final first = d.reactions.nodes.first;
@@ -155,7 +164,7 @@ void main() {
     });
 
     test('anime: posts and episodes (first page, cursor, total)', () async {
-      final d = (await _one('media_anime').mediaDetail(KitsuMediaKind.anime, slug: 'x'))!;
+      final d = (await _one('media_anime').detail(KitsuMediaKind.anime, slug: 'x'))!;
       expect(d.posts.totalCount, greaterThan(100));
       expect(d.posts.nodes.first.author.name, isNotEmpty);
       expect(d.units.totalCount, 28);
@@ -167,7 +176,7 @@ void main() {
     });
 
     test('anime with a cast: characters (their voices come from JSON:API), staff, quotes', () async {
-      final d = (await _one('media_anime_cast').mediaDetail(KitsuMediaKind.anime, id: '1'))!;
+      final d = (await _one('media_anime_cast').detail(KitsuMediaKind.anime, id: '1'))!;
       expect(d.characters.nodes, isNotEmpty);
       expect(d.characters.nodes.first.role, anyOf('MAIN', 'RECURRING', 'BACKGROUND', 'CAMEO'));
       expect(d.staff.nodes.first.role, isNotEmpty);
@@ -176,7 +185,7 @@ void main() {
     });
 
     test('manga: chapters instead of episodes, no streaming', () async {
-      final d = (await _one('media_manga').mediaDetail(KitsuMediaKind.manga, slug: 'x'))!;
+      final d = (await _one('media_manga').detail(KitsuMediaKind.manga, slug: 'x'))!;
       expect(d.kind, KitsuMediaKind.manga);
       expect(d.subtype, 'MANGA');
       expect(d.units.nodes.map((c) => c.number), [1, 2, 3, 4, 5]);
@@ -187,7 +196,7 @@ void main() {
     test('unknown title is null', () async {
       final gql = KitsuGraphql(
           client: MockClient((_) async => http.Response('{"data":{"findAnimeBySlug":null}}', 200)));
-      expect(await gql.mediaDetail(KitsuMediaKind.anime, slug: 'nope'), isNull);
+      expect(await gql.detail(KitsuMediaKind.anime, slug: 'nope'), isNull);
     });
 
     test('documents: by slug or by id, anime or manga', () {
@@ -208,8 +217,6 @@ void main() {
       final reactions = await _one('media_reactions').mediaReactions(KitsuMediaKind.anime, '46474');
       expect(reactions.nodes.length, greaterThan(0));
       expect(reactions.hasNextPage, isTrue);
-      final posts = await _one('media_posts').mediaPosts(KitsuMediaKind.anime, '46474');
-      expect(posts.nodes.first.id, isNotEmpty);
       // JSON:API (GraphQL's voices of a character are empty): the real answer of kitsu-fix-voices.
       final cast = _Fake({'/anime/1/characters': '../../kitsu-fix-voices/fixtures/bebop_characters'});
       final chars = await cast.gql.mediaCharacters(KitsuMediaKind.anime, '1');
@@ -218,7 +225,7 @@ void main() {
       expect(cast.requests.single.method, 'GET');
       final staff = await _one('media_staff').mediaStaff(KitsuMediaKind.anime, '1');
       expect(staff.nodes.first.name, isNotEmpty);
-      final eps = await _one('media_episodes').mediaUnits(KitsuMediaKind.anime, '46474');
+      final eps = await _one('media_episodes').units(KitsuMediaKind.anime, '46474');
       expect(eps.totalCount, 28);
     });
 
@@ -359,13 +366,6 @@ void main() {
       expect(page.groups.first.name, isNotEmpty);
       expect(page.groups.first.membersCount, greaterThan(0));
       expect(fake.requests.single.url.queryParameters['sort'], '-lastActivityAt');
-    });
-
-    test('the timeline needs the token', () async {
-      final fake = _Fake({'/feeds/timeline/1': 'feed_group'});
-      final signedOut = KitsuGraphql(
-          rest: KitsuHttp(publicClient: fake.client, auth: (send, {idempotent}) async => null));
-      await expectLater(signedOut.timelineFeed('1'), throwsA(isA<KitsuSessionExpired>()));
     });
   });
 }

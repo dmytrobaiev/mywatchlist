@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_labels.dart';
-import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
 
 /// Small spinner used in place of a field while it saves.
 class SmallSpinner extends StatelessWidget {
@@ -17,17 +16,14 @@ class SmallSpinner extends StatelessWidget {
       );
 }
 
-/// Caption above a field, with an optional trailing action. [hint] is accepted for the
-/// callers that still pass it but is never drawn (DailyAL has no such caption).
+/// Caption above a field, with an optional trailing action.
 class FieldCaption extends StatelessWidget {
   final String label;
-  final String? hint;
   final Widget? action;
   final double height;
   const FieldCaption(
     this.label, {
     super.key,
-    this.hint,
     this.action,
     this.height = 32,
   });
@@ -125,61 +121,6 @@ class StatusBadge extends StatelessWidget {
             key: ValueKey(label),
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: fg,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Coloured stadium pill showing the score word (`Not Scored` .. `Masterpiece`),
-/// tinted according to [score] with smooth colour and label transitions.
-class ScoreBadge extends StatelessWidget {
-  final int score;
-  const ScoreBadge({super.key, required this.score});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final scored = score > 0;
-    final color = scoreBadgeColor(context, score);
-    final label = scoreLabel(score);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOutCubic,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: ShapeDecoration(
-        color: scored
-            ? color.withValues(alpha: 0.18)
-            : editControlFill(scheme),
-        shape: StadiumBorder(
-          side: scored ? BorderSide.none : editControlBorder(scheme),
-        ),
-      ),
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 180),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 0.18),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            ),
-          ),
-          child: Text(
-            label,
-            key: ValueKey(score),
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: scored ? color : scheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
                 ),
           ),
@@ -609,165 +550,6 @@ class _ExpressiveSegmentItem extends StatelessWidget {
   }
 }
 
-/// Button showing the list status; opens the status picker.
-class StatusButton extends StatelessWidget {
-  final String? status;
-  final bool busy;
-  final bool isAnime;
-  final ValueChanged<String> onChanged;
-
-  const StatusButton({
-    super.key,
-    required this.status,
-    required this.isAnime,
-    required this.onChanged,
-    this.busy = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = statusColor(context, status);
-    return SizedBox(
-      height: 48,
-      width: double.infinity,
-      // Tonal, regular weight, like DailyAL's status button.
-      child: FilledButton.tonal(
-        style: FilledButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          backgroundColor: scheme.surfaceContainerHighest,
-          foregroundColor: scheme.onSurface,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        ),
-        onPressed: busy ? null : () => _pick(context),
-        child: busy
-            ? const SmallSpinner()
-            : Row(
-                children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration:
-                        BoxDecoration(color: color, shape: BoxShape.circle),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      statusLabel(status),
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                  ),
-                  const Icon(Icons.expand_more, size: 20),
-                ],
-              ),
-      ),
-    );
-  }
-
-  Future<void> _pick(BuildContext context) async {
-    final statuses = isAnime ? animeStatuses : mangaStatuses;
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(S.current.Status,
-                    style: Theme.of(ctx).textTheme.titleMedium),
-              ),
-              for (final value in statuses)
-                ListTile(
-                  leading: Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                        color: statusColor(ctx, value), shape: BoxShape.circle),
-                  ),
-                  title: Text(statusLabel(value)),
-                  selected: value == status,
-                  trailing: value == status ? const Icon(Icons.check) : null,
-                  onTap: () => Navigator.pop(ctx, value),
-                ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (picked != null && picked != status) onChanged(picked);
-  }
-}
-
-/// `−  [ 12 ]  +` stepper: the field submits on done, the buttons step by one.
-class ProgressStepper extends StatelessWidget {
-  final TextEditingController controller;
-  final bool busy;
-  final ValueChanged<int> onSubmitted;
-  final String? semanticLabel;
-
-  const ProgressStepper({
-    super.key,
-    required this.controller,
-    required this.onSubmitted,
-    this.busy = false,
-    this.semanticLabel,
-  });
-
-  int get _value => int.tryParse(controller.text) ?? 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      height: 48,
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: S.current.Edit_Decrease,
-            onPressed: busy ? null : () => onSubmitted(_value - 1),
-            icon: const Icon(Icons.remove),
-          ),
-          Expanded(
-            child: busy
-                ? const Center(child: SmallSpinner())
-                : Semantics(
-                    label: semanticLabel,
-                    child: TextField(
-                      controller: controller,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      textAlign: TextAlign.center,
-                      textInputAction: TextInputAction.done,
-                      style: Theme.of(context).textTheme.bodyLarge,
-                      decoration: const InputDecoration(
-                        isCollapsed: true,
-                        border: InputBorder.none,
-                      ),
-                      onSubmitted: (v) => onSubmitted(int.tryParse(v) ?? 0),
-                    ),
-                  ),
-          ),
-          IconButton(
-            tooltip: S.current.Edit_Increase,
-            onPressed: busy ? null : () => onSubmitted(_value + 1),
-            icon: const Icon(Icons.add),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Small `−  3  +` counter for the rewatch / reread count.
 class CountStepper extends StatelessWidget {
   final int value;
@@ -1109,14 +891,12 @@ class _DashedUnderlinePainter extends CustomPainter {
       oldDelegate.color != color;
 }
 
-/// Redesigned Note card for MAL Comments and optional Private Note:
-/// - Empty state: rounded card with icon, bold `"Add a note"` title and muted
-///   subtitle.
-/// - Populated state: caption above + rounded card showing 3 lines of preview
-///   text and muted `"Tap to edit"` footer.
+/// Note card for the list comments and the private note:
+/// - Empty: a rounded row with the icon, the bold [emptyTitle] and a chevron.
+/// - Filled: [populatedCaption] above a rounded card showing 3 lines of the
+///   text and a muted "Tap to edit" footer.
 class EditNoteCard extends StatelessWidget {
   final String emptyTitle;
-  final String emptySubtitle;
   final String populatedCaption;
   final String text;
   final IconData icon;
@@ -1126,7 +906,6 @@ class EditNoteCard extends StatelessWidget {
   const EditNoteCard({
     super.key,
     required this.emptyTitle,
-    required this.emptySubtitle,
     required this.populatedCaption,
     required this.text,
     required this.onTap,

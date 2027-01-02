@@ -103,8 +103,7 @@ class _KitsuHomeAsyncState<T extends Object> extends State<KitsuHomeAsync<T>> {
   }
 }
 
-/// A compact state card of a home section (empty, failed) with an optional action, drawn like
-/// MyAnimeList's home.
+/// A compact state card of a home section (empty, failed) with an optional action.
 class KitsuHomeMessage extends StatelessWidget {
   final IconData icon;
   final String text;
@@ -140,7 +139,7 @@ class KitsuHomeMessage extends StatelessWidget {
   }
 }
 
-/// Title row of a Kitsu home section, drawn like MyAnimeList's home headers: the title and,
+/// Title row of a Kitsu home section: the title and,
 /// when [onTap] opens the whole list, the "View all" arrow. The whole row is the tap target.
 class KitsuHomeHeader extends StatelessWidget {
   final String title;
@@ -179,7 +178,7 @@ class KitsuHomeHeader extends StatelessWidget {
   }
 }
 
-/// Header over a body, with MyAnimeList's vertical spacing.
+/// Header over a body, with the home's vertical spacing.
 class KitsuHomeBlock extends StatelessWidget {
   final Widget header;
   final Widget body;

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType;
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Simkl/edit/simkl_entry_actions.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_edit_sheet.dart';
@@ -159,6 +158,3 @@ Widget simklResultsSliver(
     ),
   );
 }
-
-/// A recently opened title as a hit (the recent row draws the same cards).
-SimklSearchHit simklHitOf(SimklMedia media) => SimklSearchHit.ofMedia(media);

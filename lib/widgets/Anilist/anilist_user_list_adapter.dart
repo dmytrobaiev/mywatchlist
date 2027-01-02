@@ -37,7 +37,7 @@ abstract final class AnilistFacetKeys {
   static const customList = 'al_custom_list';
 }
 
-/// The signed-in user's AniList lists for MyAnimeList's list widgets (`UserListView`: status
+/// The signed-in user's AniList lists for the shared list widgets (`UserListView`: status
 /// tabs with counts, search, sort / filter sheet, list and grid cards, quick +1, selection).
 ///
 /// AniList answers a whole category at once, so the list is loaded whole
@@ -75,9 +75,8 @@ class AnilistUserListAdapter extends UserListAdapter {
         _anilistEditor = anilistEditor,
         _opener = opener;
 
-  /// Opens a row's title (tests replace it). Owner rule: an AniList row opens the native
-  /// AniList title page ([openAnilistTitle]), never the MyAnimeList page, even when AniList
-  /// knows its MAL id.
+  /// Opens a row's title; null opens AniList's own title page ([openAnilistTitle]), even
+  /// when AniList knows its MyAnimeList id.
   final Future<void> Function(BuildContext context, {required String category, required int id})?
       _opener;
 
@@ -140,10 +139,6 @@ class AnilistUserListAdapter extends UserListAdapter {
 
   @override
   String? apiSort(String category, String sortKey, SortDirection direction) => null;
-
-  /// AniList gives each anime's episode length (`duration`): the list shows its time line.
-  @override
-  bool get fillsEpisodeLength => true;
 
   /// The account's score format of [category] (AniList's default, POINT_10, until loaded).
   AnilistScoreFormat scoreFormatOf(String category) =>
@@ -428,8 +423,7 @@ class AnilistUserListAdapter extends UserListAdapter {
     var progress = entry.progress + delta;
     if (progress < 0) progress = 0;
     if (entry.total > 0 && progress > entry.total) progress = entry.total;
-    final completes =
-        complete && !askBeforeComplete && entry.total > 0 && progress >= entry.total && delta > 0;
+    final completes = complete && !askBeforeComplete && completesOnStep(entry, delta);
     return _saveProgress(entry, progress, completes: completes);
   }
 
@@ -447,10 +441,8 @@ class AnilistUserListAdapter extends UserListAdapter {
     required ListEntryView before,
   }) async {
     if (!askBeforeComplete ||
-        saved.total <= 0 ||
-        saved.progress < saved.total ||
-        before.progress >= saved.total ||
-        saved.status == ListEntryStatus.completed) {
+        saved.status == ListEntryStatus.completed ||
+        !completesOnStep(before, saved.progress - before.progress)) {
       return null;
     }
     final ask = _askComplete ?? _defaultAskComplete;

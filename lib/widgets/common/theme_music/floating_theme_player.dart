@@ -14,7 +14,7 @@ const _ease = Cubic(0.23, 1, 0.32, 1);
 const _duration = Duration(milliseconds: 260);
 
 /// The music player of the openings and endings, floating over every page of the app while a
-/// playlist is loaded (#500).
+/// playlist is loaded.
 ///
 /// A vertical bar in a corner of the screen: the button that opens the panel, previous, the
 /// song's cover as a spinning disc (tap: play/pause; the ring is the progress), next. The

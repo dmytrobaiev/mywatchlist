@@ -25,7 +25,7 @@ class FadingEffect extends CustomPainter {
     canvas.drawRect(rect, paint);
   }
 
-  // Repaint when the theme changes the page colour (it used to keep the old one).
+  // Repaints when the theme changes the page colour.
   @override
   bool shouldRepaint(covariant FadingEffect oldDelegate) =>
       oldDelegate.color != color || oldDelegate.start != start || oldDelegate.end != end;
@@ -37,7 +37,6 @@ class FadingEffect extends CustomPainter {
 /// that are the page's content, e.g. a character's portrait) or a local file. The picture is
 /// decoded at the size it is painted, never at the file's full resolution.
 class Background extends StatelessWidget {
-  final BuildContext context;
   final String? url;
   final double? height;
   final double? width;
@@ -50,7 +49,6 @@ class Background extends StatelessWidget {
 
   const Background({
     super.key,
-    required this.context,
     this.url,
     this.height,
     this.showLocalFile = false,
@@ -79,7 +77,7 @@ class Background extends StatelessWidget {
 
     return Stack(
       children: [
-        // Fills the space given to the background (as before), the picture sits on top.
+        // Fills the space given to the background, the picture sits on top.
         Container(color: color),
         if (show)
           SizedBox(

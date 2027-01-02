@@ -3,13 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart' show SimklMediaImages;
+import 'package:mywatchlist/services/api/SimKl/simkl_json.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_store.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
-
-int? _int(Object? v) => v is num ? v.toInt() : (v is String ? int.tryParse(v) : null);
-String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
 
 /// Watch time of the user in one catalogue (`GET /users/{id}/stats`), all in minutes.
 @immutable
@@ -38,15 +36,15 @@ class SimklWatchStats {
     var leftEpisodes = 0;
     for (final value in anime.values) {
       if (value is! Map) continue;
-      leftMins += _int(value['left_to_watch_mins']) ?? 0;
-      leftEpisodes += _int(value['left_to_watch_episodes']) ?? 0;
+      leftMins += simklInt(value['left_to_watch_mins']) ?? 0;
+      leftEpisodes += simklInt(value['left_to_watch_episodes']) ?? 0;
     }
     final week = data['watched_last_week'] is Map ? data['watched_last_week'] as Map : const {};
     return SimklWatchStats(
-      totalMins: _int(anime['total_mins']) ?? 0,
+      totalMins: simklInt(anime['total_mins']) ?? 0,
       leftMins: leftMins,
       leftEpisodes: leftEpisodes,
-      lastWeekMins: _int(week['${key}_mins']) ?? 0,
+      lastWeekMins: simklInt(week['${key}_mins']) ?? 0,
     );
   }
 
@@ -82,9 +80,9 @@ class SimklNowWatching {
     final cover = SimklMediaImages.fanart(data['fanart']);
     if (cover == null) return null;
     return SimklNowWatching(
-      simklId: _int(data['id']),
+      simklId: simklInt(data['id']),
       kind: SimklMedia.kindOf(data) ?? SimklKind.anime,
-      title: _text(data['title']) ?? '',
+      title: simklText(data['title']) ?? '',
       coverUrl: cover,
       posterUrl: SimklImages.poster(data['poster']),
     );
@@ -102,13 +100,13 @@ class SimklCustomList {
 
   static SimklCustomList? fromJson(Object? raw) {
     if (raw is! Map) return null;
-    final id = _int(raw['id'] ?? raw['list_id']);
-    final name = _text(raw['name']) ?? _text(raw['title']);
+    final id = simklInt(raw['id'] ?? raw['list_id']);
+    final name = simklText(raw['name']) ?? simklText(raw['title']);
     if (id == null || name == null) return null;
     return SimklCustomList(
       id: id,
       name: name,
-      count: _int(raw['items_count'] ?? raw['count'] ?? raw['total']) ?? 0,
+      count: simklInt(raw['items_count'] ?? raw['count'] ?? raw['total']) ?? 0,
     );
   }
 

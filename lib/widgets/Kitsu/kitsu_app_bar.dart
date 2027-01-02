@@ -9,9 +9,9 @@ import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_page.dart';
 import 'package:mywatchlist/widgets/Kitsu/notifications/kitsu_notification_bell.dart';
 
-/// The header of the Kitsu app's tabs, built like MyAnimeList's home header: the logo (or
-/// [title] / [titleWidget]) then the shortcut buttons ([KitsuBarButtons]). The account
-/// switcher is the long press of the Profile tab, as on MyAnimeList; there is no sidebar.
+/// The header of the Kitsu app's tabs: the logo (or [title] / [titleWidget]) then the shortcut
+/// buttons ([KitsuBarButtons]). The account switcher is the long press of the Profile tab;
+/// there is no sidebar.
 class KitsuAppBar extends StatelessWidget implements PreferredSizeWidget {
   const KitsuAppBar({
     super.key,
@@ -91,7 +91,7 @@ class KitsuAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// The shortcut buttons of the Kitsu header, in MyAnimeList's order: search, bookmarks,
+/// The shortcut buttons of the Kitsu header, in this order: search, bookmarks,
 /// the Kitsu calendar, the Kitsu bell (unread badge) and the Kitsu settings.
 class KitsuBarButtons extends StatelessWidget {
   const KitsuBarButtons({

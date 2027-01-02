@@ -66,7 +66,7 @@ List<List<ListEntryView>> _toEntries(List<List<Map<String, dynamic>>> days) => [
       for (final day in days) [for (final node in day) weeklyEntryFromNode(node)],
     ];
 
-/// Data and saved view of the weekly anime screen (DailyAL `WeeklySchedulePage`).
+/// Data and saved view of the weekly anime screen.
 class WeeklyData {
   WeeklyData._();
 
@@ -116,7 +116,7 @@ class WeeklyData {
     return day - 1;
   }
 
-  /// DailyAL's sorts: score, members, scorers.
+  /// The sorts: score, members, scorers.
   static const List<String> sortKeys = [
     ListSortKeys.mean,
     ListSortKeys.members,
@@ -132,7 +132,7 @@ class WeeklyData {
   /// the signed-in MyAnimeList account only).
   static bool get listKnown => AccountManagerSingleton().selectedAcc == AccountType.myanimelist;
 
-  /// The list status facet (DailyAL's three-state "Not in list" included), then media types.
+  /// The list status facet ("Not in list" included), then media types.
   static List<ListFilterFacet> facets(Iterable<ListEntryView> entries, {required bool listKnown}) =>
       [
         if (listKnown)
@@ -179,7 +179,7 @@ class WeeklyData {
     );
   }
 
-  /// One saved view for every season, like DailyAL's `weekly_schedule` cache.
+  /// One saved view for every season.
   static const String settingsKey = 'weekly_view_v1';
 
   static Future<ListViewSettings> readSettings() async {
@@ -191,7 +191,7 @@ class WeeklyData {
       final saved = ListViewSettings.fromJson(jsonDecode(raw), fallback);
       return sortKeys.contains(saved.sortKey) ? saved : saved.copyWith(sortKey: fallback.sortKey);
     } catch (e) {
-      debugPrint('WeeklyData.readSettings: $e');
+      if (kDebugMode) debugPrint('WeeklyData.readSettings: $e');
       return fallback;
     }
   }
@@ -201,7 +201,7 @@ class WeeklyData {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(settingsKey, jsonEncode(value.toJson()));
     } catch (e) {
-      debugPrint('WeeklyData.writeSettings: $e');
+      if (kDebugMode) debugPrint('WeeklyData.writeSettings: $e');
     }
   }
 }

@@ -6,7 +6,7 @@ import 'package:mywatchlist/user/preferences/notification_preferences.dart';
 AiringCandidate _c(int id, String status) => AiringCandidate(malId: id, title: 'T$id', status: status);
 
 void main() {
-  test('every connected tracker feeds the reminders unless its switch is off (#351)', () {
+  test('every connected tracker feeds the reminders unless its switch is off', () {
     bool connected(AccountType t) => t != AccountType.kitsu;
     expect(NotificationService.feedingTrackers(connected, const NotificationPreferences()),
         [AccountType.myanimelist, AccountType.anilist, AccountType.simkl]);

@@ -54,7 +54,7 @@ void _signOutMal() {
 
 Future<MalWebSession> _connected() async {
   final session = MalWebSession(cookies: _FakeCookies(_jar), platformSupported: true);
-  expect(await session.captureFromWebView(username: 'goddivor'), isTrue);
+  expect(await session.captureFromWebView(username: 'sample_user'), isTrue);
   return session;
 }
 
@@ -119,7 +119,7 @@ MalNotificationItem _item(String id, {bool read = false, DateTime? at, String ty
       'isRead': read,
       'createdAt': (at ?? DateTime.utc(2026, 10, 28, 12)).millisecondsSinceEpoch ~/ 1000,
       'commentUserName': 'Ren_99',
-      'url': 'https://myanimelist.net/profile/goddivor',
+      'url': 'https://myanimelist.net/profile/sample_user',
       'text': 'hello $id',
     })!;
 
@@ -133,7 +133,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     MalNotificationsApi.parseInline = true;
     FriendsActivityApi.parseInline = true;
-    _signInMal('goddivor');
+    _signInMal('sample_user');
   });
 
   tearDown(_signOutMal);
@@ -211,7 +211,6 @@ void main() {
           });
       return MalNotificationsApi(
         client: MalWebClient(session: session, minGap: Duration.zero, clientFactory: mock),
-        httpClient: mock,
       );
     }
 
@@ -295,7 +294,7 @@ void main() {
       expect(drop.progress, 2);
       expect(drop.total, 24);
       expect(drop.date, DateTime.utc(2020, 8, 7, 23, 30, 2));
-      final manga = parseFriendFeed(_fixture('rss_rm_goddivor_2026-10-28.xml'), friend: 'goddivor', category: 'manga');
+      final manga = parseFriendFeed(_fixture('rss_rm_sample_2026-10-28.xml'), friend: 'sample_user', category: 'manga');
       expect(manga, hasLength(15));
       final planned = manga.firstWhere((r) => r.status == 'plan_to_read' && r.total == null);
       expect(planned.progress, 0);
@@ -308,7 +307,7 @@ void main() {
       final asked = <String>[];
       final api = FriendsActivityApi(
         loadFriends: (user) async => [
-          ProfileFriend(username: 'goddivor', imageUrl: 'https://cdn/x.jpg', lastSeenAt: DateTime.utc(2026, 10, 28)),
+          ProfileFriend(username: 'sample_user', imageUrl: 'https://cdn/x.jpg', lastSeenAt: DateTime.utc(2026, 10, 28)),
           ProfileFriend(username: 'Xinil', lastSeenAt: DateTime.utc(2026, 1, 1)),
           ProfileFriend(username: 'broken'),
         ],
@@ -318,15 +317,15 @@ void main() {
           final type = url.queryParameters['type'];
           if (u == 'broken') throw const SocketException('offline');
           if (u == 'Xinil') return type == 'rw' ? _fixture('rss_rw_xinil_2026-10-28.xml') : null;
-          return _fixture(type == 'rw' ? 'rss_rw_goddivor_2026-10-28.xml' : 'rss_rm_goddivor_2026-10-28.xml');
+          return _fixture(type == 'rw' ? 'rss_rw_sample_2026-10-28.xml' : 'rss_rm_sample_2026-10-28.xml');
         },
       );
       final partials = <int>[];
       final rows = await api.load('me', onProgress: (p) => partials.add(p.length));
       expect(rows, hasLength(45));
       expect(asked, hasLength(6));
-      expect(asked.first, contains('u=goddivor'));
-      expect(rows.first.friend, 'goddivor');
+      expect(asked.first, contains('u=sample_user'));
+      expect(rows.first.friend, 'sample_user');
       expect(rows.first.friendImageUrl, 'https://cdn/x.jpg');
       for (var i = 1; i < rows.length; i++) {
         expect(rows[i - 1].date!.isBefore(rows[i].date!), isFalse);
@@ -440,7 +439,7 @@ void main() {
         api: api,
         session: session,
         malSignedIn: () => true,
-        malUsername: () => 'goddivor',
+        malUsername: () => 'sample_user',
         clock: () => now,
         friends: FriendsActivityApi(
           loadFriends: (_) async => const [ProfileFriend(username: 'Ren_99')],
@@ -459,7 +458,7 @@ void main() {
       expect(shown.single.body, 'hello new');
       expect(shown.single.id, hubNotificationId('new'));
       expect(MalHubPayload.parse(shown.single.payload),
-          (id: 'new', url: 'https://myanimelist.net/profile/goddivor'));
+          (id: 'new', url: 'https://myanimelist.net/profile/sample_user'));
       expect(await p.pollHub(), 0);
       api.feed = MalNotificationFeed(items: [_item('newer', at: now.subtract(const Duration(days: 9))), ...api.feed.items]);
       expect(await p.pollHub(), 1, reason: 'after the first run, any unseen unread item counts');
@@ -494,7 +493,7 @@ void main() {
         api: api,
         session: hub.session,
         malSignedIn: () => true,
-        malUsername: () => 'goddivor',
+        malUsername: () => 'sample_user',
         clock: () => now,
         friends: FriendsActivityApi(
           loadFriends: (_) async => const [ProfileFriend(username: 'Ren_99')],
@@ -590,7 +589,7 @@ void main() {
       final feed = parseNotificationPage(_fixture('notification_page_reconstructed.html')
           .replaceAll(RegExp(r'https:\\/\\/cdn\.myanimelist\.net[^"]*'), ''))!;
       final api = _FakeApi(feed);
-      final hub = MalNotificationsHub(api: api, session: session, malSignedIn: () => true, malUsername: () => 'goddivor');
+      final hub = MalNotificationsHub(api: api, session: session, malSignedIn: () => true, malUsername: () => 'sample_user');
       await tester.pumpWidget(host(MalNotificationsScreen(hub: hub, poller: poller(hub)), locale: const Locale('fr', 'FR')));
       await settle(tester);
       final s = S.current;
@@ -614,7 +613,7 @@ void main() {
         api: _FakeApi(const MalNotificationFeed()),
         session: session,
         malSignedIn: () => true,
-        malUsername: () => 'goddivor',
+        malUsername: () => 'sample_user',
       );
       final feed = _FakeMessagesFeed([
         const MalMessage(id: 9, counterpart: 'Kineta', subject: 'Frieren', preview: 'Rewatch this weekend?', isRead: false),

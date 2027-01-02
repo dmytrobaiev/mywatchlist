@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -10,9 +11,14 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'release_service.dart';
-import 'sha1.dart';
 
 export 'package:mywatchlist/screens/settings/storage_settings.dart' show formatBytes;
+
+/// The hex digest at the start of a `sha1sum` line (`<hex>  <file>`), lower-cased, or null.
+String? parseSha1File(String text) {
+  final m = RegExp(r'^\s*([0-9a-fA-F]{40})\b').firstMatch(text);
+  return m?.group(1)?.toLowerCase();
+}
 
 /// Where the update flow stands.
 enum UpdatePhase { checking, noRelease, upToDate, available, downloading, verifying, installing, failed }
@@ -162,7 +168,7 @@ abstract class ApkInstaller {
 
 /// Asks for "install unknown apps" if needed, then opens the file; `open_filex` shares it
 /// with the package installer as a content:// URI through its FileProvider, whose paths the
-/// app's manifest restricts to `<cache>/updates` (res/xml/updater_paths.xml, issue #153).
+/// app's manifest restricts to `<cache>/updates` (res/xml/updater_paths.xml).
 class SystemApkInstaller implements ApkInstaller {
   @override
   Future<InstallResult> install(String path) async {
@@ -309,7 +315,7 @@ class UpdateController extends ChangeNotifier {
       if (_disposed) return;
 
       _set(UpdatePhase.verifying);
-      final actual = await sha1OfStream(file.openRead());
+      final actual = (await sha1.bind(file.openRead()).first).toString();
       if (_disposed) return;
       if (token.isCancelled) {
         await _delete(file);
@@ -376,7 +382,7 @@ class UpdateController extends ChangeNotifier {
   }
 }
 
-/// The silent update check made once the home shell is on screen (DailyAL parity): at most
+/// The silent update check made once the home shell is on screen: at most
 /// one GitHub request per [interval], never on F-Droid builds, never raising. A release is
 /// offered once; the dialog it opens re-reads it from [prefetched], so no second request.
 class LaunchUpdateCheck {

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/Kitsu/relations/kitsu_relations_routes.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_relations_service.dart';
+import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_format.dart';
 import 'package:mywatchlist/widgets/Kitsu/relations/kitsu_relations_helpers.dart';
 import 'package:mywatchlist/widgets/Kitsu/relations/kitsu_relations_progress_card.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
@@ -33,7 +34,7 @@ String kitsuWatchOrderText(KitsuWatchOrder order, {required String url}) {
   return lines.join('\n');
 }
 
-/// The watch order of a Kitsu franchise (MAL's `RelationsTimelineScreen` on Kitsu's data):
+/// The watch order of a Kitsu franchise (the layout of `RelationsTimelineScreen`):
 /// the main story in release order with its detours (side stories, spin-offs, recaps…) folded
 /// between the entries, the franchise's progress from the user's Kitsu library, a status button
 /// per title (the Kitsu edit sheet), and tab pills when the franchise has several media types (anime,
@@ -287,11 +288,9 @@ class _KitsuWatchOrderScreenState extends State<KitsuWatchOrderScreen> {
 
   /// Shares the main story of [order] as text, with the Kitsu page of the opened title.
   void _share(KitsuWatchOrder order) {
-    final kind = widget.mediaId.isEven ? 'anime' : 'manga';
-    unawaited(Share.share(kitsuWatchOrderText(
-      order,
-      url: 'https://kitsu.app/$kind/${widget.mediaId ~/ 2}',
-    )));
+    final url = KitsuMediaFormat.pageUrl(
+        kitsuRelationKindOf(widget.mediaId).media, '${kitsuRelationIdOf(widget.mediaId)}');
+    unawaited(Share.share(kitsuWatchOrderText(order, url: url)));
   }
 
   void _openGraph() => openKitsuRelationGraph(
@@ -2441,7 +2440,7 @@ class _DateDividerRow extends StatelessWidget {
   }
 }
 
-/// Clean header + live progress indicator displayed while MAL relations are
+/// Clean header + live progress indicator displayed while the Kitsu relations are
 /// walked in batches.
 class _TimelineLoadingView extends StatelessWidget {
   final String title;

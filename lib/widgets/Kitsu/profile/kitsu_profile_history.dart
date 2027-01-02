@@ -12,7 +12,7 @@ import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_stats.dart' show
 /// What the History tab lists.
 enum KitsuHistoryView { library, feed }
 
-/// History tab (MAL's History): the activity heatmap (Kitsu's activity history, read with the
+/// History tab: the activity heatmap (Kitsu's activity history, read with the
 /// profile) over either the library updates of the user or their feed (their posts and
 /// comments). Each list reads its first page when first shown, kept like the profile.
 class KitsuHistorySection extends StatefulWidget {
@@ -55,7 +55,7 @@ class _KitsuHistorySectionState extends State<KitsuHistorySection> with Automati
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(s.Alpp_Activity_History, style: theme.textTheme.titleSmall),
+                  Text(s.Kitsu_Tab_Activity, style: theme.textTheme.titleSmall),
                   const SizedBox(height: 10),
                   KitsuHeatmap(days: days, color: theme.colorScheme.primary),
                 ],
@@ -143,9 +143,9 @@ class _FeedListState extends State<_FeedList> {
         if (_feed.error != null) {
           body = kitsuTabFill(KitsuProfileMessage(
             icon: Icons.cloud_off_outlined,
-            title: s.Prof_Error_Title,
-            body: s.Prof_Error_Body,
-            actionLabel: s.Prof_Retry,
+            title: s.Kit_Error_Title,
+            body: s.Kpe_Error,
+            actionLabel: s.Kc_Retry,
             onAction: _feed.reload,
           ));
         } else if (_feed.length == 0 && !_feed.isLoaded) {

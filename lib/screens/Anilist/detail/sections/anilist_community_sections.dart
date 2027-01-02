@@ -45,7 +45,7 @@ AnilistDetailSection? anilistForumsSection(AnilistDetailData data, AnilistDetail
   );
 }
 
-/// Following (the MAL page's User updates): the entries of the users the viewer follows on
+/// Following: the entries of the users the viewer follows on
 /// the title (status, progress, score in their own format), then the title's recent activity
 /// on AniList, read when the section comes near the screen.
 AnilistDetailSection? anilistFollowingSection(AnilistDetailData data, AnilistDetailHost host) {
@@ -124,7 +124,7 @@ AnilistDetailSection? anilistFollowingSection(AnilistDetailData data, AnilistDet
   );
 }
 
-/// One activity of the title in the look of the Following rows above it (MAL's User updates):
+/// One activity of the title in the look of the Following rows above it:
 /// the round avatar (a tap opens the profile), the name, and one line with what was done in
 /// its status colour ("Read chapters 32–37") and when. The title is the page's own: it is not
 /// repeated. A tap opens the activity.

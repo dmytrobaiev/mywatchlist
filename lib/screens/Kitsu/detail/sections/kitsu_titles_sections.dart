@@ -8,8 +8,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/widgets/Kitsu/cards/kitsu_title_card.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_format.dart';
 
-/// Direct relations in reading order: what to watch before and after first, then the rest
-/// (MAL's Related order).
+/// Direct relations in reading order: what to watch before and after first, then the rest.
 const List<String> _relationOrder = [
   'PREQUEL',
   'SEQUEL',
@@ -69,10 +68,10 @@ Widget kitsuDetailTitleCard(KitsuMediaRef ref, {Key? key, String? caption, requi
       onTap: onOpen,
     );
 
-/// Related (MAL's Related section): the title row carries MAL's text link, "Watch order"
+/// Related: the title row carries a text link, "Watch order"
 /// ("Reading order" for a manga, "N entries" once the franchise is known), which opens the
 /// watch order; the cards list every related title, prequels and sequels first, with their
-/// relation, and end on MAL's "View All (N)", which opens every relation grouped by type. The
+/// relation, and end on a "View All (N)" card, which opens every relation grouped by type. The
 /// relation graph opens from the watch order.
 KitsuDetailSection? kitsuRelatedSection(KitsuDetailData data, KitsuDetailHost host) {
   final d = data.detail;
@@ -133,7 +132,7 @@ KitsuDetailSection? kitsuRelatedSection(KitsuDetailData data, KitsuDetailHost ho
   );
 }
 
-/// Every related title of the page grouped by relation (MAL's full related page): a tab for all
+/// Every related title of the page grouped by relation: a tab for all
 /// of them, then one per relation (Prequel, Sequel, Side story, Adaptation…), each a grid of the
 /// page's cards.
 class KitsuRelationsScreen extends StatelessWidget {

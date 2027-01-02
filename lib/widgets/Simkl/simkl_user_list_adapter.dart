@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
@@ -298,7 +299,7 @@ class SimklUserListAdapter extends UserListAdapter {
         expired = true;
         failed.addAll(entries);
       } catch (e) {
-        debugPrint('Simkl bulk ${kind.syncKey}: $e');
+        if (kDebugMode) debugPrint('Simkl bulk ${kind.syncKey}: $e');
         failed.addAll(entries);
       }
       handled += entries.length;

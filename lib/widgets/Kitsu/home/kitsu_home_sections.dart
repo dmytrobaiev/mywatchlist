@@ -9,6 +9,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart' show KitsuMed
 import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuFeedPost, KitsuMediaKind, KitsuReaction;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_home_service.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
 import 'package:mywatchlist/user/Kitsu/kitsu_home_preferences.dart';
 import 'package:mywatchlist/user/Kitsu/kitsu_list_statuses.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -21,7 +22,6 @@ import 'package:mywatchlist/widgets/Kitsu/home/kitsu_home_week.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_rows.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_entry_sheet.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_rating.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
@@ -66,8 +66,8 @@ int kitsuLatestFirst(KitsuHomeEntry a, KitsuHomeEntry b) {
 ({String label, bool canMark}) kitsuUpNextBand(KitsuHomeEntry e, DateTime now, {String? locale}) {
   final next = e.progress + 1;
   final s = S.current;
-  if (!e.media.isAnime) return (label: s.Alh_Chapter_Short(next), canMark: true);
-  final episode = s.Al_Episode_Short(next);
+  if (!e.media.isAnime) return (label: s.Kit_Chapter_Short(next), canMark: true);
+  final episode = s.Kit_Episode_Short(next);
   final at = e.media.nextRelease;
   final aired = [
     for (final ep in e.media.latest)
@@ -81,9 +81,10 @@ int kitsuLatestFirst(KitsuHomeEntry a, KitsuHomeEntry b) {
   return (label: episode, canMark: true);
 }
 
-/// The one read a section of the home makes ([now] places the seasons and the day): the
-/// sections below ask exactly this. "Continue watching" (anime) and "Airing this week" share
-/// the same library answer.
+/// The one read a section of the home makes ([now] places the seasons and the day), for the
+/// tests that count what the home costs: the sections below make the same reads. "Continue
+/// watching" (anime) and "Airing this week" share the same library answer.
+@visibleForTesting
 KitsuHomeRead<Object> kitsuHomeReadOf(KitsuHomeSection section, KitsuHomeService service, DateTime now) {
   final kind = section.isManga ? KitsuMediaKind.manga : KitsuMediaKind.anime;
   final count = section.itemCount;
@@ -107,7 +108,7 @@ KitsuHomeRead<Object> kitsuHomeReadOf(KitsuHomeSection section, KitsuHomeService
   };
 }
 
-/// One section of the Kitsu home, MyAnimeList's layout: the header (opening the whole list
+/// One section of the Kitsu home: the header (opening the whole list
 /// when there is one) over a row of title cards, a week strip or a few posts. Every read goes
 /// through [service] (GraphQL parts batched with the sections built at the same time).
 class KitsuHomeSectionView extends StatelessWidget {
@@ -182,7 +183,7 @@ class _Ctx {
 }
 
 Widget _empty(BuildContext context, {IconData icon = Icons.inbox_outlined, String? text}) =>
-    KitsuHomeMessage(icon: icon, text: text ?? S.of(context).Ahx_Row_Empty);
+    KitsuHomeMessage(icon: icon, text: text ?? S.of(context).Kc_Empty);
 
 /// Opens the user's Kitsu library as a page of its own.
 void _openLibrary(BuildContext context, String title) => AppRoutes.push<void>(
@@ -273,7 +274,7 @@ class _UpNext extends StatelessWidget {
         builder: (context, library) {
           final entries = kitsuUpNextOf(library, section.itemCount);
           return entries.isEmpty
-              ? _empty(context, icon: Icons.play_circle_outline_rounded, text: S.of(context).Alh_Up_Next_Empty)
+              ? _empty(context, icon: Icons.play_circle_outline_rounded, text: S.of(context).Kit_Up_Next_Empty)
               : KitsuUpNextRow(
                   entries: entries,
                   cardWidth: c.cardWidth,
@@ -439,7 +440,7 @@ class _KitsuUpNextRowState extends State<KitsuUpNextRow> {
                 )
               : band.canMark
                   ? IconButton.filled(
-                      tooltip: media.isAnime ? S.current.Alh_Mark_Episode(next) : S.current.Alh_Mark_Chapter(next),
+                      tooltip: media.isAnime ? S.current.Kit_Mark_Episode(next) : S.current.Kit_Mark_Chapter(next),
                       visualDensity: VisualDensity.compact,
                       onPressed: () => _mark(e),
                       icon: const Icon(Icons.check_rounded, size: 20),

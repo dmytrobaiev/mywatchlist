@@ -269,39 +269,6 @@ IconData relationStatusIcon(CachedListStatus? status) {
   };
 }
 
-/// Resolves the localized full status label (e.g. "Completed"), or null.
-String? relationStatusLabel(CachedListStatus? status, {bool isAnime = true}) {
-  if (status == null) return null;
-  if (status.repeating) {
-    return isAnime ? S.current.Rewatching : S.current.Rereading;
-  }
-  return NodeStatusValue.fromString(status.status).fullLabel;
-}
-
-/// Concise user progress string for an entry row, e.g. `Watching · 5/12`,
-/// `Rewatching · 5/28`, `Completed`, or `Plan to watch`.
-String? relationStatusSummary(
-  CachedListStatus? status,
-  RelationEntry entry,
-) {
-  if (status == null) return null;
-  final label = relationStatusLabel(status, isAnime: entry.isAnime);
-  if (label == null) return null;
-  final st = status.status.toLowerCase();
-  if (!status.repeating &&
-      (st == 'completed' || st == 'plan_to_watch' || st == 'plan_to_read')) {
-    return label;
-  }
-  final total = entry.unitCount ?? 0;
-  if (status.progress > 0 && total > 0) {
-    return '$label · ${status.progress}/$total';
-  }
-  if (status.progress > 0) {
-    return '$label · ${status.progress}';
-  }
-  return label;
-}
-
 /// Compact summary subtitle for a collapsed/expanded detour branch pill
 /// (distinct relation kinds + watched progress when > 0).
 String relationDetourSummary(

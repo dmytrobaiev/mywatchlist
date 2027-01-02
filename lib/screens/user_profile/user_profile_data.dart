@@ -323,7 +323,7 @@ class UserProfileRepository {
   /// refresh after a list edit or deletion.
   Future<void> invalidateOwn() async {
     final name = ownUsername;
-    if (name == null || name.isEmpty) return;
+    if (name == null) return;
     await CachedUserProfile.instance.remove(name);
   }
 

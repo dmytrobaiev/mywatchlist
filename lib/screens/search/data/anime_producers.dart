@@ -1,4 +1,4 @@
-// Anime producers (studios) of MyAnimeList, id to name, ported from the DailyAL reference.
+// Anime producers (studios) of MyAnimeList, id to name.
 
 const animeStudios = <int, String>{
   1: 'Studio Pierrot',

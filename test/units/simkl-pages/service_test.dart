@@ -48,13 +48,13 @@ void main() {
       var now = DateTime(2026, 10, 27, 12);
       final fake = serverWith([simklItem(id: 1)]);
       final service = SimklListService(client: fake.client, clock: () => now, owner: () => 'me');
-      await service.anime();
-      await service.anime();
+      await service.entries();
+      await service.entries();
       expect(fake.seen.where((r) => r.url.path == '/sync/all-items/anime'), hasLength(1));
-      await service.anime(force: true);
+      await service.entries(force: true);
       expect(fake.seen.where((r) => r.url.path == '/sync/all-items/anime'), hasLength(2));
       now = now.add(const Duration(minutes: 10));
-      await service.anime();
+      await service.entries();
       expect(fake.seen.where((r) => r.url.path == '/sync/all-items/anime'), hasLength(3), reason: 'older than the ttl');
     });
 
@@ -62,9 +62,9 @@ void main() {
       var who = 'a';
       final fake = serverWith([simklItem(id: 1)]);
       final service = SimklListService(client: fake.client, owner: () => who);
-      await service.anime();
+      await service.entries();
       who = 'b';
-      await service.anime();
+      await service.entries();
       expect(fake.seen.where((r) => r.url.path == '/sync/all-items/anime'), hasLength(2));
     });
 
@@ -155,7 +155,7 @@ void main() {
   });
 
   group('SimklDiscoverService', () {
-    test('trending, search and the MAL id lookup use the public endpoints', () async {
+    test('trending and search use the public endpoints', () async {
       final fake = FakeSimkl((r) {
         if (r.url.path == '/anime/trending') {
           return FakeSimkl.json([
@@ -167,14 +167,13 @@ void main() {
             {'title': 'B', 'ids': {'simkl_id': 2}},
           ]);
         }
-        return FakeSimkl.json({'ids': {'simkl': 9, 'mal': 1234}});
+        return FakeSimkl.json({});
       });
       final service = SimklDiscoverService(client: fake.client);
       expect((await service.trending()).single.title, 'A');
       expect((await service.search(' naruto ')).single.title, 'B');
       expect(fake.seen.last.url.queryParameters['q'], 'naruto');
       expect(await service.search('  '), isEmpty);
-      expect(await service.malIdOf(9), 1234);
       expect(fake.seen.every((r) => !r.headers.containsKey('Authorization')), isTrue);
     });
   });

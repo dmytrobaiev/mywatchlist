@@ -75,7 +75,7 @@ void main() {
     return animeType == null ? json : {...json, 'anime_type': animeType};
   }
 
-  testWidgets('D9: an anime movie asks for no episodes', (tester) async {
+  testWidgets('an anime movie asks for no episodes', (tester) async {
     final site = FakeSimklSite(api: {
       '/anime/831411': () => record(animeType: 'movie'),
       '/anime/episodes/831411': () => withoutPictures(jsonDecode(fixture('simkl_episodes_831411.json'))),
@@ -88,7 +88,7 @@ void main() {
     expect(site.apiCalls.map((u) => u.path), isNot(contains('/anime/episodes/831411')));
   });
 
-  testWidgets('D8: pull to refresh asks TMDB and the art again', (tester) async {
+  testWidgets('pull to refresh asks TMDB and the art again', (tester) async {
     final site = FakeSimklSite(api: {
       '/anime/831411': () => record(),
       '/anime/episodes/831411': () => withoutPictures(jsonDecode(fixture('simkl_episodes_831411.json'))),
@@ -114,7 +114,7 @@ void main() {
     expect(find.text('Natsuki Hanae'), findsOneWidget);
   });
 
-  testWidgets('D6: no cover behind the header while the record may still bring a TMDB backdrop', (tester) async {
+  testWidgets('no cover behind the header while the record may still bring a TMDB backdrop', (tester) async {
     final gate = Completer<void>();
     final apiCalls = <Uri>[];
     final client = SimklClient(

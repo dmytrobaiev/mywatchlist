@@ -7,7 +7,7 @@ import 'package:mywatchlist/screens/explore/explore_sections.dart';
 import '../../helpers/no_network.dart';
 
 /// The Explore layout that crashed: the page's single PageStorageKey, the seasonal picker
-/// (DailyAL's ScrollablePositionedList year row), then horizontal strips far below it.
+/// (a ScrollablePositionedList year row), then horizontal strips far below it.
 Widget _explore({required bool fixed, required int visit, bool picker = true}) {
   Widget strip(String name) {
     final list = SizedBox(
@@ -83,9 +83,9 @@ void main() {
     await S.load(const Locale('en'));
   });
 
-  testWidgets('the picker no longer leaks an ItemPosition even without ExploreStorage',
+  testWidgets('the picker keeps its ItemPosition to itself even without ExploreStorage',
       (tester) async {
-    // The years row has its own storage inside SeasonalPicker since #221; this guards it.
+    // The years row has its own storage inside SeasonalPicker.
     final errors = await _run(tester, fixed: false);
     expect(errors, isEmpty);
     expect(tester.takeException(), isNull);

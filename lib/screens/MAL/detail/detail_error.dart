@@ -3,7 +3,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/MAL/mal_connect.dart';
 
 /// Shown instead of the sections when the MyAnimeList details could not be
-/// loaded (the screen used to stay on the shimmer forever).
+/// loaded.
 class DetailErrorView extends StatelessWidget {
   final Object? error;
   final VoidCallback onRetry;

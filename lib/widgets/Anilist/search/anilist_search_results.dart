@@ -20,7 +20,7 @@ ReleaseState _release(String? status) => switch (status) {
       _ => ReleaseState.unknown,
     };
 
-/// A search result as a card of the list (MyAnimeList's search draws its results so): the
+/// A search result as a card of the list: the
 /// title's own data, with the signed-in user's status, score and progress when it is on their
 /// list. AniList gives the next episode itself, so the shared airing schedule is never read.
 ListEntryView anilistSearchEntryView(AnilistSearchMedia item) {

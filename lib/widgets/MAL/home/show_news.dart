@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show gotoPage;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -105,7 +106,7 @@ class _ShowAnimeNewsState extends State<ShowAnimeNews> with AutomaticKeepAliveCl
         _state = _NewsState.ready;
       });
     } catch (e) {
-      debugPrint('News of ${widget.category} ${widget.animeId} failed: $e');
+      if (kDebugMode) debugPrint('News of ${widget.category} ${widget.animeId} failed: $e');
       if (!mounted) return;
       setState(() => _state = _NewsState.failed);
     }
@@ -124,7 +125,7 @@ class _ShowAnimeNewsState extends State<ShowAnimeNews> with AutomaticKeepAliveCl
         _hasNextPage = (response.pagination.hasNextPage ?? false) && response.data.isNotEmpty;
       });
     } catch (e) {
-      debugPrint('News page $_page of ${widget.animeId} failed: $e');
+      if (kDebugMode) debugPrint('News page $_page of ${widget.animeId} failed: $e');
       if (mounted) setState(() => _hasNextPage = false);
     } finally {
       _loadingMore = false;

@@ -31,7 +31,6 @@ abstract class BaseUser<T> with ChangeNotifier {
   /// FIFO order and background workers can await [flushPersistence].
   Future<void> _persistQueue = Future<void>.value();
 
-  /// Storage keys for secure storage
   String get authResponseKey;
   String get usernameKey;
   String get profileImageKey;
@@ -84,7 +83,6 @@ abstract class BaseUser<T> with ChangeNotifier {
     notifyListeners();
   }
 
-  /// Set user info (username and profile image)
   void setUserInfo(String name, String image) {
     if (kDebugMode) debugPrint('setUserInfo called - name: $name');
     username = name;
@@ -96,23 +94,18 @@ abstract class BaseUser<T> with ChangeNotifier {
     notifyListeners();
   }
 
-  /// Set authentication status
   void setStatus(AuthStatus authStatus) {
     status = authStatus;
   }
 
-  /// Get authentication status
   AuthStatus getStatus() {
     return status;
   }
 
-  /// Get access token from auth response
   String? get accessToken;
 
-  /// Get refresh token from auth response
   String? get refreshToken;
 
-  /// Get token expiration time
   DateTime? get tokenExpiryTime;
 
   // ---------------------------------------------------------------------
@@ -128,7 +121,7 @@ abstract class BaseUser<T> with ChangeNotifier {
   /// a "sign in again" prompt from this flag. Reset by [setAuthResponse].
   bool needsReLogin = false;
 
-  /// Retry policy for transient network errors (DAL: 8 attempts).
+  /// Retry policy for transient network errors (8 attempts).
   RetryPolicy retryPolicy = const RetryPolicy();
 
   /// Builds the HTTP client used for token and API calls, one per attempt
@@ -338,39 +331,6 @@ abstract class BaseUser<T> with ChangeNotifier {
     return response;
   }
 
-  /// Make authenticated API request with automatic token refresh.
-  /// [body] is sent JSON encoded. Returns null when it cannot be completed.
-  Future<http.Response?> makeAuthenticatedRequest(
-    String url, {
-    String method = 'GET',
-    Map<String, String>? headers,
-    Map<String, dynamic>? body,
-  }) async {
-    final verb = method.toUpperCase();
-    if (!const {'GET', 'POST', 'PUT', 'DELETE'}.contains(verb)) {
-      throw Exception('Unsupported HTTP method: $method');
-    }
-    try {
-      return await sendAuthenticated((client, token) {
-        final request = http.Request(verb, Uri.parse(url))
-          ..headers.addAll({
-            if (body != null) 'Content-Type': 'application/json',
-            ...?headers,
-            'Authorization': 'Bearer $token',
-          });
-        if (body != null && verb != 'GET' && verb != 'DELETE') {
-          request.body = json.encode(body);
-        }
-        return client.send(request).then(http.Response.fromStream);
-      });
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('Authenticated request failed (${e.runtimeType})');
-      }
-      return null;
-    }
-  }
-
   Future<String?> _safeRead(String key) async {
     try {
       return await secureStorage.read(key: key);
@@ -393,13 +353,6 @@ abstract class BaseUser<T> with ChangeNotifier {
         await secureStorage.delete(key: key);
       } catch (_) {}
     }
-  }
-
-  /// Load user info from secure storage
-  Future<void> loadUserInfo() async {
-    username = await _safeRead(usernameKey);
-    profileImage = await _safeRead(profileImageKey);
-    notifyListeners();
   }
 
   /// Load authentication data from secure storage.
@@ -454,7 +407,6 @@ abstract class BaseUser<T> with ChangeNotifier {
     }
   }
 
-  /// Clear all user data
   void clear() {
     _sessionEpoch++;
     authResponse = null;
@@ -466,7 +418,6 @@ abstract class BaseUser<T> with ChangeNotifier {
     notifyListeners();
   }
 
-  /// Clear data from secure storage
   Future<void> _clearPreferences() async {
     await secureStorage.delete(key: authResponseKey);
     await secureStorage.delete(key: usernameKey);

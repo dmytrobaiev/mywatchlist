@@ -8,8 +8,7 @@ import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCac
 /// refresh of the AniList home drops them all.
 const String anilistHomeCachePrefix = 'anilist:';
 
-/// Loads one AniList home section through the app's shared home cache, like Simkl's and
-/// MyAnimeList's homes: with [maxAge], the answer is kept in [HomeSectionCache] under
+/// Loads one AniList home section through the app's shared home cache: with [maxAge], the answer is kept in [HomeSectionCache] under
 /// [cacheKey] (which carries the account, the title language and the adult setting), so
 /// coming back to the home, switching tabs or scrolling back to the section shows it at once
 /// and asks nothing until it is older than [maxAge] or the user pulls to refresh. What [peek]
@@ -128,8 +127,7 @@ class _AnilistHomeAsyncState<T extends Object> extends State<AnilistHomeAsync<T>
   }
 }
 
-/// A compact state card of a home section (empty, failed) with an optional action, drawn like
-/// MyAnimeList's home.
+/// A compact state card of a home section (empty, failed) with an optional action.
 class AnilistHomeMessage extends StatelessWidget {
   final IconData icon;
   final String text;

@@ -373,46 +373,11 @@ Future<void> _restorePortraitOrientation() async {
   });
 }
 
-/// Pure helpers & tuning constants for the minimal embedded video overlay.
+/// Timestamp helpers of the embedded video overlay.
 class VideoPlayerOverlayMath {
   VideoPlayerOverlayMath._();
 
-  static const double minSeekWidthSeconds = 90.0;
-  static const double maxSeekWidthSeconds = 180.0;
-  static const double seekWidthSeconds = minSeekWidthSeconds;
-  static const double doubleTapSeekSeconds = 10.0;
-
-  static double effectiveSeekWidthSeconds(double durationSeconds) {
-    if (durationSeconds <= 0) return minSeekWidthSeconds;
-    return durationSeconds.clamp(minSeekWidthSeconds, maxSeekWidthSeconds).toDouble();
-  }
-
-  static double computeDragDelta({
-    required double dx,
-    required double width,
-    double durationSeconds = 0,
-  }) {
-    if (width <= 0) return 0;
-    return (dx / width) * effectiveSeekWidthSeconds(durationSeconds);
-  }
-
-  static bool shouldCommitSeekDelta(double deltaSeconds) =>
-      deltaSeconds.abs().round() > 0;
-
-  static double quantizePlaybackSecond(double seconds) =>
-      math.max(0.0, seconds.floorToDouble());
-
-  static double computeDoubleTapTarget({
-    required double currentSeconds,
-    required double durationSeconds,
-    required bool isRight,
-    double step = doubleTapSeekSeconds,
-  }) {
-    if (durationSeconds <= 0) return math.max(0.0, currentSeconds);
-    final delta = isRight ? step : -step;
-    return (currentSeconds + delta).clamp(0.0, durationSeconds).toDouble();
-  }
-
+  /// Widest text a timestamp of a [durationSeconds] long video can take.
   static String timestampTemplateFor(double durationSeconds) {
     if (durationSeconds >= 36000) return '88:88:88';
     if (durationSeconds >= 3600) return '8:88:88';
@@ -425,51 +390,6 @@ class VideoPlayerOverlayMath {
     final m = ((total % 3600) ~/ 60).toString().padLeft(2, '0');
     final s = (total % 60).toString().padLeft(2, '0');
     return h > 0 ? '$h:$m:$s' : '$m:$s';
-  }
-
-  static String formatSeekDelta(double deltaSeconds) {
-    final abs = deltaSeconds.abs().round();
-    final sign = deltaSeconds >= 0 ? '+' : '-';
-    final m = abs ~/ 60;
-    final s = abs % 60;
-    return m > 0 ? '$sign$m:${s.toString().padLeft(2, '0')}' : '$sign${s}s';
-  }
-
-  static String formatBracketDelta(double deltaSeconds) {
-    final abs = deltaSeconds.abs().round();
-    final sign = deltaSeconds >= 0 ? '+' : '-';
-    final ts = formatTimestamp(Duration(seconds: abs));
-    return '[$sign$ts]';
-  }
-
-  static String formatSeekHint({
-    required double targetSeconds,
-    required double deltaSeconds,
-  }) {
-    final target = formatTimestamp(
-      Duration(milliseconds: (targetSeconds * 1000).round()),
-    );
-    return '$target ${formatBracketDelta(deltaSeconds)}';
-  }
-
-  static int accumulateDoubleTap({
-    required int currentSeconds,
-    required bool? currentIsRight,
-    required bool tapIsRight,
-    int step = 10,
-  }) {
-    final signedStep = tapIsRight ? step : -step;
-    if (currentIsRight != null &&
-        currentIsRight == tapIsRight &&
-        currentSeconds != 0) {
-      return currentSeconds + signedStep;
-    }
-    return signedStep;
-  }
-
-  static String formatSideDoubleTap(int accumulatedSeconds) {
-    final sign = accumulatedSeconds >= 0 ? '+' : '-';
-    return '$sign${accumulatedSeconds.abs()}';
   }
 }
 
@@ -1474,76 +1394,6 @@ class _MinimalSeekBarPainter extends CustomPainter {
       old.activeColor != activeColor;
 }
 
-const List<Shadow> _overlayTextShadows = [
-  Shadow(color: Color(0xCC000000), blurRadius: 8, offset: Offset(0, 1)),
-  Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 0)),
-];
-
-class VideoSeekHintText extends StatelessWidget {
-  final double deltaSeconds;
-  final double targetSeconds;
-
-  const VideoSeekHintText({
-    super.key,
-    required this.deltaSeconds,
-    required this.targetSeconds,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      VideoPlayerOverlayMath.formatSeekHint(
-        targetSeconds: targetSeconds,
-        deltaSeconds: deltaSeconds,
-      ),
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 22,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.3,
-        fontFeatures: [FontFeature.tabularFigures()],
-        shadows: _overlayTextShadows,
-      ),
-    );
-  }
-}
-
-class VideoSideSeekIndicator extends StatelessWidget {
-  final int accumulatedSeconds;
-  final bool isRight;
-
-  const VideoSideSeekIndicator({
-    super.key,
-    required this.accumulatedSeconds,
-    required this.isRight,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final label = Text(
-      VideoPlayerOverlayMath.formatSideDoubleTap(accumulatedSeconds),
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 20,
-        fontWeight: FontWeight.w500,
-        fontFeatures: [FontFeature.tabularFigures()],
-        shadows: _overlayTextShadows,
-      ),
-    );
-    final chevron = Icon(
-      isRight ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
-      color: Colors.white,
-      size: 26,
-      shadows: _overlayTextShadows,
-    );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: isRight
-          ? [label, const SizedBox(width: 14), chevron]
-          : [chevron, const SizedBox(width: 14), label],
-    );
-  }
-}
 
 class FixedWidthTimestamp extends StatelessWidget {
   final String text;

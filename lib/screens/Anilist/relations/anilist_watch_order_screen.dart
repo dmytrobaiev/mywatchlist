@@ -33,7 +33,7 @@ String anilistWatchOrderText(AnilistWatchOrder order, {required String url}) {
   return lines.join('\n');
 }
 
-/// The watch order of an AniList franchise (MAL's `RelationsTimelineScreen` on AniList's data):
+/// The watch order of an AniList franchise:
 /// the main story in release order with its detours (side stories, spin-offs, recaps…) folded
 /// between the entries, the franchise's progress from the user's AniList list, a status button per
 /// title (the list editor), and tab pills when the franchise has several media types (anime,
@@ -232,10 +232,8 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
     widget.links.open(context, entry);
   }
 
-  /// The status button: the AniList editor of the title (on the list or not); nothing is
-  /// written before the user saves in it.
-  Future<void> _statusTap(AnilistRelationEntry entry) => _editEntry(entry);
-
+  /// The status button and the long press: the AniList editor of the title (on the list or
+  /// not); nothing is written before the user saves in it.
   Future<void> _editEntry(AnilistRelationEntry entry) async {
     HapticFeedback.selectionClick();
     final current = _statusOf(entry);
@@ -300,6 +298,18 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
         links: widget.links,
       );
 
+  Widget _backButton(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.only(start: 8),
+        child: Center(
+          child: _CircleActionButton(
+            focusNode: _topFocusNode,
+            icon: Icons.chevron_left_rounded,
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -318,17 +328,7 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
             scrolledUnderElevation: 0,
             automaticallyImplyLeading: false,
             leadingWidth: 56,
-            leading: Padding(
-              padding: const EdgeInsetsDirectional.only(start: 8),
-              child: Center(
-                child: _CircleActionButton(
-                  focusNode: _topFocusNode,
-                  icon: Icons.chevron_left_rounded,
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
-              ),
-            ),
+            leading: _backButton(context),
           ),
           body: switch (_state) {
             _LoadState.loading => ValueListenableBuilder<int>(
@@ -429,17 +429,7 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
                     leadingWidth: 56,
                     titleSpacing: 16,
                     expandedHeight: expandedHeight,
-                    leading: Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 8),
-                      child: Center(
-                        child: _CircleActionButton(
-                          focusNode: _topFocusNode,
-                          icon: Icons.chevron_left_rounded,
-                          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                          onPressed: () => Navigator.of(context).maybePop(),
-                        ),
-                      ),
-                    ),
+                    leading: _backButton(context),
                     title: _CollapsedSliverTitle(title: pinnedTitle),
                     actions: [
                       Padding(
@@ -652,7 +642,6 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
           isCurrent: entry.id == widget.mediaId,
           onTap: () => _openEntry(entry),
           onEdit: canEdit ? () => _editEntry(entry) : null,
-          onStatusTap: canEdit ? () => _statusTap(entry) : null,
         );
       case _DetourBranchRowDescriptor():
         final group = row.group;
@@ -676,7 +665,6 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
           },
           onOpenEntry: _openEntry,
           onEditEntry: _editEntry,
-          onStatusEntry: _statusTap,
         );
       case _DateDividerRowDescriptor():
         return _DateDividerRow(
@@ -1123,10 +1111,9 @@ class _TimelineMainRow extends StatelessWidget {
   final ListEntryView? status;
   final bool isCurrent;
   final VoidCallback onTap;
-  final VoidCallback? onEdit;
 
-  /// The status button ([onEdit] when null).
-  final VoidCallback? onStatusTap;
+  /// The list editor, from the status button.
+  final VoidCallback? onEdit;
 
   const _TimelineMainRow({
     super.key,
@@ -1143,7 +1130,6 @@ class _TimelineMainRow extends StatelessWidget {
     this.isCurrent = false,
     required this.onTap,
     this.onEdit,
-    this.onStatusTap,
   });
 
   @override
@@ -1259,7 +1245,7 @@ class _TimelineMainRow extends StatelessWidget {
                           _ComfortableStatusButton(
                             status: status,
                             entryTitle: displayTitle,
-                            onPressed: onStatusTap ?? onEdit!,
+                            onPressed: onEdit!,
                           ),
                         ],
                       ],
@@ -1293,9 +1279,6 @@ class _TimelineDetourBranch extends StatefulWidget {
   final void Function(AnilistRelationEntry) onOpenEntry;
   final void Function(AnilistRelationEntry) onEditEntry;
 
-  /// The status button of an entry ([onEditEntry] when null).
-  final void Function(AnilistRelationEntry)? onStatusEntry;
-
   /// The list editor opens on a long press (signed in).
   final bool canEdit;
 
@@ -1312,7 +1295,6 @@ class _TimelineDetourBranch extends StatefulWidget {
     required this.onToggle,
     required this.onOpenEntry,
     required this.onEditEntry,
-    this.onStatusEntry,
     required this.canEdit,
   });
 
@@ -1923,9 +1905,6 @@ class _TimelineDetourBranchState extends State<_TimelineDetourBranch>
               upcoming: widget.group.upcoming,
               onTap: () => widget.onOpenEntry(entries[i]),
               onEdit: widget.canEdit ? () => widget.onEditEntry(entries[i]) : null,
-              onStatusTap: widget.canEdit && widget.onStatusEntry != null
-                  ? () => widget.onStatusEntry!(entries[i])
-                  : null,
             ),
           ),
         _DetourCollapseFooterRow(
@@ -2165,10 +2144,9 @@ class _DetourEntryRow extends StatelessWidget {
   final bool drawBottom;
   final bool upcoming;
   final VoidCallback onTap;
-  final VoidCallback? onEdit;
 
-  /// The status button ([onEdit] when null).
-  final VoidCallback? onStatusTap;
+  /// The list editor, from the status button.
+  final VoidCallback? onEdit;
 
   const _DetourEntryRow({
     super.key,
@@ -2187,7 +2165,6 @@ class _DetourEntryRow extends StatelessWidget {
     required this.upcoming,
     required this.onTap,
     this.onEdit,
-    this.onStatusTap,
   });
 
   static Widget _fade(Animation<double>? fade, Widget child) =>
@@ -2302,7 +2279,7 @@ class _DetourEntryRow extends StatelessWidget {
                             _ComfortableStatusButton(
                               status: status,
                               entryTitle: displayTitle,
-                              onPressed: onStatusTap ?? onEdit!,
+                              onPressed: onEdit!,
                             ),
                           ),
                         ],
@@ -2439,8 +2416,7 @@ class _DateDividerRow extends StatelessWidget {
   }
 }
 
-/// Clean header + live progress indicator displayed while MAL relations are
-/// walked in batches.
+/// Header and live progress indicator shown while the relations are walked in batches.
 class _TimelineLoadingView extends StatelessWidget {
   final String title;
   final String? subtitle;

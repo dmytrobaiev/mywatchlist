@@ -1,4 +1,4 @@
-/// The preferences contract: every DailyAL preference, typed and persisted.
+/// The preferences contract: every preference of the app, typed and persisted.
 ///
 /// - State: `PreferencesBloc` (provided in `main.dart`), state = [AppPreferences].
 /// - Change: `context.read<PreferencesBloc>().add(GeneralPreferencesChanged((p) => p.copyWith(nsfw: true)))`.

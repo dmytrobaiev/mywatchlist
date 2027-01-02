@@ -16,7 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../helpers/no_network.dart';
 import '../anilist-settings/anilist_settings_page_test.dart' show FakeService;
 
-/// The AniList settings are a hub like MyAnimeList's: groups of tiles opening one page each,
+/// The AniList settings are a hub: groups of tiles opening one page each,
 /// and a search over the AniList options and the MyWatchList pages it shows.
 void main() {
   setUpAll(() async {
@@ -87,12 +87,12 @@ void main() {
   });
 
   testWidgets('each account page shows only its part', (tester) async {
-    await pumpPage(tester, AnilistSettingsPage(service: FakeService(), part: AnilistSettingsPart.notifications));
+    await pumpPage(tester, AnilistSettingsPage(service: FakeService(), part: AnilistSettingsPart.notifications, signedIn: () => true));
     expect(find.text('AniList notifications'), findsOneWidget);
     expect(find.text('Airing notifications'), findsOneWidget);
     expect(find.text('Score format'), findsNothing);
 
-    await pumpPage(tester, AnilistSettingsPage(service: FakeService(), part: AnilistSettingsPart.lists));
+    await pumpPage(tester, AnilistSettingsPage(service: FakeService(), part: AnilistSettingsPart.lists, signedIn: () => true));
     expect(find.text('Score format'), findsOneWidget);
     expect(find.text('Airing notifications'), findsNothing);
   });

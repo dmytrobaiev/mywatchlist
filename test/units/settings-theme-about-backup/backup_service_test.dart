@@ -47,7 +47,7 @@ void main() {
     expect(() => BackupService.parse(jsonEncode({'app': 'other', 'format': 1})),
         throwsFormatException);
     expect(() => BackupService.parse(jsonEncode({'app': 'mywatchlist', 'format': 99})),
-        throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('newer'))));
+        throwsA(isA<BackupTooNewException>()));
   });
 
   test('parse drops unknown keys and bad values from the file', () {

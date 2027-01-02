@@ -9,8 +9,8 @@ import 'package:mywatchlist/widgets/user/cross_tracker_widget.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry.dart' show EditableContent;
 import 'package:mywatchlist/widgets/user/edit/quick_edit_sheet.dart';
 
-/// MAL list status the user just saved, so the cross-tracker panel follows
-/// an edit at once (before the details reload).
+/// MAL list status the user just saved, so the page follows an edit at once
+/// (before the details reload).
 @immutable
 class LiveListStatus {
   final String? status;
@@ -44,7 +44,6 @@ class LiveListStatus {
 class DetailEditPanel extends StatelessWidget {
   final DetailData data;
   final bool showCrossTracker;
-  final LiveListStatus? live;
   final ValueChanged<bool> onUpdate;
   final ValueChanged<LiveListStatus> onLiveStatus;
   final VoidCallback? onSaveRollback;
@@ -65,7 +64,6 @@ class DetailEditPanel extends StatelessWidget {
     super.key,
     required this.data,
     required this.showCrossTracker,
-    required this.live,
     required this.onUpdate,
     required this.onLiveStatus,
     this.onSaveRollback,
@@ -81,7 +79,6 @@ class DetailEditPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = data.content;
-    final saved = deletedOptimistically ? null : content?.myListStatus;
     final initialJson = content?.toJson();
     if (deletedOptimistically && initialJson != null) {
       initialJson.remove('my_list_status');
@@ -116,10 +113,6 @@ class DetailEditPanel extends StatelessWidget {
               malId: data.id,
               title: content?.title ?? '',
               category: data.category,
-              malStatus: live?.status ?? saved?.status,
-              malScore: live?.score ?? saved?.score,
-              malProgress: live?.progress ??
-                  (data.isAnime ? saved?.numEpisodesWatched : null),
             ),
         ],
       );
@@ -134,11 +127,6 @@ class DetailEditPanel extends StatelessWidget {
               malId: data.id,
               title: content?.title ?? '',
               category: data.category,
-              malStatus: live?.status ?? saved?.status,
-              malScore: live?.score ?? saved?.score,
-              // The MAL manga list status has no parsed chapter count yet.
-              malProgress: live?.progress ??
-                  (data.isAnime ? saved?.numEpisodesWatched : null),
             ),
         ],
       ),

@@ -205,7 +205,7 @@ class AnilistActivityTile extends StatelessWidget {
                 ],
               ),
             ),
-            // The post under the name, as MyAnimeList's forum posts.
+            // The post under the name.
             Padding(
               padding: const EdgeInsetsDirectional.only(start: _bodyStart, top: 4, end: 12),
               child: a.kind == AnilistActivityKind.list

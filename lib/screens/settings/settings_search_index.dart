@@ -1,5 +1,6 @@
-// Generated from the settings pages (title / subtitle keys of their tiles); regenerate when a
-// page gains or loses an option.
+// The searchable options of the settings pages (the title and subtitle keys of their tiles),
+// kept by hand: update it when a page gains or loses an option.
+import 'package:mywatchlist/constants/constants.dart' show Constants;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/settings/settings_section.dart';
 
@@ -151,7 +152,9 @@ final List<SettingsSearchEntry> settingsSearchIndex = [
   SettingsSearchEntry(SettingsSection.dataSources, () => S.current.Dss_Mute_Duration),
   SettingsSearchEntry(SettingsSection.dataSources, () => S.current.Dss_Test_Again),
   SettingsSearchEntry(SettingsSection.about, () => S.current.ChangeLog, () => S.current.Abt_Changelog_Desc),
-  SettingsSearchEntry(SettingsSection.about, () => S.current.Check_for_updates, () => S.current.Abt_Check_Updates_Desc),
+  if (!Constants.isFdroidBuild)
+    SettingsSearchEntry(SettingsSection.about, () => S.current.Check_for_updates, () => S.current.Abt_Check_Updates_Desc),
+  SettingsSearchEntry(SettingsSection.about, () => S.current.Abt_Usage_Count, () => S.current.Abt_Usage_Count_Desc),
   SettingsSearchEntry(SettingsSection.about, () => S.current.Abt_Report_Bug, () => S.current.Abt_Report_Bug_Desc),
   SettingsSearchEntry(SettingsSection.about, () => S.current.Abt_Suggest_Feature, () => S.current.Abt_Suggest_Feature_Desc),
   SettingsSearchEntry(SettingsSection.about, () => S.current.Abt_Browse_Issues, () => S.current.Abt_Browse_Issues_Desc),

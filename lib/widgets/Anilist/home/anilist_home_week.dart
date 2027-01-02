@@ -28,8 +28,8 @@ class AnilistWeekItem {
 /// The episodes of [schedule] (each carrying its episode and air time) of the user's
 /// Watching and Planning titles ([statuses], by AniList id) over the seven days from today
 /// (local time), by day: 0 is today, 6 is six days later. One slot per title and day; each day
-/// lists Watching titles first, then by air time. A rolling week (not MyAnimeList's Monday to
-/// Sunday) so that no day of the strip is always past.
+/// lists Watching titles first, then by air time. A rolling week (not Monday to Sunday) so
+/// that no day of the strip is always past.
 Map<int, List<AnilistWeekItem>> anilistGroupWeek(
   List<AnilistMedia> schedule,
   Map<int, ListEntryStatus> statuses, {
@@ -58,7 +58,7 @@ Map<int, List<AnilistWeekItem>> anilistGroupWeek(
   return byDay;
 }
 
-/// "Airing this week" on the AniList home, drawn like MyAnimeList's: a strip of the seven days
+/// "Airing this week" on the AniList home: a strip of the seven days
 /// from today (today first and highlighted), each day the cover of the first of the user's
 /// titles airing that day with a `+N` badge, a dashed slot when nothing airs. [byDay] null
 /// draws the loading strip. The header and every day call [onOpen] (the AniList calendar).

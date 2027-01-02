@@ -4,61 +4,33 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_cast_jsonapi.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_json.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuDocument, kitsuAttrs;
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 
-// =============================================================================
-// Parsing helpers
-// =============================================================================
-
-Map<String, dynamic>? _map(Object? v) => v is Map<String, dynamic> ? v : null;
-
-String? _str(Object? v) {
-  if (v == null) return null;
-  final s = v.toString().trim();
-  return s.isEmpty ? null : s;
-}
-
-int? _int(Object? v) => v is num ? v.toInt() : (v is String ? int.tryParse(v) : null);
-
-double? _dbl(Object? v) => v is num ? v.toDouble() : (v is String ? double.tryParse(v) : null);
+// -- Parsing helpers ------------------------------------------------------------------------------
 
 List<Map<String, dynamic>> _nodes(Object? connection) {
-  final nodes = _map(connection)?['nodes'];
+  final nodes = kitsuMap(connection)?['nodes'];
   return nodes is List ? [for (final n in nodes) if (n is Map<String, dynamic>) n] : const [];
 }
 
 /// The small view of a GraphQL `Image` (`views(names: ["small"])`), else the original.
 String? _imageUrl(Object? image) {
-  final m = _map(image);
+  final m = kitsuMap(image);
   if (m == null) return null;
   final views = m['views'];
   if (views is List) {
     for (final v in views) {
-      final url = _str(_map(v)?['url']);
+      final url = kitsuStr(kitsuMap(v)?['url']);
       if (url != null) return url;
     }
   }
-  return _str(_map(m['original'])?['url']);
+  return kitsuStr(kitsuMap(m['original'])?['url']);
 }
 
-/// The first text of a locale map (`{"en": "..."}`), English first.
-String? _localized(Object? v) {
-  final m = _map(v);
-  if (m == null) return null;
-  final en = _str(m['en']);
-  if (en != null) return en;
-  for (final value in m.values) {
-    final s = _str(value);
-    if (s != null) return s;
-  }
-  return null;
-}
-
-// =============================================================================
-// Models
-// =============================================================================
+// -- Models ---------------------------------------------------------------------------------------
 
 /// A title of a people page (an appearance, a voice role, a credit, a company's work).
 @immutable
@@ -103,23 +75,23 @@ class KitsuPeopleMedia {
 
   /// A title of a GraphQL answer (`__typename`, `titles`, `posterImage`…); null for anything else.
   static KitsuPeopleMedia? fromGraphql(Object? json) {
-    final m = _map(json);
-    final id = _str(m?['id']);
-    final type = _str(m?['__typename']);
+    final m = kitsuMap(json);
+    final id = kitsuStr(m?['id']);
+    final type = kitsuStr(m?['__typename']);
     if (m == null || id == null || (type != 'Anime' && type != 'Manga')) return null;
     final anime = type == 'Anime';
-    final rating = _dbl(m['averageRating']);
+    final rating = kitsuDouble(m['averageRating']);
     return KitsuPeopleMedia(
       kind: anime ? KitsuMediaKind.anime : KitsuMediaKind.manga,
       id: id,
-      slug: _str(m['slug']),
-      title: _str(_map(m['titles'])?['canonical']) ?? '',
+      slug: kitsuStr(m['slug']),
+      title: kitsuStr(kitsuMap(m['titles'])?['canonical']) ?? '',
       posterUrl: _imageUrl(m['posterImage']),
-      subtype: _str(m['subtype']),
-      startDate: _str(m['startDate']),
+      subtype: kitsuStr(m['subtype']),
+      startDate: kitsuStr(m['startDate']),
       score: rating == null || rating <= 0 ? null : rating.round(),
-      members: _int(m['userCount']),
-      total: _int(anime ? m['episodeCount'] : m['chapterCount']) ?? 0,
+      members: kitsuInt(m['userCount']),
+      total: kitsuInt(anime ? m['episodeCount'] : m['chapterCount']) ?? 0,
     );
   }
 
@@ -127,23 +99,23 @@ class KitsuPeopleMedia {
   static KitsuPeopleMedia? fromResource(Map<String, dynamic>? resource) {
     if (resource == null) return null;
     final type = resource['type'];
-    final id = _str(resource['id']);
+    final id = kitsuStr(resource['id']);
     if (id == null || (type != 'anime' && type != 'manga')) return null;
     final a = kitsuAttrs(resource);
     final anime = type == 'anime';
-    final poster = _map(a['posterImage']);
-    final rating = _dbl(a['averageRating']);
+    final poster = kitsuMap(a['posterImage']);
+    final rating = kitsuDouble(a['averageRating']);
     return KitsuPeopleMedia(
       kind: anime ? KitsuMediaKind.anime : KitsuMediaKind.manga,
       id: id,
-      slug: _str(a['slug']),
-      title: _str(a['canonicalTitle']) ?? '',
-      posterUrl: _str(poster?['small']) ?? _str(poster?['medium']) ?? _str(poster?['original']),
-      subtype: _str(a['subtype']),
-      startDate: _str(a['startDate']),
+      slug: kitsuStr(a['slug']),
+      title: kitsuStr(a['canonicalTitle']) ?? '',
+      posterUrl: kitsuStr(poster?['small']) ?? kitsuStr(poster?['medium']) ?? kitsuStr(poster?['original']),
+      subtype: kitsuStr(a['subtype']),
+      startDate: kitsuStr(a['startDate']),
       score: rating == null || rating <= 0 ? null : rating.round(),
-      members: _int(a['userCount']),
-      total: _int(anime ? a['episodeCount'] : a['chapterCount']) ?? 0,
+      members: kitsuInt(a['userCount']),
+      total: kitsuInt(anime ? a['episodeCount'] : a['chapterCount']) ?? 0,
     );
   }
 }
@@ -185,23 +157,23 @@ class KitsuPeopleNames {
   /// [display] is what the page calls it (the canonical name of a character, the `name` of a
   /// person: Kitsu fills a person's `names.canonical` with a locale code).
   static KitsuPeopleNames parse(Object? json, {required String display}) {
-    final m = _map(json);
+    final m = kitsuMap(json);
     final localized = <String, String>{};
-    final map = _map(m?['localized']);
+    final map = kitsuMap(m?['localized']);
     if (map != null) {
       for (final e in map.entries) {
-        final v = _str(e.value);
+        final v = kitsuStr(e.value);
         if (v != null && v != display) localized[e.key] = v;
       }
     }
-    final original = _str(m?['original']);
-    final romanized = _str(m?['romanized']);
+    final original = kitsuStr(m?['original']);
+    final romanized = kitsuStr(m?['romanized']);
     final seen = <String>{display, ...localized.values, if (original != null) original, if (romanized != null) romanized};
     final alternatives = <String>[];
     final alt = m?['alternatives'];
     if (alt is List) {
       for (final a in alt) {
-        final s = _str(a);
+        final s = kitsuStr(a);
         if (s != null && seen.add(s)) alternatives.add(s);
       }
     }
@@ -226,16 +198,16 @@ class KitsuPeopleChunk<T> {
   const KitsuPeopleChunk(this.items, {this.total, this.hasNext = false, this.endCursor});
 
   static KitsuPeopleChunk<T> parse<T>(Object? connection, T? Function(Map<String, dynamic>) node) {
-    final m = _map(connection);
-    final info = _map(m?['pageInfo']);
+    final m = kitsuMap(connection);
+    final info = kitsuMap(m?['pageInfo']);
     return KitsuPeopleChunk<T>(
       [
         for (final n in _nodes(m))
           if (node(n) case final T v) v,
       ],
-      total: _int(m?['totalCount']),
-      hasNext: info?['hasNextPage'] == true && _str(info?['endCursor']) != null,
-      endCursor: _str(info?['endCursor']),
+      total: kitsuInt(m?['totalCount']),
+      hasNext: info?['hasNextPage'] == true && kitsuStr(info?['endCursor']) != null,
+      endCursor: kitsuStr(info?['endCursor']),
     );
   }
 }
@@ -256,7 +228,7 @@ class KitsuAppearance {
     if (media == null) return null;
     return KitsuAppearance(
       media: media,
-      role: _str(m['role']) ?? 'BACKGROUND',
+      role: kitsuStr(m['role']) ?? 'BACKGROUND',
       voices: kitsuJapaneseFirst([
         for (final v in _nodes(m['voices']))
           if (_voiceActor(v) case final KitsuPeopleRef p) p,
@@ -265,11 +237,11 @@ class KitsuAppearance {
   }
 
   static KitsuPeopleRef? _voiceActor(Map<String, dynamic> v) {
-    final p = _map(v['person']);
-    final id = _str(p?['id']);
-    final name = _str(p?['name']);
+    final p = kitsuMap(v['person']);
+    final id = kitsuStr(p?['id']);
+    final name = kitsuStr(p?['name']);
     if (id == null || name == null) return null;
-    return KitsuPeopleRef(id: id, name: name, imageUrl: _imageUrl(p?['image']), locale: _str(v['locale']));
+    return KitsuPeopleRef(id: id, name: name, imageUrl: _imageUrl(p?['image']), locale: kitsuStr(v['locale']));
   }
 }
 
@@ -316,17 +288,17 @@ class KitsuCharacterPage {
   KitsuCharacterPage withFavourite(String? id) => KitsuCharacterPage(detail, appearances, favouriteId: id);
 
   static KitsuCharacterPage? parse(Object? json) {
-    final c = _map(json);
-    final id = _str(c?['id']);
+    final c = kitsuMap(json);
+    final id = kitsuStr(c?['id']);
     if (c == null || id == null) return null;
-    final display = _str(_map(c['names'])?['canonical']) ?? '';
+    final display = kitsuStr(kitsuMap(c['names'])?['canonical']) ?? '';
     return KitsuCharacterPage(
       KitsuCharacterDetail(
         id: id,
-        slug: _str(c['slug']),
+        slug: kitsuStr(c['slug']),
         names: KitsuPeopleNames.parse(c['names'], display: display),
-        description: _localized(c['description']),
-        imageUrl: _str(_map(_map(c['image'])?['original'])?['url']),
+        description: kitsuLocalized(c['description']),
+        imageUrl: kitsuStr(kitsuMap(kitsuMap(c['image'])?['original'])?['url']),
       ),
       KitsuPeopleChunk.parse(c['media'], KitsuAppearance.parse),
     );
@@ -344,17 +316,17 @@ class KitsuVoiceNode {
   const KitsuVoiceNode({required this.media, required this.character, required this.role, this.locale});
 
   static KitsuVoiceNode? parse(Map<String, dynamic> m) {
-    final mc = _map(m['mediaCharacter']);
+    final mc = kitsuMap(m['mediaCharacter']);
     final media = KitsuPeopleMedia.fromGraphql(mc?['media']);
-    final c = _map(mc?['character']);
-    final id = _str(c?['id']);
-    final name = _str(_map(c?['names'])?['canonical']);
+    final c = kitsuMap(mc?['character']);
+    final id = kitsuStr(c?['id']);
+    final name = kitsuStr(kitsuMap(c?['names'])?['canonical']);
     if (media == null || id == null || name == null) return null;
     return KitsuVoiceNode(
       media: media,
       character: KitsuPeopleRef(id: id, name: name, imageUrl: _imageUrl(c?['image'])),
-      role: _str(mc?['role']) ?? 'BACKGROUND',
-      locale: _str(m['locale']),
+      role: kitsuStr(mc?['role']) ?? 'BACKGROUND',
+      locale: kitsuStr(m['locale']),
     );
   }
 }
@@ -408,7 +380,7 @@ class KitsuStaffNode {
 
   static KitsuStaffNode? parse(Map<String, dynamic> m) {
     final media = KitsuPeopleMedia.fromGraphql(m['media']);
-    return media == null ? null : KitsuStaffNode(media, _str(m['role']) ?? '');
+    return media == null ? null : KitsuStaffNode(media, kitsuStr(m['role']) ?? '');
   }
 }
 
@@ -473,18 +445,18 @@ class KitsuPersonPage {
   KitsuPersonPage withFavourite(String? id) => KitsuPersonPage(detail, voices, staff, favouriteId: id);
 
   static KitsuPersonPage? parse(Object? json) {
-    final p = _map(json);
-    final id = _str(p?['id']);
+    final p = kitsuMap(json);
+    final id = kitsuStr(p?['id']);
     if (p == null || id == null) return null;
-    final display = _str(p['name']) ?? '';
+    final display = kitsuStr(p['name']) ?? '';
     return KitsuPersonPage(
       KitsuPersonDetail(
         id: id,
-        slug: _str(p['slug']),
+        slug: kitsuStr(p['slug']),
         names: KitsuPeopleNames.parse(p['names'], display: display),
-        birthday: _str(p['birthday']),
-        description: _localized(p['description']),
-        imageUrl: _str(_map(_map(p['image'])?['original'])?['url']),
+        birthday: kitsuStr(p['birthday']),
+        description: kitsuLocalized(p['description']),
+        imageUrl: kitsuStr(kitsuMap(kitsuMap(p['image'])?['original'])?['url']),
       ),
       KitsuPeopleChunk.parse(p['voices'], KitsuVoiceNode.parse),
       KitsuPeopleChunk.parse(p['mediaStaff'], KitsuStaffNode.parse),
@@ -520,12 +492,12 @@ class KitsuCompanyPage {
   }
 
   static KitsuCompanyPage? parse(Object? json) {
-    final m = _map(json);
+    final m = kitsuMap(json);
     if (m == null) return null;
     final doc = KitsuDocument.from(m);
     if (doc.data.isEmpty) return null;
     final producer = doc.data.first;
-    final id = _str(producer['id']);
+    final id = kitsuStr(producer['id']);
     if (id == null) return null;
     final a = kitsuAttrs(producer);
     final works = <KitsuCompanyWork>[];
@@ -533,7 +505,7 @@ class KitsuCompanyPage {
     for (final production in doc.relatedAll(producer, 'productions')) {
       final media = KitsuPeopleMedia.fromResource(doc.related(production, 'media'));
       if (media == null) continue;
-      final role = _str(kitsuAttrs(production)['role'])?.toLowerCase() ?? '';
+      final role = kitsuStr(kitsuAttrs(production)['role'])?.toLowerCase() ?? '';
       final key = media.category + media.id;
       final i = at[key];
       if (i == null) {
@@ -543,7 +515,7 @@ class KitsuCompanyPage {
         works[i] = KitsuCompanyWork(works[i].media, [...works[i].roles, role]);
       }
     }
-    return KitsuCompanyPage(id: id, slug: _str(a['slug']), name: _str(a['name']) ?? '', works: works);
+    return KitsuCompanyPage(id: id, slug: kitsuStr(a['slug']), name: kitsuStr(a['name']) ?? '', works: works);
   }
 }
 
@@ -560,10 +532,10 @@ class KitsuPeopleFavourites {
   static KitsuPeopleFavourites parse(Object? json) {
     final characters = <String, String>{};
     final people = <String, String>{};
-    for (final f in _nodes(_map(json)?['favorites'])) {
-      final id = _str(f['id']);
-      final item = _map(f['item']);
-      final itemId = _str(item?['id']);
+    for (final f in _nodes(kitsuMap(json)?['favorites'])) {
+      final id = kitsuStr(f['id']);
+      final item = kitsuMap(f['item']);
+      final itemId = kitsuStr(item?['id']);
       if (id == null || itemId == null) continue;
       switch (item?['__typename']) {
         case 'Character':
@@ -616,9 +588,7 @@ class KitsuFavouriteError implements Exception {
   String toString() => 'KitsuFavouriteError(${kinds.join(', ')})';
 }
 
-// =============================================================================
-// Service
-// =============================================================================
+// -- Service --------------------------------------------------------------------------------------
 
 /// The reads of the Kitsu character, person and company pages, and the favourite toggle.
 ///
@@ -671,15 +641,14 @@ class KitsuPeopleService {
   static const String _image = 'original { url }';
   static const String _pageInfo = 'totalCount pageInfo { hasNextPage endCursor }';
 
-  @visibleForTesting
-  static const String mediaFields = '__typename id slug titles { canonical } startDate averageRating userCount '
+  static const String _mediaFields = '__typename id slug titles { canonical } startDate averageRating userCount '
       'posterImage { $_image } ... on Anime { subtype episodeCount } ... on Manga { subtype chapterCount }';
 
   static String _voices(String after) => 'voices(first: $rolesPage$after) { $_pageInfo nodes { locale mediaCharacter { role '
-      'character { id names { canonical } image { $_image } } media { $mediaFields } } } }';
+      'character { id names { canonical } image { $_image } } media { $_mediaFields } } } }';
 
   static String _staff(String after) =>
-      'mediaStaff(first: $rolesPage$after) { $_pageInfo nodes { role media { $mediaFields } } }';
+      'mediaStaff(first: $rolesPage$after) { $_pageInfo nodes { role media { $_mediaFields } } }';
 
   @visibleForTesting
   static final String personFields = 'id slug name names { alternatives original romanized localized } birthday '
@@ -694,7 +663,7 @@ class KitsuPeopleService {
   static String companyKey(String id) => 'people:company:v2:$id';
   static String favouritesKey(String user) => 'people:favs:$user';
 
-  // -- favourites -------------------------------------------------------------
+  // -- favourites ---------------------------------------------------------------------------------
 
   /// The favourites kept in memory or on the device (no request); null when none is.
   Future<KitsuPeopleFavourites?> _keptFavourites(String key) async {
@@ -764,7 +733,7 @@ class KitsuPeopleService {
     return (kind == KitsuFavouriteKind.character ? favs.characters : favs.people)[id];
   }
 
-  // -- pages ------------------------------------------------------------------
+  // -- pages --------------------------------------------------------------------------------------
 
   /// The character [id] with every appearance, each with every voice: ONE JSON:API request
   /// (`/characters/{id}?include=mediaCharacters.media,mediaCharacters.voices.person`; Kitsu's
@@ -854,8 +823,7 @@ class KitsuPeopleService {
       );
 
   /// The JSON:API query of [companyPage]: the producer and every production with its title.
-  @visibleForTesting
-  static const Map<String, String> companyQuery = {
+  static const Map<String, String> _companyQuery = {
     'include': 'productions.media',
     'fields[producers]': 'name,slug,productions',
     'fields[mediaProductions]': 'role,media',
@@ -871,14 +839,14 @@ class KitsuPeopleService {
       force: force,
       cache: cache,
       large: true,
-      load: () => _rest.getJson('/producers/$id', query: companyQuery),
+      load: () => _rest.getJson('/producers/$id', query: _companyQuery),
       parse: KitsuCompanyPage.parse,
     );
     if (page == null) throw const KitsuHttpError(404);
     return page;
   }
 
-  // -- writes -----------------------------------------------------------------
+  // -- writes -------------------------------------------------------------------------------------
 
   /// Adds the item to the user's favourites ([favouriteId] null) or removes that favourite;
   /// returns the new favourite id (null after a removal). Throws [KitsuSessionExpired] signed
@@ -894,8 +862,8 @@ class KitsuPeopleService {
         variables: {'id': itemId, 'type': kind.graphql},
         auth: true,
       );
-      final payload = _map(_map(r.data['favorite'])?['create']);
-      result = _str(_map(payload?['result'])?['id']);
+      final payload = kitsuMap(kitsuMap(r.data['favorite'])?['create']);
+      result = kitsuStr(kitsuMap(payload?['result'])?['id']);
       if (result == null) throw KitsuFavouriteError(_errorKinds(payload));
     } else {
       final r = await _gql.execute(
@@ -903,7 +871,7 @@ class KitsuPeopleService {
         variables: {'id': favouriteId},
         auth: true,
       );
-      final payload = _map(_map(r.data['favorite'])?['delete']);
+      final payload = kitsuMap(kitsuMap(r.data['favorite'])?['delete']);
       final errors = _errorKinds(payload);
       if (errors.isNotEmpty) throw KitsuFavouriteError(errors);
       result = null;
@@ -918,6 +886,6 @@ class KitsuPeopleService {
 
   static List<String> _errorKinds(Map<String, dynamic>? payload) {
     final errors = payload?['errors'];
-    return errors is List ? [for (final e in errors) _str(_map(e)?['__typename']) ?? 'Error'] : const [];
+    return errors is List ? [for (final e in errors) kitsuStr(kitsuMap(e)?['__typename']) ?? 'Error'] : const [];
   }
 }

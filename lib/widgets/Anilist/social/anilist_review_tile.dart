@@ -11,7 +11,7 @@ String anilistHelpfulText(AnilistReview review) => review.ratingAmount <= 0
     ? ''
     : S.current.Als_Review_Helpful_Short((review.rating * 100 / review.ratingAmount).round());
 
-/// A review in a feed as a MyAnimeList review card: the reviewer (picture, name) with the
+/// A review card of a feed: the reviewer (picture, name) with the
 /// score on the end side, the title reviewed (cover and name, in everyone's feeds), the
 /// summary, then the date and the helpful share. A tap opens the whole review; [showMedia]
 /// false (a title's own reviews) drops the title.

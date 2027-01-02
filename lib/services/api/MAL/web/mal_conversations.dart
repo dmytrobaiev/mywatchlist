@@ -548,7 +548,7 @@ class MalConversationsSource {
           if (p == pages - 1) more = true;
         }
       } catch (e) {
-        if (sent.isEmpty) debugPrint('MAL sent box: $e');
+        if (kDebugMode && sent.isEmpty) debugPrint('MAL sent box: $e');
       }
     }
     api.prefetchPictures([...inbox, ...sent]);

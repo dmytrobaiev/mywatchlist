@@ -10,6 +10,7 @@ import 'package:mywatchlist/screens/search/search_tiles.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
 import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
+import 'package:mywatchlist/widgets/user/list/list_query.dart' show mediaTypeLabel;
 
 /// What the autocomplete knows right now.
 @immutable
@@ -87,7 +88,7 @@ class SearchHomeView extends StatelessWidget {
           onRemove: history.removeRecentManga,
         ),
         _SectionHeader(S.current.Srch_By_Season),
-        // One season picker for the whole app: Explore's (DailyAL's SeasonalWidget).
+        // One season picker for the whole app: Explore's.
         SliverToBoxAdapter(child: ExploreStorage.isolated(const SeasonalPicker())),
         _SectionHeader(S.current.Srch_Anime_Categories),
         const SliverToBoxAdapter(child: RankingsRow(isAnime: true)),
@@ -220,21 +221,7 @@ class _SuggestionTile extends StatelessWidget {
   String? _mediaTypeLabel() {
     final raw = item.mediaType?.trim();
     if (raw == null || raw.isEmpty) return null;
-    return switch (raw.toLowerCase()) {
-      'tv' => 'TV',
-      'ova' => 'OVA',
-      'ona' => 'ONA',
-      'cm' => 'CM',
-      'pv' => 'PV',
-      'tv_special' => 'TV Special',
-      'light_novel' => 'Light Novel',
-      'one_shot' => 'One-shot',
-      _ => raw
-          .split('_')
-          .where((w) => w.isNotEmpty)
-          .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
-          .join(' '),
-    };
+    return mediaTypeLabel(raw.toLowerCase().replaceAll(RegExp(r'[\s-]+'), '_'));
   }
 
   @override

@@ -6,13 +6,9 @@ import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
-/// Franchise progress card at the top of the Simkl watch order (MAL's `RelationsProgressCard`
-/// on the user's Simkl list):
-/// - Main-story completion count and episode/chapter counter
-/// - Adaptive segmented progress bar (switches to a smooth stacked bar for 15+
-///   entries)
-/// - Minimal contextual footer (`Continue watching`, `Up next`, `Coming next`,
-///   or `All main entries completed`)
+/// The franchise progress at the top of the Simkl watch order, from the user's Simkl list:
+/// main titles completed and episodes watched, a progress bar, and the next step (continue
+/// watching, up next, coming next, or everything completed).
 class SimklRelationsProgressCard extends StatelessWidget {
   final SimklWatchOrder order;
   final SimklWatchProgress progress;
@@ -201,7 +197,7 @@ class SimklRelationsProgressCard extends StatelessWidget {
       );
     }
 
-    // All main entries completed: simple single line without icons or subline.
+    // Every main title completed: one line.
     if (!progress.isFullyCompleted) return const SizedBox.shrink();
 
     return Column(
@@ -232,8 +228,7 @@ class SimklRelationsProgressCard extends StatelessWidget {
   }
 }
 
-/// Renders either per-entry pill segments (up to 14 main entries) or a smooth
-/// proportional multi-status stacked bar (15+ main entries).
+/// One segment per main title (up to 14), or one bar split by status for larger franchises.
 class _FranchiseProgressBar extends StatelessWidget {
   static const int _maxDiscreteSegments = 14;
 

@@ -288,7 +288,7 @@ abstract final class TenraiEpisodesStore {
   }
 }
 
-/// Redesigned episode detail modal sheet: top close button + prev/next episode
+/// Episode detail modal sheet: top close button + prev/next episode
 /// pill switcher, full-width 16:9 thumbnail, title, romaji subtitle, metadata
 /// line (`date · duration · ★ score`), and synopsis sourced from Tenrai
 /// (`api.tenrai.org/v1/anime/{id}/episodes`) with graceful fallbacks.

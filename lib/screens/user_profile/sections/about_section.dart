@@ -138,8 +138,7 @@ class AboutSection extends StatelessWidget {
 }
 
 /// Renders MAL profile About HTML with interactive `<div class="spoiler">`
-/// toggles (2026.11.4 TextButton.icon style + smooth animation) and zoomable
-/// images.
+/// toggles and zoomable images.
 class AboutHtmlContent extends StatelessWidget {
   final String html;
 

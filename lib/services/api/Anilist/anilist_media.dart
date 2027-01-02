@@ -6,8 +6,7 @@ import 'package:flutter/foundation.dart';
 class AnilistMedia {
   final int id;
 
-  /// The MyAnimeList id (`idMal`), null when AniList has no link: the detail screen is
-  /// MAL-based, so only linked titles open in the app.
+  /// The MyAnimeList id (`idMal`), null when AniList has no link.
   final int? malId;
 
   /// `anime` or `manga`.

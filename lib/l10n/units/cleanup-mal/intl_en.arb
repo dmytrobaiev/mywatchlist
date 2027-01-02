@@ -1,0 +1,124 @@
+{
+  "@@locale": "en",
+  "Mrv_Blocked_From": "Blocked reviews from {username}",
+  "@Mrv_Blocked_From": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "Mrv_Undo": "Undo",
+  "Mrv_Options": "Options",
+  "Mrv_Block": "Block",
+  "Mrv_Unblock": "Unblock",
+  "Mrv_Blocked_User": "Blocked user",
+  "Mrv_Hidden_From": "Review from {username} is hidden",
+  "@Mrv_Hidden_From": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "Mrv_Spoiler_Warning": "This review contains spoilers",
+  "Mrv_Tap_To_Reveal": "Tap to reveal",
+  "Mrv_Card_Spoiler": "Contains spoilers · Tap to reveal",
+  "Mrv_Read_More": "Read more",
+  "Mrv_Episode_Short": "EP {count}",
+  "@Mrv_Episode_Short": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Mrv_Chapter_Short": "CH {count}",
+  "@Mrv_Chapter_Short": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Mrv_Recommended": "Recommended",
+  "Mrv_Mixed_Feelings": "Mixed Feelings",
+  "Mrv_Not_Recommended": "Not Recommended",
+  "Mrv_Time_Now": "now",
+  "Mrv_Time_Minutes": "{count}m",
+  "@Mrv_Time_Minutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Mrv_Time_Hours": "{count}h",
+  "@Mrv_Time_Hours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Mrv_Time_Days": "{count}d",
+  "@Mrv_Time_Days": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Mrv_Time_Weeks": "{count}w",
+  "@Mrv_Time_Weeks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Mrv_Time_Months": "{count}mo",
+  "@Mrv_Time_Months": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Mrv_Time_Years": "{count}y",
+  "@Mrv_Time_Years": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Mrv_Retry": "Retry",
+  "Mch_Show_All_Spoilers": "Show all spoilers",
+  "Mch_Hide_All_Spoilers": "Hide all spoilers",
+  "Mch_Series_Count": "{count, plural, =1{1 series} other{{count} series}}",
+  "@Mch_Series_Count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Mis_Episodes_Short": "{count} eps",
+  "@Mis_Episodes_Short": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Mis_Chapters_Short": "{count} ch",
+  "@Mis_Chapters_Short": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "Mis_Load_Failed": "Failed to load the interest stack"
+}

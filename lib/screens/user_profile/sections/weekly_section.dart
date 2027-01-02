@@ -15,10 +15,9 @@ import 'package:mywatchlist/widgets/user/profile/profile_states.dart';
 /// Tabs of the week: Monday to Sunday, then the airing titles without a broadcast slot.
 const int weeklyDayCount = 8;
 
-/// Day index (0 = Monday … 6 = Sunday) a JST broadcast [slot] falls on in the time zone
-/// [pref]; 7 when the slot is unknown. [localOffset] is the device offset (tests).
-int weeklyDayOf(BroadcastSlot? slot, TimezonePref pref, {Duration? localOffset}) {
-  if (slot == null) return 7;
+/// Minutes from the Monday midnight of the week of a JST broadcast [slot] in the time zone
+/// [pref]. [localOffset] is the device offset (tests).
+int _minuteOfWeek(BroadcastSlot slot, TimezonePref pref, Duration? localOffset) {
   const week = 7 * 24 * 60;
   final jst = (slot.weekday - 1) * 24 * 60 + slot.minutes;
   final offset = switch (pref) {
@@ -26,18 +25,14 @@ int weeklyDayOf(BroadcastSlot? slot, TimezonePref pref, {Duration? localOffset})
     TimezonePref.jst => 9 * 60,
     TimezonePref.local => (localOffset ?? DateTime.now().timeZoneOffset).inMinutes,
   };
-  final minutes = ((jst - 9 * 60 + offset) % week + week) % week;
-  return minutes ~/ (24 * 60);
+  return ((jst - 9 * 60 + offset) % week + week) % week;
 }
 
-/// Minutes after midnight of a slot in the time zone [pref] (sorts a day by airing time).
-int _minuteOfDay(BroadcastSlot slot, TimezonePref pref) {
-  final offset = switch (pref) {
-    TimezonePref.utc => 0,
-    TimezonePref.jst => 9 * 60,
-    TimezonePref.local => DateTime.now().timeZoneOffset.inMinutes,
-  };
-  return ((slot.minutes - 9 * 60 + offset) % 1440 + 1440) % 1440;
+/// Day index (0 = Monday … 6 = Sunday) a JST broadcast [slot] falls on in the time zone
+/// [pref]; 7 when the slot is unknown. [localOffset] is the device offset (tests).
+int weeklyDayOf(BroadcastSlot? slot, TimezonePref pref, {Duration? localOffset}) {
+  if (slot == null) return 7;
+  return _minuteOfWeek(slot, pref, localOffset) ~/ (24 * 60);
 }
 
 /// [entries] that are airing, grouped by broadcast day in [pref], each day by airing time.
@@ -50,13 +45,14 @@ List<List<ListEntryView>> groupWeekly(Iterable<ListEntryView> entries, TimezoneP
     days[weeklyDayOf(e.broadcast, pref, localOffset: localOffset)].add(e);
   }
   for (final day in days.take(7)) {
-    day.sort((a, b) => _minuteOfDay(a.broadcast!, pref).compareTo(_minuteOfDay(b.broadcast!, pref)));
+    day.sort((a, b) => _minuteOfWeek(a.broadcast!, pref, localOffset)
+        .compareTo(_minuteOfWeek(b.broadcast!, pref, localOffset)));
   }
   days[7].sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
   return days;
 }
 
-/// Your own profile's "Weekly" tab (DailyAL's weekly anime of the user page): the airing
+/// Your own profile's "Weekly" tab: the airing
 /// anime of your Watching and Plan to Watch lists, one chip per broadcast day (today first
 /// selected), in the time zone of the preferences. Cards edit and step like My List.
 class WeeklySection extends StatefulWidget {

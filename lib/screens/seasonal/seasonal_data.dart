@@ -155,7 +155,7 @@ class SeasonalData {
             f,
       ];
 
-  /// Settings used before the user changes anything: best mean score first, in DailyAL's list
+  /// Settings used before the user changes anything: best mean score first, in list
   /// rows (the user's progress and quick +1 / -1). The grid stays a choice of the display sheet,
   /// whatever the default display of My List.
   static ListViewSettings defaults() => const ListViewSettings(
@@ -177,7 +177,7 @@ class SeasonalData {
       final saved = ListViewSettings.fromJson(jsonDecode(raw), fallback);
       return sortKeys.contains(saved.sortKey) ? saved : saved.copyWith(sortKey: fallback.sortKey);
     } catch (e) {
-      debugPrint('SeasonalData.readSettings: $e');
+      if (kDebugMode) debugPrint('SeasonalData.readSettings: $e');
       return fallback;
     }
   }
@@ -190,7 +190,7 @@ class SeasonalData {
       final name = prefs.getString(_groupKey);
       return SeasonGroup.values.firstWhere((g) => g.name == name, orElse: () => SeasonGroup.all);
     } catch (e) {
-      debugPrint('SeasonalData.readGroup: $e');
+      if (kDebugMode) debugPrint('SeasonalData.readGroup: $e');
       return SeasonGroup.all;
     }
   }
@@ -200,7 +200,7 @@ class SeasonalData {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_groupKey, value.name);
     } catch (e) {
-      debugPrint('SeasonalData.writeGroup: $e');
+      if (kDebugMode) debugPrint('SeasonalData.writeGroup: $e');
     }
   }
 
@@ -210,7 +210,7 @@ class SeasonalData {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(settingsKey(season, global: global), jsonEncode(value.toJson()));
     } catch (e) {
-      debugPrint('SeasonalData.writeSettings: $e');
+      if (kDebugMode) debugPrint('SeasonalData.writeSettings: $e');
     }
   }
 }

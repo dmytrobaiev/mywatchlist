@@ -4,9 +4,8 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_sections.dart' show detailTabLabel;
 import 'package:mywatchlist/user/preferences/preferences.dart';
 
-/// Opens the "Customize sections" sheet of the detail page (DAL "Customize
-/// tabs"): reorder with the handle, show or hide with the switch. Every
-/// change is saved at once in the contract preference (`animeTabs` /
+/// Opens the "Customize sections" sheet of the detail page: reorder with the handle, show or hide with the switch. Every
+/// change is saved at once in the content preferences (`animeTabs` /
 /// `mangaTabs`), which the open detail screen listens to, so the page
 /// follows while the sheet is open. [manga] picks which list is edited.
 Future<void> showTabsCustomizer(BuildContext context, {required bool manga}) {

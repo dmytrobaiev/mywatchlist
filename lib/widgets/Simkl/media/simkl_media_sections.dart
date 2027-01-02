@@ -149,85 +149,7 @@ class SimklChips extends StatelessWidget {
   }
 }
 
-/// Watchers by status (C1): one bar per status in the list status colours, then the total.
-class SimklWatchersView extends StatelessWidget {
-  final SimklWatchers watchers;
-
-  const SimklWatchersView(this.watchers, {super.key});
-
-  static ListStatusTone _tone(SimklWatcherStatus s) => switch (s) {
-        SimklWatcherStatus.watching => ListStatusTone.watching,
-        SimklWatcherStatus.planToWatch => ListStatusTone.planned,
-        SimklWatcherStatus.completed => ListStatusTone.completed,
-        SimklWatcherStatus.onHold => ListStatusTone.onHold,
-        SimklWatcherStatus.dropped => ListStatusTone.dropped,
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final colors = AppColors.of(context);
-    final total = watchers.total ?? watchers.sum;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: simklPagePadding + 10),
-      child: Column(
-        children: [
-          if (total > 0) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: SizedBox(
-                height: 14,
-                child: Row(
-                  children: [
-                    for (final b in watchers.buckets)
-                      if (b.users > 0)
-                        Expanded(
-                          flex: (b.users * 1000 / total).round().clamp(1, 1000),
-                          child: ColoredBox(color: colors.status(_tone(b.status)).color),
-                        ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
-          for (final b in watchers.buckets)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.circle, size: 10, color: colors.status(_tone(b.status)).color),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(SimklFormat.watcherStatus(b.status), style: theme.textTheme.bodyMedium)),
-                      Text(
-                        b.percent == null
-                            ? SimklFormat.count(b.users)
-                            : '${SimklFormat.count(b.users)} · ${SimklFormat.percent(b.percent!)}',
-                        style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          if (total > 0)
-            Row(
-              children: [
-                Expanded(child: Text(S.current.Smp_Total, style: theme.textTheme.titleSmall)),
-                Text(SimklFormat.count(total), style: theme.textTheme.titleSmall),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// One counter of the reactions bar (C7).
+/// One counter of the reactions bar.
 class SimklCounter {
   final IconData icon;
   final String label;
@@ -307,189 +229,6 @@ class SimklStrip extends StatelessWidget {
   }
 }
 
-/// A 16:9 picture with a centred play mark (trailers).
-class SimklTrailerCard extends StatelessWidget {
-  final SimklTrailer trailer;
-  final VoidCallback onTap;
-  static const double width = 220;
-
-  const SimklTrailerCard({super.key, required this.trailer, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      label: trailer.name ?? S.current.Smp_Trailers,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            AppImage(
-              url: trailer.thumbnail,
-              width: width,
-              height: width * 9 / 16,
-              borderRadius: BorderRadius.circular(12),
-              placeholderColor: scheme.surfaceContainerHighest,
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(color: colors.imageScrim, shape: BoxShape.circle),
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Icon(Icons.play_arrow_rounded, size: 32, color: colors.onImageScrim),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// An episode card of the strip: still, "Episode N", its title and air date.
-class SimklEpisodeCard extends StatelessWidget {
-  final SimklEpisode episode;
-  final VoidCallback? onTap;
-
-  /// The user has watched it: a tick on the still.
-  final bool watched;
-
-  /// Air time not reached yet: the still is dimmed and the date stays.
-  final bool upcoming;
-  static const double width = 200;
-  static double heightFor(BuildContext context) =>
-      width * 9 / 16 + 8 + MediaQuery.textScalerOf(context).scale(56);
-
-  const SimklEpisodeCard({super.key, required this.episode, this.onTap, this.watched = false, this.upcoming = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final heading = episode.number != null && !episode.isSpecial
-        ? (episode.season != null ? episode.code : S.current.Smp_Episode_Number(episode.number!))
-        : S.current.Smp_Specials;
-    final date = episode.date;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: SizedBox(
-        width: width,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SimklEpisodeStill(
-              url: episode.imageUrl,
-              width: width,
-              height: width * 9 / 16,
-              watched: watched,
-              upcoming: upcoming || !episode.aired,
-            ),
-            const SizedBox(height: 8),
-            Text(heading, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelLarge),
-            Text(
-              episode.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall,
-            ),
-            Text(
-              date != null && (upcoming || !episode.aired)
-                  ? SimklFormat.dateClock(date)
-                  : !episode.aired
-                      ? S.current.Smp_Not_Aired
-                      : date == null
-                          ? ''
-                          : SimklFormat.episodeDate(date),
-              maxLines: 1,
-              style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A poster card of the related / recommended rows, with a line under the title (relation
-/// type, share of users).
-class SimklLinkedCard extends StatelessWidget {
-  final SimklLinkedTitle item;
-  final String? caption;
-  final VoidCallback onTap;
-
-  /// The user's progress on it ("3 / 12"), on the poster.
-  final String? badge;
-  static const double width = 112;
-  static double heightFor(BuildContext context) =>
-      width * 1.5 + 6 + MediaQuery.textScalerOf(context).scale(56);
-
-  const SimklLinkedCard({super.key, required this.item, required this.onTap, this.caption, this.badge});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Semantics(
-      button: true,
-      label: item.title,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-          width: width,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
-                children: [
-                  AppImage(
-                    url: item.posterUrl,
-                    width: width,
-                    height: width * 1.5,
-                    borderRadius: BorderRadius.circular(10),
-                    placeholderColor: scheme.surfaceContainerHighest,
-                  ),
-                  if (badge != null)
-                    Positioned(
-                      left: 6,
-                      bottom: 6,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: AppColors.of(context).imageScrim,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          child: Text(
-                            badge!,
-                            style: theme.textTheme.labelSmall?.copyWith(color: AppColors.of(context).onImageScrim),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelLarge),
-              if (caption != null)
-                Text(
-                  caption!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(color: scheme.primary),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Round avatar with the initial when the member has no picture.
 class SimklAvatar extends StatelessWidget {
   final String? url;
@@ -519,7 +258,7 @@ class SimklAvatar extends StatelessWidget {
   }
 }
 
-/// Reviews summary (C3): share of positive reviews and the three counts.
+/// Reviews summary: share of positive reviews and the three counts.
 class SimklReviewSummaryRow extends StatelessWidget {
   final SimklReviewSummary summary;
 
@@ -562,7 +301,7 @@ class SimklReviewSummaryRow extends StatelessWidget {
   }
 }
 
-/// A review card (C3): author, date, overall score, the five sub-scores and the excerpt.
+/// A review card: author, date, overall score, the five sub-scores and the excerpt.
 /// [compact] = DailyAL's fixed-width card of the strip (excerpt folded); otherwise full width.
 class SimklReviewCard extends StatelessWidget {
   final SimklReview review;
@@ -681,7 +420,7 @@ class SimklReviewCard extends StatelessWidget {
   }
 }
 
-/// A comment (C4): avatar, name, VIP badge, date, likes and the text; a spoiler stays folded
+/// A comment: avatar, name, VIP badge, date, likes and the text; a spoiler stays folded
 /// until tapped. Replies are indented.
 class SimklCommentTile extends StatefulWidget {
   final SimklComment comment;
@@ -767,7 +506,7 @@ class _SimklCommentTileState extends State<SimklCommentTile> {
   }
 }
 
-/// A memo (C5): member, likes and the one-line note.
+/// A memo: member, likes and the one-line note.
 class SimklMemoTile extends StatelessWidget {
   final SimklMemo memo;
 

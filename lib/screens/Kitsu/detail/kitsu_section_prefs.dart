@@ -3,9 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The sections of the Kitsu title page, in their default order: the MAL page's order where
-/// both have the section, Kitsu's own ones (Reactions, Posts, Quotes) in place of MAL's
-/// reviews and forums; no Pictures, News, Clubs or Recommendations (Kitsu has none).
+/// The sections of the Kitsu title page, in their default order, with Kitsu's own ones
+/// (Reactions, Posts, Quotes); no Pictures, News, Clubs or Recommendations (Kitsu has none).
 enum KitsuSectionType {
   synopsis,
   media,

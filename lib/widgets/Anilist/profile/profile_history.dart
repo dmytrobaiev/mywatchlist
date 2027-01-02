@@ -5,7 +5,7 @@ import 'package:mywatchlist/widgets/Anilist/profile/profile_colors.dart';
 import 'package:mywatchlist/widgets/Anilist/profile/profile_heatmap.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_activity_feed.dart';
 
-/// History tab (MAL's History): the activity heatmap of the last weeks over the user's
+/// History tab: the activity heatmap of the last weeks over the user's
 /// activity feed (list updates, statuses, messages, with likes and replies). The feed scrolls
 /// by itself, so the tab starts under the pinned header by a spacer as tall as the overlap
 /// the header absorbs.

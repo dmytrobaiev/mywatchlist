@@ -4,6 +4,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/search/search_catalog.dart' show SearchCatalog;
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/common/select/select_option.dart';
+import 'package:mywatchlist/widgets/user/edit/edit_labels.dart' show priorityLabel;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
 /// Sort keys understood by [sortEntries] (stable: they are saved).
@@ -194,12 +195,6 @@ String releaseStateLabel(ReleaseState state, {required bool isAnime}) => switch 
       ReleaseState.unknown => S.current.UserList_Media_Unknown,
     };
 
-String priorityLabel(int priority) => switch (priority) {
-      2 => S.current.UserList_Priority_High,
-      1 => S.current.UserList_Priority_Medium,
-      _ => S.current.UserList_Priority_Low,
-    };
-
 /// Seasons in calendar order (`winter`, `spring`, `summer`, `fall`).
 const List<String> _seasonOrder = ['winter', 'spring', 'summer', 'fall'];
 
@@ -260,7 +255,9 @@ String? _sourceOf(ListEntryView e) {
   return s == null || s.isEmpty ? null : s;
 }
 
-String _sourceLabel(String source) => switch (source) {
+/// An anime source (`light_novel`, `4_koma_manga`…), translated; unknown values are made
+/// readable ("some_value" → "Some value").
+String sourceLabel(String source) => switch (source) {
       'original' => S.current.Mi_Source_Original,
       'manga' => S.current.Mi_Source_Manga,
       '4_koma_manga' => S.current.Mi_Source_Four_Koma,
@@ -278,8 +275,13 @@ String _sourceLabel(String source) => switch (source) {
       'web_novel' => S.current.Mi_Source_Web_Novel,
       'mixed_media' => S.current.Mi_Source_Mixed_Media,
       'other' => S.current.Mi_Source_Other,
-      _ => source.replaceAll('_', ' '),
+      _ => _readable(source),
     };
+
+String _readable(String raw) {
+  final text = raw.replaceAll('_', ' ').trim();
+  return text.isEmpty ? raw : '${text[0].toUpperCase()}${text.substring(1)}';
+}
 
 /// Legacy score buckets (kept for matching older saved list filters).
 String _scoreBucketOf(int score) => score >= 9
@@ -391,7 +393,7 @@ List<ListFilterFacet> facetsFor(
   final sortedStudios = studios.toList()..sort(byName);
   final sortedAuthors = authors.toList()..sort(byName);
   final sortedSources = sources.toList()
-    ..sort((a, b) => _sourceLabel(a).toLowerCase().compareTo(_sourceLabel(b).toLowerCase()));
+    ..sort((a, b) => sourceLabel(a).toLowerCase().compareTo(sourceLabel(b).toLowerCase()));
 
   int ratingRank(String r) {
     final i = _ratingOrder.indexOf(r);
@@ -547,7 +549,7 @@ List<ListFilterFacet> facetsFor(
         key: ListFacetKeys.source,
         label: S.current.Upv2_Filter_Source,
         icon: Icons.auto_stories_outlined,
-        options: [for (final s in sortedSources) SelectOption(s, _sourceLabel(s))],
+        options: [for (final s in sortedSources) SelectOption(s, sourceLabel(s))],
         allowExclude: true,
       ),
     if (sortedStudios.isNotEmpty)
@@ -736,43 +738,4 @@ List<ListEntryView> sortEntries(
     return a.$3.compareTo(b.$3);
   });
   return [for (final k in keyed) k.$1];
-}
-
-/// Time already watched of [e], rewatches included: the current [ListEntryView.progress], plus
-/// one full run per completed rewatch ([ListEntryView.timesRewatched]) and, while a rewatch is
-/// in progress ([ListEntryView.repeating]), the first full run its progress restarted from.
-/// The extra runs need a known episode total. Null when the length is unknown.
-Duration? timeWatchedWithRewatches(ListEntryView e) {
-  final base = e.timeWatched;
-  if (base == null) return null;
-  if (e.total <= 0) return base;
-  final runs = (e.timesRewatched > 0 ? e.timesRewatched : 0) + (e.repeating ? 1 : 0);
-  return base + Duration(seconds: runs * e.total * e.episodeSeconds);
-}
-
-/// The time line of a list tab ("Time left: 41 d 3 h"), with rewatches counted in the time
-/// watched ([timeWatchedWithRewatches]); the time left is unchanged. The tabs of titles still
-/// to watch (watching, on hold, plan to watch) show the time left, the others and "All" the
-/// time watched. Null for manga, or when no entry has a known length. The total is partial
-/// ("+") while more entries are to load or when a title to watch has no known episode total.
-ListTimeSummary? listTimeSummary(
-  Iterable<ListEntryView> entries,
-  ListEntryStatus? status, {
-  bool partial = false,
-}) {
-  final kind = switch (status) {
-    ListEntryStatus.current || ListEntryStatus.onHold || ListEntryStatus.planned =>
-      ListTimeKind.left,
-    _ => ListTimeKind.watched,
-  };
-  var seconds = 0;
-  var unknown = false;
-  for (final e in entries) {
-    final d = kind == ListTimeKind.left ? e.timeLeft : timeWatchedWithRewatches(e);
-    if (d != null) seconds += d.inSeconds;
-    // An airing show without an episode total: what is known is counted, the total gets "+".
-    if (kind == ListTimeKind.left && e.hasUnknownTimeLeft) unknown = true;
-  }
-  if (seconds <= 0) return null;
-  return ListTimeSummary(kind, Duration(seconds: seconds), partial: partial || unknown);
 }

@@ -10,6 +10,7 @@ import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/widgets/user/profile/profile_states.dart';
+import 'package:mywatchlist/widgets/mal_web/notification_tiles.dart' show hubAgo;
 
 /// The friends of a MyAnimeList user, a page at a time with a "load more" button.
 class FriendsSection extends StatefulWidget {
@@ -133,7 +134,7 @@ class _FriendTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final lastSeen = friend.lastSeenAt != null ? _ago(s, friend.lastSeenAt!) : friend.lastOnline;
+    final lastSeen = friend.lastSeenAt != null ? hubAgo(friend.lastSeenAt!, strings: s) : friend.lastOnline;
     return ListTile(
       leading: FramedAvatar(
         username: friend.username,
@@ -164,15 +165,4 @@ class _FriendTile extends StatelessWidget {
       ),
     );
   }
-}
-
-/// "3 hours ago" in the app's language.
-String _ago(S s, DateTime at) {
-  final d = DateTime.now().difference(at);
-  if (d.inMinutes < 1) return s.Prof_Seen_Just_Now;
-  if (d.inHours < 1) return s.Prof_Seen_Minutes(d.inMinutes);
-  if (d.inDays < 1) return s.Prof_Seen_Hours(d.inHours);
-  if (d.inDays < 30) return s.Prof_Seen_Days(d.inDays);
-  if (d.inDays < 365) return s.Prof_Seen_Months(d.inDays ~/ 30);
-  return s.Prof_Seen_Years(d.inDays ~/ 365);
 }

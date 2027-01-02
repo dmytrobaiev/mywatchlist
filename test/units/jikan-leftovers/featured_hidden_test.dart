@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/featured_section.dart';
 
-/// Owner's rule: a title without featured articles has no Featured Articles
-/// section at all (title row and tab), as in DailyAL.
+/// A title without featured articles has no Featured Articles section at all
+/// (title row and tab).
 void main() {
   tearDown(FeaturedArticles.reset);
 

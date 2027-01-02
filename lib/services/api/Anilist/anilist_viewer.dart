@@ -24,10 +24,15 @@ class AnilistViewerData {
 
   String get name => raw['name'] as String? ?? '';
 
+  /// The large avatar, else the medium one.
   String? get avatar {
     final a = raw['avatar'];
-    final url = a is Map ? a['medium'] : null;
-    return url is String && url.isNotEmpty ? url : null;
+    if (a is! Map) return null;
+    for (final size in const ['large', 'medium']) {
+      final url = a[size];
+      if (url is String && url.isNotEmpty) return url;
+    }
+    return null;
   }
 
   int get unreadNotificationCount => (raw['unreadNotificationCount'] as num?)?.toInt() ?? 0;
@@ -85,13 +90,14 @@ class AnilistViewer {
   /// How old the unread count may be (the bell asks at most once a minute).
   static const Duration unreadMaxAge = Duration(minutes: 1);
 
-  static const String _listFields =
+  /// The fields of each list (`animeList`, `mangaList`) of `mediaListOptions`.
+  static const String listFields =
       'advancedScoring advancedScoringEnabled customLists sectionOrder splitCompletedSectionByFormat';
 
   /// The `Viewer` fields read, once, for every caller.
-  static const String selection = 'id name avatar { medium } unreadNotificationCount '
+  static const String selection = 'id name avatar { large medium } unreadNotificationCount '
       'options { titleLanguage staffNameLanguage displayAdultContent airingNotifications timezone } '
-      'mediaListOptions { scoreFormat rowOrder animeList { $_listFields } mangaList { $_listFields } }';
+      'mediaListOptions { scoreFormat rowOrder animeList { $listFields } mangaList { $listFields } }';
 
   final AnilistGraphql? _client;
   final DateTime Function() _clock;
@@ -128,7 +134,13 @@ class AnilistViewer {
       final kept = current(maxAge: maxAge);
       if (kept != null) return Future.value(kept);
     }
-    return _loading ??= _read().whenComplete(() => _loading = null);
+    final running = _loading;
+    if (running != null) return running;
+    final future = _loading = _read();
+    future.whenComplete(() {
+      if (identical(_loading, future)) _loading = null;
+    }).ignore();
+    return future;
   }
 
   Future<AnilistViewerData> _read() async {
@@ -169,6 +181,8 @@ class AnilistViewer {
     _epoch++;
     _data = null;
     _at = null;
+    // A read on the way may be of the previous account: the next caller asks again.
+    _loading = null;
   }
 
   /// Forgets everything (sign-out, account switch).

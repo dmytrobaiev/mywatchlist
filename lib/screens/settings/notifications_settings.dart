@@ -1,6 +1,6 @@
 import 'dart:async' show unawaited;
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -16,7 +16,7 @@ import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/common/battery_hint_sheet.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 
-/// Settings page "Notifications" (DailyAL `NotificationSettingsPage`): airing reminders for
+/// Settings page "Notifications": airing reminders for
 /// the Watching and Plan to watch lists, with the permission state, what is scheduled, a
 /// test notification and a full reschedule. Values live in `PreferencesBloc`; the schedule
 /// itself is `NotificationService`.
@@ -88,18 +88,25 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage>
 
   Future<void> _test() async {
     setState(() => _busy = true);
-    final sent = await _service.sendTest();
-    if (!mounted) return;
-    setState(() => _busy = false);
-    _toast(sent ? S.current.Notif_Test_Sent : S.current.Notif_Test_Failed);
+    var sent = false;
+    try {
+      sent = await _service.sendTest();
+    } catch (e) {
+      if (kDebugMode) debugPrint('Test notification failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (mounted) _toast(sent ? S.current.Notif_Test_Sent : S.current.Notif_Test_Failed);
   }
 
   Future<void> _reschedule() async {
     setState(() => _busy = true);
-    await _service.clearAndReschedule();
-    if (!mounted) return;
-    setState(() => _busy = false);
-    _toast(S.current.Notif_Reschedule_Done);
+    try {
+      await _service.clearAndReschedule();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (mounted) _toast(S.current.Notif_Reschedule_Done);
   }
 
   static void _reset(PreferencesBloc bloc) =>
@@ -200,7 +207,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage>
   }
 }
 
-/// One switch per connected tracker (#351): whose Watching and Plan to watch lists feed the
+/// One switch per connected tracker: whose Watching and Plan to watch lists feed the
 /// episode reminders. Every connected tracker feeds them by default.
 class _TrackersGroup extends StatelessWidget {
   const _TrackersGroup();
@@ -249,7 +256,7 @@ class _MalHubGroup extends StatelessWidget {
     return PrefGroup(
       title: s.Mhw_Section,
       children: [
-        _MalSwitch(
+        _TrackerSwitch(
           icon: Icons.notifications_none_rounded,
           title: s.Mhw_Switch_Hub,
           value: poller.pushHub,
@@ -259,7 +266,7 @@ class _MalHubGroup extends StatelessWidget {
             await after();
           },
         ),
-        _MalSwitch(
+        _TrackerSwitch(
           icon: Icons.people_outline_rounded,
           title: s.Mhw_Switch_Friends,
           value: poller.pushFriends,
@@ -269,7 +276,7 @@ class _MalHubGroup extends StatelessWidget {
             await after();
           },
         ),
-        _MalSwitch(
+        _TrackerSwitch(
           icon: Icons.mail_outline_rounded,
           title: s.Mhw_Switch_Messages,
           value: messages.push,
@@ -299,7 +306,7 @@ class _AnilistGroup extends StatelessWidget {
     return PrefGroup(
       title: s.Ahx_Settings_Section,
       children: [
-        _MalSwitch(
+        _TrackerSwitch(
           icon: Icons.notifications_none_rounded,
           title: s.Ahx_Switch_Push,
           value: notifier.push,
@@ -314,8 +321,8 @@ class _AnilistGroup extends StatelessWidget {
   }
 }
 
-class _MalSwitch extends StatelessWidget {
-  const _MalSwitch({
+class _TrackerSwitch extends StatelessWidget {
+  const _TrackerSwitch({
     required this.icon,
     required this.title,
     required this.value,

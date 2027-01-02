@@ -21,7 +21,7 @@ Future<void> openAnilistStaff(BuildContext context, int id) =>
 /// Which titles the production credits show.
 enum _CreditType { all, anime, manga }
 
-/// An AniList staff member (voice actor, director, mangaka…) on MAL's person page: the round
+/// An AniList staff member (voice actor, director, mangaka…) page: the round
 /// picture (tap to zoom), the name, native name and occupations, the favourites pill (a tap
 /// toggles the favourite), then About (names, birth and death, age, years active, hometown,
 /// gender, blood type, language, the description) and Details: the voice roles (one card per
@@ -223,10 +223,6 @@ class _AnilistStaffPageState extends State<AnilistStaffPage> {
           about: AnilistDescription.plainText(p.description.body),
         ),
       );
-
-  // ---------------------------------------------------------------------------
-  // Build
-  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {

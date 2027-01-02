@@ -761,7 +761,8 @@ class MalSerialization {
       };
 }
 
-// This class is used to display a simple data card that can come from both MAL and Jikan
+/// The data of an anime or manga card (list, search, ranking, season), read from MAL or
+/// Jikan. A manga uses [numChapters] and [numVolumes] where an anime uses [numEpisodes].
 class Anime {
   final int id;
   final String title;

@@ -152,7 +152,7 @@ class TenraiClient {
       _unreachableUntil = null;
       if (response.statusCode == 429 && attempt < maxRetries) {
         final wait = retryDelay(response, attempt);
-        debugPrint('Tenrai 429 for $url, retrying in ${wait.inMilliseconds} ms');
+        if (kDebugMode) debugPrint('Tenrai 429 for $url, retrying in ${wait.inMilliseconds} ms');
         _pauseQueue(wait);
         attempt++;
         continue;

@@ -38,6 +38,13 @@ const Map<String, int> malReviewTagIds = {
   'Creative': 7,
 };
 
+/// The sentiment tags of [malReviewTagIds], grouped apart in the filter bar.
+const Set<String> malReviewSentimentTags = {
+  'Recommended',
+  'Mixed Feelings',
+  'Not Recommended',
+};
+
 /// Every server-supported MAL/Tenrai review tag/flag shown in the filter bar.
 const List<String> malReviewAllTags = [
   'Recommended',
@@ -77,17 +84,6 @@ const List<String> malReviewAllTags = [
   );
 }
 
-/// Number of reviews per score (reviews without a score are not counted).
-Map<int, int> reviewScoreDistribution(Iterable<AnimeReview> reviews) {
-  final result = <int, int>{};
-  for (final review in reviews) {
-    final score = review.score;
-    if (score == null || score <= 0) continue;
-    result[score] = (result[score] ?? 0) + 1;
-  }
-  return result;
-}
-
 /// Normalizes scraped review tags so `Preliminary (6/28 eps)`, `Preliminary (12/28 eps)`,
 /// etc. group into a single `Preliminary` filter chip while cards keep their exact text.
 String normalizeReviewTag(String tag) {
@@ -96,20 +92,20 @@ String normalizeReviewTag(String tag) {
   return trimmed;
 }
 
-/// Every normalized tag used by [reviews], in order of first appearance.
-List<String> reviewTags(Iterable<AnimeReview> reviews) {
-  final tags = <String>{};
-  for (final review in reviews) {
-    final own = review.tags;
-    if (own != null) {
-      for (final tag in own) {
-        final normalized = normalizeReviewTag(tag);
-        if (normalized.isNotEmpty) tags.add(normalized);
-      }
-    }
-  }
-  return tags.toList();
-}
+/// Display name of a MAL review tag ([malReviewAllTags] and the card flags);
+/// a tag the app does not know keeps MAL's own text.
+String reviewTagLabel(String tag) => switch (normalizeReviewTag(tag)) {
+      'Recommended' => S.current.Mrv_Recommended,
+      'Mixed Feelings' => S.current.Mrv_Mixed_Feelings,
+      'Not Recommended' => S.current.Mrv_Not_Recommended,
+      'Well-written' => S.current.Social_Reaction_Well_Written,
+      'Informative' => S.current.Informative,
+      'Funny' => S.current.Funny,
+      'Creative' => S.current.Creative,
+      'Preliminary' => S.current.Social_Review_Preliminary,
+      'Spoiler' => S.current.Social_Review_Spoiler,
+      _ => tag,
+    };
 
 /// Parses a review date from either ISO-8601 (`2024-03-24T...`) or MAL/jikan-edge
 /// display format (`Mar 24, 2024`).
@@ -128,64 +124,6 @@ DateTime? parseReviewDate(String? raw) {
       return null;
     }
   }
-}
-
-/// Reviews matching any of [tags] (optional), sorted by [sort].
-List<AnimeReview> filterReviews(
-  List<AnimeReview> reviews, {
-  ReviewSort sort = ReviewSort.newest,
-  Set<String> tags = const {},
-}) {
-  final normalizedFilterTags = tags.map(normalizeReviewTag).toSet();
-  final filtered = reviews.where((review) {
-    if (normalizedFilterTags.isNotEmpty) {
-      final own = review.tags;
-      if (own == null || !own.any((t) => normalizedFilterTags.contains(normalizeReviewTag(t)))) {
-        return false;
-      }
-    }
-    return true;
-  }).toList();
-
-  final indexed = [for (var i = 0; i < filtered.length; i++) (i, filtered[i])];
-  switch (sort) {
-    case ReviewSort.helpful:
-      indexed.sort((a, b) {
-        final byReactions = (b.$2.reactions?.overall ?? 0).compareTo(a.$2.reactions?.overall ?? 0);
-        return byReactions != 0 ? byReactions : a.$1.compareTo(b.$1);
-      });
-    case ReviewSort.newest:
-      indexed.sort((a, b) {
-        final da = parseReviewDate(a.$2.date);
-        final db = parseReviewDate(b.$2.date);
-        if (da != null && db != null) {
-          final cmp = db.compareTo(da);
-          if (cmp != 0) return cmp;
-        } else if (da != null) {
-          return -1;
-        } else if (db != null) {
-          return 1;
-        }
-        final idCmp = (b.$2.malId ?? 0).compareTo(a.$2.malId ?? 0);
-        return idCmp != 0 ? idCmp : a.$1.compareTo(b.$1);
-      });
-    case ReviewSort.oldest:
-      indexed.sort((a, b) {
-        final da = parseReviewDate(a.$2.date);
-        final db = parseReviewDate(b.$2.date);
-        if (da != null && db != null) {
-          final cmp = da.compareTo(db);
-          if (cmp != 0) return cmp;
-        } else if (da != null) {
-          return -1;
-        } else if (db != null) {
-          return 1;
-        }
-        final idCmp = (a.$2.malId ?? 0).compareTo(b.$2.malId ?? 0);
-        return idCmp != 0 ? idCmp : b.$1.compareTo(a.$1);
-      });
-  }
-  return [for (final entry in indexed) entry.$2];
 }
 
 /// Texts sent to the summary service: non-empty, at most [maxReviews] reviews of at most
@@ -216,19 +154,20 @@ String formatReviewDate(String? iso, String locale) {
   }
 }
 
-/// Compact relative time like `5m`, `3h`, `4d`, `2w`, `1mo`, `2y`.
+/// Compact relative time (`5m`, `3h`, `4d`, `2w`, `1mo`, `2y` in English).
 String formatReviewRelativeTime(String? raw, {DateTime? now}) {
   final date = parseReviewDate(raw);
   if (date == null) return '';
   final ref = (now ?? DateTime.now()).toUtc();
   final diff = ref.difference(date.toUtc());
-  if (diff.isNegative || diff.inMinutes < 1) return 'now';
-  if (diff.inMinutes < 60) return '${diff.inMinutes}m';
-  if (diff.inHours < 24) return '${diff.inHours}h';
-  if (diff.inDays < 7) return '${diff.inDays}d';
-  if (diff.inDays < 30) return '${diff.inDays ~/ 7}w';
-  if (diff.inDays < 365) return '${diff.inDays ~/ 30}mo';
-  return '${diff.inDays ~/ 365}y';
+  final s = S.current;
+  if (diff.isNegative || diff.inMinutes < 1) return s.Mrv_Time_Now;
+  if (diff.inMinutes < 60) return s.Mrv_Time_Minutes(diff.inMinutes);
+  if (diff.inHours < 24) return s.Mrv_Time_Hours(diff.inHours);
+  if (diff.inDays < 7) return s.Mrv_Time_Days(diff.inDays);
+  if (diff.inDays < 30) return s.Mrv_Time_Weeks(diff.inDays ~/ 7);
+  if (diff.inDays < 365) return s.Mrv_Time_Months(diff.inDays ~/ 30);
+  return s.Mrv_Time_Years(diff.inDays ~/ 365);
 }
 
 /// The fields offered by the share builder for [review]: link, reviewer, score, text.

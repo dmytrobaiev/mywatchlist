@@ -6,13 +6,14 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/select/select.dart';
 
-/// Building blocks shared by the three preference pages: a large-title scaffold with a
-/// "restore defaults" menu, grouped rounded surfaces, and tiles that read one field of the
-/// preferences contract and write it back through its group event (UI only, no storage).
+// Building blocks of the settings pages: a large-title scaffold with a "restore defaults"
+// menu, groups of rows, and tiles that read one field of the preferences contract and write
+// it back through its group event (UI only, no storage).
 
-/// DailyAL's settings header (`SettingsSliverHeader`): a tall collapsing bar with the title
+/// The settings header: a tall collapsing bar with the title
 /// centred, pinned once collapsed.
 class SettingsSliverHeader extends StatelessWidget {
   final String title;
@@ -52,7 +53,7 @@ class PrefsPage extends StatelessWidget {
   final List<Widget> trailingSlivers;
   final void Function(PreferencesBloc bloc) onReset;
 
-  /// The page edits tracker settings (#349): a line under the title names the tracker.
+  /// The page edits tracker settings: a line under the title names the tracker.
   final bool trackerScoped;
 
   const PrefsPage({
@@ -179,14 +180,14 @@ class PrefGroup extends StatelessWidget {
               style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
             ),
           ),
-        // Plain rows, no card around them (DailyAL's settings).
+        // Plain rows, no card around them.
         ...children,
       ],
     );
   }
 }
 
-/// The icon of a settings tile: the plain icon, like DailyAL's `OptionTile`.
+/// The icon of a settings tile.
 class PrefIcon extends StatelessWidget {
   final IconData icon;
   const PrefIcon(this.icon, {super.key});
@@ -394,4 +395,66 @@ abstract final class PrefStatusLabels {
     'dropped',
     'plan_to_read',
   ];
+}
+
+/// Page scaffold of About, Backup and Storage: large collapsing title and a lazy list.
+class SettingsScaffold extends StatelessWidget {
+  final String title;
+  final List<Widget> children;
+
+  const SettingsScaffold({super.key, required this.title, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: CustomScrollView(
+        slivers: [
+          SettingsSliverHeader(title: title),
+          SliverList.list(children: children),
+          SliverToBoxAdapter(
+            child: SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One row of a [PrefGroup]: icon, title, optional subtitle and trailing widget.
+/// A null [onTap] shows the row disabled. [danger] tints the icon with the danger role.
+class SettingsActionTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool danger;
+
+  const SettingsActionTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.danger = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final role = AppColors.of(context).danger;
+    return ListTile(
+      contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
+      enabled: onTap != null,
+      leading: danger ? Icon(icon, color: role.color) : PrefIcon(icon),
+      title: Text(title, style: danger ? TextStyle(color: role.color) : null),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      trailing: trailing ??
+          (onTap == null
+              ? null
+              : Icon(Icons.chevron_right_rounded, color: colors.onSurfaceVariant)),
+      onTap: onTap,
+    );
+  }
 }

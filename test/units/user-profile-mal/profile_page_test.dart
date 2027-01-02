@@ -11,10 +11,10 @@ String fixture(String name) =>
 
 void main() {
   group('parseMalProfilePage', () {
-    test('reads the owner\'s profile (modern about-me, birthday without a year)', () {
-      final page = parseMalProfilePage(fixture('profile_goddivor_2026-10.html'))!;
+    test('reads a profile page (modern about-me, birthday without a year)', () {
+      final page = parseMalProfilePage(fixture('profile_sample_2026-10.html'))!;
       expect(page['mal_id'], 14110547);
-      expect(page['username'], 'goddivor');
+      expect(page['username'], 'sample_user');
       expect((page['images'] as Map)['jpg']['image_url'], contains('userimages/839ea415'));
       expect(page['last_online'], 'Now');
       expect(page['gender'], 'Male');
@@ -24,7 +24,7 @@ void main() {
       expect(page['about_modern'], isTrue);
       expect(page['about'], isNotEmpty);
 
-      final data = UserProfileRepository.merge('goddivor', jikan: page);
+      final data = UserProfileRepository.merge('sample_user', jikan: page);
       expect(data.id, 14110547);
       expect(data.anime.totalEntries, 2316);
       expect(data.anime.current, 202);

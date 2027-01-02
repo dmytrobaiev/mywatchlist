@@ -18,11 +18,11 @@ import 'package:mywatchlist/widgets/common/share_builder.dart';
 Future<void> openAnilistCharacter(BuildContext context, int id) =>
     AppRoutes.push<void>(context, AnilistCharacterPage(characterId: id));
 
-/// An AniList character on MAL's person page: the round picture (tap to zoom), the name and
+/// An AniList character page: the round picture (tap to zoom), the name and
 /// its native form, the favourites pill (a tap toggles the favourite, like the heart of the
 /// app bar), then About (names with the spoiler ones behind a tap, facts, description) and
-/// Details (every voice actor with the language, Japanese first, like MAL; the anime and manga appearances with the
-/// role and the user's list badge, sortable, as a grid or a list). The first screen is one
+/// Details (every voice actor with the language, Japanese first; the anime and manga
+/// appearances with the role and the user's list badge, sortable, as a grid or a list). The first screen is one
 /// request; the next pages load near the end.
 class AnilistCharacterPage extends StatefulWidget {
   const AnilistCharacterPage({super.key, required this.characterId, this.service});
@@ -192,7 +192,7 @@ class _AnilistCharacterPageState extends State<AnilistCharacterPage> {
       );
 
   /// The voice actors of the loaded anime, each once, in the order of the titles, the
-  /// Japanese ones first (MAL's character page lists them all with their language).
+  /// Japanese ones first.
   List<AnilistPersonRef> get _actors {
     final items = _anime?.items ?? const <AnilistAppearance>[];
     if (!identical(items, _voiceActorsOf)) {
@@ -206,10 +206,6 @@ class _AnilistCharacterPageState extends State<AnilistCharacterPage> {
     }
     return _voiceActors;
   }
-
-  // ---------------------------------------------------------------------------
-  // Build
-  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -397,8 +393,8 @@ class _AnilistCharacterPageState extends State<AnilistCharacterPage> {
     ];
   }
 
-  /// Under a title of the list: its Japanese voice actors, like MAL's row (every language is
-  /// in the Voice actors section above); a title without one shows the others with their
+  /// Under a title of the list: its Japanese voice actors (every language is in the Voice
+  /// actors section above); a title without one shows the others with their
   /// language. [actors] come Japanese first.
   static List<AnilistPersonRef> _rowActors(List<AnilistPersonRef> actors) {
     final japanese = [for (final p in actors) if (p.isJapanese) p];

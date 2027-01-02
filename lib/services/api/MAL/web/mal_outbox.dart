@@ -173,7 +173,7 @@ class MalOutbox extends ChangeNotifier {
       _messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
       notifyListeners();
     } catch (e) {
-      debugPrint('MAL outbox: $e');
+      if (kDebugMode) debugPrint('MAL outbox: $e');
     }
   }
 
@@ -187,7 +187,7 @@ class MalOutbox extends ChangeNotifier {
         await prefs.setString(storageKey, jsonEncode(pending));
       }
     } catch (e) {
-      debugPrint('MAL outbox save: $e');
+      if (kDebugMode) debugPrint('MAL outbox save: $e');
     }
   }
 
@@ -270,10 +270,10 @@ class MalOutbox extends ChangeNotifier {
         final at = parseMalMessageDate(r.date);
         return r.preview.trim().isEmpty && at != null && at.isAfter(since);
       });
-      if (!found) debugPrint('MAL message to ${m.to} not sent: $error');
+      if (kDebugMode && !found) debugPrint('MAL message not sent: $error');
       return found;
     } catch (e) {
-      debugPrint('MAL message to ${m.to} not sent: $error (check failed: $e)');
+      if (kDebugMode) debugPrint('MAL message not sent: $error (check failed: $e)');
       return false;
     }
   }
@@ -308,7 +308,7 @@ class MalOutbox extends ChangeNotifier {
     } on MalWebFormTimeout catch (e) {
       ok = await _landed(m, e);
     } catch (e) {
-      debugPrint('MAL message to ${m.to} not sent: $e');
+      if (kDebugMode) debugPrint('MAL message not sent: $e');
     }
     final j = _messages.indexWhere((x) => x.id == id);
     if (j < 0) return;

@@ -57,7 +57,7 @@ class _MalMessageThreadScreenState extends State<MalMessageThreadScreen> {
   void initState() {
     super.initState();
     unawaited(_load());
-    // Opened, so read: its notification goes (#352).
+    // Opened, so read: its notification goes.
     unawaited(MalMessagesWatcher.instance
         .cancelThread(messageId: widget.message.id, threadId: widget.message.threadId));
   }

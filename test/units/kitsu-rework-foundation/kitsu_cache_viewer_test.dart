@@ -107,18 +107,9 @@ void main() {
 
     test('a write started before a wipe is dropped', () async {
       final since = KitsuDiskCache.epoch;
-      await disk.wipe();
+      KitsuDiskCache.wipeAll();
       await disk.write('late', 1, maxAge: const Duration(hours: 1), since: since);
       expect(await rows(), isEmpty);
-    });
-
-    test('wipe deletes the Kitsu rows only', () async {
-      final qc = QueryCache(database: db, clock: () => now);
-      await qc.writeDiskRaw('al:x', '1',
-          staleAfter: const Duration(hours: 1), expireAfter: const Duration(days: 1), tracker: AccountType.anilist);
-      await disk.write('x', 1, maxAge: const Duration(hours: 1));
-      await disk.wipe();
-      expect([for (final r in await rows()) r['cache_key']], ['al:x']);
     });
 
     test('key digests are the same in every run and ignore the order of ids', () {
@@ -175,6 +166,12 @@ void main() {
       expect(await read(), 2);
       expect(await read(force: true), 3);
       expect(loads, 3);
+    });
+
+    test('a forced read made while a read runs still reads Kitsu', () async {
+      final results = await Future.wait([read(), read(force: true)]);
+      expect(results, [1, 2]);
+      expect(loads, 2);
     });
 
     test('an account switch empties memory; the device copy answers', () async {

@@ -43,27 +43,6 @@ DateTime simklZoneDay(DateTime utc, {TimezonePref? zone}) {
   return DateTime(t.year, t.month, t.day);
 }
 
-/// The calendar episodes airing on [day] (in the time zone setting), by air time, joined with
-/// [list] (Simkl id to entry). [mine] keeps only titles of the list; [mineFirst] puts them before
-/// the others, keeping the time order inside each group.
-List<SimklAiring> simklAiringOn(
-  List<SimklMedia> calendar,
-  DateTime day, {
-  Map<int, ListEntryView> list = const {},
-  bool mine = false,
-  bool mineFirst = false,
-  TimezonePref? zone,
-}) {
-  final target = DateTime(day.year, day.month, day.day);
-  final out = <SimklAiring>[
-    for (final m in calendar)
-      if (m.airDate case final at? when simklZoneDay(at, zone: zone) == target)
-        if (!mine || list.containsKey(m.simklId)) SimklAiring(m, list[m.simklId]),
-  ]..sort((a, b) => a.media.airDate!.compareTo(b.media.airDate!));
-  if (!mineFirst) return out;
-  return [...out.where((a) => a.entry != null), ...out.where((a) => a.entry == null)];
-}
-
 /// The signed-in user's list by Simkl id, or empty (signed out, dead session, network).
 ///
 /// Without [service], the lists of [kinds] (by default every list of the account: shows, anime
@@ -183,7 +162,17 @@ class SimklAiringTile extends StatelessWidget {
   }
 }
 
-/// "My shows / All anime" switch (shown only with a Simkl account).
+/// The "My anime" / "All anime" label of the calendar filter, per catalogue.
+String simklMineLabel(SimklKind kind, {required bool mine}) => switch ((kind, mine)) {
+      (SimklKind.tv, true) => S.current.Skr_My_Shows,
+      (SimklKind.anime, true) => S.current.Skcu_My_Anime,
+      (SimklKind.movie, true) => S.current.Skm_My_Movies,
+      (SimklKind.tv, false) => S.current.Skm_All_Shows,
+      (SimklKind.anime, false) => S.current.Skr_All_Anime,
+      (SimklKind.movie, false) => S.current.Skm_All_Movies,
+    };
+
+/// "My anime / All anime" switch (shown only with a Simkl account).
 class SimklMineSwitch extends StatelessWidget {
   final bool mine;
   final ValueChanged<bool> onChanged;
@@ -199,15 +188,11 @@ class SimklMineSwitch extends StatelessWidget {
         segments: [
           ButtonSegment(
             value: true,
-            label: Text(kind == SimklKind.movie ? S.current.Skm_My_Movies : S.current.Skr_My_Shows),
+            label: Text(simklMineLabel(kind, mine: true)),
           ),
           ButtonSegment(
             value: false,
-            label: Text(switch (kind) {
-              SimklKind.tv => S.current.Skm_All_Shows,
-              SimklKind.anime => S.current.Skr_All_Anime,
-              SimklKind.movie => S.current.Skm_All_Movies,
-            }),
+            label: Text(simklMineLabel(kind, mine: false)),
           ),
         ],
         selected: {mine},
@@ -218,7 +203,7 @@ class SimklMineSwitch extends StatelessWidget {
 /// Simkl's calendar laid out like Simkl's own app: an Upcoming tab (the coming episodes by day
 /// with a countdown) and a Calendar tab (the month as dots or as daily posters, or the week as
 /// a strip over poster columns, with the selected day's list below). The filter pill switches
-/// My shows / All (My shows first when signed in), search narrows by title, times follow the
+/// My … / All … (My … first when signed in), search narrows by title, times follow the
 /// time zone setting. Simkl's file covers yesterday and 33 days. A tap opens the native Simkl
 /// page; a long press on an aired listed episode offers to mark it watched.
 class SimklCalendarPage extends StatefulWidget {
@@ -498,14 +483,7 @@ class _SimklCalendarPageState extends State<SimklCalendarPage> with SingleTicker
     return DateFormat.MMMEd(Intl.getCurrentLocale()).format(d);
   }
 
-  String _filterLabel(bool mine) {
-    if (mine) return widget.kind == SimklKind.movie ? S.current.Skm_My_Movies : S.current.Skr_My_Shows;
-    return switch (widget.kind) {
-      SimklKind.tv => S.current.Skm_All_Shows,
-      SimklKind.anime => S.current.Skr_All_Anime,
-      SimklKind.movie => S.current.Skm_All_Movies,
-    };
-  }
+  String _filterLabel(bool mine) => simklMineLabel(widget.kind, mine: mine);
 
   /// The last day of the calendar: the latest air date, at least the file's 33 days.
   DateTime _lastDay(Map<DateTime, List<SimklAiringGroup>> byDay) {
@@ -581,7 +559,7 @@ class _SimklCalendarPageState extends State<SimklCalendarPage> with SingleTicker
             body = SimklCalendarMessage(
               icon: Icons.cloud_off_outlined,
               text: S.current.Sk_Load_Failed,
-              actionLabel: S.current.Hw_Retry,
+              actionLabel: S.current.Skpe_Retry,
               onAction: _refresh,
             );
           } else if (data == null) {

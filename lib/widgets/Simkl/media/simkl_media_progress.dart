@@ -4,7 +4,6 @@ import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart' show SimklNextToWatch, regularEpisodes;
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_format.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_sections.dart' show simklPagePadding;
-import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
@@ -266,82 +265,6 @@ class SimklNextEpisodeCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The user's place in the title: list status (or "Add to list"), their rating and the
-/// progress bar. Every part opens the list editor.
-class SimklMyStatusBar extends StatelessWidget {
-  final ListEntryView? entry;
-  final int total;
-  final VoidCallback onEdit;
-
-  const SimklMyStatusBar({super.key, required this.entry, required this.total, required this.onEdit});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final colors = AppColors.of(context);
-    final s = S.current;
-    final e = entry;
-    final status = e?.status;
-    final role = status?.colors(context);
-    final known = total > 0 ? total : (e?.total ?? 0);
-    final statusButton = status == null
-        ? FilledButton.icon(onPressed: onEdit, icon: const Icon(Icons.add), label: Text(s.Smp_Add_To_List))
-        : FilledButton.icon(
-            onPressed: onEdit,
-            style: FilledButton.styleFrom(backgroundColor: role!.container, foregroundColor: role.onContainer),
-            icon: Icon(status.icon),
-            label: Text(status.label(isAnime: true)),
-          );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(simklPagePadding, 14, simklPagePadding, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(child: statusButton),
-              const SizedBox(width: 8),
-              FilledButton.tonalIcon(
-                onPressed: onEdit,
-                icon: Icon(
-                  (e?.score ?? 0) > 0 ? Icons.star_rounded : Icons.star_outline_rounded,
-                  color: (e?.score ?? 0) > 0 ? colors.score.color : null,
-                ),
-                label: Text((e?.score ?? 0) > 0 ? '${e!.score}' : s.Skr_Rate),
-              ),
-            ],
-          ),
-          // A movie has no progress: its status says whether it was watched.
-          if (e != null && status != null && e.category != 'movie') ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: known > 0 ? (e.progress / known).clamp(0.0, 1.0) : 0,
-                      minHeight: 6,
-                      color: role!.color,
-                      backgroundColor: scheme.surfaceContainerHighest,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  known > 0 ? '${e.progress} / $known' : '${e.progress}',
-                  style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
-                ),
-              ],
-            ),
-          ],
-        ],
       ),
     );
   }

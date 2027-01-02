@@ -31,12 +31,11 @@ class LoadingCard extends StatelessWidget {
   final double height;
   final double width;
 
-  // ignore: use_super_parameters
   const LoadingCard({
-    Key? key,
+    super.key,
     this.height = 150.0,
     this.width = 100.0,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +45,7 @@ class LoadingCard extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Expanded(  // Utilisation de Expanded ici
+          Expanded(
             child: Container(
               width: width,
               decoration: BoxDecoration(

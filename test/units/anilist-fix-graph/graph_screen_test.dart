@@ -1,9 +1,5 @@
-import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graphview/GraphView.dart';
@@ -22,24 +18,6 @@ import 'fixture.dart';
 const Size _phone = Size(1080, 2400);
 const double _dpr = 2.75;
 
-/// Set `ALFG_DUMP=/some/dir` to write what the screen shows as PNG (with real fonts).
-final String? _dumpDir = Platform.environment['ALFG_DUMP'];
-
-Future<void> _loadFonts() async {
-  final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '${Platform.environment['HOME']}/flutter';
-  final dir = '$flutterRoot/bin/cache/artifacts/material_fonts';
-  final roboto = FontLoader('Roboto');
-  for (final f in ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']) {
-    final file = File('$dir/$f');
-    if (file.existsSync()) roboto.addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
-  }
-  await roboto.load();
-  final icons = File('$dir/MaterialIcons-Regular.otf');
-  if (icons.existsSync()) {
-    await (FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())))).load();
-  }
-}
-
 Future<AnilistRelationsService> _pump(WidgetTester tester, {Size size = _phone}) async {
   SharedPreferences.setMockInitialValues({});
   await LanguageBloc.apply('en');
@@ -50,7 +28,6 @@ Future<AnilistRelationsService> _pump(WidgetTester tester, {Size size = _phone})
   addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(fontFamily: _dumpDir == null ? null : 'Roboto'),
     localizationsDelegates: const [
       S.delegate,
       GlobalMaterialLocalizations.delegate,
@@ -69,48 +46,12 @@ Future<AnilistRelationsService> _pump(WidgetTester tester, {Size size = _phone})
   return service;
 }
 
-Future<void> _dump(WidgetTester tester, String name) async {
-  final dir = _dumpDir;
-  if (dir == null) return;
-  await tester.runAsync(() async {
-    final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
-    final image = await layer.toImage(Offset.zero & _phone, pixelRatio: 0.5);
-    final png = await image.toByteData(format: ui.ImageByteFormat.png);
-    File('$dir/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
-  });
-}
-
-/// The whole graph as the share button captures it.
-Future<void> _dumpGraph(WidgetTester tester, String name) async {
-  final dir = _dumpDir;
-  if (dir == null) return;
-  final boundary = tester.renderObject<RenderRepaintBoundary>(
-      find.ancestor(of: find.byType(GraphView), matching: find.byType(RepaintBoundary)).first);
-  await tester.runAsync(() async {
-    final image = await boundary.toImage(pixelRatio: 1);
-    final png = await image.toByteData(format: ui.ImageByteFormat.png);
-    File('$dir/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
-  });
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() async {
-    forbidNetwork();
-    if (_dumpDir != null) await _loadFonts();
-  });
+  setUpAll(forbidNetwork);
 
   testWidgets('the Hamefura graph opens on screen', (tester) async {
     await _pump(tester);
-    await _dump(tester, 'hamefura_open');
-    await _dumpGraph(tester, 'hamefura_graph');
-    if (_dumpDir != null) {
-      for (final e in find.byType(AnilistGraphNode).evaluate()) {
-        final w = e.widget as AnilistGraphNode;
-        // ignore: avoid_print
-        print('${w.node.id} ${w.node.title.substring(0, 12)} ${tester.getRect(find.byWidget(w))}');
-      }
-    }
     final nodes = find.byType(AnilistGraphNode);
     expect(nodes, findsNWidgets(10));
 

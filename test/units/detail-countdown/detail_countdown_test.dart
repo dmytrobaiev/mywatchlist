@@ -7,7 +7,7 @@ import 'package:mywatchlist/screens/MAL/detail/sections/next_episode_card.dart';
 void main() {
   setUpAll(() => S.load(const Locale('en')));
 
-  test("DailyAL's format: two digits, empty units left out, seconds always", () {
+  test("countdown format: two digits, empty units left out, seconds always", () {
     expect(dalCountdown(const Duration(days: 6, hours: 6, minutes: 49, seconds: 29)), '06d · 06h · 49m · 29s');
     expect(dalCountdown(const Duration(minutes: 3, seconds: 5)), '03m · 05s');
     expect(dalCountdown(const Duration(days: 1, seconds: 9)), '01d · 09s');

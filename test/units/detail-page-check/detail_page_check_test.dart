@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mwl_api/client/http_connect.dart';
 import 'package:mwl_api/handlers/handler_core.dart' show detailPageOrNull;
@@ -17,12 +15,6 @@ void main() {
     const manga = '<span class="h1 edit-info"><span itemprop="name">Berserk</span></span>';
     expect(_read(anime, ContentType.anime)?['title'], 'Shelter (Music)');
     expect(_read(manga, ContentType.manga)?['title'], 'Berserk');
-    for (final env in ['MWL_REAL_ANIME', 'MWL_REAL_MANGA']) {
-      final path = Platform.environment[env];
-      if (path == null) continue;
-      final type = env.endsWith('MANGA') ? ContentType.manga : ContentType.anime;
-      expect(_read(File(path).readAsStringSync(), type)?['title'], isNotEmpty, reason: path);
-    }
   });
 
   test('another page answered with 200 is a failure, so it is never cached', () {

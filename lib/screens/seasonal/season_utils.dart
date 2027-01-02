@@ -37,8 +37,8 @@ const int kFirstSeasonYear = 1960;
 /// Newest year the season picker offers (MAL lists next year's announcements).
 int lastSeasonYear([DateTime? now]) => (now ?? DateTime.now()).year + 1;
 
-/// Every season the seasonal screen's tabs offer, newest first (DailyAL's order: Fall, Summer,
-/// Spring, Winter of next year, then of this year, down to [kFirstSeasonYear]).
+/// Every season the seasonal screen's tabs offer, newest first (Fall, Summer, Spring,
+/// Winter of next year, then of this year, down to [kFirstSeasonYear]).
 List<SeasonKey> seasonTabs([DateTime? now]) => [
       for (var y = lastSeasonYear(now); y >= kFirstSeasonYear; y--)
         for (final s in SeasonType.values.reversed) SeasonKey(s, y),
@@ -58,11 +58,4 @@ String seasonImage(SeasonType season) => switch (season) {
       SeasonType.SPRING => 'assets/images/spring.jpg',
       SeasonType.SUMMER => 'assets/images/summer.jpg',
       SeasonType.FALL => 'assets/images/fall.jpg',
-    };
-
-IconData seasonIcon(SeasonType season) => switch (season) {
-      SeasonType.WINTER => Icons.ac_unit_rounded,
-      SeasonType.SPRING => Icons.local_florist_rounded,
-      SeasonType.SUMMER => Icons.wb_sunny_rounded,
-      SeasonType.FALL => Icons.eco_rounded,
     };

@@ -7,7 +7,6 @@ import 'package:flutter_custom_tabs/flutter_custom_tabs.dart' as custom_tabs;
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_api.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_user.dart';
 import 'package:mywatchlist/services/auth/simkl_auth.dart';
 import 'package:mywatchlist/services/auth/simkl_authresp.dart';
@@ -40,7 +39,7 @@ class SimklAuthV2 {
   String get _redirectUri => Constants.simklRedirectUri;
 
   static Future<({String name, String avatar})?> _defaultProfile() async {
-    final profile = await SimklUser(client: SimklApi.sessionClient).getUserInfo();
+    final profile = await SimklUser().getUserInfo();
     return (name: profile.name, avatar: profile.avatar);
   }
 

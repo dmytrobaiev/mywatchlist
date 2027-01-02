@@ -24,15 +24,6 @@ abstract final class SessionScopedCaches {
     if (!list.contains(clear)) list.add(clear);
   }
 
-  /// Unregisters a previously registered [clear] callback.
-  static void unregister(AccountType tracker, void Function() clear) {
-    if (tracker == AccountType.none) {
-      _shared.remove(clear);
-      return;
-    }
-    _byTracker[tracker]?.remove(clear);
-  }
-
   /// Clears all caches registered for [tracker] plus any shared caches.
   ///
   /// [keepDisk] keeps the tracker's rows saved on the device: true when the user only switches

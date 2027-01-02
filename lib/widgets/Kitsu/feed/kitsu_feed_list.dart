@@ -19,7 +19,7 @@ class KitsuPostTarget {
   static const KitsuPostTarget feed = KitsuPostTarget();
 }
 
-/// The posts of a [KitsuFeedController] as MyAnimeList's forum rows (flat, thin dividers): loads
+/// The posts of a [KitsuFeedController] as flat rows with thin dividers: loads
 /// on first build (the kept answer when there is one), more near the end, pull to refresh,
 /// retry on error. Tapping a post calls [onOpenPost]; likes write at once (signed in). With
 /// [compose], a button posts there (Kitsu allows three posts a minute).

@@ -342,7 +342,7 @@ void main() {
       MalMessagesApi.parseInline = true;
       UserMalV2.instance
         ..authResponse = AuthResponse(accessToken: 'token')
-        ..username = 'goddivor'
+        ..username = 'sample_user'
         ..needsReLogin = false;
     });
 
@@ -364,7 +364,7 @@ void main() {
       late MalWebSession session;
       await tester.runAsync(() async {
         session = MalWebSession(cookies: _FakeCookies('MALSESSIONID=abc123; is_logged_in=1'), platformSupported: true);
-        expect(await session.captureFromWebView(username: 'goddivor'), isTrue);
+        expect(await session.captureFromWebView(username: 'sample_user'), isTrue);
       });
       final client = MalWebClient(
         session: session,

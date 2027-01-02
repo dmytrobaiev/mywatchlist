@@ -42,7 +42,7 @@ void main() {
 
   tearDown(ContentStatsSource.reset);
 
-  group('Score Stats: Jikan, then MAL stats page, then MAL figures (#134)', () {
+  group('Score Stats: Jikan, then MAL stats page, then MAL figures', () {
     testWidgets('Jikan down, MAL stats page answers: bars from MAL, no source caption (ux-detail-content U12)', (tester) async {
       ContentStatsSource.jikan = _jikanDown;
       final asked = <String>[];

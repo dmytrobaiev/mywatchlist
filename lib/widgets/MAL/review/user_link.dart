@@ -7,7 +7,7 @@ import 'package:mywatchlist/utils/app_routes.dart';
 bool isLinkableUser(String? username) =>
     username != null && username.isNotEmpty && !invalidUserNames.contains(username);
 
-/// Opens the profile of a MyAnimeList user directly, on their list like DailyAL.
+/// Opens the profile of a MyAnimeList user directly, on their list.
 /// Reviews, interest stacks and list updates always come from MyAnimeList, whichever
 /// tracker is signed in, so the profile is a MyAnimeList one.
 void openMalUser(BuildContext context, String? username) {

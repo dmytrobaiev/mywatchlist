@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 
-/// Labels of the edit sheet, read from `S` at build time so a language change
-/// applies at once (the global status / score maps are English or frozen).
+// Labels of the edit sheet, read from `S` at build time so a language change
+// applies at once (the global status / score maps are English or frozen).
 
 String statusLabel(String? status) => switch (status) {
       'watching' => S.current.Edit_Watching,
@@ -16,7 +16,7 @@ String statusLabel(String? status) => switch (status) {
       _ => S.current.Select,
     };
 
-/// Status colour of the app (the theme's status tokens, DailyAL's hues), manga
+/// Status colour of the app (the theme's status tokens), manga
 /// statuses and other trackers' statuses included; no status = `outline`.
 Color statusColor(BuildContext context, String? status) =>
     AppColors.of(context).statusOf(status)?.color ??

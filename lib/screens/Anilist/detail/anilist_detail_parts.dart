@@ -12,7 +12,7 @@ import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/custombutton.dart';
 
 /// Title row (name, trailing widget, "view all" arrow) above a section body; the first section
-/// has none (the MAL page's frame).
+/// has none.
 class AnilistSectionFrame extends StatelessWidget {
   final AnilistDetailSection section;
   final bool isFirst;
@@ -152,7 +152,7 @@ class _AnilistSectionsCustomizerState extends State<AnilistSectionsCustomizer> {
   }
 }
 
-/// The list button of the page (the MAL page's FAB): spinner while the page loads, the
+/// The list button of the page: spinner while the page loads, the
 /// AniList status with its icon and the user's score in their format, shrinking to the icon
 /// once scrolled; "Add to list" off the list.
 Widget buildAnilistDetailFab({

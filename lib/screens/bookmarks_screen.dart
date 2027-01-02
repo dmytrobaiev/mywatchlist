@@ -19,7 +19,7 @@ enum _Sort { recent, title }
 /// have no picture), anything else as a grid of covers. Removing shows an Undo. Open it with
 /// `AppRoutes.openBookmarks`; other units save items through [Bookmarks].
 class BookmarksScreen extends StatefulWidget {
-  /// Only this tracker's bookmarks (owner rule: each tracker is its own app); null shows all.
+  /// Only this tracker's bookmarks (each tracker is its own app); null shows all.
   final AccountType? tracker;
 
   const BookmarksScreen({super.key, this.tracker});
@@ -339,7 +339,7 @@ class _Grid extends StatelessWidget {
   }
 }
 
-/// Picture-less bookmarks (forum topics) as rows, like DailyAL's forum topic list.
+/// Picture-less bookmarks (forum topics) as rows.
 class _Rows extends StatelessWidget {
   final List<Bookmark> items;
   final ValueChanged<Bookmark> onOpen;

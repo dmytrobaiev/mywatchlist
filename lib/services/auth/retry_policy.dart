@@ -33,7 +33,7 @@ class RetryPolicy {
     this.sleep = _defaultSleep,
   });
 
-  /// Total number of tries, the first one included (DailyAL uses 8).
+  /// Total number of tries, the first one included.
   final int maxAttempts;
 
   /// Limit to open the connection (DNS, TCP, TLS). Applied by the client

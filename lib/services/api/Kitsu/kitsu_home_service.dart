@@ -7,16 +7,14 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart' show KitsuMed
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuDocument, KitsuMedia, kitsuAttrs;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart' show KitsuMyEntry, KitsuMyLibrary;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_viewer.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
 import 'package:mywatchlist/user/user_manager.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart' show KitsuMyEntry, KitsuMyLibrary;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 
-// ---------------------------------------------------------------------------------------------
-// Models
-// ---------------------------------------------------------------------------------------------
+// -- Models ---------------------------------------------------------------------------------------
 
 /// One released (or announced) episode of a title: its number and Kitsu's air date
 /// (approximate: often midnight UTC).
@@ -212,9 +210,7 @@ class _Part {
   final Completer<Object?> done = Completer<Object?>();
 }
 
-// ---------------------------------------------------------------------------------------------
-// Service
-// ---------------------------------------------------------------------------------------------
+// -- Service --------------------------------------------------------------------------------------
 
 /// The reads of the Kitsu home. Every answer goes through [kitsuCached] (memory, then the
 /// device's `query_cache`, then the network) under a key carrying the account, the title
@@ -318,15 +314,7 @@ class KitsuHomeService {
   /// clear the cache).
   Future<void> forgetAll() => cache.forgetPrefix('home:');
 
-  /// Forgets the library answers of the current account (a write changed them).
-  Future<void> forgetLibrary() async {
-    final prefix = 'home:${scope()}:';
-    await Future.wait([
-      for (final p in const ['lib:', 'recent:']) cache.forgetPrefix('$prefix$p'),
-    ]);
-  }
-
-  // ------------------------------------------------------------------ batching
+  // -- batching -----------------------------------------------------------------------------------
 
   final List<_Part> _pending = [];
   Timer? _flush;
@@ -402,7 +390,7 @@ class KitsuHomeService {
     }
   }
 
-  // ------------------------------------------------------------------ documents
+  // -- documents ----------------------------------------------------------------------------------
 
   static const String _poster = 'posterImage { views(names: ["medium"]) { url } original { url } }';
   static const String _titles = 'titles { canonical romanized translated original }';
@@ -428,8 +416,7 @@ class KitsuHomeService {
       '{ nodes { $_entryFields media { $cardFields${airing ? ' $airingFields' : ''} } } }';
 
   /// The user's current entries of [kind] (and planned ones for anime), for one part.
-  @visibleForTesting
-  static String libraryPart(KitsuMediaKind kind) {
+  static String _libraryPart(KitsuMediaKind kind) {
     final anime = kind == KitsuMediaKind.anime;
     return 'currentProfile { id library { ${_entries('current', kind, libraryCount, airing: anime)}'
         '${anime ? ' ${_entries('planned', kind, libraryCount, airing: true)}' : ''} } }';
@@ -446,7 +433,7 @@ class KitsuHomeService {
       'canonicalTitle,titles,posterImage,averageRating,userCount,subtype,status,startDate,'
       '${anime ? 'episodeCount' : 'chapterCount'}';
 
-  // ------------------------------------------------------------------ reads
+  // -- reads --------------------------------------------------------------------------------------
 
   KitsuHomeRead<T> _read<T>(
     String part, {
@@ -490,7 +477,7 @@ class KitsuHomeService {
       'lib:${kind.path}',
       maxAge: const Duration(minutes: 15),
       large: true,
-      load: () => _part(libraryPart(kind), auth: true),
+      load: () => _part(_libraryPart(kind), auth: true),
       parse: (json) {
         final library = json is Map ? json['library'] : null;
         if (library is! Map) throw const KitsuSessionExpired();
@@ -657,7 +644,7 @@ class KitsuHomeService {
             'page[limit]': '${count.clamp(1, 20)}',
           });
         },
-        parse: (json) => json is Map<String, dynamic> ? parseReactions(KitsuDocument.from(json)) : const [],
+        parse: (json) => json is Map<String, dynamic> ? _parseReactions(KitsuDocument.from(json)) : const [],
       );
 
   /// The posts of [json], a feed document read with its subjects and their users.
@@ -698,8 +685,7 @@ class KitsuHomeService {
       );
 
   /// Parses a `/media-reactions` document that included `user`, `anime` and `manga`.
-  @visibleForTesting
-  static List<KitsuReaction> parseReactions(KitsuDocument doc) {
+  static List<KitsuReaction> _parseReactions(KitsuDocument doc) {
     String? str(Object? v) => v is String && v.isNotEmpty ? v : null;
     KitsuImage? image(Object? v, String size) {
       if (v is! Map) return null;

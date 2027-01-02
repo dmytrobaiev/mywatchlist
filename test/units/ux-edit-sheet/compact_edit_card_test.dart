@@ -123,9 +123,6 @@ Future<void> _pump(
                         malId: 5114,
                         title: 'Fullmetal Alchemist: Brotherhood',
                         category: 'anime',
-                        malStatus: 'completed',
-                        malScore: 10,
-                        malProgress: 64,
                         service: sync,
                         trackers: const [AccountType.anilist],
                       ),
@@ -190,7 +187,7 @@ void main() {
     expect(client.reads, 1);
     expect(find.text('Sync'), findsOneWidget);
     expect(find.text('Edit'), findsOneWidget);
-    // The summary line of the old panel is gone.
+    // No summary line under the header.
     expect(find.textContaining('MyAnimeList ·'), findsNothing);
 
     await _scrollToEnd(tester);

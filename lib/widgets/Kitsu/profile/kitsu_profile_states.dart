@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Centered icon, title, text and an optional button: the empty, error and sign-in states of
-/// the Kitsu profile (MAL's profile message, copied so the Kitsu app keeps no MAL import).
+/// the Kitsu profile.
 class KitsuProfileMessage extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -87,7 +87,7 @@ class KitsuProfileRefresh extends InheritedWidget {
 }
 
 /// The scrollable body of one profile tab, under the pinned header of the profile's
-/// `NestedScrollView` (MAL's profile tab scroll): the overlap injector first, the
+/// `NestedScrollView`: the overlap injector first, the
 /// [storageKey] keeps the scroll position when the user swipes away and back, and a pull
 /// from the top reloads the whole profile.
 class KitsuProfileTabScroll extends StatelessWidget {

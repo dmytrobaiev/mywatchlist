@@ -64,7 +64,7 @@ void main() {
 
   test('opened from the second season, the graph grows from it', () {
     final data = anilistGraphData(franchise, rootId: 120209);
-    // The first season's `other` shorts are reached only from the first season, as on MAL.
+    // The first season's `other` shorts are reached only from the first season.
     expect(data.nodes.keys, isNot(contains(119960)));
     for (final e in data.edges) {
       expect(data.nodes.containsKey(e.source) && data.nodes.containsKey(e.target), isTrue);

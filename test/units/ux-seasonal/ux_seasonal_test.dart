@@ -79,7 +79,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('season tabs', () {
-    test('newest first, DailyAL order, every season down to 1960', () {
+    test('newest first, every season down to 1960', () {
       final tabs = seasonTabs(DateTime(2026, 10, 28));
       expect(tabs.take(5), const [
         SeasonKey(SeasonType.FALL, 2027),

@@ -10,7 +10,7 @@ DetailData _data(String? mediaType, {String category = 'anime', int? episodes}) 
     );
 
 void main() {
-  test('a movie has no Episodes section (#494)', () {
+  test('a movie has no Episodes section', () {
     expect(episodesSection(_data('movie')), isNull);
     expect(episodesSection(_data('Movie')), isNull);
   });
@@ -22,7 +22,7 @@ void main() {
     expect(episodesSection(_data('manga', category: 'manga')), isNull);
   });
 
-  test('one episode has no Episodes section, whatever the type (#532)', () {
+  test('one episode has no Episodes section, whatever the type', () {
     for (final type in ['music', 'ova', 'special', 'tv', 'ona', 'movie', null]) {
       expect(episodesSection(_data(type, episodes: 1)), isNull, reason: '$type');
     }

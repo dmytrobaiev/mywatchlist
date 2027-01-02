@@ -97,10 +97,6 @@ class MalUserListAdapter extends UserListAdapter {
   @override
   AccountType get tracker => AccountType.myanimelist;
 
-  /// The list node asks `average_episode_duration`, so the anime list shows its time line.
-  @override
-  bool get fillsEpisodeLength => true;
-
   @override
   String? get owner => _owner();
 
@@ -283,7 +279,7 @@ class MalUserListAdapter extends UserListAdapter {
             return _adjustCountsForRewatching(category, countsOf(stats));
           }
         } catch (e) {
-          debugPrint('MalUserListAdapter.statusCounts (profile): $e');
+          if (kDebugMode) debugPrint('MalUserListAdapter.statusCounts (profile): $e');
         }
       }
       final response = await _jikanGet(Uri.parse(
@@ -300,7 +296,7 @@ class MalUserListAdapter extends UserListAdapter {
         ListEntryStatus.planned: at('plan_to_read'),
       });
     } catch (e) {
-      debugPrint('MalUserListAdapter.statusCounts: $e');
+      if (kDebugMode) debugPrint('MalUserListAdapter.statusCounts: $e');
       return null;
     }
   }

@@ -8,8 +8,7 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart' show mediaTypeLabel;
 
 /// Adaptations of a title: a horizontal row of cards with the cover on the left, a relation
-/// badge, the title and the media type, and a chevron (MWL's own look, the owner's choice over
-/// DailyAL's faded tiles).
+/// badge, the title and the media type, and a chevron.
 class AdaptationsWidget extends StatelessWidget {
   final List<AdaptNode> nodes;
   const AdaptationsWidget({super.key, required this.nodes});

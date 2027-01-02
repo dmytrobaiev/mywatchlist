@@ -231,7 +231,8 @@ class AnilistRelationsService {
 
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
 
-  /// Requests sent since the service was made (tests, diagnostics).
+  /// Requests sent since the service was made.
+  @visibleForTesting
   int requests = 0;
 
   final LinkedHashMap<String, AnilistFranchiseGraph> _graphs = LinkedHashMap();
@@ -576,20 +577,22 @@ class _Walk {
     return _graph();
   }
 
-  /// The deep query (two levels of relations) until AniList refuses it once; then one level.
+  /// The deep query (two levels of relations) until AniList refuses it while the one-level
+  /// query of the same titles goes through; then one level for the rest of the session. When
+  /// both are refused, a bad title is the cause and the deep query stays.
   Future<Map<int, Map<String, dynamic>>> _fetchWithFallback(List<int> ids) async {
-    if (service._deep) {
-      try {
-        return await _fetch(ids, deep: true);
-      } on AnilistRateLimited {
-        rethrow;
-      } on AnilistError catch (e) {
-        if (e.statusCode < 400 || e.statusCode >= 500) rethrow;
-        if (kDebugMode) debugPrint('AnilistRelationsService: deep query refused ($e), one level from now on');
-        service._deep = false; // too complex for AniList: the rest of the session asks one level
-      }
+    if (!service._deep) return _fetch(ids, deep: false);
+    try {
+      return await _fetch(ids, deep: true);
+    } on AnilistRateLimited {
+      rethrow;
+    } on AnilistError catch (e) {
+      if (e.statusCode < 400 || e.statusCode >= 500) rethrow;
+      final shallow = await _fetch(ids, deep: false);
+      if (kDebugMode) debugPrint('AnilistRelationsService: deep query refused ($e), one level from now on');
+      service._deep = false;
+      return shallow;
     }
-    return _fetch(ids, deep: false);
   }
 
   /// [_fetchWithFallback] that never throws: a 429 stops the walk, a request AniList refuses

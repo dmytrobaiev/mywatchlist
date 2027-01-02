@@ -30,7 +30,7 @@ class _Meta {
 void main() {
   const show = SimklTmdbTarget(85937, isTv: true);
 
-  test('D1: the bundle is parsed on a background isolate, once; the seasons and the credits need no new request', () async {
+  test('the bundle is parsed on a background isolate, once; the seasons and the credits need no new request', () async {
     final meta = _Meta();
     final client = meta.client; // default parse: Isolate.run
     final results = await Future.wait([client.title(show), client.title(show)]);
@@ -50,14 +50,14 @@ void main() {
     expect(meta.calls['/tmdb/tv/85937'], 1);
   });
 
-  test('D1: the full cast of a title not loaded yet still works', () async {
+  test('the full cast of a title not loaded yet still works', () async {
     final meta = _Meta();
     final credits = await meta.client.credits(603, isTv: false);
     expect(credits, isNotNull);
     expect(credits!.cast, isNotEmpty);
   });
 
-  test('D8: force asks TMDB and the art again', () async {
+  test('force asks TMDB and the art again', () async {
     final meta = _Meta();
     final client = meta.client;
     final a = await client.title(show);
@@ -74,7 +74,7 @@ void main() {
     expect(meta.calls['/art/simkl/1'], 2);
   });
 
-  test('D10: only the last titles are kept', () async {
+  test('only the last titles are kept', () async {
     final meta = _Meta();
     final client = SimklTmdbClient(
       language: () => 'en',
@@ -89,7 +89,7 @@ void main() {
     expect(client.peekTitle(const SimklTmdbTarget(SimklTmdbClient.maxTitles + 1, isTv: false)), isNotNull);
   });
 
-  test('D15: a season without a TMDB name has no English placeholder', () {
+  test('a season without a TMDB name has no English placeholder', () {
     final t = SimklTmdbTitle.fromJson({
       'id': 1,
       'name': 'Show',
@@ -100,7 +100,7 @@ void main() {
     expect(t.seasons.single.name, isEmpty);
   });
 
-  test('D13: the derived lists are computed once per title', () {
+  test('the derived lists are computed once per title', () {
     final t = SimklTmdbTitle.fromJson(_fixture('tmdb_tv_85937.json'), isTv: true)!;
     expect(identical(t.orderedSeasons, t.orderedSeasons), isTrue);
     expect(identical(t.pictures, t.pictures), isTrue);

@@ -5,17 +5,16 @@ import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_calendar_source.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuMediaKind;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
 import 'package:mywatchlist/user/Kitsu/kitsu_list_statuses.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_logic.dart';
 import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_views.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 
-/// Kitsu's release calendar on MyAnimeList's calendar layout (the one the AniList and Simkl
-/// apps use): an Upcoming tab (the coming episodes by day, each with its countdown, then the
+/// Kitsu's release calendar: an Upcoming tab (the coming episodes by day, each with its countdown, then the
 /// followed titles Kitsu gives no date for) and a Calendar tab (the month as dots or daily
 /// posters, or the week as a strip over poster columns, with the selected day's list below).
 /// Signed in, the "My titles" pill keeps the Watching and Plan to watch titles; search narrows by
@@ -206,7 +205,7 @@ class _KitsuCalendarPageState extends State<KitsuCalendarPage> with SingleTicker
       builder: (context) => SafeArea(
         child: ListTile(
           leading: const Icon(Icons.check_rounded),
-          title: Text(S.current.Skr_Mark_Watched(number)),
+          title: Text(S.current.Kit_Mark_Watched(number)),
           subtitle: Text(ep.media.title, maxLines: 1, overflow: TextOverflow.ellipsis),
           onTap: () => Navigator.of(context).pop(true),
         ),
@@ -236,9 +235,9 @@ class _KitsuCalendarPageState extends State<KitsuCalendarPage> with SingleTicker
       if (!mounted) return;
       // The kept data already holds the new entry: shown again with no request.
       setState(() => _future = null);
-      messenger?.showSnackBar(SnackBar(content: Text(S.current.Sdp_Marked_Watched(number))));
+      messenger?.showSnackBar(SnackBar(content: Text(S.current.Kit_Marked_Watched(number))));
     } catch (_) {
-      messenger?.showSnackBar(SnackBar(content: Text(S.current.Sk_Edit_Failed)));
+      messenger?.showSnackBar(SnackBar(content: Text(S.current.Kit_Edit_Failed)));
     }
   }
 
@@ -254,13 +253,13 @@ class _KitsuCalendarPageState extends State<KitsuCalendarPage> with SingleTicker
   String _dayLabel(DateTime d) {
     final diff =
         DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(_today.year, _today.month, _today.day)).inDays;
-    if (diff == 0) return S.current.Scf_Window_Today;
-    if (diff == 1) return S.current.Scf_Tomorrow;
-    if (diff == -1) return S.current.Skr_Yesterday;
+    if (diff == 0) return S.current.Kit_Window_Today;
+    if (diff == 1) return S.current.Kit_Tomorrow;
+    if (diff == -1) return S.current.Kit_Yesterday;
     return DateFormat.MMMEd(Intl.getCurrentLocale()).format(d);
   }
 
-  String _filterLabel(bool mine) => mine ? S.current.Alco_My_Titles : S.current.Skr_All_Anime;
+  String _filterLabel(bool mine) => mine ? S.current.Kit_My_Titles : S.current.Kit_All_Anime;
 
   DateTime _clamp(DateTime d) {
     if (d.isBefore(_firstDay)) return _firstDay;
@@ -311,7 +310,7 @@ class _KitsuCalendarPageState extends State<KitsuCalendarPage> with SingleTicker
     final firstWeekday = MaterialLocalizations.of(context).firstDayOfWeekIndex;
     final future = _futureFor();
     return Scaffold(
-      appBar: AppBar(title: Text(S.current.Skr_Calendar)),
+      appBar: AppBar(title: Text(S.current.Kit_Calendar)),
       body: FutureBuilder<KitsuCalendarData>(
         key: ValueKey(_future),
         future: future,
@@ -333,7 +332,7 @@ class _KitsuCalendarPageState extends State<KitsuCalendarPage> with SingleTicker
             children: [
               TabBar(
                 controller: _tabs,
-                tabs: [Tab(text: S.current.Smp_Status_Upcoming), Tab(text: S.current.Skr_Calendar)],
+                tabs: [Tab(text: S.current.Kmp_Status_Upcoming), Tab(text: S.current.Kit_Calendar)],
               ),
               _toolbar(context),
               Expanded(
@@ -369,7 +368,7 @@ class _KitsuCalendarPageState extends State<KitsuCalendarPage> with SingleTicker
           if (_signedIn && !_searching)
             PopupMenuButton<bool>(
               key: const ValueKey('kitsu-calendar-filter'),
-              tooltip: S.current.Skca_Titles_Filter,
+              tooltip: S.current.Kit_Titles_Filter,
               initialValue: _mine,
               onSelected: (v) => setState(() => _mine = v),
               itemBuilder: (_) => [
@@ -433,7 +432,7 @@ class _KitsuCalendarPageState extends State<KitsuCalendarPage> with SingleTicker
               CheckedPopupMenuItem(
                 value: KitsuCalendarLayout.posters,
                 checked: _layout.lastMonth == KitsuCalendarLayout.posters,
-                child: Text(S.current.Skca_Daily_Posters),
+                child: Text(S.current.Kit_Daily_Posters),
               ),
             ],
           ),
@@ -465,7 +464,7 @@ class _KitsuCalendarPageState extends State<KitsuCalendarPage> with SingleTicker
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Tooltip(
-                message: _week ? S.current.Skca_Show_Month : S.current.Skca_Show_Week,
+                message: _week ? S.current.Kit_Show_Month : S.current.Kit_Show_Week,
                 child: TextButton(
                   style: TextButton.styleFrom(foregroundColor: scheme.onSurface),
                   onPressed: () => _layout.pick(_week ? _layout.lastMonth : KitsuCalendarLayout.week),
@@ -489,7 +488,7 @@ class _KitsuCalendarPageState extends State<KitsuCalendarPage> with SingleTicker
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            tooltip: S.current.Skca_Go_To_Date,
+            tooltip: S.current.Kit_Go_To_Date,
             icon: const Icon(Icons.edit_calendar_outlined),
             onPressed: _pickDate,
           ),
@@ -504,13 +503,13 @@ class _KitsuCalendarPageState extends State<KitsuCalendarPage> with SingleTicker
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            tooltip: _week ? S.current.Skca_Previous_Week : S.current.Skca_Previous_Month,
+            tooltip: _week ? S.current.Kit_Previous_Week : S.current.Kit_Previous_Month,
             icon: const Icon(Icons.chevron_left_rounded),
             onPressed: canBack ? () => _step(-1) : null,
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            tooltip: _week ? S.current.Skca_Next_Week : S.current.Skca_Next_Month,
+            tooltip: _week ? S.current.Kit_Next_Week : S.current.Kit_Next_Month,
             icon: const Icon(Icons.chevron_right_rounded),
             onPressed: canNext ? () => _step(1) : null,
           ),
@@ -533,7 +532,7 @@ class _KitsuCalendarPageState extends State<KitsuCalendarPage> with SingleTicker
             padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
             child: Row(
               children: [
-                Text(S.current.Skca_Daily_Posters,
+                Text(S.current.Kit_Daily_Posters,
                     style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
                 const Spacer(),
                 IconButton(
@@ -607,7 +606,7 @@ class _KitsuCalendarPageState extends State<KitsuCalendarPage> with SingleTicker
           SliverToBoxAdapter(
             child: KitsuCalendarMessage(
               icon: Icons.event_busy_outlined,
-              text: _mine && _signedIn ? S.current.Kcal_Empty : S.current.Alc_Empty,
+              text: _mine && _signedIn ? S.current.Kcal_Empty : S.current.Kit_Day_Empty,
             ),
           )
         else
@@ -657,7 +656,7 @@ class _KitsuCalendarPageState extends State<KitsuCalendarPage> with SingleTicker
         SliverToBoxAdapter(
           child: KitsuCalendarMessage(
             icon: Icons.event_busy_outlined,
-            text: _mine && _signedIn ? S.current.Alc_Empty_Mine : S.current.Sk_Feed_Empty,
+            text: _mine && _signedIn ? S.current.Kit_Day_Empty_Mine : S.current.Kit_Feed_Empty,
           ),
         ),
       ];

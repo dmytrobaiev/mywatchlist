@@ -85,7 +85,7 @@ class _MalHomePageState extends State<MalHomePage> {
           break;
         case SectionType.seasonNow:
           // Every season row (current or fixed) loads through its own section, sorted by members
-          // like DailyAL (lib/widgets/home/home_sections.dart, loadHomeSeasonRow).
+          // (lib/widgets/home/home_sections.dart, loadHomeSeasonRow).
           break;
         default:
           if (!type.isContentRow) break;
@@ -175,7 +175,6 @@ class _MalHomePageState extends State<MalHomePage> {
       title: const AppBarHome(
         transparent: true,
         backgroundColor: Colors.transparent,
-        showAvatar: false,
         showMusic: true,
         showMessages: true,
         showSettings: true,
@@ -328,7 +327,7 @@ class _MalHomePageState extends State<MalHomePage> {
     );
   }
 
-  /// DailyAL's "News" for the news row unless the user renamed it.
+  /// "News" for the news row unless the user renamed it.
   String _articlesTitle(HomeSectionPreference section, bool isNews) {
     final custom = section.customTitle;
     if (isNews && (custom == null || custom.isEmpty)) return S.current.News;
@@ -341,7 +340,7 @@ class _MalHomePageState extends State<MalHomePage> {
     String title,
     TileSize tileSize,
   ) {
-    // Match DailyAL: width = containerHeight * (2/3)
+    // Covers are 2:3.
     final double cardWidth = tileSize.containerHeight * (2 / 3);
     final double cardHeight = tileSize.containerHeight;
     final type = section.type;
@@ -390,7 +389,7 @@ class _MalHomePageState extends State<MalHomePage> {
       );
 
   /// A seasonal row (the current season or the one picked in the home settings), most members
-  /// first like DailyAL.
+  /// first.
   Widget _buildSeasonSection(
     ThemeData theme,
     HomeSectionPreference section,

@@ -583,7 +583,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
       });
       unawaited(_loadPictures(profile.image));
     } catch (e) {
-      debugPrint('Character page failed: $e');
+      if (kDebugMode) debugPrint('Character page failed: $e');
       if (mounted) setState(() => _failed = true);
     }
   }
@@ -844,7 +844,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
     ];
   }
 
-  /// DailyAL's About / Details switch under the header.
+  /// The About / Details switch under the header.
   Widget _tabSwitch() => SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -1678,7 +1678,7 @@ class _AboutContentState extends State<_AboutContent> {
             alignment: AlignmentDirectional.centerStart,
             child: _SpoilerToggleButton(
               expanded: allOpen,
-              label: allOpen ? 'Hide all spoilers' : 'Show all spoilers',
+              label: allOpen ? S.current.Mch_Hide_All_Spoilers : S.current.Mch_Show_All_Spoilers,
               onTap: () => setState(() {
                 if (allOpen) {
                   _openSpoilers.clear();
@@ -1913,7 +1913,7 @@ class _LinkifiedAboutTextState extends State<_LinkifiedAboutText> {
 
 
 // =============================================================================
-// Redesigned Person (VA / Staff) widgets
+// Person (voice actor / staff) widgets
 // =============================================================================
 
 /// Collapsible Biography block (collapsed by default to 4 lines with
@@ -2026,7 +2026,7 @@ class _VoiceRoleCardState extends State<_VoiceRoleCard> {
     final roleText = (entry.subtitle ?? '').trim();
     final isMain = roleText.toLowerCase() == 'main';
     final subLabel = multiSeries
-        ? '${series.length} Series'
+        ? S.current.Mch_Series_Count(series.length)
         : (series.isNotEmpty ? series.first.title : (entry.anime ?? ''));
     final favLabel = widget.favorites != null
         ? NumberFormat.compact().format(widget.favorites)

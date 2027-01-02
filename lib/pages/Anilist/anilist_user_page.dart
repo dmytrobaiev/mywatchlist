@@ -10,7 +10,7 @@ import 'package:mywatchlist/widgets/Anilist/anilist_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/list_session.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_view.dart';
 
-/// "My list" tab for AniList, on MyAnimeList's list: the Anime / Manga switch, status tabs
+/// "My list" tab for AniList: the Anime / Manga switch, status tabs
 /// with counts (AniList's words), search in the list, the sort / filter / display sheet (the
 /// account's custom lists are a filter, AniList's own sorts included), list and grid cards
 /// with the score in the account's format and AniList's airing countdown, quick +1 (asking
@@ -33,7 +33,7 @@ class _AnilistUserPageState extends State<AnilistUserPage> {
       AccountManagerSingleton().selectedAcc == AccountType.anilist &&
       UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
 
-  /// MyAnimeList's My List header: the switch and the list's own actions (pending edits,
+  /// The My List header: the switch and the list's own actions (pending edits,
   /// select); pushed from Home, the AniList buttons too.
   Widget _title(BuildContext context, Widget categorySwitch, [List<Widget> actions = const []]) {
     final canPop = !widget.embedded && (ModalRoute.of(context)?.canPop ?? false);

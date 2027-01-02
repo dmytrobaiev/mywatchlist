@@ -8,7 +8,7 @@ import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_feed_parts.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_social_ui.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart';
 
-/// One post of a feed in MyAnimeList's forum post look (the AniList app's activity row): author
+/// One post of a feed: author
 /// and time, the text under the name (behind a tap when it is a spoiler or sensitive), the title
 /// and group it is in, then the comments and the like. The row opens the post; the menu copies
 /// its link, opens it on kitsu.app and deletes the user's own post.
@@ -52,7 +52,7 @@ class KitsuFeedPostTile extends StatelessWidget {
       case _PostAction.copyLink:
         await Clipboard.setData(ClipboardData(text: url));
         if (context.mounted) {
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.Als_Link_Copied)));
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.Kit_Link_Copied)));
         }
       case _PostAction.browser:
         await openLink(context, url, confirm: false);
@@ -80,7 +80,7 @@ class KitsuFeedPostTile extends StatelessWidget {
       onSelected: (action) => _menu(context, action),
       itemBuilder: (_) => [
         PopupMenuItem(value: _PostAction.open, child: Text(s.Kso_Open_Post)),
-        PopupMenuItem(value: _PostAction.copyLink, child: Text(s.Als_Copy_Link)),
+        PopupMenuItem(value: _PostAction.copyLink, child: Text(s.Kit_Copy_Link)),
         PopupMenuItem(value: _PostAction.browser, child: Text(s.Open_In_Browser)),
         if (_mine) PopupMenuItem(value: _PostAction.delete, child: Text(s.Delete)),
       ],
@@ -158,7 +158,7 @@ class KitsuFeedPostTile extends StatelessWidget {
                     onPressed: onTap,
                     icon: const Icon(Icons.mode_comment_outlined, size: 18),
                     label: Text(
-                      post.commentsCount > 0 ? '${post.commentsCount}' : s.Als_Reply,
+                      post.commentsCount > 0 ? '${post.commentsCount}' : s.Kit_Reply,
                       semanticsLabel: s.Kc_Comment_Count(post.commentsCount),
                     ),
                   ),

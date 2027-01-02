@@ -19,21 +19,21 @@ export 'package:mywatchlist/widgets/Anilist/cards/anilist_quick_add_flow.dart'
     show AnilistCardEnvironment, AnilistCardScope, AnilistCardTitle, anilistAddOrEdit;
 
 // One NumberFormat per locale: a card is built many times while a row scrolls.
-final Map<String, NumberFormat> _compact = {};
+final Map<String, NumberFormat> _compactFormats = {};
 final Map<String, NumberFormat> _percent = {};
-String _compactOf(int n) => _compact.putIfAbsent(Intl.getCurrentLocale(), NumberFormat.compact).format(n);
+String _compactOf(int n) => _compactFormats.putIfAbsent(Intl.getCurrentLocale(), NumberFormat.compact).format(n);
 String _percentOf(int score) =>
     _percent.putIfAbsent(Intl.getCurrentLocale(), NumberFormat.percentPattern).format(score / 100);
 
-/// How an [AnilistTitleCard] is drawn (MyAnimeList's home card `DisplaySubType`).
+/// How an [AnilistTitleCard] is drawn.
 enum AnilistTitleCardLayout {
   /// The cover with the title over a bottom scrim, AniList's score and popularity top-start,
   /// an optional band along the top, an optional progress bar, and the status / "+" corner
-  /// bottom-end (MyAnimeList's compact home card).
+  /// bottom-end.
   compact,
 
   /// The cover, a bar with the score and the status button (short status, your score), then
-  /// the title and an optional line under it (MyAnimeList's comfortable card).
+  /// the title and an optional line under it.
   comfortable,
 }
 
@@ -57,8 +57,7 @@ CachedListStatus? anilistCardEntry({
 }
 
 /// The one AniList title card: Home rows, the season page, the people pages (and Explore,
-/// Search, the title page rows). Drawn like MyAnimeList's home card with its status corner:
-/// "+" when the title is not on the user's list (a tap adds it with the status for added
+/// Search, the title page rows), with its status corner: "+" when the title is not on the user's list (a tap adds it with the status for added
 /// titles, or opens the AniList editor, see [anilistAddOrEdit]), the status colour and icon
 /// when it is. The status comes from the shared list status cache, so the corner follows an
 /// edit made anywhere; nothing is asked to show it. Signed out, there is no corner.
@@ -493,8 +492,7 @@ class _ProgressPainter extends CustomPainter {
       old.value != value || old.track != track || old.color != color || old.direction != direction;
 }
 
-/// AniList's score (a percentage in anilist.co's colours) and popularity on a cover, like
-/// MyAnimeList's score and members badge.
+/// AniList's score (a percentage in anilist.co's colours) and popularity on a cover.
 class AnilistScoreBadge extends StatelessWidget {
   final int? score;
   final int? popularity;
@@ -568,7 +566,7 @@ String _semantics(CachedListStatus? entry, bool isAnime) {
   return S.current.Card_Edit_Status(status.label(isAnime: isAnime));
 }
 
-/// The status corner of a compact AniList card (MyAnimeList's `CardEditButton`): "+" on the
+/// The status corner of a compact AniList card: "+" on the
 /// image scrim off the list, the status colour and icon on it.
 class AnilistCardStatusButton extends StatelessWidget {
   final CachedListStatus? entry;
@@ -809,7 +807,7 @@ class _EntryScopeState extends State<_EntryScope> {
 // Rows and grids
 // ---------------------------------------------------------------------------------------------
 
-/// A lazy horizontal row of title cards with MyAnimeList's home row metrics: [cardHeight] tall
+/// A lazy horizontal row of title cards: [cardHeight] tall
 /// with 8 of padding, each card [cardWidth] wide plus 12 of side padding.
 class AnilistTitleRow extends StatelessWidget {
   final int itemCount;

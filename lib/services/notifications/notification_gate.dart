@@ -12,7 +12,7 @@ import 'notification_backend.dart';
 ///
 /// It is separate from airing reminders: the old "Airing reminders" master
 /// (`NotificationPreferences.subscribedAt`) no longer gates inbox or message notifications;
-/// the notifications units turn it into one airing switch per tracker.
+/// the airing reminders have one switch per tracker.
 ///
 /// ## Storage (frozen)
 ///

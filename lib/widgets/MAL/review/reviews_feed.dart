@@ -91,15 +91,14 @@ class ReviewsFeed extends ChangeNotifier {
   final Set<String> _seen = {};
   bool _loading = false;
   bool _failed = false;
+  bool _moreFailed = false;
   bool _hasMore = true;
-  bool _everLoaded = false;
   bool _hasLoadedOnce = false;
   int _page = 1;
   int _generation = 0;
   bool _disposed = false;
   ReviewSort _sort = ReviewSort.helpful;
   Set<String> _selectedTags;
-  Map<int, int> _distribution = const {};
 
   /// Loaded reviews, in server-returned order.
   List<AnimeReview> get reviews => List.unmodifiable(_reviews);
@@ -107,15 +106,13 @@ class ReviewsFeed extends ChangeNotifier {
 
   /// The first page failed.
   bool get failed => _failed;
+
+  /// A later page failed: paging waits for [retryMore].
+  bool get moreFailed => _moreFailed;
   bool get hasMore => _hasMore;
   bool get isEmpty => _reviews.isEmpty;
-  bool get everLoaded => _everLoaded;
   bool get hasLoadedOnce => _hasLoadedOnce;
   ReviewSort get sort => _sort;
-  Set<String> get selectedTags => _selectedTags;
-
-  /// Number of loaded reviews per score.
-  Map<int, int> get distribution => _distribution;
 
   /// Every MAL-supported server tag/flag for filtering.
   List<String> get tags => malReviewAllTags;
@@ -142,14 +139,21 @@ class ReviewsFeed extends ChangeNotifier {
       _hasMore = true;
       _loading = false;
       _failed = false;
-      _distribution = const {};
+      _moreFailed = false;
     }
     return loadMore();
   }
 
-  /// Loads the next page unless one is loading or none is left.
+  /// Tries the page that failed again.
+  Future<void> retryMore() {
+    _moreFailed = false;
+    return loadMore();
+  }
+
+  /// Loads the next page unless one is loading, none is left or the last one
+  /// failed (see [retryMore]).
   Future<void> loadMore() async {
-    if (_loading || !_hasMore || (_failed && _reviews.isNotEmpty)) return;
+    if (_loading || !_hasMore || _moreFailed) return;
     final gen = _generation;
     _loading = true;
     _failed = false;
@@ -166,17 +170,15 @@ class ReviewsFeed extends ChangeNotifier {
       }
       _reviews.addAll(added);
       _hasLoadedOnce = true;
-      if (added.isNotEmpty) _everLoaded = true;
       _hasMore = hasMore && added.isNotEmpty;
       _page++;
-      _distribution = reviewScoreDistribution(_reviews);
     } catch (e) {
-      debugPrint('Reviews of $category $id, page $_page failed: $e');
+      if (kDebugMode) debugPrint('Reviews of $category $id, page $_page failed: $e');
       if (_disposed || gen != _generation) return;
       if (_reviews.isEmpty) {
         _failed = true;
       } else {
-        _hasMore = false;
+        _moreFailed = true;
       }
     }
     _loading = false;

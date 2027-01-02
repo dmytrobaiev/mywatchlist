@@ -307,20 +307,4 @@ void main() {
     await expectLater(MalConnect.authGet('https://api.test/x', user: user),
         throwsA(isA<MalSessionExpired>()));
   });
-
-  test('makeAuthenticatedRequest sends JSON bodies with the bearer token',
-      () async {
-    late http.Request got;
-    final client = MockClient((req) async {
-      got = req;
-      return http.Response('{}', 200);
-    });
-    final user = _user(client: client);
-    final res = await user.makeAuthenticatedRequest('https://api.test/x',
-        method: 'PUT', body: {'a': 1});
-    expect(res!.statusCode, 200);
-    expect(got.method, 'PUT');
-    expect(got.headers['Authorization'], 'Bearer A1');
-    expect(got.body, '{"a":1}');
-  });
 }

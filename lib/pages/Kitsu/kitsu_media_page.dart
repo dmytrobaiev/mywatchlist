@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/screens/Kitsu/detail/kitsu_detail_screen.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media_detail.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 
-/// The native Kitsu title page ([KitsuDetailScreen], MAL's layout, Kitsu's data only), by
+/// The native Kitsu title page ([KitsuDetailScreen], Kitsu's data only), by
 /// Kitsu id or slug. Kept as the public name every Kitsu screen opens (`openKitsuTitle`).
 class KitsuMediaPage extends StatelessWidget {
   final KitsuMediaKind kind;

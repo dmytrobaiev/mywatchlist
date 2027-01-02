@@ -104,7 +104,7 @@ class _NumberBarState extends State<NumberBar> {
                 button: true,
                 label: widget.semanticLabel?.call(value),
                 excludeSemantics: widget.semanticLabel != null,
-                // Tonal chips; the selected one is outlined, as in DailyAL.
+                // Tonal chips; the selected one is outlined.
                 child: Material(
                   color: isSelected
                       ? scheme.secondaryContainer

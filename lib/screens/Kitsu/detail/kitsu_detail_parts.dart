@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/Kitsu/detail/kitsu_detail_sections.dart';
 import 'package:mywatchlist/screens/Kitsu/detail/kitsu_section_prefs.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart' show KitsuMyEntry;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart' show KitsuMyEntry;
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_rating.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_rows.dart' show kitsuStatusLabel;
 import 'package:mywatchlist/widgets/common/app_colors.dart';
@@ -12,7 +12,7 @@ import 'package:mywatchlist/widgets/common/custombutton.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 
 /// Title row (name, trailing widget, "view all" arrow) above a section body; the first section
-/// has none (the MAL page's frame).
+/// has none.
 class KitsuSectionFrame extends StatelessWidget {
   final KitsuDetailSection section;
   final bool isFirst;
@@ -152,7 +152,7 @@ class _KitsuSectionsCustomizerState extends State<KitsuSectionsCustomizer> {
   }
 }
 
-/// The library button of the page (the MAL page's FAB): spinner while the entry loads, the
+/// The library button of the page (a FAB): spinner while the entry loads, the
 /// Kitsu status with its icon and the user's rating in the account's system, shrinking to the
 /// icon once scrolled; "Add to library" off the library.
 Widget buildKitsuDetailFab({

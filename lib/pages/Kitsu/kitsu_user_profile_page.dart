@@ -28,9 +28,9 @@ class KitsuUserProfilePage extends StatelessWidget {
           return SafeArea(
             child: KitsuProfileMessage(
               icon: Icons.account_circle_outlined,
-              title: s.Prof_Sign_In_Title,
+              title: s.Kit_Profile_Sign_In_Title,
               body: s.Kitsu_Prof_Sign_In_Body,
-              actionLabel: s.Prof_Sign_In,
+              actionLabel: s.Kit_Sign_In,
               onAction: () => AppRoutes.signInAgain(context, AccountType.kitsu),
             ),
           );

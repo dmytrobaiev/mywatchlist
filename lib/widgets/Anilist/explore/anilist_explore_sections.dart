@@ -24,13 +24,12 @@ import 'package:mywatchlist/widgets/common/custombutton.dart' show PlainButton, 
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
-/// The seasonal picker of MyAnimeList's Explore page: a row of years, the four seasons under
+/// The seasonal picker of the Explore page: a row of years, the four seasons under
 /// it, then "Search by season" (the AniList season page of the picked season) and "Weekly
-/// anime" (the AniList calendar). Same rows, font sizes, gaps and margins as MyAnimeList's; the
-/// rows grow with the text size and the two buttons go one under the other when they do not
+/// anime" (the AniList calendar). The rows grow with the text size and the two buttons go one under the other when they do not
 /// fit side by side.
 class AnilistSeasonPicker extends StatefulWidget {
-  /// MyAnimeList's side margin of the picker.
+  /// Side margin of the picker.
   static const horizPadding = 20.0;
 
   const AnilistSeasonPicker({super.key, this.now});
@@ -60,7 +59,7 @@ class _AnilistSeasonPickerState extends State<AnilistSeasonPicker> {
 
   @override
   Widget build(BuildContext context) {
-    // MyAnimeList's rows are 45 high; they follow the text size so large text is not clipped.
+    // Rows are 45 high and follow the text size, so large text is not clipped.
     final rowHeight = MediaQuery.textScalerOf(context).scale(45);
     const listPadding = EdgeInsets.symmetric(horizontal: AnilistSeasonPicker.horizPadding);
     final base = Theme.of(context).textTheme.bodyMedium;
@@ -157,7 +156,7 @@ class AnilistCommunityBlock extends StatelessWidget {
       (
         Icons.forum_outlined,
         s.Hw_Tab_Forum,
-        () => AppRoutes.push<void>(context, const AnilistForumPage(standalone: true)),
+        () => AppRoutes.push<void>(context, const AnilistForumPage()),
         'alx-community-forum'
       ),
       (Icons.rate_review_outlined, s.Reviews, () => openAnilistReviews(context), 'alx-community-reviews'),
@@ -203,7 +202,7 @@ Future<void> openAnilistActivityFeed(BuildContext context) => AppRoutes.push<voi
 Future<void> openAnilistRecommendations(BuildContext context, {AnilistFeedsService? service}) =>
     AppRoutes.push<void>(context, AnilistRecommendationsPage(service: service));
 
-/// A recommendation as MyAnimeList's card: the two covers side by side (liked → recommended),
+/// A recommendation card: the two covers side by side (liked → recommended),
 /// their titles and the votes.
 class AnilistRecommendationCard extends StatelessWidget {
   final AnilistRecommendationPair item;
@@ -297,7 +296,7 @@ class AnilistRecommendationCard extends StatelessWidget {
   }
 }
 
-/// A review as MyAnimeList's review card: the cover, the title, the summary, the score and
+/// A review card: the cover, the title, the summary, the score and
 /// the reviewer.
 class AnilistReviewCard extends StatelessWidget {
   final AnilistReview review;
@@ -513,7 +512,7 @@ enum AnilistRandomSource {
   }
 }
 
-/// MyAnimeList's row of "surprise me" buttons over AniList: any popular title, then one of
+/// The row of "surprise me" buttons: any popular title, then one of
 /// the user's Watching, Planning and Paused lists (signed in).
 class AnilistRandomRow extends StatelessWidget {
   final String category;
@@ -607,7 +606,7 @@ Future<void> pickAnilistRandom(
     if (status == null) {
       final m = await anilistRandomTitle(service ?? AnilistDiscoverService.instance, category, random: r);
       if (m == null) {
-        error = S.current.Couldnt_connect_network;
+        error = S.current.Alp_Nothing_Found;
       } else {
         picked = (id: m.id, title: m.title, cover: m.coverUrl);
       }

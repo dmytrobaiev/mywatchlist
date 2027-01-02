@@ -11,7 +11,7 @@ typedef TranslateFn = Future<String> Function(
   required String to,
 });
 
-/// Machine translation of free text (synopsis now, character bios later).
+/// Machine translation of free text (synopses, character and person bios).
 ///
 /// One session cache keyed by language pair and text: reopening a page, or
 /// toggling the button twice, never asks the service again.

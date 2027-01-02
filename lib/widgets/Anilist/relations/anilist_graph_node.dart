@@ -11,7 +11,7 @@ import 'package:mywatchlist/widgets/graph/graph_labels.dart';
 const Size kAnilistGraphNodeSize = Size(124, 168);
 const double _cover = 96;
 
-/// One title of the AniList relation graph (MAL's `AnimeGraphNode`): round cover, title and
+/// One title of the AniList relation graph: round cover, title and
 /// "year · type", the ring coloured by the title's status in the user's AniList list.
 ///
 /// Built once per node. A selection or a list status change repaints only the ring (a

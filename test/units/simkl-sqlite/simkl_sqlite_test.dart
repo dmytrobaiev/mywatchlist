@@ -149,13 +149,13 @@ void main() {
   /// A first run that reads the whole list and saves it.
   Future<void> firstRun() async {
     final fake = FakeSimkl(listRoutes());
-    await listOf(fake).anime();
+    await listOf(fake).entries();
     expect(fake.paths, ['/sync/activities', '/sync/all-items/anime', '/ratings/anime']);
   }
 
   /// The saved list at once, then (awaited here) the activities check behind it.
   Future<List<ListEntryView>> coldStart(SimklListService service) async {
-    final shown = await service.anime();
+    final shown = await service.entries();
     await service.pendingCheck;
     return shown;
   }
@@ -180,7 +180,7 @@ void main() {
       final answers = Completer<void>();
       fake.gate = answers.future;
       final service = listOf(fake);
-      final shown = await service.anime();
+      final shown = await service.entries();
       expect(shown.map((e) => e.id), [1, 2]);
       expect(fake.calls, isEmpty, reason: 'Simkl has not answered yet');
       answers.complete();
@@ -200,10 +200,10 @@ void main() {
         owner: () => 'me',
         onChanges: (kind, changed, removedIds) => announced.addAll([for (final e in changed) e.id]),
       );
-      final shown = await withAnnounce.anime();
+      final shown = await withAnnounce.entries();
       expect(shown.map((e) => e.id), [1, 2], reason: 'the saved list first');
       await withAnnounce.pendingCheck;
-      final fresh = await withAnnounce.anime();
+      final fresh = await withAnnounce.entries();
       expect(fresh.map((e) => e.id), [3, 1, 2]);
       expect(fresh[1].progress, 5);
       expect(fake.paths, ['/sync/activities', '/sync/all-items/anime', '/ratings/anime'],
@@ -228,9 +228,9 @@ void main() {
       anime = [item(2, 'plantowatch')];
       final fake = FakeSimkl(listRoutes());
       final service = listOf(fake);
-      await service.anime();
+      await service.entries();
       await service.pendingCheck;
-      final fresh = await service.anime();
+      final fresh = await service.entries();
       expect(fresh.map((e) => e.id), [2]);
       expect(fake.paths, ['/sync/activities', '/sync/all-items/anime']);
       expect(fake.calls[1].queryParameters.containsKey('date_from'), isFalse);
@@ -240,7 +240,7 @@ void main() {
     test('a write of ours is saved: after a restart the change is pulled', () async {
       final first = FakeSimkl(listRoutes());
       final service = listOf(first);
-      final list = await service.anime();
+      final list = await service.entries();
       await service.save(list[1], status: ListEntryStatus.current);
       await Future<void>.delayed(const Duration(milliseconds: 50));
       // The app stops before reading the list again; Simkl's stamp has the one-second grain.
@@ -263,13 +263,13 @@ void main() {
       expect(list.map((e) => e.id), [1, 2]);
       expect(fake.paths, ['/sync/add-to-list', '/sync/activities', '/sync/all-items/anime']);
       expect(fake.calls[2].queryParameters['date_from'], 't1');
-      expect((await next.anime()).firstWhere((e) => e.id == 2).status, ListEntryStatus.current);
+      expect((await next.entries()).firstWhere((e) => e.id == 2).status, ListEntryStatus.current);
     });
 
     test('a removal of ours is saved: after a restart the whole list is read', () async {
       final first = FakeSimkl(listRoutes());
       final service = listOf(first);
-      final list = await service.anime();
+      final list = await service.entries();
       await service.removeMany([list[1]]);
       await Future<void>.delayed(const Duration(milliseconds: 50));
       anime = [item(1, 'watching', watched: 3)];
@@ -284,16 +284,16 @@ void main() {
       await firstRun();
       final fake = FakeSimkl(listRoutes());
       final other = listOf(fake, owner: 'someone');
-      await other.anime();
+      await other.entries();
       expect(fake.paths, ['/sync/activities', '/sync/all-items/anime', '/ratings/anime']);
       expect(await SimklStore.readText('${SimklStore.userPrefix('me')}list:anime:items', maxAge: const Duration(days: 1), now: now),
           isNotNull);
 
       var owner = 'me';
       final switching = SimklListService(client: FakeSimkl(listRoutes()).client, clock: () => now, owner: () => owner);
-      await switching.anime(force: true);
+      await switching.entries(force: true);
       owner = 'someone';
-      await switching.anime(force: true);
+      await switching.entries(force: true);
       expect(await SimklStore.readText('${SimklStore.userPrefix('me')}list:anime:items', maxAge: const Duration(days: 1), now: now),
           isNull);
     });
@@ -302,7 +302,7 @@ void main() {
       // First run: every list, the paused sessions, the settings.
       final first = FakeSimkl(listRoutes());
       for (final k in SimklKind.values) {
-        await listOf(first, kind: k).anime();
+        await listOf(first, kind: k).entries();
       }
       await listOf(first).playback();
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -320,7 +320,7 @@ void main() {
       final lists = [for (final k in SimklKind.values) listOf(fake, kind: k)];
       final settings = await SimklUser(client: fake.client, owner: () => 'me', now: () => now).settings();
       expect(settings.titleLanguage, SimklTitleLanguage.romaji);
-      final shown = await Future.wait([for (final l in lists) l.anime()]);
+      final shown = await Future.wait([for (final l in lists) l.entries()]);
       expect([for (final l in shown) l.length], [1, 2, 1]);
       final sessions = await lists[1].playback();
       expect(sessions.single.simklId, 1);
@@ -520,7 +520,7 @@ void main() {
     expect(await QueryCache.instance.readDiskRaw('mal:kept', now: now), isNotNull, reason: 'other trackers keep theirs');
 
     final fake = FakeSimkl(listRoutes());
-    await listOf(fake).anime();
+    await listOf(fake).entries();
     expect(fake.paths, ['/sync/activities', '/sync/all-items/anime', '/ratings/anime']);
   });
 }

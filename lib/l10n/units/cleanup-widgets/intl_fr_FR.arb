@@ -1,0 +1,15 @@
+{
+  "@@locale": "fr_FR",
+  "Ptw_Pick_Watch": "Choisir quoi regarder",
+  "Ptw_Pick_Read": "Choisir quoi lire",
+  "Ptw_Rolling_Watch": "Tirage au sort parmi vos titres à voir",
+  "Ptw_Rolling_Read": "Tirage au sort parmi vos titres à lire",
+  "Ptw_Picked_Watch": "Choisi parmi vos titres à voir",
+  "Ptw_Picked_Read": "Choisi parmi vos titres à lire",
+  "Ptw_Pick_For_Me": "Choisir pour moi",
+  "Ptw_Picking": "Tirage en cours",
+  "Ptw_Roll_Again": "Relancer",
+  "Edit_Times_Suffix": "fois",
+  "Card_Short_Rewatching": "RV",
+  "Card_Short_Rereading": "RL"
+}

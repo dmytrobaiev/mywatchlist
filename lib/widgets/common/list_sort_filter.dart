@@ -2411,8 +2411,6 @@ class FilterSingleSliderAccordion extends StatefulWidget {
   final double max;
   final int divisions;
   final double? activeValue;
-  final String minLabel;
-  final String maxLabel;
   final List<FilterSliderPreset> presets;
   final ValueChanged<double?> onChanged;
   final ValueChanged<bool>? onDraggingChanged;
@@ -2423,8 +2421,6 @@ class FilterSingleSliderAccordion extends StatefulWidget {
     required this.max,
     required this.divisions,
     required this.activeValue,
-    required this.minLabel,
-    required this.maxLabel,
     this.presets = const [],
     required this.onChanged,
     this.onDraggingChanged,

@@ -6,6 +6,7 @@ import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_json.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_people_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
@@ -215,10 +216,7 @@ class AnilistFeed {
   }
 
   /// `Page.pageInfo.hasNextPage` of [alias].
-  bool hasNext(String alias) {
-    final info = batch[alias]?['pageInfo'];
-    return info is Map && info['hasNextPage'] == true;
-  }
+  bool hasNext(String alias) => anilistHasNextPage(batch[alias]);
 }
 
 /// One media row of the home: what to ask and how many.
@@ -361,7 +359,8 @@ class AnilistFeedsService {
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
   AnilistDiskCache get _store => _disk ?? AnilistDiskCache.instance;
 
-  /// Requests this service sent (tests, diagnostics).
+  /// Requests this service sent.
+  @visibleForTesting
   int requests = 0;
 
   /// [feed] as saved on the device: AniList's raw answer and what it was read for.
@@ -455,6 +454,7 @@ class AnilistFeedsService {
   void clear() {
     _epoch++;
     _kept.clear();
+    _loading.clear();
     _parts.clear();
     _partsLoading.clear();
     _diskWaiters.clear();
@@ -656,7 +656,7 @@ class AnilistFeedsService {
       return Future.value(kept.feed);
     }
     final running = _loading[key];
-    if (running != null) return running;
+    if (running != null && !force) return running;
     final epoch = _epoch;
     final since = AnilistDiskCache.epoch;
     // The account, title language and adult switch too: a key given without them (a page
@@ -675,7 +675,8 @@ class AnilistFeedsService {
       return feed;
     }
 
-    final future = read().then((feed) {
+    late final Future<AnilistFeed> future;
+    future = read().then((feed) {
       if (epoch == _epoch) {
         _ensureRegistered();
         _kept.remove(key);
@@ -686,8 +687,7 @@ class AnilistFeedsService {
       }
       return feed;
     }).whenComplete(() {
-      // A block body: `remove` returns this very future, which whenComplete would await.
-      _loading.remove(key);
+      if (identical(_loading[key], future)) _loading.remove(key);
     });
     return _loading[key] = future;
   }

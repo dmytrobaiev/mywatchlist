@@ -14,9 +14,9 @@ import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 ({String lead, String text}) describeKitsuNotification(KitsuNotification n, S s) {
   final name = n.user?.name ?? '';
   final lead = n.others > 0 ? '$name ${s.Ksh_And_Others(n.others)}' : name;
-  final title = n.mediaTitle ?? s.Aln_Unknown_Title;
+  final title = n.mediaTitle ?? s.Kit_Unknown_Title;
   return switch (n.kind) {
-    KitsuNotificationKind.follow => (lead: lead, text: s.Aln_Following),
+    KitsuNotificationKind.follow => (lead: lead, text: s.Kit_Started_Following),
     KitsuNotificationKind.postMention => (lead: lead, text: s.Ksh_Notif_Post_Mention),
     KitsuNotificationKind.commentMention => (lead: lead, text: s.Ksh_Notif_Comment_Mention),
     KitsuNotificationKind.reply => (lead: lead, text: s.Ksh_Notif_Reply),
@@ -55,7 +55,7 @@ Future<void> openKitsuNotification(BuildContext context, KitsuNotification n) as
   }
 }
 
-/// One row of the inbox in MyAnimeList's inbox look: the person's picture (or the title's
+/// One row of the inbox: the person's picture (or the title's
 /// poster), the sentence (bold while unread), the text of the post and the time (accent while
 /// unread) on a tinted row until it is read. A tap opens its target.
 class KitsuNotificationTile extends StatelessWidget {
@@ -99,7 +99,7 @@ class KitsuNotificationTile extends StatelessWidget {
     final excerpt = n.excerpt?.replaceAll(RegExp(r'\s+'), ' ');
     final time = kitsuTimeAgo(n.time);
     return Semantics(
-      label: unread ? s.Aln_Unread : null,
+      label: unread ? s.Kit_Unread : null,
       child: Material(
         color: unread ? scheme.secondaryContainer.withValues(alpha: 0.35) : Colors.transparent,
         child: InkWell(

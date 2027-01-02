@@ -13,11 +13,15 @@ import 'package:mywatchlist/services/api/mwl_api.dart';
 /// Where the studios directory is.
 enum StudiosStage { loading, loaded, empty, error }
 
-/// The pages of the studios directory (MyAnimeList's `/company`, 50 per page, logos) for one
-/// search text, no widget. MAL's directory stops after about 2,050 companies; the whole
-/// directory (no search text) then goes on with the other producers of MAL's search form, A to
-/// Z, without logos, so every studio is listed. The screen calls [start] for a new text and [loadMore] near the end
-/// of the list; [onChanged] runs after every change. An answer for an older text is dropped.
+/// The pages of the studios directory for one search text, no widget: Tenrai's producers
+/// (25 per page, most favorited first, with logos), or MyAnimeList's `/company` pages through
+/// the mwl-api when Tenrai fails on the first page. The source of the first page serves the
+/// whole query, as the two differ in page size and order. The directory ends after about
+/// 2,050 companies; the whole directory (no search text) then goes on with the other
+/// producers of MAL's search form, A to Z, without logos, so every studio is listed.
+///
+/// The screen calls [start] for a new text and [loadMore] near the end of the list;
+/// [onChanged] runs after every change. An answer for an older text is dropped.
 class StudiosPager {
   StudiosPager({
     required this.onChanged,
@@ -27,6 +31,7 @@ class StudiosPager {
         _fetchOthers = fetchOthers ?? defaultFetchOthers;
 
   /// Every producer of MAL's search form (id to name), for the end of the directory.
+  @visibleForTesting
   static Future<Map<int, String>?> Function() defaultFetchOthers = _mwlStudios;
 
   static Future<Map<int, String>?> _mwlStudios() async {
@@ -76,35 +81,47 @@ class StudiosPager {
     );
   }
 
-  /// The source of every pager built without `fetch` (tests replace it).
-  static Future<CompanyPageHtml?> Function(String query, int page) defaultFetch = _tenraiOrMwl;
-
-  static Future<CompanyPageHtml?> _tenraiOrMwl(String query, int page) async {
-    try {
-      final res = await TenraiApi().searchProducers(
-        q: query.isEmpty ? null : query,
-        orderBy: ProducersQueryOrderBy.favorites,
-        sort: SearchQuerySort.desc,
-        page: page,
-        limit: 25,
-      );
-      return producersToCompanyPage(res);
-    } catch (e) {
-      if (kDebugMode) debugPrint('Tenrai producers failed, falling back to MAL HTML: $e');
-      return MwlApi.i.getCompanies(query: query, page: page);
-    }
-  }
+  /// One source for every pager built without `fetch`, in place of Tenrai and MAL; null =
+  /// the real sources.
+  @visibleForTesting
+  static Future<CompanyPageHtml?> Function(String query, int page)? defaultFetch;
 
   @visibleForTesting
   static void reset() {
-    defaultFetch = _tenraiOrMwl;
+    defaultFetch = null;
     defaultFetchOthers = _mwlStudios;
+  }
+
+  /// Whether MyAnimeList's pages serve the current query (Tenrai failed on its first page).
+  bool _fromMal = false;
+
+  Future<CompanyPageHtml?> _pageOf(String query, int page) async {
+    final fetch = _fetch;
+    if (fetch != null) return fetch(query, page);
+    if (page == 1) _fromMal = false;
+    if (!_fromMal) {
+      try {
+        final res = await TenraiApi().searchProducers(
+          q: query.isEmpty ? null : query,
+          orderBy: ProducersQueryOrderBy.favorites,
+          sort: SearchQuerySort.desc,
+          page: page,
+          limit: 25,
+        );
+        return producersToCompanyPage(res);
+      } catch (e) {
+        if (kDebugMode) debugPrint('Tenrai producers failed: $e');
+        if (page > 1) return null;
+        _fromMal = true;
+      }
+    }
+    return MwlApi.i.getCompanies(query: query, page: page);
   }
 
   static const int _pageSize = 50;
 
   final void Function() onChanged;
-  final Future<CompanyPageHtml?> Function(String query, int page) _fetch;
+  final Future<CompanyPageHtml?> Function(String query, int page)? _fetch;
   final Future<Map<int, String>?> Function() _fetchOthers;
 
   /// Producers left after MAL's directory, A to Z (null until the directory ended).
@@ -136,7 +153,7 @@ class StudiosPager {
     loadMoreFailed = false;
     stage = StudiosStage.loading;
     _notify();
-    final result = await _fetch(query, 1);
+    final result = await _pageOf(query, 1);
     if (_disposed || token != _token) return;
     if (result == null) {
       failure = await SearchFailures.classify(StateError('studios'));
@@ -161,7 +178,7 @@ class StudiosPager {
       await _loadOthers(token);
       return;
     }
-    final result = await _fetch(query, _page + 1);
+    final result = await _pageOf(query, _page + 1);
     if (_disposed || token != _token) return;
     loadingMore = false;
     if (result == null) {

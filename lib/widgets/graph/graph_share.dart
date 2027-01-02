@@ -115,7 +115,7 @@ Future<Uint8List?> captureGraphPng({
         logo = (await codec.getNextFrame()).image;
         codec.dispose();
       } catch (e) {
-        debugPrint('Graph image: logo not loaded: $e');
+        if (kDebugMode) debugPrint('Graph image: logo not loaded: $e');
       }
     }
     return await composeGraphPng(
@@ -127,7 +127,7 @@ Future<Uint8List?> captureGraphPng({
       logo: logo,
     );
   } catch (e) {
-    debugPrint('Graph capture failed: $e');
+    if (kDebugMode) debugPrint('Graph capture failed: $e');
     return null;
   } finally {
     captured?.dispose();
@@ -145,7 +145,7 @@ Future<bool> shareGraphPng(Uint8List png, String fileStem) async {
     await Share.shareXFiles([XFile(file.path, mimeType: 'image/png')]);
     return true;
   } catch (e) {
-    debugPrint('Graph share failed: $e');
+    if (kDebugMode) debugPrint('Graph share failed: $e');
     return false;
   }
 }

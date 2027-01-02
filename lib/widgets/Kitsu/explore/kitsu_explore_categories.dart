@@ -7,7 +7,7 @@ import 'package:mywatchlist/widgets/Kitsu/explore/kitsu_explore_images.dart';
 import 'package:mywatchlist/widgets/Kitsu/explore/kitsu_explore_ui.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_format.dart';
 
-/// Size of a ranking, category group or format card in a row (MyAnimeList's 140 x 104).
+/// Size of a ranking, category group or format card in a row.
 const double kKitsuCardWidth = 140;
 const double kKitsuCardHeight = 104;
 
@@ -39,8 +39,7 @@ String kitsuSeasonLabel(String season) {
 KitsuMediaQuery kitsuSeasonQuery(String season, int year) =>
     KitsuMediaQuery(isAnime: true, filters: {'season': season, 'seasonYear': '$year'}, sort: '-userCount');
 
-/// The ranking cards of the Kitsu Explore tab and search home (MyAnimeList's
-/// `rankingEntries`, over Kitsu's sorts and filters).
+/// The ranking cards of the Kitsu Explore tab and search home, over Kitsu's sorts and filters.
 enum KitsuRankingId {
   upcoming,
   popular,
@@ -83,8 +82,8 @@ const List<String> kKitsuAnimeSubtypes = ['TV', 'movie', 'OVA', 'ONA', 'special'
 /// The manga subtypes of Kitsu in the Formats row's order.
 const List<String> kKitsuMangaSubtypes = ['manga', 'novel', 'manhua', 'manhwa', 'oneshot', 'doujin', 'oel'];
 
-/// The rankings of [isAnime] in the order the row shows them: MyAnimeList's (upcoming, popular,
-/// top, airing, favourites, then by format) with Kitsu's trending and seasons. [now] gives this
+/// The rankings of [isAnime] in the order the row shows them (upcoming, popular, top, airing,
+/// favourites, then by format) with Kitsu's trending and seasons. [now] gives this
 /// and next season.
 List<KitsuRanking> kitsuRankings(bool isAnime, {DateTime? now}) {
   final s = S.current;
@@ -124,7 +123,7 @@ List<KitsuRanking> kitsuRankings(bool isAnime, {DateTime? now}) {
       bySubtype(KitsuRankingId.special, s.Top_Specials, 'special'),
       bySubtype(KitsuRankingId.tv, s.Top_TV_Shows, 'TV'),
       bySubtype(KitsuRankingId.ona, s.Top_ONA, 'ONA'),
-      bySubtype(KitsuRankingId.music, s.Alfx_Top_Music, 'music'),
+      bySubtype(KitsuRankingId.music, s.Kit_Top_Music, 'music'),
     ];
   }
   return [
@@ -138,8 +137,8 @@ List<KitsuRanking> kitsuRankings(bool isAnime, {DateTime? now}) {
     bySubtype(KitsuRankingId.oel, s.Kse_Top_Oel, 'oel'),
     r(KitsuRankingId.popular, s.Top_Manga_Bypopularity, Icons.local_fire_department_rounded, q('-userCount')),
     r(KitsuRankingId.trending, s.Kitsu_Trending_Manga, Icons.trending_up_rounded, q('-userCount'), trending: true),
-    r(KitsuRankingId.publishing, s.Al_Sec_Publishing, Icons.sensors_rounded, q('-userCount', status: 'current')),
-    r(KitsuRankingId.upcoming, s.Alx_Sec_Upcoming_Manga, Icons.event_available_rounded,
+    r(KitsuRankingId.publishing, s.Kitsu_Row_Publishing, Icons.sensors_rounded, q('-userCount', status: 'current')),
+    r(KitsuRankingId.upcoming, s.Kit_Sec_Upcoming_Manga, Icons.event_available_rounded,
         q('-userCount', status: 'upcoming')),
     r(KitsuRankingId.favourites, s.Top_Favorite_Manga, Icons.favorite_rounded, q('-favoritesCount')),
   ];
@@ -165,7 +164,7 @@ Widget _rankingCard(BuildContext context, KitsuRanking e,
       onTap: () => openKitsuRanking(context, e),
     );
 
-/// The rankings of [isAnime] as a row of picture cards (MyAnimeList's) that open the list of
+/// The rankings of [isAnime] as a row of picture cards that open the list of
 /// that ranking.
 class KitsuRankingsRow extends StatelessWidget {
   final bool isAnime;
@@ -226,10 +225,9 @@ IconData kitsuSubtypeIcon(String subtype) => switch (subtype.toLowerCase()) {
       _ => Icons.menu_book_rounded,
     };
 
-/// MyAnimeList's genre groups over Kitsu's category tree: the root categories that hold the
-/// others (Elements, Themes, Setting, Target demographics, Dynamic). Kitsu's other roots are
-/// loose adult tags or content warnings: left out, as MyAnimeList leaves out its explicit
-/// genres.
+/// The genre groups of Kitsu's category tree: the root categories that hold the others
+/// (Elements, Themes, Setting, Target demographics, Dynamic). Kitsu's other roots are loose
+/// adult tags or content warnings: left out.
 enum KitsuCategoryGroup {
   elements('elements'),
   themes('themes'),
@@ -247,7 +245,7 @@ enum KitsuCategoryGroup {
     return switch (this) {
       elements => s.Kse_Group_Elements,
       themes => s.Explore_Genre_Themes,
-      setting => s.Alfx_Group_Setting,
+      setting => s.Kit_Group_Setting,
       demographics => s.Explore_Genre_Demographics,
       dynamic => s.Kse_Group_Dynamic,
     };
@@ -266,7 +264,7 @@ enum KitsuCategoryGroup {
 KitsuMediaQuery kitsuCategoryQuery(bool isAnime, String slug) =>
     KitsuMediaQuery(isAnime: isAnime, filters: {'categories': slug}, sort: '-userCount');
 
-/// The category groups as MyAnimeList's picture cards; a card opens the categories of its
+/// The category groups as picture cards; a card opens the categories of its
 /// group. The row comes from the app's tables: it never waits for the network.
 class KitsuCategoryGroupsRow extends StatelessWidget {
   final bool isAnime;
@@ -295,7 +293,7 @@ class KitsuCategoryGroupsRow extends StatelessWidget {
   }
 }
 
-/// Opens the categories of [group] in a sheet of tiles (MyAnimeList's genre sheet): its
+/// Opens the categories of [group] in a sheet of tiles: its
 /// categories, then those that hold others under their own heading.
 Future<void> showKitsuCategoryGroup(
   BuildContext context, {

@@ -3,6 +3,7 @@ import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart'
     show AnilistThread, AnilistThreadPage;
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_json.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_viewer.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
@@ -16,8 +17,6 @@ export 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart' 
 DateTime? _time(Object? seconds) => seconds is num
     ? DateTime.fromMillisecondsSinceEpoch(seconds.toInt() * 1000)
     : null;
-
-int _int(Object? v) => v is num ? v.toInt() : 0;
 
 String _str(Object? v) => v is String ? v : '';
 
@@ -36,7 +35,7 @@ class AnilistSocialUser {
     if (json is! Map) return null;
     final avatar = json['avatar'];
     return AnilistSocialUser(
-      id: _int(json['id']),
+      id: anilistInt(json['id']),
       name: _str(json['name']),
       avatarUrl: avatar is Map ? avatar['medium'] as String? : null,
     );
@@ -146,7 +145,7 @@ class AnilistMediaRef {
     final title = json['title'];
     final cover = json['coverImage'];
     return AnilistMediaRef(
-      id: _int(json['id']),
+      id: anilistInt(json['id']),
       title: title is Map ? _str(title['userPreferred']) : '',
       category: json['type'] == 'MANGA' ? 'manga' : 'anime',
       coverUrl: cover is Map ? (cover['large'] ?? cover['medium']) as String? : null,
@@ -199,21 +198,21 @@ class AnilistThreadDetail {
   ''';
 
   factory AnilistThreadDetail.fromJson(Map<String, dynamic> json) => AnilistThreadDetail(
-        id: _int(json['id']),
+        id: anilistInt(json['id']),
         title: _str(json['title']).trim(),
         bodyHtml: _str(json['body']),
         user: AnilistSocialUser.fromJson(json['user']),
         createdAt: _time(json['createdAt']),
-        replyCount: _int(json['replyCount']),
-        viewCount: _int(json['viewCount']),
-        likeCount: _int(json['likeCount']),
+        replyCount: anilistInt(json['replyCount']),
+        viewCount: anilistInt(json['viewCount']),
+        likeCount: anilistInt(json['likeCount']),
         isLiked: json['isLiked'] == true,
         isSubscribed: json['isSubscribed'] == true,
         isLocked: json['isLocked'] == true,
         isSticky: json['isSticky'] == true,
         categories: [
           for (final c in (json['categories'] as List? ?? const []))
-            if (c is Map && c['id'] is num) AnilistForumCategory(_int(c['id']), _str(c['name'])),
+            if (c is Map && c['id'] is num) AnilistForumCategory(anilistInt(c['id']), _str(c['name'])),
         ],
         media: [
           for (final m in (json['mediaCategories'] as List? ?? const []))
@@ -275,11 +274,11 @@ class AnilistComment {
 
   /// Reads a comment; `childComments` is a JSON scalar of the same shape (with HTML too).
   factory AnilistComment.fromJson(Map json) => AnilistComment(
-        id: _int(json['id']),
+        id: anilistInt(json['id']),
         html: _str(json['comment']),
         user: AnilistSocialUser.fromJson(json['user']),
         createdAt: _time(json['createdAt']),
-        likeCount: _int(json['likeCount']),
+        likeCount: anilistInt(json['likeCount']),
         isLiked: json['isLiked'] == true,
         isLocked: json['isLocked'] == true,
         children: [
@@ -437,7 +436,7 @@ class AnilistActivity {
     if (kind == null) return null;
     final message = kind == AnilistActivityKind.message;
     return AnilistActivity(
-      id: _int(json['id']),
+      id: anilistInt(json['id']),
       kind: kind,
       user: AnilistSocialUser.fromJson(message ? json['messenger'] : json['user']),
       recipient: message ? AnilistSocialUser.fromJson(json['recipient']) : null,
@@ -446,8 +445,8 @@ class AnilistActivity {
       progress: json['progress'] as String?,
       media: AnilistMediaRef.fromJson(json['media']),
       createdAt: _time(json['createdAt']),
-      likeCount: _int(json['likeCount']),
-      replyCount: _int(json['replyCount']),
+      likeCount: anilistInt(json['likeCount']),
+      replyCount: anilistInt(json['replyCount']),
       isLiked: json['isLiked'] == true,
       isSubscribed: json['isSubscribed'] == true,
       isPinned: json['isPinned'] == true,
@@ -513,11 +512,11 @@ class AnilistActivityReply {
   static AnilistActivityReply? fromJson(Object? json) {
     if (json is! Map || json['id'] is! num) return null;
     return AnilistActivityReply(
-      id: _int(json['id']),
+      id: anilistInt(json['id']),
       html: _str(json['text']),
       user: AnilistSocialUser.fromJson(json['user']),
       createdAt: _time(json['createdAt']),
-      likeCount: _int(json['likeCount']),
+      likeCount: anilistInt(json['likeCount']),
       isLiked: json['isLiked'] == true,
     );
   }
@@ -605,12 +604,12 @@ class AnilistReview {
   static AnilistReview? fromJson(Object? json) {
     if (json is! Map || json['id'] is! num) return null;
     return AnilistReview(
-      id: _int(json['id']),
+      id: anilistInt(json['id']),
       summary: _str(json['summary']).trim(),
       bodyHtml: _str(json['body']),
-      score: _int(json['score']),
-      rating: _int(json['rating']),
-      ratingAmount: _int(json['ratingAmount']),
+      score: anilistInt(json['score']),
+      rating: anilistInt(json['rating']),
+      ratingAmount: anilistInt(json['ratingAmount']),
       userRating: AnilistReviewVote.of(json['userRating']),
       isPrivate: json['private'] == true,
       user: AnilistSocialUser.fromJson(json['user']),
@@ -701,12 +700,6 @@ class AnilistSocialService {
   Future<Map<String, dynamic>> _read(String query, Map<String, dynamic> variables) =>
       _gql.query(query, variables: variables, auth: signedIn);
 
-  static bool _hasNext(Object? page) {
-    if (page is! Map) return false;
-    final info = page['pageInfo'];
-    return info is Map && info['hasNextPage'] == true;
-  }
-
   // ---------------------------------------------------------------- forum
 
   static const String _threadRow = '''
@@ -744,7 +737,7 @@ class AnilistSocialService {
         for (final t in (rows is List ? rows : const []))
           if (t is Map<String, dynamic> && t['id'] is num) AnilistThread.fromJson(t),
       ],
-      hasNext: _hasNext(pageData),
+      hasNext: anilistHasNextPage(pageData),
     );
   }
 
@@ -786,7 +779,7 @@ class AnilistSocialService {
         for (final c in (rows is List ? rows : const []))
           if (c is Map && c['id'] is num) AnilistComment.fromJson(c),
       ],
-      hasNext: _hasNext(page),
+      hasNext: anilistHasNextPage(page),
     );
   }
 
@@ -903,7 +896,7 @@ class AnilistSocialService {
         for (final a in (rows is List ? rows : const []))
           if (AnilistActivity.fromJson(a) case final activity?) activity,
       ],
-      hasNext: _hasNext(pageData),
+      hasNext: anilistHasNextPage(pageData),
     );
   }
 
@@ -1015,7 +1008,7 @@ class AnilistSocialService {
         for (final r in (rows is List ? rows : const []))
           if (AnilistReview.fromJson(r) case final review?) review,
       ],
-      hasNext: _hasNext(pageData),
+      hasNext: anilistHasNextPage(pageData),
     );
   }
 
@@ -1059,8 +1052,8 @@ class AnilistSocialService {
     if (r is! Map) throw const AnilistError(404, 'RateReview answered nothing');
     return AnilistReview(
       id: id,
-      rating: _int(r['rating']),
-      ratingAmount: _int(r['ratingAmount']),
+      rating: anilistInt(r['rating']),
+      ratingAmount: anilistInt(r['ratingAmount']),
       userRating: AnilistReviewVote.of(r['userRating']),
     );
   }
@@ -1120,7 +1113,7 @@ class AnilistSocialService {
         for (final u in (rows is List ? rows : const []))
           if (AnilistSocialUser.fromJson(u) case final user?) user,
       ],
-      hasNext: _hasNext(pageData),
+      hasNext: anilistHasNextPage(pageData),
     );
   }
 
@@ -1163,7 +1156,7 @@ class AnilistSocialService {
           if (c.id == id) return c.html;
         }
       }
-      if (!_hasNext(pageData)) break;
+      if (!anilistHasNextPage(pageData)) break;
     }
     return null;
   }

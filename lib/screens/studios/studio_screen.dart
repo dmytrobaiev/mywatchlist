@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui show ImageByteFormat;
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle, Uint8List;
@@ -42,6 +43,11 @@ class StudioScreen extends StatefulWidget {
   @override
   State<StudioScreen> createState() => _StudioScreenState();
 }
+
+/// The letter drawn in place of a missing logo. A deep link without a slug gives an
+/// empty name until the page answers.
+String studioInitial(String name) =>
+    name.isEmpty ? '?' : name.characters.first.toUpperCase();
 
 /// How the studio's anime are laid out.
 enum StudioAnimeDisplay { grid3, grid2, list }
@@ -182,9 +188,7 @@ class _StudioScreenState extends State<StudioScreen> {
   /// The logo takes the screen's width (a square), at most 55 % of its height.
   double _headerHeight(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final side =
-        size.width < size.height * 0.55 ? size.width : size.height * 0.55;
-    return side;
+    return size.width < size.height * 0.55 ? size.width : size.height * 0.55;
   }
 
   bool _onScroll(ScrollNotification n) {
@@ -543,7 +547,7 @@ class _Header extends StatelessWidget {
                 padding: EdgeInsets.fromLTRB(16, top * 0.6, 16, 16),
                 child: Center(
                   child: Text(
-                    name.characters.first.toUpperCase(),
+                    studioInitial(name),
                     style: const TextStyle(fontSize: 96, color: Colors.black38),
                   ),
                 ),
@@ -655,7 +659,7 @@ class _AnimeBar extends SliverPersistentHeaderDelegate {
       old.sortLabel != sortLabel ||
       old.filterCount != filterCount ||
       old.display != display ||
-      old.types != types;
+      !setEquals(old.types, types);
 
   static IconData _displayIcon(StudioAnimeDisplay d) => switch (d) {
         StudioAnimeDisplay.grid3 => Icons.apps_rounded,

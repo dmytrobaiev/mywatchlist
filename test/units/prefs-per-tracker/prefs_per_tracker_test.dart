@@ -15,7 +15,7 @@ void main() {
     Preferences.reset();
   });
 
-  test('a setting changed on one tracker stays on that tracker (#349)', () async {
+  test('a setting changed on one tracker stays on that tracker', () async {
     final bloc = await _bloc();
     final nsfw = bloc.state.general.nsfw;
     bloc.add(GeneralPreferencesChanged((p) => p.copyWith(nsfw: !nsfw)));

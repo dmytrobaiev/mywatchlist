@@ -1,0 +1,10 @@
+{
+  "@@locale": "de_DE",
+  "Time_Years_Ago": "vor {count} Jahren",
+  "Time_Months_Ago": "vor {count} Monaten",
+  "Time_Weeks_Ago": "vor {count} Wochen",
+  "Time_Days_Ago": "vor {count} Tagen",
+  "Time_Hours_Ago": "vor {count} Stunden",
+  "Time_Minutes_Ago": "vor {count} Minuten",
+  "Time_Seconds_Ago": "vor {count} Sekunden"
+}

@@ -4,18 +4,17 @@ import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_json.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_viewer.dart';
 import 'package:mywatchlist/user/base_user.dart' show AuthStatus;
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart' show SyncDates;
 
-int _int(Object? v) => v is num ? v.toInt() : 0;
-int? _intOrNull(Object? v) => v is num ? v.toInt() : null;
-String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
 List<Map<String, dynamic>> _maps(Object? v) => [
       if (v is List)
         for (final e in v)
@@ -65,17 +64,17 @@ class AnilistTitleRef {
     final title = json['title'];
     final cover = json['coverImage'];
     final entry = json['mediaListEntry'];
-    final score = _int(json['weightedScore']);
+    final score = anilistInt(json['weightedScore']);
     return AnilistTitleRef(
-      id: _int(json['id']),
+      id: anilistInt(json['id']),
       category: json['type'] == 'MANGA' ? 'manga' : 'anime',
-      title: title is Map ? _text(title['userPreferred']) ?? '' : '',
-      coverUrl: cover is Map ? _text(cover['large']) : null,
-      format: _text(json['format']),
-      status: _text(json['status']),
-      year: _intOrNull(json['seasonYear']),
+      title: title is Map ? anilistText(title['userPreferred']) ?? '' : '',
+      coverUrl: cover is Map ? anilistText(cover['large']) : null,
+      format: anilistText(json['format']),
+      status: anilistText(json['status']),
+      year: anilistIntOrNull(json['seasonYear']),
       score: score > 0 ? score : null,
-      listStatus: entry is Map ? _text(entry['status']) : null,
+      listStatus: entry is Map ? anilistText(entry['status']) : null,
     );
   }
 }
@@ -105,11 +104,11 @@ class AnilistMediaPerson {
     final name = json['name'];
     final image = json['image'];
     return AnilistMediaPerson(
-      id: _int(json['id']),
-      name: name is Map ? _text(name['userPreferred']) ?? '' : '',
-      imageUrl: image is Map ? _text(image['medium']) : null,
-      language: _text(json['languageV2']),
-      favourites: _intOrNull(json['favourites']),
+      id: anilistInt(json['id']),
+      name: name is Map ? anilistText(name['userPreferred']) ?? '' : '',
+      imageUrl: image is Map ? anilistText(image['medium']) : null,
+      language: anilistText(json['languageV2']),
+      favourites: anilistIntOrNull(json['favourites']),
     );
   }
 }
@@ -135,7 +134,7 @@ class AnilistCastEdge {
     bool japanese(AnilistMediaPerson p) => p.language?.toUpperCase() == 'JAPANESE';
     return AnilistCastEdge(
       character: character,
-      role: _text(json['role']),
+      role: anilistText(json['role']),
       voiceActors: actors.length < 2 || actors.every(japanese)
           ? actors
           : [...actors.where(japanese), ...actors.where((p) => !japanese(p))],
@@ -152,7 +151,7 @@ class AnilistStaffEdge {
 
   static AnilistStaffEdge? fromJson(Map<String, dynamic> json) {
     final person = AnilistMediaPerson.fromJson(json['node']);
-    return person == null ? null : AnilistStaffEdge(person: person, role: _text(json['role']));
+    return person == null ? null : AnilistStaffEdge(person: person, role: anilistText(json['role']));
   }
 }
 
@@ -298,8 +297,8 @@ class AnilistRecommendation {
     final media = AnilistTitleRef.fromJson(json['mediaRecommendation']);
     if (media == null) return null;
     return AnilistRecommendation(
-      id: _int(json['id']),
-      rating: _int(json['rating']),
+      id: anilistInt(json['id']),
+      rating: anilistInt(json['rating']),
       media: media,
       userRating: voteOf(json['userRating']),
     );
@@ -714,24 +713,24 @@ class AnilistMediaDetail {
     final category = json['type'] == 'MANGA' ? 'manga' : 'anime';
     final isAnime = category == 'anime';
     final titles = json['title'];
-    String? title(String key) => titles is Map ? _text(titles[key]) : null;
+    String? title(String key) => titles is Map ? anilistText(titles[key]) : null;
     final cover = json['coverImage'];
     final trailer = json['trailer'];
     final next = json['nextAiringEpisode'];
     final stats = json['stats'];
     final entryJson = json['mediaListEntry'];
-    final id = _int(json['id']);
-    final format = _text(json['format']);
+    final id = anilistInt(json['id']);
+    final format = anilistText(json['format']);
     final mainTitle = title('userPreferred') ?? title('romaji') ?? title('english') ?? title('native') ?? '';
 
     final options = viewer?['mediaListOptions'];
     return AnilistMediaDetail(
       id: id,
-      malId: _intOrNull(json['idMal']),
+      malId: anilistIntOrNull(json['idMal']),
       category: category,
       format: format,
-      status: _text(json['status']),
-      siteUrl: _text(json['siteUrl']) ?? 'https://anilist.co/$category/$id',
+      status: anilistText(json['status']),
+      siteUrl: anilistText(json['siteUrl']) ?? 'https://anilist.co/$category/$id',
       isAdult: json['isAdult'] == true,
       title: mainTitle,
       romaji: title('romaji'),
@@ -739,117 +738,117 @@ class AnilistMediaDetail {
       native: title('native'),
       synonyms: [
         for (final s in (json['synonyms'] as List? ?? const []))
-          if (_text(s) case final t?) t,
+          if (anilistText(s) case final t?) t,
       ],
-      hashtag: _text(json['hashtag']),
-      description: _text(json['description']),
-      season: _text(json['season']),
-      seasonYear: _intOrNull(json['seasonYear']),
+      hashtag: anilistText(json['hashtag']),
+      description: anilistText(json['description']),
+      season: anilistText(json['season']),
+      seasonYear: anilistIntOrNull(json['seasonYear']),
       startDate: SyncDates.fromFuzzy(json['startDate']),
       endDate: SyncDates.fromFuzzy(json['endDate']),
-      episodes: _intOrNull(json['episodes']),
-      duration: _intOrNull(json['duration']),
-      chapters: _intOrNull(json['chapters']),
-      volumes: _intOrNull(json['volumes']),
-      source: _text(json['source']),
-      country: _text(json['countryOfOrigin']),
+      episodes: anilistIntOrNull(json['episodes']),
+      duration: anilistIntOrNull(json['duration']),
+      chapters: anilistIntOrNull(json['chapters']),
+      volumes: anilistIntOrNull(json['volumes']),
+      source: anilistText(json['source']),
+      country: anilistText(json['countryOfOrigin']),
       isLicensed: json['isLicensed'] is bool ? json['isLicensed'] as bool : null,
       genres: [
         for (final g in (json['genres'] as List? ?? const []))
-          if (_text(g) case final t?) t,
+          if (anilistText(g) case final t?) t,
       ],
       weightedScore: _positive(json['weightedScore']) ?? _positive(json['averageScore']),
       meanScore: _positive(json['meanScore']),
-      popularity: _int(json['popularity']),
-      favourites: _int(json['favourites']),
-      trending: _int(json['trending']),
+      popularity: anilistInt(json['popularity']),
+      favourites: anilistInt(json['favourites']),
+      trending: anilistInt(json['trending']),
       isFavourite: json['isFavourite'] == true,
-      bannerUrl: _text(json['bannerImage']),
-      coverUrl: cover is Map ? _text(cover['large']) ?? _text(cover['extraLarge']) : null,
-      coverLargeUrl: cover is Map ? _text(cover['extraLarge']) ?? _text(cover['large']) : null,
-      coverColor: cover is Map ? _text(cover['color']) : null,
-      trailer: trailer is Map && _text(trailer['id']) != null
+      bannerUrl: anilistText(json['bannerImage']),
+      coverUrl: cover is Map ? anilistText(cover['large']) ?? anilistText(cover['extraLarge']) : null,
+      coverLargeUrl: cover is Map ? anilistText(cover['extraLarge']) ?? anilistText(cover['large']) : null,
+      coverColor: cover is Map ? anilistText(cover['color']) : null,
+      trailer: trailer is Map && anilistText(trailer['id']) != null
           ? AnilistTrailer(
-              id: _text(trailer['id'])!,
-              site: _text(trailer['site']) ?? 'youtube',
-              thumbnail: _text(trailer['thumbnail']),
+              id: anilistText(trailer['id'])!,
+              site: anilistText(trailer['site']) ?? 'youtube',
+              thumbnail: anilistText(trailer['thumbnail']),
             )
           : null,
-      nextEpisode: next is Map ? _intOrNull(next['episode']) : null,
+      nextEpisode: next is Map ? anilistIntOrNull(next['episode']) : null,
       nextAiringAt: next is Map ? _time(next['airingAt']) : null,
       upcoming: [
         for (final n in _nodes(json['airingSchedule']))
-          if (_time(n['airingAt']) case final at?) (episode: _int(n['episode']), at: at),
+          if (_time(n['airingAt']) case final at?) (episode: anilistInt(n['episode']), at: at),
       ],
       aired: [
         for (final n in _nodes(json['aired']))
-          if (_time(n['airingAt']) case final at?) (episode: _int(n['episode']), at: at),
+          if (_time(n['airingAt']) case final at?) (episode: anilistInt(n['episode']), at: at),
       ],
       rankings: [
         for (final r in _maps(json['rankings']))
           if (r['rank'] is num && r['type'] is String)
             AnilistRanking(
-              rank: _int(r['rank']),
+              rank: anilistInt(r['rank']),
               type: r['type'] as String,
-              format: _text(r['format']),
-              year: _intOrNull(r['year']),
-              season: _text(r['season']),
+              format: anilistText(r['format']),
+              year: anilistIntOrNull(r['year']),
+              season: anilistText(r['season']),
               allTime: r['allTime'] == true,
             ),
       ],
       scoreDistribution: {
         if (stats is Map)
           for (final s in _maps(stats['scoreDistribution']))
-            if (s['score'] is num) _int(s['score']): _int(s['amount']),
+            if (s['score'] is num) anilistInt(s['score']): anilistInt(s['amount']),
       },
       statusDistribution: {
         if (stats is Map)
           for (final s in _maps(stats['statusDistribution']))
-            if (s['status'] is String) s['status'] as String: _int(s['amount']),
+            if (s['status'] is String) s['status'] as String: anilistInt(s['amount']),
       },
       tags: [
         for (final t in _maps(json['tags']))
-          if (_text(t['name']) case final name?)
+          if (anilistText(t['name']) case final name?)
             AnilistMediaTag(
-              id: _int(t['id']),
+              id: anilistInt(t['id']),
               name: name,
-              description: _text(t['description']),
-              category: _text(t['category']),
-              rank: _int(t['rank']),
+              description: anilistText(t['description']),
+              category: anilistText(t['category']),
+              rank: anilistInt(t['rank']),
               spoiler: t['isMediaSpoiler'] == true || t['isGeneralSpoiler'] == true,
               adult: t['isAdult'] == true,
             ),
       ],
       links: [
         for (final l in _maps(json['externalLinks']))
-          if (_text(l['site']) case final site?)
-            if (_text(l['url']) case final url?)
+          if (anilistText(l['site']) case final site?)
+            if (anilistText(l['url']) case final url?)
               AnilistExternalLink(
                 site: site,
                 url: url,
-                type: _text(l['type']),
-                language: _text(l['language']),
-                color: _text(l['color']),
-                icon: _text(l['icon']),
-                notes: _text(l['notes']),
+                type: anilistText(l['type']),
+                language: anilistText(l['language']),
+                color: anilistText(l['color']),
+                icon: anilistText(l['icon']),
+                notes: anilistText(l['notes']),
               ),
       ],
       streamingEpisodes: [
         for (final e in _maps(json['streamingEpisodes']))
-          if (_text(e['url']) case final url?)
+          if (anilistText(e['url']) case final url?)
             AnilistStreamingEpisode(
-              title: _text(e['title']) ?? '',
+              title: anilistText(e['title']) ?? '',
               url: url,
-              thumbnail: _text(e['thumbnail']),
-              site: _text(e['site']),
+              thumbnail: anilistText(e['thumbnail']),
+              site: anilistText(e['site']),
             ),
       ],
       studios: [
         for (final e in _edges(json['studios']))
           if (e['node'] is Map && (e['node'] as Map)['id'] is num)
             AnilistMediaStudio(
-              id: _int((e['node'] as Map)['id']),
-              name: _text((e['node'] as Map)['name']) ?? '',
+              id: anilistInt((e['node'] as Map)['id']),
+              name: anilistText((e['node'] as Map)['name']) ?? '',
               main: e['isMain'] == true,
             ),
       ],
@@ -864,7 +863,7 @@ class AnilistMediaDetail {
       relations: [
         for (final e in _edges(json['relations']))
           if (AnilistTitleRef.fromJson(e['node']) case final m?)
-            AnilistRelation(type: _text(e['relationType']) ?? 'OTHER', media: m),
+            AnilistRelation(type: anilistText(e['relationType']) ?? 'OTHER', media: m),
       ],
       recommendations: [
         for (final n in _nodes(json['recommendations']))
@@ -879,11 +878,11 @@ class AnilistMediaDetail {
           if (_time(n['date']) case final date?)
             AnilistTrend(
               date: date,
-              trending: _int(n['trending']),
+              trending: anilistInt(n['trending']),
               averageScore: _positive(n['averageScore']),
-              popularity: _intOrNull(n['popularity']),
-              inProgress: _intOrNull(n['inProgress']),
-              episode: _intOrNull(n['episode']),
+              popularity: anilistIntOrNull(n['popularity']),
+              inProgress: anilistIntOrNull(n['inProgress']),
+              episode: anilistIntOrNull(n['episode']),
             ),
       ],
       entry: entryJson is Map
@@ -895,9 +894,9 @@ class AnilistMediaDetail {
           if (AnilistSocialUser.fromJson(f['user']) case final user?)
             AnilistFollowingEntry(
               user: user,
-              status: _text(f['status']),
-              progress: _int(f['progress']),
-              scoreRaw: _int(f['scoreRaw']).clamp(0, 100),
+              status: anilistText(f['status']),
+              progress: anilistInt(f['progress']),
+              scoreRaw: anilistInt(f['scoreRaw']).clamp(0, 100),
               scoreFormat: AnilistScoreFormat.parse((f['user'] as Map)['mediaListOptions'] is Map
                   ? ((f['user'] as Map)['mediaListOptions'] as Map)['scoreFormat']
                   : null),
@@ -907,11 +906,11 @@ class AnilistMediaDetail {
         for (final t in (threads == null ? const <Map<String, dynamic>>[] : _maps(threads['threads'])))
           if (t['id'] is num) AnilistThread.fromJson(t),
       ],
-      moreThreads: threads?['pageInfo'] is Map && (threads!['pageInfo'] as Map)['hasNextPage'] == true,
-      moreStaff: _hasNextOf(json['staff']),
-      moreCharacters: _hasNextOf(json['characters']),
-      moreRecommendations: _hasNextOf(json['recommendations']),
-      moreAired: _hasNextOf(json['aired']),
+      moreThreads: anilistHasNextPage(threads),
+      moreStaff: anilistHasNextPage(json['staff']),
+      moreCharacters: anilistHasNextPage(json['characters']),
+      moreRecommendations: anilistHasNextPage(json['recommendations']),
+      moreAired: anilistHasNextPage(json['aired']),
       walkRoot: {
         for (final k in const [
           'id', 'type', 'format', 'status', 'episodes', 'chapters', 'duration', 'isAdult', 'startDate', //
@@ -923,11 +922,6 @@ class AnilistMediaDetail {
   }
 
   static int? _positive(Object? v) => v is num && v > 0 ? v.toInt() : null;
-
-  static bool _hasNextOf(Object? connection) {
-    final info = connection is Map ? connection['pageInfo'] : null;
-    return info is Map && info['hasNextPage'] == true;
-  }
 }
 
 /// A title as the AniList editor edits it: totals, the user's entry and list settings.
@@ -1037,7 +1031,8 @@ class AnilistMediaDetailService {
   final Map<String, Future<Object?>> _memoInflight = {};
   int _epoch = 0;
 
-  /// Requests this service sent (tests, diagnostics).
+  /// Requests this service sent.
+  @visibleForTesting
   int requests = 0;
 
   String _scopeKey() {
@@ -1148,9 +1143,7 @@ class AnilistMediaDetailService {
   }
 
   static const String _viewer = 'Viewer { id mediaListOptions { scoreFormat rowOrder '
-      'animeList { $_optionFields } mangaList { $_optionFields } } }';
-  static const String _optionFields =
-      'advancedScoring advancedScoringEnabled customLists sectionOrder splitCompletedSectionByFormat';
+      'animeList { ${AnilistViewer.listFields} } mangaList { ${AnilistViewer.listFields} } } }';
   static const String _following = r'Page(perPage: 25) { mediaList(mediaId: $id, '
       'isFollowing: true, sort: UPDATED_TIME_DESC) { status progress '
       'scoreRaw: score(format: POINT_100) user { id name avatar { medium } '
@@ -1327,7 +1320,7 @@ class AnilistMediaDetailService {
         for (final e in _edges(connection))
           if (AnilistCastEdge.fromJson(e) case final c?) c,
       ],
-      hasNext: _hasNext(connection),
+      hasNext: anilistHasNextPage(connection),
     );
   }
 
@@ -1351,7 +1344,7 @@ class AnilistMediaDetailService {
         for (final e in _edges(connection))
           if (AnilistStaffEdge.fromJson(e) case final s?) s,
       ],
-      hasNext: _hasNext(connection),
+      hasNext: anilistHasNextPage(connection),
     );
   }
 
@@ -1381,7 +1374,7 @@ class AnilistMediaDetailService {
         for (final n in _nodes(connection))
           if (AnilistRecommendation.fromJson(n) case final r?) r,
       ],
-      hasNext: _hasNext(connection),
+      hasNext: anilistHasNextPage(connection),
     );
   }
 
@@ -1409,9 +1402,9 @@ class AnilistMediaDetailService {
           for (final p in pages) {
             final page = batch.require('p$p');
             for (final n in _maps(page['airingSchedules'])) {
-              if (_time(n['airingAt']) case final at?) out.add((episode: _int(n['episode']), at: at));
+              if (_time(n['airingAt']) case final at?) out.add((episode: anilistInt(n['episode']), at: at));
             }
-            more = _hasNext(page);
+            more = anilistHasNextPage(page);
             if (!more) break;
           }
           if (!more) break;
@@ -1433,10 +1426,5 @@ class AnilistMediaDetailService {
       for (final m in _maps((data['Page'] as Map?)?['media']))
         if (AnilistTitleRef.fromJson(m) case final t?) t,
     ];
-  }
-
-  static bool _hasNext(Object? connection) {
-    final info = connection is Map ? connection['pageInfo'] : null;
-    return info is Map && info['hasNextPage'] == true;
   }
 }

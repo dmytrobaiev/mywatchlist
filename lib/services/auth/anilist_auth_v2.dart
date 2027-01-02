@@ -10,7 +10,7 @@ import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/auth/anilist_authresp.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_user.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_viewer.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -309,8 +309,8 @@ class AnilistAuthV2 {
               UserAnilistV2.instance.setUserInfo(profile.name, profile.avatarUrl);
             }
           } else {
-            final userProfile = await AnilistUser().getUserInfo();
-            UserAnilistV2.instance.setUserInfo(userProfile.name, userProfile.avatarUrl);
+            final viewer = await AnilistViewer.instance.get(force: true);
+            UserAnilistV2.instance.setUserInfo(viewer.name, viewer.avatar ?? '');
           }
         } catch (e) {
           if (kDebugMode) {

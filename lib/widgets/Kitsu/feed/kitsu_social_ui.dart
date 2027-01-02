@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_feed_service.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart' show KitsuHttpError, KitsuRateLimited, KitsuSessionExpired;
 import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_format.dart';
 
 /// The writes of the Kitsu community screens: the sign-in guard, error messages, likes, the
 /// reply bar and the composer.
@@ -28,7 +28,7 @@ bool requireKitsuSignIn(BuildContext context, KitsuFeedService service) {
   messenger?.showSnackBar(SnackBar(
     content: Text(S.current.Kso_Sign_In_To_Act),
     action: SnackBarAction(
-      label: S.current.Prof_Sign_In,
+      label: S.current.Kit_Sign_In,
       onPressed: () => AppRoutes.signInAgain(context, AccountType.kitsu),
     ),
   ));
@@ -48,7 +48,7 @@ Future<T?> runKitsuWrite<T>(BuildContext context, KitsuFeedService service, Futu
       content: Text(kitsuErrorText(e)),
       action: e is KitsuSessionExpired && context.mounted
           ? SnackBarAction(
-              label: S.current.Al_Sign_In_Again,
+              label: S.current.Kit_Sign_In_Again,
               onPressed: () => AppRoutes.signInAgain(context, AccountType.kitsu),
             )
           : null,
@@ -91,7 +91,7 @@ class KitsuLikeButton extends StatelessWidget {
       children: [
         IconButton(
           visualDensity: VisualDensity.compact,
-          tooltip: isLiked ? s.Als_Unlike : s.Als_Like,
+          tooltip: isLiked ? s.Kit_Unlike : s.Kit_Like,
           isSelected: isLiked,
           onPressed: onToggle,
           icon: Icon(Icons.favorite_border, size: 20, color: color),
@@ -101,7 +101,7 @@ class KitsuLikeButton extends StatelessWidget {
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 6),
             child: Text(
-              NumberFormat.compact(locale: Intl.getCurrentLocale()).format(count),
+              KitsuMediaFormat.compact(count),
               semanticsLabel: s.Kc_Like_Count(count),
               style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color),
             ),

@@ -474,35 +474,3 @@ class ListEntryView {
       progressVolumes, repeating, priority, updatedAt, timesRewatched, title, imageUrl);
 }
 
-/// Which time a list header shows: what is left to watch, or what was watched.
-enum ListTimeKind { left, watched }
-
-/// The time line of a list tab ("Plan to watch: 41 days").
-@immutable
-class ListTimeSummary {
-  final ListTimeKind kind;
-  final Duration total;
-
-  /// True when more entries are still to load, so [total] can only grow.
-  final bool partial;
-
-  const ListTimeSummary(this.kind, this.total, {this.partial = false});
-
-  /// The translated line ("Time left: 41 d 3 h").
-  String label() {
-    final time = formatListDuration(total) + (partial ? '+' : '');
-    return kind == ListTimeKind.left
-        ? S.current.ListTime_Left(time)
-        : S.current.ListTime_Watched(time);
-  }
-}
-
-/// "41 d 3 h", "5 h 20 min" or "12 min": the two largest units of [d].
-String formatListDuration(Duration d) {
-  final days = d.inDays;
-  final hours = d.inHours % 24;
-  final minutes = d.inMinutes % 60;
-  if (days > 0) return S.current.ListTime_Days_Hours(days, hours);
-  if (d.inHours > 0) return S.current.ListTime_Hours_Minutes(d.inHours, minutes);
-  return S.current.ListTime_Minutes(d.inMinutes < 1 ? 1 : d.inMinutes);
-}

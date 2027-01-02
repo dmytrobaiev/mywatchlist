@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType, DisplayType, gotoPage;
@@ -20,7 +21,7 @@ import 'package:mywatchlist/screens/search/search_tiles.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_client.dart';
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart';
-import 'package:mywatchlist/screens/seasonal/season_utils.dart' show SeasonKey;
+import 'package:mywatchlist/screens/seasonal/season_utils.dart' show SeasonKey, seasonLabel;
 import 'package:mywatchlist/screens/seasonal/seasonal_data.dart' show entryFromAnime;
 import 'package:mywatchlist/screens/seasonal/seasonal_screen.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
@@ -34,7 +35,6 @@ import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart' show listGridDelegate, listGridPadding;
 
 import 'package:mywatchlist/widgets/common/select/select.dart' show SelectOption, labelOf;
-import 'package:mywatchlist/widgets/MAL/search/filtermodal.dart';
 
 part 'search_active_filters.dart';
 part 'search_bar_part.dart';
@@ -51,18 +51,13 @@ enum SearchStage { notStarted, started, loaded, empty, error }
 ///
 /// Other screens open it with the constructor or, more simply, with one of the entry points:
 /// [byQuery], [byGenre], [byStudio], [byMagazine], [byTag], [bySeason], [byRanking],
-/// [byMangaRanking], [bySuggested], [byUser]. `AppRoutes.openSearch` pushes it too.
+/// [byMangaRanking], [bySuggested]. `AppRoutes.openSearch` pushes it too.
 class GeneralSearchScreen extends StatefulWidget {
   final String? searchQuery;
-  final bool autoFocus;
   final bool showBackButton;
   final String category;
 
-  /// Initial filters in the shape older callers use (genres by name, a producer or magazine,
-  /// a news / featured tag). Read once, when the screen opens.
-  final Map<String, FilterOption>? filterOutputs;
-
-  /// Initial filters, typed. Wins over [filterOutputs] when both are given.
+  /// Initial filters, read once when the screen opens.
   final SearchFilters? filters;
 
   const GeneralSearchScreen({
@@ -70,8 +65,6 @@ class GeneralSearchScreen extends StatefulWidget {
     this.searchQuery,
     this.category = SearchCategory.anime,
     this.showBackButton = false,
-    this.autoFocus = false,
-    this.filterOutputs,
     this.filters,
   });
 
@@ -164,13 +157,6 @@ class GeneralSearchScreen extends StatefulWidget {
         showBackButton: true,
       );
 
-  /// MyAnimeList users matching [username].
-  static GeneralSearchScreen byUser(String username) => GeneralSearchScreen(
-        searchQuery: username,
-        category: SearchCategory.user,
-        showBackButton: true,
-      );
-
   @override
   State<GeneralSearchScreen> createState() => _GeneralSearchScreenState();
 }
@@ -230,8 +216,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
   void initState() {
     super.initState();
     _category = widget.category;
-    _filters = widget.filters?.forCategory(_category) ??
-        SearchFilters.fromOutputs(widget.filterOutputs, category: _category);
+    _filters = widget.filters?.forCategory(_category) ?? SearchFilters.empty;
     _loadDisplay();
 
     final initial = widget.searchQuery?.trim() ?? '';
@@ -247,11 +232,6 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> with TickerPr
     _scrollController.addListener(_onScroll);
     _scrollChrome.addListener(_syncShellNav);
 
-    if (widget.autoFocus) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _focusNode.requestFocus();
-      });
-    }
     if (initial.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _runSearch(initial, replace: true);

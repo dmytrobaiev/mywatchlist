@@ -117,9 +117,6 @@ class MalEpisodesPage {
   static Uri listUrl(int animeId, int offset) => Uri.parse(
       'https://myanimelist.net/anime/$animeId/_/episode?offset=$offset');
 
-  static Uri episodeUrl(int animeId, int number) =>
-      Uri.parse('https://myanimelist.net/anime/$animeId/_/episode/$number');
-
   /// GET of one page, body as text; throws on a non-200 status or after
   /// [timeout]. Replaceable in tests.
   static Future<String> Function(Uri url) fetch = _fetch;
@@ -239,14 +236,6 @@ class MalEpisodesPage {
     if (_cache.length >= 12) _cache.remove(_cache.keys.first);
     _cache[key] = (page: page, flags: flags);
     return page;
-  }
-
-  /// Synopsis of one episode read from its MAL page; null when it has none.
-  static Future<String?> loadSynopsis(int animeId, int number) async {
-    final body = await fetch(episodeUrl(animeId, number));
-    return parseInline
-        ? parseEpisodeSynopsis(body)
-        : compute(parseEpisodeSynopsis, body);
   }
 
   static Future<List<AnimeEpisode>?> _flags(int animeId, int page) async {
@@ -413,30 +402,4 @@ EpisodesPage parseEpisodeList(String body, {int offset = 0}) {
     offset: offset,
     offsets: everyOffset(last),
   );
-}
-
-/// The synopsis of an episode page (`/anime/{id}/_/episode/{n}`): the text
-/// after its "Synopsis" heading. Null when the episode has none.
-String? parseEpisodeSynopsis(String body) {
-  final document = html_parser.parse(body);
-  for (final h2 in document.querySelectorAll('h2')) {
-    if (_text(h2) != 'Synopsis') continue;
-    final buffer = StringBuffer();
-    final siblings = h2.parentNode?.nodes ?? const <Node>[];
-    for (var i = siblings.indexOf(h2) + 1; i < siblings.length; i++) {
-      final node = siblings[i];
-      if (node is Element && node.localName != 'br') break;
-      if (node is Text) buffer.write(node.text);
-      if (node is Element) buffer.write('\n');
-    }
-    final text = buffer
-        .toString()
-        .replaceAll(' ', ' ')
-        .replaceAll(RegExp(r'[ \t]+'), ' ')
-        .replaceAll(RegExp(r'\n\s*\n+'), '\n\n')
-        .trim();
-    if (text.isEmpty || text.startsWith('No synopsis')) return null;
-    return text;
-  }
-  return null;
 }

@@ -172,19 +172,19 @@ class _MusicHome extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-        const MusicQuickActions(),
-        const MusicLibrarySections(),
-        const MusicFromYourList(),
-        const MusicPopularSection(),
-        const MusicSeasonsSection(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
-          child: Text(
-            S.current.Music_Source,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          const MusicQuickActions(),
+          const MusicLibrarySections(),
+          const MusicFromYourList(),
+          const MusicPopularSection(),
+          const MusicSeasonsSection(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
+            child: Text(
+              S.current.Music_Source,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
           ),
-        ),
         ],
       ),
     );

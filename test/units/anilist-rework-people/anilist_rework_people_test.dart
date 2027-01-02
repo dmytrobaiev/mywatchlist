@@ -67,6 +67,10 @@ void main() {
         'Hi & bye\nx',
       );
     });
+
+    test('entities are decoded once', () {
+      expect(AnilistDescription.plainText('<p>&amp;lt;b&amp;gt; &hellip; it&#8217;s</p>'), '&lt;b&gt; \u2026 it\u2019s');
+    });
   });
 
   group('merges', () {

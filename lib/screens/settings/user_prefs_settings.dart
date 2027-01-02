@@ -6,8 +6,8 @@ import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/select/select.dart';
 
-/// Settings page "User preferences": how titles, lists and pages behave across the app
-/// (DailyAL `UserPrefSettings`). UI only: every value lives in `PreferencesBloc`.
+/// Settings page "User preferences": how titles, lists and pages behave across the app.
+/// UI only: every value lives in `PreferencesBloc`.
 ///
 /// Language, theme, home layout and the dub options have their own settings pages.
 class UserPrefSettingsPage extends StatelessWidget {

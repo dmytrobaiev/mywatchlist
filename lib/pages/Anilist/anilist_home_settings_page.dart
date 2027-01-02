@@ -15,7 +15,7 @@ import 'package:mywatchlist/widgets/common/custombutton.dart';
 Future<void> openAnilistHomeSettings(BuildContext context) =>
     AppRoutes.push<void>(context, const AnilistHomeSettingsPage());
 
-/// The AniList home settings, built like MyAnimeList's home settings: the size of the cards,
+/// The AniList home settings: the size of the cards,
 /// then the sections (add, edit, switch on or off, drag to reorder). Each section has a kind, a
 /// media type (anime or manga, where AniList has both), a format for the charts, a custom title
 /// and a number of items. Every change is saved at once.

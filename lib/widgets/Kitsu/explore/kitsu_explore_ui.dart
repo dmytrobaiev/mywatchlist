@@ -5,16 +5,16 @@ import 'package:mywatchlist/widgets/Kitsu/explore/kitsu_explore_images.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
-/// Side margin of every section of the Kitsu Explore tab and search (MyAnimeList's).
+/// Side margin of every section of the Kitsu Explore tab and search.
 const double kKitsuExplorePadding = 16;
 
 /// Width of a title card in a strip of the Explore tab and the search home.
 const double kKitsuStripCardWidth = 116;
 
-/// Height of a strip of title cards (MyAnimeList's home card: the cover, 2:3).
+/// Height of a strip of title cards (the cover, 2:3).
 double kitsuStripCardHeight(BuildContext context) => kKitsuStripCardWidth * 1.5 + 4;
 
-/// Title row of a section (MyAnimeList's Explore): a regular-weight title and, when the
+/// Title row of a section: a regular-weight title and, when the
 /// section has a full list, an arrow button that opens it.
 class KitsuSectionHeader extends StatelessWidget {
   final String title;
@@ -184,7 +184,7 @@ class KitsuExploreTile extends StatelessWidget {
   }
 }
 
-/// A category of a group sheet: MyAnimeList's tonal card without a picture, the name on it.
+/// A category of a group sheet: a tonal card without a picture, the name on it.
 class KitsuTagTile extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
@@ -217,7 +217,7 @@ class KitsuTagTile extends StatelessWidget {
   }
 }
 
-/// MyAnimeList's Explore card: its bundled picture ([KitsuExploreImages]) under the
+/// An Explore card: its bundled picture ([KitsuExploreImages]) under the
 /// `imageScrim` token with the label centred on it. The picture is decoded at the card's size
 /// (never above the 320 px source), so a row of cards scrolls without decoding full pictures.
 /// Without a picture the card is a [KitsuExploreTile].
@@ -282,7 +282,7 @@ class KitsuPictureCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  // MyAnimeList's card title: regular weight, 15.
+                  // The card title: regular weight, 15.
                   style: TextStyle(color: tokens.onImageScrim, fontSize: 15, height: 1.15),
                 ),
               ),
@@ -302,7 +302,7 @@ class KitsuPictureCard extends StatelessWidget {
   }
 }
 
-/// A wide entry card (MyAnimeList's studios entry): icon, title, optional caption, chevron.
+/// A wide entry card: icon, title, optional caption, chevron.
 class KitsuEntryCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -358,8 +358,8 @@ class KitsuEntryCard extends StatelessWidget {
   }
 }
 
-/// Paints the status bar area with the app bar's colour, scrolled under or not (MyAnimeList's
-/// Explore keeps the status bar tinted so no card is drawn under the clock).
+/// Paints the status bar area with the app bar's colour, scrolled under or not, so no card is
+/// drawn under the clock.
 class KitsuStatusBarScrim extends StatelessWidget {
   final ValueListenable<bool> scrolled;
 
@@ -389,7 +389,7 @@ class KitsuStatusBarScrim extends StatelessWidget {
 
 /// Loads a section when it is first built (a sliver builds it only near the viewport, so a
 /// section below the fold costs nothing until the user scrolls to it) and shows [skeleton],
-/// the data, an empty note, or a failure with "Try again" (MyAnimeList's `AsyncSection`).
+/// the data, an empty note, or a failure with "Try again".
 /// [load] is asked again when [reloadKey] changes; it reads the shared cache first, so a
 /// section built again (tab left and opened again) sends nothing. With [hideWhenEmpty] an
 /// empty answer draws nothing (with its header, through [builder] never being called).

@@ -3,8 +3,8 @@
 #
 #   tools/heavy.sh <command> [args…]
 #
-# Every agent and the merge gate share the same lock file, so only one heavy command runs at a
-# time on the machine; the others block (pause) until it is released.
+# Every caller shares the same lock file, so only one heavy command runs at a time on the
+# machine, even across parallel checkouts; the others block until it is released.
 set -euo pipefail
 LOCK_DIR="${MWL_HEAVY_LOCK_DIR:-$HOME/.cache/mwl-mab}"
 mkdir -p "$LOCK_DIR"

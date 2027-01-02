@@ -179,25 +179,25 @@ class _UpdateCard extends StatelessWidget {
     if (raw == null || raw.trim().isEmpty) return null;
     final parsed = DateTime.tryParse(raw);
     if (parsed != null) return displayTimeAgo(parsed);
-    // jikan-edge returns human relative strings ("31 seconds ago", "2 minutes ago", "1 hour ago").
+    // jikan-edge returns English relative strings ("31 seconds ago", "1 hour ago"): turned
+    // back into a date so that they read like the ISO ones.
     final trimmed = raw.trim();
     final m = RegExp(
       r'^(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago$',
       caseSensitive: false,
     ).firstMatch(trimmed);
     if (m != null) {
-      final n = m.group(1)!;
-      final unit = switch (m.group(2)!.toLowerCase()) {
-        'second' => 's',
-        'minute' => 'm',
-        'hour' => 'h',
-        'day' => 'd',
-        'week' => 'w',
-        'month' => 'mo',
-        'year' => 'y',
-        _ => '',
+      final n = int.parse(m.group(1)!);
+      final ago = switch (m.group(2)!.toLowerCase()) {
+        'second' => Duration(seconds: n),
+        'minute' => Duration(minutes: n),
+        'hour' => Duration(hours: n),
+        'day' => Duration(days: n),
+        'week' => Duration(days: 7 * n),
+        'month' => Duration(days: 30 * n),
+        _ => Duration(days: 365 * n),
       };
-      return '$n$unit ago';
+      return displayTimeAgo(DateTime.now().subtract(ago));
     }
     return trimmed;
   }

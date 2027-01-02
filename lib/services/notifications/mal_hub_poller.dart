@@ -99,7 +99,7 @@ enum MalHubChannel {
   hub('mal_hub'),
   friends('mal_friends_activity'),
 
-  /// Private messages: high importance, chat style, one notification per conversation (#352).
+  /// Private messages: high importance, chat style, one notification per conversation.
   messages('mal_messages');
 
   const MalHubChannel(this.id);
@@ -616,7 +616,7 @@ class MalMessagesWatcher {
   static MalMessagesWatcher instance = MalMessagesWatcher();
 
   /// Private messages follow their own switch and the app-wide "allow notifications" gate,
-  /// never the episode reminders' switch (#352).
+  /// never the episode reminders' switch.
   static FutureOr<bool> _gateOpen() async {
     try {
       return (await NotificationGate.shared()).switchOn;
@@ -794,8 +794,8 @@ class MalHubMessagesPoller extends MalHubPoller {
     await watcher.check();
   }
 
-  /// How often the inbox is read while the app is in the foreground (#352: a message must
-  /// show within minutes, like a chat app; the hub itself stays at [interval]).
+  /// How often the inbox is read while the app is in the foreground: a message must
+  /// show within minutes, like a chat app; the hub itself stays at [interval].
   static const Duration messagesInterval = Duration(minutes: 3);
 
   Timer? _messagesTimer;

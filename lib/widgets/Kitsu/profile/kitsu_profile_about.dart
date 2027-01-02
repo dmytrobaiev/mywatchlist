@@ -8,7 +8,7 @@ import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_header.dart' sho
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_states.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
-/// About tab (MAL's): the user's Kitsu bio, their badge, their details (location, gender,
+/// About tab: the user's Kitsu bio, their badge, their details (location, gender,
 /// birthday, member since, waifu or husbando), what they wrote on Kitsu, their links and
 /// previous names. Everything comes with the profile: the tab sends nothing.
 class KitsuAboutSection extends StatelessWidget {
@@ -34,9 +34,9 @@ class KitsuAboutSection extends StatelessWidget {
     final birthday = _date(p.birthday);
     final joined = _date(p.joined);
     final rows = <(IconData, String, String)>[
-      if (p.location != null) (Icons.place_outlined, s.Prof_Location, p.location!),
-      if (p.gender != null) (Icons.person_outline_rounded, s.Prof_Gender, p.gender!),
-      if (birthday != null) (Icons.cake_outlined, s.Prof_Birthday, birthday),
+      if (p.location != null) (Icons.place_outlined, s.Kit_Location, p.location!),
+      if (p.gender != null) (Icons.person_outline_rounded, s.Kit_Gender, p.gender!),
+      if (birthday != null) (Icons.cake_outlined, s.Kit_Birthday, birthday),
       if (joined != null) (Icons.event_outlined, s.Kitsu_Member_Since, joined),
     ];
     final counters = <(String, int)>[
@@ -69,7 +69,7 @@ class KitsuAboutSection extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: p.about == null
-                  ? Text(isSelf ? s.Prof_About_Empty_Self : s.Prof_About_Empty,
+                  ? Text(isSelf ? s.Kit_About_Empty_Self : s.Kit_About_Empty,
                       style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant))
                   : SelectableText(p.about!, style: theme.textTheme.bodyMedium),
             ),
@@ -131,7 +131,7 @@ class KitsuAboutSection extends StatelessWidget {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Text(s.Alpp_Previous_Names(p.pastNames.join(', ')),
+              child: Text(s.Kit_Previous_Names(p.pastNames.join(', ')),
                   style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
             ),
           ),

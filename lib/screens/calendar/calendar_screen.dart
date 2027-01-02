@@ -17,9 +17,9 @@ import 'package:mywatchlist/widgets/calendar/calendar_logic.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_tiles.dart';
 
-/// Weekly airing schedule (DAL `AnimeCalendarWidget`): the seven days from
+/// Weekly airing schedule: the seven days from
 /// today as one list grouped by day ("Wednesday (2)", foldable), each episode
-/// with its time and countdown, a "now" line inside today, and DailyAL's
+/// with its time and countdown, a "now" line inside today, and
 /// All / Plan to Watch / Watching chips (both statuses on by default). Today
 /// keeps the episodes that already aired. Each row opens the anime or the "add
 /// to calendar" sheet (device calendar or .ics). Open it with
@@ -190,7 +190,7 @@ class _CalendarViewState extends State<_CalendarView> {
   }
 }
 
-/// DailyAL's status toggles: All, Plan to Watch, Watching.
+/// The status toggles: All, Plan to Watch, Watching.
 class _FilterBar extends StatelessWidget {
   final String? filter;
   final ValueChanged<String> onTap;
@@ -206,9 +206,9 @@ class _FilterBar extends StatelessWidget {
         runSpacing: 4,
         children: [
           for (final chip in [
-            (CalendarFilter.all, S.current.Kit_Status_All),
-            (CalendarFilter.planToWatch, S.current.Kit_Status_Plan_To_Watch),
-            (CalendarFilter.watching, S.current.Kit_Status_Watching),
+            (CalendarFilter.all, S.current.All),
+            (CalendarFilter.planToWatch, S.current.Plan_To_Watch),
+            (CalendarFilter.watching, S.current.Watching),
           ])
             FilterChip(
               label: Text(chip.$2),

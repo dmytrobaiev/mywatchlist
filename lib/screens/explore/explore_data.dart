@@ -200,6 +200,7 @@ class ExploreSource<T> {
 /// Several sources for one Explore section; the first that gives rows wins.
 abstract final class ExploreSources {
   /// Longest wait of a whole section.
+  @visibleForTesting
   static Duration budget = const Duration(seconds: 15);
 
   /// Runs [sources] (each after its delay), completes with the first non-empty list. When
@@ -229,7 +230,7 @@ abstract final class ExploreSources {
 
     late void Function(int) start;
 
-    void ended1() {
+    void sourceEnded() {
       ended++;
       if (completer.isCompleted) return;
       if (ended == sources.length) return finish();
@@ -255,10 +256,10 @@ abstract final class ExploreSources {
           return;
         }
         if (rows != null) answeredEmpty = true;
-        ended1();
+        sourceEnded();
       }, onError: (Object error) {
         lastError = error;
-        ended1();
+        sourceEnded();
       });
     };
 
@@ -281,10 +282,11 @@ abstract final class ExploreSources {
 
 /// MyAnimeList pages read on the device (the source that needs neither Jikan nor mwl-api).
 abstract final class ExploreMalPages {
+  @visibleForTesting
   static Duration timeout = const Duration(seconds: 10);
 
-  /// GET of one page, body as text; throws on a non-200 status or after [timeout]. Replaceable
-  /// in tests.
+  /// GET of one page, body as text; throws on a non-200 status or after [timeout].
+  @visibleForTesting
   static Future<String> Function(Uri url) fetch = _fetch;
 
   /// Tests parse on the calling isolate.
@@ -350,8 +352,8 @@ class ExploreData {
 
   /// Latest recommendations of the whole community, [limit] at most.
   ///
-  /// Primary source is Tenrai (`/recommendations/{anime|manga}`, routed through
-  /// [JikanClient]); MAL HTML (device scrape and `mwl-api`) joins only if Tenrai
+  /// Primary source is the Jikan API (`/recommendations/{anime|manga}` through
+  /// [JikanClient], which serves it from Tenrai or Jikan); MAL HTML (device scrape and `mwl-api`) joins only if Tenrai
   /// fails or is slow, avoiding unnecessary HTML scrapes on every Explore open.
   static Future<List<CommunityRecommendation>> recommendations(String category,
       {int limit = 25}) async {
@@ -504,6 +506,7 @@ class ExploreData {
   /// When mwl-api waits before joining a section: a remote server races the device at once
   /// (another network path), the in-app one only runs when the device read failed (a source
   /// still waiting starts as soon as every running one failed).
+  @visibleForTesting
   static Future<Duration> Function() backendDelay = () async =>
       await MwlApi.i.runsOnDevice ? const Duration(minutes: 1) : Duration.zero;
 
@@ -639,7 +642,7 @@ class ExploreData {
       final id = await randomFromRanking(category, _rankingIdAt(category), random: random);
       if (id != null) return id;
     } catch (e) {
-      debugPrint('ExploreData.randomId (MyAnimeList): $e');
+      if (kDebugMode) debugPrint('ExploreData.randomId (MyAnimeList): $e');
     }
     if (JikanClient.instance.isUnreachable) return null;
     return _randomFromJikan(category);
@@ -666,7 +669,8 @@ class ExploreData {
   static Future<int?> Function(int offset) _rankingIdAt(String category) => (offset) async {
         final endpoint = category == 'manga' ? MalApi.mangaRankingEndPoint : MalApi.animeRankingEndPoint;
         final response = await MalApi.authorizedGet(
-                '$endpoint?ranking_type=bypopularity&limit=1&offset=$offset&fields=id')
+                '$endpoint?ranking_type=bypopularity&limit=1&offset=$offset&fields=id'
+                '${Preferences.general.nsfw ? '&nsfw=true' : ''}')
             .timeout(const Duration(seconds: 12));
         if (response.statusCode != 200) throw Exception('ranking ${response.statusCode}');
         return firstRankingId(await MwlApi.decodeJson(response.body));
@@ -700,7 +704,7 @@ class ExploreData {
       }
       return null;
     } catch (e) {
-      debugPrint('ExploreData.randomId (Jikan): $e');
+      if (kDebugMode) debugPrint('ExploreData.randomId (Jikan): $e');
       return null;
     }
   }
@@ -711,18 +715,25 @@ class ExploreData {
     if (!UserManager.instance.isAuthenticated(AccountType.myanimelist)) {
       throw const NotSignedInException();
     }
-    final url = '${MalApi.userBaseEndPoint}/@me/${category}list'
+    // MAL gives at most 1000 entries a page: follow `paging.next` to the end of the list.
+    String? url = '${MalApi.userBaseEndPoint}/@me/${category}list'
         '?fields=id&limit=1000&status=$status';
-    final response = await MalApi.authorizedGet(url);
-    if (response.statusCode != 200) throw Exception('list ${response.statusCode}');
-    final body = await MwlApi.decodeJson(response.body);
-    final data = body is Map ? body['data'] : null;
-    final ids = <int>[
-      if (data is List)
-        for (final item in data)
-          if (item is Map && item['node'] is Map && (item['node'] as Map)['id'] is int)
-            (item['node'] as Map)['id'] as int,
-    ];
+    final ids = <int>[];
+    for (var page = 0; url != null && page < 20; page++) {
+      final response = await MalApi.authorizedGet(url);
+      if (response.statusCode != 200) throw Exception('list ${response.statusCode}');
+      final body = await MwlApi.decodeJson(response.body);
+      final data = body is Map ? body['data'] : null;
+      ids.addAll([
+        if (data is List)
+          for (final item in data)
+            if (item is Map && item['node'] is Map && (item['node'] as Map)['id'] is int)
+              (item['node'] as Map)['id'] as int,
+      ]);
+      final paging = body is Map ? body['paging'] : null;
+      final next = paging is Map ? paging['next'] : null;
+      url = next is String && next.isNotEmpty ? next : null;
+    }
     if (ids.isEmpty) return null;
     return ids[(random ?? Random()).nextInt(ids.length)];
   }

@@ -57,6 +57,11 @@ void main() {
     });
   });
 
+  test('studioInitial: first letter, or ? for an empty name', () {
+    expect(studioInitial('madhouse'), 'M');
+    expect(studioInitial(''), '?');
+  });
+
   group('screen', () {
     setUp(() {
       SharedPreferences.setMockInitialValues({});

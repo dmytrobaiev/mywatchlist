@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/constants/constants.dart' show AccountType, Constants;
 import 'package:mywatchlist/services/frames/avatar_frames.dart' show kAvatarFramesApi;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -10,7 +10,8 @@ import 'package:uuid/uuid.dart';
 /// Anonymous usage count: once a day at most, the app tells MyWatchList's back-end that this
 /// install was used. It sends a random install id (made on this phone, tied to no account), the
 /// app version, the platform, the language and which trackers are connected. Nothing else: no
-/// name, no account id, no list.
+/// name, no account id, no list. The user can turn it off in Settings > About; it starts off
+/// in the F-Droid build.
 class UsagePing {
   UsagePing({http.Client? client, this.baseUrl = kAvatarFramesApi, DateTime Function()? now})
       : _client = client,
@@ -20,6 +21,14 @@ class UsagePing {
 
   static const String installIdKey = 'usage_install_id';
   static const String lastDayKey = 'usage_last_ping_day';
+  static const String enabledKey = 'usage_ping_enabled';
+
+  /// Whether the daily count is sent: the user's choice, else on (off in the F-Droid build).
+  static bool isEnabled(SharedPreferences prefs) =>
+      prefs.getBool(enabledKey) ?? !Constants.isFdroidBuild;
+
+  static Future<void> setEnabled(SharedPreferences prefs, bool enabled) =>
+      prefs.setBool(enabledKey, enabled);
 
   final http.Client? _client;
   final String baseUrl;
@@ -42,7 +51,8 @@ class UsagePing {
     return id;
   }
 
-  /// Sends today's ping unless it was already sent today (UTC). Returns whether it was sent.
+  /// Sends today's ping unless it is turned off or was already sent today (UTC). Returns
+  /// whether it was sent.
   /// Silent on any failure: it is tried again at the next launch.
   Future<bool> maybeSend({
     required String version,
@@ -52,6 +62,7 @@ class UsagePing {
   }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (!isEnabled(prefs)) return false;
       final day = _now().toUtc().toIso8601String().substring(0, 10);
       if (prefs.getString(lastDayKey) == day) return false;
       final body = jsonEncode({

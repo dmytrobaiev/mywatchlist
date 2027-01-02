@@ -18,7 +18,7 @@ import 'package:mywatchlist/widgets/graph/anime_graph_data.dart';
 import 'package:mywatchlist/widgets/graph/graph_share.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
-/// Relations the graph draws, as MAL's graph walk follows them (`AnimeGraphBuilder`): `other`
+/// Relations the graph draws, as `AnimeGraphBuilder` follows them: `other`
 /// only from the opened title, `character` never. Kitsu also has the other media type's
 /// titles (`source`, `adaptation`, a manga `alternative_version` or `spin_off`): those are
 /// drawn from the first title that reaches them, as any other node.
@@ -39,8 +39,8 @@ const Set<String> _graphFollowed = {
 bool _graphValid(String word, {required bool includeOthers}) =>
     _graphFollowed.contains(word) || (includeOthers && word == 'other');
 
-/// The edges of the graph, walked from [rootId] over the franchise's relations with MAL's
-/// algorithm (`AnimeGraphBuilder`, mwl-rust-api's `get_related_anime_with_graph`): a title's
+/// The edges of the graph, walked from [rootId] over the franchise's relations with the
+/// algorithm of `AnimeGraphBuilder` (mwl-rust-api's `get_related_anime_with_graph`): a title's
 /// relations to titles that are not nodes yet, then its neighbours' relations to titles still
 /// unknown, each walked in turn. A relation to a title already placed is not drawn, so
 /// Kitsu's reverse relation (B → A `prequel` for A → B `sequel`) and the manga every season
@@ -87,7 +87,7 @@ List<KitsuRelationEdge> kitsuGraphEdges(KitsuFranchiseGraph graph, int rootId) {
   return result;
 }
 
-/// The relation graph data of a Kitsu franchise, as MAL's graph: the titles reached from
+/// The relation graph data of a Kitsu franchise: the titles reached from
 /// [rootId] (the opened title; the franchise's root by default) through [kitsuGraphEdges].
 AnimeGraphData kitsuGraphData(KitsuFranchiseGraph graph, {int? rootId}) {
   final root = rootId != null && graph.nodes.containsKey(rootId) ? rootId : graph.rootId;
@@ -125,7 +125,7 @@ AnimeGraphData kitsuGraphData(KitsuFranchiseGraph graph, {int? rootId}) {
 
 enum _LoadState { loading, ready, empty, failed, rateLimited }
 
-/// The relation graph of a Kitsu franchise (MAL's `AnimeGraphScreen`), built from the titles
+/// The relation graph of a Kitsu franchise (the layout of `AnimeGraphScreen`), built from the titles
 /// the watch order walked: pan and zoom, tap a title for its details, long-press it to select
 /// it; the layout button switches between "from the selected title" and release order, the
 /// others save or share the graph as an image.
@@ -256,7 +256,7 @@ class _KitsuRelationGraphScreenState extends State<KitsuRelationGraphScreen>
     }
   }
 
-  // ---------------------------------------------------------------- graph
+  // -- graph --------------------------------------------------------------------------------------
 
   static Color _edgeColor(
           GraphRelation relation, ColorScheme scheme, AppColors colors) =>
@@ -354,7 +354,7 @@ class _KitsuRelationGraphScreenState extends State<KitsuRelationGraphScreen>
   }
 
   /// The view a graph opens on: the whole graph when it fits at a readable scale (at most
-  /// MAL's focus scale, at least [_minOpenScale]), else the selected title at that scale
+  /// the focus scale, at least [_minOpenScale]), else the selected title at that scale
   /// with the graph's edges kept at the screen's edges, so no side of the screen is empty
   /// while the graph goes on past the other.
   Matrix4? _openView() {
@@ -424,7 +424,7 @@ class _KitsuRelationGraphScreenState extends State<KitsuRelationGraphScreen>
     _focusAfterLayout(animate: false);
   }
 
-  // ---------------------------------------------------------------- sheets
+  // -- sheets -------------------------------------------------------------------------------------
 
   void _showNodeSheet(GraphNodeData node) {
     showModalBottomSheet<void>(
@@ -523,8 +523,6 @@ class _KitsuRelationGraphScreenState extends State<KitsuRelationGraphScreen>
       showToast(S.current.Rg_Share_Failed);
     }
   }
-
-  // ---------------------------------------------------------------- build
 
   @override
   Widget build(BuildContext context) {

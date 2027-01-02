@@ -6,8 +6,9 @@ import 'package:http/http.dart' as http;
 import 'package:mywatchlist/user/user_mal_v2.dart';
 
 /// MyWatchList's own back-end (Vercel), which keeps the avatar frames: who may wear which frame,
-/// until when, and the frame each user wears.
-const String kAvatarFramesApi = 'https://mywatchlist-api.vercel.app';
+/// until when, and the frame each user wears. Older versions call mywatchlist-api.vercel.app,
+/// which serves the same deployment and must stay up.
+const String kAvatarFramesApi = 'https://api.mywatchlist.goddivor.dev';
 
 /// A frame drawn around an avatar. [scale] is the frame size over the avatar size; [dx] and [dy]
 /// shift the frame (in avatar sizes) so the avatar sits in its hole. [hole] is the diameter of

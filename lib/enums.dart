@@ -5,15 +5,6 @@ import 'dart:collection';
 
 import 'package:mywatchlist/generated/l10n.dart';
 
-/// Previous/Next Page
-enum PageDirection {
-  /// Previous Page
-  PREVIOUS,
-
-  /// Next Page
-  NEXT
-}
-
 /// Ranking Type for the anime list
 enum RankingType {
   /// Top Anime Series
@@ -69,51 +60,6 @@ enum MangaRanking {
   favorite
 }
 
-enum StatusType {
-  airing,
-  complete,
-  to_be_aired,
-  upcoming,
-  publishing,
-  to_be_published,
-  hiatus,
-  discontinued,
-}
-
-enum RatedType {
-  g, //	G - All Ages
-  pg, //	PG - Children
-  pg13, //	PG-13 - Teens 13 or older
-  r17, //	R - 17+ recommended (violence & profanity)
-  r, //	R+ - Mild Nudity (may also contain violence & profanity)
-  rx, //	Rx - Hentai (extreme sexual content/nudity)
-}
-
-enum OrderType {
-  mal_id,
-  title,
-  start_date,
-  end_date,
-  score,
-  type,
-  members,
-  id,
-  episodes,
-  chapters,
-  rating,
-  volumes,
-  scored_by,
-  rank,
-  popularity,
-  favorites,
-}
-
-enum ContentSortType { asc, desc }
-
-enum AnimeType { tv, ova, movie, special, ona, music }
-
-enum MangaType { manga, novel, oneshot, doujin, manhwa, manhua, lightnovel }
-
 const mangaRankingMap = {
   MangaRanking.all: 'all',
   MangaRanking.manga: 'manga',
@@ -125,117 +71,6 @@ const mangaRankingMap = {
   MangaRanking.manhua: 'manhua',
   MangaRanking.bypopularity: 'bypopularity',
   MangaRanking.favorite: 'favorite',
-};
-
-Map<MangaType, String> mangaTypeMap = {
-  MangaType.manga: "manga",
-  MangaType.novel: "novel",
-  MangaType.oneshot: "oneshot",
-  MangaType.doujin: "doujin",
-  MangaType.manhwa: "manhwa",
-  MangaType.manhua: "manhua",
-  MangaType.lightnovel: 'lightnovel'
-};
-
-Map<ContentSortType, String> sortTypeMap = {
-  ContentSortType.asc: "ascending",
-  ContentSortType.desc: "descending"
-};
-
-Map<OrderType, String> animeOrderType = {
-  OrderType.title: "title",
-  OrderType.start_date: "start_date",
-  OrderType.end_date: "end_date",
-  OrderType.score: "score",
-  OrderType.members: "members",
-  OrderType.episodes: "episodes",
-  OrderType.rating: "rating",
-  OrderType.scored_by: "scored_by",
-  OrderType.rank: "rank",
-  OrderType.popularity: "popularity",
-  OrderType.mal_id: 'mal_id',
-  OrderType.favorites: "favorites",
-};
-
-Map<OrderType, String> mangaOrderType = {
-  OrderType.title: "title",
-  OrderType.start_date: "start_date",
-  OrderType.end_date: "end_date",
-  OrderType.score: "score",
-  OrderType.members: "members",
-  OrderType.chapters: "chapters",
-  OrderType.volumes: "volumes",
-  OrderType.scored_by: "scored_by",
-  OrderType.rank: "rank",
-  OrderType.popularity: "popularity",
-  OrderType.favorites: "favorites",
-  OrderType.mal_id: 'mal_id',
-};
-
-Map<RatedType, String> ratedMap = {
-  RatedType.g: "G - All Ages",
-  RatedType.pg: "PG - Children",
-  RatedType.pg13: "PG-13 - Teens 13 or older",
-  RatedType.r17: "R - 17+ recommended (violence & profanity)",
-  RatedType.r: "R+ - Mild Nudity (may also contain violence & profanity)",
-  RatedType.rx: "Rx - Hentai (extreme sexual content/nudity)"
-};
-
-Map<String, String> inverseRatedMap = {
-  'g': "G - All Ages",
-  'pg': "PG - Children",
-  'pg_13': "PG-13 - Teens 13 or older",
-  'r': "R - 17+ recommended (violence & profanity)",
-  'r+': "R+ - Mild Nudity (may also contain violence & profanity)",
-  'rx': "Rx - Hentai (extreme sexual content/nudity)"
-};
-
-Map<RatedType, String> ratedMapSFW = {
-  RatedType.g: "G - All Ages",
-  RatedType.pg: "PG - Children",
-  RatedType.pg13: "PG-13 - Teens 13 or older",
-  RatedType.r17: "R - 17+ recommended (violence & profanity)"
-};
-
-Map<StatusType, String> animeStatusMap = {
-  StatusType.airing: "airing",
-  StatusType.complete: "complete",
-  StatusType.to_be_aired: "to_be_aired",
-  StatusType.upcoming: "upcoming"
-};
-
-Map<StatusType, String> mangaStatusMap = {
-  StatusType.publishing: "publishing",
-  StatusType.complete: "complete",
-  StatusType.hiatus: "hiatus",
-  StatusType.upcoming: "upcoming",
-  StatusType.discontinued: "discontinued"
-};
-
-const Map<StatusType, String> jikanAnimeStatusMap = {
-  StatusType.airing: "airing",
-  StatusType.complete: "complete",
-  StatusType.upcoming: "upcoming"
-};
-
-const Map<String, String> animeStatusInverseMap = {
-  "airing": 'currently_airing',
-  "complete": 'finished_airing',
-  "upcoming": 'not_yet_aired',
-};
-
-const Map<String, String> mangaStatusInverseMap = {
-  "publishing": 'publishing',
-  "hiatus": 'hiatus',
-  "discontinued": 'discontinued',
-  'complete': 'finished',
-};
-
-
-const Map<StatusType, String> jikanMangaStatusMap = {
-  StatusType.publishing: "publishing",
-  StatusType.complete: "complete",
-  StatusType.upcoming: "upcoming"
 };
 
 Map<RankingType, String> rankingMap = {
@@ -300,13 +135,6 @@ Map<SeasonType, String> seasonMap = {
   SeasonType.FALL: "fall",
 };
 
-Map<SeasonType, String> seasonMapCaps = {
-  SeasonType.WINTER: "Winter",
-  SeasonType.SPRING: "Spring",
-  SeasonType.SUMMER: "Summer",
-  SeasonType.FALL: "Fall",
-};
-
 Map<String, SeasonType> seasonMapInverse = {
   "fall": SeasonType.FALL,
   "summer": SeasonType.SUMMER,
@@ -321,21 +149,6 @@ Map<SortType, String> sortMap = {
   SortType.AnimeNumListUsers: "anime_num_list_users"
 };
 
-/// watching
-/// completed
-/// on_hold
-/// dropped
-/// plan_to_watch
-class MyStatus {
-  static final String watching = "watching";
-  static final String completed = "completed";
-  static final String onHold = "on_hold";
-  static final String dropped = "dropped";
-  static final String planToWatch = "plan_to_watch";
-  static final String reading = "reading";
-  static final String planToRead = "plan_to_read";
-}
-
 /// A read-only map whose labels are read from `S` at each access: a language
 /// change applies at the next read, while the keys (the API values) are known
 /// without any loaded locale.
@@ -349,6 +162,17 @@ class _LabelMap<K> extends UnmodifiableMapBase<K, String> {
 
   @override
   Iterable<K> get keys => _labels.keys;
+}
+
+/// The list status values of the MyAnimeList API.
+abstract final class MyStatus {
+  static const String watching = "watching";
+  static const String completed = "completed";
+  static const String onHold = "on_hold";
+  static const String dropped = "dropped";
+  static const String planToWatch = "plan_to_watch";
+  static const String reading = "reading";
+  static const String planToRead = "plan_to_read";
 }
 
 final Map<String, String Function()> _animeStatusLabels = {
@@ -387,110 +211,6 @@ final Map<String, String> allMangaStatusMap =
 final Map<String, String> combinedStatusMap =
     _LabelMap({"all": _allLabel, ..._animeStatusLabels, ..._mangaStatusLabels});
 
-enum SortOrder {
-  Ascending,
-  Descending,
-}
-
-enum AnimeListSortType {
-  ///Descending
-  list_score,
-
-  ///Descending
-  list_updated_at,
-
-  ///Ascending
-  anime_title,
-
-  ///Descending
-  anime_start_date,
-}
-
-Map<AnimeListSortType, String> animeListSortTypeMap = {
-  AnimeListSortType.anime_start_date: "anime_start_date",
-  AnimeListSortType.anime_title: "anime_title",
-  AnimeListSortType.list_score: "list_score",
-  AnimeListSortType.list_updated_at: "list_updated_at",
-};
-
-Map<AnimeListSortType, String> animeListSortTypeMapText = {
-  AnimeListSortType.anime_title: "Anime Title",
-  AnimeListSortType.list_updated_at: "List Updated At",
-  AnimeListSortType.anime_start_date: "Anime Start Date",
-  AnimeListSortType.list_score: "List Score",
-};
-
-Map<String, String> animeListSortMap = {
-  "anime_title": "Title",
-  "list_score": "List Score",
-  "anime_start_date": "Start Date",
-  "list_updated_at": "Updated At",
-};
-
-Map<String, SortOrder> animeListDefaultOrderMap = {
-  "anime_title": SortOrder.Ascending,
-  "list_score": SortOrder.Descending,
-  "anime_start_date": SortOrder.Descending,
-  "list_updated_at": SortOrder.Descending,
-};
-
-enum MangaListSortType {
-  ///Descending
-  list_score,
-
-  ///Descending
-  list_updated_at,
-
-  ///Ascending
-  manga_title,
-
-  ///Descending
-  manga_start_date,
-}
-
-Map<MangaListSortType, String> mangaListSortTypMap = {
-  MangaListSortType.manga_start_date: "manga_start_date",
-  MangaListSortType.manga_title: "manga_title",
-  MangaListSortType.list_score: "list_score",
-  MangaListSortType.list_updated_at: "list_updated_at",
-};
-
-Map<MangaListSortType, String> mangaListSortTypMapText = {
-  MangaListSortType.manga_start_date: "Start Date",
-  MangaListSortType.manga_title: "Manga Title",
-  MangaListSortType.list_score: "List Score",
-  MangaListSortType.list_updated_at: "List Updated At",
-};
-
-Map<String, String> mangaListSortMap = {
-  "manga_title": "Title",
-  "list_score": "List Score",
-  "manga_start_date": "Start Date",
-  "list_updated_at": "Updated At",
-};
-
-Map<String, SortOrder> mangaListDefaultOrderMap = {
-  "manga_title": SortOrder.Ascending,
-  "list_score": SortOrder.Descending,
-  "manga_start_date": SortOrder.Descending,
-  "list_updated_at": SortOrder.Descending,
-};
-
-List<String> contentTypes = ["anime", "manga"];
-List<String> searchTypes = [
-  "all",
-  "anime",
-  "manga",
-  "forum",
-  "character",
-  "person",
-  "user",
-  "featured",
-  "news",
-  "club",
-  "interest_stack"
-];
-
 /// <option selected="selected" value="0">Select</option>
 /// <option value="10">(10) Masterpiece</option>
 /// <option value="9">(9) Great</option>
@@ -519,85 +239,6 @@ final Map<int, String> myStarMap = _LabelMap({
 });
 
 class Mal {
-  static Map<String, List<String>> genreTypeMap = {
-    S.current.Genres: [
-      S.current.Action,
-      S.current.Adventure,
-      S.current.Avant_Garde,
-      S.current.Award_Winning,
-      S.current.Boys_Love,
-      S.current.Comedy,
-      S.current.Drama,
-      S.current.Fantasy,
-      S.current.Girls_Love,
-      S.current.Gourmet,
-      S.current.Horror,
-      S.current.Mystery,
-      S.current.Romance,
-      S.current.Sci_Fi,
-      S.current.Slice_of_Life,
-      S.current.Sports,
-      S.current.Supernatural,
-      S.current.Suspense,
-    ],
-    S.current.Explicit_Genres: [
-      S.current.Ecchi,
-      S.current.Erotica,
-      S.current.Hentai,
-    ],
-    S.current.Themes: [
-      S.current.High_Stakes_Game,
-      S.current.Historical,
-      S.current.Idols_Female,
-      S.current.Idols_Male,
-      S.current.Isekai,
-      S.current.Iyashikei,
-      S.current.Love_Polygon,
-      S.current.Magical_Sex_Shift,
-      S.current.Mahou_Shoujo,
-      S.current.Martial_Arts,
-      S.current.Mecha,
-      S.current.Medical,
-      S.current.Military,
-      S.current.Music,
-      S.current.Mythology,
-      S.current.Organized_Crime,
-      S.current.Otaku_Culture,
-      S.current.Parody,
-      S.current.Performing_Arts,
-      S.current.Pets,
-      S.current.Psychological,
-      S.current.Racing,
-      S.current.Reincarnation,
-      S.current.Reverse_Harem,
-      S.current.Romantic_Subtext,
-      S.current.Samurai,
-      S.current.School,
-      S.current.Showbiz,
-      S.current.Space,
-      S.current.Strategy_Game,
-      S.current.Super_Power,
-      S.current.Survival,
-      S.current.Team_Sports,
-      S.current.Time_Travel,
-      S.current.Vampire,
-      S.current.Video_Game,
-      S.current.Visual_Arts,
-      S.current.Workplace,
-    ],
-    S.current.Demographics: [
-      S.current.Josei,
-      S.current.Kids,
-      S.current.Seinen,
-      S.current.Shoujo,
-      S.current.Shounen
-    ],
-  };
-  static final reverseGenreMap = Map.fromEntries(genreTypeMap.entries
-      .expand((e) => e.value.map((k) => MapEntry(k, e.key))));
-  static String getGenreCategory(String genre) {
-    return reverseGenreMap[genre] ?? S.current.Genres;
-  }
 
   static Map<int, String> animeGenresEng = {
     1: 'Action',
@@ -959,7 +600,7 @@ class Mal {
 }
 
 class ForumConstants {
-  static Map<int, String> boards = {
+  static Map<int, String> get boards => {
     1: S.current.Anime_Discussion,
     2: S.current.Manga_Discussion,
     3: S.current.Support,
@@ -980,7 +621,7 @@ class ForumConstants {
     19: S.current.Series_Discussion
   };
 
-  static Map<int, String> subBoards = {
+  static Map<int, String> get subBoards => {
     1: S.current.Anime_Series,
     2: S.current.Anime_DB,
     3: S.current.Character_People_DB,
@@ -988,7 +629,7 @@ class ForumConstants {
     5: S.current.Manga_DB
   };
 
-  static Map<String, String> tags = {
+  static Map<String, String> get tags => {
     "All": S.current.All,
     "Interview": S.current.Interview,
     "Live Action": S.current.Live_Action,

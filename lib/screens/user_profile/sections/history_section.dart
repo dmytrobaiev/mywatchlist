@@ -112,8 +112,8 @@ class _HistorySectionState extends State<HistorySection> with AutomaticKeepAlive
     );
   }
 
-  /// Day headers and entries as one flat list: "Today", then "Yesterday", then the other days
-  /// in the order MAL gave them.
+  /// Day headers and entries as one flat list: "Today", then "Yesterday", then the other days,
+  /// newest first (the source sorts the entries).
   List<_HistoryRow> _rows(Iterable<ProfileHistoryEntry> entries) {
     final groups = <String, List<ProfileHistoryEntry>>{};
     for (final e in entries) {

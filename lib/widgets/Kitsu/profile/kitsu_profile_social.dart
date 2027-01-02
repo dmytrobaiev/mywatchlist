@@ -7,7 +7,7 @@ import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_paged_tab.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_people.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_header.dart' show KitsuSocialList;
 
-/// Social tab (MAL's Friends): the followers and the people the user follows, page by page
+/// Social tab: the followers and the people the user follows, page by page
 /// (the first page kept like the profile), and "Find a user" over Kitsu's user search.
 class KitsuSocialSection extends StatefulWidget {
   final String userId;
@@ -50,8 +50,8 @@ class _KitsuSocialSectionState extends State<KitsuSocialSection> with AutomaticK
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
               children: [
                 for (final (l, label) in [
-                  (KitsuSocialList.followers, s.Alpp_Followers),
-                  (KitsuSocialList.following, s.Alpp_Following),
+                  (KitsuSocialList.followers, s.Kitsu_Followers_Title),
+                  (KitsuSocialList.following, s.Kf_Following_Button),
                 ])
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
@@ -68,7 +68,7 @@ class _KitsuSocialSectionState extends State<KitsuSocialSection> with AutomaticK
           ),
           ListTile(
             leading: const Icon(Icons.person_search_outlined),
-            title: Text(s.Alpp_Find_User),
+            title: Text(s.Kit_Find_User),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => Navigator.of(context)
                 .push(MaterialPageRoute<void>(builder: (_) => const KitsuUserSearchPage())),
@@ -85,7 +85,7 @@ class _KitsuSocialSectionState extends State<KitsuSocialSection> with AutomaticK
       createPager: () => KitsuPager((page) => list == KitsuSocialList.followers
           ? api.followers(widget.userId, page)
           : api.followingOf(widget.userId, page)),
-      emptyText: s.Alpp_Social_Empty,
+      emptyText: s.Kitsu_People_Empty,
       itemBuilder: (context, user) => KitsuPersonTile(key: ValueKey(user.id), user: user),
     );
   }

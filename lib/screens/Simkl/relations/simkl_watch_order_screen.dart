@@ -9,13 +9,13 @@ import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_relations_service.dart';
 import 'package:mywatchlist/widgets/Simkl/relations/simkl_relations_helpers.dart';
 import 'package:mywatchlist/widgets/Simkl/relations/simkl_relations_progress_card.dart';
+import 'package:mywatchlist/widgets/Simkl/simkl_catalogue.dart' show simklKindLabel;
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/relations/relations_painters.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
-/// The watch order of a Simkl franchise (MAL's `RelationsTimelineScreen` on Simkl's data):
-/// the main story in release order with its detours (side stories, spin-offs, recaps…) folded
+/// The watch order of a Simkl franchise: the main story in release order with its detours (side stories, spin-offs, recaps…) folded
 /// between the entries, the franchise's progress from the user's Simkl list, a status button per
 /// title (the list editor), and tab pills when the franchise has several kinds (TV shows, anime,
 /// movies). The app bar opens the relation graph, built from the same titles.
@@ -59,6 +59,9 @@ class _SimklWatchOrderScreenState extends State<SimklWatchOrderScreen> {
 
   /// The user's lists were read (the graph reads them itself until then).
   bool _listsLoaded = false;
+
+  /// Bumped by each list read, so an older read that answers late is dropped.
+  int _listsToken = 0;
 
   /// A forced walk is running over the franchise shown (the notice's Retry waits on it).
   bool _reloading = false;
@@ -104,8 +107,9 @@ class _SimklWatchOrderScreenState extends State<SimklWatchOrderScreen> {
   }
 
   Future<void> _loadLists(SimklFranchiseGraph graph) async {
+    final token = ++_listsToken;
     final lists = await widget.links.statuses(graph.kinds, unresolved: graph.nodes.values);
-    if (!mounted) return;
+    if (!mounted || token != _listsToken) return;
     setState(() {
       _lists = lists;
       _listsLoaded = true;
@@ -637,7 +641,7 @@ class _PartialNotice extends StatelessWidget {
               TextButton(
                 onPressed: onRetry,
                 style: TextButton.styleFrom(foregroundColor: warning.onContainer),
-                child: Text(S.current.Rg_Retry),
+                child: Text(S.current.Skpe_Retry),
               ),
           ],
         ),
@@ -646,8 +650,7 @@ class _PartialNotice extends StatelessWidget {
   }
 }
 
-/// Fades the single-line franchise title into the pinned `SliverAppBar` right
-/// as the expanded header collapses and the tab pills snap into place.
+/// The franchise title of the pinned app bar, shown once the header has collapsed.
 class _CollapsedSliverTitle extends StatelessWidget {
   final String title;
 
@@ -683,8 +686,7 @@ class _CollapsedSliverTitle extends StatelessWidget {
   }
 }
 
-/// Un-sandwiched expanded Watch/Reading Order header rendered inside
-/// `SliverAppBar.flexibleSpace`. Fades out smoothly as it collapses.
+/// The expanded header of the app bar (franchise title and progress); fades out as it collapses.
 class _ExpandedOrderHeader extends StatelessWidget {
   final String headerTitle;
   final String seriesTitle;
@@ -972,8 +974,7 @@ final class _DateDividerRowDescriptor extends _TimelineRowDescriptor {
   });
 }
 
-/// Borderless circular 40×40 tonal icon button backed by a full 48×48 touch
-/// target and single non-duplicated accessibility label.
+/// A round 40 px icon button with a 48 px touch target.
 class _CircleActionButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -1009,9 +1010,7 @@ class _CircleActionButton extends StatelessWidget {
   }
 }
 
-/// Main timeline row featuring a status-aware spine node, clean borderless
-/// poster, normal-weight title, metadata with release year, and Comfortable
-/// List circular status button wrapped inside the card's tap highlight.
+/// A title of the main story: its node on the spine, poster, title, year and status button.
 class _TimelineMainRow extends StatelessWidget {
   final SimklRelationEntry entry;
   final int orderNumber;
@@ -1177,11 +1176,9 @@ class _TimelineMainRow extends StatelessWidget {
   }
 }
 
-/// Collapsible detour group with stacked mini-poster previews when collapsed
-/// (straight spine tick mark, no chevron), zero header chrome when expanded
-/// (smaller detour posters, straight spine ticks, minimal "Hide detours"
-/// footer), and a coordinated 2D poster flight transition between the stacked
-/// previews and the first up-to-3 expanded row posters.
+/// A group of detours between two main titles. Folded, it shows up to three stacked posters;
+/// unfolded, one row per title and a "Hide detours" footer. The stacked posters fly to the
+/// first rows when it unfolds, and back when it folds.
 class _TimelineDetourBranch extends StatefulWidget {
   final SimklDetourGroup group;
   final String category;
@@ -1262,9 +1259,8 @@ class _TimelineDetourBranchState extends State<_TimelineDetourBranch>
   List<double?> _capturedTickYs = const [];
   bool _captureScheduled = false;
 
-  // Shared ImageProviders decoded once at expanded poster size (`_coverW × _coverH`)
-  // and reused across collapsed previews, flying posters, and expanded rows so
-  // the 2D flight never triggers mid-animation decode bucket cache misses.
+  // The posters, decoded once at the row size (`_coverW × _coverH`) and shared by the stack,
+  // the flying posters and the rows, so no picture is decoded during a flight.
   List<ImageProvider?> _posterProviders = const [];
   double? _providerDpr;
   double? _providerCoverW;
@@ -1526,22 +1522,22 @@ class _TimelineDetourBranchState extends State<_TimelineDetourBranch>
               key: _stackKey,
               clipBehavior: Clip.none,
               children: [
-                // Expanded detour rows underneath; posters 0..2 hidden while flying
-                // and static spine suppressed in favor of the animated spine overlay.
+                // The rows, under the flight: their first posters and the spine are hidden while
+                // the flying ones are drawn.
                 Positioned(
                   top: 0,
                   left: 0,
                   right: 0,
                   child: expandedRows,
                 ),
-                // Collapsed branch text fading out/in; preview covers & spine hidden.
+                // The folded text, fading out or in (its posters and spine hidden).
                 Positioned(
                   top: 0,
                   left: 0,
                   right: 0,
                   child: collapsedRow,
                 ),
-                // Single unbroken vertical spine + cascading status-colored ticks.
+                // The spine and its ticks in the status colours.
                 PositionedDirectional(
                   start: kRelationsRailOuterPad,
                   top: 0,
@@ -1566,7 +1562,7 @@ class _TimelineDetourBranchState extends State<_TimelineDetourBranch>
                     ),
                   ),
                 ),
-                // Coordinated 2D flying posters (painted back-to-front so index 0 stays on top).
+                // The flying posters, painted back to front so the first stays on top.
                 for (var i = previewCount - 1; i >= 0; i--)
                   _buildFlyingPoster(
                     cs: cs,
@@ -1844,8 +1840,7 @@ class _TimelineDetourBranchState extends State<_TimelineDetourBranch>
   }
 }
 
-/// Minimal borderless collapse footer shown at the bottom of an expanded
-/// detour group (plain vertical spine, no tick mark).
+/// The "Hide detours" footer of an unfolded detour group.
 class _DetourCollapseFooterRow extends StatelessWidget {
   final String groupId;
   final int count;
@@ -1933,9 +1928,8 @@ class _DetourCollapseFooterRow extends StatelessWidget {
   }
 }
 
-/// Renders a detour poster backed by a shared pre-decoded [ImageProvider] (when
-/// available) with `gaplessPlayback: true` so 2D flight transitions never flash
-/// placeholder boxes on decode bucket changes.
+/// A detour poster drawn from a shared [ImageProvider] when there is one; `gaplessPlayback`
+/// keeps the old picture on screen while a new one loads.
 class _DetourCoverImage extends StatelessWidget {
   final ImageProvider? provider;
   final String? url;
@@ -1992,8 +1986,7 @@ class _DetourCoverImage extends StatelessWidget {
   }
 }
 
-/// Overlapping mini-poster preview stack (up to 3 covers) aligned to the detour
-/// poster column width, reusing the expanded rows' pre-decoded [ImageProvider]s.
+/// Up to three overlapping posters of a folded detour group (the rows' [ImageProvider]s).
 class _StackedDetourCovers extends StatelessWidget {
   final List<SimklRelationEntry> entries;
   final List<ImageProvider?> providers;
@@ -2221,8 +2214,7 @@ class _DetourEntryRow extends StatelessWidget {
   }
 }
 
-/// Circular status-colored quick-edit button matching Comfortable List's
-/// `EntryStatusButton`, backed by a full 48×48 touch target.
+/// The round status button of a row, in the status colour, with a 48 px touch target.
 class _ComfortableStatusButton extends StatelessWidget {
   final ListEntryView? status;
   final String entryTitle;
@@ -2267,9 +2259,8 @@ class _ComfortableStatusButton extends StatelessWidget {
   }
 }
 
-/// Date divider marking the transition from released history (solid spine) to
-/// upcoming announcements (dashed spine) using a neutral rail tick aligned
-/// directly with `COMING UP` above the upcoming posters.
+/// The "Coming up" divider between the released titles (solid spine) and the announced ones
+/// (dashed spine).
 class _DateDividerRow extends StatelessWidget {
   final DateTime now;
   final Color topLineColor;
@@ -2341,8 +2332,7 @@ class _DateDividerRow extends StatelessWidget {
   }
 }
 
-/// Clean header + live progress indicator displayed while MAL relations are
-/// walked in batches.
+/// The header and the count of titles found while the Simkl relations are walked.
 class _TimelineLoadingView extends StatelessWidget {
   final String title;
   final String? subtitle;

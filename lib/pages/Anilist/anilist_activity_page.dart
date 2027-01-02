@@ -64,7 +64,12 @@ class _AnilistActivityPageState extends State<AnilistActivityPage> {
         _repliesLoaded = true;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (!mounted) return;
+      if (_repliesLoaded) {
+        showAnilistError(context, e);
+      } else {
+        setState(() => _error = e);
+      }
     }
   }
 
@@ -125,7 +130,7 @@ class _AnilistActivityPageState extends State<AnilistActivityPage> {
       await _service.deleteReply(reply.id);
       return true;
     }, service: _service);
-    if (done == true) {
+    if (done == true && mounted) {
       _setReplies([...?_activity?.replies.where((r) => r.id != reply.id)]);
     }
   }

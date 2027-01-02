@@ -7,7 +7,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_profile.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_states.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
-/// The "Groups" tab (MAL's Clubs): the groups the user belongs to; a tap opens the group's feed.
+/// The "Groups" tab: the groups the user belongs to; a tap opens the group's feed.
 /// Read once when the tab first shows and kept like the profile. A failed load reads as no
 /// groups (no tracker error reporting).
 class KitsuGroupsTab extends StatefulWidget {

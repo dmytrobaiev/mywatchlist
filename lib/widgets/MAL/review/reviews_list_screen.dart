@@ -3,21 +3,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
 import 'package:mywatchlist/services/api/MAL/web/review_write_api.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_reviews.dart';
-import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_filter_bar.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
-import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
 import 'package:mywatchlist/widgets/MAL/review/reviews_feed.dart';
+import 'package:mywatchlist/widgets/MAL/review/reviews_feed_host.dart';
 
-/// Every review of a title in one vertical list (DailyAL's "view all"
-/// reviews page): pinned app bar with the filter row under the title, the
-/// number of reviews shown, then 400 dp cards; the next page loads near the
-/// end of the list.
+/// Every review of a title in one vertical list: pinned app bar with the
+/// filter row under the title, then the review cards; the next page loads
+/// near the end of the list.
 class ReviewsListScreen extends StatefulWidget {
   final int id;
   final String category;
@@ -34,68 +31,28 @@ class ReviewsListScreen extends StatefulWidget {
   State<ReviewsListScreen> createState() => _ReviewsListScreenState();
 }
 
-class _ReviewsListScreenState extends State<ReviewsListScreen> {
+class _ReviewsListScreenState extends State<ReviewsListScreen>
+    with ReviewsFeedHost<ReviewsListScreen> {
   static const double _cardHeight = 254;
-  static const double _loadMoreDistance = 800;
 
-  late final ReviewsFeed _feed = ReviewsFeed(
+  @override
+  late final ReviewsFeed feed = ReviewsFeed(
     id: widget.id,
     category: widget.category,
   );
-  final ScrollController _scroll = ScrollController();
-  ReviewFilters _filters = const ReviewFilters();
-  List<AnimeReview> _visible = const [];
-
   @override
-  void initState() {
-    super.initState();
-    _scroll.addListener(_onScroll);
-    BlockedReviewers.instance.ensureLoaded();
-    BlockedReviewers.instance.addListener(_onFeed);
-    _feed.start();
-    _feed.addListener(_onFeed);
-  }
-
+  final ScrollController scroll = ScrollController();
   @override
-  void dispose() {
-    BlockedReviewers.instance.removeListener(_onFeed);
-    _feed.removeListener(_onFeed);
-    _feed.dispose();
-    _scroll.removeListener(_onScroll);
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  void _onFeed() => setState(() => _visible = _filtered());
-
-  void _onScroll() {
-    if (!_scroll.hasClients || _feed.loading || !_feed.hasMore) return;
-    final position = _scroll.position;
-    if (position.pixels >= position.maxScrollExtent - _loadMoreDistance) _feed.loadMore();
-  }
-
-  List<AnimeReview> _filtered() => _feed.reviews;
-
-  void _setFilters(ReviewFilters filters) {
-    setState(() {
-      _filters = filters;
-    });
-    _feed.setQuery(sort: filters.sort, tags: filters.tags);
-  }
+  double get loadMoreDistance => 800;
 
   String get _webUrl => 'https://myanimelist.net/${widget.category}/${widget.id}/x/reviews';
 
   @override
   Widget build(BuildContext context) {
-    final hasContent = !_feed.isEmpty;
-    final showControls = hasContent ||
-        _feed.hasLoadedOnce ||
-        _feed.everLoaded ||
-        _filters.narrowed ||
-        _filters.sort != ReviewSort.helpful;
+    final hasContent = !feed.isEmpty;
     return Scaffold(
       body: CustomScrollView(
-        controller: _scroll,
+        controller: scroll,
         slivers: [
           SliverAppBar(
             pinned: true,
@@ -115,10 +72,9 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: ReviewFilterBar(
-                        filters: _filters,
-                        distribution: _feed.distribution,
-                        tags: _feed.tags,
-                        onChanged: _setFilters,
+                        filters: filters,
+                        tags: feed.tags,
+                        onChanged: setFilters,
                         padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
                       ),
                     ),
@@ -133,7 +89,7 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
   }
 
   List<Widget> _content(bool hasContent) {
-    if (_feed.loading && !hasContent) {
+    if (feed.loading && !hasContent) {
       return [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(10, 20, 0, 0),
@@ -144,30 +100,31 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
         ),
       ];
     }
-    if (_feed.failed) {
+    if (feed.failed) {
       return [
         SliverFillRemaining(
           hasScrollBody: false,
           child: SectionMessage.error(
             height: 300,
             message: S.current.Social_Reviews_Failed,
-            onRetry: () => _feed.start(reset: true),
+            onRetry: () => feed.start(reset: true),
           ),
         ),
       ];
     }
-    if (_visible.isEmpty) {
+    if (reviews.isEmpty) {
       return [
         SliverFillRemaining(
           hasScrollBody: false,
           child: ReviewsEmptyState(
-            filtered: _filters.narrowed,
-            onClear: () => _setFilters(_filters.cleared()),
+            filtered: filters.narrowed,
+            onClear: () => setFilters(filters.cleared()),
           ),
         ),
       ];
     }
-    final showLoader = _feed.hasMore && _feed.loading;
+    final showLoader = feed.hasMore && feed.loading;
+    final showRetry = feed.moreFailed;
     return [
       const SliverToBoxAdapter(child: SizedBox(height: 8)),
       SliverPadding(
@@ -176,20 +133,22 @@ class _ReviewsListScreenState extends State<ReviewsListScreen> {
           itemExtent: _cardHeight,
           delegate: SliverChildBuilderDelegate(
             (context, index) {
-              if (index == _visible.length) return const ReviewLoadingCard();
+              if (index == reviews.length) {
+                return showRetry ? ReviewRetryCard(onRetry: feed.retryMore) : const ReviewLoadingCard();
+              }
               return ReviewItem(
-                review: _visible[index],
+                review: reviews[index],
                 category: widget.category,
                 onTap: () => showReviewPager(
                   context,
-                  reviews: _visible,
-                  feed: _feed,
+                  reviews: reviews,
+                  feed: feed,
                   initialIndex: index,
                   category: widget.category,
                 ),
               );
             },
-            childCount: _visible.length + (showLoader ? 1 : 0),
+            childCount: reviews.length + (showLoader || showRetry ? 1 : 0),
           ),
         ),
       ),

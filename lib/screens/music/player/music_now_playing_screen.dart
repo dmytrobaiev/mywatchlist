@@ -90,11 +90,20 @@ class _MusicNowPlayingScreenState extends State<MusicNowPlayingScreen> {
     }
   }
 
+  /// Set while [_showVideo] waits for the sound to pause, so a second tap opens nothing.
+  bool _openingVideo = false;
+
   /// Pauses the sound and plays the song's video from the same point, in place of the cover.
   Future<void> _showVideo(ThemeTrack track) async {
+    if (_openingVideo || _video != null) return;
+    _openingVideo = true;
     final from = _player.position.value;
-    await _player.pause();
-    if (!mounted || _player.current?.id != track.id) return;
+    try {
+      await _player.pause();
+    } finally {
+      _openingVideo = false;
+    }
+    if (!mounted || _video != null || _player.current?.id != track.id) return;
     final video = MusicNowPlayingScreen.createVideo(track.theme.main.video);
     video.addListener(_onVideo);
     setState(() {

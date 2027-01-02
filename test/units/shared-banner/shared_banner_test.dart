@@ -67,14 +67,14 @@ void main() {
     final file = local([1, 2, 3]);
     var saved = 0;
 
-    final first = await backend.banners.sync(username: 'goddivor', localPath: file.path, save: (_) async => saved++);
+    final first = await backend.banners.sync(username: 'sample_user', localPath: file.path, save: (_) async => saved++);
     expect(first, BannerSync.uploaded);
     expect(backend.uploaded, isNotNull);
     expect(backend.hash, SharedBanners.hashOf([1, 2, 3]));
     expect(backend.calls, contains('POST api.cloudinary.com/v1_1/x/image/upload'));
 
     backend.calls.clear();
-    final second = await backend.banners.sync(username: 'goddivor', localPath: file.path, save: (_) async => saved++);
+    final second = await backend.banners.sync(username: 'sample_user', localPath: file.path, save: (_) async => saved++);
     expect(second, BannerSync.upToDate);
     expect(backend.calls, ['GET api.test/api/banner/mine'], reason: 'the hash says it is online: nothing is sent');
     expect(saved, 0);
@@ -151,10 +151,10 @@ void main() {
 
   test('everyone reads the shared banner; removing it clears it', () async {
     final backend = _Backend()..url = 'https://img.test/b.webp';
-    expect(await backend.banners.urlOf('Goddivor'), 'https://img.test/b.webp');
+    expect(await backend.banners.urlOf('Sample_user'), 'https://img.test/b.webp');
     expect(backend.calls.last, 'GET api.test/api/banner');
-    expect(await backend.banners.remove(username: 'goddivor'), isTrue);
-    expect(await backend.banners.urlOf('goddivor'), isNull);
+    expect(await backend.banners.remove(username: 'sample_user'), isTrue);
+    expect(await backend.banners.urlOf('sample_user'), isNull);
   });
 
   group('usage ping', () {

@@ -56,7 +56,13 @@ List<({int? year, List<MusicTrack> tracks})> musicArtistYears(List<MusicTrack> t
         year: y,
         tracks: byYear[y]!
           ..sort((a, b) {
-            final season = musicSeasonOrder(b.anime.season).compareTo(musicSeasonOrder(a.anime.season));
+            // Latest season first, an unknown season after the known ones.
+            int latest(MusicTrack t) {
+              final order = musicSeasonOrder(t.anime.season);
+              return order == musicSeasonUnknown ? -1 : order;
+            }
+
+            final season = latest(b).compareTo(latest(a));
             if (season != 0) return season;
             final anime = a.anime.title.toLowerCase().compareTo(b.anime.title.toLowerCase());
             return anime != 0 ? anime : MusicTrack.compareTracks(a, b);

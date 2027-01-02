@@ -100,29 +100,10 @@ void main() {
     }
   });
 
-  testWidgets('openSidebar inside the shell asks the shell', (tester) async {
-    var opened = 0;
-    await tester.pumpWidget(MaterialApp(
-      home: HomeShell(
-        openSidebar: () => opened++,
-        selectTab: (_) {},
-        child: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => AppRoutes.openSidebar(context),
-            child: const Text('menu'),
-          ),
-        ),
-      ),
-    ));
-    await tester.tap(find.text('menu'));
-    expect(opened, 1);
-  });
-
-  testWidgets('openUserList inside the shell switches to the My List tab (#145)', (tester) async {
+  testWidgets('openUserList inside the shell switches to the My List tab', (tester) async {
     final selected = <int>[];
     await tester.pumpWidget(MaterialApp(
       home: HomeShell(
-        openSidebar: () {},
         selectTab: selected.add,
         child: Builder(
           builder: (context) => TextButton(

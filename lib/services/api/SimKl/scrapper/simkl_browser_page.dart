@@ -93,7 +93,7 @@ class SimklBrowserPage {
   void _answer(String message) {
     final read = decodeMessage(message);
     if (read == null) {
-      debugPrint('Simkl browser answer not read');
+      if (kDebugMode) debugPrint('Simkl browser answer not read');
       return;
     }
     final waiting = _waiting.remove(read.id);

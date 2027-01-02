@@ -16,7 +16,6 @@ import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_browse_screen.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_result_tiles.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -443,15 +442,6 @@ void main() {
       expect(chips[5].remove().years.isOpen, isTrue);
       expect(chips.last.remove().onList, isNull);
       expect(chips.last.remove().filterCount, q.filterCount - 1);
-    });
-
-    test('saved editor entry becomes the row entry', () {
-      final e = anilistEntryOf(
-        const SyncEntry(status: 'on_hold', score: 7.5, progress: 4, entryId: '12', startDate: '2024-01-02'),
-      )!;
-      expect(e.status, 'PAUSED');
-      expect(e.id, 12);
-      expect(e.json['startedAt'], {'year': 2024, 'month': 1, 'day': 2});
     });
   });
 

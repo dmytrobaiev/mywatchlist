@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show ValueListenable, debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/services/app_shortcuts/app_shortcuts.dart';
@@ -17,7 +17,8 @@ import 'package:mywatchlist/pages/MAL/mal_home_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_user_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_user_profile_page.dart';
 import 'package:mywatchlist/screens/open_screen.dart';
-import 'package:mywatchlist/screens/search/search_tab_page.dart';
+import 'package:mywatchlist/screens/search/general_search_screen.dart';
+import 'package:mywatchlist/screens/search/search_filters.dart' show SearchCategory;
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/updater/release_service.dart';
@@ -48,19 +49,15 @@ abstract final class HomeTab {
   static const int count = 5;
 }
 
-/// Lets any page inside the home shell reach the shell (e.g. open the sidebar) without a
-/// global key; read it through `AppRoutes.openSidebar`.
+/// Lets any page inside the home shell switch its tab without a global key.
 class HomeShell extends InheritedWidget {
-  /// Opens the shell's sidebar (end drawer).
-  final VoidCallback openSidebar;
-
   /// Switches the shell to the tab at [HomeTab] index (e.g. a section's "view all").
   final ValueChanged<int> selectTab;
 
-  const HomeShell({super.key, required this.openSidebar, required this.selectTab, required super.child});
+  const HomeShell({super.key, required this.selectTab, required super.child});
 
   /// The tab switch of the home shell on screen, for routes opened from outside it (an app
-  /// icon shortcut, #421); null when no shell is up.
+  /// icon shortcut); null when no shell is up.
   static ValueChanged<int>? selectActive;
 
   static HomeShell? maybeOf(BuildContext context) =>
@@ -70,37 +67,21 @@ class HomeShell extends InheritedWidget {
   bool updateShouldNotify(HomeShell oldWidget) => false;
 }
 
-/// Width of the swipe zone that opens the sidebar (end drawer): past the system
-/// back-gesture zone of the end edge, so a swipe that starts just inside it still reaches
-/// the drawer. The zone itself belongs to Android: a swipe there is system Back, which
-/// [ShellBackScope] handles, so it never closes the app by accident.
-double sidebarEdgeDragWidth(EdgeInsets systemGestureInsets, TextDirection direction) {
-  final insets = systemGestureInsets;
-  final endInset = direction == TextDirection.ltr ? insets.right : insets.left;
-  return endInset + 24;
-}
-
-/// System Back inside the home shell, in this order: closes the open sidebar, returns to
-/// the home tab from any other tab (DAL behaviour), then on the home tab asks for a second
-/// Back within [exitWindow] before leaving the app.
+/// System Back inside the home shell: returns to the home tab from any other tab, then on
+/// the home tab asks for a second Back within [exitWindow] before leaving the app.
 ///
-/// The scope also keeps Android informed that Flutter handles Back (predictive back): a
-/// Scaffold drawer alone never does, so the system closed the app with the sidebar open.
+/// The scope also keeps Android informed that Flutter handles Back (predictive back), so
+/// the system does not close the app on the first Back.
 class ShellBackScope extends StatefulWidget {
   /// How long the "press Back again" warning keeps the exit armed.
   static const Duration exitWindow = Duration(seconds: 2);
 
-  /// Whether the sidebar is open (fed by `Scaffold.onEndDrawerChanged`).
-  final ValueListenable<bool> sidebarOpen;
-  final VoidCallback closeSidebar;
   final bool onHomeTab;
   final VoidCallback goHome;
   final Widget child;
 
   const ShellBackScope({
     super.key,
-    required this.sidebarOpen,
-    required this.closeSidebar,
     required this.onHomeTab,
     required this.goHome,
     required this.child,
@@ -159,9 +140,7 @@ class _ShellBackScopeState extends State<ShellBackScope> {
     for (var i = _handlers.length - 1; i >= 0; i--) {
       if (_handlers[i]()) return;
     }
-    if (widget.sidebarOpen.value) {
-      widget.closeSidebar();
-    } else if (!widget.onHomeTab) {
+    if (!widget.onHomeTab) {
       widget.goHome();
     } else {
       final messenger = ScaffoldMessenger.maybeOf(context);
@@ -185,23 +164,18 @@ class _ShellBackScopeState extends State<ShellBackScope> {
   Widget build(BuildContext context) {
     return ShellBackInterceptorScope(
       register: _registerHandler,
-      child: ValueListenableBuilder<bool>(
-        valueListenable: widget.sidebarOpen,
+      child: PopScope(
+        canPop: widget.onHomeTab && _exitArmed != null,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _onBack();
+        },
         child: widget.child,
-        builder: (context, sidebarOpen, child) => PopScope(
-          canPop: !sidebarOpen && widget.onHomeTab && _exitArmed != null,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _onBack();
-          },
-          child: child!,
-        ),
       ),
     );
   }
 }
 
-/// The home shell: bottom bar, the five tabs of the active tracker, the sidebar, the
-/// startup page, the notification hook and the "session expired" prompt.
+/// The home shell: bottom bar, the five tabs of the active tracker, the startup page, the notification hook and the "session expired" prompt.
 class HomeScreen extends StatefulWidget {
   /// Tab to open; null = the startup page preference.
   final int? pageIndex;
@@ -228,8 +202,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  final ValueNotifier<bool> _sidebarOpen = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _navVisible = ValueNotifier<bool>(true);
 
   late int _pageIndex;
@@ -312,7 +284,6 @@ class _HomeScreenState extends State<HomeScreen> {
     UserManager.instance.removeListener(_onUsersChanged);
     MalApi.sessionExpired.removeListener(_onUsersChanged);
     _switching?.cancel();
-    _sidebarOpen.dispose();
     _navVisible.dispose();
     super.dispose();
   }
@@ -467,23 +438,19 @@ class _HomeScreenState extends State<HomeScreen> {
     // shows what the session kept (NavigationMemory) instead of reading it again.
     final body = KeyedSubtree(
       key: ValueKey((tracker, _pageIndex)),
-      child: _createTab(tracker, _pageIndex),
+      child: _createTab(_pageIndex),
     );
 
     return HomeShell(
-      openSidebar: () {},
       selectTab: (index) {
         if (index >= 0 && index < HomeTab.count) _onTabSelected(index);
       },
       child: ShellNavVisibilityScope(
         visible: _navVisible,
         child: ShellBackScope(
-          sidebarOpen: _sidebarOpen,
-          closeSidebar: () {},
           onHomeTab: _pageIndex == HomeTab.home,
           goHome: _goHomeTab,
           child: Scaffold(
-            key: _scaffoldKey,
             extendBody: true,
             bottomNavigationBar: CollapsibleNavBar(
               visible: _navVisible,
@@ -504,9 +471,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  static Widget _createTab(AccountType tracker, int index) {
+  static Widget _createTab(int index) {
     return switch (index) {
-      HomeTab.search => const SearchTabPage(),
+      HomeTab.search => const GeneralSearchScreen(
+          category: SearchCategory.anime,
+          showBackButton: false,
+        ),
       HomeTab.userList => MalUserPage(),
       HomeTab.explore => MalExplorePage(),
       HomeTab.profile => const MalUserProfilePage(isSelf: true),
@@ -536,7 +506,6 @@ class _HomeBackground extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           curve: const Cubic(0.23, 1, 0.32, 1),
           child: Background(
-            context: context,
             height: MediaQuery.sizeOf(context).height / 2,
             showLocalFile: path != null && path.startsWith('/'),
             isNetworkImage: false,
@@ -635,7 +604,7 @@ class _TrackerSwitchScreenState extends State<TrackerSwitchScreen> with SingleTi
             ),
             const SizedBox(height: 24),
             Text(
-              S.current.Skm_Opening(AppRoutes.trackerLabel(widget.tracker)),
+              S.current.Shell_Opening_Tracker(AppRoutes.trackerLabel(widget.tracker)),
               style: theme.textTheme.titleMedium,
             ),
           ],

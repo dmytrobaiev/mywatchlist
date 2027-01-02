@@ -23,7 +23,7 @@ class SysonpsisWidget extends StatefulWidget {
   final int characterLimit;
   final bool expanded;
 
-  /// The next episode of an airing anime: DailyAL's countdown above the genres (when the
+  /// The next episode of an airing anime: a countdown above the genres (when the
   /// "countdown on the detail page" setting is on).
   final NextEpisode? nextEpisode;
 

@@ -42,9 +42,17 @@ android {
         versionName = flutter.versionName
     }
 
+    // F-Droid and other reproducible builds: no Google-only dependency metadata blob.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.release
+            // Without key.properties (a clean checkout, F-Droid) the release APK is built
+            // unsigned, and whoever publishes it signs it.
+            signingConfig = keystorePropertiesFile.exists() ? signingConfigs.release : null
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

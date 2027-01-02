@@ -6,7 +6,6 @@ import 'package:mywatchlist/constants/constants.dart' show displayTimeAgo;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/search/search_tiles.dart' show splitArticleByLine;
 import 'package:mywatchlist/services/api/MAL/scrapper/title_clubs.dart';
-import 'package:mywatchlist/widgets/common/spoiler_text.dart';
 
 // The title clubs page: MAL's layout table holds the sidebar ("Popularity: #17 Members: …")
 // and the club blocks (`div.borderClass` with a `<small>` count).
@@ -29,7 +28,7 @@ const _userClubs = '''
 void main() {
   setUpAll(() => S.load(const Locale('en')));
 
-  group('title clubs (#365)', () {
+  group('title clubs', () {
     test('each club reads its own member count, not the sidebar', () {
       final clubs = TitleClubs.parse(_titleClubs);
       expect(clubs.map((c) => c.name), ['Recommendation Club', 'One Piece']);
@@ -42,40 +41,13 @@ void main() {
     });
   });
 
-  test('profile clubs keep the clubs only, once each (#363)', () {
+  test('profile clubs keep the clubs only, once each', () {
     final clubs = HtmlParsers.parseUserClubs(html_parser.parse(_userClubs))['clubs'] as List;
     expect(clubs.map((c) => c['name']), ['Naruto Club', 'Naruto Fan Club']);
     expect(clubs.map((c) => c['id']), [41, 8766]);
   });
 
-  group('spoilers (#368)', () {
-    test('splitSpoilers separates the blocks and drops the markers', () {
-      final parts = splitSpoilers('Devil fruit:\n[Spoiler]Hito Hito no Mi, Model: Nika[/Spoiler]\n'
-          'Bounty: [spoiler]3,000,000,000[/spoiler]');
-      expect(parts, [
-        (text: 'Devil fruit:', spoiler: false),
-        (text: 'Hito Hito no Mi, Model: Nika', spoiler: true),
-        (text: 'Bounty:', spoiler: false),
-        (text: '3,000,000,000', spoiler: true),
-      ]);
-      expect(splitSpoilers('No spoiler here'), [(text: 'No spoiler here', spoiler: false)]);
-    });
-
-    testWidgets('a spoiler stays hidden until tapped', (tester) async {
-      await tester.pumpWidget(const MaterialApp(
-        home: Scaffold(body: SpoilerText('Luffy. [Spoiler]Gear 5[/Spoiler]')),
-      ));
-      expect(find.text('Luffy.'), findsOneWidget);
-      expect(find.text('Gear 5'), findsNothing);
-      expect(find.textContaining('[Spoiler]'), findsNothing);
-      await tester.tap(find.text('Show Spoiler'));
-      await tester.pump();
-      expect(find.text('Gear 5'), findsOneWidget);
-      expect(find.text('Hide Spoiler'), findsOneWidget);
-    });
-  });
-
-  group('wording (#369)', () {
+  group('wording', () {
     test('a year ago, single spaces', () {
       final now = DateTime.now();
       expect(displayTimeAgo(now.subtract(const Duration(days: 400))), 'a year ago');

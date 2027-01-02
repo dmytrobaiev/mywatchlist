@@ -255,7 +255,7 @@ class KitsuCalendarSource {
     _loading.clear();
   }
 
-  // -- the library part ---------------------------------------------------------------------
+  // -- the library part ---------------------------------------------------------------------------
 
   Future<KitsuCalendarData> _library(String lang, {required bool force}) async {
     final userId = await _me.id();
@@ -287,7 +287,7 @@ class KitsuCalendarSource {
         }
         return {'pages': pages};
       },
-      parse: (json) => parseLibrary(json, titleLang: lang),
+      parse: (json) => _parseLibrary(json, titleLang: lang),
     );
     final airing = [
       for (final t in entries)
@@ -321,7 +321,7 @@ class KitsuCalendarSource {
           await Future.wait(batches);
           return out;
         },
-        parse: parseEpisodes,
+        parse: _parseEpisodes,
       );
     } catch (_) {
       // The dates of nextRelease still show without the episodes.
@@ -340,7 +340,7 @@ class KitsuCalendarSource {
     return h.toRadixString(16).padLeft(8, '0');
   }
 
-  // -- the "All anime" part -----------------------------------------------------------------
+  // -- the "All anime" part -----------------------------------------------------------------------
 
   Future<List<KitsuCalendarSeed>> _all(String lang, {required bool force}) => kitsuCached<List<KitsuCalendarSeed>>(
         'cal:all:$lang',
@@ -364,7 +364,7 @@ class KitsuCalendarSource {
         parse: (json) => parseAll(json, titleLang: lang),
       );
 
-  // -- parsing ------------------------------------------------------------------------------
+  // -- parsing ------------------------------------------------------------------------------------
 
   static KitsuCalendarTitle _title(Map<String, dynamic> resource, KitsuDocument doc, String lang) {
     final m = KitsuMedia.fromResource(resource, doc, titleLang: lang, isAnime: true);
@@ -391,8 +391,7 @@ class KitsuCalendarSource {
   }
 
   /// The library titles of a `/library-entries` read (`{pages: [...]}`).
-  @visibleForTesting
-  static List<KitsuCalendarSeed> parseLibrary(Object? json, {required String titleLang}) {
+  static List<KitsuCalendarSeed> _parseLibrary(Object? json, {required String titleLang}) {
     final out = <KitsuCalendarSeed>[];
     final seen = <int>{};
     for (final page in _pages(json)) {
@@ -438,8 +437,7 @@ class KitsuCalendarSource {
   }
 
   /// The episodes of the GraphQL batch (`t<id>` aliases), by media id.
-  @visibleForTesting
-  static Map<int, List<KitsuCalendarUnit>> parseEpisodes(Object? json) {
+  static Map<int, List<KitsuCalendarUnit>> _parseEpisodes(Object? json) {
     final out = <int, List<KitsuCalendarUnit>>{};
     if (json is! Map) return out;
     json.forEach((alias, value) {

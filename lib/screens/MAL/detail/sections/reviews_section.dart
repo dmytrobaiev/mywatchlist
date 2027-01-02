@@ -6,7 +6,7 @@ import 'package:mywatchlist/widgets/MAL/content/show_reviews.dart';
 import 'package:mywatchlist/widgets/MAL/review/reviews_list_screen.dart';
 
 /// User reviews (loaded by the widget itself); the section header arrow opens
-/// every review in one vertical list, as DailyAL.
+/// every review in one vertical list.
 DetailSection? reviewsSection(DetailData data) {
   if (!data.hasContent) return null;
   final status = data.content?.status;

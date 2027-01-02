@@ -10,7 +10,7 @@ import 'package:mywatchlist/data/db/app_database.dart';
 typedef KitsuDiskHit = ({Object? json, DateTime at});
 
 /// The disk layer of the Kitsu app: Kitsu's raw JSON answers (never Dart objects) in the app's
-/// SQLite `query_cache` table, as MyAnimeList's `CacheManager` and `KitsuDiskCache` keep theirs.
+/// SQLite `query_cache` table.
 /// Each service keeps its parsed answers in memory and asks here on a memory miss, with the same
 /// max age as its memory copy: a restart within that age sends no request (see `kitsuCached`).
 ///
@@ -24,9 +24,7 @@ typedef KitsuDiskHit = ({Object? json, DateTime at});
 class KitsuDiskCache {
   KitsuDiskCache({QueryCache? cache, DateTime Function()? clock})
       : _cache = cache,
-        _clock = clock ?? DateTime.now {
-    ensureRegistered();
-  }
+        _clock = clock ?? DateTime.now;
 
   static KitsuDiskCache instance = KitsuDiskCache();
 
@@ -61,10 +59,6 @@ class KitsuDiskCache {
     _epoch++;
     unawaited(QueryCache.instance.invalidateTracker(AccountType.kitsu));
   }
-
-  /// Kept for the constructors' calls: the wipe is no longer tied to the session caches (an
-  /// active-tracker switch clears those), only to the sign-out ([wipeAll]).
-  static void ensureRegistered() {}
 
   /// A short digest of [ids] that is the same in every run (FNV-1a over the sorted ids, in
   /// hex), for a key built from a set of titles. Never `hashCode` or `Object.hashAll` in a key
@@ -214,12 +208,6 @@ class KitsuDiskCache {
   Future<void> forget(String key) => _qc.invalidateKey(_key(key));
 
   Future<void> forgetPrefix(String keyPrefix) => _qc.invalidatePrefix(_key(keyPrefix));
-
-  /// Deletes every Kitsu row (sign out).
-  Future<void> wipe() {
-    _epoch++;
-    return _qc.invalidateTracker(AccountType.kitsu);
-  }
 
   /// Waits for the writes started so far (tests, a screen that must read back its write).
   static Future<void> flush() async {

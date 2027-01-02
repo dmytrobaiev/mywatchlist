@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_json.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -51,18 +52,14 @@ abstract final class SimklImages {
       'https://simkl.com/anime/$simklId${slug == null || slug.isEmpty ? '' : '/$slug'}';
 }
 
-int? _int(Object? v) => v is num ? v.toInt() : (v is String ? int.tryParse(v) : null);
-double? _double(Object? v) => v is num ? v.toDouble() : (v is String ? double.tryParse(v) : null);
 double? _percent(Object? v) =>
     v is num ? v.toDouble() : (v is String ? double.tryParse(v.replaceAll('%', '').replaceAll(',', '.').trim()) : null);
-String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
-
 /// The first official alternative title (Simkl lists the original-language one first).
 String? _firstOfficial(Object? alt) {
   if (alt is! List) return null;
   for (final a in alt) {
     if (a is Map && (a['type'] == null || a['type'] == 'official')) {
-      final name = _text(a['name']);
+      final name = simklText(a['name']);
       if (name != null) return name;
     }
   }
@@ -197,48 +194,48 @@ class SimklMedia {
     // Some answers wrap the title in `show`.
     final m = raw['show'] is Map ? {...raw, ...(raw['show'] as Map)} : raw;
     final ids = m['ids'] is Map ? m['ids'] as Map : const {};
-    final id = _int(ids['simkl_id'] ?? ids['simkl'] ?? m['simkl_id'] ?? m['id']);
-    final title = _text(m['title']) ?? _text(m['en_title']);
+    final id = simklInt(ids['simkl_id'] ?? ids['simkl'] ?? m['simkl_id'] ?? m['id']);
+    final title = simklText(m['title']) ?? simklText(m['en_title']);
     if (id == null || title == null) return null;
     final ratings = m['ratings'];
     double? rating;
     if (ratings is Map) {
       for (final key in const ['simkl', 'mal', 'imdb']) {
         final r = ratings[key];
-        final value = r is Map ? _double(r['rating']) : null;
+        final value = r is Map ? simklDouble(r['rating']) : null;
         if (value != null && value > 0) {
           rating = value;
           break;
         }
       }
     }
-    final date = _text(m['release_date']) ?? _text(m['date']);
+    final date = simklText(m['release_date']) ?? simklText(m['date']);
     final episode = m['episode'];
     final genres = m['genres'];
     return SimklMedia(
       simklId: id,
       kind: kindOf(m) ?? kind,
-      malId: _int(ids['mal']),
-      slug: _text(ids['slug']),
+      malId: simklInt(ids['mal']),
+      slug: simklText(ids['slug']),
       title: title,
       posterUrl: SimklImages.poster(m['poster']),
-      year: _int(m['year']) ?? (date != null && date.length >= 4 ? int.tryParse(date.substring(0, 4)) : null),
+      year: simklInt(m['year']) ?? (date != null && date.length >= 4 ? int.tryParse(date.substring(0, 4)) : null),
       rating: rating,
-      overview: _text(m['overview']),
-      animeType: _text(m['anime_type']),
+      overview: simklText(m['overview']),
+      animeType: simklText(m['anime_type']),
       genres: genres is List ? [for (final g in genres) if (g is String && g.isNotEmpty) g] : const [],
-      watchers: _int(m['watched']) ?? _int(m['watchers']),
+      watchers: simklInt(m['watched']) ?? simklInt(m['watchers']),
       dropRate: _percent(m['drop_rate'] ?? m['droprate']),
-      rank: _int(m['rank']),
+      rank: simklInt(m['rank']),
       fanartUrl: SimklImages.fanart(m['fanart']),
-      network: _text(m['network']),
-      totalEpisodes: _int(m['total_episodes']),
-      titleRomaji: _text(m['title_romaji']),
+      network: simklText(m['network']),
+      totalEpisodes: simklInt(m['total_episodes']),
+      titleRomaji: simklText(m['title_romaji']),
       titleNative: _firstOfficial(m['alt_titles']),
-      finale: _text(m['finale_type']) != null,
-      season: episode is Map ? _int(episode['season']) : _int(m['season']),
-      episode: episode is Map ? _int(episode['episode']) : _int(episode),
-      airDate: DateTime.tryParse(_text(m['date']) ?? '')?.toUtc(),
+      finale: simklText(m['finale_type']) != null,
+      season: episode is Map ? simklInt(episode['season']) : simklInt(m['season']),
+      episode: episode is Map ? simklInt(episode['episode']) : simklInt(episode),
+      airDate: DateTime.tryParse(simklText(m['date']) ?? '')?.toUtc(),
     );
   }
 
@@ -279,20 +276,20 @@ ListEntryView? simklEntryFromJson(Object? raw, [SimklKind kind = SimklKind.anime
   final show = raw[kind.itemKey] ?? raw['show'];
   if (show is! Map) return null;
   final ids = show['ids'] is Map ? show['ids'] as Map : const {};
-  final id = _int(ids['simkl'] ?? ids['simkl_id']);
-  final title = _text(show['title']);
+  final id = simklInt(ids['simkl'] ?? ids['simkl_id']);
+  final title = simklText(show['title']);
   if (id == null || title == null) return null;
   final movie = kind == SimklKind.movie;
   final status = SimklStatus.parse(raw['status']);
-  final total = movie ? 1 : _int(raw['total_episodes_count']) ?? 0;
-  final notAired = _int(raw['not_aired_episodes_count']) ?? 0;
+  final total = movie ? 1 : simklInt(raw['total_episodes_count']) ?? 0;
+  final notAired = simklInt(raw['not_aired_episodes_count']) ?? 0;
   final genres = show['genres'];
   final poster = SimklImages.poster(show['poster']);
-  final type = _text(raw['anime_type']) ?? _text(show['anime_type']) ?? (movie ? 'movie' : null);
-  final year = _int(show['year']);
+  final type = simklText(raw['anime_type']) ?? simklText(show['anime_type']) ?? (movie ? 'movie' : null);
+  final year = simklInt(show['year']);
   return ListEntryView(
     id: id,
-    malId: _int(ids['mal']),
+    malId: simklInt(ids['mal']),
     category: kind.category,
     title: title,
     imageUrl: poster,
@@ -308,9 +305,9 @@ ListEntryView? simklEntryFromJson(Object? raw, [SimklKind kind = SimklKind.anime
     genres: genres is List ? [for (final g in genres) if (g is String && g.isNotEmpty) g] : const [],
     releaseStart: year?.toString(),
     status: status,
-    score: (_int(raw['user_rating']) ?? 0).clamp(0, 10),
-    progress: movie ? (status == ListEntryStatus.completed ? 1 : 0) : _int(raw['watched_episodes_count']) ?? 0,
-    updatedAt: DateTime.tryParse(_text(raw['last_watched_at']) ?? _text(raw['user_rated_at']) ?? '')?.toUtc(),
+    score: (simklInt(raw['user_rating']) ?? 0).clamp(0, 10),
+    progress: movie ? (status == ListEntryStatus.completed ? 1 : 0) : simklInt(raw['watched_episodes_count']) ?? 0,
+    updatedAt: DateTime.tryParse(simklText(raw['last_watched_at']) ?? simklText(raw['user_rated_at']) ?? '')?.toUtc(),
   );
 }
 

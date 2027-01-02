@@ -761,9 +761,6 @@ class AnilistDiscoverService {
     }
   }
 
-  /// Forgets the account's adult option (account change, settings changed on anilist.co).
-  void resetAdult() => _viewer.invalidate();
-
   /// Titles of [q] as cards (home and explore rows).
   Future<AnilistMediaPage> media(AnilistMediaQuery q, {int page = 1, int perPage = 20}) async {
     final adult = await adultAllowed();
@@ -908,24 +905,6 @@ class AnilistDiscoverService {
     final kept = _rows[key];
     if (kept != null && DateTime.now().difference(kept.at) < maxAge) return kept.items;
     final items = (await media(q, perPage: count)).items;
-    _rows[key] = (at: DateTime.now(), items: items);
-    return items;
-  }
-
-  /// The episodes airing in the next [hours] hours as cards (the episode on the card).
-  Future<List<AnilistMedia>> airingSoon({int hours = 24}) async {
-    final key = 'airing#$hours';
-    final kept = _rows[key];
-    if (kept != null && DateTime.now().difference(kept.at) < const Duration(minutes: 10)) {
-      return kept.items;
-    }
-    final now = DateTime.now();
-    final rows = await airing(now, now.add(Duration(hours: hours)));
-    final seen = <int>{};
-    final items = [
-      for (final r in rows)
-        if (seen.add(r.media.id)) r.media.withEpisode(r.episode, r.at),
-    ];
     _rows[key] = (at: DateTime.now(), items: items);
     return items;
   }

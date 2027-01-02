@@ -8,8 +8,8 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/draggable_reading_sheet.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 
-/// The episode (or chapter) sheet of a Kitsu title, native and in the look of the AniList and
-/// Simkl sheets: close button and prev/next switcher, the picture (Kitsu's thumbnail, else the
+/// The episode (or chapter) sheet of a Kitsu title: close button and prev/next switcher, the
+/// picture (Kitsu's thumbnail, else the
 /// cover), the number and title, `date · length`, the countdown of one still to come, Kitsu's
 /// synopsis, then the episode's discussion, "Watched up to here" (in the library only; it sets
 /// the progress, going back asks first) and the episode on kitsu.app. Everything comes from the
@@ -180,9 +180,9 @@ class _KitsuEpisodeSheetState extends State<KitsuEpisodeSheet> {
                         shape: const StadiumBorder(),
                         clipBehavior: Clip.antiAlias,
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          arrow(Icons.chevron_left_rounded, canPrev, anime ? s.Alt_Previous_Episode : s.Kti_Previous_Chapter,
+                          arrow(Icons.chevron_left_rounded, canPrev, anime ? s.Kit_Previous_Episode : s.Kti_Previous_Chapter,
                               () => _step(-1)),
-                          arrow(Icons.chevron_right_rounded, canNext, anime ? s.Alt_Next_Episode : s.Kti_Next_Chapter,
+                          arrow(Icons.chevron_right_rounded, canNext, anime ? s.Kso_Next_Episode : s.Kti_Next_Chapter,
                               () => _step(1)),
                         ]),
                       ),
@@ -279,7 +279,7 @@ class _KitsuEpisodeSheetState extends State<KitsuEpisodeSheet> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (meta.isNotEmpty) Text(meta, style: metaStyle),
-              if (upcoming) _Tag(countdown == null ? s.Smp_Not_Aired : s.Alt_Airs_In(countdown), colors.warning),
+              if (upcoming) _Tag(countdown == null ? s.Kit_Not_Aired : s.Kit_Airs_In(countdown), colors.warning),
               if (watched) _Tag(anime ? s.Kr_Watched : s.Kti_Read, colors.success),
             ],
           ),

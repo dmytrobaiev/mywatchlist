@@ -30,10 +30,9 @@ ListEntryView anilistLinkedEntry(AnilistDetailData data, AnilistTitleRef ref, {S
       status: anilistStatus(data.statusOf(ref)),
     );
 
-/// Related (MAL's Related section): the title row carries MAL's text link, "Watch order" ("Reading
-/// order" for a manga, "N entries" once the franchise is known), which opens the watch order;
+/// Related: the title row carries a text link, "Watch order" ("Reading order" for a manga, "N entries" once the franchise is known), which opens the watch order;
 /// the cards list every related title, prequels and sequels first, with their relation, and
-/// end on MAL's "View All (N)", which opens every relation grouped by type. The relation
+/// end on "View All (N)", which opens every relation grouped by type. The relation
 /// graph opens from the watch order's app bar.
 AnilistDetailSection? anilistRelatedSection(AnilistDetailData data, AnilistDetailHost host) {
   final d = data.detail;
@@ -69,7 +68,7 @@ AnilistDetailSection? anilistRelatedSection(AnilistDetailData data, AnilistDetai
   );
 }
 
-/// Every related title of the page grouped by relation (MAL's full related page): a tab for
+/// Every related title of the page grouped by relation: a tab for
 /// all of them, then one per relation (Prequel, Sequel, Side story, Adaptation…), each a grid
 /// of the page's cards.
 class AnilistRelationsScreen extends StatelessWidget {

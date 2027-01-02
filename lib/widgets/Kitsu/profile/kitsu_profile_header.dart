@@ -42,14 +42,13 @@ String kitsuNumber(num value, {int digits = 0}) {
   return format.format(value);
 }
 
-/// The header of a Kitsu profile, built like MAL's: avatar, name, Kitsu Pro or staff badge,
+/// The header of a Kitsu profile: avatar, name, Kitsu Pro or staff badge,
 /// join date and location, waifu or husbando, and the follower counts in the band between the
 /// toolbar and the tab strip, sliding under the toolbar as it collapses. On another user's
 /// profile a Follow button sits under them.
 ///
 /// The picture behind the whole header is the user's own Kitsu cover (`coverImage`); the app's
-/// MAL banner and avatar frame belong to MAL's profile and are never shown here. Without a cover
-/// the header sits on the surface.
+/// banner and avatar frame are never shown here. Without a cover the header sits on the surface.
 class KitsuProfileHeader extends StatelessWidget {
   final KitsuProfile profile;
   final bool isSelf;
@@ -92,7 +91,7 @@ class KitsuProfileHeader extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               ExcludeSemantics(child: _Picture(url: url)),
-              // MAL's two plain gradients: the top one for the toolbar icons, the bottom one
+              // Two plain gradients: the top one for the toolbar icons, the bottom one
               // for the name.
               Align(
                 alignment: Alignment.topCenter,
@@ -203,7 +202,7 @@ class KitsuProfileHeaderBand extends StatelessWidget {
     final detailColor = onPicture ? tokens.onImageScrim : cs.onSurfaceVariant;
     final joined = DateTime.tryParse(profile.joined ?? '');
     final details = [
-      if (joined != null) s.Prof_Joined(DateFormat.yMMM().format(joined.toLocal())),
+      if (joined != null) s.Kit_Joined(DateFormat.yMMM().format(joined.toLocal())),
       if (profile.location != null) profile.location!,
     ].join(' · ');
     final badge = kitsuProBadge(profile, s);
@@ -349,14 +348,14 @@ class _Counts extends StatelessWidget {
     return Wrap(
       spacing: 16,
       children: [
-        count(social.followers, s.Alpp_Followers, KitsuSocialList.followers),
-        count(social.following, s.Alpp_Following, KitsuSocialList.following),
+        count(social.followers, s.Kitsu_Followers_Title, KitsuSocialList.followers),
+        count(social.following, s.Kf_Following_Button, KitsuSocialList.following),
       ],
     );
   }
 }
 
-/// The badge next to the name (MAL's supporter badge), with Kitsu's own words.
+/// The badge next to the name, with Kitsu's own words.
 class _Badge extends StatelessWidget {
   final String label;
 

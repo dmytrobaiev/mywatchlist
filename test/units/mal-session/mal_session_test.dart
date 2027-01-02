@@ -49,7 +49,7 @@ void _signOutMal() {
 
 const _loggedInJar = 'MALSESSIONID=abc123; is_logged_in=1; anime_update_advanced=0';
 
-Future<MalWebSession> _connectedSession({String user = 'goddivor', _FakeCookies? cookies}) async {
+Future<MalWebSession> _connectedSession({String user = 'sample_user', _FakeCookies? cookies}) async {
   final session = MalWebSession(
     cookies: cookies ?? _FakeCookies(_loggedInJar),
     platformSupported: true,
@@ -68,7 +68,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
     ProfileCommentsApi.parseInline = true;
-    _signInMal('goddivor');
+    _signInMal('sample_user');
   });
 
   tearDown(_signOutMal);
@@ -111,19 +111,19 @@ void main() {
       expect(session.cookieHeader, contains('MALSESSIONID=abc123'));
       expect(session.toString(), isNot(contains('abc123')));
       final stored = jsonDecode((await const FlutterSecureStorage().read(key: MalWebSession.storageKey))!);
-      expect(stored['username'], 'goddivor');
+      expect(stored['username'], 'sample_user');
       expect(stored['cookies'], contains('is_logged_in=1'));
 
       // A new run reads it back.
       final again = MalWebSession(cookies: _FakeCookies(), platformSupported: true);
       await again.ensureLoaded();
       expect(again.isConnected, isTrue);
-      expect(again.username, 'goddivor');
+      expect(again.username, 'sample_user');
     });
 
     test('a jar without a MAL login is not stored', () async {
       final session = MalWebSession(cookies: _FakeCookies('m_gdpr_mdl=1'), platformSupported: true);
-      expect(await session.captureFromWebView(username: 'goddivor'), isFalse);
+      expect(await session.captureFromWebView(username: 'sample_user'), isFalse);
       expect(session.state, MalWebSessionState.none);
       expect(await const FlutterSecureStorage().read(key: MalWebSession.storageKey), isNull);
     });
@@ -226,7 +226,7 @@ void main() {
     test('without a session, GETs are anonymous and writes refuse to start', () async {
       final session = MalWebSession(cookies: _FakeCookies(), platformSupported: true);
       final c = client(session, (r) async => http.Response('ok', 200));
-      await c.get('/profile/goddivor');
+      await c.get('/profile/sample_user');
       expect(sent.single.headers.containsKey('Cookie'), isFalse);
       expect(() => c.postForm('/addcomment.php', {}), throwsA(isA<MalWebNoSession>()));
     });
@@ -237,7 +237,7 @@ void main() {
       final page = parseProfileComments(_fixture('profile_anonymous_2026-10.html'))!;
       expect(page.comments.map((c) => c.id), [47520185, 47513400]);
       final first = page.comments.first;
-      expect(first.author, 'Ver_se_s');
+      expect(first.author, 'Member27');
       expect(first.date, 'Oct 30, 2023 8:44 PM');
       expect(first.avatarUrl, startsWith('https://cdn.myanimelist.net/s/common/userimages/'));
       expect(first.html, startsWith('Greetings and thank you'));
@@ -252,7 +252,7 @@ void main() {
     test('signed-in profile block: form and actions', () {
       final page = parseProfileComments(_fixture('profile_signed_in_reconstructed.html'))!;
       expect(page.canPost, isTrue);
-      expect(page.profileUsername, 'goddivor');
+      expect(page.profileUsername, 'sample_user');
       expect(page.memberId, 14110547);
       final first = page.comments.first;
       expect(first.canDelete, isTrue);
@@ -271,11 +271,11 @@ void main() {
     test('comtocom.php conversation', () {
       const url = 'https://myanimelist.net/comtocom.php?id1=14110547&id2=15539544';
       final conversation = parseConversation(_fixture('comtocom_2026-10.html'), url: url)!;
-      expect(conversation.comments.map((c) => c.author), ['Ver_se_s', 'goddivor']);
+      expect(conversation.comments.map((c) => c.author), ['Member27', 'sample_user']);
       expect(conversation.comments.last.date, 'Oct 30, 2023 1:47 PM');
-      expect(conversation.usernames, ['goddivor', 'Ver_se_s']);
-      expect(conversation.otherMemberId('goddivor'), 15539544);
-      expect(conversation.otherMemberId('Ver_se_s'), 14110547);
+      expect(conversation.usernames, ['sample_user', 'Member27']);
+      expect(conversation.otherMemberId('sample_user'), 15539544);
+      expect(conversation.otherMemberId('Member27'), 14110547);
       expect(conversation.otherMemberId('nobody'), isNull);
     });
 
@@ -304,12 +304,12 @@ void main() {
 
     test('post sends the fields of MAL\'s own profile form', () async {
       final a = api(await _connectedSession(), '{"commentId":1}');
-      await a.post(memberId: 14110547, username: 'goddivor', text: 'hello');
+      await a.post(memberId: 14110547, username: 'sample_user', text: 'hello');
       expect(sent.last.url.path, '/addcomment.php');
       expect(sent.last.bodyFields, {
         'commentSubmit': '1',
         'profileMemId': '14110547',
-        'profileUsername': 'goddivor',
+        'profileUsername': 'sample_user',
         'commentText': 'hello',
         'area': '2',
         'csrf_token': 't',
@@ -319,7 +319,7 @@ void main() {
     test('MAL\'s JSON error becomes MalWebActionFailed with its message', () async {
       final a = api(await _connectedSession(), '{"error":"too_fast","message":"Please wait"}');
       expect(
-        () => a.post(memberId: 1, username: 'goddivor', text: 'x'),
+        () => a.post(memberId: 1, username: 'sample_user', text: 'x'),
         throwsA(isA<MalWebActionFailed>().having((e) => e.message, 'message', 'Please wait')),
       );
     });
@@ -370,13 +370,13 @@ void main() {
     testWidgets('reads comments without a session and offers to connect', (tester) async {
       final session = MalWebSession(cookies: _FakeCookies(), platformSupported: true);
       await tester.pumpWidget(host(CommentsSection(
-        username: 'goddivor',
+        username: 'sample_user',
         session: session,
         api: pageApi(session, _fixture('profile_anonymous_2026-10.html')),
       )));
       await settle(tester);
-      expect(find.text('Ver_se_s'), findsOneWidget);
-      expect(find.text('nilyx'), findsOneWidget);
+      expect(find.text('Member27'), findsOneWidget);
+      expect(find.text('member21'), findsOneWidget);
       expect(find.text(S.current.Ms_Connect_To_Comment), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
       expect(find.byIcon(Icons.more_vert), findsNothing);
@@ -386,7 +386,7 @@ void main() {
       late MalWebSession session;
       await tester.runAsync(() async => session = await _connectedSession());
       await tester.pumpWidget(host(CommentsSection(
-        username: 'goddivor',
+        username: 'sample_user',
         session: session,
         api: pageApi(session, _fixture('profile_signed_in_reconstructed.html')),
       )));

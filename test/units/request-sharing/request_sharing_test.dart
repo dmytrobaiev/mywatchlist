@@ -8,7 +8,7 @@ AiringCandidate _c(int id, String status) =>
     AiringCandidate(malId: id, title: 'T$id', status: status);
 
 void main() {
-  group('CurrentSeason (#528)', () {
+  group('CurrentSeason', () {
     late int calls;
     setUp(() {
       calls = 0;
@@ -43,7 +43,7 @@ void main() {
     });
   });
 
-  group('followListCache (#527)', () {
+  group('followListCache', () {
     final kept = (
       candidates: [_c(1, 'watching'), _c(2, 'plan_to_watch'), _c(3, 'watching')],
       listed: {1, 2, 3, 4}, // 4: a finished show, listed but not a candidate

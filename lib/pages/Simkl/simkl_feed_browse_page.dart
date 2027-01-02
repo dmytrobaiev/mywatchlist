@@ -230,7 +230,7 @@ class _SimklFeedBrowsePageState extends State<SimklFeedBrowsePage> {
             child: HomeMessage(
               icon: Icons.cloud_off_outlined,
               text: s.Sk_Load_Failed,
-              actionLabel: s.Hw_Retry,
+              actionLabel: s.Skpe_Retry,
               onAction: () => _loadFeed(force: true),
             ),
           ),
@@ -255,7 +255,7 @@ class _SimklFeedBrowsePageState extends State<SimklFeedBrowsePage> {
                   ? HomeMessage(
                       icon: Icons.cloud_off_outlined,
                       text: s.Sk_Load_Failed,
-                      actionLabel: s.Hw_Retry,
+                      actionLabel: s.Skpe_Retry,
                       onAction: _loadMore,
                     )
                   : _LoadMore(key: ValueKey('${_query.cacheKey}:${pages.page}'), onShown: _loadMore),

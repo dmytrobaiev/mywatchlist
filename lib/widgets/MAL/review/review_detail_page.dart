@@ -64,9 +64,9 @@ class ReviewSheetTopBar extends StatelessWidget {
       ?..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Blocked reviews from $username'),
+          content: Text(S.current.Mrv_Blocked_From(username)),
           action: SnackBarAction(
-            label: 'Undo',
+            label: S.current.Mrv_Undo,
             onPressed: () => BlockedReviewers.instance.unblock(username),
           ),
         ),
@@ -123,7 +123,7 @@ class ReviewSheetTopBar extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Review',
+                      S.current.Review,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontSize: 17,
@@ -154,7 +154,7 @@ class ReviewSheetTopBar extends StatelessWidget {
                   shape: const CircleBorder(),
                   clipBehavior: Clip.antiAlias,
                   child: AppPopupMenu<_ReviewOption>(
-                    tooltip: 'Options',
+                    tooltip: S.current.Mrv_Options,
                     onSelected: (option) {
                       switch (option) {
                         case _ReviewOption.report:
@@ -171,16 +171,16 @@ class ReviewSheetTopBar extends StatelessWidget {
                     },
                     itemBuilder: (_) => [
                       if (canReport)
-                        const AppMenuItem<_ReviewOption>(
+                        AppMenuItem<_ReviewOption>(
                           value: _ReviewOption.report,
                           icon: Icons.flag_outlined,
-                          label: 'Report',
+                          label: S.current.Report,
                         ),
                       if (canBlock)
                         AppMenuItem<_ReviewOption>(
                           value: _ReviewOption.block,
                           icon: isBlocked ? Icons.check_circle_outline : Icons.block_rounded,
-                          label: isBlocked ? 'Unblock' : 'Block',
+                          label: isBlocked ? S.current.Mrv_Unblock : S.current.Mrv_Block,
                           destructive: !isBlocked,
                         ),
                       if (canShare)
@@ -293,21 +293,21 @@ class ReviewDetailPage extends StatelessWidget {
                               Icon(Icons.block_rounded, size: 32, color: scheme.onSurfaceVariant),
                               const SizedBox(height: 10),
                               Text(
-                                'Blocked user',
+                                S.current.Mrv_Blocked_User,
                                 style: theme.textTheme.titleMedium
                                     ?.copyWith(fontWeight: FontWeight.w600),
                               ),
                               if (username != null) ...[
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Review from $username is hidden',
+                                  S.current.Mrv_Hidden_From(username),
                                   style: theme.textTheme.bodyMedium
                                       ?.copyWith(color: scheme.onSurfaceVariant),
                                 ),
                                 const SizedBox(height: 14),
                                 FilledButton.tonal(
                                   onPressed: () => BlockedReviewers.instance.unblock(username),
-                                  child: const Text('Unblock'),
+                                  child: Text(S.current.Mrv_Unblock),
                                 ),
                               ],
                             ],
@@ -419,7 +419,7 @@ class ReviewDetailPage extends StatelessWidget {
                                                       ),
                                                       const SizedBox(height: 10),
                                                       Text(
-                                                        'This review contains spoilers',
+                                                        S.current.Mrv_Spoiler_Warning,
                                                         textAlign: TextAlign.center,
                                                         style: theme.textTheme.titleSmall?.copyWith(
                                                           fontWeight: FontWeight.w600,
@@ -427,7 +427,7 @@ class ReviewDetailPage extends StatelessWidget {
                                                       ),
                                                       const SizedBox(height: 4),
                                                       Text(
-                                                        'Tap to reveal',
+                                                        S.current.Mrv_Tap_To_Reveal,
                                                         style: theme.textTheme.bodySmall?.copyWith(
                                                           color: scheme.onSurfaceVariant,
                                                         ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/Simkl/person/simkl_full_cast_screen.dart';
@@ -73,7 +74,7 @@ Future<void> openSimklTmdbTitle(
     media = await finder.find(tmdbId, isTv: isTv);
     if (media == null) problem = S.current.Skpe_Not_On_Simkl;
   } catch (e) {
-    debugPrint('Simkl lookup of TMDB ${isTv ? 'tv' : 'movie'} $tmdbId failed: $e');
+    if (kDebugMode) debugPrint('Simkl lookup of TMDB ${isTv ? 'tv' : 'movie'} $tmdbId failed: $e');
     problem = S.current.Skpe_Simkl_Unreachable;
   }
   if (open && navigator.mounted) navigator.pop();

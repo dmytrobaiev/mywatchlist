@@ -37,7 +37,14 @@ abstract final class CrashRecovery {
     ErrorWidget.builder = (FlutterErrorDetails details) {
       _lastError = details.exception;
       _lastStack = details.stack;
-      return CrashRecoveryWidget(details: details);
+      return Builder(
+        builder: (context) {
+          final page = CrashRecoveryWidget(details: details);
+          // An error above MaterialApp has no text direction to lay the page out with.
+          if (Directionality.maybeOf(context) != null) return page;
+          return Directionality(textDirection: TextDirection.ltr, child: page);
+        },
+      );
     };
 
     final previousFlutterError = FlutterError.onError;
@@ -51,6 +58,8 @@ abstract final class CrashRecovery {
       }
     };
 
+    // Uncaught async errors are kept for the diagnostics report and marked as
+    // handled. The app has no error reporting, so a release build drops them silently.
     PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
       _lastError = error;
       _lastStack = stack;

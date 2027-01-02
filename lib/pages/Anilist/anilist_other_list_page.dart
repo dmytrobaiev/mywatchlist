@@ -57,7 +57,7 @@ class AnilistOtherListPage extends StatelessWidget {
   }
 }
 
-/// An AniList user's anime and manga list, read only, as MAL's List tab of a profile: the
+/// An AniList user's anime and manga list, read only, as a tab of their profile: the
 /// Anime / Manga switch and the status chips over the same cards as My List, sort, filter
 /// and display from the shared sheet, and "Compare with my list" (your score or "Not on
 /// your list" on every card, narrowing to the titles you share or only they have). A card

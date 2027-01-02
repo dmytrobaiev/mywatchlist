@@ -18,7 +18,7 @@ bool scoreHiddenOf(BuildContext context) {
 }
 
 /// Shows [child] (a score) normally, or, when scores are hidden, an eye icon
-/// that reveals this one score on tap for [revealFor] (DailyAL tap-to-reveal).
+/// that reveals this one score on tap for [revealFor].
 /// Tapping a revealed score hides it again at once.
 ///
 /// [hidden] forces the state; leave it null to follow the preference

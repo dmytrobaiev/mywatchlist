@@ -118,18 +118,12 @@ class AvatarWidget extends StatelessWidget {
   }
 }
 
-/// A missing or broken user picture: a person icon on a tonal circle (or
-/// rounded box with [radius]), the theme's colours in light, dark and black,
-/// like the detail sections' `RoundAvatar`.
 /// A person without a picture: MAL's kaomoji on a quiet background, in a
 /// circle (or the given rounded box).
 class PersonPlaceholder extends StatelessWidget {
   final BorderRadius? radius;
 
-  /// Kept for callers that used to show initials; the kaomoji replaces them.
-  final String? initials;
-
-  const PersonPlaceholder({super.key, this.radius, this.initials});
+  const PersonPlaceholder({super.key, this.radius});
 
   @override
   Widget build(BuildContext context) {
@@ -146,7 +140,7 @@ class PersonPlaceholder extends StatelessWidget {
 }
 
 /// Network image with an `Ink` decoration (so the enclosing InkWell ripple stays visible),
-/// decoded at the slot's size and shown without fade (DailyAL: `fadeInDuration: Duration.zero`).
+/// decoded at the slot's size and shown without fade.
 Widget cachedImage(
   BorderRadius? radius,
   String? url, {
@@ -277,9 +271,7 @@ class AvatarAspect extends StatelessWidget {
 Widget userImage(BorderRadius? radius, String? url,
     {useUserImageOnError = true, String? username}) {
   if (useUserImageOnError && username != null) {
-    username = username.toLowerCase();
-    username = username.substring(0, username.length > 2 ? 2 : 1);
-    return PersonPlaceholder(initials: username);
+    return const PersonPlaceholder();
   }
   if (url == null && useUserImageOnError) {
     return PersonPlaceholder(radius: radius ?? BorderRadius.circular(28));

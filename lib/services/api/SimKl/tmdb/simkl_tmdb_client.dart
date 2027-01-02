@@ -107,9 +107,6 @@ class SimklTmdbClient {
 
   String get language => _language();
 
-  /// The raw JSON of `/tmdb/person/{id}`.
-  Future<Map<String, Object?>?> personJson(int id) => _map('/tmdb/person/$id');
-
   /// The person [id], null when the API does not answer or TMDB has no such person.
   Future<SimklTmdbPerson?> person(int id) async {
     final lang = language;

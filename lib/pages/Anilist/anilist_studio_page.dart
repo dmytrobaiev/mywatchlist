@@ -34,7 +34,7 @@ List<(String, List<AnilistStudioWork>)> anilistStudioGroups(List<AnilistStudioWo
   return groups;
 }
 
-/// An AniList studio on MAL's person page: the name, its kind and the favourites pill (a tap
+/// An AniList studio page: the name, its kind and the favourites pill (a tap
 /// toggles the favourite, like the heart of the app bar), then its titles as a grid or a list,
 /// under a heading per year in the date orders, with the user's list badges: all of them,
 /// those it is the main studio of, or the others; sortable, filterable to the user's list.
@@ -171,10 +171,6 @@ class _AnilistStudioPageState extends State<AnilistStudioPage> {
     }
     return _groups;
   }
-
-  // ---------------------------------------------------------------------------
-  // Build
-  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {

@@ -68,9 +68,16 @@ class AboveMeanEntry {
 
 enum InsightKind { genre, mediaType, source, studio, author }
 
-/// Charts computed from a whole list. Only scored entries count (as DailyAL does); the
+/// Charts computed from a whole list. Only scored entries count; the
 /// others are only counted in [unrated].
 class UserInsights {
+  /// An entry is "above the community" when the community mean is about 7 or less
+  /// (7.05 lets a 7.04 in)...
+  static const double _aboveMeanMaxCommunity = 7.05;
+
+  /// ...and the user scored it 8 or more.
+  static const int _aboveMeanMinScore = 7;
+
   /// Status keys of the list, in display order.
   final List<String> statuses;
 
@@ -131,8 +138,8 @@ class UserInsights {
       final mean = row.mean;
       if (mean != null &&
           mean > 0 &&
-          mean < 7.05 &&
-          row.score > 7 &&
+          mean < _aboveMeanMaxCommunity &&
+          row.score > _aboveMeanMinScore &&
           (row.status == statuses.first || row.status == 'completed')) {
         above.add(AboveMeanEntry(row.id, row.title, row.pictureUrl, row.score, mean));
       }
@@ -207,7 +214,7 @@ class UserInsightsLoader {
   /// How long kept insights are shown without downloading the list again.
   static const Duration keepFor = Duration(minutes: 30);
 
-  /// Forgets the kept insights (the app restarts in place).
+  /// Forgets the kept insights (the memory of the session is cleared).
   static void forget() => _kept.clear();
 
   /// The insights of [username]'s [category] list, from the session when they are kept
@@ -229,20 +236,18 @@ class UserInsightsLoader {
     return value;
   }
 
-  /// Throws when the first page cannot be read (private list, network).
+  /// Throws when a page cannot be read (private list, network): charts from part of the
+  /// list would look complete.
   static Future<UserInsights> load(String username, String category) async {
     final rows = <InsightRow>[];
     String? next = '${Constants.maluserBaseEndPoint}/${Uri.encodeComponent(username)}/${category}list'
         '?fields=${_fields(category)}&limit=$pageSize&nsfw=true';
-    var first = true;
     var guard = 0;
     while (next != null && guard++ < 50) {
       final response = await MalApi.signedGet(next);
       if (response.statusCode != 200) {
-        if (first) throw Exception('List unavailable (${response.statusCode})');
-        break;
+        throw Exception('List unavailable (${response.statusCode})');
       }
-      first = false;
       final body = response.body;
       final page = await compute(parsePage, body);
       rows.addAll(page.rows);

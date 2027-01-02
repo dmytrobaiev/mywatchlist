@@ -68,10 +68,20 @@ class MalUser {
         },
       });
     } catch (e) {
-      debugPrint('Jikan fallback failed for $username: $e');
+      if (kDebugMode) debugPrint('Jikan profile fallback failed: $e');
     }
     return null;
   }
+
+  /// List fields asked when a caller gives none: the card data plus the
+  /// whole list entry, with the episode total for anime and the chapter and
+  /// volume totals for manga.
+  static String defaultListFields(String category) =>
+      'id,title,main_picture,mean,num_list_users,status,media_type,'
+      '${category == 'manga' ? 'num_volumes,num_chapters' : 'num_episodes'},'
+      'start_date,end_date,list_status{is_rewatching,is_rereading,'
+      'num_times_rewatched,num_times_reread,priority,rewatch_value,'
+      'reread_value,start_date,finish_date,tags,comments}';
 
   /// Get user's content list as SearchResult with pagination support.
   static Future<SearchResult> getMyContentListResult({
@@ -83,10 +93,9 @@ class MalUser {
     List<String>? fields,
     String username = "@me",
   }) async {
-
-    String fieldsString = (fields != null && fields.isNotEmpty)
+    final fieldsString = (fields != null && fields.isNotEmpty)
         ? fields.join(",")
-        : 'id,title,main_picture,mean,num_list_users,status,media_type,num_episodes,start_date,end_date,list_status{is_rewatching,is_rereading,num_times_rewatched,num_times_reread,priority,rewatch_value,reread_value,start_date,finish_date,tags,comments}';
+        : defaultListFields(category);
 
     String url = '$userBaseEndPoint/$username/${category}list?fields=$fieldsString&limit=$limit&offset=$offset';
 
@@ -123,48 +132,6 @@ class MalUser {
     return result.data;
   }
 
-  /// Fetch ALL items from a user's list with automatic pagination.
-  /// Uses limit=1000 and follows paging.next until exhausted.
-  static Future<SearchResult> getAllUserList(
-    String username,
-    String category, {
-    String? status,
-    String? sortType,
-    List<String>? fields,
-  }) async {
-    const limit = 1000;
-
-    String fieldsString = (fields != null && fields.isNotEmpty)
-        ? fields.join(",")
-        : 'id,title,main_picture,mean,num_list_users,status,media_type,num_episodes,start_date,end_date,list_status{is_rewatching,is_rereading,num_times_rewatched,num_times_reread,priority,rewatch_value,reread_value,start_date,finish_date,tags,comments}';
-
-    String url = '$userBaseEndPoint/$username/${category}list?fields=$fieldsString&limit=$limit';
-    if (status != null) url += "&status=$status";
-    if (sortType != null) url += "&sort=$sortType";
-
-    List<Anime> allItems = [];
-
-    String? currentUrl = url;
-    while (currentUrl != null) {
-      final response = await MalApi.signedGet(currentUrl);
-
-      if (response.statusCode != 200) {
-        break;
-      }
-
-      final result = SearchResult.fromJson(json.decode(response.body));
-      allItems.addAll(result.data);
-
-      // Stop if we got fewer items than the limit (last page)
-      if (result.data.length < limit || !result.hasNextPage) {
-        break;
-      }
-      currentUrl = result.paging?.next;
-    }
-
-    return SearchResult(data: allItems);
-  }
-
   /// Search for MAL users by username (HTML scraping).
   static Future<MalUserSearchResult?> searchUser(String query, {int offset = 0}) async {
     try {
@@ -176,7 +143,7 @@ class MalUser {
         return HtmlParsers.parseUserSearch(document);
       }
     } catch (e) {
-      debugPrint('Error searching users: $e');
+      if (kDebugMode) debugPrint('Error searching users: $e');
     }
     return null;
   }

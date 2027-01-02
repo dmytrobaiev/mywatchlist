@@ -18,7 +18,7 @@ class UpdateHomePreferencesEvent extends HomePreferencesEvent {
 
 class ResetHomePreferencesEvent extends HomePreferencesEvent {}
 
-/// The active account changed: the home shows that tracker's own layout (#348).
+/// The active account changed: the home shows that tracker's own layout.
 class HomeTrackerChangedEvent extends HomePreferencesEvent {
   final AccountType tracker;
   HomeTrackerChangedEvent(this.tracker);
@@ -50,9 +50,9 @@ class HomePreferencesState {
 }
 
 // BLoC
-/// The home layout of the active tracker. Owner rule (2026-10-29): each tracker is its own app,
-/// so each keeps its own layout ([MalHomePreferences.storageKey]); given an [accounts] bloc, the
-/// layout follows the selected account.
+/// The home layout of the active tracker. Each tracker is its own app, so each keeps its own
+/// layout ([MalHomePreferences.storageKey]); given an [accounts] bloc, the layout follows the
+/// selected account.
 class HomePreferencesBloc extends Bloc<HomePreferencesEvent, HomePreferencesState> {
   HomePreferencesBloc({AccountBloc? accounts, AccountType? tracker})
       : _tracker = tracker ?? _selected(accounts?.state),

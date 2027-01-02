@@ -37,7 +37,7 @@ void main() {
     expect(simklKeywordsBesideTags(['A', 'a', ' b '], const []), ['A', 'b']);
   });
 
-  testWidgets('the synopsis no longer shows the keywords', (tester) async {
+  testWidgets('the synopsis does not show the keywords', (tester) async {
     final section = simklSynopsisSection(data(), FakeHost())!;
     await pumpPage(tester, section.child);
     await tester.pump();

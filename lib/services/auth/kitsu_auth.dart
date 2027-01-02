@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/auth/kitsu_authresp.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_user.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
@@ -23,9 +23,8 @@ class KitsuAuth {
   /// notified of the outcome). Returns true when signed in; a network or parsing
   /// failure is rethrown after the status is reset, so the caller can tell
   /// "wrong credentials" (false) from "could not reach Kitsu" (throws).
-  /// [onComplete] runs after a successful sign in. [context] is unused.
-  Future<bool> signInWithKitsu(
-      BuildContext? context, String username, String password,
+  /// [onComplete] runs after a successful sign in.
+  Future<bool> signInWithKitsu(String username, String password,
       {Function? onComplete}) async {
     final user = UserKitsuV2.instance;
     user.setStatus(AuthStatus.INPROGRESS);

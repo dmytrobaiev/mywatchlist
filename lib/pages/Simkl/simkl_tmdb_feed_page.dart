@@ -95,7 +95,7 @@ class _SimklTmdbFeedPageState extends State<SimklTmdbFeedPage> {
         HomeMessage(
           icon: Icons.cloud_off_outlined,
           text: s.Hw_Section_Failed,
-          actionLabel: s.Hw_Retry,
+          actionLabel: s.Skpe_Retry,
           onAction: _next,
         ),
       ]);
@@ -142,7 +142,7 @@ class _SimklTmdbFeedPageState extends State<SimklTmdbFeedPage> {
                         ? TextButton.icon(
                             onPressed: _next,
                             icon: const Icon(Icons.refresh_rounded),
-                            label: Text(s.Hw_Retry),
+                            label: Text(s.Skpe_Retry),
                           )
                         : const SizedBox.shrink(),
               ),

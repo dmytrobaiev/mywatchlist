@@ -168,7 +168,8 @@ class MalAuthV2 {
 
     // Use flutter_web_auth_2 for desktop platforms
     if (!kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
-      return await _desktopAuth(url, codeChallenge, state);
+      return await _webAuth2(url, codeChallenge, state,
+          options: const FlutterWebAuth2Options(useWebview: false));
     }
     // Android: the browser (tokens only), unless the website session is wanted. The WebView
     // is also the fallback when the browser cannot be launched.
@@ -189,39 +190,40 @@ class MalAuthV2 {
     }
     // Use WebView for iOS or fallback
     else {
-      return await _mobileAuthFallback(url, codeChallenge, state);
+      return await _webAuth2(url, codeChallenge, state);
     }
   }
 
-  /// Desktop authentication using flutter_web_auth_2
-  Future<bool> _desktopAuth(String url, String codeChallenge, String expectedState) async {
+  /// Sign in through flutter_web_auth_2: the system browser on desktop ([options] with
+  /// `useWebview: false`), the plugin's default elsewhere (iOS and other platforms).
+  Future<bool> _webAuth2(
+    String url,
+    String codeChallenge,
+    String expectedState, {
+    FlutterWebAuth2Options options = const FlutterWebAuth2Options(),
+  }) async {
     try {
-      if (kDebugMode) debugPrint('Starting OAuth with flutter_web_auth_2 for desktop');
-
       final result = await FlutterWebAuth2.authenticate(
         url: url,
         callbackUrlScheme: Constants.malCallbackScheme,
-        options: const FlutterWebAuth2Options(
-          useWebview: false, // Use system browser
-        ),
+        options: options,
       );
 
-      final uri = Uri.parse(result);
-      final params = uri.queryParameters;
+      final params = Uri.parse(result).queryParameters;
       final code = params['code'];
-      final state = params['state'];
-      final error = params['error'];
       await clearPendingFlow();
 
-      if (error == null && state == expectedState && code != null && code.isNotEmpty) {
+      if (params['error'] == null &&
+          params['state'] == expectedState &&
+          code != null &&
+          code.isNotEmpty) {
         return await _exchangeCodeForToken(code, codeChallenge);
-      } else {
-        if (kDebugMode) debugPrint('Invalid or cancelled MAL OAuth callback on desktop');
-        _endWithoutSignIn();
-        return false;
       }
+      if (kDebugMode) debugPrint('Invalid or cancelled MAL OAuth callback');
+      _endWithoutSignIn();
+      return false;
     } catch (e) {
-      if (kDebugMode) debugPrint('OAuth error on desktop (${e.runtimeType})');
+      if (kDebugMode) debugPrint('MAL OAuth error (${e.runtimeType})');
       await clearPendingFlow();
       _endWithoutSignIn();
       return false;
@@ -282,9 +284,8 @@ class MalAuthV2 {
     return true;
   }
 
-  /// Android authentication using Custom Tabs (matching DailyAL's `c_webview.dart`
-  /// `flutter_custom_tabs_lite` LaunchOptions with `shareIdentityEnabled: true`
-  /// and `prefersDefaultBrowser: true`).
+  /// Android authentication using Custom Tabs (`shareIdentityEnabled: true` and
+  /// `prefersDefaultBrowser: true`).
   Future<bool> _mobileAuthAndroid(
     Uri url,
     String codeChallenge,
@@ -313,38 +314,6 @@ class MalAuthV2 {
     } catch (e) {
       _cancelResumeReset();
       if (kDebugMode) debugPrint('Custom Tabs error (${e.runtimeType})');
-      return false;
-    }
-  }
-
-  /// Fallback mobile authentication (iOS or other platforms)
-  Future<bool> _mobileAuthFallback(
-    String url,
-    String codeChallenge,
-    String expectedState,
-  ) async {
-    try {
-      final result = await FlutterWebAuth2.authenticate(
-        url: url,
-        callbackUrlScheme: Constants.malCallbackScheme,
-      );
-
-      final uri = Uri.parse(result);
-      final params = uri.queryParameters;
-      final code = params['code'];
-      final state = params['state'];
-      final error = params['error'];
-      await clearPendingFlow();
-
-      if (error == null && state == expectedState && code != null && code.isNotEmpty) {
-        return await _exchangeCodeForToken(code, codeChallenge);
-      }
-      _endWithoutSignIn();
-      return false;
-    } catch (e) {
-      if (kDebugMode) debugPrint('Fallback auth error (${e.runtimeType})');
-      await clearPendingFlow();
-      _endWithoutSignIn();
       return false;
     }
   }

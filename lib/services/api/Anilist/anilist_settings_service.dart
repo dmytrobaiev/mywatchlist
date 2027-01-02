@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart'
     show AnilistScoreFormat;
+import 'package:mywatchlist/services/api/Anilist/anilist_profile_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_viewer.dart';
 
 export 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart'
@@ -227,8 +229,8 @@ options {
 }
 mediaListOptions {
   scoreFormat rowOrder
-  animeList { sectionOrder splitCompletedSectionByFormat customLists advancedScoring advancedScoringEnabled }
-  mangaList { sectionOrder splitCompletedSectionByFormat customLists advancedScoring advancedScoringEnabled }
+  animeList { ${AnilistViewer.listFields} }
+  mangaList { ${AnilistViewer.listFields} }
 }''';
 
   /// The full settings, for the settings page only: everything else reads the account's
@@ -307,6 +309,11 @@ mediaListOptions {
     } finally {
       // Applied or not, the kept options may be out of date now.
       _viewer.invalidate();
+      if (titleLanguage != null) {
+        // The lists are parsed in the account's title language: parse them again.
+        AnilistProfileService.forgetTitleLang();
+        AnilistListService.instance.invalidate();
+      }
     }
     return _read(data['UpdateUser']);
   }

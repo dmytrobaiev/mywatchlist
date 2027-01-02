@@ -30,18 +30,14 @@ class AuthWebView extends StatefulWidget {
   /// Title of the app bar (the tracker name).
   final String? title;
 
-  /// Legacy callback: called with the `code` (the page then closes itself).
-  final void Function(String code)? onAuthCodeReceived;
-
   /// Shows "Open in browser" in the menu (the caller then uses its browser flow).
   final bool allowBrowser;
 
   const AuthWebView({
     super.key,
     required this.initialUrl,
-    this.redirectPrefix = 'mywatchlist://callback',
+    required this.redirectPrefix,
     this.title,
-    this.onAuthCodeReceived,
     this.allowBrowser = false,
   });
 
@@ -145,9 +141,6 @@ class _AuthWebViewState extends State<AuthWebView> {
     if (_done) return true;
     _done = true;
     final uri = Uri.parse(url!);
-    final legacy = widget.onAuthCodeReceived;
-    final code = uri.queryParameters['code'];
-    if (legacy != null && code != null) legacy(code);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) Navigator.of(context).pop(AuthWebViewResult._(callback: uri));
     });

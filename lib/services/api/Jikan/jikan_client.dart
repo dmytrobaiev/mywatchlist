@@ -284,7 +284,7 @@ class JikanClient {
       _unreachableUntil = null;
       if (response.statusCode == 429 && attempt < maxRetries) {
         final wait = retryDelay(response, attempt);
-        debugPrint('Jikan 429 for $url, retrying in ${wait.inMilliseconds} ms');
+        if (kDebugMode) debugPrint('Jikan 429 for $url, retrying in ${wait.inMilliseconds} ms');
         _pauseQueue(wait);
         attempt++;
         continue;

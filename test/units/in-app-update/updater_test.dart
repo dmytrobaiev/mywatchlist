@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/updater/release_service.dart';
-import 'package:mywatchlist/services/updater/sha1.dart';
 import 'package:mywatchlist/services/updater/update_controller.dart';
 
 const _tag = '2026.10.2';
@@ -75,7 +75,6 @@ class _FakeReleases implements ReleaseService {
 void main() {
   late Directory tmp;
   final bytes = utf8.encode('hello apk');
-  // sha1("hello apk") computed by the implementation under test is checked against a known vector below.
 
   setUp(() => tmp = Directory.systemTemp.createTempSync('mwl_updater_'));
   tearDown(() => tmp.deleteSync(recursive: true));
@@ -101,14 +100,6 @@ void main() {
   }
 
   group('sha1', () {
-    test('matches known vectors', () async {
-      expect(await sha1OfStream(Stream.value(utf8.encode('abc'))), 'a9993e364706816aba3e25717850c26c9cd0d89d');
-      expect(await sha1OfStream(const Stream.empty()), 'da39a3ee5e6b4b0d3255bfef95601890afd80709');
-      final long = utf8.encode('abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq');
-      expect(await sha1OfStream(Stream.fromIterable([long.sublist(0, 7), long.sublist(7)])),
-          '84983e441c3bd26ebaae4aa1f95129e5e54670f1');
-    });
-
     test('parseSha1File reads the sha1sum format', () {
       expect(parseSha1File('A9993E364706816ABA3E25717850C26C9CD0D89D  file.apk\n'),
           'a9993e364706816aba3e25717850c26c9cd0d89d');
@@ -175,7 +166,7 @@ void main() {
     });
 
     test('downloads, verifies the sha1 and installs', () async {
-      final sum = await sha1OfStream(Stream.value(bytes));
+      final sum = sha1.convert(bytes).toString();
       final downloader = _FakeDownloader(bytes, '$sum  file.apk');
       final installer = _FakeInstaller();
       final c = build(downloader: downloader, installer: installer);
@@ -201,7 +192,7 @@ void main() {
     });
 
     test('a failed download offers a retry state and never installs', () async {
-      final sum = await sha1OfStream(Stream.value(bytes));
+      final sum = sha1.convert(bytes).toString();
       final installer = _FakeInstaller();
       final c = build(downloader: _FakeDownloader(bytes, sum, fail: true), installer: installer);
       await c.check();
@@ -236,7 +227,7 @@ void main() {
     });
 
     test('installer refusals map to failures', () async {
-      final sum = await sha1OfStream(Stream.value(bytes));
+      final sum = sha1.convert(bytes).toString();
       final denied = build(
         downloader: _FakeDownloader(bytes, sum),
         installer: _FakeInstaller(InstallResult.permissionDenied),

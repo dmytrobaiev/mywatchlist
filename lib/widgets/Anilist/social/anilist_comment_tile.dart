@@ -8,7 +8,7 @@ import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart';
 const double _indentStep = 14;
 const int maxIndentLevels = 5;
 
-/// One forum comment of a thread's tree in MyAnimeList's post look, drawn flat (the page
+/// One forum comment of a thread's tree, drawn flat (the page
 /// lists the tree depth first): picture, name and time, like, the text under the name, then
 /// Reply and the fold toggle of its replies; replies hang on a guide line per level. Own
 /// comments get Edit and Delete in the menu.
@@ -55,7 +55,7 @@ class AnilistCommentTile extends StatelessWidget {
     final indent = level * _indentStep;
     final width = MediaQuery.sizeOf(context).width;
     final avatar = depth == 0 ? 40.0 : 30.0;
-    // The text and the actions line up under the name, as MyAnimeList's posts do.
+    // The text and the actions line up under the name.
     final bodyStart = avatar + 10;
 
     final content = Padding(
@@ -133,7 +133,7 @@ class AnilistCommentTile extends StatelessWidget {
     return ColoredBox(
       color: highlighted ? scheme.primaryContainer.withValues(alpha: 0.35) : Colors.transparent,
       child: DecoratedBox(
-        // A top-level post ends with MyAnimeList's thin divider; replies hang on a guide line.
+        // A top-level post ends with a thin divider; replies hang on a guide line.
         decoration: BoxDecoration(
           border: depth == 0 ? Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5))) : null,
         ),

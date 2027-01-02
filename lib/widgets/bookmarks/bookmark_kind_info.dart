@@ -54,7 +54,7 @@ extension BookmarkKindInfo on BookmarkKind {
     }
   }
 
-  /// Kinds that rarely carry a picture: the bookmarks screen lists them as rows, as DailyAL
-  /// lists its forum topics, instead of a grid of empty covers.
+  /// Kinds that rarely carry a picture: the bookmarks screen lists them as rows instead of a
+  /// grid of empty covers.
   bool get listsAsRows => this == BookmarkKind.forumTopic;
 }

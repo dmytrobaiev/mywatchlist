@@ -32,7 +32,7 @@ Future<void> openKitsuPost(BuildContext context, String postId, {KitsuFeed? feed
       ),
     ));
 
-/// A Kitsu post in MyAnimeList's forum thread look (the AniList app's thread page): author, the
+/// A Kitsu post as a thread: author, the
 /// title it is about, the text, the counts and the like, then the comments oldest first, page by
 /// page, each with its replies on a guide line (the first five come with the page, the others on
 /// a tap). Signed in: like the post and the comments, comment, reply, delete one's own.
@@ -208,7 +208,7 @@ class _KitsuPostPageState extends State<KitsuPostPage> {
       context,
       service: _service,
       title: parent == null ? s.Kso_Send_Comment : s.Kso_Reply_To(parent.author.name),
-      sendLabel: parent == null ? s.Kso_Send_Comment : s.Als_Reply,
+      sendLabel: parent == null ? s.Kso_Send_Comment : s.Kit_Reply,
       hint: s.Kso_Write_Comment,
       submit: (draft) async {
         final saved = await _service.createComment(postId: widget.postId, content: draft.text, parentId: parent?.id);
@@ -338,7 +338,7 @@ class _KitsuPostPageState extends State<KitsuPostPage> {
                 case 0:
                   await Clipboard.setData(ClipboardData(text: url));
                   if (context.mounted) {
-                    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.Als_Link_Copied)));
+                    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.Kit_Link_Copied)));
                   }
                 case 1:
                   await openLink(context, url, confirm: false);
@@ -347,7 +347,7 @@ class _KitsuPostPageState extends State<KitsuPostPage> {
               }
             },
             itemBuilder: (_) => [
-              PopupMenuItem(value: 0, child: Text(s.Als_Copy_Link)),
+              PopupMenuItem(value: 0, child: Text(s.Kit_Copy_Link)),
               PopupMenuItem(value: 1, child: Text(s.Open_In_Browser)),
               if (mine) PopupMenuItem(value: 2, child: Text(s.Delete)),
             ],
@@ -431,7 +431,7 @@ class _KitsuPostPageState extends State<KitsuPostPage> {
             const SliverToBoxAdapter(child: SizedBox(height: 12)),
             if (rows.isEmpty && _next == null)
               SliverToBoxAdapter(
-                child: KitsuStateMessage(icon: Icons.forum_outlined, title: s.Als_No_Comments, scrollable: false),
+                child: KitsuStateMessage(icon: Icons.forum_outlined, title: s.Kit_No_Comments, scrollable: false),
               )
             else
               SliverList.builder(

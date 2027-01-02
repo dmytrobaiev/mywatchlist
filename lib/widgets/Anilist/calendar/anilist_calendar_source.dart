@@ -160,7 +160,8 @@ class AnilistCalendarSource {
   /// The adult setting of the last read (what [peekWeeks] keys on).
   bool? _lastAdult;
 
-  /// Requests this source sent (tests, diagnostics).
+  /// Requests this source sent.
+  @visibleForTesting
   int requests = 0;
   final Map<_WeekKey, Future<List<AnilistCalendarEpisode>>> _loading = {};
   ({DateTime at, Map<int, AnilistCalendarEntry> entries, Map<int, AnilistMedia> media})? _list;

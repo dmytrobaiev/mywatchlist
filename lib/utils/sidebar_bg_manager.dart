@@ -12,9 +12,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///
 /// The sidebar picture has its own key ([keySidebarImagePath]). The home background path is
 /// owned by `ThemeBloc` (`bg_image_path`, `custom_bg_image_path`): this class only saves and
-/// deletes the file, the caller sends `ThemeBackgroundChanged`. Both used to share
-/// `bg_image_path` (and the legacy `UserMal.pref.bgImagePath`), so changing one overwrote the
-/// other and the sidebar cleared the home background when it pointed to an asset.
+/// deletes the file, the caller sends `ThemeBackgroundChanged`. Separate keys, so changing one
+/// never touches the other.
 class SidebarBackgroundManager {
   static final SidebarBackgroundManager _instance = SidebarBackgroundManager._internal();
 

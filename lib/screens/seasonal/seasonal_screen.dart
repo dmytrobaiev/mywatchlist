@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
@@ -30,11 +31,11 @@ import 'package:mywatchlist/widgets/user/list/user_list_tab.dart' show listGridD
 /// Downloads every anime of a season ([SeasonalData.load] by default).
 typedef SeasonLoader = Future<List<ListEntryView>> Function(SeasonKey season, {bool force});
 
-/// Every anime of one season (DailyAL's seasonal screen): "Seasonal" with a faded season picture
+/// Every anime of one season: "Seasonal" with a faded season picture
 /// and a scrollable tab per season, newest first; sort (score, members, popularity, title, start
 /// date, episodes), filter (type, airing state, genres) and list or grid display.
 ///
-/// The list rows are DailyAL's: the user's MyAnimeList progress with quick +1 / -1 and a long
+/// The list rows show the user's MyAnimeList progress with quick +1 / -1 and a long
 /// press for the edit sheet. The seasons and list statuses come from MyAnimeList, so the writes
 /// go to MyAnimeList too, and only while a MyAnimeList account is signed in (whatever tracker
 /// is active); otherwise the rows only open the detail page.
@@ -160,7 +161,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
         _recompute();
       });
     } catch (e) {
-      debugPrint('SeasonalScreen: $e');
+      if (kDebugMode) debugPrint('SeasonalScreen: $e');
       if (!mounted || generation != _generation) return;
       setState(() {
         _settings = saved;
@@ -174,14 +175,18 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
   /// empty screen the user cannot leave.
   SeasonGroup get _effectiveGroup => _continuing.isEmpty ? SeasonGroup.all : _group;
 
-  void _recompute() {
+  /// The season's entries in the New / Continuing group picked.
+  List<ListEntryView> _grouped() {
     final entries = _entries ?? const [];
-    final grouped = switch (_effectiveGroup) {
+    return switch (_effectiveGroup) {
       SeasonGroup.all => entries,
       SeasonGroup.fresh => [for (final e in entries) if (!_continuing.contains(e.id)) e],
       SeasonGroup.continuing => [for (final e in entries) if (_continuing.contains(e.id)) e],
     };
-    final filtered = filterEntries(grouped, _settings.filter);
+  }
+
+  void _recompute() {
+    final filtered = filterEntries(_grouped(), _settings.filter);
     _visible = sortEntries(filtered, _settings.sortKey, _settings.direction);
   }
 
@@ -199,7 +204,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
         facets: SeasonalData.facets(_entries ?? const []),
         matchCount: _entries == null
             ? null
-            : (f) => filterEntries(_entries!, f).length,
+            : (f) => filterEntries(_grouped(), f).length,
       ),
     );
     if (result == null || !mounted || result == _settings) return;
@@ -448,7 +453,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
                 ),
                 const SizedBox(width: 4),
               ],
-              // DailyAL's faded season picture, drawn at 20 % through the image paint (no layer),
+              // The faded season picture, drawn at 20 % through the image paint (no layer),
               // in its own repaint boundary so the scrolling grid under the pinned bar does not
               // paint the picture again on every frame.
               flexibleSpace: RepaintBoundary(
@@ -528,7 +533,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
         )
       else if (display.isGrid)
         SliverPadding(
-          // My List's grid: DailyAL's gaps (#143).
+          // The gaps of My List's grid.
           padding: listGridPadding(display.subType),
           sliver: SliverGrid.builder(
             gridDelegate: listGridDelegate(

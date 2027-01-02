@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/services/music/animethemes_client.dart';
 import 'package:mywatchlist/services/music/music_models.dart';
@@ -222,11 +221,5 @@ class MusicService {
       h = (h * 0x01000193) & 0xffffffff;
     }
     return h.toRadixString(16);
-  }
-
-  @visibleForTesting
-  void clearMemoryForTest() {
-    _memory.clear();
-    _inFlight.clear();
   }
 }

@@ -75,8 +75,16 @@ class KitsuMemoryCache {
     }
     final running = _loading[key];
     if (running != null) {
-      final value = await running;
-      if (value is T) return value;
+      if (force) {
+        // A forced read waits for the running one, then reads the network anyway: sharing it
+        // could hand back the device copy that read started from.
+        try {
+          await running;
+        } catch (_) {}
+      } else {
+        final value = await running;
+        if (value is T) return value;
+      }
     }
     final future = _read<T>(key, maxAge: maxAge, load: load, parse: parse, force: force, keep: keep, large: large);
     _loading[key] = future;

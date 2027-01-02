@@ -161,7 +161,7 @@ class KitsuFranchiseGraph {
 /// two rings; the titles seen only there are asked next for their card. When Kitsu refuses the
 /// deep query, the session asks one level ([KitsuRelationsService] keeps walking):
 ///
-/// - the walk follows MAL's relations between titles of the opened title's media type
+/// - the walk follows these relations between titles of the opened title's media type
 ///   (prequel, sequel, parent and full story, side story, spin-off, alternative setting and
 ///   version, summary; `other` from the opened title only), breadth first, at most [maxNodes]
 ///   titles asked (the franchise is then [KitsuFranchiseGraph.bounded]);
@@ -253,8 +253,8 @@ class KitsuRelationsService {
 
   /// One aliased root field of the batch: the title [uid] with its relations.
   static String part(int uid, {required bool deep}) {
-    final anime = uid.isEven;
-    final id = uid ~/ 2;
+    final anime = kitsuRelationKindOf(uid) == KitsuRelationKind.anime;
+    final id = kitsuRelationIdOf(uid);
     return '${anime ? 'findAnimeById' : 'findMangaById'}(id: "$id") { '
         '$_common ${anime ? _animeFields : _mangaFields} ${deep ? _deepRelationFields : _relationFields} }';
   }
@@ -407,7 +407,7 @@ class _Walk {
   /// title seen without its card (one level down).
   final LinkedHashSet<int> pending = LinkedHashSet();
 
-  /// Relations the walk goes through (between titles of the walked media type): MAL's.
+  /// Relations the walk goes through (between titles of the walked media type).
   static const Set<String> _followed = {
     'alternative_setting',
     'sequel',
@@ -496,7 +496,7 @@ class _Walk {
     if (!expanded.add(fromId)) return;
     pending.remove(fromId);
     final fromRoot = fromId == rootId;
-    final fromKind = fromId.isEven ? KitsuRelationKind.anime : KitsuRelationKind.manga;
+    final fromKind = kitsuRelationKindOf(fromId);
     final list = (json['relationships'] as Map?)?['nodes'];
     if (list is! List) return;
     for (final edge in list) {
@@ -545,7 +545,7 @@ class _Walk {
   /// Walks the franchise of [root] (a [kitsuRelationUid]).
   Future<KitsuFranchiseGraph?> run(int root) async {
     rootId = root;
-    walkedKind = root.isEven ? KitsuRelationKind.anime : KitsuRelationKind.manga;
+    walkedKind = kitsuRelationKindOf(root);
     asked.add(root);
     final Map<String, dynamic>? rootJson;
     try {

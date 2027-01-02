@@ -84,7 +84,6 @@ class ScoreBars extends StatelessWidget {
   final double horizPadding;
 
   /// The figures come from MAL's stats page (Jikan failed). Not printed:
-  /// DailyAL shows no source caption under the bars.
   final bool fromMyAnimeList;
 
   const ScoreBars({

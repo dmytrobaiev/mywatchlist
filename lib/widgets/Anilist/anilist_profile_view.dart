@@ -28,14 +28,13 @@ import 'package:mywatchlist/widgets/common/share_builder.dart';
 
 export 'package:mywatchlist/widgets/Anilist/profile/profile_tabs.dart' show AnilistProfileTab;
 
-/// An AniList profile on MAL's profile UI: a pinned header (the user's AniList banner,
-/// avatar, name, supporter badge, join date, follower counts, Follow and Message) over MAL's
-/// icon tab strip and lazily built tabs (Lists, Stats, Social, About, Favourites, History).
+/// An AniList profile: a pinned header (the user's AniList banner, avatar, name, supporter
+/// badge, join date, follower counts, Follow and Message) over an icon tab strip and lazily built tabs (Lists, Stats, Social, About, Favourites, History).
 /// Every number comes from AniList.
 ///
 /// [username] null = the signed-in user. Without a [Scaffold] of its own, so it sits in the
-/// home shell as well as in a pushed page. Another user's profile opens on their lists (as on
-/// MAL), the own one on Stats, or on the tab left last.
+/// home shell as well as in a pushed page. Another user's profile opens on their lists, the
+/// own one on Stats, or on the tab left last.
 class AnilistProfileView extends StatefulWidget {
   final String? username;
   final bool showBack;
@@ -226,7 +225,7 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
     if (widget.isSelf && !_tabs.indexIsChanging) _lastSelfTab = _tabList[_tabs.index];
   }
 
-  /// "Details expanded" off = the header opens collapsed, as on MAL's profile.
+  /// "Details expanded" off = the header opens collapsed.
   late final ScrollController _scroll = ScrollController(
     initialScrollOffset: Preferences.general.detailsExpanded
         ? 0
@@ -348,7 +347,7 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
             forceElevated: innerBoxIsScrolled,
             expandedHeight:
                 kToolbarHeight + AnilistProfileHeader.bandHeight(isSelf: isSelf) + _tabBarHeight,
-            // Opaque and themed, as MAL's: the title, icons, tabs and status bar always sit
+            // Opaque and themed: the title, icons, tabs and status bar always sit
             // on the surface they were made for.
             backgroundColor: cs.surface,
             foregroundColor: cs.onSurface,
@@ -423,7 +422,7 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
 }
 
 /// The user name in the toolbar, shown once the header (which carries it in large) has
-/// scrolled away (MAL's collapsed title: a text colour alpha, no opacity layer).
+/// scrolled away (a text colour alpha, no opacity layer).
 class _CollapsedTitle extends StatelessWidget {
   final String username;
 

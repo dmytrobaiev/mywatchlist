@@ -32,10 +32,10 @@ void openAnilistRanking(BuildContext context, AnilistMediaDetail d, AnilistRanki
   );
 }
 
-/// The statuses of AniList's list, in the MAL page's order of its bars.
+/// The statuses of AniList's list, in the order of the bars.
 const List<String> _statusOrder = ['CURRENT', 'PLANNING', 'COMPLETED', 'PAUSED', 'DROPPED', 'REPEATING'];
 
-/// Stats: the users' list statuses as the MAL page's bars, the rankings (a tap opens the
+/// Stats: the users' list statuses as bars, the rankings (a tap opens the
 /// ranking) and the activity of the last days (`trends`).
 AnilistDetailSection? anilistStatsSection(AnilistDetailData data, AnilistDetailHost host) {
   final d = data.detail;
@@ -110,7 +110,7 @@ Widget _subtitle(BuildContext context, String text) => Padding(
       child: Text(text, style: Theme.of(context).textTheme.titleSmall),
     );
 
-/// The MAL page's list-status bars, from AniList's `stats.statusDistribution`.
+/// The list-status bars, from AniList's `stats.statusDistribution`.
 class AnilistStatusBars extends StatelessWidget {
   final AnilistMediaDetail detail;
   final int total;

@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///
 /// Each tracker keeps its own choice (`default_add_status_<tracker>_<anime|manga>`). MyAnimeList
 /// keeps its own settings (`ContentPreferences.defaultAnimeAddStatus` / `defaultMangaAddStatus`).
-/// Until the user picks one, a title opens on "Plan to watch / read", as before.
+/// Until the user picks one, a title opens on "Plan to watch / read".
 abstract final class TrackerAddStatus {
   static const ListEntryStatus fallback = ListEntryStatus.planned;
 

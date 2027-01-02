@@ -68,9 +68,9 @@ class _KitsuPagedListState<T> extends State<KitsuPagedList<T>>
             hasScrollBody: false,
             child: KitsuProfileMessage(
               icon: Icons.cloud_off_outlined,
-              title: s.Prof_Error_Title,
-              body: s.Prof_Error_Body,
-              actionLabel: s.Prof_Retry,
+              title: s.Kit_Error_Title,
+              body: s.Kpe_Error,
+              actionLabel: s.Kc_Retry,
               onAction: _pager.reload,
             ),
           );
@@ -138,7 +138,7 @@ class _FooterState extends State<_Footer> {
         child: Center(
           child: TextButton(
             onPressed: widget.pager.loadMore,
-            child: Text(S.of(context).Prof_Retry),
+            child: Text(S.of(context).Kc_Retry),
           ),
         ),
       );

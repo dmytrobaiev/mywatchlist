@@ -30,10 +30,10 @@ String? randomListStatus(RandomSource source, {required bool isAnime}) => switch
     };
 
 /// Row of "surprise me" buttons: any title, one from the list in progress, one from the plan
-/// list, one from the on hold list. DailyAL's `_randomButton`s: raised surface buttons with a
-/// coloured icon (green and amber here the `success` and `score` tokens; the plan and on hold
-/// lists take their list status tokens, brown and orange, so two orange icons never sit side by
-/// side), centred, scrolling when they do not fit.
+/// list, one from the on hold list: raised surface buttons with a coloured icon (green and
+/// amber from the `success` and `score` tokens; the plan and on hold lists take their list
+/// status tokens, brown and orange, so two orange icons never sit side by side), centred,
+/// scrolling when they do not fit.
 class RandomPickerRow extends StatelessWidget {
   final bool isAnime;
 

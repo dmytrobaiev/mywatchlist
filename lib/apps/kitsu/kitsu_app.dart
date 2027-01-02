@@ -40,7 +40,6 @@ class _KitsuAppState extends State<KitsuApp> {
 
   /// A tab picked before then (a shortcut, a notification) wins over the saved one.
   bool _picked = false;
-  final ValueNotifier<bool> _noSidebar = ValueNotifier(false);
 
   /// The bar slides away while the list scrolls, as on MyAnimeList.
   final ValueNotifier<bool> _navVisible = ValueNotifier(true);
@@ -64,7 +63,6 @@ class _KitsuAppState extends State<KitsuApp> {
   @override
   void dispose() {
     if (HomeShell.selectActive == _select) HomeShell.selectActive = _previousSelectActive;
-    _noSidebar.dispose();
     _navVisible.dispose();
     super.dispose();
   }
@@ -98,13 +96,10 @@ class _KitsuAppState extends State<KitsuApp> {
     // Tabs are built the first time they are opened, then kept.
     if (_ready) _built.putIfAbsent(_index, () => _page(_index));
     return HomeShell(
-      openSidebar: () {},
       selectTab: _select,
       child: ShellNavVisibilityScope(
         visible: _navVisible,
         child: ShellBackScope(
-          sidebarOpen: _noSidebar,
-          closeSidebar: () {},
           // Back from another tab returns to Home, as on MyAnimeList.
           onHomeTab: _index == KitsuTab.home.index,
           goHome: () => _select(KitsuTab.home.index),

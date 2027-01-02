@@ -162,7 +162,7 @@ String activeStatus(bool isAnime) => isAnime ? 'watching' : 'reading';
 ///
 /// Completing sets the progress (and manga volumes) to the known total. With
 /// [autoDates] on, starting fills the start date and completing fills the
-/// finish date, each only when the entry has none (DAL 704b5b5): an existing
+/// finish date, each only when the entry has none: an existing
 /// date is never overwritten.
 EntryPatch planStatusChange({
   required EditableContent content,
@@ -380,20 +380,6 @@ String validStatus(String status, {required bool isAnime}) {
   return isAnime ? 'plan_to_watch' : 'plan_to_read';
 }
 
-/// Number of episodes the episode picker offers, or null for a free number.
-///
-/// The known total first; for a show still airing without a total, the weeks
-/// since its release start (or start season) + 1, never below what was
-/// watched (DAL b5f1e8d / e7eef19); otherwise the watched count + 10.
-int? episodePickerCount(EditableContent content, int watched, DateTime now) {
-  if (!content.isAnime) return null;
-  if (content.numEpisodes > 0) return content.numEpisodes;
-  final aired = estimateAiredEpisodes(content, now);
-  if (aired != null) return aired > watched ? aired : watched + 1;
-  if (watched > 0) return watched + 10;
-  return null;
-}
-
 /// Episodes aired so far for a weekly show still airing, or null.
 int? estimateAiredEpisodes(EditableContent content, DateTime now) {
   if (!content.isAnime || content.airingStatus != 'currently_airing') {
@@ -425,7 +411,7 @@ final HtmlUnescape _unescape = HtmlUnescape();
 final RegExp _lineBreak = RegExp(r'<br\s*/?>\r?\n?', caseSensitive: false);
 
 /// MAL text as the user typed it: `<br />` back to line breaks and HTML
-/// entities decoded (`&amp;` → `&`, `&#039;` → `'`) — DAL 3f89382 / 2f6b9da.
+/// entities decoded (`&amp;` → `&`, `&#039;` → `'`).
 String decodeMalText(String text) =>
     _unescape.convert(text.replaceAll(_lineBreak, '\n'));
 

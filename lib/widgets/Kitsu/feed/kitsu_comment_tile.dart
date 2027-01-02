@@ -4,7 +4,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_feed_parts.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_social_ui.dart';
 
-/// One comment of a post in MyAnimeList's post look (the AniList app's forum comment): picture,
+/// One comment of a post: picture,
 /// name and time, like, the text under the name, then Reply and the fold toggle of its replies.
 /// Replies ([depth] 1: Kitsu threads are two levels deep) hang on a guide line. Own comments get
 /// Delete in the menu.
@@ -89,14 +89,14 @@ class KitsuCommentTile extends StatelessWidget {
                     ),
                     onPressed: onReply,
                     icon: const Icon(Icons.reply_rounded, size: 18),
-                    label: Text(s.Als_Reply),
+                    label: Text(s.Kit_Reply),
                   ),
                 if (replyCount > 0)
                   TextButton.icon(
                     style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                     onPressed: onToggleFold,
                     icon: Icon(folded ? Icons.expand_more : Icons.expand_less, size: 18),
-                    label: Text(folded ? s.Al_Replies(replyCount) : s.Als_Hide_Replies),
+                    label: Text(folded ? s.Kit_Replies(replyCount) : s.Kit_Hide_Replies),
                   ),
               ],
             ),

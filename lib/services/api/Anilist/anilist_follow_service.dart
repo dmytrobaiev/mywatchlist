@@ -95,7 +95,8 @@ class AnilistFollowService {
   final DateTime Function() _clock;
   final Map<String, ({DateTime at, Future<Object> future})> _kept = {};
 
-  /// Requests this service sent (tests, diagnostics).
+  /// Requests this service sent.
+  @visibleForTesting
   int requests = 0;
 
   /// How long the counts and first pages are kept, in memory and on the device.

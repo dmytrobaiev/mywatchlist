@@ -7,7 +7,7 @@ import 'package:mywatchlist/services/auth/kitsu_auth.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
 
-/// #88 item 2: a Kitsu sign in that fails leaves "in progress" at the source, so no caller
+/// A Kitsu sign in that fails leaves "in progress" at the source, so no caller
 /// has to free the status itself. Fake HTTP only, never the real Kitsu.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -32,7 +32,7 @@ void main() {
     final ok = await auth((req) async {
       expect(user.status, AuthStatus.INPROGRESS);
       return http.Response('{"error":"invalid_grant"}', 400);
-    }).signInWithKitsu(null, 'neo', 'pw', onComplete: () => completed = true);
+    }).signInWithKitsu('neo', 'pw', onComplete: () => completed = true);
 
     expect(ok, isFalse);
     expect(user.status, AuthStatus.UNAUTHENTICATED);
@@ -43,7 +43,7 @@ void main() {
 
   test('a server error ends unauthenticated', () async {
     final ok = await auth((_) async => http.Response('oops', 500))
-        .signInWithKitsu(null, 'neo', 'pw');
+        .signInWithKitsu('neo', 'pw');
     expect(ok, isFalse);
     expect(user.status, AuthStatus.UNAUTHENTICATED);
   });
@@ -51,7 +51,7 @@ void main() {
   test('a network failure ends unauthenticated and still reaches the caller', () async {
     await expectLater(
       auth((_) async => throw const SocketException('offline'))
-          .signInWithKitsu(null, 'neo', 'pw'),
+          .signInWithKitsu('neo', 'pw'),
       throwsA(isA<SocketException>()),
     );
     expect(user.status, AuthStatus.UNAUTHENTICATED);
@@ -60,7 +60,7 @@ void main() {
 
   test('an unreadable success answer ends unauthenticated', () async {
     await expectLater(
-      auth((_) async => http.Response('<html>', 200)).signInWithKitsu(null, 'neo', 'pw'),
+      auth((_) async => http.Response('<html>', 200)).signInWithKitsu('neo', 'pw'),
       throwsA(anything),
     );
     expect(user.status, AuthStatus.UNAUTHENTICATED);

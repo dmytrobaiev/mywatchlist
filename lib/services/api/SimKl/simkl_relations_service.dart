@@ -243,14 +243,15 @@ class SimklRelationsService {
   final String Function() _language;
   final DateTime Function() _now;
 
-  /// Records fetched (not found in memory) since the service was made (tests, diagnostics).
+  /// Records fetched (not found in memory) since the service was made (tests).
+  @visibleForTesting
   int fetches = 0;
 
   final LinkedHashMap<String, SimklTitle> _titles = LinkedHashMap();
   final LinkedHashMap<String, SimklFranchiseGraph> _graphs = LinkedHashMap();
   final Expando<DateTime> _partialAt = Expando('simkl partial franchise');
   final Map<String, Future<SimklFranchiseGraph?>> _inflight = {};
-  final Map<String, ValueNotifier<int>> _progress = {};
+  final LinkedHashMap<String, ValueNotifier<int>> _progress = LinkedHashMap();
   int _generation = 0;
 
   /// The key of a title: its titles are in the current languages, so another language is
@@ -284,8 +285,25 @@ class SimklRelationsService {
   }
 
   /// Titles found so far by the running walk of [simklId].
-  ValueListenable<int> progressOf(int simklId, SimklKind kind) =>
-      _progress.putIfAbsent(_key(simklId, kind), () => ValueNotifier<int>(0));
+  ValueListenable<int> progressOf(int simklId, SimklKind kind) => _progressFor(_key(simklId, kind));
+
+  /// The progress counter of [key]. At most [maxGraphs] counters are kept: the oldest ones
+  /// whose walk has ended are dropped (not disposed, since a screen may still listen to one).
+  ValueNotifier<int> _progressFor(String key) {
+    final existing = _progress[key];
+    if (existing != null) return existing;
+    final created = _progress[key] = ValueNotifier<int>(0);
+    if (_progress.length > maxGraphs) {
+      final stale = [
+        for (final k in _progress.keys)
+          if (k != key && !_inflight.containsKey(k)) k
+      ];
+      for (final k in stale.take(_progress.length - maxGraphs)) {
+        _progress.remove(k);
+      }
+    }
+    return created;
+  }
 
   /// Forgets the session's franchises and records (the disk copy stays).
   void clear() {
@@ -330,7 +348,7 @@ class SimklRelationsService {
         return restored;
       }
     }
-    final progress = _progress.putIfAbsent(key, () => ValueNotifier<int>(0))..value = 0;
+    final progress = _progressFor(key)..value = 0;
     final walk = _Walk(this, generation, force, progress);
     final root = await walk.fetchRoot(id, kind);
     if (root == null) return null;

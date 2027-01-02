@@ -14,8 +14,7 @@ import 'package:mywatchlist/widgets/Anilist/explore/anilist_explore_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_reviews_feed.dart';
 import 'package:mywatchlist/widgets/common/category_toggle.dart';
 
-/// The Explore tab of the AniList app: MyAnimeList's Explore page, section for section, over
-/// AniList's data. The Anime / Manga toggle, the random picks, the rankings, the genre groups
+/// The Explore tab of the AniList app. The Anime / Manga toggle, the random picks, the rankings, the genre groups
 /// (genres and AniList's tag categories) and the formats as bundled picture cards, the
 /// seasonal picker and the studios (anime), the latest recommendations and reviews, then
 /// AniList's own: who was born today, the most loved characters and staff, and the community
@@ -24,7 +23,7 @@ import 'package:mywatchlist/widgets/common/category_toggle.dart';
 /// Nothing above the strips asks AniList anything. The strips load when they come near the
 /// screen, all of a category in ONE request ([loadAnilistExploreStrip]), kept 30 minutes in
 /// the app's shared cache: leaving the tab and coming back sends nothing until they expire or
-/// the page is pulled to refresh. Searching lives in the search screen, as on MyAnimeList.
+/// the page is pulled to refresh. Searching lives in the search screen.
 class AnilistExplorePage extends StatefulWidget {
   const AnilistExplorePage({
     super.key,

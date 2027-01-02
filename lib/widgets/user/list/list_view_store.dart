@@ -40,8 +40,7 @@ class ListPlace {
   }
 }
 
-/// Saved sort, filter and display of the user lists (DailyAL keeps the same
-/// thing in its cache as `SortFilterDisplay`), and the last tab, per tracker.
+/// Saved sort, filter and display of the user lists, and the last tab, per tracker.
 ///
 /// SharedPreferences keys: `user_list_view_v1:<tracker>:<category>` and
 /// `user_list_place_v1:<tracker>`. These are screen state, not preferences:
@@ -74,7 +73,7 @@ class ListViewStore {
       if (raw == null) return fallback;
       return ListViewSettings.fromJson(jsonDecode(raw), fallback);
     } catch (e) {
-      debugPrint('ListViewStore.readView: $e');
+      if (kDebugMode) debugPrint('ListViewStore.readView: $e');
       return fallback;
     }
   }
@@ -84,7 +83,7 @@ class ListViewStore {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_viewKey(tracker, category), jsonEncode(value.toJson()));
     } catch (e) {
-      debugPrint('ListViewStore.writeView: $e');
+      if (kDebugMode) debugPrint('ListViewStore.writeView: $e');
     }
   }
 
@@ -94,7 +93,7 @@ class ListViewStore {
       final raw = prefs.getString(_placeKey(tracker));
       return raw == null ? const ListPlace() : ListPlace.fromJson(jsonDecode(raw));
     } catch (e) {
-      debugPrint('ListViewStore.readPlace: $e');
+      if (kDebugMode) debugPrint('ListViewStore.readPlace: $e');
       return const ListPlace();
     }
   }
@@ -104,7 +103,7 @@ class ListViewStore {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_placeKey(tracker), jsonEncode(place.toJson()));
     } catch (e) {
-      debugPrint('ListViewStore.writePlace: $e');
+      if (kDebugMode) debugPrint('ListViewStore.writePlace: $e');
     }
   }
 }

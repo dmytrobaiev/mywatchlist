@@ -104,7 +104,7 @@ class CalendarCubit extends Cubit<CalendarState> {
       (_season?.call() ?? CurrentSeason.load(force: refresh))
           .then<Map<int, Anime>?>((m) => m)
           .catchError((Object e) {
-        debugPrint('Calendar: season list unavailable ($e)');
+        if (kDebugMode) debugPrint('Calendar: season list unavailable ($e)');
         return null;
       }),
       _cache.ensureLoaded(),

@@ -11,14 +11,13 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/pages/settings/settings_section.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
-import 'package:mywatchlist/screens/settings/storage_settings.dart';
 import 'package:mywatchlist/services/api/MAL/mal_connect.dart' show MalSessionExpired;
 import 'package:mywatchlist/services/list_export/mal_xml.dart';
 import 'package:mywatchlist/services/list_export/mal_xml_import.dart';
 import 'package:mywatchlist/user/accounts/provider/account_manager_singleton.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/utils/app_restart.dart';
-import 'package:mywatchlist/utils/file_service.dart';
+import 'package:mywatchlist/utils/file_storage.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -85,7 +84,7 @@ class _BackupRestoreSettingsPageState extends State<BackupRestoreSettingsPage> {
           );
           if (mounted) _say(S.current.Bkp_Saved(name));
         } catch (e) {
-          debugPrint('Backup save failed: $e');
+          if (kDebugMode) debugPrint('Backup save failed: $e');
           if (mounted) _say(S.current.Bkp_Save_Failed);
         }
       });
@@ -100,7 +99,7 @@ class _BackupRestoreSettingsPageState extends State<BackupRestoreSettingsPage> {
             subject: S.current.Bkp_Share_Subject,
           );
         } catch (e) {
-          debugPrint('Backup share failed: $e');
+          if (kDebugMode) debugPrint('Backup share failed: $e');
           if (mounted) _say(S.current.Bkp_Share_Failed);
         }
       });
@@ -124,12 +123,15 @@ class _BackupRestoreSettingsPageState extends State<BackupRestoreSettingsPage> {
           if (!mounted) return;
           _say(_badSection(e));
           return;
-        } on FormatException catch (e) {
+        } on BackupTooNewException {
+          if (mounted) _say(S.current.Bkp_Too_New);
+          return;
+        } on FormatException {
           if (!mounted) return;
-          _say(e.message.contains('newer') ? S.current.Bkp_Too_New : S.current.Bkp_Not_A_Backup);
+          _say(S.current.Bkp_Not_A_Backup);
           return;
         } catch (e) {
-          debugPrint('Backup read failed: $e');
+          if (kDebugMode) debugPrint('Backup read failed: $e');
           if (mounted) _say(S.current.Bkp_Read_Failed);
           return;
         }
@@ -158,7 +160,7 @@ class _BackupRestoreSettingsPageState extends State<BackupRestoreSettingsPage> {
         } on BackupSectionException catch (e) {
           if (mounted) _say(_badSection(e));
         } catch (e) {
-          debugPrint('Restore failed: $e');
+          if (kDebugMode) debugPrint('Restore failed: $e');
           if (mounted) _say(S.current.Bkp_Restore_Failed);
         }
       });
@@ -219,13 +221,13 @@ class _BackupRestoreSettingsPageState extends State<BackupRestoreSettingsPage> {
         try {
           await Share.shareXFiles([XFile(file.path, mimeType: 'text/xml')]);
         } catch (e) {
-          debugPrint('MAL XML share failed: $e');
+          if (kDebugMode) debugPrint('MAL XML share failed: $e');
           if (mounted) _say(S.current.MalXml_Share_Failed);
         }
       } on MalSessionExpired {
         if (mounted) await _showExpired();
       } catch (e) {
-        debugPrint('MAL XML export failed: $e');
+        if (kDebugMode) debugPrint('MAL XML export failed: $e');
         if (mounted) _say(S.current.MalXml_Export_Failed);
       }
     });
@@ -249,7 +251,7 @@ class _BackupRestoreSettingsPageState extends State<BackupRestoreSettingsPage> {
       } on FormatException {
         if (mounted) _say(S.current.MalXml_Not_Export);
       } catch (e) {
-        debugPrint('MAL XML read failed: $e');
+        if (kDebugMode) debugPrint('MAL XML read failed: $e');
         if (mounted) _say(S.current.MalXml_Read_Failed);
       }
     });
@@ -709,7 +711,6 @@ class MalXmlProgressDialog extends StatelessWidget {
 /// Runs a MAL XML import behind [MalXmlProgressDialog], always dismissing the dialog in
 /// `finally` and deferring `progress.dispose()` to `dialogFuture.whenComplete` so route
 /// exit animations never touch a disposed [ValueNotifier].
-@visibleForTesting
 Future<MalXmlImportResult?> runMalXmlImportWithProgress(
   BuildContext context, {
   required int total,
@@ -744,7 +745,7 @@ Future<MalXmlImportResult?> runMalXmlImportWithProgress(
       isCancelled: () => stop,
     );
   } catch (e) {
-    debugPrint('MAL XML import failed: $e');
+    if (kDebugMode) debugPrint('MAL XML import failed: $e');
   } finally {
     finished = true;
     if (dialogOpen && navigator.mounted && navigator.canPop()) {

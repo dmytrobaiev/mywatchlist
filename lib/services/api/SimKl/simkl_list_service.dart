@@ -6,6 +6,7 @@ import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart' show SimklEpisode;
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_json.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_store.dart';
@@ -22,7 +23,7 @@ typedef SimklListAnswer = ({List<ListEntryView> items, Map<int, SimklNextToWatch
 /// and the ids taken off the list.
 typedef SimklListChanges = void Function(SimklKind kind, List<ListEntryView> changed, Set<int> removed);
 
-/// A paused viewing session reported by a scrobbler (`GET /sync/playback/anime`): the title, the
+/// A paused viewing session reported by a scrobbler (`GET /sync/playback/{type}`): the title, the
 /// episode and how far the viewer got.
 class SimklPlayback {
   final int simklId;
@@ -56,17 +57,17 @@ class SimklPlayback {
           : (raw['anime'] is Map ? raw['anime'] as Map : (raw['movie'] is Map ? raw['movie'] as Map : null));
       if (show == null) continue;
       final ids = show['ids'] is Map ? show['ids'] as Map : const {};
-      final id = _int(ids['simkl'] ?? ids['simkl_id']);
+      final id = simklInt(ids['simkl'] ?? ids['simkl_id']);
       final title = show['title'];
       if (id == null || title is! String || title.isEmpty) continue;
       final episode = raw['episode'];
       final poster = show['poster'];
       out.add(SimklPlayback(
         simklId: id,
-        malId: _int(ids['mal']),
+        malId: simklInt(ids['mal']),
         title: title,
         posterUrl: poster is String && poster.isNotEmpty ? SimklImages.poster(poster) : null,
-        episode: episode is Map ? _int(episode['episode'] ?? episode['number']) : _int(episode),
+        episode: episode is Map ? simklInt(episode['episode'] ?? episode['number']) : simklInt(episode),
         progress: ((raw['progress'] as num?)?.toDouble() ?? 0).clamp(0, 100).toDouble(),
         pausedAt: DateTime.tryParse(raw['paused_at'] as String? ?? '')?.toUtc(),
       ));
@@ -80,7 +81,6 @@ class SimklPlayback {
     return out;
   }
 
-  static int? _int(Object? v) => v is num ? v.toInt() : int.tryParse('$v');
 }
 
 /// What Simkl says the viewer should watch next (`next_to_watch_info` of a `watching` item,
@@ -103,7 +103,7 @@ class SimklNextToWatch {
       if (raw is! Map) continue;
       final show = raw['show'];
       final ids = show is Map && show['ids'] is Map ? show['ids'] as Map : const {};
-      final id = SimklPlayback._int(ids['simkl'] ?? ids['simkl_id']);
+      final id = simklInt(ids['simkl'] ?? ids['simkl_id']);
       final raw0 = raw['next_to_watch_info'];
       final info = raw0 is Map ? raw0 : const {};
       // Shows: `next_to_watch` names the episode inside its season ("S02E09").
@@ -111,7 +111,7 @@ class SimklNextToWatch {
           ? RegExp(r'S(\d+)E(\d+)', caseSensitive: false).firstMatch(raw['next_to_watch'] as String)
           : null;
       if (id == null || (raw0 is! Map && code == null)) continue;
-      final episode = code != null ? int.parse(code.group(2)!) : SimklPlayback._int(info['episode']);
+      final episode = code != null ? int.parse(code.group(2)!) : simklInt(info['episode']);
       if (episode == null) continue;
       final title = info['title'];
       out[id] = SimklNextToWatch(
@@ -144,7 +144,7 @@ class SimklEpisodesMissing implements Exception {
   String toString() => 'SimklEpisodesMissing($simklId)';
 }
 
-/// The community score of a title (`GET /ratings/anime`).
+/// The community score of a title (`GET /ratings/{type}`).
 class SimklCommunityRating {
   final double rating;
   final int votes;
@@ -170,15 +170,15 @@ class SimklCommunityRating {
   }
 }
 
-/// The signed-in user's Simkl anime list: kept for [ttl] and shared by the list tab, the home
-/// sections, the profile and the notifications. Simkl has no manga, no paging and no per-status
-/// server sort.
+/// The signed-in user's Simkl list of one [kind] (TV shows, anime or movies; one instance per
+/// kind): kept for [ttl] and shared by the list tab, the home sections, the profile and the
+/// notifications. Simkl has no paging and no per-status server sort.
 ///
 /// The list is not downloaded again each time: `GET /sync/activities` (the cheapest call) says
 /// whether anything changed. Nothing changed: the kept list stays. Only entries changed or added:
-/// `GET /sync/all-items/anime?date_from=` brings those and they are merged in. A removal (or a
+/// `GET /sync/all-items/{type}?date_from=` brings those and they are merged in. A removal (or a
 /// first load, or another account) downloads the whole list. The community score of each title
-/// comes from one `GET /ratings/anime` call, kept longer than the list.
+/// comes from one `GET /ratings/{type}` call, kept longer than the list.
 ///
 /// The list is also saved in the app's database ([SimklStore], per account and kind): the items
 /// as Simkl sent them, with the activities stamps they match and the community scores. After a
@@ -272,8 +272,10 @@ class SimklListService {
   /// Whether the last check read something from Simkl (a delta or the whole list).
   bool _pulled = false;
 
-  /// Requests the service has made, by kind (tests and diagnostics).
+  /// Requests the service has made, by kind (tests).
+  @visibleForTesting
   int fullPulls = 0;
+  @visibleForTesting
   int deltaPulls = 0;
 
   /// Marks the kept list as out of date (after a write elsewhere or a pull to refresh): the next
@@ -310,8 +312,7 @@ class SimklListService {
     if (who != null && _items != null) unawaited(_saveMeta(who));
   }
 
-  /// Forgets everything kept (sign out, another account). The saved copy stays: [clearSaved]
-  /// forgets it.
+  /// Forgets everything kept in memory (sign out, another account). The saved copy stays.
   void reset() {
     _items = null;
     _at = null;
@@ -328,12 +329,8 @@ class SimklListService {
     _savedMeta = null;
   }
 
-  /// The whole list. [force] checks Simkl even inside the [ttl].
-  Future<List<ListEntryView>> entries({bool force = false}) => anime(force: force);
-
-  /// The whole list of [kind] (named after the first catalogue it held). [force] checks Simkl
-  /// even inside the [ttl].
-  Future<List<ListEntryView>> anime({bool force = false}) {
+  /// The whole list of [kind]. [force] checks Simkl even inside the [ttl].
+  Future<List<ListEntryView>> entries({bool force = false}) {
     final who = _owner();
     final items = _items;
     final at = _at;
@@ -372,7 +369,7 @@ class SimklListService {
   }
 
   /// First read of the run for [who]: the saved list at once, the activities check behind it
-  /// ([force]: after it). Without a saved list, the check as before.
+  /// ([force]: after it). Without a saved list, the activities check alone.
   Future<List<ListEntryView>> _fromSaved(String who, {required bool force}) async {
     if (_savedLookedFor != who) {
       _savedLookedFor = who;
@@ -383,7 +380,7 @@ class SimklListService {
       }).ignore();
     }
     final shown = await (_readingSaved ?? Future.value(false));
-    if (_owner() != who) return anime(force: force);
+    if (_owner() != who) return entries(force: force);
     final saved = _items;
     if (!shown || force || saved == null) return _check(who, force: force);
     if (_inflight == null) {
@@ -578,9 +575,6 @@ class SimklListService {
     await SimklStore.write(_metaKey(who), meta, maxAge: savedFor, now: _clock());
   }
 
-  /// Forgets the saved lists of [who] (every kind).
-  static Future<void> clearSaved(String who) => SimklStore.clearUser(who);
-
   static Map<int, SimklCommunityRating> _ratingsFrom(Object? raw) {
     if (raw is! Map) return const {};
     final out = <int, SimklCommunityRating>{};
@@ -709,7 +703,7 @@ class SimklListService {
     return e.copyWith(meanScore: r.rating, scoringUsers: r.votes > 0 ? r.votes : null);
   }
 
-  /// The user's paused viewing sessions (`GET /sync/playback/anime`), latest first. The caller
+  /// The user's paused viewing sessions (`GET /sync/playback/{type}`), latest first. The caller
   /// decides when to ask; the answer is saved with the `playback` stamp of the activities (the
   /// check the lists share) and read again only when that stamp moved.
   Future<List<SimklPlayback>> playback() async {
@@ -746,7 +740,7 @@ class SimklListService {
 
   /// Entries per status of the (kept) list.
   Future<Map<ListEntryStatus, int>> counts() async {
-    final stats = SimklListStats.from(await anime());
+    final stats = SimklListStats.from(await entries());
     return stats.byStatus;
   }
 
@@ -904,8 +898,8 @@ class SimklListService {
       for (final raw in list) {
         final ids = raw is Map && raw['ids'] is Map ? raw['ids'] as Map : null;
         if (ids == null) continue;
-        final s = SimklPlayback._int(ids['simkl']);
-        final m = SimklPlayback._int(ids['mal']);
+        final s = simklInt(ids['simkl']);
+        final m = simklInt(ids['mal']);
         if (s != null) simkl.add(s);
         if (m != null) mal.add(m);
       }
@@ -1075,7 +1069,7 @@ class SimklListService {
   /// Watching and Plan to watch titles that can still air, keyed by MyAnimeList id, in the shape
   /// of `NotificationPlanner` (entries without a MAL id are skipped: the schedule is keyed by it).
   Future<List<AiringCandidate>> airingCandidates() async {
-    final list = await anime();
+    final list = await entries();
     return [
       for (final e in list)
         if (e.malId != null &&
@@ -1125,7 +1119,7 @@ typedef _SavedList = ({List<ListEntryView> items, Map<int, SimklNextToWatch> nex
 /// Parses the saved items of [kind] (off the UI isolate for a large list); null when the copy is
 /// not one of ours.
 Future<_SavedList?> _decodeSaved(String text, SimklKind kind) =>
-    text.length > 32 * 1024 ? compute(_parseSaved, (text: text, kind: kind)) : Future.value(_parseSaved((text: text, kind: kind)));
+    text.length > simklIsolateDecodeLength ? compute(_parseSaved, (text: text, kind: kind)) : Future.value(_parseSaved((text: text, kind: kind)));
 
 _SavedList? _parseSaved(({String text, SimklKind kind}) input) {
   final data = jsonDecode(input.text);
@@ -1146,7 +1140,7 @@ _SavedList? _parseSaved(({String text, SimklKind kind}) input) {
 /// copy is unreadable.
 Future<String?> _mergeSaved(String saved, String changed, SimklKind kind) {
   final input = (saved: saved, changed: changed, kind: kind);
-  return saved.length > 32 * 1024 ? compute(_mergeRaw, input) : Future.value(_mergeRaw(input));
+  return saved.length > simklIsolateDecodeLength ? compute(_mergeRaw, input) : Future.value(_mergeRaw(input));
 }
 
 String? _mergeRaw(({String saved, String changed, SimklKind kind}) input) {

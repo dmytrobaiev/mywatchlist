@@ -10,7 +10,7 @@ import 'package:mywatchlist/widgets/Kitsu/notifications/kitsu_notification_tile.
 Future<void> openKitsuNotifications(BuildContext context) =>
     AppRoutes.push<void>(context, const KitsuNotificationsPage());
 
-/// The Kitsu inbox in MyAnimeList's inbox look: group chips (All, Episodes, Activity, Follows),
+/// The Kitsu inbox: group chips (All, Episodes, Activity, Follows),
 /// one row per notification (tinted and bold while unread, a divider between rows) and a tap
 /// that marks it read and opens what it is about. "Mark all as read" marks every loaded row
 /// read on Kitsu. Opening the inbox marks the first page seen (the bell badge goes), as
@@ -168,10 +168,10 @@ class _KitsuNotificationsPageState extends State<KitsuNotificationsPage> {
   }
 
   String _label(S s, KitsuNotificationGroup g) => switch (g) {
-        KitsuNotificationGroup.all => s.Aln_Group_All,
+        KitsuNotificationGroup.all => s.Kitsu_List_All,
         KitsuNotificationGroup.episodes => s.Ksh_Notif_Group_Episodes,
-        KitsuNotificationGroup.activity => s.Aln_Group_Activity,
-        KitsuNotificationGroup.follows => s.Aln_Group_Follows,
+        KitsuNotificationGroup.activity => s.Kitsu_Tab_Activity,
+        KitsuNotificationGroup.follows => s.Kit_Group_Follows,
       };
 
   Widget _message(BuildContext context, {required IconData icon, required String title, Widget? action}) {
@@ -205,10 +205,10 @@ class _KitsuNotificationsPageState extends State<KitsuNotificationsPage> {
     return _message(
       context,
       icon: Icons.notifications_none,
-      title: expired ? s.Al_Session_Expired : s.Aln_Sign_In_Title,
+      title: expired ? s.Kitsu_Session_Expired : s.Kit_Notifications_Sign_In,
       action: FilledButton(
         onPressed: () => AppRoutes.signInAgain(context, AccountType.kitsu),
-        child: Text(expired ? s.Al_Sign_In_Again : s.Al_Sign_In),
+        child: Text(expired ? s.Kit_Sign_In_Again : s.Kit_Sign_In),
       ),
     );
   }
@@ -244,7 +244,7 @@ class _KitsuNotificationsPageState extends State<KitsuNotificationsPage> {
         return _message(
           context,
           icon: Icons.cloud_off_outlined,
-          title: s.Mn_Error,
+          title: s.Kit_Notifications_Error,
           action: FilledButton(onPressed: () => _load(first: true), child: Text(s.Ksh_Retry)),
         );
       }
@@ -254,7 +254,7 @@ class _KitsuNotificationsPageState extends State<KitsuNotificationsPage> {
     if (shown.isEmpty && !_hasNext) {
       return RefreshIndicator(
         onRefresh: _refresh,
-        child: _message(context, icon: Icons.notifications_none, title: s.Aln_Empty),
+        child: _message(context, icon: Icons.notifications_none, title: s.Kit_Notifications_Empty),
       );
     }
     return RefreshIndicator(
@@ -278,12 +278,12 @@ class _KitsuNotificationsPageState extends State<KitsuNotificationsPage> {
     final s = S.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(s.Aln_Title),
+        title: Text(s.Kit_Notifications_Title),
         actions: [
           if (_service.signedIn && _items.any((n) => !n.isRead))
             IconButton(
               key: const ValueKey('kitsu-notifications-read-all'),
-              tooltip: s.Mn_Mark_All_Read,
+              tooltip: s.Kit_Mark_All_Read,
               icon: const Icon(Icons.done_all_rounded),
               onPressed: _marking ? null : _markAllRead,
             ),

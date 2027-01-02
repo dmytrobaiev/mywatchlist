@@ -20,16 +20,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// results, with none, or failed.
 enum AnilistSearchStage { notStarted, started, loaded, empty, error }
 
-/// The search of the AniList app, MyAnimeList's search screen over AniList: the rounded field
+/// The search of the AniList app: the rounded field
 /// with the layout toggle and the filter button, the Anime / Manga / Characters / Staff /
 /// Studios / Users pills and the active filter chips; before a search the autocomplete (a
 /// short pause after typing), the recent searches, the recently opened titles and AniList's
-/// season picker and the ranking cards ([AnilistSearchHomeView], no request); results as the cards of the list (titles) or rows of
-/// people, the next page loaded as the end comes near.
+/// season picker and the ranking cards ([AnilistSearchHomeView], no request); results as the
+/// cards of the list (titles) or rows of people, the next page loaded as the end comes near.
 ///
 /// A text searches AniList (`Page.media(search:)`, `Page.characters(search:)`…); without one,
-/// the filters (titles) or a "view all" browse AniList by their order. The filter sheet is
-/// MyAnimeList's sheet over every `Page.media` filter ([showAnilistFilterSheet]). The history
+/// the filters (titles) or a "view all" browse AniList by their order. The filter sheet
+/// covers every `Page.media` filter ([showAnilistFilterSheet]). The history
 /// is AniList's own ([AnilistSearchHistory]).
 class AnilistSearchView extends StatefulWidget {
   const AnilistSearchView({

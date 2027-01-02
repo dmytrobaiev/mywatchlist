@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# verify.sh — the full merge gate of MyWatchList (exit 0 = green).
-# Run from the repository root (or a unit worktree).
+# verify.sh — the full pre-merge check of MyWatchList (exit 0 = green).
+# Run from the repository root (or the root of any worktree).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

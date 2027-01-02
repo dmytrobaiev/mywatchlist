@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/constants/constants.dart';
@@ -68,7 +69,7 @@ class _ShowAnimeFeaturedState extends State<ShowAnimeFeatured>
         isLoading = false;
         hasError = true;
       });
-      debugPrint('Error fetching featured articles: $e');
+      if (kDebugMode) debugPrint('Error fetching featured articles: $e');
     }
   }
 
@@ -93,7 +94,7 @@ class _ShowAnimeFeaturedState extends State<ShowAnimeFeatured>
       );
     }
 
-    // Nothing to show: no block at all, as in DailyAL (no "no articles" message).
+    // Nothing to show: no block at all, not even a "no articles" message.
     if (featuredArticles == null ||
         featuredArticles!.featuredArticles.isEmpty) {
       return const SizedBox.shrink();

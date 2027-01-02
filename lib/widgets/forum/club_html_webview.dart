@@ -36,6 +36,19 @@ class ClubHtmlWebView extends StatefulWidget {
   static final RegExp _brTrailingNewlineRe =
       RegExp(r'(<br\s*/?>)[ \t]*\r?\n', caseSensitive: false);
 
+  // The club HTML is user-written and runs next to the page's own script and
+  // the [_channelName] bridge, so its scripts and inline event handlers are dropped.
+  static final RegExp _scriptRe =
+      RegExp(r'<script\b[^>]*>[\s\S]*?</script\s*>', caseSensitive: false);
+  static final RegExp _eventHandlerRe = RegExp(
+      r'''\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)''',
+      caseSensitive: false);
+
+  /// [html] without `<script>` elements and `on*=` attributes.
+  @visibleForTesting
+  static String stripScripts(String html) =>
+      html.replaceAll(_scriptRe, '').replaceAll(_eventHandlerRe, '');
+
   static final RegExp _youtubeEmbedPathRe = RegExp(
     r'^/(?:embed|shorts|live)/([A-Za-z0-9_-]{6,})',
     caseSensitive: false,
@@ -123,7 +136,7 @@ class ClubHtmlWebView extends StatefulWidget {
         ? "'${fontFamily.replaceAll("'", '')}', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif"
         : "-apple-system, BlinkMacSystemFont, 'Roboto', sans-serif";
 
-    final normalizedBody = html
+    final normalizedBody = stripScripts(html)
         .replaceAll('\r\n', '\n')
         .replaceAll('\r', '\n')
         .replaceAllMapped(_brTrailingNewlineRe, (m) => m.group(1)!);

@@ -19,7 +19,7 @@ import 'package:mywatchlist/widgets/graph/anime_graph_data.dart';
 import 'package:mywatchlist/widgets/graph/graph_share.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
-/// Relations the graph draws, as MAL's graph walk follows them (`AnimeGraphBuilder`): `other`
+/// Relations the graph draws: `other`
 /// only from the opened title, `character` never. AniList also has the other media type's
 /// titles (`source`, `adaptation`, a manga `alternative_version` or `spin_off`): those are
 /// drawn from the first title that reaches them, as any other node.
@@ -41,8 +41,7 @@ const Set<String> _graphFollowed = {
 bool _graphValid(String word, {required bool includeOthers}) =>
     _graphFollowed.contains(word) || (includeOthers && word == 'other');
 
-/// The edges of the graph, walked from [rootId] over the franchise's relations with MAL's
-/// algorithm (`AnimeGraphBuilder`, mwl-rust-api's `get_related_anime_with_graph`): a title's
+/// The edges of the graph, walked from [rootId] over the franchise's relations: a title's
 /// relations to titles that are not nodes yet, then its neighbours' relations to titles still
 /// unknown, each walked in turn. A relation to a title already placed is not drawn, so
 /// AniList's reverse relation (B → A `prequel` for A → B `sequel`) and the light novel every
@@ -89,7 +88,7 @@ List<AnilistRelationEdge> anilistGraphEdges(AnilistFranchiseGraph graph, int roo
   return result;
 }
 
-/// The relation graph data of an AniList franchise, as MAL's graph: the titles reached from
+/// The relation graph data of an AniList franchise: the titles reached from
 /// [rootId] (the opened title; the franchise's root by default) through [anilistGraphEdges].
 AnimeGraphData anilistGraphData(AnilistFranchiseGraph graph, {int? rootId}) {
   final root = rootId != null && graph.nodes.containsKey(rootId) ? rootId : graph.rootId;
@@ -127,7 +126,7 @@ AnimeGraphData anilistGraphData(AnilistFranchiseGraph graph, {int? rootId}) {
 
 enum _LoadState { loading, ready, empty, failed, rateLimited }
 
-/// The relation graph of an AniList franchise (MAL's `AnimeGraphScreen`), built from the titles
+/// The relation graph of an AniList franchise, built from the titles
 /// the watch order walked: pan and zoom, tap a title for its details, long-press it to select
 /// it; the layout button switches between "from the selected title" and release order, the
 /// others save or share the graph as an image.
@@ -356,7 +355,7 @@ class _AnilistRelationGraphScreenState extends State<AnilistRelationGraphScreen>
   }
 
   /// The view a graph opens on: the whole graph when it fits at a readable scale (at most
-  /// MAL's focus scale, at least [_minOpenScale]), else the selected title at that scale
+  /// the focus scale, at least [_minOpenScale]), else the selected title at that scale
   /// with the graph's edges kept at the screen's edges, so no side of the screen is empty
   /// while the graph goes on past the other.
   Matrix4? _openView() {
@@ -525,8 +524,6 @@ class _AnilistRelationGraphScreenState extends State<AnilistRelationGraphScreen>
       showToast(S.current.Rg_Share_Failed);
     }
   }
-
-  // ---------------------------------------------------------------- build
 
   @override
   Widget build(BuildContext context) {

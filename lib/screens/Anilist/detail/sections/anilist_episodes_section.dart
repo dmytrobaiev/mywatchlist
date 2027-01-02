@@ -26,7 +26,7 @@ String anilistEpisodeDate(DateTime at, {bool withTime = false}) {
 }
 
 /// Episodes: AniList's official streaming episodes (title, thumbnail) and the airing
-/// schedule (dates of the aired ones and the ones to come), in the MAL page's cards; the
+/// schedule (dates of the aired ones and the ones to come), as cards; the
 /// last aired one first when the user has not started, else the next one to watch. A tap opens
 /// the episode sheet, the arrow every episode.
 AnilistDetailSection? anilistEpisodesSection(AnilistDetailData data, AnilistDetailHost host) {
@@ -62,7 +62,7 @@ int _startIndex(AnilistMediaDetail d, List<AnilistEpisode> episodes) {
   return (i - 2).clamp(0, episodes.length);
 }
 
-/// One episode card (the MAL page's): thumbnail with its number (and a tick once seen),
+/// One episode card: thumbnail with its number (and a tick once seen),
 /// title, date or countdown.
 class AnilistEpisodeCard extends StatelessWidget {
   final AnilistEpisode episode;

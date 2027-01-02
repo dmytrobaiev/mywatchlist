@@ -3,8 +3,7 @@ import 'package:mywatchlist/services/api/Anilist/anilist_catalog.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_search_view.dart';
 
-/// AniList's search and browse screen, both on MyAnimeList's search screen
-/// ([AnilistSearchView]):
+/// AniList's search and browse screen, both on [AnilistSearchView]:
 ///
 /// - A "view all" page of a home or explore row ([searchable] false): the titles of [query]
 ///   under [title], loaded at opening, with the filters, the order and the search field.

@@ -1,18 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType;
+import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
-import 'package:mywatchlist/widgets/user/list/user_list_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../user-list-mal/fixtures.dart';
 
 ListEntryView _anime(
   int id, {
@@ -46,18 +43,6 @@ ListEntryView _anime(
       mediaType: 'tv',
       releaseState: ReleaseState.finished,
     );
-
-/// A non-MyAnimeList tracker; [fills] says whether it declares the episode length.
-class _OtherTracker extends FakeListAdapter {
-  _OtherTracker(super.all, {required this.fills});
-  final bool fills;
-
-  @override
-  AccountType get tracker => AccountType.kitsu;
-
-  @override
-  bool get fillsEpisodeLength => fills;
-}
 
 Widget _app(Widget child) => MaterialApp(
       localizationsDelegates: const [
@@ -173,64 +158,4 @@ void main() {
     });
   });
 
-  group('time watched counts rewatches', () {
-    test('completed rewatches add full runs, a rewatch in progress adds the first run', () {
-      // 12 episodes of 24 min, watched once then rewatched twice: 3 runs.
-      expect(timeWatchedWithRewatches(
-              _anime(1, status: ListEntryStatus.completed, progress: 12, rewatched: 2)),
-          const Duration(minutes: 24 * 36));
-      // Rewatching, at episode 3 of the second run.
-      expect(timeWatchedWithRewatches(
-              _anime(2, status: ListEntryStatus.completed, progress: 3, repeating: true)),
-          const Duration(minutes: 24 * 15));
-      // Unknown total: only the progress counts.
-      expect(timeWatchedWithRewatches(_anime(3, progress: 5, total: 0, rewatched: 2)),
-          const Duration(minutes: 24 * 5));
-    });
-
-    test('the tab line uses it; time left ignores rewatches', () {
-      final done = [_anime(1, status: ListEntryStatus.completed, progress: 12, rewatched: 1)];
-      final watched = listTimeSummary(done, ListEntryStatus.completed)!;
-      expect(watched.kind, ListTimeKind.watched);
-      expect(watched.total, const Duration(minutes: 24 * 24));
-      final left = listTimeSummary([_anime(2, progress: 2, rewatched: 4)], ListEntryStatus.current)!;
-      expect(left.total, const Duration(minutes: 24 * 10));
-    });
-  });
-
-  group('time line for every tracker', () {
-    late ListStatusCache cache;
-    setUp(() => cache = ListStatusCache(saveDelay: const Duration(days: 1)));
-    tearDown(() => cache.dispose());
-
-    Future<void> pumpList(WidgetTester tester, FakeListAdapter adapter) async {
-      await tester.pumpWidget(_app(UserListView(
-        adapter: adapter,
-        cache: cache,
-        titleBuilder: (context, categorySwitch) => categorySwitch,
-      )));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('UserListView no longer renders the time line in the header', (tester) async {
-      await pumpList(
-          tester,
-          _OtherTracker([
-            _anime(1, status: ListEntryStatus.completed, progress: 12, rewatched: 1, title: 'Monster'),
-          ], fills: true));
-      expect(find.textContaining('Time watched'), findsNothing);
-      expect(find.textContaining('Time left'), findsNothing);
-      cache.resetForTest();
-    });
-
-    testWidgets('an adapter that does not declare it has no line', (tester) async {
-      await pumpList(
-          tester,
-          _OtherTracker([
-            _anime(1, status: ListEntryStatus.completed, progress: 12, title: 'Monster'),
-          ], fills: false));
-      expect(find.textContaining('Time watched'), findsNothing);
-      cache.resetForTest();
-    });
-  });
 }

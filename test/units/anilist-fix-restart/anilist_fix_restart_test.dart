@@ -73,7 +73,7 @@ class _FakeAnilist {
     };
     if (query.contains('Viewer')) {
       return _ok({
-        'Viewer': {'id': 7, 'name': 'Goddivor01', 'unreadNotificationCount': 0},
+        'Viewer': {'id': 7, 'name': 'Sample_user01', 'unreadNotificationCount': 0},
       });
     }
     if (query.contains('MediaListCollection')) {
@@ -146,7 +146,7 @@ void main() {
     test('the reminders asking the list at startup send no whole read', () async {
       // Launch 1, empty device: the home reads the whole list and saves it.
       final first = _FakeAnilist(entries: [_entry(1), _entry(2)]);
-      final one = launch(first, () => 'Goddivor01');
+      final one = launch(first, () => 'Sample_user01');
       await one.all('anime');
       // The reminders 5 s after the start share the read on the way.
       await one.airingCandidates();
@@ -157,7 +157,7 @@ void main() {
       // refresh (5 s after the start) asks the list for the airing titles.
       now = now.add(const Duration(seconds: 25));
       final second = _FakeAnilist(entries: [_entry(1), _entry(2)]);
-      final two = launch(second, () => 'Goddivor01');
+      final two = launch(second, () => 'Sample_user01');
       expect([for (final e in await two.all('anime')) e.id], unorderedEquals([1, 2]));
       now = now.add(const Duration(seconds: 5));
       final candidates = await two.airingCandidates();
@@ -168,7 +168,7 @@ void main() {
 
     test('later, the reminders wait for the small refresh, never a whole read', () async {
       final first = _FakeAnilist(entries: [_entry(1), _entry(2)]);
-      final one = launch(first, () => 'Goddivor01');
+      final one = launch(first, () => 'Sample_user01');
       await one.all('anime');
       await one.settled;
 
@@ -177,7 +177,7 @@ void main() {
         entries: [_entry(1), _entry(2)],
         changed: [_entry(1, progress: 8, updatedAt: 1700000900)],
       );
-      final two = launch(second, () => 'Goddivor01');
+      final two = launch(second, () => 'Sample_user01');
       final candidates = await two.airingCandidates();
       expect(candidates, hasLength(2));
       expect(second.fullReads, 0);
@@ -189,7 +189,7 @@ void main() {
 
     test('the account name unknown at the first read still finds the saved list', () async {
       final first = _FakeAnilist(entries: [_entry(1), _entry(2)]);
-      final one = launch(first, () => 'Goddivor01');
+      final one = launch(first, () => 'Sample_user01');
       await one.all('anime');
       await one.settled;
 
@@ -202,7 +202,7 @@ void main() {
       expect([for (final e in await two.all('anime')) e.id], unorderedEquals([1, 2]));
       expect(second.fullReads, 0);
       expect(second.viewerReads, 1);
-      name = 'Goddivor01';
+      name = 'Sample_user01';
       await two.all('anime');
       expect(second.fullReads, 0);
     });

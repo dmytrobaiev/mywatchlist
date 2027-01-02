@@ -226,7 +226,7 @@ class _UserPopSheetState extends State<UserPopSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 FilledButton.icon(
-                  // Another user's profile opens on their list (DailyAL's pop-up shows it).
+                  // Another user's profile opens on their list.
                   onPressed: () => _openFull(data),
                   icon: Icon(_isSelf ? Icons.person_outline : Icons.view_list_rounded),
                   label: Text(s.Prof_Open_Full),

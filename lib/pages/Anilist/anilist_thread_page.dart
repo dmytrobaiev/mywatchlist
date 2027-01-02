@@ -75,9 +75,10 @@ class _AnilistThreadPageState extends State<AnilistThreadPage> {
     } catch (e) {
       if (mounted && generation == _generation) {
         setState(() {
-          _error = e;
+          if (_thread == null) _error = e;
           _loadingMore = false;
         });
+        if (_thread != null) showAnilistError(context, e);
       }
     }
   }
@@ -204,7 +205,7 @@ class _AnilistThreadPageState extends State<AnilistThreadPage> {
       await _service.deleteComment(comment.id);
       return true;
     }, service: _service);
-    if (done == true) _updateComment(comment.id, (_) => null);
+    if (done == true && mounted) _updateComment(comment.id, (_) => null);
   }
 
   Future<void> _toggleSubscription() async {

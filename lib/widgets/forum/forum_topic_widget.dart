@@ -83,7 +83,7 @@ class ForumTopicsSliver extends StatelessWidget {
   }
 }
 
-/// One forum topic like DailyAL's row: a regular-weight title and a single meta line, the author
+/// One forum topic row: a regular-weight title and a single meta line, the author
 /// and last activity on the left, the post count on the right. A long press names the last poster.
 class ForumTopicWidget extends StatelessWidget {
   const ForumTopicWidget({
@@ -163,7 +163,7 @@ class ForumTopicWidget extends StatelessWidget {
           } else {
             gotoPage(
               context: context,
-              newPage: ForumPostsScreen(topic: topic, onUiChange: onUiChange),
+              newPage: ForumPostsScreen(topic: topic),
             );
           }
         },

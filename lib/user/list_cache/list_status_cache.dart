@@ -70,7 +70,7 @@ class CachedListStatus {
 }
 
 /// The list status of every anime and manga the user's lists have shown,
-/// kept across restarts (DailyAL `UserListCache`, b490f94 / 5f1a965), so that
+/// kept across restarts, so that
 /// any card (home, search, seasonal, rankings…) can show a status badge
 /// without asking the tracker.
 ///
@@ -91,7 +91,7 @@ class CachedListStatus {
 /// Storage: one SharedPreferences string per tracker and category,
 /// `list_status_cache_v1:<tracker>:<category>` =
 /// `{"owner": "<username>", "items": {"<id>": [status, score, progress]}}`,
-/// written at most once per [saveDelay]. The legacy DailyAL keys are not read.
+/// written at most once per [saveDelay].
 class ListStatusCache extends ChangeNotifier {
   ListStatusCache({
     this.saveDelay = const Duration(milliseconds: 600),

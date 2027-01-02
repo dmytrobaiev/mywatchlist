@@ -9,7 +9,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_format.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 
-/// Episodes (anime): Kitsu's episodes (title, thumbnail, air date) in the MAL page's cards,
+/// Episodes (anime): Kitsu's episodes (title, thumbnail, air date) as cards,
 /// from the first one, or around the user's next episode once they have started. A tap opens
 /// the episode sheet, the arrow every episode.
 KitsuDetailSection? kitsuEpisodesSection(KitsuDetailData data, KitsuDetailHost host) {
@@ -107,10 +107,10 @@ String kitsuUnitLine(KitsuUnit u, DateTime now) {
   final at = u.releasedAt;
   if (at == null) return '';
   final countdown = at.isAfter(now) ? KitsuDetailFormat.countdown(at, now: now) : null;
-  return countdown != null ? S.current.Alt_Airs_In(countdown) : KitsuDetailFormat.day(at);
+  return countdown != null ? S.current.Kit_Airs_In(countdown) : KitsuDetailFormat.day(at);
 }
 
-/// One episode or chapter card (the MAL page's): thumbnail with its number (and a tick once
+/// One episode or chapter card: thumbnail with its number (and a tick once
 /// seen), title, date or countdown.
 class KitsuUnitCard extends StatelessWidget {
   final KitsuUnit unit;

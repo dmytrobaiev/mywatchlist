@@ -229,9 +229,9 @@ class KitsuCalendarRow extends StatelessWidget {
     ].join(' \u00b7 ');
     final behind = group.behind;
     final line2 = [
-      if (behind != null && behind > 1) S.current.Skca_To_Watch(behind),
+      if (behind != null && behind > 1) S.current.Kit_To_Watch(behind),
     ].join(' \u00b7 ');
-    final premiere = group.premiere ? S.current.Skr_Premiere : null;
+    final premiere = group.premiere ? S.current.Kit_Premiere : null;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Material(
@@ -271,7 +271,7 @@ class KitsuCalendarRow extends StatelessWidget {
                             if (status != null) Icon(Icons.circle, size: 9, color: status.colors(context).color),
                             if (line2.isNotEmpty) Text(line2, style: muted),
                             if (premiere != null) KitsuCalendarBadge(premiere),
-                            if (group.finale) KitsuCalendarBadge(S.current.Skr_Finale, strong: true),
+                            if (group.finale) KitsuCalendarBadge(S.current.Kit_Finale, strong: true),
                           ],
                         ),
                       ],

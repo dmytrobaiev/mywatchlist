@@ -16,8 +16,7 @@ class GenreGroup {
 /// pass to the search ("Slice_of_Life", "Sci-Fi", "Idols_Female") to the ids the Jikan search
 /// endpoints take.
 ///
-/// The ids are the current MyAnimeList ones (the tables come from the DailyAL reference, built
-/// from the site). `Mal.mangaGenresEng` in `enums.dart` still holds the old manga table (3 is
+/// The ids are the current MyAnimeList ones, read from the site. `Mal.mangaGenresEng` in `enums.dart` still holds the old manga table (3 is
 /// "Cars", 5 "Dementia", 28 "Yaoi"…), so a name that is not in the current table is matched
 /// against the old tables by name and keeps the id it had there when that id still exists.
 abstract final class SearchCatalog {
@@ -31,8 +30,6 @@ abstract final class SearchCatalog {
 
   static final Map<String, int> _animeByName = _index(anime_data.animeGenresEng);
   static final Map<String, int> _mangaByName = _index(manga_data.mangaGenresEng);
-  static final Map<String, int> _animeProducers = _index(animeStudios);
-  static final Map<String, int> _magazines = _index(mangaMagazines);
 
   static Map<String, int> _index(Map<int, String> table) => {
         for (final entry in table.entries) normalize(entry.value): entry.key,
@@ -87,11 +84,7 @@ abstract final class SearchCatalog {
     ];
   }
 
-  static int? producerId(String name) => int.tryParse(name.trim()) ?? _animeProducers[normalize(name)];
-
   static String? producerName(int id) => animeStudios[id];
-
-  static int? magazineId(String name) => int.tryParse(name.trim()) ?? _magazines[normalize(name)];
 
   static String? magazineName(int id) => mangaMagazines[id];
 

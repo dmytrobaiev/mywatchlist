@@ -1,4 +1,3 @@
-// ignore_for_file: avoid_print
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -17,11 +16,11 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_disk_cache.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_home_service.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
 import 'package:mywatchlist/user/Kitsu/kitsu_home_preferences.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/widgets/Kitsu/home/kitsu_home_sections.dart';
 import 'package:mywatchlist/widgets/Kitsu/home/kitsu_home_week.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -258,9 +257,6 @@ void main() {
       await _settle(tester);
       final back = api.log.length - cold - scrolled;
       expect(back, 0, reason: 'coming back reads the kept answers');
-      print('Kitsu home requests (signed in, default layout): cold open $cold '
-          '(${api.log.take(cold).join(', ')}) + 1 account read, scrolling to the bottom $scrolled '
-          '(${api.log.skip(cold).join(', ')}), coming back $back');
     });
 
     testWidgets('signed out: no personal section, nothing signed in is asked', (tester) async {
@@ -310,7 +306,6 @@ void main() {
       expect(api.log.length - sent, 0);
       expect(viewer.requests, 0);
       restarted.dispose();
-      print('Kitsu home requests: whole default layout $sent, restart within max age 0');
     });
   });
 
