@@ -40,6 +40,7 @@ import 'package:mywatchlist/services/home_widgets/home_widgets.dart';
 import 'package:mywatchlist/services/notifications/mal_hub_poller.dart';
 import 'package:mywatchlist/services/notifications/notification_backend.dart' show PluginNotificationBackend;
 import 'package:mywatchlist/services/notifications/notification_service.dart';
+import 'package:mywatchlist/services/startup/mal_account_sync_listener.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/user/base_user.dart' show BaseUser;
 import 'package:mywatchlist/user/user_manager.dart';
@@ -173,14 +174,19 @@ void main() async {
   writeQueueRepository?.startAutoResume(userManager: userManager);
 
   // What the app last read of the MAL website (notifications, friends, messages, chats), so
-  // those screens show it at once; again when the MAL account changes.
+  // those screens show it at once; again only when the MAL account actually changes.
   await MalWebStore.instance.load(UserMalV2.instance.username);
-  userManager.addListener(() => unawaited(MalWebStore.instance.load(UserMalV2.instance.username)));
 
   // The whole MAL lists in the status cache (every 12 h, at once for another account), so
   // every card and row can show "in my list" with its status and score.
   unawaited(ListStatusSync.instance.syncIfDue());
-  userManager.addListener(() => unawaited(ListStatusSync.instance.syncIfDue()));
+
+  MalAccountSyncListener(
+    readMalAuthenticated: () => userManager.isAuthenticated(AccountType.myanimelist),
+    readMalUsername: () => UserMalV2.instance.username,
+    loadWebStore: (username) => MalWebStore.instance.load(username),
+    syncListStatus: () => ListStatusSync.instance.syncIfDue(),
+  ).attach(userManager);
 
   // MAL notifications and messages, and AniList notifications, while the app is closed
   // (Android WorkManager, every 30 min).

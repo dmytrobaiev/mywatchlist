@@ -29,3 +29,16 @@ This log records **before and after** state for every committed change on the `t
   - `mwl-rust-api/src/routes.rs`
   - `docs/triage_log.md`
 - **Depends on:** `TRIAGE-001`
+
+## [TRIAGE-003] Deduplicate main.dart userManager.addListener MAL sync callbacks
+- **Date:** 2027-01-02
+- **Commit:** `[TRIAGE-003] fix(startup): deduplicate userManager MAL sync listeners`
+- **Issue:** `lib/main.dart:178,183` registered two separate `userManager.addListener` callbacks that unconditionally invoked `MalWebStore.instance.load` and `ListStatusSync.instance.syncIfDue` on every `UserManager` notification—including unrelated AniList, Kitsu, Simkl, or token-refresh updates.
+- **Reason:** Avoid redundant disk/network sync triggers and duplicate listener registrations during startup and multi-tracker account activity.
+- **Change:** Extracted `MalAccountSyncListener` in `lib/services/startup/mal_account_sync_listener.dart` tracking `(malAuthenticated, normalizedUsername)` transitions, replaced the two `userManager.addListener` calls in `lib/main.dart` with a single attached listener, and added unit tests in `test/units/startup/mal_account_sync_listener_test.dart`.
+- **Files touched:**
+  - `lib/services/startup/mal_account_sync_listener.dart`
+  - `lib/main.dart`
+  - `test/units/startup/mal_account_sync_listener_test.dart`
+  - `docs/triage_log.md`
+- **Depends on:** `TRIAGE-001`
